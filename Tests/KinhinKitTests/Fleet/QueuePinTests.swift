@@ -249,6 +249,15 @@ final class QueuePinTests: XCTestCase {
         XCTAssertEqual(try FleetEngine.pins(pins, clearing: "github#77"), ["github#7", "github#9"])
     }
 
+    func testClearingAnUnpinnedQueuedJobNeverClearsAPinThatSharesItsPrefix() throws {
+        // github#7 is queued but not pinned; github#77 is pinned. Clearing github#7 must leave github#77 alone.
+        let pins = ["github#77"]
+        XCTAssertEqual(
+            try FleetEngine.pins(pins, clearing: "github#7", queuedIDs: ["github#7", "github#77"]), ["github#77"])
+        // An id that is not a queued job is still a prefix lookup.
+        XCTAssertEqual(try FleetEngine.pins(pins, clearing: "github#7", queuedIDs: ["github#77"]), [])
+    }
+
     func testClearingByAUniquePrefixNoMatchAndBadIDs() throws {
         XCTAssertEqual(try FleetEngine.pins(["github#7", "gitea#9"], clearing: "gitea"), ["github#7"])
         XCTAssertEqual(try FleetEngine.pins(["github#7"], clearing: "nope"), ["github#7"], "nothing to clear is fine")

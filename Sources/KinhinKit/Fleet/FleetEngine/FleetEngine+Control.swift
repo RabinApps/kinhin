@@ -283,10 +283,12 @@ extension FleetEngine {
         pollSoon()
     }
 
-    /// Clear a "run next" pin: the exact id, else the one pin the id is a prefix of. Unpinning a job that is not
-    /// pinned (or has left the queue) is not an error; an empty or ambiguous id is.
+    /// Clear a "run next" pin: the exact id of a queued job clears only that job's pin; any other id clears the one
+    /// pin it is a prefix of. Unpinning a job that is not pinned (or has left the queue) is not an error; an empty or
+    /// ambiguous id is.
     public func unpinQueuedJob(id: String) async throws {
-        try queuePins.withLock { pins in pins = try Self.pins(pins, clearing: id) }
+        let queued = Set(await statusBox.get().queuedJobs?.compactMap(\.id) ?? [])
+        try queuePins.withLock { pins in pins = try Self.pins(pins, clearing: id, queuedIDs: queued) }
         await republishPins()
         pollSoon()
     }
@@ -300,11 +302,13 @@ extension FleetEngine {
         }
     }
 
-    /// `pins` without the one `id` names: an exact id first (so clearing `github#7` leaves `github#77` pinned), else
-    /// the single pin `id` is a prefix of. No match changes nothing; an empty id or a prefix of several pins throws.
-    static func pins(_ pins: [String], clearing id: String) throws -> [String] {
+    /// `pins` without the one `id` names. An id that is exactly a pin or exactly a queued job (`queuedIDs`) is taken
+    /// as that job and never as a prefix, so clearing `github#7` leaves `github#77` pinned whether or not `github#7`
+    /// is. Any other id clears the single pin it is a prefix of. No match changes nothing; an empty id or a prefix
+    /// of several pins throws.
+    static func pins(_ pins: [String], clearing id: String, queuedIDs: Set<String> = []) throws -> [String] {
         guard !id.isEmpty else { throw EngineError.unknownQueuedJob(id) }
-        if pins.contains(id) { return pins.filter { $0 != id } }
+        if pins.contains(id) || queuedIDs.contains(id) { return pins.filter { $0 != id } }
         let matches = pins.filter { $0.hasPrefix(id) }
         guard matches.count <= 1 else { throw EngineError.unknownQueuedJob(id) }
         return pins.filter { !matches.contains($0) }

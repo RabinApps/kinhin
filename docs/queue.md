@@ -35,8 +35,9 @@ kinhin queue clear ID        # clear the pin
 
 `ID` is the id in the list, or any unique prefix of it. Both commands talk to the running daemon. `next` exits 2 for an
 id that names no queued job (it may have left the queue since you listed). `clear` exits 0 for a job that is not pinned
-or has left the queue, since there is nothing to clear, and exits 2 for an empty or ambiguous id; clearing an exact id
-never touches another pin that merely starts with it. Both exit 4 when no daemon runs.
+or has left the queue, since there is nothing to clear, and exits 2 for an empty or ambiguous id; an id that is exactly a
+queued job's id only ever clears that job's pin, never another pin that merely starts with it (`github#7` leaves a
+pinned `github#77` alone, pinned or not); other ids match a single pin by prefix. Both exit 4 when no daemon runs.
 
 ## Fleet tab
 
