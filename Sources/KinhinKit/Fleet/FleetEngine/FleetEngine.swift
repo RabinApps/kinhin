@@ -48,6 +48,8 @@ public final class FleetEngine: Sendable {
     /// Briefly caches pipeline lookups so open pipeline views (polling every
     /// couple of seconds) cost the forge one call per few seconds per VM.
     let pipelineCache = PipelineDetailCache()
+    /// Live step output streamed from inside running instances, shown while the forge has no log yet.
+    let guestLogs = GuestLogBuffers()
 
     // MARK: - Collaborators (fixed for the engine's lifetime)
 
