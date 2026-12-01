@@ -49,6 +49,8 @@ public final class FleetEngine: Sendable {
     /// Briefly caches pipeline lookups so open pipeline views (polling every
     /// couple of seconds) cost the forge one call per few seconds per VM.
     let pipelineCache = PipelineDetailCache()
+    /// Live step output streamed from inside running instances, shown while the forge has no log yet.
+    let guestLogs = GuestLogBuffers()
 
     // MARK: - Collaborators (fixed for the engine's lifetime)
 
@@ -122,6 +124,10 @@ public final class FleetEngine: Sendable {
     /// sweep for stuck `.deleting` records never races one) and the background task of each
     /// delete the reconcile pass started (see `scheduleDelete`).
     let deletes = Mutex(DeleteState())
+    /// Queued jobs the user pinned ("run next"), by `FleetJobsReport.Entry.id`, in priority order: the first one's
+    /// runtime gets the next instance. In memory only: a pin lasts until the job leaves the queue (it started,
+    /// finished or was skipped) or the engine restarts.
+    let queuePins = Mutex<[String]>([])
     /// Spaces out the starts of new instances (see `SpawnPacer`).
     let spawnPacer: SpawnPacer
 

@@ -145,4 +145,117 @@ final class FleetPageModelTests: MainWindowTestCase {
         XCTAssertTrue(models.fleetModel.forgeRows.isEmpty)
         XCTAssertFalse(models.fleetModel.isDaemonMode, "no backend at all is not daemon mode")
     }
+
+    // MARK: - Run next
+
+    private func entries(_ count: Int, pinned: Int? = nil) -> [FleetJobsReport.Entry] {
+        (0..<count).map {
+            FleetJobsReport.Entry(
+                name: "job \($0)", repo: "acme/api", forge: "github", position: $0 + 1, id: "github#\($0)",
+                pool: "tart", pinned: $0 == pinned ? true : nil)
+        }
+    }
+
+    func testAPinnedRowIsMarkedAndKeepsItsPosition() {
+        fleet.status = running {
+            let list = self.entries(3, pinned: 2)
+            $0.queuedJobs = list.filter { $0.pinned == true } + list.filter { $0.pinned != true }
+        }
+        let model = models.fleetModel
+        XCTAssertEqual(model.queueRows.first?.pinned, true)
+        XCTAssertEqual(model.queueRows.first?.position, 3, "a pin keeps its first-in, first-out place")
+        XCTAssertEqual(model.queueRows.first?.entryID, "github#2")
+        XCTAssertTrue(model.hasPinnedJob)
+    }
+
+    func testRowsKeepUniqueIDsAndRenumberBehindAPin() {
+        fleet.status = running {
+            let list = self.entries(5, pinned: 3)
+            $0.queuedJobs = list.filter { $0.pinned == true } + list.filter { $0.pinned != true }
+        }
+        let rows = models.fleetModel.queueRows
+        XCTAssertEqual(Set(rows.map(\.id)).count, rows.count, "a repeated id would make the list draw a row twice")
+        XCTAssertEqual(rows.filter { !$0.pinned }.map(\.position), [1, 2, 3, 4], "no gap where the pin left")
+    }
+
+    func testNoPinFieldsFromAnOlderDaemonMeansNoButtons() {
+        fleet.status = running {
+            $0.queuedJobs = [FleetJobsReport.Entry(name: "build", forge: "github", position: 1)]
+        }
+        XCTAssertNil(models.fleetModel.queueRows.first?.entryID)
+        XCTAssertFalse(models.fleetModel.hasPinnedJob)
+    }
+
+    func testRunNextAndClearCallTheService() async {
+        fleet.status = running { $0.queuedJobs = self.entries(2) }
+        let row = models.fleetModel.queueRows[1]
+        models.fleetModel.runNext(row)
+        await waitUntil("pin sent") { fake.calls.contains("pinQueuedJob(github#1)") }
+        models.fleetModel.clearPin(row)
+        await waitUntil("unpin sent") { fake.calls.contains("unpinQueuedJob(github#1)") }
+        XCTAssertNil(models.fleetModel.queueNote)
+    }
+
+    func testAFailedPinExplainsThatTheJobAlreadyStarted() async {
+        fleet.status = running { $0.queuedJobs = self.entries(1) }
+        fake.commandError = EngineError.unknownQueuedJob("github#0")
+        models.fleetModel.runNext(models.fleetModel.queueRows[0])
+        await waitUntil("note set") { models.fleetModel.queueNote != nil }
+        XCTAssertEqual(models.fleetModel.queueNote, "Couldn't pin job 0 — acme/api — it is no longer queued.")
+    }
+
+    // MARK: - Drag to order
+
+    private func twoPins() {
+        fleet.status = running {
+            var list = self.entries(5)
+            list[3].pinned = true
+            list[1].pinned = true
+            // Pin order: job 3 first, then job 1.
+            $0.queuedJobs = [list[3], list[1], list[0], list[2], list[4]]
+        }
+    }
+
+    func testPinnedRowsKnowTheirPlaceAmongThePins() {
+        twoPins()
+        let rows = models.fleetModel.queueRows
+        XCTAssertEqual(rows.map(\.pinPlace), [1, 2, nil, nil, nil])
+        XCTAssertEqual(models.fleetModel.pinCount, 2)
+    }
+
+    func testDroppingAPinnedJobOntoAnotherPinnedRowMovesItThere() async {
+        twoPins()
+        let rows = models.fleetModel.queueRows
+        models.fleetModel.drop(entryID: "github#1", onto: rows[0])  // job 1 dragged onto the first pin's row
+        await waitUntil("move sent") { fake.calls.contains("pinQueuedJob(github#1, at: 0)") }
+    }
+
+    func testDroppingAnUnpinnedJobOntoAPinnedRowPinsItThere() async {
+        twoPins()
+        models.fleetModel.drop(entryID: "github#4", onto: models.fleetModel.queueRows[1])
+        await waitUntil("pin sent") { fake.calls.contains("pinQueuedJob(github#4, at: 1)") }
+    }
+
+    func testDroppingAJobOntoItselfOrAnUnpinnedRowDoesNothing() async {
+        twoPins()
+        let rows = models.fleetModel.queueRows
+        models.fleetModel.drop(entryID: "github#3", onto: rows[0])
+        models.fleetModel.drop(entryID: "github#4", onto: rows[2])
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(fake.calls.filter { $0.hasPrefix("pinQueuedJob") }.isEmpty)
+    }
+
+    func testMoveUpAndDownStayWithinThePins() async {
+        twoPins()
+        let rows = models.fleetModel.queueRows
+        models.fleetModel.movePin(rows[0], by: -1)  // already first: nothing
+        models.fleetModel.movePin(rows[1], by: 1)  // already last: nothing
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(fake.calls.filter { $0.hasPrefix("pinQueuedJob") }.isEmpty)
+        models.fleetModel.movePin(rows[1], by: -1)
+        await waitUntil("moved up") { fake.calls.contains("pinQueuedJob(github#1, at: 0)") }
+        twoPins()  // the refresh after a move replaces the status: set the fixture again
+        models.fleetModel.movePin(models.fleetModel.queueRows[0], by: 1)
+        await waitUntil("moved down") { fake.calls.contains("pinQueuedJob(github#3, at: 1)") }
+    }
 }
