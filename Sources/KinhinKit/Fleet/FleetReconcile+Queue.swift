@@ -12,6 +12,8 @@ extension FleetEngine {
         /// jobs a scale-set runner already took first (their runners count as coverage), then the waiting jobs
         /// oldest first, so advancing past the covered prefix lands on the oldest job that is still waiting.
         var datesByForge: [String: [RuntimeID: [Date]]]
+        /// The id of every waiting job (not only the capped head): a pin is dropped when its id leaves this set.
+        var waitingIDs: Set<String> = []
     }
 
     /// Fold each forge's (already FIFO-ordered) jobs into one queue. A job a scale-set runner already took is
@@ -22,6 +24,7 @@ extension FleetEngine {
         var entries: [FleetJobsReport.Entry] = []
         var byForge: [String: Int] = [:]
         var dates: [String: [RuntimeID: [Date]]] = [:]
+        var ids: Set<String> = []
         for (account, jobs) in perForge {
             let waiting = jobs.filter { !$0.isAssigned }
             byForge[account] = waiting.count
@@ -42,15 +45,18 @@ extension FleetEngine {
                 if !ordered.isEmpty { dates[account, default: [:]][pool] = ordered }
             }
             for job in waiting {
+                let id = job.queueKey(account: account)
+                ids.insert(id)
                 entries.append(
                     FleetJobsReport.Entry(
                         name: job.name, repo: job.repository, forge: account,
-                        enqueuedAt: job.correlation?.enqueuedAt))
+                        enqueuedAt: job.correlation?.enqueuedAt, id: id, pool: runtime(job).rawValue))
             }
         }
         let ordered = FleetJobsReport.fifo(entries)
         return QueueSnapshot(
-            entries: Array(ordered.prefix(FleetStatus.queuedJobsLimit)), byForge: byForge, datesByForge: dates)
+            entries: Array(ordered.prefix(FleetStatus.queuedJobsLimit)), byForge: byForge, datesByForge: dates,
+            waitingIDs: ids)
     }
 
     /// Running jobs with a job two forges both reported counted once: the same runner, job and repository.
@@ -61,5 +67,36 @@ extension FleetEngine {
             guard let runner = job.runnerName else { return true }
             return seen.insert("\(runner)\u{1F}\(job.name)\u{1F}\(job.repository ?? "")").inserted
         }
+    }
+
+    /// Marks the pinned jobs and lists them first (each keeps its first-in, first-out `position`). A pin whose job
+    /// left the queue is dropped; a pass with an unreadable queue keeps every pin, so an outage never reads as "the
+    /// job started". Returns the runtimes holding a pinned job, for the scale plan.
+    func applyPins(to queue: inout QueueSnapshot, failedForges: Set<String>) -> Set<RuntimeID> {
+        let pins = queuePins.withLock { pins -> Set<String> in
+            if failedForges.isEmpty { pins.formIntersection(queue.waitingIDs) }
+            return pins
+        }
+        var pinned: [FleetJobsReport.Entry] = []
+        var rest: [FleetJobsReport.Entry] = []
+        for var entry in queue.entries {
+            if let id = entry.id, pins.contains(id) {
+                entry.pinned = true
+                pinned.append(entry)
+            } else {
+                rest.append(entry)
+            }
+        }
+        queue.entries = pinned + rest
+        return Set(pinned.compactMap { $0.pool.flatMap(RuntimeID.init(rawValue:)) })
+    }
+}
+
+extension ForgeJob {
+    /// A key for this job that holds across polls: the forge's own job id when it exposes one, else the account,
+    /// repository and name (two identical jobs of one repository then share a pin, which is harmless).
+    func queueKey(account: String) -> String {
+        if let jobID = correlation?.jobID { return "\(account)#\(jobID)" }
+        return "\(account)/\(repository ?? "-")/\(name)"
     }
 }

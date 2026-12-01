@@ -154,6 +154,14 @@ final class FakeFleetServing: FleetServing {
         _ = skipResult
     }
 
+    func pinQueuedJob(id: String) async throws {
+        try record("pinQueuedJob(\(id))")
+    }
+
+    func unpinQueuedJob(id: String) async throws {
+        try record("unpinQueuedJob(\(id))")
+    }
+
     /// What `pipelineDetail` answers (nil: the VM runs no job).
     var pipeline: PipelineDetail? {
         get { state.withLock { $0.pipeline } }

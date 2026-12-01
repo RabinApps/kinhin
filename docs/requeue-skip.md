@@ -10,7 +10,7 @@ daemon's status, so it works whether or not the app is open:
 
 ```bash
 kinhin jobs                  # running, then queued
-kinhin jobs --queued         # or: kinhin queue
+kinhin jobs --queued         # or: kinhin queue (see queue.md to pin a job to run next)
 kinhin jobs --forge github   # one forge account
 kinhin jobs --json           # for scripts: ISO-8601 dates, queue positions
 ```

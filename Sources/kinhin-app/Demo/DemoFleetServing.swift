@@ -88,5 +88,7 @@
         func rotate(_ target: CredentialRotation.Target, token: String) async throws {}
         func requeueQueuedJobs(for forge: ForgeID) async throws {}
         func skipQueuedJobs(for forge: ForgeID) async throws {}
+        func pinQueuedJob(id: String) async throws {}
+        func unpinQueuedJob(id: String) async throws {}
     }
 #endif

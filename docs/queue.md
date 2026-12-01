@@ -1,0 +1,46 @@
+# Run next: pin a queued job
+
+`kinhin jobs --queued` (also `kinhin queue`) and the Fleet tab's **Queued work** card list the jobs waiting in your
+forges' queues, first in, first out; see [Requeue and skip queued jobs](requeue-skip.md). **Run next** pins one of
+them.
+
+## What kinhin controls
+
+The forge owns the queue. GitHub, GitLab and the others decide which job a free runner takes, and kinhin cannot move a
+job up in that order. What kinhin does decide is **which runtime gets the next VM**: each pass it counts the queued
+jobs per runtime and starts the VM for the runtime with the most unmet demand.
+
+**Run next** pins one job. While a pinned job waits, the scale plan starts the next VM for that job's runtime ahead of
+the runtime with the most demand. Two limits to know:
+
+- The runner that comes up registers with the forge like any other, and the forge hands it whichever matching job it
+  picks. A pin makes the right kind of VM appear sooner; it does not promise that this exact job runs first.
+- A pin never exceeds a runtime's capacity cap, the fleet-wide cap or a runtime that is backing off after failures.
+
+A pin lasts until its job leaves the queue (it started, finished or was skipped) or the daemon restarts. A forge
+outage keeps the pin: an unreadable queue does not count as "the job started".
+
+## CLI
+
+```
+kinhin queue                 # the queued jobs; the ID column is what the next two commands take
+kinhin queue next ID         # pin a job to run next (it lists first, marked ▲ next)
+kinhin queue clear ID        # clear the pin
+```
+
+`ID` is the id in the list, or any unique prefix of it. Both commands talk to the running daemon. `next` and `clear`
+exit 2 for an id that names no queued job (it may have started since you listed), and 4 when no daemon runs.
+
+## Fleet tab
+
+Each row of the **Queued work** card has a **Run next** button. A pinned job moves to the top with a **Next** badge and a
+**Clear** button, and a note says the forge still picks which job a runner takes. It works in daemon mode too, because
+the pin travels over RPC; Requeue and Skip still need forge access.
+
+The design is in `design/kinhin-app.fig` (Fleet page, "Queued jobs" frames).
+
+## Wire
+
+The queue entries in `status` (`queuedJobs`) gain optional `id`, `pool` and `pinned` fields, so older daemons and
+clients keep working. `pin_queued_job` and `unpin_queued_job` take `{"id": "..."}` and are serialized like the other
+mutating methods.

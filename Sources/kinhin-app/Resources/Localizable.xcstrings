@@ -8080,6 +8080,100 @@
         }
       }
     },
+    "Clear" : {
+      "comment" : "Button in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurücksetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解除"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניקוי"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة"
+          }
+        }
+      }
+    },
+    "Clear run next on %@" : {
+      "comment" : ".accessibilityLabel in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Als Nächstes“ für %@ aufheben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar «Ejecutar siguiente» de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer « Lancer ensuite » de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi «Esegui prossimo» da %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の「次に実行」を解除"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ביטול ״הרץ הבא״ עבור %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة «تشغيل التالي» عن %@"
+          }
+        }
+      }
+    },
     "Close" : {
       "comment" : "Window menu item",
       "localizations" : {
@@ -9566,6 +9660,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートを一時停止できませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't pin %@ — it already started running." : {
+      "comment" : "Queued work: the job left the queue before it could be pinned",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht vorgemerkt werden — es läuft bereits."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo fijar %@: ya empezó a ejecutarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’épingler %@ : il a déjà démarré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile fissare %@: è già in esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を固定できませんでした — すでに実行が始まっています。"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להצמיד את %@ — הוא כבר התחיל לרוץ."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تثبيت %@ — بدأ تشغيله بالفعل."
           }
         }
       }
@@ -22514,6 +22655,53 @@
         }
       }
     },
+    "Next" : {
+      "comment" : "Chip in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Nächstes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prossimo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הבא"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التالي"
+          }
+        }
+      }
+    },
     "No" : {
       "comment" : "Text in DaemonCard"
     },
@@ -26113,6 +26301,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定…"
+          }
+        }
+      }
+    },
+    "Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes." : {
+      "comment" : "StatusText in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgemerkte Jobs bekommen den nächsten freien VM-Platz für ihre Runtime. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los trabajos fijados reciben el siguiente hueco de VM libre para su runtime. La forja sigue decidiendo qué trabajo toma un runner."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les jobs épinglés obtiennent la prochaine VM libre pour leur runtime. C’est toujours la forge qui choisit le job qu’un runner prend."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I job fissati ottengono il prossimo slot VM libero per il loro runtime. È sempre la forge a scegliere quale job prende un runner."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定したジョブは、そのランタイムの次の空き VM 枠を得ます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות מוצמדות מקבלות את מקום ה־VM הפנוי הבא עבור סביבת ההרצה שלהן. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحصل المهام المثبّتة على خانة الـVM الحرة التالية لبيئة تشغيلها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
           }
         }
       }
@@ -29822,6 +30057,53 @@
         }
       }
     },
+    "Run %@ next" : {
+      "comment" : ".accessibilityLabel in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ als Nächstes ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar %@ a continuación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer %@ ensuite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esegui %@ per prossimo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を次に実行"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרץ את %@ הבא"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل %@ التالي"
+          }
+        }
+      }
+    },
     "Run a workflow file locally before pushing" : {
       "comment" : "Diagnostics → Tools: subtitle of the Test a workflow card"
     },
@@ -30012,6 +30294,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "tart を使用した使い捨て仮想マシンで macOS ワークフローを実行します。Linux ジョブだけが必要な場合はスキップしてください。"
+          }
+        }
+      }
+    },
+    "Run next" : {
+      "comment" : "Button in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Nächstes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutar siguiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer ensuite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esegui prossimo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次に実行"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרץ הבא"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل التالي"
           }
         }
       }

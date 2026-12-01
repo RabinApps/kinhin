@@ -95,6 +95,16 @@ extension Daemon {
                 }
                 try await engine.skipQueuedJobs(for: ask.forge)
                 return RPCResponse(id: request.id, ok: true)
+            case .pinQueuedJob, .unpinQueuedJob:
+                guard let id = decodePayload(QueuedJobRequest.self)?.id else {
+                    return RPCResponse(id: request.id, ok: false, error: "expected {\"id\": \"...\"}")
+                }
+                if request.method == .pinQueuedJob {
+                    try await engine.pinQueuedJob(id: id)
+                } else {
+                    try await engine.unpinQueuedJob(id: id)
+                }
+                return RPCResponse(id: request.id, ok: true)
             case .pipelineLog:
                 guard let ask = decodePayload(PipelineLogRequest.self) else {
                     return RPCResponse(

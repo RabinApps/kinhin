@@ -26,6 +26,12 @@ extension Daemon {
         public init(id: String) { self.id = id }
     }
 
+    /// Payload of `pin_queued_job` and `unpin_queued_job`: a queued job's id (or an unambiguous prefix).
+    public struct QueuedJobRequest: Codable, Sendable, Equatable {
+        public let id: String
+        public init(id: String) { self.id = id }
+    }
+
     public struct ForgeJobsRequest: Codable, Sendable {
         public let forge: ForgeID
         public init(forge: ForgeID) { self.forge = forge }

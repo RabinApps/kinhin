@@ -260,6 +260,9 @@ final class FleetModel {
         let position: Int
         let title: String
         let detail: String
+        /// The queued job's key for Run next / Clear; nil from a daemon predating pins (no buttons then).
+        var entryID: String?
+        var pinned = false
         var id: Int { position }
     }
 
@@ -276,7 +279,8 @@ final class FleetModel {
             }
             return QueueRow(
                 position: job.position ?? index + 1, title: title,
-                detail: [job.forge, waited].compactMap { $0 }.joined(separator: " · "))
+                detail: [job.forge, waited].compactMap { $0 }.joined(separator: " · "), entryID: job.id,
+                pinned: job.pinned == true)
         }
     }
 
@@ -285,6 +289,34 @@ final class FleetModel {
     var queueOverflow: Int {
         let waiting = status?.queueByForge?.values.reduce(0, +) ?? status?.queuedJobs?.count ?? 0
         return max(0, waiting - Self.queueRowsShown)
+    }
+
+    var hasPinnedJob: Bool { status?.queuedJobs?.contains { $0.pinned == true } ?? false }
+
+    /// Why the last "Run next" failed ("Couldn't pin build — it already started running."); cleared on the next try.
+    var queueNote: String?
+
+    /// "Run next": the next VM starts for this job's runtime. The forge still picks which job a runner takes.
+    func runNext(_ row: QueueRow) { setPin(row, pinned: true) }
+
+    func clearPin(_ row: QueueRow) { setPin(row, pinned: false) }
+
+    private func setPin(_ row: QueueRow, pinned: Bool) {
+        guard let entryID = row.entryID else { return }
+        queueNote = nil
+        Task { @MainActor in
+            do {
+                try await controller.pinQueuedJob(id: entryID, pinned: pinned)
+            } catch {
+                if let engine = error as? EngineError, case .unknownQueuedJob = engine {
+                    queueNote = String(
+                        localized: "Couldn't pin \(row.title) — it already started running.", bundle: .l10n,
+                        comment: "Queued work: the job left the queue before it could be pinned")
+                } else {
+                    queueNote = error.localizedDescription
+                }
+            }
+        }
     }
 
     private static let waitFormatter: RelativeDateTimeFormatter = {

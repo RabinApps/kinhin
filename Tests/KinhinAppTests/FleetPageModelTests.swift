@@ -145,4 +145,52 @@ final class FleetPageModelTests: MainWindowTestCase {
         XCTAssertTrue(models.fleetModel.forgeRows.isEmpty)
         XCTAssertFalse(models.fleetModel.isDaemonMode, "no backend at all is not daemon mode")
     }
+
+    // MARK: - Run next
+
+    private func entries(_ count: Int, pinned: Int? = nil) -> [FleetJobsReport.Entry] {
+        (0..<count).map {
+            FleetJobsReport.Entry(
+                name: "job \($0)", repo: "acme/api", forge: "github", position: $0 + 1, id: "github#\($0)",
+                pool: "tart", pinned: $0 == pinned ? true : nil)
+        }
+    }
+
+    func testAPinnedRowIsMarkedAndKeepsItsPosition() {
+        fleet.status = running {
+            let list = self.entries(3, pinned: 2)
+            $0.queuedJobs = list.filter { $0.pinned == true } + list.filter { $0.pinned != true }
+        }
+        let model = models.fleetModel
+        XCTAssertEqual(model.queueRows.first?.pinned, true)
+        XCTAssertEqual(model.queueRows.first?.position, 3, "a pin keeps its first-in, first-out place")
+        XCTAssertEqual(model.queueRows.first?.entryID, "github#2")
+        XCTAssertTrue(model.hasPinnedJob)
+    }
+
+    func testNoPinFieldsFromAnOlderDaemonMeansNoButtons() {
+        fleet.status = running {
+            $0.queuedJobs = [FleetJobsReport.Entry(name: "build", forge: "github", position: 1)]
+        }
+        XCTAssertNil(models.fleetModel.queueRows.first?.entryID)
+        XCTAssertFalse(models.fleetModel.hasPinnedJob)
+    }
+
+    func testRunNextAndClearCallTheService() async {
+        fleet.status = running { $0.queuedJobs = self.entries(2) }
+        let row = models.fleetModel.queueRows[1]
+        models.fleetModel.runNext(row)
+        await waitUntil("pin sent") { fake.calls.contains("pinQueuedJob(github#1)") }
+        models.fleetModel.clearPin(row)
+        await waitUntil("unpin sent") { fake.calls.contains("unpinQueuedJob(github#1)") }
+        XCTAssertNil(models.fleetModel.queueNote)
+    }
+
+    func testAFailedPinExplainsThatTheJobAlreadyStarted() async {
+        fleet.status = running { $0.queuedJobs = self.entries(1) }
+        fake.commandError = EngineError.unknownQueuedJob("github#0")
+        models.fleetModel.runNext(models.fleetModel.queueRows[0])
+        await waitUntil("note set") { models.fleetModel.queueNote != nil }
+        XCTAssertEqual(models.fleetModel.queueNote, "Couldn't pin job 0 — acme/api — it already started running.")
+    }
 }

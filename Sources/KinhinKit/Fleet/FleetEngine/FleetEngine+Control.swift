@@ -263,4 +263,50 @@ extension FleetEngine {
         }
         try await target.userSkipQueuedJobs()
     }
+
+    /// "Run next": make the scale plan start the next instance for this queued job's runtime first. The forge
+    /// still decides which job a runner takes, so this biases VM allocation and does not reorder the queue.
+    /// `id` is a queued job's id (`FleetJobsReport.Entry.id`), or any unambiguous prefix of one.
+    public func pinQueuedJob(id: String) async throws {
+        let job = try await resolveQueuedJob(id)
+        guard let jobID = job.id else { throw EngineError.unknownQueuedJob(id) }
+        queuePins.withLock { _ = $0.insert(jobID) }
+        await statusBox.modify { status in
+            guard let list = status.queuedJobs else { return }
+            status.queuedJobs = Self.reordered(list, pinned: queuePins.withLock { $0 })
+        }
+        Log.info("engine", "pinned queued job \(jobID) (\(job.name)) to run next on \(job.pool ?? "?")")
+        pollSoon()
+    }
+
+    /// Clear a "run next" pin. Unpinning a job that is not pinned (or has left the queue) is not an error.
+    public func unpinQueuedJob(id: String) async throws {
+        queuePins.withLock { pins in
+            for match in pins where match == id || match.hasPrefix(id) { pins.remove(match) }
+        }
+        await statusBox.modify { status in
+            guard let list = status.queuedJobs else { return }
+            status.queuedJobs = Self.reordered(list, pinned: queuePins.withLock { $0 })
+        }
+        pollSoon()
+    }
+
+    /// The queued job `id` names, by exact id or unambiguous prefix, from the last queue read.
+    func resolveQueuedJob(_ id: String) async throws -> FleetJobsReport.Entry {
+        let jobs = await statusBox.get().queuedJobs ?? []
+        if let exact = jobs.first(where: { $0.id == id }) { return exact }
+        let partial = jobs.filter { $0.id?.hasPrefix(id) == true }
+        guard partial.count == 1, let job = partial.first else { throw EngineError.unknownQueuedJob(id) }
+        return job
+    }
+
+    /// The queue with `pinned` jobs marked and listed first; every other job keeps its first-in, first-out order
+    /// and every job keeps its `position`.
+    static func reordered(_ list: [FleetJobsReport.Entry], pinned: Set<String>) -> [FleetJobsReport.Entry] {
+        var marked = list
+        for index in marked.indices {
+            marked[index].pinned = marked[index].id.map(pinned.contains) == true ? true : nil
+        }
+        return marked.filter { $0.pinned == true } + marked.filter { $0.pinned != true }
+    }
 }

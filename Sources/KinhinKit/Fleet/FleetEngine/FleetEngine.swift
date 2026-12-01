@@ -119,6 +119,9 @@ public final class FleetEngine: Sendable {
     /// sweep for stuck `.deleting` records never races one) and the background task of each
     /// delete the reconcile pass started (see `scheduleDelete`).
     let deletes = Mutex(DeleteState())
+    /// Queued jobs the user pinned ("run next"), by `FleetJobsReport.Entry.id`. In memory only: a pin lasts until
+    /// the job leaves the queue (it started, finished or was skipped) or the engine restarts.
+    let queuePins = Mutex<Set<String>>([])
     /// Spaces out the starts of new instances (see `SpawnPacer`).
     let spawnPacer: SpawnPacer
 

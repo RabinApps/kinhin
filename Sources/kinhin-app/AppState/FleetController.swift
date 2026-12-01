@@ -352,6 +352,13 @@ final class FleetController {
         await refresh()
     }
 
+    /// "Run next" (or clear it) for one queued job; the refresh shows the pinned row at the top.
+    func pinQueuedJob(id: String, pinned: Bool) async throws {
+        guard let service else { throw EngineError.fleetNotSetUp }
+        if pinned { try await service.pinQueuedJob(id: id) } else { try await service.unpinQueuedJob(id: id) }
+        await refresh()
+    }
+
     /// Hands a saved token to whoever owns the engine so it takes effect
     /// without a restart.
     func rotate(_ target: CredentialRotation.Target, token: String) async throws {

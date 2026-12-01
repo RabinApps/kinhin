@@ -204,16 +204,35 @@ struct FleetView: View {
     private var queueList: some View {
         ForEach(model.queueRows) { row in
             HStack(spacing: Spacing.sm) {
-                Text(verbatim: "#\(row.position)").typeStyle(.caption).foregroundStyle(.secondary)
+                Text(verbatim: row.pinned ? "▲" : "#\(row.position)").typeStyle(.caption)
+                    .foregroundStyle(row.pinned ? Palette.accentText : Palette.secondaryText)
                     .frame(minWidth: 28, alignment: .leading)
                 Text(verbatim: row.title).typeStyle(.body)
                 Spacer(minLength: Spacing.md)
+                if row.pinned { Chip("Next", tone: .accent, solid: true) }
                 Text(verbatim: row.detail).typeStyle(.caption).foregroundStyle(.secondary)
+                if row.entryID != nil {
+                    if row.pinned {
+                        Button("Clear") { model.clearPin(row) }
+                            .accessibilityLabel("Clear run next on \(row.title)")
+                    } else {
+                        Button("Run next") { model.runNext(row) }
+                            .accessibilityLabel("Run \(row.title) next")
+                    }
+                }
             }
-            .accessibilityElement(children: .combine)
+            .controlSize(.small)
+            .accessibilityElement(children: .contain)
         }
         if model.queueOverflow > 0 {
             Text("… and \(model.queueOverflow) more").typeStyle(.caption).foregroundStyle(.secondary)
+        }
+        if let note = model.queueNote { StatusText(verbatim: note, style: .warn) }
+        if model.hasPinnedJob {
+            StatusText(
+                text:
+                    "Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes."
+            )
         }
     }
 

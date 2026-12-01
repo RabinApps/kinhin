@@ -23,6 +23,10 @@ public protocol FleetServing: Sendable {
     func requeueQueuedJobs(for forge: ForgeID) async throws
     /// Mark the queued jobs for one forge as skipped.
     func skipQueuedJobs(for forge: ForgeID) async throws
+    /// "Run next": the next instance starts for this queued job's runtime (a queued job's id or a prefix).
+    func pinQueuedJob(id: String) async throws
+    /// Clear a "run next" pin.
+    func unpinQueuedJob(id: String) async throws
     /// Start a benchmark run (it pauses the fleet while it measures); returns the run id.
     func benchStart(_ options: BenchmarkOptions) async throws -> String
     /// Progress, partial results and the finished report of a run (the latest when nil).
@@ -41,6 +45,10 @@ public protocol FleetServing: Sendable {
 
 extension FleetServing {
     public func status(includeUsage: Bool) async throws -> FleetStatus { try await status() }
+
+    /// A conformer with no queue behind it cannot pin.
+    public func pinQueuedJob(id: String) async throws { throw EngineError.unknownQueuedJob(id) }
+    public func unpinQueuedJob(id: String) async throws {}
 
     public func benchStart(_ options: BenchmarkOptions) async throws -> String {
         throw BenchmarkError.unsupported("\(logName) cannot run benchmarks")
@@ -156,6 +164,24 @@ public enum FleetBackend: Sendable {
         case .daemon(let client):
             let payload = try JSONEncoder().encode(Daemon.ForgeJobsRequest(forge: forge))
             try await client.perform { try $0.command(.skipQueuedJobs, payload: payload) }
+        }
+    }
+
+    public func pinQueuedJob(id: String) async throws {
+        switch self {
+        case .inProcess(let engine): try await engine.pinQueuedJob(id: id)
+        case .daemon(let client):
+            let payload = try JSONEncoder().encode(Daemon.QueuedJobRequest(id: id))
+            try await client.perform { try $0.command(.pinQueuedJob, payload: payload) }
+        }
+    }
+
+    public func unpinQueuedJob(id: String) async throws {
+        switch self {
+        case .inProcess(let engine): try await engine.unpinQueuedJob(id: id)
+        case .daemon(let client):
+            let payload = try JSONEncoder().encode(Daemon.QueuedJobRequest(id: id))
+            try await client.perform { try $0.command(.unpinQueuedJob, payload: payload) }
         }
     }
 
