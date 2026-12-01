@@ -109,17 +109,18 @@ launchctl kickstart -k gui/$(id -u)/com.kinhin.daemon
 
 GitHub allows one live message session per scale set. After a restart, GitHub can still hold the previous session until it
 lapses, so for a minute or two kinhin warns, then logs `established; listening for jobs`, and jobs flow again. This is
-[expected](/guide/forges/github#scale-set-troubleshooting-kinhin-side), and cancelling or re-creating a workflow does
-nothing for it. I mention it because the restart and the label bug overlapped, and it made the label bug look like a
-session bug. **Fix the label first.** If a run was queued before the label was right, cancel and rerun it so GitHub
-evaluates it again.
+[expected](/guide/forges/github#scale-set-troubleshooting-kinhin-side), and nothing you do to a workflow run changes it.
+
+I mention it because the restart and the label bug overlapped, and it made the label bug look like a session bug.
+**Fix the label first.** A run keeps the workflow file from the commit it started on, so re-running a stuck run asks for the
+same wrong label. Push the corrected workflow, cancel the stuck run, and start a new one (`workflow_dispatch` works).
 
 ## A checklist for the next repo
 
 1. Add a `routes:` entry for the repo, `tart` for macOS or `appleContainer` for Linux.
 2. Copy a `runs-on:` **exactly** from the scale-set names `kinhin status` shows. Use one label, not an array of pool labels.
 3. Start with `workflow_dispatch` and watch `kinhin pipeline`.
-4. If it sticks, check the label before anything else, then look for `session conflict` in the daemon log.
+4. If it sticks, check the label before anything else, then look for `session conflict` in the daemon log. A fixed label needs a new run, not a re-run.
 5. A VM going `ready` to `busy` confirms the assignment landed.
 
 ## The takeaway
