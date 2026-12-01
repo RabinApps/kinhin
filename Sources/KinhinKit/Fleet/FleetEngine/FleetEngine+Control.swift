@@ -283,9 +283,10 @@ extension FleetEngine {
         pollSoon()
     }
 
-    /// Clear a "run next" pin. Unpinning a job that is not pinned (or has left the queue) is not an error.
+    /// Clear a "run next" pin: the exact id, else the one pin the id is a prefix of. Unpinning a job that is not
+    /// pinned (or has left the queue) is not an error; an empty or ambiguous id is.
     public func unpinQueuedJob(id: String) async throws {
-        queuePins.withLock { pins in pins.removeAll { $0 == id || $0.hasPrefix(id) } }
+        try queuePins.withLock { pins in pins = try Self.pins(pins, clearing: id) }
         await republishPins()
         pollSoon()
     }
@@ -299,8 +300,19 @@ extension FleetEngine {
         }
     }
 
+    /// `pins` without the one `id` names: an exact id first (so clearing `github#7` leaves `github#77` pinned), else
+    /// the single pin `id` is a prefix of. No match changes nothing; an empty id or a prefix of several pins throws.
+    static func pins(_ pins: [String], clearing id: String) throws -> [String] {
+        guard !id.isEmpty else { throw EngineError.unknownQueuedJob(id) }
+        if pins.contains(id) { return pins.filter { $0 != id } }
+        let matches = pins.filter { $0.hasPrefix(id) }
+        guard matches.count <= 1 else { throw EngineError.unknownQueuedJob(id) }
+        return pins.filter { !matches.contains($0) }
+    }
+
     /// The queued job `id` names, by exact id or unambiguous prefix, from the last queue read.
     func resolveQueuedJob(_ id: String) async throws -> FleetJobsReport.Entry {
+        guard !id.isEmpty else { throw EngineError.unknownQueuedJob(id) }
         let jobs = await statusBox.get().queuedJobs ?? []
         if let exact = jobs.first(where: { $0.id == id }) { return exact }
         let partial = jobs.filter { $0.id?.hasPrefix(id) == true }
@@ -308,8 +320,9 @@ extension FleetEngine {
         return job
     }
 
-    /// The queue with the `pinned` jobs marked and listed first, in pin order; every other job keeps its first-in,
-    /// first-out order and every job keeps its `position`.
+    /// The queue with the `pinned` jobs marked and listed first, in pin order; the others return to first-in,
+    /// first-out order by `position` (an earlier pin or unpin may have left them shuffled), and every job keeps its
+    /// `position`.
     static func reordered(_ list: [FleetJobsReport.Entry], pinned: [String]) -> [FleetJobsReport.Entry] {
         var marked = list
         for index in marked.indices {
@@ -317,6 +330,9 @@ extension FleetEngine {
         }
         let byID = Dictionary(
             marked.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
-        return pinned.compactMap { byID[$0] } + marked.filter { $0.pinned != true }
+        let rest = marked.enumerated().filter { $0.element.pinned != true }
+            .sorted { ($0.element.position ?? .max, $0.offset) < ($1.element.position ?? .max, $1.offset) }
+            .map(\.element)
+        return pinned.compactMap { byID[$0] } + rest
     }
 }

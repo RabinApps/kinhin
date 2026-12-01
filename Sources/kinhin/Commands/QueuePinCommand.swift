@@ -40,8 +40,8 @@ enum QueuePinCommand {
         }
         print(
             set
-                ? "pinned \(id)\(place.map { " at place \($0 + 1)" } ?? ""): the next VM starts for its runtime, "
-                    + "pinned jobs in order. The forge still picks which job a runner takes."
+                ? "pinned \(id)\(place.map { " at place \($0 + 1)" } ?? ""): its runtime gets priority for the next VM "
+                    + "when it can take one, pinned jobs in order. The forge still picks which job a runner takes."
                 : "cleared the pin on \(id)")
     }
 

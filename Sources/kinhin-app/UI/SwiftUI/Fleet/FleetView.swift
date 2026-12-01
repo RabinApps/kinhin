@@ -213,12 +213,12 @@ struct FleetView: View {
         if model.pinCount > 1 {
             StatusText(
                 text:
-                    "Drag pinned jobs to set which runtime gets the next free VM first. The forge still picks which job a runner takes."
+                    "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes."
             )
         } else if model.hasPinnedJob {
             StatusText(
                 text:
-                    "Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes."
+                    "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes."
             )
         }
     }

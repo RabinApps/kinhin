@@ -10,8 +10,8 @@ The forge owns the queue. GitHub, GitLab and the others decide which job a free 
 job up in that order. What kinhin does decide is **which runtime gets the next VM**: each pass it counts the queued
 jobs per runtime and starts the VM for the runtime with the most unmet demand.
 
-**Run next** pins one job. While a pinned job waits, the scale plan starts the next VM for that job's runtime ahead of
-the runtime with the most demand. Two limits to know:
+**Run next** pins one job. While a pinned job waits, the scale plan gives the next VM to that job's runtime ahead of the
+runtime with the most demand, as long as that runtime can take one. Two limits to know:
 
 - The runner that comes up registers with the forge like any other, and the forge hands it whichever matching job it
   picks. A pin makes the right kind of VM appear sooner; it does not promise that this exact job runs first.
@@ -33,8 +33,10 @@ kinhin queue next ID --at N  # pin it at place N among the pinned jobs (1 = firs
 kinhin queue clear ID        # clear the pin
 ```
 
-`ID` is the id in the list, or any unique prefix of it. Both commands talk to the running daemon. `next` and `clear`
-exit 2 for an id that names no queued job (it may have started since you listed), and 4 when no daemon runs.
+`ID` is the id in the list, or any unique prefix of it. Both commands talk to the running daemon. `next` exits 2 for an
+id that names no queued job (it may have left the queue since you listed). `clear` exits 0 for a job that is not pinned
+or has left the queue, since there is nothing to clear, and exits 2 for an empty or ambiguous id; clearing an exact id
+never touches another pin that merely starts with it. Both exit 4 when no daemon runs.
 
 ## Fleet tab
 

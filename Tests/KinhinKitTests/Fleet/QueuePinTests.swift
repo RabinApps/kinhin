@@ -240,4 +240,68 @@ final class QueuePinTests: XCTestCase {
         let old = try JSONDecoder().decode(Daemon.QueuedJobRequest.self, from: Data(#"{"id":"github#7"}"#.utf8))
         XCTAssertNil(old.index)
     }
+
+    // MARK: - Review fixes
+
+    func testClearingAnExactIDLeavesAPinThatOnlySharesItsPrefix() throws {
+        let pins = ["github#7", "github#77", "github#9"]
+        XCTAssertEqual(try FleetEngine.pins(pins, clearing: "github#7"), ["github#77", "github#9"])
+        XCTAssertEqual(try FleetEngine.pins(pins, clearing: "github#77"), ["github#7", "github#9"])
+    }
+
+    func testClearingByAUniquePrefixNoMatchAndBadIDs() throws {
+        XCTAssertEqual(try FleetEngine.pins(["github#7", "gitea#9"], clearing: "gitea"), ["github#7"])
+        XCTAssertEqual(try FleetEngine.pins(["github#7"], clearing: "nope"), ["github#7"], "nothing to clear is fine")
+        XCTAssertThrowsError(try FleetEngine.pins(["github#7", "github#9"], clearing: "github#"), "ambiguous")
+        XCTAssertThrowsError(try FleetEngine.pins(["github#7"], clearing: ""), "an empty id must not clear every pin")
+    }
+
+    func testAnEmptyIDNeverPinsTheOnlyQueuedJob() async throws {
+        let engine = makeEngine(depth: 1, github: FakeGitHub())
+        try await engine.reconcileOnce()
+        do {
+            try await engine.pinQueuedJob(id: "")
+            XCTFail("an empty id is a prefix of every job")
+        } catch EngineError.unknownQueuedJob {
+        }
+        do {
+            try await engine.unpinQueuedJob(id: "")
+            XCTFail("an empty id must not clear pins")
+        } catch EngineError.unknownQueuedJob {
+        }
+    }
+
+    func testClearingAPinRestoresFirstInFirstOutOrder() {
+        func entry(_ n: Int) -> FleetJobsReport.Entry {
+            FleetJobsReport.Entry(name: "job \(n)", forge: "github", position: n, id: "github#\(n)")
+        }
+        let queue = [entry(1), entry(2), entry(3)]
+        let pinned = FleetEngine.reordered(queue, pinned: ["github#3"])
+        XCTAssertEqual(pinned.map(\.id), ["github#3", "github#1", "github#2"])
+        let cleared = FleetEngine.reordered(pinned, pinned: [])
+        XCTAssertEqual(cleared.map(\.id), ["github#1", "github#2", "github#3"], "C, A, B must not stay")
+        XCTAssertEqual(cleared.map(\.position), [1, 2, 3], "positions are untouched")
+    }
+
+    func testAPinnedJobPastTheDisplayCapStillListsFirstAndSetsPriority() async throws {
+        let engine = makeEngine(depth: 0, github: FakeGitHub())
+        let total = FleetStatus.queuedJobsLimit + 5
+        let jobs = (0..<total).map { n in
+            ForgeJob(
+                name: "job \(n)", runnerName: nil, repository: "acme/api",
+                correlation: JobCorrelation(jobID: "\(n)", enqueuedAt: Date(timeIntervalSince1970: Double(n))))
+        }
+        var snapshot = FleetEngine.queueSnapshot(
+            [(account: "github", jobs: jobs)], runtime: { $0.name == "job \(total - 1)" ? .docker : .tart })
+        XCTAssertEqual(snapshot.entries.count, FleetStatus.queuedJobsLimit)
+        XCTAssertFalse(snapshot.entries.contains { $0.id == "github#\(total - 1)" }, "the last job is past the cap")
+
+        engine.queuePins.withLock { $0 = ["github#\(total - 1)"] }
+        let pools = engine.applyPins(to: &snapshot, failedForges: [])
+        XCTAssertEqual(pools, [.docker], "its runtime still gets priority")
+        XCTAssertEqual(snapshot.entries.first?.id, "github#\(total - 1)", "and it lists first")
+        XCTAssertEqual(snapshot.entries.first?.pinned, true)
+        XCTAssertEqual(snapshot.entries.count, FleetStatus.queuedJobsLimit + 1, "the cap still limits the others")
+        XCTAssertEqual(engine.queuePins.withLock { $0 }, ["github#\(total - 1)"], "the pin is kept")
+    }
 }

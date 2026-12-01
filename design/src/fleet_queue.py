@@ -3,6 +3,8 @@
 Usage, from design/src (no OpenPencil app; run `python3 headless-fonts.py` once so text renders):
   python3 fleet_queue.py            the card and its states (once, on a file with the old card)
   python3 fleet_queue.py reorder    just the drag-to-order frames (safe to rerun)
+  python3 fleet_queue.py refresh    redraw the state frames in place after a copy change (safe to rerun)
+Every run patches a scratch copy and replaces kinhin-app.fig only when all steps succeed.
 Unlike `KFILE=../kinhin-app.fig python3 fleet.py` (which redraws the whole page) this leaves the rest of the page,
 including the vector sidebar icons, untouched. Run it on a file where the card is still the old one: the Running windows
 are resized by the card's height change, so a second run would grow them twice. Afterwards bind tokens and colours:
@@ -12,7 +14,8 @@ are resized by the card's height change, so a second run would grow them twice. 
 import json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIG = os.path.abspath(os.path.join(HERE, "../kinhin-app.fig"))
+REAL = os.path.abspath(os.path.join(HERE, "../kinhin-app.fig"))
+FIG = REAL  # while a run is in progress this is a scratch copy, so a failure leaves the real file as it was
 sys.path.insert(0, HERE)
 import lib, fleet
 
@@ -59,8 +62,11 @@ const h=old.height; old.remove(); return h"""))
 w.resize(w.width,w.height+card.height-{old_h}); {FIT} return 1""")
 
 
-def add_frame(name, jsx, x, y):
-    """Clone the in-process window, keep its sidebar and header row, and put the card under the header."""
+def add_frame(name, jsx, x=None, y=None):
+    """Clone the in-process window, keep its sidebar and header row, and put the card under the header. With no x
+    and y, an existing frame of that name keeps its place."""
+    if x is None or y is None:
+        x, y = js_json(f"""const f={win(name)}; return [f.x, f.y]""")
     hdr_h = float(js(f"""const page={PAGE}; for (const f of [...page.children]) if (f.name==={json.dumps(name)}) f.remove();
 const w={win("Fleet · Running (in-process)")}.clone(); page.appendChild(w);
 w.name={json.dumps(name)}; w.x={x}; w.y={y};
@@ -71,13 +77,13 @@ return keep[1].height"""))
 w.resize(w.width,Math.max(24+{hdr_h}+16+card.height+24,480)); {FIT} return 1""")
 
 
-if __name__ == "__main__" and "reorder" in sys.argv[1:]:
+def run_reorder():
     # Only the drag-to-order frames: add_frame replaces a frame of the same name, so this is safe to rerun.
     y = int(float(js(f"""return Math.max(...{PAGE}.children.map(f=>f.y+f.height))"""))) + 100
     add_frame("Fleet · Queued jobs (reorder pins)", fleet.queued(state="pinned-order"), 0, y)
     add_frame("Fleet · Queued jobs (reorder pins, dragging)", fleet.queued(state="dragging"), 1100, y)
     print("done")
-elif __name__ == "__main__":
+def run_all():
     replace_card("Fleet · Running (in-process)", fleet.queued(daemon=False, state="list"))
     replace_card("Fleet · Running (daemon)", fleet.queued(daemon=True, state="list"))
     # The Running windows grew: push every frame that sat below them down so nothing overlaps, then add the state
@@ -95,3 +101,24 @@ const below=p.children.filter(f=>f.y>=1600); return [t, below.length?Math.min(..
     add_frame("Fleet · Queued jobs (run next)", fleet.queued(state="pinned"), 0, y + 1250)
     add_frame("Fleet · Queued jobs (run next, error)", fleet.queued(state="pin-error"), 1100, y + 1500)
     print("done")
+
+
+def run_refresh():
+    """Redraw the frames whose copy changed, each where it already is."""
+    for name, state in (
+        ("Fleet · Queued jobs (run next)", "pinned"), ("Fleet · Queued jobs (run next, error)", "pin-error"),
+        ("Fleet · Queued jobs (reorder pins)", "pinned-order"),
+        ("Fleet · Queued jobs (reorder pins, dragging)", "dragging"),
+    ):
+        add_frame(name, fleet.queued(state=state))
+    print("done")
+
+
+if __name__ == "__main__":
+    # Work on a scratch copy and replace the real file only when every step succeeded.
+    import shutil, tempfile
+    scratch = os.path.join(tempfile.mkdtemp(), "kinhin-app.fig")
+    shutil.copyfile(REAL, scratch)
+    FIG = scratch
+    {"reorder": run_reorder, "refresh": run_refresh}.get(sys.argv[1] if len(sys.argv) > 1 else "", run_all)()
+    os.replace(scratch, REAL)

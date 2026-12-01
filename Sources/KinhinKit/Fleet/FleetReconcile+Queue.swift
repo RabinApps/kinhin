@@ -12,6 +12,9 @@ extension FleetEngine {
         /// jobs a scale-set runner already took first (their runners count as coverage), then the waiting jobs
         /// oldest first, so advancing past the covered prefix lands on the oldest job that is still waiting.
         var datesByForge: [String: [RuntimeID: [Date]]]
+        /// Every waiting job in first-in, first-out order, before the display cap: a pinned job past the cap still
+        /// lists and still counts for runtime priority.
+        var all: [FleetJobsReport.Entry] = []
         /// The id of every waiting job (not only the capped head): a pin is dropped when its id leaves this set.
         var waitingIDs: Set<String> = []
     }
@@ -56,7 +59,7 @@ extension FleetEngine {
         let ordered = FleetJobsReport.fifo(entries)
         return QueueSnapshot(
             entries: Array(ordered.prefix(FleetStatus.queuedJobsLimit)), byForge: byForge, datesByForge: dates,
-            waitingIDs: ids)
+            all: ordered, waitingIDs: ids)
     }
 
     /// Running jobs with a job two forges both reported counted once: the same runner, job and repository.
@@ -77,14 +80,17 @@ extension FleetEngine {
             if failedForges.isEmpty { pins.removeAll { !queue.waitingIDs.contains($0) } }
             return pins
         }
+        // From every waiting job, not the capped head: a pinned job past the cap still lists first and still counts.
         let byID = Dictionary(
-            queue.entries.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
+            queue.all.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
         let pinned = pins.compactMap { byID[$0] }.map { entry -> FleetJobsReport.Entry in
             var marked = entry
             marked.pinned = true
             return marked
         }
-        queue.entries = pinned + queue.entries.filter { entry in !pins.contains { $0 == entry.id } }
+        let pinnedIDs = Set(pins)
+        let rest = queue.all.filter { entry in entry.id.map { !pinnedIDs.contains($0) } ?? true }
+        queue.entries = pinned + Array(rest.prefix(FleetStatus.queuedJobsLimit))
         var pools: [RuntimeID] = []
         for entry in pinned {
             if let pool = entry.pool.flatMap(RuntimeID.init(rawValue:)), !pools.contains(pool) { pools.append(pool) }

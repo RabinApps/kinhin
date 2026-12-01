@@ -9664,49 +9664,49 @@
         }
       }
     },
-    "Couldn't pin %@ — it already started running." : {
+    "Couldn't pin %@ — it is no longer queued." : {
       "comment" : "Queued work: the job left the queue before it could be pinned",
       "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر تثبيت %@ — بدأ تشغيله بالفعل."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ konnte nicht vorgemerkt werden — es läuft bereits."
+            "value" : "%@ konnte nicht vorgemerkt werden — es ist nicht mehr in der Warteschlange."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo fijar %@: ya empezó a ejecutarse."
+            "value" : "No se pudo fijar %@: ya no está en cola."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d’épingler %@ : il a déjà démarré."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן להצמיד את %@ — הוא כבר התחיל לרוץ."
+            "value" : "Impossible d’épingler %@ : il n’est plus en file."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile fissare %@: è già in esecuzione."
+            "value" : "Impossibile fissare %@: non è più in coda."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ を固定できませんでした — すでに実行が始まっています。"
+            "value" : "%@ を固定できませんでした — すでにキューにありません。"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להצמיד את %@ — הוא כבר לא בתור."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تثبيت %@ — لم يعد في الطابور."
           }
         }
       }
@@ -12276,49 +12276,49 @@
         }
       }
     },
-    "Drag pinned jobs to set which runtime gets the next free VM first. The forge still picks which job a runner takes." : {
+    "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes." : {
       "comment" : "StatusText in FleetView",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime den nächsten freien VM-Platz zuerst bekommt. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
+            "value" : "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastra los trabajos fijados para decidir qué runtime recibe primero el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner."
+            "value" : "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faites glisser les jobs épinglés pour choisir quel runtime reçoit d’abord la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
+            "value" : "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trascina i job fissati per scegliere quale runtime riceve per primo il prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner."
+            "value" : "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "固定したジョブをドラッグして、どのランタイムが次の空き VM 枠を先に得るかを決めます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
+            "value" : "固定したジョブをドラッグして、次の空き VM 枠でどのランタイムを優先するかを決めます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "גררו משימות מוצמדות כדי לקבוע איזו סביבת הרצה תקבל קודם את מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+            "value" : "גררו משימות מוצמדות כדי לקבוע לאיזו סביבת הרצה תהיה עדיפות על מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اسحب المهام المثبّتة لتحديد أي بيئة تشغيل تحصل أولاً على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
+            "value" : "اسحب المهام المثبّتة لتحديد أي بيئة تشغيل لها الأولوية على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
           }
         }
       }
@@ -22035,6 +22035,12 @@
     "Move down" : {
       "comment" : "Text in FleetQueueRow",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل لأسفل"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22053,6 +22059,12 @@
             "value" : "Descendre"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הורדה"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22064,24 +22076,18 @@
             "state" : "translated",
             "value" : "下へ"
           }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הורדה"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نقل لأسفل"
-          }
         }
       }
     },
     "Move up" : {
       "comment" : "Text in FleetQueueRow",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل لأعلى"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22100,6 +22106,12 @@
             "value" : "Monter"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "העלאה"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22110,18 +22122,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上へ"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "העלאה"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نقل لأعلى"
           }
         }
       }
@@ -26584,49 +26584,49 @@
         }
       }
     },
-    "Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes." : {
+    "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes." : {
       "comment" : "StatusText in FleetView",
       "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تحصل المهام المثبّتة على خانة الـVM الحرة التالية لبيئة تشغيلها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorgemerkte Jobs bekommen den nächsten freien VM-Platz für ihre Runtime. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
+            "value" : "Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los trabajos fijados reciben el siguiente hueco de VM libre para su runtime. La forja sigue decidiendo qué trabajo toma un runner."
+            "value" : "Los trabajos fijados tienen prioridad en el siguiente hueco de VM libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les jobs épinglés obtiennent la prochaine VM libre pour leur runtime. C’est toujours la forge qui choisit le job qu’un runner prend."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "משימות מוצמדות מקבלות את מקום ה־VM הפנוי הבא עבור סביבת ההרצה שלהן. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+            "value" : "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I job fissati ottengono il prossimo slot VM libero per il loro runtime. È sempre la forge a scegliere quale job prende un runner."
+            "value" : "I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "固定したジョブは、そのランタイムの次の空き VM 枠を得ます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
+            "value" : "固定したジョブは、そのランタイムが受け入れられる場合に、次の空き VM 枠で優先されます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות מוצמדות מקבלות עדיפות על מקום ה־VM הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحصل المهام المثبّتة على الأولوية في خانة الـVM الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
           }
         }
       }

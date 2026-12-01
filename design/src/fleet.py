@@ -47,17 +47,17 @@ def queued(daemon=False,state="list",de=False):
     if state=="stale":
         return card("Queued work","Oldest first · last checked 3m ago",qlist(QJOBS[:2])+status("Couldn't reach GitHub · acme — showing the last result.","warn"))
     if state=="pinned":
-        return card("Queued work","Oldest first · 1 pinned · 5 queued",qlist(QJOBS,pin=3)+status("Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes.")+tail0(daemon,forge))
+        return card("Queued work","Oldest first · 1 pinned · 5 queued",qlist(QJOBS,pin=3)+status("Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.")+tail0(daemon,forge))
     if state in ("pinned-order","dragging"):
         drag=state=="dragging"
         e2e=("e2e","acme/web","macOS (Tart)","waiting 2m"); deploy=("deploy","acme/infra","Docker","waiting 40s")
         pins=([dropline()] if drag else [])+[qpin(1,*e2e)]+[qpin(2,*deploy,lifted=drag)]
         rest=[qrow(*r) for r in QJOBS[:3]]
-        hint=status("Drag pinned jobs to set which runtime gets the next free VM first. The forge still picks which job a runner takes.")
+        hint=status("Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.")
         sub="Oldest first · 2 pinned · 5 queued"
         return card("Queued work",sub,vcol(*pins,*rest,hint,gap=6)+tail0(daemon,forge))
     if state=="pin-error":
-        return card("Queued work","Oldest first · 5 queued",qlist(QJOBS,note="Couldn't pin e2e — it already started running.")+tail0(daemon,forge))
+        return card("Queued work","Oldest first · 5 queued",qlist(QJOBS,note="Couldn't pin e2e — it is no longer queued.")+tail0(daemon,forge))
     more=12 if state=="long" else 0
     tail=status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.","warn") if daemon else forge
     sub=("Oldest first · 17 queued" if more else "Oldest first · 5 queued")

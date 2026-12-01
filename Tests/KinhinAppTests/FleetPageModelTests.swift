@@ -201,7 +201,7 @@ final class FleetPageModelTests: MainWindowTestCase {
         fake.commandError = EngineError.unknownQueuedJob("github#0")
         models.fleetModel.runNext(models.fleetModel.queueRows[0])
         await waitUntil("note set") { models.fleetModel.queueNote != nil }
-        XCTAssertEqual(models.fleetModel.queueNote, "Couldn't pin job 0 — acme/api — it already started running.")
+        XCTAssertEqual(models.fleetModel.queueNote, "Couldn't pin job 0 — acme/api — it is no longer queued.")
     }
 
     // MARK: - Drag to order

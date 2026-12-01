@@ -110,7 +110,7 @@ extension FleetModel {
             } catch {
                 if let engine = error as? EngineError, case .unknownQueuedJob = engine {
                     queueNote = String(
-                        localized: "Couldn't pin \(title) — it already started running.", bundle: .l10n,
+                        localized: "Couldn't pin \(title) — it is no longer queued.", bundle: .l10n,
                         comment: "Queued work: the job left the queue before it could be pinned")
                 } else {
                     queueNote = error.localizedDescription
