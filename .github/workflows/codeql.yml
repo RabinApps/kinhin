@@ -108,10 +108,10 @@ jobs:
 
       - name: Build Swift package
         if: matrix.language == 'swift'
-        # CodeQL's tracer runs x86_64 on the Apple Silicon runner and its children inherit that preference, so SwiftPM's
-        # arm64-only manifest helper fails with "Bad CPU type"; --arch pins the build back to arm64. `arch -arm64`
-        # also worked but it is a protected system binary that strips the tracer, so CodeQL saw no Swift code.
-        run: swift build --arch arm64
+        # CodeQL's tracer is an x86_64 binary (Rosetta on the Apple Silicon runner) and cannot follow arm64 children, so
+        # an arm64 build compiles untraced ("no source code seen"), while a plain build mixes x86_64 processes with
+        # SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64.
+        run: arch -x86_64 swift build
 
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
