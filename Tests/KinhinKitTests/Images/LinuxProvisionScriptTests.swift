@@ -172,8 +172,12 @@ final class LinuxProvisionScriptTests: XCTestCase {
 
     /// The wrapper reaches the container on stdin, so a script that reads stdin must not eat the cleanup line.
     func testAScriptReadingStdinCannotSwallowTheWrapperCleanup() throws {
+        // Run against a test-owned path, never the host's /tmp/kinhin-provision.sh.
+        let scriptPath = scratch.appendingPathComponent("kinhin-provision.sh").path
         let wrapper = ImagePreparer.provisionWrapperScript(
-            contentBase64: Data("cat >/dev/null\n".utf8).base64EncodedString())
+            contentBase64: Data("cat >/dev/null\n".utf8).base64EncodedString()
+        ).replacingOccurrences(of: "/tmp/kinhin-provision.sh", with: scriptPath)
+        XCTAssertTrue(wrapper.contains(scriptPath))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-s"]
@@ -184,7 +188,7 @@ final class LinuxProvisionScriptTests: XCTestCase {
         try stdin.fileHandleForWriting.close()
         process.waitUntilExit()
         XCTAssertEqual(process.terminationStatus, 0)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: "/tmp/kinhin-provision.sh"), "cleanup ran")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: scriptPath), "cleanup ran")
     }
 
     // MARK: - Config keys
