@@ -1,0 +1,132 @@
+---
+title: "Three repos on one M5 Mac mini: macOS VMs, Linux containers, and the runs-on label that stuck my jobs"
+description: A field report from running kinhin on a single M5 Mac mini for three GitHub repositories. How I split work between Tart and Apple container, and why one wrong runs-on label left jobs queued while everything looked healthy.
+sidebar: false
+aside: false
+---
+
+# Three repos on one M5 Mac mini: macOS VMs, Linux containers, and the runs-on label that stuck my jobs
+
+_Tuesday, December 1, 2026 · Alex Rabin_
+
+**kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
+registers a one-job runner, lets it run, then deletes it. This post is a field report, not a release: one Mac mini, three
+repositories, two runtimes, and the one mistake that cost me an afternoon.
+
+## The machine and the layout
+
+| Spec    | Detail                                      |
+| ------- | ------------------------------------------- |
+| Host    | Mac mini M5, arm64 (macOS 27 when I wrote this) |
+| CPU     | 18 cores                                    |
+| Memory  | 64 GB                                       |
+| Network | [Softnet](/guide/security) on, VMs cannot reach the LAN |
+
+The Mac serves three repositories in one GitHub organization:
+
+| Repo                       | Runtime         | What it builds             |
+| -------------------------- | --------------- | -------------------------- |
+| kinhin itself              | Tart (macOS)    | Swift tests and TSan       |
+| A Node and Cloudflare app  | Apple container | Tests, typecheck, deploys  |
+| A second Linux workload    | Apple container | Linux jobs                 |
+
+Whole repositories are routed to a runtime in `config.yaml`, and anything unmatched falls back to the default runtime:
+
+```yaml
+runtimes:
+  default: appleContainer
+  budget: { tart: 0.625, appleContainer: 0.375 }
+  routes:
+    - { pattern: "your-org/macos-app", runtime: tart }
+```
+
+The Linux side uses two [container pools](/guide/runtimes), a small one for cheap checks and a large one, capped at one
+job at a time, for deploys:
+
+```yaml
+container:
+  pools:
+    linux-small: { labels: [linux, linux-small], cpus: 2, memory_gb: 4, min_idle: 1 }
+    linux-large: { labels: [linux, linux-large], cpus: 4, memory_gb: 8, min_idle: 0, max: 1 }
+```
+
+Apple's terms cap a Mac at two macOS VMs at once, so the Tart side is always small. The Linux containers share whatever
+budget is left.
+
+## The stuck jobs
+
+A deploy job sat **Queued** for hours with an empty `runner_name`. The daemon was healthy. `kinhin status` showed ready
+VMs. No `[scaleset]` error anywhere. Nothing was wrong except that GitHub never handed the job to kinhin.
+
+The cause is how [scale-set mode](/guide/forges/github#scale-set-mode-in-kinhin) works. GitHub assigns a job to a scale
+set only when the scale set carries **every** label the job asks for, and the label that matters is the scale set's
+**name**. The names are not the same as the pool names in `config.yaml`:
+
+| `runs-on:`                     | Result                                                          |
+| ------------------------------ | --------------------------------------------------------------- |
+| `kinhin-container-linux-large` | Works: the large pool's scale set                               |
+| `kinhin-container-linux-small` | Works: the small pool's scale set                               |
+| `kinhin-xcode-27`              | Works: my Xcode image is named `xcode-27`                       |
+| `kinhin-xcode`                 | Stuck here: I have no image named `xcode`                       |
+| `[kinhin-container, linux-small]` | Stuck: `linux-small` is a pool label, not a scale-set label |
+
+The pool is `linux-small`, but the thing a workflow targets is `kinhin-container-linux-small`. I had the workflow
+for kinhin's own CI asking for `kinhin-xcode` when the image's scale set is `kinhin-xcode-27`. One word of difference, and
+the job waits forever with no error.
+
+The fix was to use a single exact label per job. I also split each Linux workflow in two, so cheap checks use the small pool
+and the deploy uses the large one:
+
+```yaml
+jobs:
+  test-and-typecheck:
+    runs-on: kinhin-container-linux-small
+    steps: # test, typecheck
+
+  deploy:
+    needs: test-and-typecheck
+    runs-on: kinhin-container-linux-large
+    steps: # wrangler deploy
+```
+
+The `-27` is my naming, not kinhin's. kinhin names the scale set `kinhin-<image>` after whatever you called the image entry,
+so your label may differ, and it follows the image's name rather than its Xcode version.
+
+### When Xcode or macOS changes
+
+This is the part that will go stale. If I rebuild the same image on a newer base, the label stays and no workflow changes. If I
+rename it to `xcode-28`, every `runs-on:` has to change, and jobs left on the old name wait forever without an error. So next
+time I'll name the image `xcode` and rebuild it in place, and try betas as a separate opt-in image. The steps are in
+[Upgrading Xcode or macOS images](/guide/upgrading-xcode-macos-images).
+
+## The second problem: a restart
+
+While chasing this I restarted the daemon, and the log filled with `session conflict` warnings:
+
+```bash
+launchctl kickstart -k gui/$(id -u)/com.kinhin.daemon
+```
+
+GitHub allows one live message session per scale set. After a restart, GitHub can still hold the previous session until it
+lapses, so for a minute or two kinhin warns, then logs `established; listening for jobs`, and jobs flow again. This is
+[expected](/guide/forges/github#scale-set-troubleshooting-kinhin-side), and cancelling or re-creating a workflow does
+nothing for it. I mention it because the restart and the label bug overlapped, and it made the label bug look like a
+session bug. **Fix the label first.** If a run was queued before the label was right, cancel and rerun it so GitHub
+evaluates it again.
+
+## A checklist for the next repo
+
+1. Add a `routes:` entry for the repo, `tart` for macOS or `appleContainer` for Linux.
+2. Copy a `runs-on:` **exactly** from the scale-set names `kinhin status` shows. Use one label, not an array of pool labels.
+3. Start with `workflow_dispatch` and watch `kinhin pipeline`.
+4. If it sticks, check the label before anything else, then look for `session conflict` in the daemon log.
+5. A VM going `ready` to `busy` confirms the assignment landed.
+
+## The takeaway
+
+kinhin's scale-set names are the authoritative `runs-on:` labels. When a job is queued, the runner name is empty, and the
+daemon looks healthy, a label mismatch is the first thing to check. Nothing errors, because from GitHub's side nothing is
+wrong: no scale set matched, so no one was asked.
+
+The reference for all of this is [Troubleshooting](/guide/troubleshooting) and the
+[GitHub scale-set notes](/guide/forges/github#scale-set-mode-in-kinhin).
