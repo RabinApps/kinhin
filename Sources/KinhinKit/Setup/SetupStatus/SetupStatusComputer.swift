@@ -242,6 +242,21 @@ public struct SetupStatusComputer: Sendable {
         if case .parsed(let cfg) = evaluation, cfg.provisionScript != nil {
             checks.append(Self.provisionScriptCheck(cfg))
         }
+        // The Linux runtimes' own keys get the same row, so a missing script is caught before a long bake.
+        if case .parsed(let cfg) = evaluation {
+            if let script = cfg.activeDocker?.provisionScript {
+                checks.append(
+                    Self.provisionScriptCheck(
+                        script: script, key: "docker.provision_script", id: "docker-provision-script",
+                        title: "Docker provision script"))
+            }
+            if let script = cfg.activeContainer?.provisionScript {
+                checks.append(
+                    Self.provisionScriptCheck(
+                        script: script, key: "container.provision_script", id: "container-provision-script",
+                        title: "Container provision script"))
+            }
+        }
 
         // 5. Token(s) — one row per configured account, in config order. The
         // legacy per-forge rows are gone: every forge is an accounts: entry.

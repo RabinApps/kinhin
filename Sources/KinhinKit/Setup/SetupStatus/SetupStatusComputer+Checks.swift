@@ -35,34 +35,29 @@ extension SetupStatusComputer {
     /// a fix row pointing at config.yaml. Only called for configs that
     /// declare `provision_script`.
     static func provisionScriptCheck(_ cfg: KinhinConfig) -> SetupCheckResult {
+        provisionScriptCheck(
+            script: cfg.provisionScript, key: "provision_script", id: "provision-script", title: "Provision script")
+    }
+
+    /// The same row for one Linux runtime's own key (`docker.provision_script`, `container.provision_script`).
+    static func provisionScriptCheck(script: String?, key: String, id: String, title: String) -> SetupCheckResult {
         func broken(_ detail: String) -> SetupCheckResult {
-            SetupCheckResult(
-                id: "provision-script",
-                title: "Provision script",
-                ok: false,
-                detail: detail,
-                action: "repair_provision_script"
-            )
+            SetupCheckResult(id: id, title: title, ok: false, detail: detail, action: "repair_provision_script")
         }
         do {
-            let resolved = try ImagePreparer.resolveProvisionScript(cfg.provisionScript)
+            let resolved = try ImagePreparer.resolveProvisionScript(script)
             return SetupCheckResult(
-                id: "provision-script",
-                title: "Provision script",
-                ok: true,
-                detail: "script found: \(resolved?.path ?? "")",
-                action: nil
-            )
+                id: id, title: title, ok: true, detail: "script found: \(resolved?.path ?? "")", action: nil)
         } catch let error as ImageError {
             guard case .provisionScriptUnreadable(let path, let reason) = error else {
-                return broken("\(cfg.provisionScript ?? "") (unusable)")
+                return broken("\(script ?? "") (unusable)")
             }
             if reason == "script is empty" {
-                return broken("\(path) is empty — add commands or remove provision_script from config.yaml")
+                return broken("\(path) is empty — add commands or remove \(key) from config.yaml")
             }
             return broken("missing or unreadable at \(path) — fix the path in config.yaml")
         } catch {
-            return broken("\(cfg.provisionScript ?? "") (unusable: \(error))")
+            return broken("\(script ?? "") (unusable: \(error))")
         }
     }
 

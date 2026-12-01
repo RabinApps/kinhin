@@ -257,7 +257,9 @@ enum CommandCatalog {
                     command: .imagePrepare,
                     summary: "Build the runner base image (slow, once)",
                     flags: [
-                        .value("--provision-script", "FILE", "Run this script in the VM after the agents install"),
+                        .value(
+                            "--provision-script", "FILE",
+                            "Run this script in the image after the agents install (VM, docker, container)"),
                         .value("--image", "NAME", "Build one named image from the config's images: list"),
                         .bool("--all", "Build image: and every images: entry (--container: every pool)"),
                         .value("--project", "OWNER/NAME", "Bake that repo's toolchains into a derived image now"),

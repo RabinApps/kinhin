@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- `container.provision_script` and `docker.provision_script` (and `--provision-script` for `kinhin image prepare --container` / `--docker`) bake a script of your own into the Linux images after the runner agents install, as the top-level `provision_script` does for the macOS VM. The top-level key is not applied to Linux bakes. See [toolchains](docs/toolchains.md#bake-tools-into-the-base-image).
+
 **Changed**
 
 - On phones the docs navigation opens as a drawer over the page from the left — from the right in right-to-left locales — with a scrim and a close button in its top corner, instead of opening above the article (where it was out of sight once you had scrolled down). While it is open the page behind it neither scrolls nor takes the keyboard: Tab stays within the drawer, Escape, the close button and the scrim close it, and the keyboard goes back to the ☰ bar. That bar and the site header stay visible over the drawer, and the main menu opens above them both.

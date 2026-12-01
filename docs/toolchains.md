@@ -20,9 +20,15 @@ downloading the toolchain in every job. The [shared cache](#the-shared-download-
 
 ## Bake tools into the base image
 
-`kinhin image prepare` can run **your provision script** inside the VM once, after the runner agents are installed.
-Every runner then boots with whatever the script installed. The script runs as the `admin` user, and a failure aborts
-the prepare and leaves the previous image intact.
+`kinhin image prepare` can run **your provision script** inside the image once, after the runner agents (and any
+managed toolchains) are installed. Every runner then starts with whatever the script installed. A failure aborts the
+prepare and leaves the previous image intact.
+
+- **Tart VM:** the top-level `provision_script` runs as the `admin` user on the guest's OS (macOS: `brew`, `mise`).
+- **Docker and Apple container:** `docker.provision_script` and `container.provision_script` run as `root` in a
+  Debian/Ubuntu image, so write them for `apt-get` (and `mise`), not `brew`. The container key applies to every pool's
+  image. The top-level key is never used for these, so a macOS script cannot break a Linux bake.
+- `--provision-script FILE` overrides the key for the runtime being prepared.
 
 ```bash
 #!/bin/bash
@@ -43,12 +49,18 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 provision_script: "~/kinhin/provision.sh"
 ```
 
-- **The script is your version pin.** Every prepare rebuilds from the pristine upstream image, so edit the script and
-  re-run prepare to change toolchains. Homebrew and mise are both in the base image.
+- **The script is your version pin.** A Tart prepare rebuilds from the pristine upstream image, so edit the script and
+  re-run prepare to change toolchains. Homebrew and mise are both in the base image. A Docker or Apple container
+  prepare from the CLI also starts from the configured `base_image`, but a rebuild from the app starts from the
+  previous bake when there is one, so a package the script no longer installs can stay in the image: bake from the
+  CLI to start clean.
 - **Need full Xcode?** Don't install it from a script (tens of GB). Point `image:` (or `image prepare --source`) at
   Cirrus Labs' `macos-tahoe-xcode:16`, `macos-golden-gate-xcode` or `macos-runner:tahoe` images instead.
-- The script has its own 30-minute budget. A configured script that is missing or empty fails the setup checklist
-  before a long prepare starts.
+- The script has a 30-minute budget. Docker enforces it on the script alone; Apple container adds it to the whole
+  build's timeout, shared with the agent and toolchain steps. A configured script (the top-level key, or `docker.` /
+  `container.` `provision_script`) that is missing or empty fails the setup checklist before a long prepare starts
+  (Docker and container rows only while that runtime is enabled). For Docker and Apple container a blank
+  `--provision-script` is rejected rather than read as "no script"; for Tart it still means no script.
 
 ## Per-project toolchains
 
