@@ -22,6 +22,17 @@ final class BakedImageStoreTests: XCTestCase {
         XCTAssertNil(record.previous)
     }
 
+    /// A CLI check on a fresh install records its baseline before anything has created the state directory.
+    func testTheFirstRecordCreatesTheStateDirectory() throws {
+        let parent = try makeDirectory()
+        let missing = parent.appendingPathComponent("state", isDirectory: true)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path))
+
+        BakedImageStore(directory: missing).recordBake(image: "xcode", source: source, digest: "sha256:aa")
+
+        XCTAssertEqual(BakedImageStore(directory: missing).record(for: "xcode")?.current, "sha256:aa")
+    }
+
     func testARebakeKeepsTheEarlierDigestsNewestFirst() throws {
         let store = BakedImageStore(directory: try makeDirectory())
         store.recordBake(image: "xcode", source: source, digest: "sha256:aa")

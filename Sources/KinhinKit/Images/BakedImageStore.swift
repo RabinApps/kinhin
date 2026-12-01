@@ -95,6 +95,10 @@ public final class BakedImageStore: Sendable {
     private func persist() {
         let records = all
         bestEffort("images", "persisting \(records.count) baked image record(s)") {
+            // The first record can be written before anything else has made the state directory (a CLI check on a
+            // fresh install), and a write into a missing directory fails.
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             try encoder.encode(records).write(to: url, options: .atomic)
