@@ -43,6 +43,7 @@ export const sidebar: SidebarItem[] = [
       { text: 'Runtimes & routing', link: '/guide/runtimes' },
       { text: 'How scaling works', link: '/guide/scaling' },
       { text: 'Toolchains & shared cache', link: '/guide/toolchains' },
+      { text: 'Upgrading Xcode or macOS images', link: '/guide/upgrading-xcode-macos-images' },
       { text: 'Requeue and skip queued jobs', link: '/guide/requeue-skip' },
       { text: 'The healing agent', link: '/guide/healing' },
       { text: 'Telemetry (OpenTelemetry)', link: '/guide/telemetry' },
