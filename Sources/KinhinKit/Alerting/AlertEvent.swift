@@ -13,7 +13,7 @@ public enum AlertSeverity: String, Codable, Sendable, Comparable, CaseIterable {
     /// (spawn backoff, orphan sweeps) are warnings; everything else needs attention.
     static func of(source: String) -> AlertSeverity {
         switch source {
-        case "spawn-backoff", "orphans": return .warning
+        case "spawn-backoff", "orphans", "image-update": return .warning
         default: return .critical
         }
     }

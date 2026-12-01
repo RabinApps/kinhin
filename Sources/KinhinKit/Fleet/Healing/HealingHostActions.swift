@@ -12,6 +12,8 @@ public struct HealingHostActions: Sendable {
     var repairTart: @Sendable (KinhinConfig) async throws -> String
     var tartHealth: @Sendable (KinhinConfig) async -> TartHealth
     var setupChecks: @Sendable (KinhinConfig) async -> [SetupCheckResult]
+    /// Rebuilds the named image from its registry source (the image name; the primary `image:` included).
+    var updateImage: @Sendable (KinhinConfig, String) async throws -> String
 
     init(
         pruneToolchainCache: @escaping @Sendable (KinhinConfig) async throws -> String,
@@ -20,7 +22,10 @@ public struct HealingHostActions: Sendable {
         repairRuntime: @escaping @Sendable (RuntimeID) async throws -> String,
         repairTart: @escaping @Sendable (KinhinConfig) async throws -> String,
         tartHealth: @escaping @Sendable (KinhinConfig) async -> TartHealth,
-        setupChecks: @escaping @Sendable (KinhinConfig) async -> [SetupCheckResult]
+        setupChecks: @escaping @Sendable (KinhinConfig) async -> [SetupCheckResult],
+        updateImage: @escaping @Sendable (KinhinConfig, String) async throws -> String = { _, _ in
+            throw EngineError.healingFailed("host fixes are off in this engine")
+        }
     ) {
         self.pruneToolchainCache = pruneToolchainCache
         self.pruneImages = pruneImages
@@ -29,6 +34,7 @@ public struct HealingHostActions: Sendable {
         self.repairTart = repairTart
         self.tartHealth = tartHealth
         self.setupChecks = setupChecks
+        self.updateImage = updateImage
     }
 
     /// Does nothing outside the engine: every host fix fails with a clear
@@ -114,5 +120,9 @@ public struct HealingHostActions: Sendable {
             return repair.title
         },
         tartHealth: { config in await TartHealthProbe(configuredPath: config.tartPath).check() },
-        setupChecks: { config in await SetupStatusComputer(config: .loaded(config)).compute().checks })
+        setupChecks: { config in await SetupStatusComputer(config: .loaded(config)).compute().checks },
+        updateImage: { config, image in
+            try await ImageBuildService.rebuild(.tart, config: config, image: image)
+            return "rebuilt \(image) from the latest version"
+        })
 }

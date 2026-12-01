@@ -32,6 +32,8 @@ enum HealingPlaybook {
             return []
         case .setupCheck:
             return setupFixes(signal)
+        case .imageStale:
+            return [Remediation(.updateImage, subject: signal.subject)]
         }
     }
 
@@ -39,7 +41,7 @@ enum HealingPlaybook {
     /// read that fails once, or a teardown that fails once, heals by itself.
     static func minimumAge(of kind: HealingSignal.Kind) -> TimeInterval {
         switch kind {
-        case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck: return 0
+        case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck, .imageStale: return 0
         case .accountDetached: return 60
         case .queueUnreadable, .reconcileFailing: return 120
         case .teardownStuck: return 600
@@ -64,8 +66,8 @@ enum HealingPlaybook {
         case .diskPressure, .reconcileFailing:
             return context.cacheAutoPrune
                 ? [Remediation(.pruneToolchainCache), Remediation(.pruneImages)] : [Remediation(.pruneImages)]
-        case .credentials, .setupCheck, .teardownStuck:
-            // Tokens, setup and a stuck teardown are the user's: nothing for a model to pick.
+        case .credentials, .setupCheck, .teardownStuck, .imageStale:
+            // Tokens, setup, a stuck teardown and an image update each have one answer: nothing for a model to pick.
             return []
         }
     }

@@ -52,6 +52,7 @@ extension FleetEngine: HealingActions {
                 detail: "instance \(record.id) could not be removed: \(record.error ?? "unknown error")")
         }
         signals += await spawnFailureSignals(now: now)
+        signals += imageUpdateSignals()
         // The setup checklist spawns processes and reads the Keychain: run it once, then again only while it
         // reported problems (to see them fixed) or runners keep failing (to learn why), at most once a probeTTL.
         let cached = healing.cachedProbe("setup")
@@ -210,6 +211,9 @@ extension FleetEngine: HealingActions {
             return try await healingHost.repairRuntime(runtime)
         case .repairTart:
             return try await healingHost.repairTart(config)
+        case .updateImage:
+            guard let image = fix.subject else { throw EngineError.healingFailed("no image named for the update") }
+            return try await updateImage(image)
         case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
             throw EngineError.healingFailed("\(fix.summary) is yours to do; kinhin never does it on its own")
         }

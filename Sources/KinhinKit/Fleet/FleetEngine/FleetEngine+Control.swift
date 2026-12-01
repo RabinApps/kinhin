@@ -104,6 +104,7 @@ extension FleetEngine {
         await recoverIfNeeded()
         await startAttachedListeners()
         startCachePruneSweepIfNeeded()
+        startImageUpdateChecksIfNeeded()
         let task = Task { [weak self] () -> Void in
             guard let self else { return }
             await self.reconcileLoop()
@@ -122,6 +123,7 @@ extension FleetEngine {
         reconcileTask = nil
         cachePruneTask?.cancel()
         cachePruneTask = nil
+        stopImageUpdateChecks()
         // A token replaced while stopped must not survive into the next run
         // via the cache (minted under the old PAT's authority).
         invalidateRegistrationTokens()
