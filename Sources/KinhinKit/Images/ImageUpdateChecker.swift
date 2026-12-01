@@ -20,6 +20,23 @@ public struct ImageUpdateCandidate: Sendable, Equatable {
     }
 }
 
+extension Router.Snapshot {
+    /// Whether work can land on Tart: it is the default pool, a route names it, or named images or a warm pool need it.
+    /// (Explicit routing always lists a tart pool; that alone does not make a Docker fleet need tart.)
+    func usesTart(warmPool: Int) -> Bool {
+        model.defaultRuntime == .tart || model.routes.contains { $0.runtime == .tart } || !images.isEmpty
+            || warmPool > 0
+    }
+}
+
+extension KinhinConfig {
+    /// Whether this config runs Tart VMs, by the rule the engine uses. A Docker-only or Apple-container-only fleet
+    /// does not, so it has no macOS image worth asking a registry about.
+    public func usesTart(host: HostResources) -> Bool {
+        Router.Snapshot.make(config: self, host: host).usesTart(warmPool: warmPool)
+    }
+}
+
 /// The key an image is tracked by: which runtime it is for and its own name.
 public enum ImageUpdateKey {
     public static func container(_ name: String) -> String { "container:\(name)" }
@@ -59,7 +76,9 @@ public struct ImageUpdateChecker: Sendable {
     /// The Tart images a config would have checked: the primary `image:` and each `images:` entry whose mode is not
     /// `off` (unless `includingOff`, for a check the user asked for by name) and whose source is a registry reference that is not pinned to a digest. A pin means "stay here", and
     /// a local VM has no registry.
-    public static func candidates(config cfg: KinhinConfig, includingOff: Bool = false) -> [ImageUpdateCandidate] {
+    public static func candidates(
+        config cfg: KinhinConfig, includingOff: Bool = false, tartInUse: Bool = true
+    ) -> [ImageUpdateCandidate] {
         var result: [ImageUpdateCandidate] = []
         func consider(image: String, source: String, mode: ImageUpdateMode, linux: Bool = false) {
             // A macOS source is a registry reference or a local VM name; a Linux one is a Docker Hub name like
@@ -71,8 +90,8 @@ public struct ImageUpdateChecker: Sendable {
             result.append(ImageUpdateCandidate(image: image, reference: source, mode: mode))
         }
         let primary = ImagePreparer.Options(config: cfg)
-        consider(image: primary.target, source: primary.source, mode: cfg.imageUpdates.mode)
-        for entry in cfg.images {
+        if tartInUse { consider(image: primary.target, source: primary.source, mode: cfg.imageUpdates.mode) }
+        for entry in cfg.images where tartInUse {
             let options = ImagePreparer.Options(config: cfg, image: entry)
             consider(
                 image: entry.name, source: options.source,

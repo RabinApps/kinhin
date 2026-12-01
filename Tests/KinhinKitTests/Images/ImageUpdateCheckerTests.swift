@@ -177,4 +177,22 @@ final class ImageUpdateCheckerTests: XCTestCase {
         XCTAssertEqual(ImageUpdateKey.parse(ImageUpdateKey.docker("ci")).runtime, .docker)
         XCTAssertEqual(ImageUpdateKey.parse("docker:a:b").name, "a:b", "only the first prefix is the runtime")
     }
+
+    // MARK: - Tart in use
+
+    func testWithoutTartThereIsNoMacOSImageToCheck() throws {
+        let cfg = try config("container:\n  image: kinhin-ci-linux\n")
+        XCTAssertTrue(
+            ImageUpdateChecker.candidates(config: cfg, tartInUse: false).allSatisfy { $0.runtime != .tart })
+        XCTAssertTrue(ImageUpdateChecker.candidates(config: cfg, tartInUse: true).contains { $0.runtime == .tart })
+    }
+
+    func testAFleetThatOnlyRunsLinuxPoolsDoesNotUseTart() throws {
+        let host = testHost
+        let dockerOnly = try config(
+            "docker:\n  image: kinhin-docker\nruntimes:\n  default: docker\n")
+        XCTAssertFalse(dockerOnly.usesTart(host: host))
+        let withTart = try config("images:\n  - name: xcode\n    labels: [xcode]\n")
+        XCTAssertTrue(withTart.usesTart(host: host), "a named image needs Tart")
+    }
 }

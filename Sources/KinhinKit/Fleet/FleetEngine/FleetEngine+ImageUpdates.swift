@@ -111,7 +111,7 @@ extension FleetEngine {
     /// The images worth asking the registry about: macOS images only when this fleet runs Tart, and Linux images
     /// when their section is configured.
     func imageUpdateCandidates() -> [ImageUpdateCandidate] {
-        ImageUpdateChecker.candidates(config: config).filter { $0.runtime != .tart || tartInUse }
+        ImageUpdateChecker.candidates(config: config, tartInUse: tartInUse)
     }
 
     // MARK: Check

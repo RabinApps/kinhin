@@ -14,8 +14,10 @@ enum ImageUpdateCommand {
         if named != nil, hasFlag("--all", in: args) {
             fail("--image names one image, so it cannot be combined with --all", exit: .usage)
         }
-        let candidates = ImageUpdateChecker.candidates(config: cfg, includingOff: named != nil)
-            .filter { named == nil || $0.image == named || $0.name == named }
+        let candidates = ImageUpdateChecker.candidates(
+            config: cfg, includingOff: named != nil, tartInUse: cfg.usesTart(host: ResourceProbe().snapshot())
+        )
+        .filter { named == nil || $0.image == named || $0.name == named }
         guard !candidates.isEmpty else {
             if let named {
                 fail(

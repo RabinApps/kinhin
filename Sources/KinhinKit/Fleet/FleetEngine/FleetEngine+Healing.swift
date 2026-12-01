@@ -139,11 +139,7 @@ extension FleetEngine: HealingActions {
     /// Whether any work can land on Tart: it is the default pool, a route
     /// names it, or named images or a warm pool need it. (Explicit routing
     /// always lists a tart pool; that alone does not make a Docker fleet need tart.)
-    var tartInUse: Bool {
-        let snapshot = router.snapshot
-        return snapshot.model.defaultRuntime == .tart || snapshot.model.routes.contains { $0.runtime == .tart }
-            || !snapshot.images.isEmpty || config.warmPool > 0
-    }
+    var tartInUse: Bool { router.snapshot.usesTart(warmPool: config.warmPool) }
 
     func setupSignals() async -> [HealingSignal] {
         let tart = tartInUse
