@@ -113,6 +113,18 @@ kinhin image rollback --image xcode # rebuild from the digest it was baked from 
 
 A rollback needs the registry to still serve that earlier digest, which a registry may not keep forever.
 
+### Linux images
+
+The Apple container and Docker images follow the registry too, under the global `image_updates.mode` (they have no
+per-image `update:`). They are tracked as `container:<image>` and `docker:<image>`, and `kinhin image update --image NAME`
+takes the plain name. Their base is usually a Docker Hub name like `ubuntu:24.04`, which kinhin resolves against Docker
+Hub the way `docker pull` would. The same rules apply: a base pinned with `@sha256:` is never touched, and the first check
+takes a baseline.
+
+One difference matters. **A plain `kinhin image prepare` (or the app's Rebuild) of a Linux image starts from the previous
+bake**, so it stays incremental and never picks up a newer base. An update bakes on the registry base at the digest it
+just resolved, which is what brings in the new base layers. `kinhin image rollback` is for macOS images only.
+
 What to know before turning on `auto`:
 
 - A bad upstream image reaches your CI. `auto` waits for a quiet queue, which helps with timing and does nothing about
