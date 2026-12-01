@@ -46,6 +46,44 @@ public enum ImageBuildService {
         }
     }
 
+    /// Rebuilds the image the update checker calls `key` from its source as the registry serves it now, and records
+    /// that digest. A macOS image goes through `rebuild`, which already bakes from the registry digest. A Linux
+    /// image is baked on the registry base at the digest just resolved: a plain `rebuild` starts from the previous
+    /// bake to stay incremental, which would never pick up a newer base.
+    public static func update(
+        _ key: String, config cfg: KinhinConfig, shell: ShellRunning = Shell(), resolver: (any DigestResolving)? = nil,
+        store: BakedImageStore? = nil
+    ) async throws {
+        let (runtime, name) = ImageUpdateKey.parse(key)
+        let store = store ?? BakedImageStore()
+        func pin(_ source: String) async throws -> String {
+            let digest = try await (resolver ?? TartBaseImage.digestResolver ?? RegistryDigestResolver())
+                .resolveDigest(source)
+            return digest
+        }
+        switch runtime {
+        case .appleContainer:
+            guard let container = cfg.container, container.poolImages.contains(name) else {
+                throw ImageError.unknownImage(name)
+            }
+            let source = LinuxBaseImage.resolve(configured: container.baseImage(forImage: name))
+            let digest = try await pin(source)
+            try await AppleContainerRuntime.startSystem(shell: shell)
+            let options = containerOptions(container, target: name, base: "\(source)@\(digest)")
+            try await ContainerImagePreparer(shell: shell).prepare(options)
+            store.recordBake(image: key, source: source, digest: digest)
+        case .docker:
+            guard let docker = cfg.docker, docker.image == name else { throw ImageError.unknownImage(name) }
+            let source = LinuxBaseImage.resolve(configured: docker.baseImage)
+            let digest = try await pin(source)
+            let options = dockerOptions(docker, base: "\(source)@\(digest)")
+            try await DockerImagePreparer(shell: shell).prepare(options)
+            store.recordBake(image: key, source: source, digest: digest)
+        case .tart, .host:
+            try await rebuild(.tart, config: cfg, image: name, shell: shell)
+        }
+    }
+
     /// The bake options for one Apple container pool image. The provision script is the section's own
     /// `container.provision_script`; the top-level (macOS VM) one never applies to a Linux bake.
     static func containerOptions(

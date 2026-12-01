@@ -65,9 +65,7 @@ extension FleetEngine {
     /// Starts the image update loop with the fleet. Does nothing when no registry access was injected, or no
     /// image has a mode other than `off` and a source that can move.
     func startImageUpdateChecksIfNeeded() {
-        guard let runtime = imageUpdates, tartInUse, !ImageUpdateChecker.candidates(config: config).isEmpty else {
-            return
-        }
+        guard let runtime = imageUpdates, !imageUpdateCandidates().isEmpty else { return }
         runtime.task.withLock {
             $0 = Task { [weak self] () -> Void in
                 while !Task.isCancelled {
@@ -110,12 +108,18 @@ extension FleetEngine {
         return max(Self.imageUpdateQuietPoll, runtime.secondsUntilCheck(interval: interval, now: Date()))
     }
 
+    /// The images worth asking the registry about: macOS images only when this fleet runs Tart, and Linux images
+    /// when their section is configured.
+    func imageUpdateCandidates() -> [ImageUpdateCandidate] {
+        ImageUpdateChecker.candidates(config: config).filter { $0.runtime != .tart || tartInUse }
+    }
+
     // MARK: Check
 
     /// Asks the registry about every candidate and records which are out of date. Never changes an image.
     func checkImageUpdates(_ runtime: ImageUpdateRuntime) async {
         let checker = ImageUpdateChecker(store: runtime.dependencies.store, resolver: runtime.dependencies.resolver)
-        for candidate in ImageUpdateChecker.candidates(config: config) {
+        for candidate in imageUpdateCandidates() {
             let status: ImageUpdateStatus
             do {
                 status = try await checker.check(candidate)

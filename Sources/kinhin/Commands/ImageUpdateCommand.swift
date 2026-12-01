@@ -15,7 +15,7 @@ enum ImageUpdateCommand {
             fail("--image names one image, so it cannot be combined with --all", exit: .usage)
         }
         let candidates = ImageUpdateChecker.candidates(config: cfg, includingOff: named != nil)
-            .filter { named == nil || $0.image == named }
+            .filter { named == nil || $0.image == named || $0.name == named }
         guard !candidates.isEmpty else {
             if let named {
                 fail(
@@ -42,7 +42,7 @@ enum ImageUpdateCommand {
         for candidate in stale {
             print("rebuilding \(candidate.image)…")
             do {
-                try await ImageBuildService.rebuild(.tart, config: cfg, image: candidate.image)
+                try await ImageBuildService.update(candidate.image, config: cfg)
                 print("image ready: \(candidate.image)")
             } catch TartError.missingBinary {
                 fail(

@@ -122,7 +122,7 @@ public struct HealingHostActions: Sendable {
         tartHealth: { config in await TartHealthProbe(configuredPath: config.tartPath).check() },
         setupChecks: { config in await SetupStatusComputer(config: .loaded(config)).compute().checks },
         updateImage: { config, image in
-            try await ImageBuildService.rebuild(.tart, config: config, image: image)
+            try await ImageBuildService.update(image, config: config)
             return "rebuilt \(image) from the latest version"
         })
 }

@@ -2,16 +2,33 @@ import Foundation
 
 /// One prepared image whose source kinhin may check for a newer version.
 public struct ImageUpdateCandidate: Sendable, Equatable {
-    /// The local image name (`image:` or an `images:` entry's name).
+    /// The image's key: a macOS image's own name (`image:` or an `images:` entry), or `container:<name>` /
+    /// `docker:<name>` for a Linux image, so a name used by two runtimes stays two images.
     public let image: String
     /// The registry reference it is baked from, without a digest.
     public let reference: String
     public let mode: ImageUpdateMode
 
+    /// The image's own name, which the key is made from.
+    public var name: String { ImageUpdateKey.parse(image).name }
+    public var runtime: RuntimeID { ImageUpdateKey.parse(image).runtime }
+
     public init(image: String, reference: String, mode: ImageUpdateMode) {
         self.image = image
         self.reference = reference
         self.mode = mode
+    }
+}
+
+/// The key an image is tracked by: which runtime it is for and its own name.
+public enum ImageUpdateKey {
+    public static func container(_ name: String) -> String { "container:\(name)" }
+    public static func docker(_ name: String) -> String { "docker:\(name)" }
+
+    public static func parse(_ key: String) -> (runtime: RuntimeID, name: String) {
+        if key.hasPrefix("container:") { return (.appleContainer, String(key.dropFirst("container:".count))) }
+        if key.hasPrefix("docker:") { return (.docker, String(key.dropFirst("docker:".count))) }
+        return (.tart, key)
     }
 }
 
@@ -44,10 +61,12 @@ public struct ImageUpdateChecker: Sendable {
     /// a local VM has no registry.
     public static func candidates(config cfg: KinhinConfig, includingOff: Bool = false) -> [ImageUpdateCandidate] {
         var result: [ImageUpdateCandidate] = []
-        func consider(image: String, source: String, mode: ImageUpdateMode) {
-            guard includingOff || mode != .off, source.contains("/"), !TartBaseImage.isDigestPinned(source) else {
-                return
-            }
+        func consider(image: String, source: String, mode: ImageUpdateMode, linux: Bool = false) {
+            // A macOS source is a registry reference or a local VM name; a Linux one is a Docker Hub name like
+            // `ubuntu:24.04` as often as a registry path.
+            guard includingOff || mode != .off, linux || source.contains("/"),
+                !TartBaseImage.isDigestPinned(source)
+            else { return }
             guard !result.contains(where: { $0.image == image }) else { return }
             result.append(ImageUpdateCandidate(image: image, reference: source, mode: mode))
         }
@@ -58,6 +77,23 @@ public struct ImageUpdateChecker: Sendable {
             consider(
                 image: entry.name, source: options.source,
                 mode: cfg.imageUpdates.effectiveMode(override: entry.update))
+        }
+        // The Linux images follow `image_updates.mode`: they have no per-image `update:`. A rebuild starts from
+        // the base as the registry serves it (see `ImageBuildService.update`), so a reference with no registry
+        // answer, or one pinned to a digest, is skipped like a macOS one.
+        if let container = cfg.container {
+            for target in container.poolImages {
+                consider(
+                    image: ImageUpdateKey.container(target),
+                    source: LinuxBaseImage.resolve(configured: container.baseImage(forImage: target)),
+                    mode: cfg.imageUpdates.mode, linux: true)
+            }
+        }
+        if let docker = cfg.docker {
+            consider(
+                image: ImageUpdateKey.docker(docker.image),
+                source: LinuxBaseImage.resolve(configured: docker.baseImage), mode: cfg.imageUpdates.mode,
+                linux: true)
         }
         return result
     }

@@ -127,4 +127,54 @@ final class ImageUpdateCheckerTests: XCTestCase {
         XCTAssertEqual(candidates.map(\.image), ["xcode"])
         XCTAssertEqual(candidates.first?.mode, .auto)
     }
+
+    // MARK: - Linux candidates
+
+    func testTheLinuxImagesAreCandidatesOnTheirDefaultDockerHubBase() throws {
+        let cfg = try config(
+            """
+            container:
+              image: kinhin-ci-linux
+            docker:
+              image: kinhin-docker
+            """)
+        let linux = ImageUpdateChecker.candidates(config: cfg).filter { $0.runtime != .tart }
+
+        XCTAssertEqual(linux.map(\.image), ["container:kinhin-ci-linux", "docker:kinhin-docker"])
+        XCTAssertEqual(linux.map(\.name), ["kinhin-ci-linux", "kinhin-docker"])
+        XCTAssertEqual(linux.map(\.runtime), [.appleContainer, .docker])
+        XCTAssertEqual(linux.map(\.reference), [LinuxBaseImage.defaultReference, LinuxBaseImage.defaultReference])
+    }
+
+    func testAContainerPoolOnItsOwnBaseIsTrackedByItsOwnKey() throws {
+        let cfg = try config(
+            """
+            container:
+              image: kinhin-ci-linux
+              pools:
+                big:
+                  image: kinhin-ci-big
+                  labels: [big]
+                  base_image: debian:13
+            """)
+        let pools = ImageUpdateChecker.candidates(config: cfg).filter { $0.runtime == .appleContainer }
+
+        XCTAssertTrue(pools.contains { $0.image == "container:kinhin-ci-big" && $0.reference == "debian:13" })
+    }
+
+    func testAPinnedLinuxBaseAndModeOffAreSkipped() throws {
+        let pinned = "ubuntu:24.04@sha256:\(String(repeating: "ab", count: 32))"
+        let cfg = try config("container:\n  image: kinhin-ci-linux\n  base_image: \"\(pinned)\"\n")
+        XCTAssertTrue(ImageUpdateChecker.candidates(config: cfg).filter { $0.runtime != .tart }.isEmpty)
+
+        let off = try config("image_updates:\n  mode: off\ncontainer:\n  image: kinhin-ci-linux\n")
+        XCTAssertTrue(ImageUpdateChecker.candidates(config: off).isEmpty)
+    }
+
+    func testTheKeyNamesTheRuntimeAndTheName() {
+        XCTAssertEqual(ImageUpdateKey.parse("xcode").runtime, .tart)
+        XCTAssertEqual(ImageUpdateKey.parse("container:ci").name, "ci")
+        XCTAssertEqual(ImageUpdateKey.parse(ImageUpdateKey.docker("ci")).runtime, .docker)
+        XCTAssertEqual(ImageUpdateKey.parse("docker:a:b").name, "a:b", "only the first prefix is the runtime")
+    }
 }
