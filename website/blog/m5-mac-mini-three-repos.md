@@ -118,7 +118,7 @@ same wrong label. Push the corrected workflow, cancel the stuck run, and start a
 ## A checklist for the next repo
 
 1. Add a `routes:` entry for the repo, `tart` for macOS or `appleContainer` for Linux.
-2. Copy a `runs-on:` **exactly** from the scale-set names `kinhin status` shows. Use one label, not an array of pool labels.
+2. Copy a `runs-on:` **exactly** from the scale-set names `kinhin status` shows. A single exact label is safest. An array works only when the scale set carries every label in it, and pool labels like `linux-small` are not on it.
 3. Start with `workflow_dispatch` and watch `kinhin pipeline`.
 4. If it sticks, check the label before anything else, then look for `session conflict` in the daemon log. A fixed label needs a new run, not a re-run.
 5. A VM going `ready` to `busy` confirms the assignment landed.

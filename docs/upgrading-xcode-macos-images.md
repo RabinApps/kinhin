@@ -27,6 +27,18 @@ the name only if you want old and new Xcode side by side on purpose.
 > runner name and nothing in the log. Update the workflows before you rename. This is the failure described in
 > [Troubleshooting](../website/guide/troubleshooting.md).
 
+A new entry also needs a restart. kinhin creates scale sets when it starts, so a job on a label whose image was added later
+matches nothing until you restart. Check that the new name appears in the `listens on scale sets: …` log line.
+
+### Move from a versioned name to a stable one
+
+If your entry is already called `xcode-27`, rename it without a gap by adding the new name first:
+
+1. Add an entry named `xcode` with the base image you want, and run `kinhin image prepare --image xcode`.
+2. Restart kinhin and confirm `kinhin-xcode` appears in `listens on scale sets: …`.
+3. Change every workflow to `runs-on: kinhin-xcode`, then run one `workflow_dispatch` job and confirm it lands.
+4. Remove the `xcode-27` entry and run `tart delete xcode-27`. Its scale set stays on the forge, unused.
+
 ## Upgrade a stable image in place
 
 1. **Check disk.** An image is 40-60 GB, more with Xcode, and the bake needs room for a scratch VM next to the old image
@@ -38,7 +50,7 @@ the name only if you want old and new Xcode side by side on purpose.
    ```yaml
    images:
      - name: xcode
-       base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest@sha256:…"
+       base_image: "ghcr.io/cirruslabs/macos-golden-gate-xcode:latest@sha256:…"
    ```
 
 3. **Rebuild it.** `kinhin image prepare --image xcode`, or **Rebuild…** in the app. A changed `base_image` only takes effect
@@ -64,13 +76,15 @@ run a beta, safely, as a separate image that only opted-in jobs use:
 ```yaml
 images:
   - name: xcode # stable: runs-on: kinhin-xcode
-    base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:…"
+    base_image: "ghcr.io/cirruslabs/macos-golden-gate-xcode:latest@sha256:…"
   - name: xcode-beta # beta: runs-on: kinhin-xcode-beta
     base_image: "<beta image reference>"
 ```
 
 - **Prepare it first.** Add the entry, then run `kinhin image prepare --image xcode-beta` (check disk first). A job for an
   image that was never prepared cannot clone it and fails with a clone error.
+- **Restart.** Restart kinhin after adding the entry, so its scale set exists, and check for `kinhin-xcode-beta` in the
+  `listens on scale sets: …` log line. Until then a job on that label stays queued with no error.
 - **A registry image.** Use a published Cirrus Labs `macos-*` reference. `kinhin doctor` accepts a reference that is a
   curated image, a digest pin of a `ghcr.io/cirruslabs/macos-*` image, or a local VM, and flags anything else. Get the pin with
   `kinhin image digest <ref>`. A mutable tag gets a reproducibility warning.
@@ -98,7 +112,7 @@ unused. Delete the beta workflow first.
 ## Checklist
 
 1. Name the entry without a version, so the label does not change.
-2. `kinhin doctor`, then check disk.
+2. `kinhin doctor`, then check disk. A new entry also needs a restart.
 3. Set the pinned `base_image`, run `kinhin image prepare --image NAME`.
 4. Run one `workflow_dispatch` job and confirm `ready` to `busy`.
 5. Pin the new image with `kinhin image digest` before the bake, not after.
