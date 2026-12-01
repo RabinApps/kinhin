@@ -27,8 +27,12 @@ The Mac serves three repositories in one GitHub organization:
 | Repo                       | Runtime         | What it builds             |
 | -------------------------- | --------------- | -------------------------- |
 | kinhin itself              | Tart (macOS)    | Swift tests and TSan       |
-| A Node and Cloudflare app  | Apple container | Tests, typecheck, deploys  |
+| A Node, Cloudflare and Supabase app | Apple container | Unit and Postgres tests, Playwright end-to-end tests, typecheck, deploys |
 | A second Linux workload    | Apple container | Linux jobs                 |
+
+The second repository is the busiest one: a Node app deployed to Cloudflare, with Supabase behind it. Its pipeline runs
+the unit tests, the Postgres (`pg`) tests against a real database, Playwright end-to-end tests in a browser, the
+typecheck, and the deploy. All of it runs in short-lived Linux containers on the same Mac, one fresh container per job.
 
 Whole repositories are routed to a runtime in `config.yaml`, and anything unmatched falls back to the default runtime:
 
@@ -145,3 +149,7 @@ wrong: no scale set matched, so no one was asked.
 
 The reference for all of this is [Troubleshooting](/guide/troubleshooting) and the
 [GitHub scale-set notes](/guide/forges/github#scale-set-mode-in-kinhin).
+
+## Update, December 1, 2026
+
+Most of the upgrade work above is now something kinhin can do itself. It records the digest each image was baked from, checks the registry once a day, and can warn you (`notify`, the default), queue the rebuild for your approval (`approve`), or rebuild when the queue is quiet (`auto`). An image pinned to a digest is left alone, and `kinhin image rollback` goes back to the previous one. The pin-before-you-bake step above is no longer something to remember, because the bake clones from the digest it records. The details, and what to know before turning on `auto`, are in [Let kinhin follow the registry](/guide/upgrading-xcode-macos-images#let-kinhin-follow-the-registry).

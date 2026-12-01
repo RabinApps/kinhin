@@ -40,6 +40,8 @@ IMAGES AND TOOLCHAINS:
     image delete <name>…                    Delete installed images by name
     image prune                             Sweep stale records and delete unused local images
     image digest <registry>/<repo>:<tag>    Print the digest a registry serves, to pin base_image
+    image update                            Check images for a newer version, or rebuild them
+    image rollback                          Rebuild an image from its previous digest
     toolchains                              Toolchain catalog, project selections and cache state
     toolchains detect [path]                Scan a checkout for the toolchains it needs
     toolchains list-images                  Derived per-project images: size and last used

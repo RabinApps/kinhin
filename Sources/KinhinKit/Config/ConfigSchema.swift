@@ -41,6 +41,7 @@ struct ConfigSchema {
                     PartialConfig.PartialHealing.CodingKeys.self,
                     ["ollama": .object(.init(PartialConfig.PartialHealing.PartialOllama.CodingKeys.self))])),
             "telemetry": .object(.init(PartialConfig.PartialTelemetry.CodingKeys.self)),
+            "image_updates": .object(.init(PartialConfig.PartialImageUpdates.CodingKeys.self)),
             "alerts": .object(
                 .init(
                     PartialConfig.PartialAlerts.CodingKeys.self,

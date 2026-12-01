@@ -6,6 +6,8 @@ public enum AlertEventKind: String, Sendable, CaseIterable, Codable, Comparable 
     case disk, credentials, queue
     case spawnBackoff = "spawn-backoff"
     case orphans, startup
+    /// A prepared image has a newer version at its registry, or an automatic update of one failed.
+    case imageUpdate = "image-update"
     /// The synthetic message of `kinhin alerts test`.
     case test
 

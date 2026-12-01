@@ -318,6 +318,32 @@ enum CommandCatalog {
                     summary: "Print the digest a registry serves, to pin base_image",
                     positionals: "<registry>/<repo>:<tag>",
                     flags: [.value("--ref", "REF", "The image reference", hidden: true)]),
+                CommandSpec(
+                    name: "update",
+                    command: .imageUpdate,
+                    summary: "Check images for a newer version, or rebuild them",
+                    flags: [
+                        .bool("--check", "Only report (the default)"),
+                        .bool("--apply", "Rebuild each image that has a newer version"),
+                        .value("--image", "NAME", "Only this image (works whatever its update mode)"),
+                        .bool("--all", "Every image whose update mode is not off (the default)"),
+                    ],
+                    details: [
+                        "Asks the registry for the digest each image's base_image tag serves now and compares it with "
+                            + "the digest the image was baked from. An image baked before digests were recorded gets a "
+                            + "baseline first and is not called out of date. Images pinned to a digest are never touched."
+                    ]),
+                CommandSpec(
+                    name: "rollback",
+                    command: .imageRollback,
+                    summary: "Rebuild an image from its previous digest",
+                    flags: [
+                        .value("--image", "NAME", "The image to roll back (default: the primary image)")
+                    ],
+                    details: [
+                        "Needs the registry to still serve the earlier digest. The image is rebuilt, so this takes "
+                            + "as long as any bake."
+                    ]),
             ],
             defaultSubcommand: "prepare",
             docs: "docs/toolchains.md"),

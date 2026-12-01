@@ -15,7 +15,7 @@ public enum ImagesConfigEditor {
             guard let name = entry.name else { return nil }
             return KinhinConfig.ImageConfig(
                 name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: entry.warmPool ?? 0,
-                minIdle: entry.minIdle ?? 0)
+                minIdle: entry.minIdle ?? 0, update: entry.update.flatMap(ImageUpdateMode.init(rawValue:)))
         }
     }
 
@@ -31,6 +31,7 @@ public enum ImagesConfigEditor {
             }
             if image.warmPool > 0 { lines.append("    warm_pool: \(image.warmPool)") }
             if image.minIdle > 0 { lines.append("    min_idle: \(image.minIdle)") }
+            if let update = image.update { lines.append("    update: \(update.rawValue)") }
         }
         return lines.joined(separator: "\n")
     }

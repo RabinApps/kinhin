@@ -24,6 +24,7 @@ import Synchronization
 /// | `orphanState`     | first-seen times of instances without a record                   |
 /// | `pendingAdoptions` | recovered instances held until their forge answers, and since when |
 /// | `_reconcileTask`, `_cachePruneTask` | the two loop task handles                      |
+/// | `imageUpdates` (`ImageUpdateRuntime`) | its own leaf locks: loop task, stale images, rebuilds in flight, failures, last activity |
 ///
 /// plus `FleetStore`'s own record lock, `statusBox` (an actor), and the
 /// healing agent's own leaf lock (`HealingAgent.state`, which also holds its
@@ -82,6 +83,8 @@ public final class FleetEngine: Sendable {
     let healing: HealingAgent
     /// The healing fixes that reach outside the engine (Homebrew, pruning).
     let healingHost: HealingHostActions
+    /// Image update state; nil when no registry access was injected (tests), so nothing is ever checked.
+    let imageUpdates: ImageUpdateRuntime?
     /// Where metrics, traces and log records go (a no-op unless the host process started telemetry).
     let telemetry: Telemetry
     /// One trace per instance with a lifecycle running (`runLifecycle`), keyed by instance id.
@@ -267,6 +270,7 @@ public final class FleetEngine: Sendable {
         self.capacity = Capacity.plan(for: config, host: host)
         self.router = Router(Router.Snapshot.make(config: config, host: host))
         self.healingHost = dependencies.healingHost
+        self.imageUpdates = dependencies.imageUpdates.map(ImageUpdateRuntime.init)
         self.telemetry = dependencies.telemetry
         self.healing = HealingAgent(
             policy: config.healing, timings: dependencies.healingTimings,
@@ -331,6 +335,8 @@ extension FleetEngine {
         var projectBake: ProjectImageBuilder.Bake?
         /// Healing fixes outside the engine; `.inert` unless production wiring says otherwise.
         public var healingHost: HealingHostActions = .inert
+        /// Registry access for image updates; nil → the engine never checks (tests).
+        var imageUpdates: ImageUpdateDependencies?
         /// Healing cadences (tests shorten them).
         var healingTimings = HealingAgent.Timings()
         /// The advisor for problems no rule covers; nil → none.
@@ -372,6 +378,7 @@ extension FleetEngine {
         public static func live(healing: KinhinConfig.HealingConfig = .default) -> Dependencies {
             var live = Dependencies(hostProbe: { ResourceProbe().snapshot() })
             live.healingHost = .live
+            live.imageUpdates = .live()
             live.claimHost = { try DaemonLock.holdForProcess() }
             live.telemetry = TelemetryService.shared.telemetry
             live.healingAdvisor = HealingAdvisors.production(config: healing)

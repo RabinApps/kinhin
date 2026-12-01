@@ -6,6 +6,7 @@
 
 **Added**
 
+- Images can follow their registry. `image_updates:` (and `update:` on an `images:` entry) is `notify` by default: once a day kinhin asks the registry for the digest each image's `base_image` tag serves and raises an `image-update` warning when it differs from the one baked. `approve` queues the rebuild as a healing fix (`update_image`) for `kinhin heal approve`, and `auto` rebuilds once nothing has been queued or running for `quiet_minutes`. `kinhin image update [--check | --apply]` does it by hand and `kinhin image rollback` rebuilds from the previous digest. Every bake now records the digest it was made from (`baked-images.json`) and clones from exactly that digest. The Apple container and Docker images follow their Docker Hub or registry base too (under the global mode), and an update bakes them on the base at the digest it just resolved, which a plain rebuild does not. Images pinned to a digest are never touched. See [Upgrading Xcode or macOS images](docs/upgrading-xcode-macos-images.md#let-kinhin-follow-the-registry).
 - `container.provision_script` and `docker.provision_script` (and `--provision-script` for `kinhin image prepare --container` / `--docker`) bake a script of your own into the Linux images after the runner agents install, as the top-level `provision_script` does for the macOS VM. The top-level key is not applied to Linux bakes. See [toolchains](docs/toolchains.md#bake-tools-into-the-base-image).
 
 **Changed**
