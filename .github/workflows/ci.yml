@@ -48,7 +48,7 @@ jobs:
     # it never runs code from fork PRs (they would execute arbitrary tests).
     # Skipped when a PR touches nothing Swift can see (see `changes`).
     if: needs.changes.outputs.swift == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: kinhin-xcode
+    runs-on: kinhin-xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -96,7 +96,7 @@ jobs:
     # ThreadSanitizer pass over shared state: serial (~5–10 min), so it runs
     # on demand and nightly rather than on every push.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: kinhin-xcode
+    runs-on: kinhin-xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
