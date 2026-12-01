@@ -111,6 +111,15 @@ struct LinuxContainerCLI: Sendable {
             [bin, "exec", "-i", id, "/bin/bash", "-ls"], input: Data(script.utf8), cwd: nil, timeout: timeout)
     }
 
+    /// `exec`, handing stdout to `onOutput` as the script writes it (the live step-output tail).
+    func stream(
+        _ id: String, _ script: String, timeout: TimeInterval, onOutput: @escaping @Sendable (String) -> Void
+    ) async throws {
+        _ = try await shell.run(
+            [bin, "exec", "-i", id, "/bin/bash", "-ls"], input: Data(script.utf8), cwd: nil, timeout: timeout,
+            onStdout: onOutput)
+    }
+
     /// Polls until the container is running so `exec` can proceed.
     func awaitRunning(_ id: String, timeout: TimeInterval, pollInterval: TimeInterval = 1) async throws {
         let deadline = Date().addingTimeInterval(timeout)

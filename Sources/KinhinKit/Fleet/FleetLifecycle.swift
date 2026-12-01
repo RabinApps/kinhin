@@ -259,6 +259,14 @@ extension FleetEngine {
             // Scale-set runners are always one-job ephemeral, independent of
             // the fleet-wide classic-runner setting.
             if config.vm.ephemeral || isScaleSet {
+                // Stream the runner's live step output while the job runs: the forge publishes its log only
+                // once the job is done. Best effort: a runtime without it just shows the forge's log.
+                let buffer = guestLogs.buffer(for: id)
+                let tail = Task { await recordRuntime.streamStepLogs(id, ip: ip, into: buffer) }
+                defer {
+                    tail.cancel()
+                    guestLogs.remove(id)
+                }
                 // The watch clears the spawn backoff once the runner is seen online.
                 try await awaitRunnerExit(id: id, forge: forge)
             } else {

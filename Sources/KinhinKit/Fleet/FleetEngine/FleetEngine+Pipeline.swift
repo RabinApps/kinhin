@@ -49,7 +49,21 @@ extension FleetEngine {
         guard let record = store.all.first(where: { $0.id == vmID }), let platform = record.platform,
             let forge = forges[platform]
         else { return nil }
-        return try await forge.pipelineLog(job: job, step: step)
+        // A forge that answers with an empty log (its job just started) has nothing to show yet either.
+        if let remote = try await forge.pipelineLog(job: job, step: step), !remote.text.isEmpty { return remote }
+        return liveLog(vmID: vmID, job: job, step: step)
+    }
+
+    /// The output streamed from inside the instance, for when the forge has none yet (GitHub publishes a job's
+    /// log only after the job ends; Gitea has no log API). A running step shows the step running now; any other
+    /// step, or the whole job, shows everything streamed so far, since a finished step's page cannot be matched
+    /// to it reliably.
+    func liveLog(vmID: String, job: PipelineJob, step: PipelineStep?) -> PipelineLog? {
+        guard job.state == .running, let buffer = guestLogs.existing(for: vmID) else { return nil }
+        let currentStep = step?.state == .running
+        guard let raw = buffer.text(currentOnly: currentStep) else { return nil }
+        let cleaned = PipelineLogText.clean(raw)
+        return PipelineLog(text: cleaned.text, scope: currentStep ? .step : .job, truncated: cleaned.truncated)
     }
 
     /// The runner names a VM registered: its own id, or `<id>-rN` per runner.

@@ -40,6 +40,20 @@ final class FakeSSH: SSHExecuting, Sendable {
     private let state = Mutex(State())
 
     var scripts: [String] { state.withLock { $0.scripts } }
+
+    private let streams = Mutex<[String]>([])
+
+    /// Scripts run through `stream` (the live step-output tail). Kept apart from `scripts`, which tests read as
+    /// the sequence of registration/provisioning execs.
+    var streamedScripts: [String] { streams.withLock { $0 } }
+
+    func stream(
+        vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult {
+        streams.withLock { $0.append(script) }
+        return ShellResult(exitCode: 0, stdout: "", stderr: "")
+    }
     var timeouts: [TimeInterval] { state.withLock { $0.timeouts } }
 
     /// When set, every exec fails with this text as stderr.
