@@ -39,10 +39,10 @@ jobs:
     if: >-
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # Runs on kinhin's own Apple-container pool (`kinhin-container` is its exclusive marker), for deploys and pull
-    # requests alike. Pull requests are limited to branches of this repository (the `if` above), and the Cloudflare
-    # secrets are only passed to the deploy steps, which never run for a pull request.
-    runs-on: kinhin-container
+    # Runs on kinhin's own Apple-container pool (`kinhin-container-linux-small` is its exclusive marker), for deploys
+    # and pull requests alike. Pull requests are limited to branches of this repository (the `if` above), and the
+    # Cloudflare secrets are only passed to the deploy steps, which never run for a pull request.
+    runs-on: kinhin-container-linux-small
     steps:
       - name: Check toolchain
         # The per-tag worktrees need git (Node comes from setup-node below). Fail with the fix instead of
