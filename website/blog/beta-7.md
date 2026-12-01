@@ -16,7 +16,7 @@ registers a one-job runner, lets it run, then deletes it. By default nothing idl
 Beta 7 redesigns the desktop app and gives you control over where kinhin keeps its data. It adds an on/off switch for pools,
 several alert webhooks, an opt-in Docker build cache, and `min_idle` floors that apply on a config reload. It has no
 breaking change. The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this beta either and moves to
-beta 8. This post covers what is new, what to do when you upgrade, what has been run, and what has not.
+beta 9. This post covers what is new, what to do when you upgrade, what has been run, and what has not.
 
 ## What is new
 
@@ -76,7 +76,7 @@ behavior until you set them.
 - **Not yet:** the Docker build cache across jobs on a live fleet.
 - **Not yet:** an upgrade from beta 6 with real state, or the in-app update from beta 6.
 - **Not yet:** the end-to-end suite on this release. It runs only in CI, and its dedicated Mac is not registered yet.
-- **Not yet:** the Buildkite, Azure Pipelines and Bitbucket Pipelines lanes. They did not make beta 7 and move to beta 8.
+- **Not yet:** the Buildkite, Azure Pipelines and Bitbucket Pipelines lanes. They did not make beta 7 and move to beta 9.
   Azure stays experimental, Buildkite and Bitbucket stay planned, and GitHub, Gitea, Forgejo and GitLab CE remain the
   supported forges.
 - **Not yet:** a long-running soak test.
