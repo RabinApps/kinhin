@@ -131,6 +131,8 @@ test.describe('Mermaid diagrams', () => {
     expect(patched, 'the Mermaid component chunk was patched (update the pattern if its minified shape changed)').toBeGreaterThan(0)
     await expect(page.locator('figure.mermaid img[src="x"]')).toHaveCount(0)
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined()
+    // A chunk fetch can still be in flight here; without this its route.fetch fails after the test and fails the run.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 
   test('expand opens a viewer that zooms, pans and closes with Escape', async ({ page }) => {
