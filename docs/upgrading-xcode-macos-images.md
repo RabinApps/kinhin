@@ -9,9 +9,11 @@ decision that matters is whether the image keeps its name, because on GitHub the
 
 ## Pick a name that survives upgrades
 
-On a [GitHub scale set](forges/github.md#scale-set-mode-in-kinhin), each named `images:` entry gets a scale set called
-`kinhin-<name>`, and that name is the `runs-on:` label. kinhin does not derive the name from the Xcode or macOS version. It is
-whatever you typed. If you called the entry `xcode-27`, workflows say `runs-on: kinhin-xcode-27`, and they say it forever.
+On a [GitHub scale set](forges/github.md#scale-set-mode-in-kinhin), each named `images:` entry that has `labels:` gets a scale
+set called `<scale_set.name>-<name>`, and that name is the `runs-on:` label. An entry without `labels:` gets no scale set.
+The examples here assume `scale_set.name: kinhin` (the default), so the label is `kinhin-<name>`. kinhin does not derive the
+name from the Xcode or macOS version. It is whatever you typed. If you called the entry `xcode-27`, workflows say
+`runs-on: kinhin-xcode-27`, and they say it forever.
 
 | You do                                           | Workflows must change? | What is left behind                                            |
 | ------------------------------------------------ | ---------------------- | -------------------------------------------------------------- |
@@ -28,13 +30,15 @@ the name only if you want old and new Xcode side by side on purpose.
 > [Troubleshooting](../website/guide/troubleshooting.md).
 
 A new entry also needs a restart. kinhin creates scale sets when it starts, so a job on a label whose image was added later
-matches nothing until you restart. Check that the new name appears in the `listens on scale sets: …` log line.
+matches nothing until you restart. Check that the new name appears in the `listens on scale sets: …` log line. On beta 2,
+wait until no jobs are running before you add the entry or restart: a restart re-runs registration on each VM it re-adopts and
+can fail the job on it ([Restarts](scaling.md#restarts), [GitHub](forges/github.md)). From beta 3 kinhin checks the forge first.
 
 ### Move from a versioned name to a stable one
 
 If your entry is already called `xcode-27`, rename it without a gap by adding the new name first:
 
-1. Add an entry named `xcode` with the base image you want, and run `kinhin image prepare --image xcode`.
+1. Add an entry named `xcode` with the base image you want and a `labels:` list (see the examples below), and run `kinhin image prepare --image xcode`.
 2. Restart kinhin and confirm `kinhin-xcode` appears in `listens on scale sets: …`.
 3. Change every workflow to `runs-on: kinhin-xcode`, then run one `workflow_dispatch` job and confirm it lands.
 4. Remove the `xcode-27` entry and run `tart delete xcode-27`. Its scale set stays on the forge, unused.
@@ -50,6 +54,7 @@ If your entry is already called `xcode-27`, rename it without a gap by adding th
    ```yaml
    images:
      - name: xcode
+       labels: [xcode]
        base_image: "ghcr.io/cirruslabs/macos-golden-gate-xcode:latest@sha256:…"
    ```
 
@@ -58,7 +63,10 @@ If your entry is already called `xcode-27`, rename it without a gap by adding th
    leaves the old image working ([Cancelling a build](runtimes.md#cancelling-a-build)).
 4. **Mind the warm VMs.** If the entry has `warm_pool`, VMs already cloned from the old image stay in the pool until they age
    out (`warm_max_age_minutes`, default 60), so the first jobs after a rebuild can still run on the old Xcode
-   ([Warm pool](scaling.md#warm-pool)). Check the Xcode version inside the job before you trust the upgrade.
+   ([Warm pool](scaling.md#warm-pool)). If the entry has `min_idle`, its idle runners stay registered on the old image until a
+   job takes them, so the first job routed to those labels can also run on the old Xcode. To clear them, set `min_idle` to `0`
+   and reload so scale-down removes idle runners no floor needs, then restore the floor after the rebuild. Check the Xcode
+   version inside the job before you trust the upgrade.
 5. **Watch one job.** Run a `workflow_dispatch` build on `runs-on: kinhin-xcode`, print `xcodebuild -version`, and check
    `kinhin pipeline` for the VM going `ready`, then `busy`.
 
@@ -76,11 +84,15 @@ run a beta, safely, as a separate image that only opted-in jobs use:
 ```yaml
 images:
   - name: xcode # stable: runs-on: kinhin-xcode
+    labels: [xcode]
     base_image: "ghcr.io/cirruslabs/macos-golden-gate-xcode:latest@sha256:…"
   - name: xcode-beta # beta: runs-on: kinhin-xcode-beta
+    labels: [xcode-beta]
     base_image: "<beta image reference>"
 ```
 
+- **Give each entry its own label.** An entry without `labels:` creates no scale set, and the two entries cannot share a
+  label ([Runtimes](runtimes.md#choosing-the-image-per-job)).
 - **Prepare it first.** Add the entry, then run `kinhin image prepare --image xcode-beta` (check disk first). A job for an
   image that was never prepared cannot clone it and fails with a clone error.
 - **Restart.** Restart kinhin after adding the entry, so its scale set exists, and check for `kinhin-xcode-beta` in the
@@ -90,11 +102,12 @@ images:
   `kinhin image digest <ref>`. A mutable tag gets a reproducibility warning.
 - **A local VM.** Build a Tart VM from the beta IPSW yourself with Tart ([Tart's documentation](https://tart.run)), then
   set `base_image` to the VM's name. kinhin only bakes the runner agents into it. Creating the VM is outside kinhin.
-- **Opt in per workflow.** Add a separate job or workflow on `runs-on: kinhin-xcode-beta`, with `continue-on-error: true` if you
+- **Opt in per workflow.** In scale-set mode, add a separate job or workflow on `runs-on: kinhin-xcode-beta`, with `continue-on-error: true` if you
   do not want a beta failure to turn the build red. This works on GitHub only: other forges register runners with the fleet
   labels, so their jobs always run on `image:` ([Runtimes](runtimes.md#choosing-the-image-per-job)). With scale sets, the
   beta set stays separate from `kinhin-xcode`. With the classic poller, a runner with extra labels can also pick up a plain
-  job, so prefer scale-set mode for a beta.
+  job, so prefer scale-set mode for a beta. In classic mode a runner registers with the fleet labels plus the image's `labels:` and
+  not the scale-set name, so `runs-on: kinhin-xcode-beta` alone stays queued: list the fleet labels and `xcode-beta`.
 - **Use the disk deliberately.** A beta image is a second 40-60 GB image, and it counts against the same two macOS VMs.
 
 When the beta ships, promote it: set the stable entry's `base_image` to the release image, pin it and rebuild (as above), and
@@ -106,7 +119,7 @@ unused. Delete the beta workflow first.
 - **A bake that failed or was cancelled** left the previous image in place. Nothing to do.
 - **A promoted image that misbehaves:** set `base_image` back to the previous digest pin and rebuild. This is why you keep the
   last pin.
-- **A stuck queue after any change:** compare each workflow's `runs-on:` with the names `kinhin status` lists. See
+- **A stuck queue after any change:** compare each workflow's `runs-on:` with the names in the `listens on scale sets: …` log line. See
   [Troubleshooting](../website/guide/troubleshooting.md).
 
 ## Checklist
