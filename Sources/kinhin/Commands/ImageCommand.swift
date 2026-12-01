@@ -308,7 +308,8 @@ enum ImageCommand {
         }
         do {
             let tart = try TartController(configuredPath: cfg.tartPath)
-            let preparer = ImagePreparer(tart: tart, ssh: SSHExecutor())
+            var preparer = ImagePreparer(tart: tart, ssh: SSHExecutor())
+            preparer.bakedImages = BakedImageStore()  // the baseline an image update check compares against
             // `--all` bakes `image:` and every `images:` entry, one after another (each bake
             // is disk-heavy); `--image NAME` picks one; neither = the primary `image:`.
             for name in try Self.bakeTargets(args: args, images: cfg.images) {

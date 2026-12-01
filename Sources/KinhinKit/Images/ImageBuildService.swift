@@ -16,7 +16,9 @@ public enum ImageBuildService {
         case .tart:
             let options = try tartOptions(config: cfg, image: image)
             let tart = try TartController(configuredPath: cfg.tartPath)
-            try await ImagePreparer(tart: tart, ssh: SSHExecutor()).run(options)
+            var preparer = ImagePreparer(tart: tart, ssh: SSHExecutor())
+            preparer.bakedImages = BakedImageStore()  // the baseline an image update check compares against
+            try await preparer.run(options)
             // Derived project images were cloned from the base just replaced.
             await ProjectImageService.invalidate(base: options.target, tart: tart)
         case .appleContainer:
