@@ -56,6 +56,7 @@ dead endpoint never holds back another.
 | `spawn-backoff` | spawning keeps failing and the engine is backing off                          | warning  |
 | `orphans`       | leftover VMs or containers of this fleet were found and are being swept      | warning  |
 | `startup`       | the fleet could not start at all (no forge's token verifies)                 | critical |
+| `image-update`  | a prepared image has a newer version at its registry (`notify` mode), or an automatic update failed | warning  |
 | `test`          | the message `kinhin alerts test` sends (never filtered; not selectable)       | warning  |
 
 The other problems the fleet reports (an adoption hold, a failed reconcile pass, one account's problem, a damaged state

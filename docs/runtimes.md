@@ -78,6 +78,9 @@ jobs:
     runs-on: [self-hosted, macos, arm64, xcode] # runs on the xcode image
 ```
 
+An entry can also say how it follows its registry with `update:` (`off`, `notify`, `approve` or `auto`), overriding the
+global `image_updates.mode`. See [Upgrading Xcode or macOS images](upgrading-xcode-macos-images.md#let-kinhin-follow-the-registry).
+
 Jobs that ask for none of the extra labels run on `image:`. A runner cloned from an extra image registers with the fleet
 labels plus the image's labels. Notes:
 

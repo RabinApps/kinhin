@@ -68,10 +68,68 @@ also discards the per-project toolchain images derived from it; named `images:` 
 Only two macOS VMs run at once ([Scaling](scaling.md#tart-two-macos-vms)), so a rebuild competes with jobs for those slots.
 Rebuild when the queue is quiet.
 
+## Let kinhin follow the registry
+
+Everything above is manual. kinhin can also notice a newer upstream image for you, and rebuild it. It is set with
+`image_updates:`, and an `images:` entry can override it with `update:`:
+
+```yaml
+image_updates:
+  mode: notify # off | notify | approve | auto
+  check_interval_hours: 24
+  quiet_minutes: 10 # auto only
+images:
+  - name: xcode
+    base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest"
+    update: approve # this image only
+```
+
+| Mode      | What kinhin does when the registry serves a newer version                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `off`     | Nothing. It never asks the registry about this image.                                                           |
+| `notify`  | Raises an `image-update` warning in `kinhin status` and the alerts. Changes nothing. **The default.**           |
+| `approve` | Queues the rebuild as a [healing](healing.md) fix. `kinhin heal approve ID` (or the app) carries it out.        |
+| `auto`    | Rebuilds on its own once nothing has been queued or running for `quiet_minutes`, one image at a time.           |
+
+How it decides:
+
+- Every bake records the digest it was made from in `baked-images.json`, and clones from exactly that digest. A check asks
+  the registry what the tag serves now and compares it with the record. It is one anonymous registry request per image
+  per `check_interval_hours`, and nothing else leaves your Mac.
+- An image baked before digests were recorded has no record. Its first check takes the registry's current digest as the
+  baseline and flags nothing. kinhin does not guess what is on disk.
+- **A `base_image` pinned to a digest is never checked or touched.** A pin is how you opt an image out.
+- A local VM name has no registry, so it is never checked. If the registry cannot be reached, kinhin tries again at the
+  next check and says nothing.
+
+By hand, with the same checker and the same rebuild:
+
+```bash
+kinhin image update                 # report: up to date, baseline taken, or newer version available
+kinhin image update --apply         # rebuild each image that has a newer version
+kinhin image update --image xcode   # one image, whatever its update mode
+kinhin image rollback --image xcode # rebuild from the digest it was baked from before
+```
+
+A rollback needs the registry to still serve that earlier digest, which a registry may not keep forever.
+
+What to know before turning on `auto`:
+
+- A bad upstream image reaches your CI. `auto` waits for a quiet queue, which helps with timing and does nothing about
+  quality. If that worries you, use `approve`, or keep the production image pinned and let a separate beta-style entry
+  (see below) follow the tag.
+- While an image is rebuilt, spawns of that image wait a few seconds for the final swap. This is within the daemon (or
+  the app running the fleet). A `kinhin image prepare` in another terminal cannot see it.
+- Warm VMs cloned from the old image stay in the pool until `warm_max_age_minutes`, so the first jobs after an update can
+  still run on the old Xcode. Print `xcodebuild -version` in a job if it matters.
+- Renaming is unchanged: following the registry rebuilds an image under its own name, so no `runs-on:` changes.
+  Keep the version out of the name ([above](#pick-a-name-that-survives-upgrades)).
+
 ## Try a beta first
 
 kinhin has no beta channel. Its curated base images are all `:latest` tags of released Xcode and macOS versions. You can still
-run a beta, safely, as a separate image that only opted-in jobs use:
+run a beta, safely, as a separate image that only opted-in jobs use. Give a beta entry `update: auto` if you want it to follow
+its tag; leave the stable entry on `notify` or `approve`:
 
 ```yaml
 images:
@@ -104,8 +162,8 @@ unused. Delete the beta workflow first.
 ## Roll back
 
 - **A bake that failed or was cancelled** left the previous image in place. Nothing to do.
-- **A promoted image that misbehaves:** set `base_image` back to the previous digest pin and rebuild. This is why you keep the
-  last pin.
+- **A promoted image that misbehaves:** run `kinhin image rollback --image NAME`, or set `base_image` back to the previous
+  digest pin and rebuild. kinhin keeps the last three digests it baked each image from.
 - **A stuck queue after any change:** compare each workflow's `runs-on:` with the names `kinhin status` lists. See
   [Troubleshooting](../website/guide/troubleshooting.md).
 
