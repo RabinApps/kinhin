@@ -60,6 +60,8 @@ struct CoverageTests {
         "image list": "CLITests.readOnlyInventory",
         "image delete": "ImageBaker.removeAll", "image prune": "waived: deletes the developer's unused images",
         "image digest": "waived: needs a registry round trip",
+        "image update": "waived: needs a registry round trip (the checker and engine loop have unit tests)",
+        "image rollback": "waived: rebuilds an image from a registry digest",
         "toolchains": "CLITests.readOnlyInventory", "toolchains detect": "CLITests.toolchainDetection",
         "toolchains list-images": "CLITests.readOnlyInventory",
         "toolchains prune": "waived: deletes shared cache entries",
