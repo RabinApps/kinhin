@@ -90,7 +90,8 @@ extension FleetEngine {
         }
         let pinnedIDs = Set(pins)
         let rest = queue.all.filter { entry in entry.id.map { !pinnedIDs.contains($0) } ?? true }
-        queue.entries = pinned + Array(rest.prefix(FleetStatus.queuedJobsLimit))
+        // Pinned jobs sort first, so the cap trims unpinned ones; runtime priority below still counts every pin.
+        queue.entries = Array((pinned + rest).prefix(FleetStatus.queuedJobsLimit))
         var pools: [RuntimeID] = []
         for entry in pinned {
             if let pool = entry.pool.flatMap(RuntimeID.init(rawValue:)), !pools.contains(pool) { pools.append(pool) }

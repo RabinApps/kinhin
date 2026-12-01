@@ -243,6 +243,24 @@ final class QueuePinTests: XCTestCase {
 
     // MARK: - Review fixes
 
+    func testManyPinsPastTheCapKeepTheCapAndEveryRuntimeInPriority() async throws {
+        let engine = makeEngine(depth: 0, github: FakeGitHub())
+        let total = FleetStatus.queuedJobsLimit + 10
+        let jobs = (0..<total).map { n in
+            ForgeJob(
+                name: "job \(n)", runnerName: nil, repository: "acme/api",
+                correlation: JobCorrelation(jobID: "\(n)", enqueuedAt: Date(timeIntervalSince1970: Double(n))))
+        }
+        var snapshot = FleetEngine.queueSnapshot(
+            [(account: "github", jobs: jobs)], runtime: { $0.name == "job \(total - 1)" ? .docker : .tart })
+        // The oldest job is pinned first, the last (a different runtime, past the cap) second.
+        engine.queuePins.withLock { $0 = ["github#0", "github#\(total - 1)"] }
+        let pools = engine.applyPins(to: &snapshot, failedForges: [])
+        XCTAssertEqual(pools, [.tart, .docker], "priority follows every pin, in order")
+        XCTAssertLessThanOrEqual(snapshot.entries.count, FleetStatus.queuedJobsLimit)
+        XCTAssertEqual(snapshot.entries.prefix(2).compactMap(\.id), ["github#0", "github#\(total - 1)"])
+    }
+
     func testClearingAnExactIDLeavesAPinThatOnlySharesItsPrefix() throws {
         let pins = ["github#7", "github#77", "github#9"]
         XCTAssertEqual(try FleetEngine.pins(pins, clearing: "github#7"), ["github#77", "github#9"])
@@ -310,7 +328,9 @@ final class QueuePinTests: XCTestCase {
         XCTAssertEqual(pools, [.docker], "its runtime still gets priority")
         XCTAssertEqual(snapshot.entries.first?.id, "github#\(total - 1)", "and it lists first")
         XCTAssertEqual(snapshot.entries.first?.pinned, true)
-        XCTAssertEqual(snapshot.entries.count, FleetStatus.queuedJobsLimit + 1, "the cap still limits the others")
+        XCTAssertEqual(snapshot.entries.count, FleetStatus.queuedJobsLimit, "the cap holds with the pin included")
+        XCTAssertEqual(
+            snapshot.entries.last?.id, "github#\(FleetStatus.queuedJobsLimit - 2)", "the cap trims an unpinned job")
         XCTAssertEqual(engine.queuePins.withLock { $0 }, ["github#\(total - 1)"], "the pin is kept")
     }
 }
