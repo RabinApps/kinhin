@@ -92,12 +92,26 @@ jobs:
 The `-27` is my naming, not kinhin's. kinhin names the scale set `kinhin-<image>` after whatever you called the image entry,
 so your label may differ, and it follows the image's name rather than its Xcode version.
 
-### When Xcode or macOS changes
+### When Xcode or macOS changes, and what else I learned
 
-This is the part that will go stale. If I rebuild the same image on a newer base, the label stays and no workflow changes. If I
-rename it to `xcode-28`, every `runs-on:` has to change, and jobs left on the old name wait forever without an error. So next
-time I'll name the image `xcode` and rebuild it in place, and try betas as a separate opt-in image. The steps are in
-[Upgrading Xcode or macOS images](/guide/upgrading-xcode-macos-images).
+This is the part that will go stale, so I worked out the upgrade path before I needed it. The same label mistake turns up in
+other forms, and working through it taught me a few more things:
+
+- **Keep the version out of the label.** If I rebuild the same image on a newer base, the label stays and no workflow changes.
+  If I rename it to `xcode-28`, every `runs-on:` has to change, and jobs left on the old name wait forever without an error.
+  kinhin never deletes a scale set when an image goes, so nothing tells you the old name is dead. Next time I'll name the
+  image `xcode` and rebuild it in place.
+- **A new image needs a restart.** kinhin creates scale sets when it starts. Add an image later, such as a beta, and a job on
+  its label matches nothing until you restart. It looks exactly like the label bug above, with the same empty runner name.
+  The check is the `listens on scale sets` line in the log.
+- **Pin before you bake, not after.** A `:latest` tag can be republished at any time. If I pin the digest after the bake, I
+  may record a build I never baked. So the digest goes into `base_image` first, then I prepare the image.
+- **Warm VMs outlive a rebuild.** VMs already cloned from the old image stay in a warm pool until they age out, so the first
+  jobs after an upgrade can still run on the old Xcode. I print `xcodebuild -version` in the first job.
+- **Try a beta as its own image.** A separate `xcode-beta` entry that only opted-in jobs use cannot break the main build.
+  kinhin has no beta channel, so it is a registry reference pinned to a digest or a local VM built from the IPSW.
+
+The steps, with the commands, are in [Upgrading Xcode or macOS images](/guide/upgrading-xcode-macos-images).
 
 ## The second problem: a restart
 
