@@ -21,12 +21,20 @@ public struct LinuxImageOptions {
     public var platform: LinuxPlatform
     /// Install Docker when the base image lacks it (`container.docker`).
     public var docker: Bool
+    /// Host path of the user provision script (`provision_script` / `--provision-script`), run as root in
+    /// the image after the managed toolchains. nil = none.
+    public var provisionScriptPath: String?
+    /// Timeout for the provision script exec (seconds).
+    var provisionTimeout: TimeInterval
 
     public init(
         image: String, target: String, user: String = "admin", toolchains: KinhinConfig.ToolchainsConfig? = nil,
         toolchainTimeout: TimeInterval = 1800, storedTokens: Set<ForgeID>? = nil,
-        platform: LinuxPlatform = .arm64, docker: Bool = false
+        platform: LinuxPlatform = .arm64, docker: Bool = false, provisionScriptPath: String? = nil,
+        provisionTimeout: TimeInterval = 1800
     ) {
+        self.provisionScriptPath = provisionScriptPath
+        self.provisionTimeout = provisionTimeout
         self.platform = platform
         self.docker = docker
         self.image = image
@@ -86,6 +94,8 @@ struct LinuxImageBaker: Sendable {
 
         let script = try Self.installScript(options, selection: selection, versions: versions, tag: tag)
         let bin = backend.binary
+        // Validate the user script up front: a broken path must fail before the image pull, not after it.
+        let provision = try Self.resolveProvisionScript(options.provisionScriptPath, tag: tag)
 
         // Cache upkeep: sweep stale entries before this bake writes through
         // the cache (noop unless age/size limits trip).
@@ -160,7 +170,13 @@ struct LinuxImageBaker: Sendable {
                 try await bakeToolchains(toolchains, into: scratch)
             }
 
-            // 5. Commit the filesystem to the target tag.
+            // 5. The user provision script, after the managed toolchains. Failure aborts the bake
+            //    so the previous target image stays intact.
+            if let provision {
+                try await bakeProvisionScript(provision, timeout: options.provisionTimeout, into: scratch)
+            }
+
+            // 6. Commit the filesystem to the target tag.
             Log.info(tag, "committing target image \(options.target)")
             try await backend.commit(shell, scratch, options.target)
         } catch {
@@ -176,7 +192,7 @@ struct LinuxImageBaker: Sendable {
             throw error
         }
 
-        // 6. Clean up the scratch container (uncancelled for the same reason).
+        // 7. Clean up the scratch container (uncancelled for the same reason).
         try await withoutCancellation {
             await Self.removeScratch(scratch, tag: tag, binary: bin, verb: removeVerb, shell: shell)
         }
@@ -235,6 +251,31 @@ struct LinuxImageBaker: Sendable {
             Log.info(tag, "managed toolchain output (tail): \(tail)")
         }
         Log.info(tag, "managed toolchains baked into the image")
+    }
+
+    /// Reads the user provision script (the same validation as the VM path) and logs that it will be baked.
+    static func resolveProvisionScript(_ path: String?, tag: String) throws -> (path: String, content: String)? {
+        let script = try ImagePreparer.resolveProvisionScript(path)
+        if let script { Log.info(tag, "user provision script will be baked: \(script.path)") }
+        return script
+    }
+
+    /// Runs the user provision script verbatim (base64-embedded, like the VM path) in the scratch container.
+    private func bakeProvisionScript(
+        _ script: (path: String, content: String), timeout: TimeInterval, into scratch: String
+    ) async throws {
+        let tag = backend.logTag
+        Log.info(tag, "running user provision script: \(script.path)")
+        let wrapper = ImagePreparer.provisionWrapperScript(
+            contentBase64: Data(script.content.utf8).base64EncodedString())
+        let result = try await shell.run(
+            [backend.binary, "exec", scratch, "/bin/bash", "-lc", wrapper], cwd: nil, timeout: timeout)
+        guard result.succeeded else {
+            throw ImageError.containerProvisioningFailed("user provision script failed: \(result.failureExcerpt)")
+        }
+        let tail = String(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+        if !tail.isEmpty { Log.info(tag, "provision script output (tail): \(tail)") }
+        Log.info(tag, "user provision script baked into the image")
     }
 
     /// Force-removes the scratch container. `tag`, `binary` and `verb` are

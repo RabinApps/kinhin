@@ -28,7 +28,9 @@ enum ImageCommand {
     /// renames the one image a bare or `--pool` bake writes, so `--all` refuses it. Docker is installed when a pool
     /// that runs the image has `docker: true` (bare, without pools: the section's `docker`). Each image is baked for
     /// the platform of the pools that run it (bare: the section's); `--platform` overrides that for this run.
-    static func containerBakes(args: [String], container: KinhinConfig.ContainerConfig?) throws -> [LinuxImageOptions] {
+    static func containerBakes(
+        args: [String], container: KinhinConfig.ContainerConfig?, provisionScript: String? = nil
+    ) throws -> [LinuxImageOptions] {
         let baseOverride = flag("--container-image", in: args)
         var platformOverride: LinuxPlatform?
         if let raw = flag("--platform", in: args) {
@@ -48,7 +50,9 @@ enum ImageCommand {
                     configured: container?.baseImage(forImage: image), flagOverride: baseOverride),
                 target: target ?? image,
                 platform: platformOverride ?? container?.platform(forImage: image) ?? .arm64,
-                docker: container?.bakesDocker(image: image) ?? false)
+                docker: container?.bakesDocker(image: image) ?? false,
+                // The flag wins over the config key, as on the VM path.
+                provisionScriptPath: flag("--provision-script", in: args) ?? provisionScript)
         }
         if args.contains("--all") {
             if hasFlag("--target", in: args) {
@@ -213,7 +217,8 @@ enum ImageCommand {
                         "the container system service is not running. Start it first: container system start",
                         exit: .runtime)
                 }
-                let bakes = try Self.containerBakes(args: args, container: cfg.container)
+                let bakes = try Self.containerBakes(
+                    args: args, container: cfg.container, provisionScript: cfg.provisionScript)
                 let preparer = ContainerImagePreparer(shell: shell)
                 if bakes.contains(where: { $0.platform.isEmulated }) { warn(LinuxPlatform.containerEmulationNotice) }
                 for options in bakes {
@@ -276,6 +281,7 @@ enum ImageCommand {
                 if options.platform.isEmulated {
                     warn(LinuxPlatform.emulationNotice)
                 }
+                options.provisionScriptPath = flag("--provision-script", in: args) ?? cfg.provisionScript
                 let baked = try await preparer.prepare(options)
                 print("docker image ready: \(baked)")
                 print("set `docker.image: \"\(baked)\"` in your config to use it")

@@ -20,9 +20,14 @@ downloading the toolchain in every job. The [shared cache](#the-shared-download-
 
 ## Bake tools into the base image
 
-`kinhin image prepare` can run **your provision script** inside the VM once, after the runner agents are installed.
-Every runner then boots with whatever the script installed. The script runs as the `admin` user, and a failure aborts
-the prepare and leaves the previous image intact.
+`kinhin image prepare` can run **your provision script** inside the image once, after the runner agents (and any
+managed toolchains) are installed. Every runner then starts with whatever the script installed. It works for Tart VMs
+and for the Docker and Apple container images (`--docker`, `--container`). A failure aborts the prepare and leaves the
+previous image intact.
+
+- **Tart VM:** runs as the `admin` user on the guest's OS (macOS: `brew`, `mise`).
+- **Docker and Apple container:** runs as `root` in a Debian/Ubuntu image, so write it for `apt-get` (and `mise`), not
+  `brew`. Use one script per runtime if they differ, passing `--provision-script` to each prepare.
 
 ```bash
 #!/bin/bash

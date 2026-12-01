@@ -29,7 +29,7 @@ public enum ImageBuildService {
                     fallback: LinuxBaseImage.resolve(configured: container.baseImage(forImage: target)))
                 let options = ContainerImagePreparer.Options(
                     image: base, target: target, platform: container.platform(forImage: target),
-                    docker: container.bakesDocker(image: target))
+                    docker: container.bakesDocker(image: target), provisionScriptPath: cfg.provisionScript)
                 try await ContainerImagePreparer(shell: shell).prepare(options)
             }
         case .docker:
@@ -41,6 +41,7 @@ public enum ImageBuildService {
                 fallback: LinuxBaseImage.resolve(configured: docker.baseImage))
             var options = DockerImagePreparer.Options(image: base, target: docker.image)
             options.platform = docker.platform
+            options.provisionScriptPath = cfg.provisionScript
             try await DockerImagePreparer(shell: shell).prepare(options)
         case .host:
             break  // host runners use the Mac itself: nothing to build

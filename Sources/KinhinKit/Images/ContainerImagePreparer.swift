@@ -32,13 +32,14 @@ public struct ContainerImagePreparer {
     private static let scriptsDir = "bake"
     private static let installScript = "install.sh"
     private static let toolchainsScript = "toolchains.sh"
+    private static let provisionScript = "provision.sh"
     private static let guestScriptsDir = "/kinhin-bake"
     /// Printed by the base-image check; how a failed build is told apart from a failed install.
     private static let notDebianMarker = "kinhin: base image has no apt-get"
 
     /// The Dockerfile for one bake. `RUN` steps use exec form so the scripts run
     /// under `bash -l`, the login shell the scratch-container bake used.
-    static func dockerfile(image: String, hasToolchains: Bool) -> String {
+    static func dockerfile(image: String, hasToolchains: Bool, hasProvisionScript: Bool = false) -> String {
         func run(_ script: String) -> String {
             "RUN --mount=type=bind,source=\(scriptsDir),target=\(guestScriptsDir) "
                 + "[\"/bin/bash\", \"-l\", \"\(guestScriptsDir)/\(script)\"]"
@@ -56,6 +57,7 @@ public struct ContainerImagePreparer {
             run(installScript),
         ]
         if hasToolchains { lines.append(run(toolchainsScript)) }
+        if hasProvisionScript { lines.append(run(provisionScript)) }
         return lines.joined(separator: "\n") + "\n"
     }
 
@@ -74,6 +76,8 @@ public struct ContainerImagePreparer {
         let selection = try AgentSelection(override: options.storedTokens)
         let install = try LinuxImageBaker.installScript(options, selection: selection, versions: versions, tag: tag)
         let toolchains = options.toolchains.map { LinuxImageBaker.managedToolchainsScript($0, tag: tag) }
+        // Validated before the context is written or anything is pulled.
+        let provision = try LinuxImageBaker.resolveProvisionScript(options.provisionScriptPath, tag: tag)
 
         // `/var` is a symlink to `/private/var`, and `container build` before 1.5.0 silently drops
         // context files under a symlinked path.
@@ -84,7 +88,9 @@ public struct ContainerImagePreparer {
         defer {
             bestEffort(tag, "removing build context") { try FileManager.default.removeItem(at: context) }
         }
-        try Self.dockerfile(image: options.image, hasToolchains: toolchains != nil).write(
+        try Self.dockerfile(
+            image: options.image, hasToolchains: toolchains != nil, hasProvisionScript: provision != nil
+        ).write(
             to: context.appendingPathComponent("Dockerfile"), atomically: true, encoding: .utf8)
         try install.write(
             to: scripts.appendingPathComponent(Self.installScript), atomically: true, encoding: .utf8)
@@ -93,12 +99,20 @@ public struct ContainerImagePreparer {
                 to: scripts.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
         }
 
+        if let provision {
+            // Written verbatim (a bind-mounted file, so no escaping); the wrapper's temp file is not needed here.
+            try provision.content.write(
+                to: scripts.appendingPathComponent(Self.provisionScript), atomically: true, encoding: .utf8)
+        }
+
         let binary = Paths.findExecutable(named: "container") ?? "/usr/local/bin/container"
         // A non-native image is tagged for its platform, so `container run --platform` finds it.
         var argv = [binary, "build", "--tag", options.target]
         if options.platform != .arm64 { Log.warn(tag, LinuxPlatform.containerEmulationNotice) }
         argv += AppleContainerRuntime.platformRunFlags(options.platform) + [context.path]
-        let timeout: TimeInterval = 1800 + (toolchains == nil ? 0 : options.toolchainTimeout)
+        let timeout: TimeInterval =
+            1800 + (toolchains == nil ? 0 : options.toolchainTimeout)
+            + (provision == nil ? 0 : options.provisionTimeout)
 
         Log.info(tag, "building \(options.target) as layers on \(options.image)")
         var build = try await shell.run(argv, cwd: nil, timeout: timeout)
@@ -121,6 +135,10 @@ public struct ContainerImagePreparer {
             if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.toolchainsScript)") {
                 throw ImageError.containerProvisioningFailed(
                     "managed toolchain install failed: \(build.failureExcerpt)")
+            }
+            if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.provisionScript)") {
+                throw ImageError.containerProvisioningFailed(
+                    "user provision script failed: \(build.failureExcerpt)")
             }
             throw ImageError.containerProvisioningFailed("container build failed: \(build.failureExcerpt)")
         }
