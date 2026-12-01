@@ -2,6 +2,12 @@ import Foundation
 
 public protocol SSHExecuting: Sendable {
     func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws -> ShellResult
+    /// Like `exec`, handing the script's stdout to `onOutput` as it is written (a long-running
+    /// tail). The default runs `exec` and delivers all of stdout at once.
+    func stream(
+        vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult
     func allowKeys(_ key: String) async throws
     /// A cheap check that the guest's sshd accepts connections, so callers
     /// poll this instead of spawning `ssh` per attempt. Executors with no
@@ -18,6 +24,14 @@ public protocol SSHExecuting: Sendable {
 }
 
 extension SSHExecuting {
+    public func stream(
+        vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult {
+        let result = try await exec(vm: vm, user: user, ip: ip, script: script, timeout: timeout)
+        if !result.stdout.isEmpty { onOutput(result.stdout) }
+        return result
+    }
     public func isSSHPortOpen(ip: String) async -> Bool { true }
     public func pinHostKey(vm: String, publicKey: String) async throws {}
     public func forgetHostKey(vm: String) async {}
@@ -61,6 +75,21 @@ public struct SSHExecutor: SSHExecuting {
     public func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
+        let argv = try sshArgv(vm: vm, user: user, ip: ip)
+        // The script (it carries registration tokens) goes over stdin, not the
+        // command line, so it never shows up in the host's process list.
+        return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout)
+    }
+
+    public func stream(
+        vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult {
+        let argv = try sshArgv(vm: vm, user: user, ip: ip)
+        return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout, onStdout: onOutput)
+    }
+
+    private func sshArgv(vm: String, user: String, ip: String) throws -> [String] {
         // The user is spliced into "user@ip"; a leading dash or odd character would
         // let a config value become an ssh option.
         guard Self.isSafeUser(user) else {
@@ -76,10 +105,8 @@ public struct SSHExecutor: SSHExecuting {
         if let tartKey = Self.tartHostKey() {
             argv += ["-i", tartKey]
         }
-        // The script (it carries registration tokens) goes over stdin, not the
-        // command line, so it never shows up in the host's process list.
         argv += ["\(user)@\(ip)", "bash -s"]
-        return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout)
+        return argv
     }
 
     public func allowKeys(_ key: String) async throws {

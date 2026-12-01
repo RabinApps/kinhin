@@ -133,6 +133,13 @@ public struct DockerRuntime: Runtime {
         try await cli.exec(id, script, timeout: timeout)
     }
 
+    public func streamExec(
+        _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws {
+        try await cli.stream(id, script, timeout: timeout, onOutput: onOutput)
+    }
+
     public func teardown(id: String) async throws {
         try await cli.teardown(id: id)
     }
