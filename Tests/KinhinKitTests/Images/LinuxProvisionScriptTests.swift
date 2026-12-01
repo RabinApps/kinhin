@@ -47,6 +47,11 @@ final class LinuxProvisionScriptTests: XCTestCase {
             wrapper.split(separator: " ").compactMap { Data(base64Encoded: String($0)) }.first
                 .flatMap { String(data: $0, encoding: .utf8) })
         XCTAssertEqual(payload, content, "the script reaches the container verbatim")
+        let exec = try XCTUnwrap(bashExecs.last)
+        XCTAssertEqual(exec.firstIndex(of: "<stdin>"), exec.count - 2, "the wrapper is fed on stdin")
+        XCTAssertFalse(
+            exec.dropLast(2).contains { $0.contains("kinhin-provision.sh") }, "never an argv element: \(exec)")
+        XCTAssertTrue(exec.contains("-i"), "exec keeps stdin open")
         let execIdx = try XCTUnwrap(shell.calls.lastIndex { $0.contains("exec") && $0.contains("/bin/bash") })
         let commitIdx = try XCTUnwrap(shell.calls.firstIndex { $0.contains("commit") })
         XCTAssertLessThan(execIdx, commitIdx)
