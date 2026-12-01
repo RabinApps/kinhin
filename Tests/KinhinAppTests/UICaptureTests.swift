@@ -257,6 +257,22 @@ final class UICaptureTests: MainWindowTestCase {
         status.capacityByRuntime = [
             RuntimeID.tart.rawValue: "2", RuntimeID.appleContainer.rawValue: "2", RuntimeID.docker.rawValue: "2",
         ]
+        // Queued jobs in first-in, first-out order, one pinned ("Run next"): the Fleet page's Queued work rows.
+        let queued: [(String, String, RuntimeID, Double)] = [
+            ("build", "acme/web", .tart, 360), ("test", "acme/api", .appleContainer, 240),
+            ("lint", "acme/api", .appleContainer, 240), ("e2e", "acme/web", .tart, 120),
+            ("deploy", "acme/infra", .docker, 40),
+        ]
+        let entries = queued.enumerated().map { index, job in
+            FleetJobsReport.Entry(
+                name: job.0, repo: job.1, forge: "github", enqueuedAt: Date().addingTimeInterval(-job.3),
+                position: index + 1, id: "github#\(index)", pool: job.2.rawValue,
+                pinned: index == 3 || index == 4 ? true : nil)
+        }
+        // Two pins, in priority order (e2e's runtime first, then deploy's), listed ahead of the rest.
+        status.queuedJobs = [entries[3], entries[4]] + entries[0..<3]
+        status.queueByForge = ["github": entries.count]
+        status.queueDepth = entries.count
         return status
     }
 }

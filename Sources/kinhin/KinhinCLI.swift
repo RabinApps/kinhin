@@ -168,7 +168,11 @@ struct KinhinCLI {
             try await JobsCommand.run(args)
 
         case .queue:
-            try await JobsCommand.run(args, defaultView: .queued)
+            switch invocation.subcommand {
+            case "next": try await QueuePinCommand.run(args, set: true)
+            case "clear": try await QueuePinCommand.run(args, set: false)
+            default: try await JobsCommand.run(args, defaultView: .queued)
+            }
 
         case .logs:
             RunCommands.logs(args)

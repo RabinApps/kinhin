@@ -250,6 +250,8 @@ extension FleetEngine {
         /// Each account's queued jobs' created dates, oldest first: the scale plan serves the account whose next
         /// uncovered job has waited longest.
         var queueDatesByForge: [String: [RuntimeID: [Date]]] = [:]
+        /// Runtimes holding a pinned ("run next") job, in pin order: the scale plan serves them first, in this order.
+        var pinnedPools: [RuntimeID] = []
     }
 
     /// Polls every attached forge's queue (and running work) into `Demand`
@@ -330,8 +332,9 @@ extension FleetEngine {
                 await statusBox.modify { $0.setAlert("queue:\(forge.account)", message) }
             }
         }
-        let queue = Self.queueSnapshot(queueOrder, runtime: { routerState.model.runtime(for: $0) })
+        var queue = Self.queueSnapshot(queueOrder, runtime: { routerState.model.runtime(for: $0) })
         demand.queueDatesByForge = queue.datesByForge
+        demand.pinnedPools = applyPins(to: &queue, failedForges: demand.failedForges)
         publishQueueTelemetry(
             byForge: demand.byForge, byPool: demand.byPool, byContainerPool: demand.byContainerPool,
             oldestEnqueuedAt: demand.oldestEnqueuedAt)
@@ -407,6 +410,7 @@ extension FleetEngine {
             warmPool: warmTargets(images: routerState.images),
             warmMaxAge: TimeInterval(config.warmMaxAgeMinutes) * 60, imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
+        input.priorityPools = demand.pinnedPools
         // Named container pools: their demand, shapes and the budget they share (none without `pools:`).
         if let container = config.container, !container.pools.isEmpty {
             input.containerPoolDemand = demand.byContainerPool

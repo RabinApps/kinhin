@@ -138,12 +138,16 @@ enum JobsCommand {
             return heading
                 + "\n  \(report.queueDepth) waiting; this daemon does not list them (update kinhin to see them)"
         }
-        var rows = [["#", "JOB", "REPO", "FORGE", "WAITING"]]
+        // The ID column is what `kinhin queue next ID` takes; a daemon predating pins sends none.
+        let showsID = report.queued.contains { $0.id != nil }
+        var rows = [["#", "JOB", "REPO", "FORGE", "WAITING"] + (showsID ? ["ID"] : [])]
         for job in report.queued {
-            rows.append([
-                job.position.map { "#\($0)" } ?? "-", job.name, job.repo ?? "-", job.forge,
-                job.enqueuedAt.map { duration(now.timeIntervalSince($0)) } ?? "-",
-            ])
+            let place = job.pinned == true ? "▲ next" : (job.position.map { "#\($0)" } ?? "-")
+            rows.append(
+                [
+                    place, job.name, job.repo ?? "-", job.forge,
+                    job.enqueuedAt.map { duration(now.timeIntervalSince($0)) } ?? "-",
+                ] + (showsID ? [job.id ?? "-"] : []))
         }
         var lines = [heading] + table(rows)
         let hidden = report.queueDepth - report.queued.count

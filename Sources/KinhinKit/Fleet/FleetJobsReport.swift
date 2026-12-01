@@ -19,10 +19,18 @@ public struct FleetJobsReport: Codable, Sendable, Equatable {
         public var startedAt: Date?
         /// Queued only: 1-based place in the first-in, first-out line.
         public var position: Int?
+        /// Queued only: a key that holds across polls (`ForgeJob.queueKey`), what `kinhin queue next` and the
+        /// Fleet tab's Run next take. Nil from a daemon predating pins.
+        public var id: String?
+        /// Queued only: the runtime (a `RuntimeID` raw value) the job routes to.
+        public var pool: String?
+        /// Queued only: pinned to run next. Nil (not false) when not pinned, so older readers see no change.
+        public var pinned: Bool?
 
         public init(
             name: String, repo: String? = nil, forge: String, vm: String? = nil, runner: String? = nil,
-            enqueuedAt: Date? = nil, startedAt: Date? = nil, position: Int? = nil
+            enqueuedAt: Date? = nil, startedAt: Date? = nil, position: Int? = nil, id: String? = nil,
+            pool: String? = nil, pinned: Bool? = nil
         ) {
             self.name = name
             self.repo = repo
@@ -32,6 +40,9 @@ public struct FleetJobsReport: Codable, Sendable, Equatable {
             self.enqueuedAt = enqueuedAt
             self.startedAt = startedAt
             self.position = position
+            self.id = id
+            self.pool = pool
+            self.pinned = pinned
         }
     }
 

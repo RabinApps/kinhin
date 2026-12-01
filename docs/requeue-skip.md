@@ -10,15 +10,17 @@ daemon's status, so it works whether or not the app is open:
 
 ```bash
 kinhin jobs                  # running, then queued
-kinhin jobs --queued         # or: kinhin queue
+kinhin jobs --queued         # or: kinhin queue (see queue.md to pin a job to run next)
 kinhin jobs --forge github   # one forge account
 kinhin jobs --json           # for scripts: ISO-8601 dates, queue positions
 ```
 
 The queue is first in, first out by the date the forge created each job: `#1` is the job that has waited longest.
-kinhin keeps that order wherever it has a say: the list and the Fleet tab, and which forge account gets the next runner
-when several have work waiting (the one with the longest-waiting job first). It does not assign jobs to runners. The
-forge decides which job a free runner takes, and GitHub, GitLab and the others each have their own rules for that.
+kinhin keeps that order for the unpinned jobs wherever it has a say: the list and the Fleet tab, and which forge account
+gets the next runner when several have work waiting (the one with the longest-waiting job first). A job you
+[pinned to run next](queue.md) is listed above them, and its runtime gets priority for the next VM. It does not assign
+jobs to runners. The forge decides which job a free runner takes, and GitHub, GitLab and the others each have their own
+rules for that, so list order is never a promise about which job runs first.
 
 A forge that does not report a creation time (Bitbucket) keeps its own order, after the dated jobs. A GitHub
 scale-set account takes its times from GitHub's `queueTime` on each job message. `kinhin jobs` exits 0 when a daemon
