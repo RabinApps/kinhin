@@ -118,6 +118,15 @@ public protocol Runtime: Sendable {
     func execRegistration(_ id: String, ip: String?, _ script: String, timeout: TimeInterval) async throws
         -> ShellResult
 
+    /// Runs `script` inside the instance over the same transport as `execRegistration`, handing its
+    /// stdout to `onOutput` as it is written, until the script ends or the task is cancelled. Powers
+    /// the live step output (`streamStepLogs`). The default throws `StepLogStreamError.unsupported`:
+    /// a runtime without it just has no live output, and the forge's log is used instead.
+    func streamExec(
+        _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws
+
     /// Ids of this runtime's existing instances — the recovery/adopt path
     /// enumerates every configured runtime through this (no per-runtime
     /// branch in the engine). Throws when the runtime can't be asked: a
@@ -351,6 +360,14 @@ struct TartRuntime: Runtime {
             Log.info(id, "SSH not up yet; retrying")
             try await Task.sleep(for: sshRetryInterval)
         }
+    }
+
+    func streamExec(
+        _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
+        onOutput: @escaping @Sendable (String) -> Void
+    ) async throws {
+        guard let ip, !ip.isEmpty else { throw TartError.ipNotFound(vm: id) }
+        _ = try await ssh.stream(vm: id, user: "admin", ip: ip, script: script, timeout: timeout, onOutput: onOutput)
     }
 
     static func sshNotListeningYet(_ stderr: String) -> Bool {
