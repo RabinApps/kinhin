@@ -49,12 +49,16 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 provision_script: "~/kinhin/provision.sh"
 ```
 
-- **The script is your version pin.** Every prepare rebuilds from the pristine upstream image, so edit the script and
-  re-run prepare to change toolchains. Homebrew and mise are both in the base image.
+- **The script is your version pin.** A Tart prepare rebuilds from the pristine upstream image, so edit the script and
+  re-run prepare to change toolchains. Homebrew and mise are both in the base image. A Docker or Apple container
+  prepare from the CLI also starts from the configured `base_image`, but a rebuild from the app starts from the
+  previous bake when there is one, so a package the script no longer installs can stay in the image: bake from the
+  CLI to start clean.
 - **Need full Xcode?** Don't install it from a script (tens of GB). Point `image:` (or `image prepare --source`) at
   Cirrus Labs' `macos-tahoe-xcode:16`, `macos-golden-gate-xcode` or `macos-runner:tahoe` images instead.
-- The script has its own 30-minute budget. A configured script that is missing or empty fails the setup checklist
-  before a long prepare starts.
+- The script has its own 30-minute budget. A configured script (the top-level key, or `docker.` / `container.`
+  `provision_script`) that is missing or empty fails the setup checklist before a long prepare starts, and a blank
+  `--provision-script` is rejected rather than read as "no script".
 
 ## Per-project toolchains
 

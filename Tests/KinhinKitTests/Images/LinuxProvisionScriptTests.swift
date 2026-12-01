@@ -152,6 +152,19 @@ final class LinuxProvisionScriptTests: XCTestCase {
         }
     }
 
+    func testABlankScriptOverrideIsRejectedNotTreatedAsNoScript() async throws {
+        for blank in ["", "   "] {
+            let shell = FakeShell()
+            do {
+                _ = try await DockerImagePreparer(shell: shell).prepare(options(script: blank), versions: versions)
+                XCTFail("expected a blank --provision-script to fail")
+            } catch ImageError.provisionScriptUnreadable(_, let reason) {
+                XCTAssertEqual(reason, "path is empty")
+                XCTAssertTrue(shell.calls.isEmpty, "nothing started: \(shell.calls)")
+            }
+        }
+    }
+
     // MARK: - Config keys
 
     func testRuntimeSectionsTakeTheirOwnProvisionScriptKey() throws {

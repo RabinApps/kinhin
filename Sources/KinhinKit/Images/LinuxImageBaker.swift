@@ -255,6 +255,11 @@ struct LinuxImageBaker: Sendable {
 
     /// Reads the user provision script (the same validation as the VM path) and logs that it will be baked.
     static func resolveProvisionScript(_ path: String?, tag: String) throws -> (path: String, content: String)? {
+        // `ImagePreparer.resolveProvisionScript` reads a blank path as "no script", which is right for an unset
+        // key but would let a blank `--provision-script ""` silently replace a configured script. nil stays "none".
+        if let path, path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw ImageError.provisionScriptUnreadable(path: path, reason: "path is empty")
+        }
         let script = try ImagePreparer.resolveProvisionScript(path)
         if let script { Log.info(tag, "user provision script will be baked: \(script.path)") }
         return script
