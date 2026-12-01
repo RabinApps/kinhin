@@ -73,10 +73,8 @@ jobs:
           add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' blacksmith-2vcpu-ubuntu-2404 none
           # none analyzes Java only; Kotlin needs a build, which none does not run.
           add java-kotlin '\.(java|kt|kts)$' blacksmith-2vcpu-ubuntu-2404 none
-          # Swift needs macOS, and its build mode is manual (none is not supported for Swift). Autobuild builds every
-          # package and Xcode project in the repo, the examples included, and fails on them; the manual build step
-          # below builds only kinhin's own package.
-          add swift '\.swift$' "$SWIFT_RUNNER" manual
+          # Swift needs macOS, and its build mode is autobuild (none is not supported for Swift).
+          add swift '\.swift$' "$SWIFT_RUNNER" autobuild
 
           matrix="{\"include\":[$(IFS=,; echo "${include[*]}")]}"
           if [[ ${#include[@]} -gt 0 ]]; then any=true; else any=false; fi
@@ -105,13 +103,6 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-
-      - name: Build Swift package
-        if: matrix.language == 'swift'
-        # CodeQL's tracer is an x86_64 binary (Rosetta on the Apple Silicon runner) and cannot follow arm64 children, so
-        # an arm64 build compiles untraced ("no source code seen"), while a plain build mixes x86_64 processes with
-        # SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64.
-        run: arch -x86_64 swift build
 
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
