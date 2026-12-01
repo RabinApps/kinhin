@@ -55,7 +55,7 @@ docs/forges/gitea.mdGiteaClient.swift44var actionsBase: String {
 docs/forges/gitea.mdGiteaClient.swift91// GET is what Gitea up to 1.25 and every Forgejo release answer.
 docs/forges/gitea.mdGiteaForge.swift102self.account = account ?? id.rawValue
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift223"\(agentDirectory)/gitea-runner" register --no-interactive \\
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift228nohup "\(agentDirectory)/gitea-runner" daemon > daemon.log 2>&1 < /dev/null &
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift232nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
 docs/forges/github.mdGitHubClient+Runs.swift152/// `steps[]`, so this costs no request beyond the runs/jobs reads the
 docs/forges/github.mdGitHubClient+Runs.swift154public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {

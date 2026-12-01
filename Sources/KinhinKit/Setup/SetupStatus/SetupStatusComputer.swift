@@ -244,13 +244,13 @@ public struct SetupStatusComputer: Sendable {
         }
         // The Linux runtimes' own keys get the same row, so a missing script is caught before a long bake.
         if case .parsed(let cfg) = evaluation {
-            if let script = cfg.docker?.provisionScript {
+            if let script = cfg.activeDocker?.provisionScript {
                 checks.append(
                     Self.provisionScriptCheck(
                         script: script, key: "docker.provision_script", id: "docker-provision-script",
                         title: "Docker provision script"))
             }
-            if let script = cfg.container?.provisionScript {
+            if let script = cfg.activeContainer?.provisionScript {
                 checks.append(
                     Self.provisionScriptCheck(
                         script: script, key: "container.provision_script", id: "container-provision-script",

@@ -273,8 +273,11 @@ struct LinuxImageBaker: Sendable {
         Log.info(tag, "running user provision script: \(script.path)")
         let wrapper = ImagePreparer.provisionWrapperScript(
             contentBase64: Data(script.content.utf8).base64EncodedString())
+        // The wrapper carries the whole script, which may hold a private-package token: feed it on stdin, never as an
+        // argv element, which `ps` lists for the length of the step.
         let result = try await shell.run(
-            [backend.binary, "exec", scratch, "/bin/bash", "-lc", wrapper], cwd: nil, timeout: timeout)
+            [backend.binary, "exec", "-i", scratch, "/bin/bash", "-l", "-s"], input: Data(wrapper.utf8), cwd: nil,
+            timeout: timeout)
         guard result.succeeded else {
             throw ImageError.containerProvisioningFailed("user provision script failed: \(result.failureExcerpt)")
         }

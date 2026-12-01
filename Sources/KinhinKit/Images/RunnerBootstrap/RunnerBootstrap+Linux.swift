@@ -225,7 +225,11 @@ extension RunnerBootstrap {
                     --token \(shellQuote(token)) \\
                     --labels \(shellQuote(labelList)) \\
                     --name \(shellQuote(runnerName)) >/dev/null
-                nohup "\(agentDirectory)/gitea-runner" daemon > daemon.log 2>&1 < /dev/null &
+                # Keep a copy of each task's log in joblogs/ as the job runs: the Gitea API has no log, and kinhin
+                # streams these files into the pipeline view.
+                mkdir -p joblogs
+                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' "$PWD" > config.yaml
+                nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 
                 """
         }
