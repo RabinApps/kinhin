@@ -23,6 +23,8 @@ exactly; do not duplicate its rules here.
   CONTRIBUTING.md before editing it; `scripts/skills-lint.sh` gates it.
 - Desktop app UI changes (`Sources/kinhin-app`) start in the design: update `design/kinhin-app.fig` first, then implement
   from it and compare against it — see "Design first" in CONTRIBUTING.md.
+- Drive OpenPencil through the `openpencil` CLI (`openpencil eval`, `tool`, `node`, `documents`, `export`, `lint`), never
+  the `open-pencil` MCP tools. Use the CLI for every design read, edit, save, lint and export.
 - Don't commit or push unless asked.
 - Whenever you change what the launch video shows or says (`video/script/launch.json`, `video/adapters/kinhin/`, the
   app clip, the terminal tapes, the music) or the app UI it records, rebuild it and copy the result into

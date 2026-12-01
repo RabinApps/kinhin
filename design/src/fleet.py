@@ -12,14 +12,39 @@ def modebadge(s): return f'<Frame flex="row" px={{8}} py={{3}} rounded={{6}} bg=
 def header(state,sc,mode,btns,sub=""):
     return head("Fleet",sub,hrow(chip(state,sc),modebadge(mode),sp(),*btns,fill=False,gap=8))
 STATUSLINES=vcol(T("Queue 3 · Desired 4 · Cap 6 · 8 job slots",13,500),status("Queue age 42s · checking every 15s"),status("Host CPU 34% · RAM 21 / 64 GB"),status("↳ queued: acme/api ×2, acme/web ×1"),status("▶ running: acme/api ×1, acme/web ×2"),gap=3)
-def qrow(pos,title,detail): return f'<Frame flex="row" w="fill" gap={{8}} items="center">{T("#"+str(pos),11,400,TX2)}{T(title,13,400)}{sp()}{T(detail,11,400,TX2)}</Frame>'
-QUEUE=vcol(qrow(1,"build — acme/api","github · acme"),qrow(2,"test — acme/web","github · acme"),qrow(3,"lint — acme/api","github · acme"),T("… and 2 more",11,400,TX2),gap=4)
-def queued(daemon=False):
-    if daemon:
-        body=vcol(T("3 queued · acme/api ×2, acme/web ×1",13,500),QUEUE,status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.","warn"),gap=4)
-    else:
-        body=vcol(T("3 queued · acme/api ×2, acme/web ×1",13,500),QUEUE,row("GitHub · acme",hrow(sbtn("Requeue"),sbtn("Skip"),fill=False),"3 queued"),row("GitLab · group/x",hrow(sbtn("Requeue"),sbtn("Skip"),fill=False),"0 queued"),gap=6)
-    return card("Queued work","Oldest first (first in, first out). Counts per forge; actions apply to every queued job on that forge",body)
+def qrow(rank,name,repo,pool,age,pinned=False,act=True):
+    left=vcol(T(name,13,500,fill=True),T(repo,11,400,TX2,fill=True),gap=2)
+    num=f'<Frame flex="row" w={{24}} justify="end">{T("▲" if pinned else rank,13,600,ACCT if pinned else TX2)}</Frame>'
+    tag=chip("Next",ACC,solid=True) if pinned else ""
+    btn_=(sbtn("Clear") if pinned else sbtn("Run next")) if act else ""
+    bg=ACC+"1A" if pinned else BG
+    return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{10}} rounded={{6}} bg="{bg}">{num}{left}{tag}{chip(pool,ACC)}{T(age,11,400,TX2)}{btn_}</Frame>'
+QJOBS=[("1","build","acme/web","macOS (Tart)","waiting 6m"),("2","test","acme/api","Linux (Apple container)","waiting 4m"),("3","lint","acme/api","Linux (Apple container)","waiting 4m"),("4","e2e","acme/web","macOS (Tart)","waiting 2m"),("5","deploy","acme/infra","Docker","waiting 40s")]
+def qlist(rows,more=0,pin=None,note=""):
+    body=[qrow(*r) for r in rows]
+    if pin is not None:  # the pinned job moves to the top; the rest keep their order
+        j=rows[pin]; body=[qrow(j[0],j[1],j[2],j[3],j[4],pinned=True)]+[qrow(*r) for i,r in enumerate(rows) if i!=pin]
+    if note: body.append(status(note,"warn"))
+    if more: body.append(T(f"and {more} more — kinhin queue lists all",11,400,TX2))
+    return vcol(*body,gap=6)
+def tail0(daemon,forge): return forge if not daemon else ""
+def queued(daemon=False,state="list",de=False):
+    forge=row("GitHub · acme",hrow(sbtn("Requeue"),sbtn("Skip"),fill=False),"3 queued")+row("GitLab · group/x",hrow(sbtn("Requeue"),sbtn("Skip"),fill=False),"0 queued")
+    if state=="empty":
+        return card("Queued work","Oldest first",T("No jobs queued.",13,400,TX2))
+    if state=="de":
+        rows=[("1","Bauen und Testen der Release-Pakete","acme/mobile-app-ios-und-android","Linux (Apple container)","wartet seit 6 Min."),("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.")]
+        return card("Wartende Jobs","Älteste zuerst · 14 insgesamt",qlist(rows,more=12).replace("and 12 more — kinhin queue lists all","und 12 weitere — kinhin queue zeigt alle"))
+    if state=="stale":
+        return card("Queued work","Oldest first · last checked 3m ago",qlist(QJOBS[:2])+status("Couldn't reach GitHub · acme — showing the last result.","warn"))
+    if state=="pinned":
+        return card("Queued work","Oldest first · 1 pinned · 5 queued",qlist(QJOBS,pin=3)+status("Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes.")+tail0(daemon,forge))
+    if state=="pin-error":
+        return card("Queued work","Oldest first · 5 queued",qlist(QJOBS,note="Couldn't pin e2e — it already started running.")+tail0(daemon,forge))
+    more=12 if state=="long" else 0
+    tail=status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.","warn") if daemon else forge
+    sub=("Oldest first · 17 queued" if more else "Oldest first · 5 queued")
+    return card("Queued work",sub,qlist(QJOBS,more=more)+tail)
 def jobs():
     return card("Current jobs","",vcol(row("build — acme/web","runner-a1 · busy"),row("test — acme/api","vm-b1 · runner 1 · busy"),row("lint — acme/api","vm-b1 · runner 2 · busy"),row("Running a job","kinhin-3 · busy"),gap=6))
 def running(daemon):
@@ -34,17 +59,18 @@ def running(daemon):
     c+=lane("Docker",DOCK,"idle",[],"")
     c+=jobs()+queued(daemon)
     return c
-page("Fleet");clear("Fleet")
-render(window(0,"Fleet · Running (in-process)",running(False),h=1500),0,0,"run")
-render(window(0,"Fleet · Running (daemon)",running(True),h=1560),1100,0,"daemon")
-paused=header("Paused",WARN,"in-process engine",[btn("Stop"),btn("Resume","p")])+status("Auto-resume is on — the engine resumes on its own once the queue is empty.")+card("","",vcol(T("Queue 0 · Desired 0 · Cap 6 · 8 job slots",13,500),gap=3))+lane("macOS (Tart)",TART,"1 instance · cap 2",[inst("vm-a2","warm","ready to claim")])+card("Current jobs","",T("No jobs running.",13,400,TX2))
-render(window(0,"Fleet · Paused",paused,h=620),0,1650,"paused")
-stopped=header("Stopped",TX2,"in-process engine",[btn("Start","p")])+card("","",T("Fleet is stopped. Start it to pick up queued jobs.",13,400,TX2))+card("Runtimes","",T("No runtimes — the fleet is idle.",13,400,TX2))
-render(window(0,"Fleet · Stopped",stopped,h=420),1100,1650,"stopped")
-unreach=header("Not responding",ERR,"background daemon",[btn("Stop"),btn("Start","p")])+banner("error","Fleet not responding — the daemon socket did not answer within 5s.")+card("Runtimes","",T("Fleet not responding — check the daemon in Settings → Daemon.",13,400,TX2),"")
-render(window(0,"Fleet · Not responding",unreach,h=420),0,2300,"unreach")
-setup=header("Needs setup",WARN,"—",[btn("Set up…","p")])+card("","",T("Needs setup — finish the first-run wizard to connect a forge and choose where jobs run.",13,400,TX2))
-render(window(0,"Fleet · Needs setup",setup,h=420),1100,2300,"setup")
-# starting / stopping in-flight
-inflight=header("Stopping…",WARN,"in-process engine",[btn("Stopping…"),btn("Pause")])+card("","",T("Stopping the fleet… (controls disabled)",13,400,TX2))
-render(window(0,"Fleet · In-flight",inflight,h=360),0,2850,"inflight")
+if __name__=="__main__":
+    page("Fleet");clear("Fleet")
+    render(window(0,"Fleet · Running (in-process)",running(False),h=1500),0,0,"run")
+    render(window(0,"Fleet · Running (daemon)",running(True),h=1560),1100,0,"daemon")
+    paused=header("Paused",WARN,"in-process engine",[btn("Stop"),btn("Resume","p")])+status("Auto-resume is on — the engine resumes on its own once the queue is empty.")+card("","",vcol(T("Queue 0 · Desired 0 · Cap 6 · 8 job slots",13,500),gap=3))+lane("macOS (Tart)",TART,"1 instance · cap 2",[inst("vm-a2","warm","ready to claim")])+card("Current jobs","",T("No jobs running.",13,400,TX2))
+    render(window(0,"Fleet · Paused",paused,h=620),0,1650,"paused")
+    stopped=header("Stopped",TX2,"in-process engine",[btn("Start","p")])+card("","",T("Fleet is stopped. Start it to pick up queued jobs.",13,400,TX2))+card("Runtimes","",T("No runtimes — the fleet is idle.",13,400,TX2))
+    render(window(0,"Fleet · Stopped",stopped,h=420),1100,1650,"stopped")
+    unreach=header("Not responding",ERR,"background daemon",[btn("Stop"),btn("Start","p")])+banner("error","Fleet not responding — the daemon socket did not answer within 5s.")+card("Runtimes","",T("Fleet not responding — check the daemon in Settings → Daemon.",13,400,TX2),"")
+    render(window(0,"Fleet · Not responding",unreach,h=420),0,2300,"unreach")
+    setup=header("Needs setup",WARN,"—",[btn("Set up…","p")])+card("","",T("Needs setup — finish the first-run wizard to connect a forge and choose where jobs run.",13,400,TX2))
+    render(window(0,"Fleet · Needs setup",setup,h=420),1100,2300,"setup")
+    # starting / stopping in-flight
+    inflight=header("Stopping…",WARN,"in-process engine",[btn("Stopping…"),btn("Pause")])+card("","",T("Stopping the fleet… (controls disabled)",13,400,TX2))
+    render(window(0,"Fleet · In-flight",inflight,h=360),0,2850,"inflight")
