@@ -11,6 +11,9 @@ News and notes from kinhin, the mindful CI.
 
 ## Posts
 
+- **December 1, 2026: [Beta 8: images that follow their registry, a live queue, and live job output](/blog/beta-8)**
+  The eighth public beta. What is new in beta 8, what changes when you upgrade, what has been run, what has not, and where I need your help.
+
 - **December 1, 2026: [Three repos on one M5 Mac mini: macOS VMs, Linux containers, and the runs-on label that stuck my jobs](/blog/m5-mac-mini-three-repos)**
   A field report from one M5 Mac mini serving three repositories, and why one wrong `runs-on:` label left jobs queued while everything looked healthy.
 
