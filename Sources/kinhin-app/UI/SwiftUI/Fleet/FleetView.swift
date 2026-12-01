@@ -166,13 +166,10 @@ struct FleetView: View {
     // MARK: - Queued work
 
     private var queuedWork: some View {
-        Card(
-            title: "Queued work", subtitle: "Counts per forge; actions apply to every queued job on that forge",
-            layout: .fill
-        ) {
+        Card(title: Text("Queued work"), subtitle: Text(verbatim: model.queueSubtitle), layout: .fill) {
             if model.isDaemonMode {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(verbatim: model.queueSummary).typeStyle(.emphasis)
+                    queueSummaryLine
                     queueList
                     StatusText(
                         text:
@@ -184,19 +181,25 @@ struct FleetView: View {
                     StatusText(text: "No forges attached — queue will always be empty.")
                 } else {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text(verbatim: model.queueSummary).typeStyle(.emphasis)
+                        queueSummaryLine
                         queueList
                     }
                 }
             } else {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
-                    Text(verbatim: model.queueSummary).typeStyle(.emphasis)
+                    queueSummaryLine
                     queueList
                     ForEach(model.forgeRows) { forgeRow($0) }
                 }
             }
         }
         .accessibilityIdentifier("fleet-queued-work")
+    }
+
+    /// The count line, only when there is no list (a daemon that predates the job list); the subtitle carries it
+    /// otherwise.
+    @ViewBuilder private var queueSummaryLine: some View {
+        if model.queueRows.isEmpty { Text(verbatim: model.queueSummary).typeStyle(.emphasis) }
     }
 
     /// The waiting jobs, oldest first (first in, first out).
@@ -210,6 +213,7 @@ struct FleetView: View {
                 Text(verbatim: row.title).typeStyle(.body)
                 Spacer(minLength: Spacing.md)
                 if row.pinned { Chip("Next", tone: .accent, solid: true) }
+                if let runtime = row.runtime { Chip(verbatim: runtime, tone: .accent) }
                 Text(verbatim: row.detail).typeStyle(.caption).foregroundStyle(.secondary)
                 if row.entryID != nil {
                     if row.pinned {
@@ -222,6 +226,12 @@ struct FleetView: View {
                 }
             }
             .controlSize(.small)
+            .padding(.horizontal, Spacing.md - 2)
+            .padding(.vertical, Spacing.sm)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.md).fill(
+                    row.pinned ? Palette.accent.opacity(0.1) : Palette.grouped)
+            )
             .accessibilityElement(children: .contain)
         }
         if model.queueOverflow > 0 {

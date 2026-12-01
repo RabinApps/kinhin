@@ -8083,6 +8083,12 @@
     "Clear" : {
       "comment" : "Button in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8101,6 +8107,12 @@
             "value" : "Retirer"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניקוי"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8112,24 +8124,18 @@
             "state" : "translated",
             "value" : "解除"
           }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ניקוי"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إزالة"
-          }
         }
       }
     },
     "Clear run next on %@" : {
       "comment" : ".accessibilityLabel in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة «تشغيل التالي» عن %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8148,6 +8154,12 @@
             "value" : "Retirer « Lancer ensuite » de %@"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ביטול ״הרץ הבא״ עבור %@"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8158,18 +8170,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ の「次に実行」を解除"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ביטול ״הרץ הבא״ עבור %@"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إزالة «تشغيل التالي» عن %@"
           }
         }
       }
@@ -9667,6 +9667,12 @@
     "Couldn't pin %@ — it already started running." : {
       "comment" : "Queued work: the job left the queue before it could be pinned",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تثبيت %@ — بدأ تشغيله بالفعل."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9685,6 +9691,12 @@
             "value" : "Impossible d’épingler %@ : il a déjà démarré."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להצמיד את %@ — הוא כבר התחיל לרוץ."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9695,18 +9707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ を固定できませんでした — すでに実行が始まっています。"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן להצמיד את %@ — הוא כבר התחיל לרוץ."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر تثبيت %@ — بدأ تشغيله بالفعل."
           }
         }
       }
@@ -10133,9 +10133,6 @@
           }
         }
       }
-    },
-    "Counts per forge; actions apply to every queued job on that forge" : {
-      "comment" : "Card in FleetView"
     },
     "CPU" : {
       "comment" : "capacityStepper in FleetCapacityCard"
@@ -22658,6 +22655,12 @@
     "Next" : {
       "comment" : "Chip in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التالي"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22676,6 +22679,12 @@
             "value" : "Suivant"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הבא"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22686,18 +22695,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הבא"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التالي"
           }
         }
       }
@@ -24953,6 +24950,147 @@
         }
       }
     },
+    "Oldest first" : {
+      "comment" : "Queued work subtitle with no jobs",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älteste zuerst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las más antiguas primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus anciens d’abord"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima i più vecchi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古い順"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הישנות ראשונות"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولاً"
+          }
+        }
+      }
+    },
+    "Oldest first · %@ pinned · %@ queued" : {
+      "comment" : "Queued work subtitle: jobs pinned to run next, then the total waiting",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älteste zuerst · %@ vorgemerkt · %@ wartend"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las más antiguas primero · %@ fijados · %@ en cola"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus anciens d’abord · %@ épinglés · %@ en file"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima i più vecchi · %@ fissati · %@ in coda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古い順 · 固定 %@ 件 · 待機 %@ 件"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הישנות ראשונות · %@ מוצמדות · %@ בתור"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولاً · %@ مثبّتة · %@ في الطابور"
+          }
+        }
+      }
+    },
+    "Oldest first · %@ queued" : {
+      "comment" : "Queued work subtitle: the total waiting",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älteste zuerst · %@ wartend"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las más antiguas primero · %@ en cola"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus anciens d’abord · %@ en file"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima i più vecchi · %@ in coda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古い順 · 待機 %@ 件"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הישנות ראשונות · %@ בתור"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولاً · %@ في الطابور"
+          }
+        }
+      }
+    },
     "On" : {
       "comment" : "Container pool Docker picker: docker: true for this pool",
       "localizations" : {
@@ -26308,6 +26446,12 @@
     "Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes." : {
       "comment" : "StatusText in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحصل المهام المثبّتة على خانة الـVM الحرة التالية لبيئة تشغيلها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26326,6 +26470,12 @@
             "value" : "Les jobs épinglés obtiennent la prochaine VM libre pour leur runtime. C’est toujours la forge qui choisit le job qu’un runner prend."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות מוצמדות מקבלות את מקום ה־VM הפנוי הבא עבור סביבת ההרצה שלהן. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26336,18 +26486,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定したジョブは、そのランタイムの次の空き VM 枠を得ます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "משימות מוצמדות מקבלות את מקום ה־VM הפנוי הבא עבור סביבת ההרצה שלהן. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تحصل المهام المثبّتة على خانة الـVM الحرة التالية لبيئة تشغيلها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
           }
         }
       }
@@ -30060,6 +30198,12 @@
     "Run %@ next" : {
       "comment" : ".accessibilityLabel in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل %@ التالي"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30078,6 +30222,12 @@
             "value" : "Lancer %@ ensuite"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרץ את %@ הבא"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30088,18 +30238,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ を次に実行"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הרץ את %@ הבא"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تشغيل %@ التالي"
           }
         }
       }
@@ -30301,6 +30439,12 @@
     "Run next" : {
       "comment" : "Button in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل التالي"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30319,6 +30463,12 @@
             "value" : "Lancer ensuite"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרץ הבא"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30329,18 +30479,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次に実行"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הרץ הבא"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تشغيل التالي"
           }
         }
       }

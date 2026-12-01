@@ -168,6 +168,16 @@ final class FleetPageModelTests: MainWindowTestCase {
         XCTAssertTrue(model.hasPinnedJob)
     }
 
+    func testRowsKeepUniqueIDsAndRenumberBehindAPin() {
+        fleet.status = running {
+            let list = self.entries(5, pinned: 3)
+            $0.queuedJobs = list.filter { $0.pinned == true } + list.filter { $0.pinned != true }
+        }
+        let rows = models.fleetModel.queueRows
+        XCTAssertEqual(Set(rows.map(\.id)).count, rows.count, "a repeated id would make the list draw a row twice")
+        XCTAssertEqual(rows.filter { !$0.pinned }.map(\.position), [1, 2, 3, 4], "no gap where the pin left")
+    }
+
     func testNoPinFieldsFromAnOlderDaemonMeansNoButtons() {
         fleet.status = running {
             $0.queuedJobs = [FleetJobsReport.Entry(name: "build", forge: "github", position: 1)]
