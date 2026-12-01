@@ -278,6 +278,8 @@ struct TartRuntime: Runtime {
             try await tart.run(name: id, mounts: mounts)
             return
         }
+        // A rebuild of this image may be between deleting the old one and cloning the new one.
+        try await ImageSwapGate.shared.waitUntilClear(route.image)
         Log.info(id, "cloning from \(route.image)")
         try await tart.clone(source: route.image, to: id)
         try await tart.set(name: id, cpu: cpuCount(), memoryMB: memoryMB())
