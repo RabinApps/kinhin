@@ -27,8 +27,12 @@ The Mac serves three repositories in one GitHub organization:
 | Repo                       | Runtime         | What it builds             |
 | -------------------------- | --------------- | -------------------------- |
 | kinhin itself              | Tart (macOS)    | Swift tests and TSan       |
-| A Node and Cloudflare app  | Apple container | Tests, typecheck, deploys  |
+| A Node, Cloudflare and Supabase app | Apple container | Unit and Postgres tests, Playwright end-to-end tests, typecheck, deploys |
 | A second Linux workload    | Apple container | Linux jobs                 |
+
+The second repository is the busiest one: a Node app deployed to Cloudflare, with Supabase behind it. Its pipeline runs
+the unit tests, the Postgres (`pg`) tests against a real database, Playwright end-to-end tests in a browser, the
+typecheck, and the deploy. All of it runs in short-lived Linux containers on the same Mac, one fresh container per job.
 
 Whole repositories are routed to a runtime in `config.yaml`, and anything unmatched falls back to the default runtime:
 
