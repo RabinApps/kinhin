@@ -3,13 +3,15 @@ import XCTest
 @testable import KinhinKit
 @testable import kinhin
 
-/// `image prepare --container` carries the provision script: the config key by default, the flag wins.
+/// `image prepare --container` takes its provision script from `container.provision_script` (never the macOS VM's
+/// top-level `provision_script`), and the flag wins.
 final class ImageProvisionFlagTests: XCTestCase {
-    func testContainerBakesCarryTheConfigScriptAndTheFlagWins() throws {
-        let fromConfig = try ImageCommand.containerBakes(args: [], container: nil, provisionScript: "~/cfg.sh")
-        XCTAssertEqual(fromConfig.first?.provisionScriptPath, "~/cfg.sh")
+    func testContainerBakesCarryTheSectionScriptAndTheFlagWins() throws {
+        let section = KinhinConfig.ContainerConfig(image: "ci", provisionScript: "~/linux.sh")
+        let fromConfig = try ImageCommand.containerBakes(args: [], container: section)
+        XCTAssertEqual(fromConfig.first?.provisionScriptPath, "~/linux.sh")
         let fromFlag = try ImageCommand.containerBakes(
-            args: ["--provision-script", "/tmp/flag.sh"], container: nil, provisionScript: "~/cfg.sh")
+            args: ["--provision-script", "/tmp/flag.sh"], container: section)
         XCTAssertEqual(fromFlag.first?.provisionScriptPath, "/tmp/flag.sh")
         XCTAssertNil(try ImageCommand.containerBakes(args: [], container: nil).first?.provisionScriptPath)
     }

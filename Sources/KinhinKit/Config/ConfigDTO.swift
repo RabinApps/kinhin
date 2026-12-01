@@ -107,6 +107,8 @@ public struct PartialConfig: Decodable {
         var enabled: Bool?
         /// The Docker Hub cache's proxy TTL in hours, shared by every pool (0 = nothing expires).
         var registryCacheTTLHours: Int?
+        /// Host path of a script run as root in each container image after the agents install (every pool's image).
+        var provisionScript: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -122,6 +124,7 @@ public struct PartialConfig: Decodable {
             case platform
             case pools
             case registryCacheTTLHours = "registry_cache_ttl_hours"
+            case provisionScript = "provision_script"
         }
     }
 
@@ -170,6 +173,8 @@ public struct PartialConfig: Decodable {
         var minIdle: Int?
         /// `false` turns the Docker pool off without dropping the section (default true).
         var enabled: Bool?
+        /// Host path of a script run as root in the Docker image after the agents install.
+        var provisionScript: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -181,6 +186,7 @@ public struct PartialConfig: Decodable {
             case platform
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case provisionScript = "provision_script"
         }
     }
 

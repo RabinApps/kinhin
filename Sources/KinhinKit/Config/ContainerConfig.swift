@@ -16,14 +16,19 @@ extension KinhinConfig {
         /// Image `kinhin image prepare --container` bakes on top of; nil uses
         /// `LinuxBaseImage.defaultReference`. Debian/Ubuntu-based images only.
         public var baseImage: String?
+        /// Host path of a script `kinhin image prepare --container` runs as root in every pool's image after the
+        /// agents install (`container.provision_script`); nil = none. Separate from the top-level
+        /// `provision_script`, which is for the macOS VM.
+        public var provisionScript: String?
 
         public init(
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, labels: [String]? = nil,
             baseImage: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false,
             dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             platform: LinuxPlatform = .arm64, pools: [Pool] = [], enabled: Bool = true,
-            registryCacheTTLHours: Int? = nil
+            registryCacheTTLHours: Int? = nil, provisionScript: String? = nil
         ) {
+            self.provisionScript = provisionScript
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.registryCacheTTLHours = registryCacheTTLHours

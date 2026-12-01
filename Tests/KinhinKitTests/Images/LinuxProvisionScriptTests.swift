@@ -125,4 +125,97 @@ final class LinuxProvisionScriptTests: XCTestCase {
             XCTAssertTrue(shell.builds.isEmpty)
         }
     }
+
+    func testAFailingProvisionStepIsNotReportedAsTheToolchainStep() async throws {
+        // The build log lists the earlier, completed toolchains step before the failing provision step.
+        let shell = FailingBuildShell(
+            stderr: "[6/7] RUN /kinhin-bake/toolchains.sh DONE\n[7/7] RUN /kinhin-bake/provision.sh\nboom")
+        var opts = options(script: try writeScript("exit 1"))
+        opts.toolchains = KinhinConfig.ToolchainsConfig(specs: ["node@22"])
+        do {
+            _ = try await ContainerImagePreparer(shell: shell).prepare(opts, versions: versions)
+            XCTFail("expected the build to fail")
+        } catch ImageError.containerProvisioningFailed(let why) {
+            XCTAssertTrue(why.hasPrefix("user provision script failed"), why)
+        }
+    }
+
+    func testAFailingToolchainStepStillReportsTheToolchainStep() async throws {
+        let shell = FailingBuildShell(stderr: "[6/7] RUN /kinhin-bake/toolchains.sh\nboom")
+        var opts = options(script: try writeScript("exit 1"))
+        opts.toolchains = KinhinConfig.ToolchainsConfig(specs: ["node@22"])
+        do {
+            _ = try await ContainerImagePreparer(shell: shell).prepare(opts, versions: versions)
+            XCTFail("expected the build to fail")
+        } catch ImageError.containerProvisioningFailed(let why) {
+            XCTAssertTrue(why.hasPrefix("managed toolchain install failed"), why)
+        }
+    }
+
+    // MARK: - Config keys
+
+    func testRuntimeSectionsTakeTheirOwnProvisionScriptKey() throws {
+        let cfg = try ConfigLoader.parse(
+            """
+            accounts:
+              - name: github
+                forge: github
+                scope: "acme/widgets"
+            provision_script: "~/mac.sh"
+            container:
+              image: kinhin-ci-linux
+              provision_script: "~/container.sh"
+            docker:
+              image: kinhin-ci-docker
+              provision_script: "~/docker.sh"
+            """)
+        XCTAssertEqual(cfg.provisionScript, "~/mac.sh")
+        XCTAssertEqual(cfg.container?.provisionScript, "~/container.sh")
+        XCTAssertEqual(cfg.docker?.provisionScript, "~/docker.sh")
+    }
+
+    func testBlankLinuxProvisionScriptKeyIsRejected() {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                """
+                accounts:
+                  - name: github
+                    forge: github
+                    scope: "acme/widgets"
+                docker:
+                  image: kinhin-ci-docker
+                  provision_script: "  "
+                """))
+    }
+
+    // MARK: - ImageBuildService wiring
+
+    func testTheLinuxBakesUseTheirOwnKeyNeverTheTopLevelMacScript() {
+        var cfg = KinhinConfig.default
+        cfg.provisionScript = "/tmp/mac-brew.sh"
+        let docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", provisionScript: "/tmp/docker.sh")
+        XCTAssertEqual(
+            ImageBuildService.dockerOptions(docker, base: "ubuntu:24.04").provisionScriptPath, "/tmp/docker.sh")
+        let container = KinhinConfig.ContainerConfig(image: "kinhin-ci", provisionScript: "/tmp/container.sh")
+        XCTAssertEqual(
+            ImageBuildService.containerOptions(container, target: "kinhin-ci", base: "ubuntu:24.04")
+                .provisionScriptPath,
+            "/tmp/container.sh")
+        // Sections without their own key bake without a script, whatever the top-level key says.
+        XCTAssertNil(
+            ImageBuildService.dockerOptions(.init(image: "kinhin-ci"), base: "ubuntu:24.04").provisionScriptPath)
+        XCTAssertNil(
+            ImageBuildService.containerOptions(.init(image: "kinhin-ci"), target: "kinhin-ci", base: "ubuntu:24.04")
+                .provisionScriptPath)
+    }
+}
+
+/// Fails every `container build` with the given stderr; everything else succeeds.
+private final class FailingBuildShell: ShellRunning, Sendable {
+    let stderr: String
+    init(stderr: String) { self.stderr = stderr }
+    func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
+        if argv.dropFirst().first == "build" { return ShellResult(exitCode: 1, stdout: "", stderr: stderr) }
+        return ShellResult(exitCode: 0, stdout: "", stderr: "")
+    }
 }

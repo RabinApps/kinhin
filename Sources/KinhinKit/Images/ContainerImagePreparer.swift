@@ -132,13 +132,15 @@ public struct ContainerImagePreparer {
                     "'\(options.image)' isn't Debian/Ubuntu-based — kinhin's install scripts need apt-get. Pick a Debian or Ubuntu base image."
                 )
             }
-            if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.toolchainsScript)") {
-                throw ImageError.containerProvisioningFailed(
-                    "managed toolchain install failed: \(build.failureExcerpt)")
-            }
+            // The provision step is checked first: the earlier steps' lines are in the log when it fails, but a
+            // failed toolchains step never reaches it.
             if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.provisionScript)") {
                 throw ImageError.containerProvisioningFailed(
                     "user provision script failed: \(build.failureExcerpt)")
+            }
+            if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.toolchainsScript)") {
+                throw ImageError.containerProvisioningFailed(
+                    "managed toolchain install failed: \(build.failureExcerpt)")
             }
             throw ImageError.containerProvisioningFailed("container build failed: \(build.failureExcerpt)")
         }
