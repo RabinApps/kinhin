@@ -170,6 +170,23 @@ final class LinuxProvisionScriptTests: XCTestCase {
         }
     }
 
+    /// The wrapper reaches the container on stdin, so a script that reads stdin must not eat the cleanup line.
+    func testAScriptReadingStdinCannotSwallowTheWrapperCleanup() throws {
+        let wrapper = ImagePreparer.provisionWrapperScript(
+            contentBase64: Data("cat >/dev/null\n".utf8).base64EncodedString())
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-s"]
+        let stdin = Pipe()
+        process.standardInput = stdin
+        try process.run()
+        stdin.fileHandleForWriting.write(Data(wrapper.utf8))
+        try stdin.fileHandleForWriting.close()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: "/tmp/kinhin-provision.sh"), "cleanup ran")
+    }
+
     // MARK: - Config keys
 
     func testRuntimeSectionsTakeTheirOwnProvisionScriptKey() throws {
