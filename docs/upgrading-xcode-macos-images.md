@@ -31,23 +31,27 @@ the name only if you want old and new Xcode side by side on purpose.
 
 1. **Check disk.** An image is 40-60 GB, more with Xcode, and the bake needs room for a scratch VM next to the old image
    ([Hardware & sizing](hardware.md)). Run `kinhin doctor`.
-2. **Point the entry at the new base.** Change `base_image` on the entry, or pick a new base in the app's macOS card:
+2. **Pin the new base.** Run `kinhin image digest <ref>` for the new image and put the `@sha256:` reference in `base_image`
+   (or pick the base in the app's macOS card, then pin it). Pinning before the bake means the image you build is the image
+   you recorded, even if `:latest` is republished meanwhile:
 
    ```yaml
    images:
      - name: xcode
-       base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest"
+       base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest@sha256:…"
    ```
 
 3. **Rebuild it.** `kinhin image prepare --image xcode`, or **Rebuild…** in the app. A changed `base_image` only takes effect
    after a rebuild. The bake runs in a scratch VM and replaces the old image only at the end, so a failed or cancelled bake
    leaves the old image working ([Cancelling a build](runtimes.md#cancelling-a-build)).
-4. **Expect derived images to be rebuilt.** Rebuilding an image discards the per-project images derived from it. They are
-   created again on the next job that needs them.
-5. **Watch one job.** Run a `workflow_dispatch` build on `runs-on: kinhin-xcode` and check `kinhin pipeline` for the VM going
-   `ready`, then `busy`.
-6. **Pin it.** Run `kinhin image digest <ref>` and set `base_image` to the `@sha256:` reference, so a republished `:latest`
-   cannot change your CI. A pin never moves on its own, so repeat steps 2, 3 and 6 for the next upgrade.
+4. **Mind the warm VMs.** If the entry has `warm_pool`, VMs already cloned from the old image stay in the pool until they age
+   out (`warm_max_age_minutes`, default 60), so the first jobs after a rebuild can still run on the old Xcode
+   ([Warm pool](scaling.md#warm-pool)). Check the Xcode version inside the job before you trust the upgrade.
+5. **Watch one job.** Run a `workflow_dispatch` build on `runs-on: kinhin-xcode`, print `xcodebuild -version`, and check
+   `kinhin pipeline` for the VM going `ready`, then `busy`.
+
+A pin never moves on its own, so for the next upgrade repeat steps 2 and 3 with the new digest. Rebuilding the main `image:`
+also discards the per-project toolchain images derived from it; named `images:` entries have none.
 
 Only two macOS VMs run at once ([Scaling](scaling.md#tart-two-macos-vms)), so a rebuild competes with jobs for those slots.
 Rebuild when the queue is quiet.
@@ -65,16 +69,21 @@ images:
     base_image: "<beta image reference>"
 ```
 
+- **Prepare it first.** Add the entry, then run `kinhin image prepare --image xcode-beta` (check disk first). A job for an
+  image that was never prepared cannot clone it and fails with a clone error.
 - **A registry image.** Use a published Cirrus Labs `macos-*` reference. `kinhin doctor` accepts a reference that is a
   curated image, a digest pin of a `ghcr.io/cirruslabs/macos-*` image, or a local VM, and flags anything else. Get the pin with
   `kinhin image digest <ref>`. A mutable tag gets a reproducibility warning.
 - **A local VM.** Build a Tart VM from the beta IPSW yourself with Tart ([Tart's documentation](https://tart.run)), then
   set `base_image` to the VM's name. kinhin only bakes the runner agents into it. Creating the VM is outside kinhin.
 - **Opt in per workflow.** Add a separate job or workflow on `runs-on: kinhin-xcode-beta`, with `continue-on-error: true` if you
-  do not want a beta failure to turn the build red. Nothing on `kinhin-xcode` changes.
+  do not want a beta failure to turn the build red. This works on GitHub only: other forges register runners with the fleet
+  labels, so their jobs always run on `image:` ([Runtimes](runtimes.md#choosing-the-image-per-job)). With scale sets, the
+  beta set stays separate from `kinhin-xcode`. With the classic poller, a runner with extra labels can also pick up a plain
+  job, so prefer scale-set mode for a beta.
 - **Use the disk deliberately.** A beta image is a second 40-60 GB image, and it counts against the same two macOS VMs.
 
-When the beta ships, promote it: set the stable entry's `base_image` to the release image, rebuild (as above), re-pin, and
+When the beta ships, promote it: set the stable entry's `base_image` to the release image, pin it and rebuild (as above), and
 remove the beta entry. Removing an entry leaves its VM on disk (`tart delete xcode-beta`), and its scale set stays on GitHub
 unused. Delete the beta workflow first.
 
@@ -90,7 +99,7 @@ unused. Delete the beta workflow first.
 
 1. Name the entry without a version, so the label does not change.
 2. `kinhin doctor`, then check disk.
-3. Change `base_image`, run `kinhin image prepare --image NAME`.
+3. Set the pinned `base_image`, run `kinhin image prepare --image NAME`.
 4. Run one `workflow_dispatch` job and confirm `ready` to `busy`.
-5. `kinhin image digest`, pin the new image.
+5. Pin the new image with `kinhin image digest` before the bake, not after.
 6. For a beta, use a second entry and opt-in jobs only. Promote it when it ships.
