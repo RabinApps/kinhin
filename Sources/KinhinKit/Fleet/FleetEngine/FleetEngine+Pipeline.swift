@@ -11,6 +11,25 @@ extension FleetEngine {
     /// VM with several runners (`runners_per_vm`) answers with the first
     /// runner that has a job.
     public func pipelineDetail(vmID: String) async throws -> PipelineDetail? {
+        if let detail = try await forgePipelineDetail(vmID: vmID) { return detail }
+        return streamedOnlyDetail(vmID: vmID)
+    }
+
+    /// A one-job pipeline for a busy VM whose forge can say nothing about its job (the task list of an older
+    /// Gitea names no runner) but whose output is streaming from inside the instance, so the pane has a job to
+    /// open and show that output under.
+    func streamedOnlyDetail(vmID: String) -> PipelineDetail? {
+        guard let record = store.all.first(where: { $0.id == vmID }), record.phase == .busy || record.job != nil,
+            let platform = record.platform, let forge = forges[platform],
+            guestLogs.existing(for: vmID)?.text(currentOnly: false) != nil
+        else { return nil }
+        let name = record.job ?? "Job"
+        return PipelineDetail(
+            forge: forge.id, title: name, repository: record.repos?.first, state: .running,
+            jobs: [PipelineJob(id: "streamed", name: name, state: .running, isCurrent: true)], granularity: .job)
+    }
+
+    private func forgePipelineDetail(vmID: String) async throws -> PipelineDetail? {
         guard VMRecord.isValidID(vmID), let record = store.all.first(where: { $0.id == vmID }) else {
             throw EngineError.unknownVM(vmID)
         }
@@ -59,7 +78,11 @@ extension FleetEngine {
     /// step, or the whole job, shows everything streamed so far, since a finished step's page cannot be matched
     /// to it reliably.
     func liveLog(vmID: String, job: PipelineJob, step: PipelineStep?) -> PipelineLog? {
-        guard job.state == .running, let buffer = guestLogs.existing(for: vmID) else { return nil }
+        // The stream is this VM's own job: another job of the same run, or one of several runners sharing the
+        // VM (their pages interleave), is not what the buffer holds.
+        guard job.state == .running, job.isCurrent, config.runnersPerVM <= 1,
+            let buffer = guestLogs.existing(for: vmID)
+        else { return nil }
         let currentStep = step?.state == .running
         guard let raw = buffer.text(currentOnly: currentStep) else { return nil }
         let cleaned = PipelineLogText.clean(raw)

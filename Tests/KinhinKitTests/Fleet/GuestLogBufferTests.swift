@@ -102,12 +102,12 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertEqual(buffer.text(currentOnly: false), "##[group]Run tests\nhello world\ndone\n\nstep two\n")
     }
 
-    /// Azure DevOps agents write the same page files under `azure-agent/<name>`, and Gitea's runner daemon has
-    /// only its `daemon.log`: both are picked up beside the GitHub layout.
+    /// Azure DevOps agents write the same page files under `azure-agent/<name>`, and a Gitea runner keeps each
+    /// task's log in `run-N/joblogs`: both are picked up beside the GitHub layout.
     func testTailScriptAlsoReadsAzureAgentPagesAndGiteaDaemonLog() async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("tail-\(UUID().uuidString)")
         let azure = home.appendingPathComponent("azure-agent/agent-1/_diag/pages")
-        let gitea = home.appendingPathComponent("gitea-runner/run-1")
+        let gitea = home.appendingPathComponent("gitea-runner/run-1/joblogs")
         for dir in [azure, gitea] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
@@ -115,7 +115,7 @@ final class GuestLogBufferTests: XCTestCase {
         try "2026-12-01T10:00:00Z azure task output\n".write(
             to: azure.appendingPathComponent("t_a_1.log"), atomically: true, encoding: .utf8)
         try "time=\"x\" level=info msg=\"[CI/build]   | gitea step output\"\n".write(
-            to: gitea.appendingPathComponent("daemon.log"), atomically: true, encoding: .utf8)
+            to: gitea.appendingPathComponent("2026-12-01-task-1.log"), atomically: true, encoding: .utf8)
 
         let buffer = GuestLogBuffer()
         let run = Task {
@@ -128,6 +128,43 @@ final class GuestLogBufferTests: XCTestCase {
             let all = buffer.text(currentOnly: false) ?? ""
             return all.contains("azure task output") && all.contains("gitea step output")
         }
+    }
+
+    /// Consecutive chunks of one file carry no header between them, so a character split across two reads of the
+    /// file is rejoined intact.
+    func testTailScriptEmitsOneHeaderPerFileRun() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("tail-\(UUID().uuidString)")
+        let pages = home.appendingPathComponent("actions-runner/_diag/pages")
+        try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = pages.appendingPathComponent("t_a_1.log")
+        let bytes = Array("2026-12-01T10:00:00Z ok ✓ done\n".utf8)
+        let cut = bytes.firstIndex(of: 0xE2)! + 2  // inside the 3-byte check mark
+        try Data(bytes[..<cut]).write(to: file)
+
+        let raw = RawCollector()
+        let run = Task {
+            try await Shell().run(
+                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
+                cwd: nil, timeout: 30, onStdout: { raw.add($0) })
+        }
+        defer { run.cancel() }
+        try await waitFor { raw.text.contains("ok") }
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(bytes[cut...]))
+        try handle.close()
+        try await waitFor { raw.text.contains("done") }
+        XCTAssertEqual(raw.text.components(separatedBy: "KINHIN-STEP").count - 1, 1, "one header for the one file")
+        XCTAssertFalse(raw.text.contains("\u{FFFD}"), "the split character was not corrupted")
+        XCTAssertTrue(raw.text.contains("ok ✓ done"))
+    }
+
+    private final class RawCollector: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = ""
+        func add(_ piece: String) { lock.withLock { value += piece } }
+        var text: String { lock.withLock { value } }
     }
 
     private func waitFor(timeout: TimeInterval = 15, _ condition: @Sendable () -> Bool) async throws {

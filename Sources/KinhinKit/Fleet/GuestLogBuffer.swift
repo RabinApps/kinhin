@@ -8,8 +8,8 @@ import Synchronization
 /// - GitHub (and scale sets) and Azure DevOps: the agent writes each step's output to
 /// `<runner>/_diag/pages/<timeline>_<step>_<n>.log` as the step runs (one file per step, every line prefixed with a
 /// UTC timestamp), long before GitHub publishes the job's log, which only appears once the whole job has finished.
-/// - Gitea and Forgejo: the API has no log at all, so the runner daemon's own log (`daemon.log`, which carries the
-///   job's output among the daemon's messages) is streamed as one whole-job section.
+/// - Gitea and Forgejo: the API has no log at all, so the runner is started with `log.job.dir` set and the copy it
+///   keeps of each task's log (`run-N/joblogs/<time>-task-<id>.log`, written as the job runs) is streamed.
 /// - GitLab, Buildkite and Bitbucket: their APIs serve a running job's log, so nothing is read from the instance.
 ///
 /// `StepLogTail.script` runs in the instance next to the runner and streams new bytes of those files to stdout; the
@@ -28,10 +28,11 @@ enum StepLogTail {
         d="$(mktemp -d "${TMPDIR:-/tmp}/kinhin-steptail.XXXXXX")" || exit 0
         trap 'rm -rf "$d"' EXIT
         n=0
+        last=""
         while [ "$SECONDS" -lt 21600 ]; do
           for f in "$HOME"/actions-runner*/_diag/pages/*.log /opt/actions-runner*/_diag/pages/*.log \
                    "$HOME"/azure-agent/*/_diag/pages/*.log /opt/azure-agent/*/_diag/pages/*.log \
-                   "$HOME"/gitea-runner/run-*/daemon.log /opt/gitea-runner/run-*/daemon.log; do
+                   "$HOME"/gitea-runner/run-*/joblogs/*.log /opt/gitea-runner/run-*/joblogs/*.log; do
             [ -f "$f" ] || continue
             k="$(printf '%s' "$f" | tr '/ ' '__')"
             if [ ! -f "$d/$k.ord" ]; then
@@ -42,7 +43,12 @@ enum StepLogTail {
             off="$(cat "$d/$k.off")"
             size="$(wc -c < "$f" | tr -d ' ')"
             if [ "$size" -gt "$off" ]; then
-              printf '\036KINHIN-STEP %s\n' "$(cat "$d/$k.ord")"
+              # A header only when the file changes: one file's bytes stay contiguous, so a multi-byte
+              # character split across two chunks is not cut by a header.
+              if [ "$last" != "$f" ]; then
+                printf '\036KINHIN-STEP %s\n' "$(cat "$d/$k.ord")"
+                last="$f"
+              fi
               tail -c +$((off + 1)) "$f" | head -c $((size - off))
               echo "$size" > "$d/$k.off"
             fi

@@ -22,7 +22,7 @@ final class LiveLogFallbackTests: XCTestCase {
     func testARunningStepShowsTheStepRunningNow() {
         let engine = makeEngine()
         fill(engine)
-        let job = PipelineJob(id: "j", name: "CI", state: .running)
+        let job = PipelineJob(id: "j", name: "CI", state: .running, isCurrent: true)
         let log = engine.liveLog(vmID: "vm-1", job: job, step: PipelineStep(name: "Run tests", state: .running))
         XCTAssertEqual(log?.text, "running tests\n")
         XCTAssertEqual(log?.scope, .step)
@@ -31,7 +31,7 @@ final class LiveLogFallbackTests: XCTestCase {
     func testTheWholeJobOrAFinishedStepShowsEverythingStreamedSoFar() {
         let engine = makeEngine()
         fill(engine)
-        let job = PipelineJob(id: "j", name: "CI", state: .running)
+        let job = PipelineJob(id: "j", name: "CI", state: .running, isCurrent: true)
         let whole = engine.liveLog(vmID: "vm-1", job: job, step: nil)
         XCTAssertEqual(whole?.text, "setup\n\nrunning tests\n", "terminal escapes are cleaned")
         XCTAssertEqual(whole?.scope, .job)
@@ -39,10 +39,21 @@ final class LiveLogFallbackTests: XCTestCase {
         XCTAssertEqual(finished?.scope, .job)
     }
 
+    func testAnotherJobOfTheSameRunGetsNoLiveOutput() {
+        let engine = makeEngine()
+        fill(engine)
+        let other = PipelineJob(id: "other", name: "Lint", state: .running, isCurrent: false)
+        XCTAssertNil(engine.liveLog(vmID: "vm-1", job: other, step: nil))
+    }
+
     func testNothingLiveForAFinishedJobOrAnUnknownInstance() {
         let engine = makeEngine()
         fill(engine)
-        XCTAssertNil(engine.liveLog(vmID: "vm-1", job: PipelineJob(id: "j", name: "CI", state: .succeeded), step: nil))
-        XCTAssertNil(engine.liveLog(vmID: "vm-2", job: PipelineJob(id: "j", name: "CI", state: .running), step: nil))
+        XCTAssertNil(
+            engine.liveLog(
+                vmID: "vm-1", job: PipelineJob(id: "j", name: "CI", state: .succeeded, isCurrent: true), step: nil))
+        XCTAssertNil(
+            engine.liveLog(
+                vmID: "vm-2", job: PipelineJob(id: "j", name: "CI", state: .running, isCurrent: true), step: nil))
     }
 }

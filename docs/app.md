@@ -103,7 +103,7 @@ as it has text.
 | -------------------- | ------------------------------------------------------------------------------------------- |
 | GitHub, scale sets   | from the runner's per-step page files (`_diag/pages`); the forge's log appears at job end    |
 | Azure DevOps         | the forge's log, falling back to the agent's page files (`azure-agent/*/_diag/pages`)        |
-| Gitea, Forgejo       | the runner daemon's `daemon.log` (the whole job, with the daemon's own messages); no API log |
+| Gitea, Forgejo       | the task log the runner keeps in `run-N/joblogs` (the whole job); the API has no log      |
 | GitLab, Buildkite, Bitbucket | the forge's own log, which is live; nothing is read from the instance                 |
 
 A running step shows the step running now; **Whole job output**, or a step that has finished, shows everything streamed
