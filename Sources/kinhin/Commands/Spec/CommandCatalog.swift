@@ -492,9 +492,29 @@ enum CommandCatalog {
                 .bool("--watch", "Refresh every 2s"),
                 jsonFlag,
             ],
+            subcommands: [
+                CommandSpec(
+                    name: "next",
+                    command: .queue,
+                    summary: "Start the next VM for this job's runtime",
+                    positionals: "ID",
+                    flags: [.value("--at", "N", "Its place among the pinned jobs (1 = first); also moves a pinned job")]
+                ),
+                CommandSpec(
+                    name: "clear",
+                    command: .queue,
+                    summary: "Clear a run-next pin",
+                    positionals: "ID"),
+            ],
             hidden: true,
-            details: ["Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running."],
-            docs: "docs/requeue-skip.md"),
+            details: [
+                "Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running.",
+                "`next ID` pins a queued job (ID is the id the list prints, or a unique prefix): that job's "
+                    + "runtime gets priority for the next VM when it can take one, but the forge still decides which job a "
+                    + "free runner takes. A pin lasts until the job leaves the queue or the daemon restarts. Pinned jobs are "
+                    + "ordered: the first one's runtime gets priority, then the second's; `next ID --at N` places or moves a job.",
+            ],
+            docs: "docs/queue.md"),
         CommandSpec(
             name: "requeue",
             command: .requeue,

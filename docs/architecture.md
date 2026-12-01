@@ -168,6 +168,8 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 | `pipeline_log` | The output of one step (or job) of that pipeline. |
 | `requeue_queued_jobs` | Requeue the fleet's queued jobs (per forge; org scope covers every repository the token can see). |
 | `skip_queued_jobs` | Mark the fleet's queued jobs as skipped (per forge). |
+| `pin_queued_job` | "Run next": pin one queued job so the next instance starts for its runtime. |
+| `unpin_queued_job` | Clear a "run next" pin. |
 | `replace_token` | — |
 | `replace_gitea_token` | — |
 | `replace_forgejo_token` | — |

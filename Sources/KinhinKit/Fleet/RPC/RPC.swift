@@ -19,6 +19,10 @@ public enum RPCMethod: String, Codable, Sendable {
     case requeueQueuedJobs = "requeue_queued_jobs"
     /// Mark the fleet's queued jobs as skipped (per forge).
     case skipQueuedJobs = "skip_queued_jobs"
+    /// "Run next": pin one queued job so the next instance starts for its runtime.
+    case pinQueuedJob = "pin_queued_job"
+    /// Clear a "run next" pin.
+    case unpinQueuedJob = "unpin_queued_job"
     case replaceToken = "replace_token"
     case replaceGiteaToken = "replace_gitea_token"
     case replaceForgejoToken = "replace_forgejo_token"
@@ -46,7 +50,8 @@ public enum RPCMethod: String, Codable, Sendable {
     /// Methods that change fleet state; the daemon runs them one at a time.
     var mutatesFleet: Bool {
         switch self {
-        case .start, .stop, .pause, .resume, .deleteVM, .requeueQueuedJobs, .skipQueuedJobs,
+        case .start, .stop, .pause, .resume, .deleteVM, .requeueQueuedJobs, .skipQueuedJobs, .pinQueuedJob,
+            .unpinQueuedJob,
             .replaceToken, .replaceGiteaToken, .replaceForgejoToken, .replaceAccountToken, .reloadConfig,
             .benchStart, .healingApprove, .healingDismiss:
             return true
