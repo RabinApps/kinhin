@@ -328,7 +328,7 @@ public struct ImagePreparer: Sendable {
         """
         set -euo pipefail
         echo \(contentBase64) | base64 --decode > /tmp/kinhin-provision.sh
-        bash /tmp/kinhin-provision.sh
+        bash /tmp/kinhin-provision.sh </dev/null
         rm -f /tmp/kinhin-provision.sh
         """
     }

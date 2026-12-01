@@ -56,9 +56,11 @@ provision_script: "~/kinhin/provision.sh"
   CLI to start clean.
 - **Need full Xcode?** Don't install it from a script (tens of GB). Point `image:` (or `image prepare --source`) at
   Cirrus Labs' `macos-tahoe-xcode:16`, `macos-golden-gate-xcode` or `macos-runner:tahoe` images instead.
-- The script has its own 30-minute budget. A configured script (the top-level key, or `docker.` / `container.`
-  `provision_script`) that is missing or empty fails the setup checklist before a long prepare starts, and a blank
-  `--provision-script` is rejected rather than read as "no script".
+- The script has a 30-minute budget. Docker enforces it on the script alone; Apple container adds it to the whole
+  build's timeout, shared with the agent and toolchain steps. A configured script (the top-level key, or `docker.` /
+  `container.` `provision_script`) that is missing or empty fails the setup checklist before a long prepare starts
+  (Docker and container rows only while that runtime is enabled). For Docker and Apple container a blank
+  `--provision-script` is rejected rather than read as "no script"; for Tart it still means no script.
 
 ## Per-project toolchains
 

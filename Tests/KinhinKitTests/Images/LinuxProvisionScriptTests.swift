@@ -47,6 +47,11 @@ final class LinuxProvisionScriptTests: XCTestCase {
             wrapper.split(separator: " ").compactMap { Data(base64Encoded: String($0)) }.first
                 .flatMap { String(data: $0, encoding: .utf8) })
         XCTAssertEqual(payload, content, "the script reaches the container verbatim")
+        let exec = try XCTUnwrap(bashExecs.last)
+        XCTAssertEqual(exec.firstIndex(of: "<stdin>"), exec.count - 2, "the wrapper is fed on stdin")
+        XCTAssertFalse(
+            exec.dropLast(2).contains { $0.contains("kinhin-provision.sh") }, "never an argv element: \(exec)")
+        XCTAssertTrue(exec.contains("-i"), "exec keeps stdin open")
         let execIdx = try XCTUnwrap(shell.calls.lastIndex { $0.contains("exec") && $0.contains("/bin/bash") })
         let commitIdx = try XCTUnwrap(shell.calls.firstIndex { $0.contains("commit") })
         XCTAssertLessThan(execIdx, commitIdx)
@@ -163,6 +168,27 @@ final class LinuxProvisionScriptTests: XCTestCase {
                 XCTAssertTrue(shell.calls.isEmpty, "nothing started: \(shell.calls)")
             }
         }
+    }
+
+    /// The wrapper reaches the container on stdin, so a script that reads stdin must not eat the cleanup line.
+    func testAScriptReadingStdinCannotSwallowTheWrapperCleanup() throws {
+        // Run against a test-owned path, never the host's /tmp/kinhin-provision.sh.
+        let scriptPath = scratch.appendingPathComponent("kinhin-provision.sh").path
+        let wrapper = ImagePreparer.provisionWrapperScript(
+            contentBase64: Data("cat >/dev/null\n".utf8).base64EncodedString()
+        ).replacingOccurrences(of: "/tmp/kinhin-provision.sh", with: scriptPath)
+        XCTAssertTrue(wrapper.contains(scriptPath))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-s"]
+        let stdin = Pipe()
+        process.standardInput = stdin
+        try process.run()
+        stdin.fileHandleForWriting.write(Data(wrapper.utf8))
+        try stdin.fileHandleForWriting.close()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: scriptPath), "cleanup ran")
     }
 
     // MARK: - Config keys
