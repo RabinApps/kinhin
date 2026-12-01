@@ -169,4 +169,75 @@ final class QueuePinTests: XCTestCase {
         XCTAssertEqual(after?.contains(where: { $0.pinned == true }), false)
         try await engine.unpinQueuedJob(id: "never-pinned")
     }
+
+    // MARK: - Pin order
+
+    func testPinsAreOrderedAndANewPinGoesLast() async throws {
+        let engine = makeEngine(depth: 3, github: FakeGitHub())
+        try await engine.reconcileOnce()
+        let listed = await engine.status().queuedJobs
+        let ids = try XCTUnwrap(listed?.compactMap(\.id))
+        try await engine.pinQueuedJob(id: ids[2])
+        try await engine.pinQueuedJob(id: ids[0])
+        XCTAssertEqual(engine.queuePins.withLock { $0 }, [ids[2], ids[0]])
+        let after = await engine.status().queuedJobs
+        XCTAssertEqual(after?.prefix(2).compactMap(\.id), [ids[2], ids[0]], "pinned jobs list first, in pin order")
+        try await engine.reconcileOnce()
+        let again = await engine.status().queuedJobs
+        XCTAssertEqual(again?.prefix(2).compactMap(\.id), [ids[2], ids[0]])
+    }
+
+    func testPinningAtAnIndexPlacesAndMovesAJob() async throws {
+        let engine = makeEngine(depth: 3, github: FakeGitHub())
+        try await engine.reconcileOnce()
+        let listed = await engine.status().queuedJobs
+        let ids = try XCTUnwrap(listed?.compactMap(\.id))
+        try await engine.pinQueuedJob(id: ids[0])
+        try await engine.pinQueuedJob(id: ids[1])
+        try await engine.pinQueuedJob(id: ids[2], at: 0)  // a new pin placed first
+        XCTAssertEqual(engine.queuePins.withLock { $0 }, [ids[2], ids[0], ids[1]])
+        try await engine.pinQueuedJob(id: ids[2], at: 2)  // an existing pin moved to the end
+        XCTAssertEqual(engine.queuePins.withLock { $0 }, [ids[0], ids[1], ids[2]])
+        try await engine.pinQueuedJob(id: ids[1], at: 99)  // out of range clamps
+        XCTAssertEqual(engine.queuePins.withLock { $0 }, [ids[0], ids[2], ids[1]])
+        try await engine.pinQueuedJob(id: ids[0], at: -5)
+        XCTAssertEqual(engine.queuePins.withLock { $0 }.first, ids[0])
+    }
+
+    func testUnpinningKeepsTheOthersInOrder() async throws {
+        let engine = makeEngine(depth: 3, github: FakeGitHub())
+        try await engine.reconcileOnce()
+        let listed = await engine.status().queuedJobs
+        let ids = try XCTUnwrap(listed?.compactMap(\.id))
+        for id in ids { try await engine.pinQueuedJob(id: id) }
+        try await engine.unpinQueuedJob(id: ids[1])
+        XCTAssertEqual(engine.queuePins.withLock { $0 }, [ids[0], ids[2]])
+    }
+
+    func testThePlanServesPriorityRuntimesInPinOrder() {
+        let exists: (RuntimeID) -> Bool = { _ in true }
+        XCTAssertEqual(
+            ScalePlan.selectRuntime(
+                unmet: [.tart: 1, .docker: 1, .appleContainer: 9], active: [:], caps: [:], fallback: .tart,
+                poolExists: exists, priority: [.docker, .tart]),
+            .docker)
+        XCTAssertEqual(
+            ScalePlan.selectRuntime(
+                unmet: [.tart: 1, .docker: 1, .appleContainer: 9], active: [:], caps: [:], fallback: .tart,
+                poolExists: exists, priority: [.tart, .docker]),
+            .tart)
+        // The first pin's runtime is full or has no demand: the next pin's runtime goes.
+        XCTAssertEqual(
+            ScalePlan.selectRuntime(
+                unmet: [.docker: 1, .appleContainer: 9], active: [:], caps: [:], fallback: .tart, poolExists: exists,
+                priority: [.tart, .docker]),
+            .docker)
+    }
+
+    func testAPinRequestCarriesItsPlaceAndAnOldOneDecodes() throws {
+        let placed = try JSONEncoder().encode(Daemon.QueuedJobRequest(id: "github#7", index: 1))
+        XCTAssertEqual(try JSONDecoder().decode(Daemon.QueuedJobRequest.self, from: placed).index, 1)
+        let old = try JSONDecoder().decode(Daemon.QueuedJobRequest.self, from: Data(#"{"id":"github#7"}"#.utf8))
+        XCTAssertNil(old.index)
+    }
 }

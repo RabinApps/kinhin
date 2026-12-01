@@ -353,9 +353,13 @@ final class FleetController {
     }
 
     /// "Run next" (or clear it) for one queued job; the refresh shows the pinned row at the top.
-    func pinQueuedJob(id: String, pinned: Bool) async throws {
+    func pinQueuedJob(id: String, pinned: Bool, at index: Int? = nil) async throws {
         guard let service else { throw EngineError.fleetNotSetUp }
-        if pinned { try await service.pinQueuedJob(id: id) } else { try await service.unpinQueuedJob(id: id) }
+        if pinned {
+            try await service.pinQueuedJob(id: id, at: index)
+        } else {
+            try await service.unpinQueuedJob(id: id)
+        }
         await refresh()
     }
 

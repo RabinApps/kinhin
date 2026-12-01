@@ -27,8 +27,8 @@ final class QueuePinCommandTests: XCTestCase {
         func rotate(_ target: CredentialRotation.Target, token: String) async throws {}
         func requeueQueuedJobs(for forge: ForgeID) async throws {}
         func skipQueuedJobs(for forge: ForgeID) async throws {}
-        func pinQueuedJob(id: String) async throws {
-            calls.withLock { $0.append("pin \(id)") }
+        func pinQueuedJob(id: String, at index: Int?) async throws {
+            calls.withLock { $0.append("pin \(id)\(index.map { " at \($0)" } ?? "")") }
             if let failure { throw failure }
         }
         func unpinQueuedJob(id: String) async throws {
@@ -45,5 +45,12 @@ final class QueuePinCommandTests: XCTestCase {
         try await QueuePinCommand.run(["queue", "next", "github#7"], set: true, backend: spy)
         try await QueuePinCommand.run(["queue", "clear", "github#7"], set: false, backend: spy)
         XCTAssertEqual(spy.calls.withLock { $0 }, ["pin github#7", "unpin github#7"])
+    }
+
+    func testNextAtPlacesTheJobAmongThePinsOneBased() async throws {
+        let spy = Recorder()
+        try await QueuePinCommand.run(["queue", "next", "github#7", "--at", "2"], set: true, backend: spy)
+        try await QueuePinCommand.run(["queue", "next", "--at", "1", "github#8"], set: true, backend: spy)
+        XCTAssertEqual(spy.calls.withLock { $0 }, ["pin github#7 at 1", "pin github#8 at 0"])
     }
 }

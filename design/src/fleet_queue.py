@@ -1,7 +1,8 @@
 """Patch only the Fleet page's "Queued work" card, and add its state frames, in design/kinhin-app.fig, headlessly.
 
 Usage, from design/src (no OpenPencil app; run `python3 headless-fonts.py` once so text renders):
-  python3 fleet_queue.py
+  python3 fleet_queue.py            the card and its states (once, on a file with the old card)
+  python3 fleet_queue.py reorder    just the drag-to-order frames (safe to rerun)
 Unlike `KFILE=../kinhin-app.fig python3 fleet.py` (which redraws the whole page) this leaves the rest of the page,
 including the vector sidebar icons, untouched. Run it on a file where the card is still the old one: the Running windows
 are resized by the card's height change, so a second run would grow them twice. Afterwards bind tokens and colours:
@@ -70,7 +71,13 @@ return keep[1].height"""))
 w.resize(w.width,Math.max(24+{hdr_h}+16+card.height+24,480)); {FIT} return 1""")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "reorder" in sys.argv[1:]:
+    # Only the drag-to-order frames: add_frame replaces a frame of the same name, so this is safe to rerun.
+    y = int(float(js(f"""return Math.max(...{PAGE}.children.map(f=>f.y+f.height))"""))) + 100
+    add_frame("Fleet · Queued jobs (reorder pins)", fleet.queued(state="pinned-order"), 0, y)
+    add_frame("Fleet · Queued jobs (reorder pins, dragging)", fleet.queued(state="dragging"), 1100, y)
+    print("done")
+elif __name__ == "__main__":
     replace_card("Fleet · Running (in-process)", fleet.queued(daemon=False, state="list"))
     replace_card("Fleet · Running (daemon)", fleet.queued(daemon=True, state="list"))
     # The Running windows grew: push every frame that sat below them down so nothing overlaps, then add the state

@@ -205,40 +205,17 @@ struct FleetView: View {
     /// The waiting jobs, oldest first (first in, first out).
     @ViewBuilder
     private var queueList: some View {
-        ForEach(model.queueRows) { row in
-            HStack(spacing: Spacing.sm) {
-                Text(verbatim: row.pinned ? "▲" : "#\(row.position)").typeStyle(.caption)
-                    .foregroundStyle(row.pinned ? Palette.accentText : Palette.secondaryText)
-                    .frame(minWidth: 28, alignment: .leading)
-                Text(verbatim: row.title).typeStyle(.body)
-                Spacer(minLength: Spacing.md)
-                if row.pinned { Chip("Next", tone: .accent, solid: true) }
-                if let runtime = row.runtime { Chip(verbatim: runtime, tone: .accent) }
-                Text(verbatim: row.detail).typeStyle(.caption).foregroundStyle(.secondary)
-                if row.entryID != nil {
-                    if row.pinned {
-                        Button("Clear") { model.clearPin(row) }
-                            .accessibilityLabel("Clear run next on \(row.title)")
-                    } else {
-                        Button("Run next") { model.runNext(row) }
-                            .accessibilityLabel("Run \(row.title) next")
-                    }
-                }
-            }
-            .controlSize(.small)
-            .padding(.horizontal, Spacing.md - 2)
-            .padding(.vertical, Spacing.sm)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.md).fill(
-                    row.pinned ? Palette.accent.opacity(0.1) : Palette.grouped)
-            )
-            .accessibilityElement(children: .contain)
-        }
+        ForEach(model.queueRows) { FleetQueueRow(model: model, row: $0) }
         if model.queueOverflow > 0 {
             Text("… and \(model.queueOverflow) more").typeStyle(.caption).foregroundStyle(.secondary)
         }
         if let note = model.queueNote { StatusText(verbatim: note, style: .warn) }
-        if model.hasPinnedJob {
+        if model.pinCount > 1 {
+            StatusText(
+                text:
+                    "Drag pinned jobs to set which runtime gets the next free VM first. The forge still picks which job a runner takes."
+            )
+        } else if model.hasPinnedJob {
             StatusText(
                 text:
                     "Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes."

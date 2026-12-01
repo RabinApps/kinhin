@@ -20,6 +20,15 @@ def qrow(rank,name,repo,pool,age,pinned=False,act=True):
     bg=ACC+"1A" if pinned else BG
     return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{10}} rounded={{6}} bg="{bg}">{num}{left}{tag}{chip(pool,ACC)}{T(age,11,400,TX2)}{btn_}</Frame>'
 QJOBS=[("1","build","acme/web","macOS (Tart)","waiting 6m"),("2","test","acme/api","Linux (Apple container)","waiting 4m"),("3","lint","acme/api","Linux (Apple container)","waiting 4m"),("4","e2e","acme/web","macOS (Tart)","waiting 2m"),("5","deploy","acme/infra","Docker","waiting 40s")]
+def qpin(order,name,repo,pool,age,lifted=False):
+    """A pinned row in the priority list: a drag handle, its place (▲1, ▲2) and Clear."""
+    left=vcol(T(name,13,500,fill=True),T(repo,11,400,TX2,fill=True),gap=2)
+    handle=T("≡",15,600,TX2)
+    num=f'<Frame flex="row" w={{28}} justify="end">{T("▲"+str(order),13,600,ACCT)}</Frame>'
+    stroke=f' stroke="{ACC}"' if lifted else ""
+    op=' opacity={0.85}' if lifted else ""
+    return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{10}} rounded={{6}} bg="{ACC+"1A"}"{stroke}{op}>{handle}{num}{left}{chip("Next",ACC,solid=True)}{chip(pool,ACC)}{T(age,11,400,TX2)}{sbtn("Clear")}</Frame>'
+def dropline(): return f'<Frame w="fill" h={{3}} rounded={{2}} bg="{ACC}"/>'
 def qlist(rows,more=0,pin=None,note=""):
     body=[qrow(*r) for r in rows]
     if pin is not None:  # the pinned job moves to the top; the rest keep their order
@@ -39,6 +48,14 @@ def queued(daemon=False,state="list",de=False):
         return card("Queued work","Oldest first · last checked 3m ago",qlist(QJOBS[:2])+status("Couldn't reach GitHub · acme — showing the last result.","warn"))
     if state=="pinned":
         return card("Queued work","Oldest first · 1 pinned · 5 queued",qlist(QJOBS,pin=3)+status("Pinned jobs get the next free VM slot for their runtime. The forge still picks which job a runner takes.")+tail0(daemon,forge))
+    if state in ("pinned-order","dragging"):
+        drag=state=="dragging"
+        e2e=("e2e","acme/web","macOS (Tart)","waiting 2m"); deploy=("deploy","acme/infra","Docker","waiting 40s")
+        pins=([dropline()] if drag else [])+[qpin(1,*e2e)]+[qpin(2,*deploy,lifted=drag)]
+        rest=[qrow(*r) for r in QJOBS[:3]]
+        hint=status("Drag pinned jobs to set which runtime gets the next free VM first. The forge still picks which job a runner takes.")
+        sub="Oldest first · 2 pinned · 5 queued"
+        return card("Queued work",sub,vcol(*pins,*rest,hint,gap=6)+tail0(daemon,forge))
     if state=="pin-error":
         return card("Queued work","Oldest first · 5 queued",qlist(QJOBS,note="Couldn't pin e2e — it already started running.")+tail0(daemon,forge))
     more=12 if state=="long" else 0

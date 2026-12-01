@@ -154,8 +154,8 @@ final class FakeFleetServing: FleetServing {
         _ = skipResult
     }
 
-    func pinQueuedJob(id: String) async throws {
-        try record("pinQueuedJob(\(id))")
+    func pinQueuedJob(id: String, at index: Int?) async throws {
+        try record("pinQueuedJob(\(id)\(index.map { ", at: \($0)" } ?? ""))")
     }
 
     func unpinQueuedJob(id: String) async throws {

@@ -250,8 +250,8 @@ extension FleetEngine {
         /// Each account's queued jobs' created dates, oldest first: the scale plan serves the account whose next
         /// uncovered job has waited longest.
         var queueDatesByForge: [String: [RuntimeID: [Date]]] = [:]
-        /// Runtimes holding a pinned ("run next") job: the scale plan serves them first.
-        var pinnedPools: Set<RuntimeID> = []
+        /// Runtimes holding a pinned ("run next") job, in pin order: the scale plan serves them first, in this order.
+        var pinnedPools: [RuntimeID] = []
     }
 
     /// Polls every attached forge's queue (and running work) into `Demand`

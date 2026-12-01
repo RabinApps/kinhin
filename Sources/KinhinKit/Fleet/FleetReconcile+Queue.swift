@@ -69,26 +69,27 @@ extension FleetEngine {
         }
     }
 
-    /// Marks the pinned jobs and lists them first (each keeps its first-in, first-out `position`). A pin whose job
-    /// left the queue is dropped; a pass with an unreadable queue keeps every pin, so an outage never reads as "the
-    /// job started". Returns the runtimes holding a pinned job, for the scale plan.
-    func applyPins(to queue: inout QueueSnapshot, failedForges: Set<String>) -> Set<RuntimeID> {
-        let pins = queuePins.withLock { pins -> Set<String> in
-            if failedForges.isEmpty { pins.formIntersection(queue.waitingIDs) }
+    /// Marks the pinned jobs and lists them first, in pin order (each keeps its first-in, first-out `position`). A
+    /// pin whose job left the queue is dropped; a pass with an unreadable queue keeps every pin, so an outage never
+    /// reads as "the job started". Returns the runtimes holding a pinned job, in priority order, for the scale plan.
+    func applyPins(to queue: inout QueueSnapshot, failedForges: Set<String>) -> [RuntimeID] {
+        let pins = queuePins.withLock { pins -> [String] in
+            if failedForges.isEmpty { pins.removeAll { !queue.waitingIDs.contains($0) } }
             return pins
         }
-        var pinned: [FleetJobsReport.Entry] = []
-        var rest: [FleetJobsReport.Entry] = []
-        for var entry in queue.entries {
-            if let id = entry.id, pins.contains(id) {
-                entry.pinned = true
-                pinned.append(entry)
-            } else {
-                rest.append(entry)
-            }
+        let byID = Dictionary(
+            queue.entries.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
+        let pinned = pins.compactMap { byID[$0] }.map { entry -> FleetJobsReport.Entry in
+            var marked = entry
+            marked.pinned = true
+            return marked
         }
-        queue.entries = pinned + rest
-        return Set(pinned.compactMap { $0.pool.flatMap(RuntimeID.init(rawValue:)) })
+        queue.entries = pinned + queue.entries.filter { entry in !pins.contains { $0 == entry.id } }
+        var pools: [RuntimeID] = []
+        for entry in pinned {
+            if let pool = entry.pool.flatMap(RuntimeID.init(rawValue:)), !pools.contains(pool) { pools.append(pool) }
+        }
+        return pools
     }
 }
 

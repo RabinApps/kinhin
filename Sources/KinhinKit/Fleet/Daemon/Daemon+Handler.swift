@@ -96,13 +96,13 @@ extension Daemon {
                 try await engine.skipQueuedJobs(for: ask.forge)
                 return RPCResponse(id: request.id, ok: true)
             case .pinQueuedJob, .unpinQueuedJob:
-                guard let id = decodePayload(QueuedJobRequest.self)?.id else {
+                guard let ask = decodePayload(QueuedJobRequest.self) else {
                     return RPCResponse(id: request.id, ok: false, error: "expected {\"id\": \"...\"}")
                 }
                 if request.method == .pinQueuedJob {
-                    try await engine.pinQueuedJob(id: id)
+                    try await engine.pinQueuedJob(id: ask.id, at: ask.index)
                 } else {
-                    try await engine.unpinQueuedJob(id: id)
+                    try await engine.unpinQueuedJob(id: ask.id)
                 }
                 return RPCResponse(id: request.id, ok: true)
             case .pipelineLog:

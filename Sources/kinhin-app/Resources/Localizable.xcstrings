@@ -12276,6 +12276,53 @@
         }
       }
     },
+    "Drag pinned jobs to set which runtime gets the next free VM first. The forge still picks which job a runner takes." : {
+      "comment" : "StatusText in FleetView",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime den nächsten freien VM-Platz zuerst bekommt. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra los trabajos fijados para decidir qué runtime recibe primero el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser les jobs épinglés pour choisir quel runtime reçoit d’abord la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina i job fissati per scegliere quale runtime riceve per primo il prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定したジョブをドラッグして、どのランタイムが次の空き VM 枠を先に得るかを決めます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גררו משימות מוצמדות כדי לקבוע איזו סביבת הרצה תקבל קודם את מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب المهام المثبّتة لتحديد أي بيئة تشغيل تحصل أولاً على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
+          }
+        }
+      }
+    },
     "e.g. big" : {
       "comment" : "Placeholder of the container pool Name field; keep the example name",
       "localizations" : {
@@ -21985,6 +22032,100 @@
         }
       }
     },
+    "Move down" : {
+      "comment" : "Text in FleetQueueRow",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach unten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descendre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta giù"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下へ"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הורדה"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل لأسفل"
+          }
+        }
+      }
+    },
+    "Move up" : {
+      "comment" : "Text in FleetQueueRow",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach oben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta su"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上へ"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "העלאה"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل لأعلى"
+          }
+        }
+      }
+    },
     "Multi-gigabyte disk and multi-core CPU throughput" : {
       "comment" : "Benchmark suite description",
       "localizations" : {
@@ -24953,6 +25094,12 @@
     "Oldest first" : {
       "comment" : "Queued work subtitle with no jobs",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولاً"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24971,6 +25118,12 @@
             "value" : "Les plus anciens d’abord"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הישנות ראשונות"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -24982,24 +25135,18 @@
             "state" : "translated",
             "value" : "古い順"
           }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הישנות ראשונות"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأقدم أولاً"
-          }
         }
       }
     },
     "Oldest first · %@ pinned · %@ queued" : {
       "comment" : "Queued work subtitle: jobs pinned to run next, then the total waiting",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولاً · %@ مثبّتة · %@ في الطابور"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -25018,6 +25165,12 @@
             "value" : "Les plus anciens d’abord · %@ épinglés · %@ en file"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הישנות ראשונות · %@ מוצמדות · %@ בתור"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -25029,24 +25182,18 @@
             "state" : "translated",
             "value" : "古い順 · 固定 %@ 件 · 待機 %@ 件"
           }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הישנות ראשונות · %@ מוצמדות · %@ בתור"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأقدم أولاً · %@ مثبّتة · %@ في الطابور"
-          }
         }
       }
     },
     "Oldest first · %@ queued" : {
       "comment" : "Queued work subtitle: the total waiting",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولاً · %@ في الطابور"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -25065,6 +25212,12 @@
             "value" : "Les plus anciens d’abord · %@ en file"
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הישנות ראשונות · %@ בתור"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -25075,18 +25228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "古い順 · 待機 %@ 件"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הישנות ראשונות · %@ בתור"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأقدم أولاً · %@ في الطابور"
           }
         }
       }

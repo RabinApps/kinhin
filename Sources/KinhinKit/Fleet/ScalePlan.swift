@@ -72,9 +72,9 @@ struct ScalePlan: Equatable {
         var containerBudget: RuntimeCapacity.Budget?
         /// Named container pools that may start nothing this pass (their image is not built; see `exclude`).
         var unavailableContainerPools: Set<String> = []
-        /// Runtimes holding a job the user pinned ("run next"): while one has unmet demand it gets the next
-        /// instance ahead of the runtime with the most unmet demand.
-        var priorityPools: Set<RuntimeID> = []
+        /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
+        /// demand it gets the next instance ahead of the runtime with the most unmet demand, the first listed first.
+        var priorityPools: [RuntimeID] = []
         var now = Date()
     }
 
@@ -376,14 +376,15 @@ struct ScalePlan: Equatable {
     /// not recheck a partition cap, so it must not start on a filled runtime.
     static func selectRuntime(
         unmet: [RuntimeID: Int], active: [RuntimeID: Int], caps: [RuntimeID: Int], fallback: RuntimeID,
-        poolExists: (RuntimeID) -> Bool, priority: Set<RuntimeID> = []
+        poolExists: (RuntimeID) -> Bool, priority: [RuntimeID] = []
     ) -> RuntimeID? {
-        // A pinned job's runtime goes first: among the priority pools that can take an instance, the same rule.
-        if !priority.isEmpty,
-            let pinned = best(
-                unmet: unmet.filter { priority.contains($0.key) }, active: active, caps: caps, poolExists: poolExists)
-        {
-            return pinned
+        // A pinned job's runtime goes first: the first priority pool that has unmet demand and can take an instance.
+        for pool in priority {
+            if let pinned = best(
+                unmet: unmet.filter { $0.key == pool }, active: active, caps: caps, poolExists: poolExists)
+            {
+                return pinned
+            }
         }
         if let chosen = best(unmet: unmet, active: active, caps: caps, poolExists: poolExists) { return chosen }
         return unmet.isEmpty ? fallback : nil

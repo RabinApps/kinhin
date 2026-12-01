@@ -23,8 +23,9 @@ public protocol FleetServing: Sendable {
     func requeueQueuedJobs(for forge: ForgeID) async throws
     /// Mark the queued jobs for one forge as skipped.
     func skipQueuedJobs(for forge: ForgeID) async throws
-    /// "Run next": the next instance starts for this queued job's runtime (a queued job's id or a prefix).
-    func pinQueuedJob(id: String) async throws
+    /// "Run next": the next instance starts for this queued job's runtime (a queued job's id or a prefix). Pins are
+    /// ordered; `index` (0-based among the pins) places the job, and moves it when it is already pinned. Nil: last.
+    func pinQueuedJob(id: String, at index: Int?) async throws
     /// Clear a "run next" pin.
     func unpinQueuedJob(id: String) async throws
     /// Start a benchmark run (it pauses the fleet while it measures); returns the run id.
@@ -47,7 +48,8 @@ extension FleetServing {
     public func status(includeUsage: Bool) async throws -> FleetStatus { try await status() }
 
     /// A conformer with no queue behind it cannot pin.
-    public func pinQueuedJob(id: String) async throws { throw EngineError.unknownQueuedJob(id) }
+    public func pinQueuedJob(id: String, at index: Int?) async throws { throw EngineError.unknownQueuedJob(id) }
+    public func pinQueuedJob(id: String) async throws { try await pinQueuedJob(id: id, at: nil) }
     public func unpinQueuedJob(id: String) async throws {}
 
     public func benchStart(_ options: BenchmarkOptions) async throws -> String {
@@ -167,11 +169,11 @@ public enum FleetBackend: Sendable {
         }
     }
 
-    public func pinQueuedJob(id: String) async throws {
+    public func pinQueuedJob(id: String, at index: Int?) async throws {
         switch self {
-        case .inProcess(let engine): try await engine.pinQueuedJob(id: id)
+        case .inProcess(let engine): try await engine.pinQueuedJob(id: id, at: index)
         case .daemon(let client):
-            let payload = try JSONEncoder().encode(Daemon.QueuedJobRequest(id: id))
+            let payload = try JSONEncoder().encode(Daemon.QueuedJobRequest(id: id, index: index))
             try await client.perform { try $0.command(.pinQueuedJob, payload: payload) }
         }
     }

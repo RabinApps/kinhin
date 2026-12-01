@@ -495,7 +495,9 @@ enum CommandCatalog {
                     name: "next",
                     command: .queue,
                     summary: "Start the next VM for this job's runtime",
-                    positionals: "ID"),
+                    positionals: "ID",
+                    flags: [.value("--at", "N", "Its place among the pinned jobs (1 = first); also moves a pinned job")]
+                ),
                 CommandSpec(
                     name: "clear",
                     command: .queue,
@@ -507,7 +509,8 @@ enum CommandCatalog {
                 "Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running.",
                 "`next ID` pins a queued job (ID is the id the list prints, or a unique prefix): the next VM starts for "
                     + "that job's runtime first, but the forge still decides which job a free runner takes. A pin lasts "
-                    + "until the job leaves the queue or the daemon restarts.",
+                    + "until the job leaves the queue or the daemon restarts. Pinned jobs are ordered: the first one's runtime "
+                    + "gets the next VM, then the second's; `next ID --at N` places or moves a job.",
             ],
             docs: "docs/queue.md"),
         CommandSpec(

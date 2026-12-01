@@ -266,9 +266,11 @@ final class UICaptureTests: MainWindowTestCase {
         let entries = queued.enumerated().map { index, job in
             FleetJobsReport.Entry(
                 name: job.0, repo: job.1, forge: "github", enqueuedAt: Date().addingTimeInterval(-job.3),
-                position: index + 1, id: "github#\(index)", pool: job.2.rawValue, pinned: index == 3 ? true : nil)
+                position: index + 1, id: "github#\(index)", pool: job.2.rawValue,
+                pinned: index == 3 || index == 4 ? true : nil)
         }
-        status.queuedJobs = entries.filter { $0.pinned == true } + entries.filter { $0.pinned != true }
+        // Two pins, in priority order (e2e's runtime first, then deploy's), listed ahead of the rest.
+        status.queuedJobs = [entries[3], entries[4]] + entries[0..<3]
         status.queueByForge = ["github": entries.count]
         status.queueDepth = entries.count
         return status

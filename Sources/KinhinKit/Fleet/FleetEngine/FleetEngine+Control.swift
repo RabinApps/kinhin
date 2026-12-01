@@ -267,28 +267,36 @@ extension FleetEngine {
     /// "Run next": make the scale plan start the next instance for this queued job's runtime first. The forge
     /// still decides which job a runner takes, so this biases VM allocation and does not reorder the queue.
     /// `id` is a queued job's id (`FleetJobsReport.Entry.id`), or any unambiguous prefix of one.
-    public func pinQueuedJob(id: String) async throws {
+    ///
+    /// Pins are ordered: the first pinned job's runtime gets the next instance, then the second's. A new pin goes
+    /// last unless `index` (0-based among the pins) places it; pinning an already pinned job moves it there, which
+    /// is how the Fleet tab's drag and drop reorders them.
+    public func pinQueuedJob(id: String, at index: Int? = nil) async throws {
         let job = try await resolveQueuedJob(id)
         guard let jobID = job.id else { throw EngineError.unknownQueuedJob(id) }
-        queuePins.withLock { _ = $0.insert(jobID) }
-        await statusBox.modify { status in
-            guard let list = status.queuedJobs else { return }
-            status.queuedJobs = Self.reordered(list, pinned: queuePins.withLock { $0 })
+        queuePins.withLock { pins in
+            pins.removeAll { $0 == jobID }
+            pins.insert(jobID, at: min(max(index ?? pins.count, 0), pins.count))
         }
+        await republishPins()
         Log.info("engine", "pinned queued job \(jobID) (\(job.name)) to run next on \(job.pool ?? "?")")
         pollSoon()
     }
 
     /// Clear a "run next" pin. Unpinning a job that is not pinned (or has left the queue) is not an error.
     public func unpinQueuedJob(id: String) async throws {
-        queuePins.withLock { pins in
-            for match in pins where match == id || match.hasPrefix(id) { pins.remove(match) }
-        }
+        queuePins.withLock { pins in pins.removeAll { $0 == id || $0.hasPrefix(id) } }
+        await republishPins()
+        pollSoon()
+    }
+
+    /// Shows a pin change in the status at once, before the next poll.
+    private func republishPins() async {
+        let pins = queuePins.withLock { $0 }
         await statusBox.modify { status in
             guard let list = status.queuedJobs else { return }
-            status.queuedJobs = Self.reordered(list, pinned: queuePins.withLock { $0 })
+            status.queuedJobs = Self.reordered(list, pinned: pins)
         }
-        pollSoon()
     }
 
     /// The queued job `id` names, by exact id or unambiguous prefix, from the last queue read.
@@ -300,13 +308,15 @@ extension FleetEngine {
         return job
     }
 
-    /// The queue with `pinned` jobs marked and listed first; every other job keeps its first-in, first-out order
-    /// and every job keeps its `position`.
-    static func reordered(_ list: [FleetJobsReport.Entry], pinned: Set<String>) -> [FleetJobsReport.Entry] {
+    /// The queue with the `pinned` jobs marked and listed first, in pin order; every other job keeps its first-in,
+    /// first-out order and every job keeps its `position`.
+    static func reordered(_ list: [FleetJobsReport.Entry], pinned: [String]) -> [FleetJobsReport.Entry] {
         var marked = list
         for index in marked.indices {
             marked[index].pinned = marked[index].id.map(pinned.contains) == true ? true : nil
         }
-        return marked.filter { $0.pinned == true } + marked.filter { $0.pinned != true }
+        let byID = Dictionary(
+            marked.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
+        return pinned.compactMap { byID[$0] } + marked.filter { $0.pinned != true }
     }
 }
