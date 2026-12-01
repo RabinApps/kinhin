@@ -99,6 +99,7 @@ public struct ConfigLoader {
         if let healing = partial.healing { cfg.healing = try parseHealing(healing) }
         if let telemetry = partial.telemetry { cfg.telemetry = try parseTelemetry(telemetry) }
         if let alerts = partial.alerts { cfg.alerts = try parseAlerts(alerts) }
+        if let imageUpdates = partial.imageUpdates { cfg.imageUpdates = try parseImageUpdates(imageUpdates) }
         cfg.storage = try parseStorage(partial)
         try validateHostScopes(cfg)
         try validateEphemeralForges(cfg)

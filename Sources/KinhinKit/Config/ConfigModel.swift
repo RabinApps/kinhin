@@ -117,6 +117,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var telemetry: TelemetryConfig = .default
     /// Outbound alerts (`alerts:`): off unless `enabled: true`.
     public var alerts: AlertsConfig = .default
+    /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
+    public var imageUpdates: ImageUpdatesConfig = .default
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
@@ -244,19 +246,24 @@ public struct KinhinConfig: Sendable, Equatable {
         /// Registered, idle runners of this image kept at all times, so the forge always lists one for its
         /// labels; a busy runner does not count. 0 = off.
         public var minIdle: Int
+        /// What to do when the registry serves a newer version of this image's base; nil inherits
+        /// `image_updates.mode`.
+        public var update: ImageUpdateMode?
 
         public init(
-            name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0
+            name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0,
+            update: ImageUpdateMode? = nil
         ) {
             self.name = name
             self.baseImage = baseImage
             self.labels = labels
             self.warmPool = warmPool
             self.minIdle = minIdle
+            self.update = update
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, labels
+            case name, labels, update
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -333,6 +340,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case healing
         case telemetry
         case alerts
+        case imageUpdates = "image_updates"
     }
 
     public static let `default` = KinhinConfig(

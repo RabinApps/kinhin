@@ -209,6 +209,18 @@ extension ConfigLoader {
         #   ca_file: /etc/ssl/collector-ca.pem # PEM CA that signs the collector's https certificate
         #   persist: false                    # true = queue spans and logs on disk while the collector is down
 
+        # Image updates: how often kinhin asks the registry whether a prepared image has a newer version, and
+        # what it does about one. An image whose base_image is pinned to a digest is never touched. The check is one
+        # anonymous registry request per image per interval. See docs/upgrading-xcode-macos-images.md.
+        #   off      never check
+        #   notify   raise a warning alert when a newer version exists (default)
+        #   approve  queue the rebuild; apply it with `kinhin heal approve ID`
+        #   auto     rebuild once nothing has been queued or running for quiet_minutes
+        # image_updates:
+        #   mode: notify                      # off|notify|approve|auto; an images: entry can set update: itself
+        #   check_interval_hours: 24          # 1-168
+        #   quiet_minutes: 10                 # auto only, 1-1440
+
         # Optional: outbound alerts. The daemon POSTs each webhook when a problem is raised or clears, so you hear
         # about it with the menu bar app closed. Off by default. The token never goes in this file: name a Keychain
         # item (headers_keychain). Each webhook can pick the event types it wants. See docs/alerts.md.
@@ -220,7 +232,7 @@ extension ConfigLoader {
         #       format: slack                         # generic|slack|discord|ntfy
         #       headers_keychain: ops-slack           # Keychain item holding a bearer token
         #       min_severity: warning                 # warning|critical (default: the alerts-level value)
-        #       events: [disk, credentials, queue, spawn-backoff, orphans, startup]  # omitted = all
+        #       events: [disk, credentials, queue, spawn-backoff, orphans, startup, image-update]  # omitted = all
         #       notify_on_resolve: true               # default: the alerts-level value
         #   min_severity: warning                     # default for every webhook
         #   cooldown_seconds: 3600                    # how long a still-raised problem stays quiet before re-sending

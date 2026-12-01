@@ -47,6 +47,7 @@ public struct PartialConfig: Decodable {
     var healing: PartialHealing?
     var telemetry: PartialTelemetry?
     var alerts: PartialAlerts?
+    var imageUpdates: PartialImageUpdates?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
@@ -230,9 +231,10 @@ public struct PartialConfig: Decodable {
         var labels: [String]?
         var warmPool: Int?
         var minIdle: Int?
+        var update: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, labels
+            case name, labels, update
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -427,6 +429,7 @@ public struct PartialConfig: Decodable {
         case healing
         case telemetry
         case alerts
+        case imageUpdates = "image_updates"
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"
