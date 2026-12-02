@@ -20,6 +20,8 @@ enum StepLogTail {
     /// ordinary output, so job output cannot forge a header.
     static let marker: Character = "\u{1E}"
     static let markerWord = "KINHIN-STEP "
+    /// How long the script runs before it exits on its own, in seconds.
+    static let lifetime: TimeInterval = 6 * 3600
 
     /// Bash for the guest (Linux and macOS; no associative arrays, no GNU-only flags). Offsets live in a private
     /// temp directory so a page that grows is read from where it left off, and a deleted page is simply skipped. It
@@ -83,17 +85,26 @@ extension Runtime {
     /// Streams the runner's live step output into `buffer` until the task is cancelled, the instance goes away or
     /// the runtime has no live output (then it returns quietly and the forge's log is all there is).
     func streamStepLogs(_ id: String, ip: String?, into buffer: GuestLogBuffer) async {
-        Log.info(id, "streaming live step output")
-        do {
-            try await streamExec(id, ip: ip, StepLogTail.script, timeout: 6 * 3600 + 60) { buffer.append($0) }
-            Log.info(id, "live step output stream ended")
-        } catch is CancellationError {
-            return
-        } catch StepLogStreamError.unsupported {
-            Log.info(id, "live step output is not available on this runtime; the forge's log is used")
-        } catch {
-            // Info, not debug: this is why the pipeline pane shows no output for a running job.
-            Log.info(id, "live step output ended: \(error.localizedDescription)")
+        // The script exits on its own after six hours, and a classic runner's instance outlives that: start it
+        // again. A stream that ends sooner means the instance is gone (or its transport failed), so stop.
+        while !Task.isCancelled {
+            Log.info(id, "streaming live step output")
+            let began = Date()
+            do {
+                try await streamExec(id, ip: ip, StepLogTail.script, timeout: StepLogTail.lifetime + 60) {
+                    buffer.append($0)
+                }
+                Log.info(id, "live step output stream ended")
+            } catch is CancellationError {
+                return
+            } catch StepLogStreamError.unsupported {
+                Log.info(id, "live step output is not available on this runtime; the forge's log is used")
+                return
+            } catch {
+                // Info, not debug: this is why the pipeline pane shows no output for a running job.
+                Log.info(id, "live step output ended: \(error.localizedDescription)")
+            }
+            guard Date().timeIntervalSince(began) >= StepLogTail.lifetime - 60 else { return }
         }
     }
 }
@@ -110,6 +121,8 @@ final class GuestLogBuffer: Sendable {
         var runner = 1
         /// The job the page belongs to, when the header names one: a new job on a runner starts its output afresh.
         var job: String?
+        /// When the page's first line was written, from its timestamp.
+        var began: Date?
         var text = ""
         /// The trailing line with no newline yet.
         var partial = ""
@@ -186,8 +199,17 @@ final class GuestLogBuffer: Sendable {
         var lines = (state.sections[last].partial + text).components(separatedBy: "\n")
         state.sections[last].partial = lines.removeLast()
         for line in lines {
+            if state.sections[last].began == nil { state.sections[last].began = Self.timestamp(of: line) }
             state.sections[last].text += Self.clean(line) + "\n"
         }
+    }
+
+    /// The UTC time a line starts with (`2026-12-01T10:00:00.1234567Z `), to the second.
+    private static func timestamp(of line: String) -> Date? {
+        guard line.count >= 20, let end = line.firstIndex(of: "Z"), end >= line.index(line.startIndex, offsetBy: 19)
+        else { return nil }
+        // A line that is not a timestamp just has no start time: the page is then kept, never hidden.
+        return try? Date(String(line.prefix(19)) + "Z", strategy: .iso8601)
     }
 
     /// A line without the runner's leading timestamp, with secrets masked.
@@ -200,22 +222,34 @@ final class GuestLogBuffer: Sendable {
         return LogRedactor.redact(line)
     }
 
+    /// Bounds each runner's output to `limit`, so one chatty runner cannot push a quiet one's out.
     private static func trim(_ state: inout State, limit: Int) {
-        var total = state.sections.reduce(0) { $0 + $1.text.count + $1.partial.count }
-        while total > limit, state.sections.count > 1 {
-            total -= state.sections.removeFirst().text.count
-        }
-        if total > limit, var only = state.sections.first {
-            only.text = String(only.text.suffix(max(0, limit - only.partial.count)))
-            state.sections[0] = only
+        func size(_ section: Section) -> Int { section.text.count + section.partial.count }
+        for runner in Set(state.sections.map(\.runner)) {
+            var total = state.sections.filter { $0.runner == runner }.reduce(0) { $0 + size($1) }
+            while total > limit, let first = state.sections.firstIndex(where: { $0.runner == runner }),
+                state.sections.filter({ $0.runner == runner }).count > 1
+            {
+                total -= size(state.sections.remove(at: first))
+            }
+            if total > limit, let only = state.sections.firstIndex(where: { $0.runner == runner }) {
+                state.sections[only].text = String(
+                    state.sections[only].text.suffix(max(0, limit - state.sections[only].partial.count)))
+            }
         }
     }
 
     /// The output of one runner so far: its section running now (`currentOnly`) or every section in order; nil when
     /// empty. With no `runner`, the whole VM's: the section running now is the latest page of any runner.
-    func text(runner: Int? = nil, currentOnly: Bool) -> String? {
+    /// Pages that began before `since` are an earlier job's and are left out (a runner that has not written its new
+    /// job's first page yet still holds the previous job's output).
+    func text(runner: Int? = nil, since: Date? = nil, currentOnly: Bool) -> String? {
         state.withLock { state in
-            let own = runner.map { r in state.sections.filter { $0.runner == r } } ?? state.sections
+            let own = (runner.map { r in state.sections.filter { $0.runner == r } } ?? state.sections)
+                .filter { section in
+                    guard let since, let began = section.began else { return true }
+                    return began >= since
+                }
             let sections = currentOnly ? Array(own.suffix(1)) : own
             let text = sections.map { $0.text + $0.partial }.joined(separator: "\n")
             return text.isEmpty ? nil : text

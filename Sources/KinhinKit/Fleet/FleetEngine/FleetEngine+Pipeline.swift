@@ -84,7 +84,9 @@ extension FleetEngine {
             let buffer = guestLogs.existing(for: vmID)
         else { return nil }
         let currentStep = step?.state == .running
-        guard let raw = buffer.text(runner: runner, currentOnly: currentStep) else { return nil }
+        // The runner's clock and the forge's can differ a little: keep pages that began just before the job did.
+        let since = job.startedAt.map { $0.addingTimeInterval(-15) }
+        guard let raw = buffer.text(runner: runner, since: since, currentOnly: currentStep) else { return nil }
         let cleaned = PipelineLogText.clean(raw)
         return PipelineLog(text: cleaned.text, scope: currentStep ? .step : .job, truncated: cleaned.truncated)
     }

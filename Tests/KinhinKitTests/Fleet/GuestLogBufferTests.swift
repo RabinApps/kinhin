@@ -78,6 +78,27 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertTrue(second.isCancelled)
     }
 
+    func testPagesFromBeforeTheJobStartedAreLeftOut() {
+        let buffer = GuestLogBuffer()
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\n2026-12-01T10:00:00.1234567Z previous job\n")
+        buffer.append("\(rs)KINHIN-STEP 2 1 a\n2026-12-01T10:05:00Z this job\n")
+        let start = ISO8601DateFormatter().date(from: "2026-12-01T10:04:00Z")
+        XCTAssertEqual(buffer.text(runner: 1, since: start, currentOnly: false), "this job\n")
+        XCTAssertEqual(buffer.text(runner: 1, since: nil, currentOnly: false), "previous job\n\nthis job\n")
+        let later = ISO8601DateFormatter().date(from: "2026-12-01T10:06:00Z")
+        XCTAssertNil(buffer.text(runner: 1, since: later, currentOnly: false), "nothing of the new job yet")
+    }
+
+    func testOneChattyRunnerDoesNotEvictAnotherRunnersOutput() {
+        let buffer = GuestLogBuffer(limit: 60)
+        buffer.append("\(rs)KINHIN-STEP 1 2 b\nquiet\n")
+        for page in 2...6 {
+            buffer.append("\(rs)KINHIN-STEP \(page) 1 a\n" + String(repeating: "x", count: 30) + "\n")
+        }
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "quiet\n")
+        XCTAssertLessThanOrEqual((buffer.text(runner: 1, currentOnly: false) ?? "").count, 70)
+    }
+
     func testOutputBeforeAnyHeaderIsDropped() {
         let buffer = GuestLogBuffer()
         buffer.append("stray\n")
