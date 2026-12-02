@@ -170,7 +170,11 @@ final class GuestLogBuffer: Sendable {
 
     /// A new tail stream is about to write: its page numbers are its own.
     func beginStream() {
-        state.withLock { $0.stream += 1 }
+        state.withLock { state in
+            state.stream += 1
+            // Bytes of the earlier stream that never completed a header must not be read into the new stream's first.
+            state.pending = ""
+        }
     }
 
     /// Files a chunk of the tail stream.

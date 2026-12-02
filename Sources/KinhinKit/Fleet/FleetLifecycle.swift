@@ -54,6 +54,16 @@ extension FleetEngine {
             spawnLifecycle(for: record)
             return
         }
+        // The instance may be mid-job: stream its live output as a freshly registered one does. (A classic runner's
+        // stream runs until the instance is deleted; an ephemeral one's ends with its exit watch below.)
+        let adoptedRuntime = runtime(for: record)
+        let adoptedID = record.id
+        let adoptedIP = record.ip
+        guestLogs.startTail(for: adoptedID) {
+            Task {
+                await adoptedRuntime.streamStepLogs(adoptedID, ip: adoptedIP, into: guestLogs.buffer(for: adoptedID))
+            }
+        }
         guard watchesRunnerExit(on: forge) else {
             // A classic persistent runner is not tracked after registration, so nothing would ever move a busy
             // phase back. Scale-down confirms idleness against the forge before it removes one, so `ready` is safe.
@@ -64,7 +74,10 @@ extension FleetEngine {
         Log.info(id, "resuming exit watch for \(record.phase.rawValue) instance")
         spawnLifecycleTask(id: id) { [weak self] in
             guard let self else { return }
-            defer { self.finishLifecycle(id: id) }
+            defer {
+                self.guestLogs.remove(id)
+                self.finishLifecycle(id: id)
+            }
             do {
                 try await self.awaitRunnerExit(id: id, forge: forge)
             } catch {

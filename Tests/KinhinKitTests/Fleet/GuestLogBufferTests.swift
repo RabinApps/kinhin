@@ -91,11 +91,11 @@ final class GuestLogBufferTests: XCTestCase {
     }
 
     func testAnEarlierJobsLastWriteJustBeforeTheNextJobStartsIsStillLeftOut() {
-        // Ten seconds apart: a clock-skew allowance on the guest's own timestamps would have kept it.
-        let clock = Clock(Date(timeIntervalSince1970: 1_000))
+        // One second before the next job starts: any allowance before the start would have kept it.
+        let clock = Clock(Date(timeIntervalSince1970: 1_009))
         let buffer = GuestLogBuffer(now: { clock.now })
         buffer.append("\(rs)KINHIN-STEP 1 1 a\nlast page of A\n")
-        XCTAssertNil(buffer.text(runner: 1, since: Date(timeIntervalSince1970: 1_010 - 2), currentOnly: false))
+        XCTAssertNil(buffer.text(runner: 1, since: Date(timeIntervalSince1970: 1_010), currentOnly: false))
     }
 
     func testARestartedStreamStartsItsOwnPagesAndTheTailResumes() {
@@ -108,6 +108,16 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "second stream\n")
         XCTAssertFalse(StepLogTail.script(resuming: false).contains("RESUME=1"))
         XCTAssertTrue(StepLogTail.script(resuming: true).hasPrefix("RESUME=1\n"))
+    }
+
+    func testAHeaderCutByAFailedStreamIsNotReadIntoTheNextStreamsFirst() {
+        let buffer = GuestLogBuffer()
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-ST")  // the transport failed mid-header
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-STEP 1 2 b\nafter the restart\n")
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "after the restart\n")
+        XCTAssertNil(buffer.text(runner: 1, currentOnly: false))
     }
 
     private final class Clock: @unchecked Sendable {

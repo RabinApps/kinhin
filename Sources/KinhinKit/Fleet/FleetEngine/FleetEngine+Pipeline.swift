@@ -84,9 +84,11 @@ extension FleetEngine {
             let buffer = guestLogs.existing(for: vmID)
         else { return nil }
         let currentStep = step?.state == .running
-        // Pages are stamped when they reach this host, so only the host's and the forge's clocks need to agree, to
-        // within a couple of seconds.
-        let since = job.startedAt.map { $0.addingTimeInterval(-2) }
+        // Pages are stamped when they reach this host, so only the host's and the forge's clocks have to agree. The
+        // forge's start time is truncated to the second, and a page of the previous job can be written right up to
+        // the new job's start, so there is no allowance in the early direction: a page of the new job that is hidden
+        // for a moment shows on its next write, while an earlier job's page shown under the new one is wrong output.
+        let since = job.startedAt
         guard let raw = buffer.text(runner: runner, since: since, currentOnly: currentStep) else { return nil }
         let cleaned = PipelineLogText.clean(raw)
         return PipelineLog(text: cleaned.text, scope: currentStep ? .step : .job, truncated: cleaned.truncated)

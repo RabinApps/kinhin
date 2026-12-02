@@ -264,6 +264,31 @@ final class FleetRecoveryTests: XCTestCase {
         await engine.detachKeepingInstances()
     }
 
+    /// An adopted classic runner may be mid-job: its live output streams again, as for a freshly registered one.
+    func testAnAdoptedClassicRunnerStreamsItsLiveOutput() async throws {
+        let store = makeTestStore()
+        let tart = FakeTart()
+        runningTartVM(tart)
+        let github = FakeGitHub()
+        github.register(name: "kinhin-t1", busy: true)
+        var record = VMRecord(id: "kinhin-t1", phase: .busy)
+        record.ip = "192.168.64.10"
+        store.upsert(record)
+        var config = makeTestConfig()
+        config.vm.ephemeral = false
+        let ssh = FakeSSH()
+        let engine = FleetEngine(
+            config: config, github: github, tart: tart, store: store, ssh: ssh, host: host,
+            dependencies: .init(lifecycleDrainTimeout: .milliseconds(200)))
+
+        await engine.recoverIfNeeded()
+
+        try await waitUntil(timeout: 5) { !ssh.streamedScripts.isEmpty }
+        XCTAssertEqual(ssh.streamedScripts.count >= 1, true, "the adopted runner's tail was started")
+        XCTAssertTrue(ssh.streamedScripts.first?.contains("KINHIN-STEP") ?? false)
+        await engine.detachKeepingInstances()
+    }
+
     /// Two runners per VM, only the first registered, and idle: registering both is safe, so the VM is registered
     /// again rather than watched as if the set were complete.
     func testPartlyRegisteredIdleVMIsRegisteredAgain() async throws {
