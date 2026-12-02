@@ -173,6 +173,11 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
             throw ImageError.malformedVersionFeed(
                 feed: "\(host)/\(repository):\(tag)", reason: "registry answer was not HTTP")
         }
+        // 401 and 403 after an anonymous token mean there is no public image by this name (kinhin never authenticates),
+        // so say that instead of reporting an unusable answer. A 404 stays a failure: the repository exists, the tag may not.
+        if http.statusCode == 401 || http.statusCode == 403 {
+            throw ImageError.notOnRegistry(reference: "\(host)/\(repository):\(tag)", host: host)
+        }
         guard (200...299).contains(http.statusCode) else {
             throw ImageError.malformedVersionFeed(
                 feed: "\(host)/\(repository):\(tag)", reason: "registry answered HTTP \(http.statusCode)")

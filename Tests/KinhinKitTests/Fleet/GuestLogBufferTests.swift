@@ -36,6 +36,121 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertEqual(buffer.text(currentOnly: false), "b\n\na\nc\n")
     }
 
+    func testRunnersOnOneVMKeepSeparateOutput() {
+        let buffer = GuestLogBuffer()
+        buffer.append(
+            "\(rs)KINHIN-STEP 1 1 jobA\none\n\(rs)KINHIN-STEP 2 2 jobB\ntwo\n\(rs)KINHIN-STEP 3 1 jobA\nmore one\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: false), "one\n\nmore one\n")
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "two\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "more one\n")
+        XCTAssertNil(buffer.text(runner: 3, currentOnly: false))
+        XCTAssertEqual(buffer.text(currentOnly: true), "more one\n", "no runner: the latest page of any")
+    }
+
+    func testARunnerStartingAnotherJobLeavesTheOldJobsOutputBehind() {
+        let buffer = GuestLogBuffer()
+        buffer.append("\(rs)KINHIN-STEP 1 1 jobA\nold\n\(rs)KINHIN-STEP 2 2 other\nkept\n")
+        buffer.append("\(rs)KINHIN-STEP 3 1 jobB\nnew\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: false), "new\n")
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "kept\n", "another runner is untouched")
+    }
+
+    func testAHeaderFromAnOlderScriptCountsAsRunnerOne() {
+        let buffer = GuestLogBuffer()
+        buffer.append("\(rs)KINHIN-STEP 1\nlegacy\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "legacy\n")
+    }
+
+    func testTheTailScriptNamesRunnerAndJobInItsHeader() {
+        XCTAssertTrue(StepLogTail.script.contains("KINHIN-STEP %s %s %s"))
+        XCTAssertTrue(StepLogTail.script.contains("actions-runner-[0-9]*"))
+    }
+
+    func testStartingATailTwiceCancelsTheFirstAndRemovingStopsIt() async {
+        let buffers = GuestLogBuffers()
+        let first = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        buffers.startTail(for: "vm-1") { first }
+        let second = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        buffers.startTail(for: "vm-1") { second }
+        XCTAssertTrue(first.isCancelled)
+        XCTAssertFalse(second.isCancelled)
+        buffers.remove("vm-1")
+        XCTAssertTrue(second.isCancelled)
+    }
+
+    func testPagesLastWrittenBeforeTheJobStartedAreLeftOut() {
+        let clock = Clock(Date(timeIntervalSince1970: 1_000))
+        let buffer = GuestLogBuffer(now: { clock.now })
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nprevious job\n")
+        clock.now = Date(timeIntervalSince1970: 1_300)
+        buffer.append("\(rs)KINHIN-STEP 2 1 a\nthis job\n")  // no job name change to reset on
+        let start = Date(timeIntervalSince1970: 1_250)
+        XCTAssertEqual(buffer.text(runner: 1, since: start, currentOnly: false), "this job\n")
+        XCTAssertEqual(buffer.text(runner: 1, since: nil, currentOnly: false), "previous job\n\nthis job\n")
+        XCTAssertNil(buffer.text(runner: 1, since: Date(timeIntervalSince1970: 1_400), currentOnly: false))
+    }
+
+    func testAnEarlierJobsLastWriteJustBeforeTheNextJobStartsIsStillLeftOut() {
+        // One second before the next job starts: any allowance before the start would have kept it.
+        let clock = Clock(Date(timeIntervalSince1970: 1_009))
+        let buffer = GuestLogBuffer(now: { clock.now })
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nlast page of A\n")
+        XCTAssertNil(buffer.text(runner: 1, since: Date(timeIntervalSince1970: 1_010), currentOnly: false))
+    }
+
+    func testARestartedStreamStartsItsOwnPagesAndTheTailResumes() {
+        let buffer = GuestLogBuffer()
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nfirst stream\n")
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nsecond stream\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: false), "first stream\n\nsecond stream\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "second stream\n")
+        XCTAssertFalse(StepLogTail.script(resuming: false).contains("RESUME=1"))
+        XCTAssertTrue(StepLogTail.script(resuming: true).hasPrefix("RESUME=1\n"))
+    }
+
+    func testAHeaderCutByAFailedStreamIsNotReadIntoTheNextStreamsFirst() {
+        let buffer = GuestLogBuffer()
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-ST")  // the transport failed mid-header
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-STEP 1 2 b\nafter the restart\n")
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "after the restart\n")
+        XCTAssertNil(buffer.text(runner: 1, currentOnly: false))
+    }
+
+    private final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Date
+        init(_ date: Date) { value = date }
+        var now: Date {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+
+    func testCancellingAllTailsStopsEveryOne() async {
+        let buffers = GuestLogBuffers()
+        let one = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        let two = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        buffers.startTail(for: "vm-1") { one }
+        buffers.startTail(for: "vm-2") { two }
+        buffers.cancelAllTails()
+        XCTAssertTrue(one.isCancelled)
+        XCTAssertTrue(two.isCancelled)
+    }
+
+    func testOneChattyRunnerDoesNotEvictAnotherRunnersOutput() {
+        let buffer = GuestLogBuffer(limit: 60)
+        buffer.append("\(rs)KINHIN-STEP 1 2 b\nquiet\n")
+        for page in 2...6 {
+            buffer.append("\(rs)KINHIN-STEP \(page) 1 a\n" + String(repeating: "x", count: 30) + "\n")
+        }
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "quiet\n")
+        XCTAssertLessThanOrEqual((buffer.text(runner: 1, currentOnly: false) ?? "").count, 70)
+    }
+
     func testOutputBeforeAnyHeaderIsDropped() {
         let buffer = GuestLogBuffer()
         buffer.append("stray\n")
@@ -117,17 +232,17 @@ final class GuestLogBufferTests: XCTestCase {
         try "time=\"x\" level=info msg=\"[CI/build]   | gitea step output\"\n".write(
             to: gitea.appendingPathComponent("2026-12-01-task-1.log"), atomically: true, encoding: .utf8)
 
-        let buffer = GuestLogBuffer()
+        // One VM never runs both agents, so read the raw stream: the buffer would (rightly) treat the second file's
+        // different job as the runner moving on.
+        let raw = RawCollector()
         let run = Task {
             try await Shell().run(
                 ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
-                cwd: nil, timeout: 30, onStdout: { buffer.append($0) })
+                cwd: nil, timeout: 30, onStdout: { raw.add($0) })
         }
         defer { run.cancel() }
-        try await waitFor {
-            let all = buffer.text(currentOnly: false) ?? ""
-            return all.contains("azure task output") && all.contains("gitea step output")
-        }
+        try await waitFor { raw.text.contains("azure task output") && raw.text.contains("gitea step output") }
+        XCTAssertTrue(raw.text.contains("KINHIN-STEP 1 1 t\n"), "runner 1 and the job (page name up to the underscore)")
     }
 
     /// Consecutive chunks of one file carry no header between them, so a character split across two reads of the

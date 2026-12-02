@@ -15,6 +15,9 @@ public enum ImageError: LocalizedError {
     /// JSON, malformed tag). Network failures do not get here — the fetch itself
     /// degrades to the pinned version.
     case malformedVersionFeed(feed: String, reason: String)
+    /// A registry refused an anonymous read of an image (HTTP 401 or 403): the image is not public there, or is not
+    /// there at all, as for an image built locally under a name that is not on the registry. Not a transient failure.
+    case notOnRegistry(reference: String, host: String)
     /// A rebuild was asked for a runtime whose config section is missing.
     case notConfigured(section: String)
     /// `--image NAME` named neither `image:` nor an `images:` entry.
@@ -34,6 +37,10 @@ public enum ImageError: LocalizedError {
         case .provisionScriptUnreadable(let path, let why): return "user provision script '\(path)': \(why)"
         case .malformedVersionFeed(let feed, let why):
             return "runner release feed '\(feed)' returned an unusable payload: \(why)"
+        case .notOnRegistry(let reference, let host):
+            return
+                "'\(reference)' is not a public image on \(host), so kinhin cannot follow it "
+                + "(a locally built image has no registry)"
         case .notConfigured(let section):
             return "no \(section).image is set — add a \(section): section first"
         case .unknownImage(let name):

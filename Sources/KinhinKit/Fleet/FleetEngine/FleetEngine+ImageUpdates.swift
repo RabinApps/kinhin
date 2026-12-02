@@ -137,6 +137,10 @@ extension FleetEngine {
                 }
             case .upToDate, .baselineRecorded:
                 runtime.stale.withLock { _ = $0.removeValue(forKey: candidate.image) }
+            case .notTracked(let why):
+                // Nothing to follow, so nothing to warn about or queue: just drop anything stale and say why once a check.
+                runtime.stale.withLock { _ = $0.removeValue(forKey: candidate.image) }
+                Log.info("images", "\(candidate.image) is not tracked: \(why)")
             case .checkFailed(let why):
                 // The registry being unreachable is not a problem with the image: keep what is known and retry.
                 Log.info("images", "could not check \(candidate.image) for a newer version: \(why)")

@@ -56,4 +56,39 @@ final class LiveLogFallbackTests: XCTestCase {
             engine.liveLog(
                 vmID: "vm-2", job: PipelineJob(id: "j", name: "CI", state: .running, isCurrent: true), step: nil))
     }
+
+    func testSeveralRunnersOnOneVMEachGetTheirOwnOutput() {
+        var config = makeTestConfig()
+        config.runnersPerVM = 2
+        let engine = FleetEngine(
+            config: config, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            host: testHost, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+        let buffer = engine.guestLogs.buffer(for: "vm-1")
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nfrom one\n\(rs)KINHIN-STEP 2 2 b\nfrom two\n")
+        let first = PipelineJob(id: "1", name: "A", state: .running, runnerName: "vm-1-r1")
+        let second = PipelineJob(id: "2", name: "B", state: .running, runnerName: "vm-1-r2")
+        let elsewhere = PipelineJob(id: "3", name: "C", state: .running, runnerName: "vm-9-r1")
+        XCTAssertEqual(engine.liveLog(vmID: "vm-1", job: first, step: nil)?.text, "from one\n")
+        XCTAssertEqual(engine.liveLog(vmID: "vm-1", job: second, step: nil)?.text, "from two\n")
+        XCTAssertNil(engine.liveLog(vmID: "vm-1", job: elsewhere, step: nil))
+        let unnamed = PipelineJob(id: "4", name: "D", state: .running, isCurrent: true)
+        XCTAssertNil(engine.liveLog(vmID: "vm-1", job: unnamed, step: nil), "which of two runners is unknown")
+    }
+
+    func testASingleRunnersJobNamedByTheForgeUsesItsOutput() {
+        let engine = makeEngine()
+        fill(engine)
+        let mine = PipelineJob(id: "j", name: "CI", state: .running, runnerName: "vm-1")
+        XCTAssertNotNil(engine.liveLog(vmID: "vm-1", job: mine, step: nil))
+        let other = PipelineJob(id: "j", name: "CI", state: .running, runnerName: "vm-2")
+        XCTAssertNil(engine.liveLog(vmID: "vm-1", job: other, step: nil))
+    }
+
+    func testAJobDoesNotShowThePreviousJobsOutputOnTheSameRunner() {
+        let engine = makeEngine()
+        fill(engine)  // the previous job's pages, received just now
+        let started = Date().addingTimeInterval(60)  // after everything the buffer has been sent
+        let next = PipelineJob(id: "j2", name: "CI", state: .running, startedAt: started, isCurrent: true)
+        XCTAssertNil(engine.liveLog(vmID: "vm-1", job: next, step: nil), "its first page is not written yet")
+    }
 }

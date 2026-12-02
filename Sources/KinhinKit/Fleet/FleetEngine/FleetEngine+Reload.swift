@@ -72,6 +72,9 @@ extension FleetEngine {
         }
         for task in tasks { task.cancel() }
         await drain(tasks, timeout: lifecycleDrainTimeout)
+        // The live-output streams outlive their lifecycle task (a classic runner's runs as long as its instance);
+        // the replacement engine starts its own for the instances it adopts.
+        guestLogs.cancelAllTails()
         // Background work the pass started: a forge attach is cancelled, but a teardown is let finish
         // (cancelling one mid-way would drop its record) so the replacement never races it.
         let retry = forgeState.withLock { state in

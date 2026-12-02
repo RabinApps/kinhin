@@ -54,6 +54,16 @@ extension FleetEngine {
             spawnLifecycle(for: record)
             return
         }
+        // The instance may be mid-job: stream its live output as a freshly registered one does. (A classic runner's
+        // stream runs until the instance is deleted; an ephemeral one's ends with its exit watch below.)
+        let adoptedRuntime = runtime(for: record)
+        let adoptedID = record.id
+        let adoptedIP = record.ip
+        guestLogs.startTail(for: adoptedID) {
+            Task {
+                await adoptedRuntime.streamStepLogs(adoptedID, ip: adoptedIP, into: guestLogs.buffer(for: adoptedID))
+            }
+        }
         guard watchesRunnerExit(on: forge) else {
             // A classic persistent runner is not tracked after registration, so nothing would ever move a busy
             // phase back. Scale-down confirms idleness against the forge before it removes one, so `ready` is safe.
@@ -64,7 +74,10 @@ extension FleetEngine {
         Log.info(id, "resuming exit watch for \(record.phase.rawValue) instance")
         spawnLifecycleTask(id: id) { [weak self] in
             guard let self else { return }
-            defer { self.finishLifecycle(id: id) }
+            defer {
+                self.guestLogs.remove(id)
+                self.finishLifecycle(id: id)
+            }
             do {
                 try await self.awaitRunnerExit(id: id, forge: forge)
             } catch {
@@ -256,24 +269,23 @@ extension FleetEngine {
             // Phase: ready (or straight to busy if it picked up a job immediately)
             updateRecord(id) { $0.phase = .ready }
 
+            // Stream the runners' live step output while jobs run: the forge publishes a job's log only once it is
+            // done. Best effort: a runtime without it just shows the forge's log. The stream tells the runners of a
+            // VM apart (several per VM) and the successive jobs of one (non-ephemeral), so it runs in every mode,
+            // for as long as the instance lives (`deleteVMRecord` and the ephemeral exit below stop it).
+            guestLogs.startTail(for: id) {
+                Task { await recordRuntime.streamStepLogs(id, ip: ip, into: guestLogs.buffer(for: id)) }
+            }
+
             // Scale-set runners are always one-job ephemeral, independent of
             // the fleet-wide classic-runner setting.
             if config.vm.ephemeral || isScaleSet {
-                // Stream the runner's live step output while the job runs: the forge publishes its log only
-                // once the job is done. Best effort: a runtime without it just shows the forge's log.
-                // Not with several runners per VM: their output interleaves and cannot be told apart.
-                let tail: Task<Void, Never>? =
-                    config.runnersPerVM > 1
-                    ? nil
-                    : Task { await recordRuntime.streamStepLogs(id, ip: ip, into: guestLogs.buffer(for: id)) }
-                defer {
-                    tail?.cancel()
-                    guestLogs.remove(id)
-                }
+                defer { guestLogs.remove(id) }
                 // The watch clears the spawn backoff once the runner is seen online.
                 try await awaitRunnerExit(id: id, forge: forge)
             } else {
-                // Nothing watches a classic runner: the script finishing is all the signal there is.
+                // Nothing watches a classic runner: the script finishing is all the signal there is. Its output
+                // keeps streaming until the VM is deleted.
                 noteSpawnSuccess(id)
             }
         } catch is CancellationError {
@@ -565,6 +577,7 @@ extension FleetEngine {
         }
         await finalize?.value
         endJobTrace(id: id, result: Self.traceResult(forDeleteReason: reason), error: nil)
+        guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
         store.remove(id: id)
         Log.info(id, "VM deleted")
     }

@@ -183,7 +183,8 @@ extension GitHubClient {
                 state: PipelineParsing.state(status: job.status, conclusion: job.conclusion),
                 startedAt: PipelineParsing.date(job.startedAt), finishedAt: PipelineParsing.date(job.completedAt),
                 url: job.htmlURL, steps: steps,
-                isCurrent: job.runnerName == runnerName, logRef: repository.map { "\($0)|\(job.id)" })
+                isCurrent: job.runnerName == runnerName, logRef: repository.map { "\($0)|\(job.id)" },
+                runnerName: job.runnerName)
         }
         let first = jobs.first
         return PipelineDetail(
