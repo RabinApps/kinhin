@@ -37,9 +37,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
-          # Swift runs on hosted macOS: CodeQL's tracer library has no arm64e slice, so on the self-hosted kinhin-xcode
-          # Mac it cannot inject into Apple's arm64e system binaries and SwiftPM fails with "Bad CPU type".
-          SWIFT_RUNNER: macos-latest
+          # The shared kinhin-xcode Mac never runs code from fork PRs (see ci.yml), so those use hosted macOS.
+          # Trying kinhin-xcode again: see the Swift build step for how the tracer is kept out of arm64e's way.
+          SWIFT_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'kinhin-xcode' }}
         run: |
           # Scheduled and manual runs analyze everything. So does any diff git cannot compute (a new branch's
           # `before` is all zeros, a force push may have dropped it), so a missed change never skips a language.
@@ -108,7 +108,11 @@ jobs:
 
       - name: Build Swift package
         if: matrix.language == 'swift'
-        run: swift build
+        # CodeQL's tracer is an x86_64 binary (Rosetta on Apple Silicon) with no arm64e slice, so it cannot follow arm64
+        # children: an arm64 build compiles untraced ("no source code seen"), while a plain build mixes x86_64 processes
+        # with SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64. If this still fails on
+        # kinhin-xcode, set SWIFT_RUNNER back to macos-latest and drop `arch -x86_64`.
+        run: arch -x86_64 swift build
 
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
