@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Fixed**
+
+- `kinhin image update` reports a Linux image whose name is not a public registry image (one you built locally, or a private one) as `not tracked` instead of `could not check: ... unusable payload`. A registry answering HTTP 401 or 403 to the anonymous read means there is nothing to follow, so no baseline is recorded, no warning is raised and an update never rebuilds it. A 404 and an unreachable registry are still reported as a failed check.
+
 ## v0.0.1-beta-8
 
 **Added**

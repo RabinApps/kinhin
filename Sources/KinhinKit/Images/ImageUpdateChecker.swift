@@ -58,6 +58,9 @@ public enum ImageUpdateStatus: Sendable, Equatable {
     case baselineRecorded(digest: String)
     /// The registry serves a different digest than the one baked.
     case updateAvailable(baked: String, latest: String)
+    /// The registry has no public image by this name (a locally built image, or a private one), so there is nothing to
+    /// follow. Not a failure: no baseline is recorded and the image is never rebuilt by an update.
+    case notTracked(String)
     /// The registry could not be asked; the next check tries again.
     case checkFailed(String)
 }
@@ -124,6 +127,9 @@ public struct ImageUpdateChecker: Sendable {
             latest = try await resolver.resolveDigest(candidate.reference)
         } catch is CancellationError {
             throw CancellationError()
+        } catch let error as ImageError {
+            if case .notOnRegistry = error { return .notTracked(error.localizedDescription) }
+            return .checkFailed(error.localizedDescription)
         } catch {
             return .checkFailed(error.localizedDescription)
         }

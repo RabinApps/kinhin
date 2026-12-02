@@ -10,8 +10,12 @@ final class FleetEngineImageUpdateTests: XCTestCase {
     private final class StubResolver: DigestResolving {
         let digest = Mutex("sha256:bb")
         let asked = Mutex(0)
+        let notPublic = Mutex(false)
         func resolveDigest(_ reference: String) async throws -> String {
             asked.withLock { $0 += 1 }
+            if notPublic.withLock({ $0 }) {
+                throw ImageError.notOnRegistry(reference: reference, host: "registry-1.docker.io")
+            }
             return digest.withLock { $0 }
         }
     }
@@ -101,6 +105,18 @@ final class FleetEngineImageUpdateTests: XCTestCase {
         let alert = await imageUpdateAlert(h.engine)
         XCTAssertNil(alert)
         XCTAssertEqual(h.store.record(for: image)?.current, "sha256:bb", "the first check only takes a baseline")
+    }
+
+    func testAnImageWithNoPublicRegistryEntryRaisesNoAlertAndQueuesNothing() async throws {
+        let h = try makeHarness(mode: .approve)
+        h.resolver.notPublic.withLock { $0 = true }
+
+        await h.engine.checkImageUpdates(h.runtime)
+
+        let alert = await imageUpdateAlert(h.engine)
+        XCTAssertNil(alert, "not tracked is not a problem to warn about")
+        XCTAssertEqual(h.store.record(for: image)?.current, "sha256:aa", "the record is left alone")
+        XCTAssertTrue(h.rebuilt.all.isEmpty)
     }
 
     func testModeOffNeverAsksTheRegistry() async throws {
