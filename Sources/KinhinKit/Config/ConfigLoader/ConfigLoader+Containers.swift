@@ -42,7 +42,9 @@ extension ConfigLoader {
             flags: flags,
             platform: platform,
             enabled: container.enabled ?? true,
-            registryCacheTTLHours: container.registryCacheTTLHours
+            registryCacheTTLHours: container.registryCacheTTLHours,
+            provisionScript: try Self.validatedProvisionScript(
+                container.provisionScript, key: "container.provision_script")
         )
         guard container.pools != nil else { return section }
         return try parseContainerPools(container, section: section)
@@ -98,8 +100,18 @@ extension ConfigLoader {
             platform: dockerPlatform,
             fleetLabels: docker.fleetLabels,
             minIdle: docker.minIdle ?? 0,
-            enabled: docker.enabled ?? true
+            enabled: docker.enabled ?? true,
+            provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script")
         )
+    }
+
+    /// A `provision_script` value: nil when unset, an error when blank (the key is there to name a script).
+    static func validatedProvisionScript(_ raw: String?, key: String) throws -> String? {
+        guard let raw else { return nil }
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ConfigError.invalid("\(key) must not be empty (remove the key or point it at a script file)")
+        }
+        return raw
     }
 
     /// An OCI image reference is passed to `docker run` / `container run` as a

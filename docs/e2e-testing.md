@@ -121,6 +121,21 @@ shows the daemon's history with no token, and `requeue`/`skip` are refused clear
 Routing precedence with two pools (Docker default, Apple container by repo route): a repo route beats the default on
 Gitea and Forgejo; the workflow route is pinned as a known issue.
 
+**`ImageUpdateTests`** (no forge and no daemon; Docker and Apple container, whichever this Mac has): `kinhin image update`
+for the Linux images against the real runtime and the real Docker Hub. The first check on an image with no record takes a
+baseline (and builds nothing), the second finds it up to date. A record rewritten to an old digest is reported as a newer
+version by `--check`, which still builds nothing, and `--apply` rebuilds it on the registry base, leaves the image in the
+runtime, records the new digest and keeps the old one for a rollback; a check afterwards says up to date. A base pinned to a
+digest is never checked and records nothing, an unknown image is a usage error (exit 2), and `--check` with `--apply` is
+too. The "newer version" is made up: the suite cannot make Docker Hub publish a new Ubuntu, so it plants an old digest. The
+`--apply` test is a real bake (the base layers, the runner agent and the commit), several minutes on a cold cache. To run it
+yourself, and only when you mean to:
+
+```bash
+KINHIN_E2E_LOCAL=1 scripts/e2e.sh --local -- --filter ImageUpdateTests
+KINHIN_E2E_LOCAL=1 KINHIN_E2E_RUNTIMES=docker scripts/e2e.sh --local -- --filter ImageUpdateTests   # one runtime
+```
+
 **`VideoTests`** (quick tier, hermetic): `kinhin video init | list | build | music search | add | list` through the real binary against a local
 stand-in for the music library (`MusicLibraryStub`, a small Python server; a debug `kinhin` is pointed at it with
 `KINHIN_OPENVERSE_URL`, which release builds never read). It checks that search honors the license and length filters and lists
@@ -262,6 +277,8 @@ What has actually been run, so the table does not claim more than it checked (20
 | Buildkite                                                 | Fixture written, **not run**: needs a throwaway organization, a cluster with a `kinhin` queue and a token. The forge stays planned until it passes |
 | Bitbucket                                                 | Fixture written, **not run**: needs a throwaway repository and an access token. The forge stays planned until it passes |
 | Azure DevOps                                              | Fixture written, **not run**: needs a throwaway project, a pool and a PAT. The forge stays planned until it passes |
+| Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
+| Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |
 | Telemetry (quick tier: `TelemetryTests`)                  | Written, **not run** in CI yet (#64)                                       |
 | Telemetry with a job (`TelemetryLifecycleTests`)          | Written, **not run** in CI yet (#64)                                       |
 | Alerts (quick tier: `AlertsTests`)                        | Written, compiles, **not run** (no `kinhin-e2e` runner yet)                |

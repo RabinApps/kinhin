@@ -52,6 +52,7 @@ extension FleetEngine: HealingActions {
                 detail: "instance \(record.id) could not be removed: \(record.error ?? "unknown error")")
         }
         signals += await spawnFailureSignals(now: now)
+        signals += imageUpdateSignals()
         // The setup checklist spawns processes and reads the Keychain: run it once, then again only while it
         // reported problems (to see them fixed) or runners keep failing (to learn why), at most once a probeTTL.
         let cached = healing.cachedProbe("setup")
@@ -138,11 +139,7 @@ extension FleetEngine: HealingActions {
     /// Whether any work can land on Tart: it is the default pool, a route
     /// names it, or named images or a warm pool need it. (Explicit routing
     /// always lists a tart pool; that alone does not make a Docker fleet need tart.)
-    var tartInUse: Bool {
-        let snapshot = router.snapshot
-        return snapshot.model.defaultRuntime == .tart || snapshot.model.routes.contains { $0.runtime == .tart }
-            || !snapshot.images.isEmpty || config.warmPool > 0
-    }
+    var tartInUse: Bool { router.snapshot.usesTart(warmPool: config.warmPool) }
 
     func setupSignals() async -> [HealingSignal] {
         let tart = tartInUse
@@ -210,6 +207,9 @@ extension FleetEngine: HealingActions {
             return try await healingHost.repairRuntime(runtime)
         case .repairTart:
             return try await healingHost.repairTart(config)
+        case .updateImage:
+            guard let image = fix.subject else { throw EngineError.healingFailed("no image named for the update") }
+            return try await updateImage(image)
         case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
             throw EngineError.healingFailed("\(fix.summary) is yours to do; kinhin never does it on its own")
         }

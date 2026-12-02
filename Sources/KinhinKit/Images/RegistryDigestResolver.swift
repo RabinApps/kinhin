@@ -34,9 +34,22 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
     // MARK: - Reference parsing
 
     struct Reference {
+        /// The host that serves `/v2/` (for Docker Hub that is `registry-1.docker.io`, not `docker.io`).
         let host: String
         let repository: String
         let tag: String
+        /// Where the anonymous pull token comes from and the `service` it is minted for. ghcr.io and most registries
+        /// serve `/token` on the registry host; Docker Hub has its own authorization host.
+        var tokenHost: String
+        var service: String
+
+        init(host: String, repository: String, tag: String, tokenHost: String? = nil, service: String? = nil) {
+            self.host = host
+            self.repository = repository
+            self.tag = tag
+            self.tokenHost = tokenHost ?? host
+            self.service = service ?? host
+        }
     }
 
     /// Splits `ghcr.io/cirruslabs/ubuntu:latest` into host, repository, and
@@ -58,15 +71,29 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
             hostAndRepo = reference
             tag = "latest"
         }
-        // One slash at minimum: host/repository (the short docker-style
-        // names that would need an implicit docker.io are not accepted).
-        guard let hostEnd = hostAndRepo.firstIndex(of: "/") else {
+        guard !hostAndRepo.isEmpty, !tag.isEmpty else {
             throw ImageError.malformedVersionFeed(feed: reference, reason: "expected <registry>/<repo>:<tag>")
         }
+        // Like docker: the first component is a registry only when it looks like a host (a dot, a port or
+        // `localhost`). Anything else is a Docker Hub name, so `ubuntu` is `library/ubuntu` and `acme/app` is
+        // `acme/app`, both on Docker Hub.
+        let components = hostAndRepo.split(separator: "/", maxSplits: 1).map(String.init)
+        if components.count == 2, isHost(components[0]), !isDockerHub(components[0]) {
+            return Reference(host: components[0], repository: components[1], tag: tag)
+        }
+        var repository = components.count == 2 && isDockerHub(components[0]) ? components[1] : hostAndRepo
+        if !repository.contains("/") { repository = "library/\(repository)" }
         return Reference(
-            host: String(hostAndRepo[..<hostEnd]),
-            repository: String(hostAndRepo[hostAndRepo.index(after: hostEnd)...]),
-            tag: tag)
+            host: "registry-1.docker.io", repository: repository, tag: tag, tokenHost: "auth.docker.io",
+            service: "registry.docker.io")
+    }
+
+    private static func isHost(_ component: String) -> Bool {
+        component.contains(".") || component.contains(":") || component == "localhost"
+    }
+
+    private static func isDockerHub(_ component: String) -> Bool {
+        ["docker.io", "index.docker.io", "registry-1.docker.io"].contains(component)
     }
 
     // MARK: - Resolution
@@ -77,7 +104,7 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
     /// the same error family the runner-version feeds use.
     public func resolveDigest(_ reference: String) async throws -> String {
         let ref = try Self.parse(reference)
-        let token = try await anonymousToken(host: ref.host, repository: ref.repository)
+        let token = try await anonymousToken(ref)
         return try await manifestDigest(host: ref.host, repository: ref.repository, tag: ref.tag, token: token)
     }
 
@@ -93,10 +120,14 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
     ].joined(separator: ", ")
 
     /// `GET /token` on ghcr.io mints a short-lived anonymous pull token
-    /// scoped to the repository. (docker.io would use auth.docker.io/token.)
-    private func anonymousToken(host: String, repository: String) async throws -> String {
+    /// scoped to the repository. Docker Hub mints it at auth.docker.io/token.
+    private func anonymousToken(_ ref: Reference) async throws -> String {
+        let host = ref.host
+        let repository = ref.repository
         guard
-            let url = URL(string: "https://\(host)/token?service=\(host)&scope=repository:\(repository):pull")
+            let url = URL(
+                string:
+                    "https://\(ref.tokenHost)/token?service=\(ref.service)&scope=repository:\(repository):pull")
         else {
             throw ImageError.malformedVersionFeed(feed: host, reason: "token URL did not parse")
         }

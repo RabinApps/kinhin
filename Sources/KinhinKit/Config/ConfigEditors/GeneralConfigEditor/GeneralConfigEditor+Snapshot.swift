@@ -193,7 +193,7 @@ extension GeneralConfigEditor {
                 entry.name.map {
                     .init(
                         name: $0, baseImage: entry.baseImage, labels: entry.labels, warmPool: entry.warmPool ?? 0,
-                        minIdle: entry.minIdle ?? 0)
+                        minIdle: entry.minIdle ?? 0, update: entry.update.flatMap(ImageUpdateMode.init(rawValue:)))
                 }
             },
             imageMinIdle: partial.imageMinIdle ?? d.imageMinIdle,

@@ -32,6 +32,8 @@ final class RPCWireTests: XCTestCase {
         case .pipelineLog: return "pipeline_log"
         case .requeueQueuedJobs: return "requeue_queued_jobs"
         case .skipQueuedJobs: return "skip_queued_jobs"
+        case .pinQueuedJob: return "pin_queued_job"
+        case .unpinQueuedJob: return "unpin_queued_job"
         case .replaceToken: return "replace_token"
         case .replaceGiteaToken: return "replace_gitea_token"
         case .replaceForgejoToken: return "replace_forgejo_token"
@@ -53,7 +55,8 @@ final class RPCWireTests: XCTestCase {
         // The daemon and old CLI binaries must agree on these strings forever.
         for method in [
             RPCMethod.status, .start, .stop, .pause, .resume,
-            .deleteVM, .pipelineDetail, .pipelineLog, .requeueQueuedJobs, .skipQueuedJobs, .replaceToken,
+            .deleteVM, .pipelineDetail, .pipelineLog, .requeueQueuedJobs, .skipQueuedJobs, .pinQueuedJob,
+            .unpinQueuedJob, .replaceToken,
             .replaceGiteaToken, .replaceAccountToken,
             .reloadConfig, .logs, .ping, .benchStart, .benchStatus, .benchCancel,
             .healingStatus, .healingApprove, .healingDismiss,

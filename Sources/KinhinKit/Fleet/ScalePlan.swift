@@ -36,6 +36,8 @@ struct ScalePlan: Equatable {
         var includesRunning: Set<String> = []
         /// Accounts with a working forge (candidates for a new instance).
         var attached: Set<String>
+        /// Each account's queued jobs' created dates, oldest first, for first-in, first-out account choice.
+        var queueDatesByAccount: [String: [RuntimeID: [Date]]] = [:]
         /// Accounts whose queue could not be read this pass.
         var failedForges: Set<String> = []
         var runnersPerVM = 1
@@ -70,6 +72,9 @@ struct ScalePlan: Equatable {
         var containerBudget: RuntimeCapacity.Budget?
         /// Named container pools that may start nothing this pass (their image is not built; see `exclude`).
         var unavailableContainerPools: Set<String> = []
+        /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
+        /// demand it gets the next instance ahead of the runtime with the most unmet demand, the first listed first.
+        var priorityPools: [RuntimeID] = []
         var now = Date()
     }
 
@@ -315,14 +320,6 @@ struct ScalePlan: Equatable {
         // named pool's shape fits what is left of the budget.
         var exhausted: Set<RuntimeID> = []
         while out.count < count {
-            // The account with the most unmet demand (its jobs minus the
-            // instances that can serve them).
-            var coverage: [String: Int] = [:]
-            for record in sim where covers(record, includesRunning: input.includesRunning) {
-                if let account = record.platform { coverage[account, default: 0] += 1 }
-            }
-            let account = ForgeDemand.assignAccount(demand: totals, active: coverage, attached: input.attached)
-
             // The pool with the most unmet demand within its capacity.
             let unmet = unmetByPool(records: sim, input: input)
             var caps = input.poolCaps
@@ -334,10 +331,14 @@ struct ScalePlan: Equatable {
             guard
                 let chosen = selectRuntime(
                     unmet: unmet, active: running, caps: caps, fallback: input.defaultRuntime,
-                    poolExists: input.existingPools.contains)
+                    poolExists: input.existingPools.contains, priority: input.priorityPools)
             else { break }  // unmet demand but no pool may take another instance
             if input.heldRuntimes.contains(chosen) { break }  // every pool with demand is backing off
             if exhausted.contains(chosen) { break }  // the fallback runtime is out of room
+
+            // The account for the instance: the one whose queued jobs it can serve, oldest job first (the most
+            // unmet demand without queue dates), counting the instances that already cover each account's jobs.
+            let account = account(for: chosen, totals: totals, records: sim, input: input)
 
             // The image for a Tart slot, counting only instances that serve demand (warm ones do not).
             var image: String?
@@ -375,9 +376,25 @@ struct ScalePlan: Equatable {
     /// not recheck a partition cap, so it must not start on a filled runtime.
     static func selectRuntime(
         unmet: [RuntimeID: Int], active: [RuntimeID: Int], caps: [RuntimeID: Int], fallback: RuntimeID,
-        poolExists: (RuntimeID) -> Bool
+        poolExists: (RuntimeID) -> Bool, priority: [RuntimeID] = []
     ) -> RuntimeID? {
-        var best: RuntimeID = fallback
+        // A pinned job's runtime goes first: the first priority pool that has unmet demand and can take an instance.
+        for pool in priority {
+            if let pinned = best(
+                unmet: unmet.filter { $0.key == pool }, active: active, caps: caps, poolExists: poolExists)
+            {
+                return pinned
+            }
+        }
+        if let chosen = best(unmet: unmet, active: active, caps: caps, poolExists: poolExists) { return chosen }
+        return unmet.isEmpty ? fallback : nil
+    }
+
+    /// The pool with the most unmet demand within its capacity (ties alphabetical); nil when none can take one.
+    private static func best(
+        unmet: [RuntimeID: Int], active: [RuntimeID: Int], caps: [RuntimeID: Int], poolExists: (RuntimeID) -> Bool
+    ) -> RuntimeID? {
+        var best: RuntimeID?
         var bestUnmet = -1
         for (id, count) in unmet.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             guard poolExists(id) else { continue }
@@ -390,8 +407,7 @@ struct ScalePlan: Equatable {
                 best = id
             }
         }
-        if unmet.isEmpty || bestUnmet >= 0 { return best }
-        return nil
+        return best
     }
 
     // MARK: - Scale down

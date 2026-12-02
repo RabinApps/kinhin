@@ -25,6 +25,8 @@ public struct HealingSignal: Codable, Sendable, Hashable {
         case reconcileFailing = "reconcile_failing"
         /// A failing setup check (`kinhin setup status`). Subject: the check id.
         case setupCheck = "setup_check"
+        /// A prepared image's registry source serves a newer version than the one baked. Subject: the image.
+        case imageStale = "image_stale"
     }
 
     /// What the engine learned while building the signal, when it probed.

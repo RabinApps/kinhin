@@ -257,11 +257,14 @@ extension ImagePreparer {
         let tart = self.tart
         try await withoutCancellation {
             try await tart.stop(name: tmp)
-            if try await tart.list().contains(where: { $0.name == target }) {
-                Log.info("image", "replacing existing image \(target)")
-                try await tart.delete(name: target)
+            // Between the delete and the clone the image does not exist; spawns wait on the gate for that.
+            try await ImageSwapGate.shared.holding(target) {
+                if try await tart.list().contains(where: { $0.name == target }) {
+                    Log.info("image", "replacing existing image \(target)")
+                    try await tart.delete(name: target)
+                }
+                try await tart.clone(source: tmp, to: target)
             }
-            try await tart.clone(source: tmp, to: target)
         }
         Log.info("image", "prepared image '\(target)' is ready")
     }

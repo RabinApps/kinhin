@@ -56,6 +56,7 @@ extension FleetEngine {
         stopAlerting()
         cachePruneTask?.cancel()
         cachePruneTask = nil
+        stopImageUpdateChecks()
         // Wait out an in-flight reconcile pass first: one already in its
         // spawn loop could otherwise start a lifecycle after the drain below
         // and keep driving an instance the replacement engine adopts.

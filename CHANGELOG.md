@@ -4,10 +4,34 @@
 
 <!-- changelog: entries for the next release go here -->
 
+## v0.0.1-beta-8
+
+**Added**
+
+- `kinhin jobs` (and the hidden `kinhin queue`) list the jobs running now and the jobs waiting, with the forge each came from, as text or `--json`, and there is a matching MCP tool. The queue is ordered first in, first out, and the Fleet tab lists the waiting jobs in daemon mode too. See [Requeue and skip queued jobs](docs/requeue-skip.md).
+- **Run next** pins one queued job so the next instance starts for its runtime, from the Fleet tab's **Queued work** card or the CLI. See [Run next](docs/queue.md).
+- A running job's output is read from inside its VM or container instead of re-downloading the forge's log, so `kinhin pipeline --log --follow` and the app's pipeline pane show it as it is written. Gitea and Forgejo runners now write job logs the pane can stream, and a busy VM whose forge names no job still gets a one-job pipeline to open. The forge's own log is the fallback when the live tap has nothing. See [the app](docs/app.md).
+- Images can follow their registry. `image_updates:` (and `update:` on an `images:` entry) is `notify` by default: once a day kinhin asks the registry for the digest each image's `base_image` tag serves and raises an `image-update` warning when it differs from the one baked. `approve` queues the rebuild as a healing fix (`update_image`) for `kinhin heal approve`, and `auto` rebuilds once nothing has been queued or running for `quiet_minutes`. `kinhin image update [--check | --apply]` does it by hand and `kinhin image rollback` rebuilds from the previous digest. Every bake now records the digest it was made from (`baked-images.json`) and clones from exactly that digest. The Apple container and Docker images follow their Docker Hub or registry base too (under the global mode), and an update bakes them on the base at the digest it just resolved, which a plain rebuild does not. Images pinned to a digest are never touched. See [Upgrading Xcode or macOS images](docs/upgrading-xcode-macos-images.md#let-kinhin-follow-the-registry).
+- `container.provision_script` and `docker.provision_script` (and `--provision-script` for `kinhin image prepare --container` / `--docker`) bake a script of your own into the Linux images after the runner agents install, as the top-level `provision_script` does for the macOS VM. The top-level key is not applied to Linux bakes. See [toolchains](docs/toolchains.md#bake-tools-into-the-base-image).
+
 **Changed**
 
 - On phones the docs navigation opens as a drawer over the page from the left — from the right in right-to-left locales — with a scrim and a close button in its top corner, instead of opening above the article (where it was out of sight once you had scrolled down). While it is open the page behind it neither scrolls nor takes the keyboard: Tab stays within the drawer, Escape, the close button and the scrim close it, and the keyboard goes back to the ☰ bar. That bar and the site header stay visible over the drawer, and the main menu opens above them both.
 - The website is rebuilt: a new design on Next.js, served from Cloudflare Workers. Every page is also available as markdown (`<page>.md`, `Accept: text/markdown`, `llms.txt`), release docs stay under `/<tag>/`, and the old `.html` URLs redirect to the clean ones. See [contributing](CONTRIBUTING.md#website-tests).
+
+**Fixed**
+
+- Current jobs no longer stay empty while a scale-set container is busy: the forge read every in-progress job but filtered them by the fleet's labels, and a scale-set job only carries the scale-set name.
+
+**Upgrading**
+
+- There is no breaking change, and no config change is needed.
+- `image_updates.mode` is `notify` by default. Once a day kinhin makes one anonymous registry request per image that has a
+  tag as its `base_image`, and raises an `image-update` warning (and an alert, if you have webhooks) when a newer one exists.
+  Set `image_updates: { mode: off }` to stop it, or pin a `base_image` to a digest to leave that image alone. Images baked
+  before this release take the registry's current digest as their baseline on the first check and flag nothing.
+- Update from beta 7 in the app, or install over it when no jobs are running. Updating restarts the daemon onto the new
+  build and interrupts its running jobs, so update when the fleet is idle.
 
 ## v0.0.1-beta-7
 

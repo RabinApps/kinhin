@@ -255,6 +255,9 @@ final class FleetModel {
         return "\(count) · \(FleetStatusFormatter.repoBreakdown(byRepo))"
     }
 
+    /// Why the last "Run next" failed ("Couldn't pin build — it already started running."); cleared on the next try.
+    var queueNote: String?
+
     func requeue(_ row: ForgeRow) {
         guard !row.isDemo else { return }
         requeueQueuedJobs(for: row.forge, forAll: row.widens)
@@ -283,6 +286,18 @@ final class FleetModel {
     var working: [JobRow] {
         records.flatMap { record in
             let stamps = FleetStatusFormatter.runningJobs(of: record)
+            // The Runtimes card already shows this VM as busy; keep this card consistent with it even when the
+            // forge has not attributed a job yet.
+            if stamps.isEmpty, record.phase == .busy {
+                let unknown = String(
+                    localized: "Running a job", bundle: .l10n,
+                    comment: "Current jobs row for a busy VM whose job the forge has not named yet")
+                return [
+                    JobRow(
+                        vmID: record.id, runner: record.id, job: unknown, repo: nil, phase: record.phase,
+                        showsRunner: false)
+                ]
+            }
             return stamps.map {
                 JobRow(
                     vmID: record.id, runner: $0.runner, job: $0.job, repo: $0.repo, phase: record.phase,

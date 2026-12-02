@@ -37,8 +37,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
-          # The shared kinhin-xcode Mac never runs code from fork PRs (see ci.yml), so those use hosted macOS.
-          SWIFT_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'kinhin-xcode' }}
+          # Swift runs on hosted macOS: CodeQL's tracer library has no arm64e slice, so on the self-hosted kinhin-xcode
+          # Mac it cannot inject into Apple's arm64e system binaries and SwiftPM fails with "Bad CPU type".
+          SWIFT_RUNNER: macos-latest
         run: |
           # Scheduled and manual runs analyze everything. So does any diff git cannot compute (a new branch's
           # `before` is all zeros, a force push may have dropped it), so a missed change never skips a language.
@@ -73,8 +74,9 @@ jobs:
           add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' blacksmith-2vcpu-ubuntu-2404 none
           # none analyzes Java only; Kotlin needs a build, which none does not run.
           add java-kotlin '\.(java|kt|kts)$' blacksmith-2vcpu-ubuntu-2404 none
-          # Swift needs macOS, and its build mode is autobuild (none is not supported for Swift).
-          add swift '\.swift$' "$SWIFT_RUNNER" autobuild
+          # Swift needs macOS, and a traced build (none is not supported for Swift). Autobuild would also try every
+          # example project, so the build is a manual step in the analyze job.
+          add swift '\.swift$' "$SWIFT_RUNNER" manual
 
           matrix="{\"include\":[$(IFS=,; echo "${include[*]}")]}"
           if [[ ${#include[@]} -gt 0 ]]; then any=true; else any=false; fi
@@ -99,13 +101,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
+      - name: Build Swift package
+        if: matrix.language == 'swift'
+        run: swift build
+
       - name: Analyze
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           # The category default setup uses, so alerts keep their history after the switch.
           category: "/language:${{ matrix.language }}"

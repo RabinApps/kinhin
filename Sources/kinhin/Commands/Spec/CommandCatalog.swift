@@ -257,7 +257,9 @@ enum CommandCatalog {
                     command: .imagePrepare,
                     summary: "Build the runner base image (slow, once)",
                     flags: [
-                        .value("--provision-script", "FILE", "Run this script in the VM after the agents install"),
+                        .value(
+                            "--provision-script", "FILE",
+                            "Run this script in the image after the agents install (VM, docker, container)"),
                         .value("--image", "NAME", "Build one named image from the config's images: list"),
                         .bool("--all", "Build image: and every images: entry (--container: every pool)"),
                         .value("--project", "OWNER/NAME", "Bake that repo's toolchains into a derived image now"),
@@ -316,6 +318,32 @@ enum CommandCatalog {
                     summary: "Print the digest a registry serves, to pin base_image",
                     positionals: "<registry>/<repo>:<tag>",
                     flags: [.value("--ref", "REF", "The image reference", hidden: true)]),
+                CommandSpec(
+                    name: "update",
+                    command: .imageUpdate,
+                    summary: "Check images for a newer version, or rebuild them",
+                    flags: [
+                        .bool("--check", "Only report (the default)"),
+                        .bool("--apply", "Rebuild each image that has a newer version"),
+                        .value("--image", "NAME", "Only this image (works whatever its update mode)"),
+                        .bool("--all", "Every image whose update mode is not off (the default)"),
+                    ],
+                    details: [
+                        "Asks the registry for the digest each image's base_image tag serves now and compares it with "
+                            + "the digest the image was baked from. An image baked before digests were recorded gets a "
+                            + "baseline first and is not called out of date. Images pinned to a digest are never touched."
+                    ]),
+                CommandSpec(
+                    name: "rollback",
+                    command: .imageRollback,
+                    summary: "Rebuild an image from its previous digest",
+                    flags: [
+                        .value("--image", "NAME", "The image to roll back (default: the primary image)")
+                    ],
+                    details: [
+                        "Needs the registry to still serve the earlier digest. The image is rebuilt, so this takes "
+                            + "as long as any bake."
+                    ]),
             ],
             defaultSubcommand: "prepare",
             docs: "docs/toolchains.md"),
@@ -462,6 +490,57 @@ enum CommandCatalog {
                 jsonFlag,
             ],
             details: ["Needs a running daemon. With no VM, every busy VM is shown."]),
+        CommandSpec(
+            name: "jobs",
+            command: .jobs,
+            group: .running,
+            summary: "Running and queued jobs, and where each came from",
+            flags: [
+                .bool("--running", "Only the running jobs"),
+                .bool("--queued", "Only the queued jobs"),
+                .value("--forge", "NAME", "Only jobs from this forge account"),
+                .bool("--watch", "Refresh every 2s"),
+                jsonFlag,
+            ],
+            details: [
+                "Queued jobs are listed first in, first out: the job the forge created first is #1.",
+                "`kinhin queue` is the same as --queued.",
+                "Exits 0 when a daemon answers, 1 when none is running.",
+            ],
+            docs: "docs/requeue-skip.md"),
+        CommandSpec(
+            name: "queue",
+            command: .queue,
+            group: .running,
+            summary: "The queued jobs, oldest first, with their forge",
+            flags: [
+                .value("--forge", "NAME", "Only jobs from this forge account"),
+                .bool("--watch", "Refresh every 2s"),
+                jsonFlag,
+            ],
+            subcommands: [
+                CommandSpec(
+                    name: "next",
+                    command: .queue,
+                    summary: "Start the next VM for this job's runtime",
+                    positionals: "ID",
+                    flags: [.value("--at", "N", "Its place among the pinned jobs (1 = first); also moves a pinned job")]
+                ),
+                CommandSpec(
+                    name: "clear",
+                    command: .queue,
+                    summary: "Clear a run-next pin",
+                    positionals: "ID"),
+            ],
+            hidden: true,
+            details: [
+                "Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running.",
+                "`next ID` pins a queued job (ID is the id the list prints, or a unique prefix): that job's "
+                    + "runtime gets priority for the next VM when it can take one, but the forge still decides which job a "
+                    + "free runner takes. A pin lasts until the job leaves the queue or the daemon restarts. Pinned jobs are "
+                    + "ordered: the first one's runtime gets priority, then the second's; `next ID --at N` places or moves a job.",
+            ],
+            docs: "docs/queue.md"),
         CommandSpec(
             name: "requeue",
             command: .requeue,

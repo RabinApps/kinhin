@@ -78,6 +78,9 @@ jobs:
     runs-on: [self-hosted, macos, arm64, xcode] # runs on the xcode image
 ```
 
+An entry can also say how it follows its registry with `update:` (`off`, `notify`, `approve` or `auto`), overriding the
+global `image_updates.mode`. See [Upgrading Xcode or macOS images](upgrading-xcode-macos-images.md#let-kinhin-follow-the-registry).
+
 Jobs that ask for none of the extra labels run on `image:`. A runner cloned from an extra image registers with the fleet
 labels plus the image's labels. Notes:
 
@@ -259,6 +262,7 @@ container:
   docker: true # optional: Docker inside each runner container (see below)
   flags: ["--shm-size", "2g"] # optional: extra `container run` arguments
   platform: "linux/arm64" # default; "linux/amd64" runs x86_64 under Rosetta (see below)
+  provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in each pool's image after the agents install
 ```
 
 Install it with `kinhin setup repair container`, or by hand with `brew install container` and
@@ -496,6 +500,7 @@ docker:
   memory_gb: 4
   max_slots: 8 # hard cap on concurrent container slots
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
+  provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
 ```
 
 Install a provider with `kinhin setup repair docker` (Docker Desktop by default; `--method orbstack` or `--method colima`

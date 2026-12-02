@@ -28,12 +28,14 @@ public struct Remediation: Codable, Sendable, Hashable {
         case inspectInstance = "inspect_instance"
         /// Any other setup fix, by its setup action.
         case reviewSetup = "review_setup"
+        /// Rebuild an image from its registry source as it is now (`kinhin image update --apply`).
+        case updateImage = "update_image"
 
         public var tier: Tier {
             switch self {
             case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .startContainerSystem:
                 return .automatic
-            case .pruneImages, .repairRuntime, .repairTart:
+            case .pruneImages, .repairRuntime, .repairTart, .updateImage:
                 return .approval
             case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
                 return .manual
@@ -77,6 +79,7 @@ public struct Remediation: Codable, Sendable, Hashable {
         case .prepareImage: return "prepare the runner image"
         case .inspectInstance: return "remove instance\(target) by hand"
         case .reviewSetup: return "fix setup step\(target)"
+        case .updateImage: return "update image\(target) to the latest version"
         }
     }
 }

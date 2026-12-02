@@ -15,6 +15,8 @@ enum CLICommand: Equatable, Hashable {
     case imageDelete
     case imagePrune
     case imageDigest
+    case imageUpdate
+    case imageRollback
     case toolchains
     case mobile
     case start
@@ -24,6 +26,8 @@ enum CLICommand: Equatable, Hashable {
     case status
     case watch
     case pipeline
+    case jobs
+    case queue
     case logs
     case daemon
     case cleanup

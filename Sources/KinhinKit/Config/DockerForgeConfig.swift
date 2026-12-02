@@ -22,6 +22,9 @@ extension KinhinConfig {
         /// Image `kinhin image prepare --docker` bakes on top of; nil uses
         /// `LinuxBaseImage.defaultReference`. Debian/Ubuntu-based images only.
         public var baseImage: String?
+        /// Host path of a script `kinhin image prepare --docker` runs as root in the image after the agents install
+        /// (`docker.provision_script`); nil = none. Separate from the top-level `provision_script` (macOS VM).
+        public var provisionScript: String?
         /// Container architecture. `linux/amd64` runs under emulation on
         /// Apple Silicon (see `LinuxPlatform.emulationNotice`).
         public var platform: LinuxPlatform
@@ -29,8 +32,10 @@ extension KinhinConfig {
         public init(
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, maxSlots: Int = defaultMaxSlots,
             baseImage: String? = nil,
-            platform: LinuxPlatform = .arm64, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true
+            platform: LinuxPlatform = .arm64, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
+            provisionScript: String? = nil
         ) {
+            self.provisionScript = provisionScript
             self.enabled = enabled
             self.image = image
             self.cpus = cpus

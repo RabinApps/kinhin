@@ -1,0 +1,110 @@
+import Foundation
+
+/// The queue as the status publishes it: oldest-created first, with the forge each job came from.
+extension FleetEngine {
+    /// A pass's queue, merged across forges.
+    struct QueueSnapshot {
+        /// Waiting jobs, first-in first-out, positions filled (capped at `FleetStatus.queuedJobsLimit`).
+        var entries: [FleetJobsReport.Entry]
+        /// Waiting jobs per forge account (every job, not only the capped head).
+        var byForge: [String: Int]
+        /// Each account's jobs' created dates per runtime, for the scale plan's first-in first-out account choice:
+        /// jobs a scale-set runner already took first (their runners count as coverage), then the waiting jobs
+        /// oldest first, so advancing past the covered prefix lands on the oldest job that is still waiting.
+        var datesByForge: [String: [RuntimeID: [Date]]]
+        /// Every waiting job in first-in, first-out order, before the display cap: a pinned job past the cap still
+        /// lists and still counts for runtime priority.
+        var all: [FleetJobsReport.Entry] = []
+        /// The id of every waiting job (not only the capped head): a pin is dropped when its id leaves this set.
+        var waitingIDs: Set<String> = []
+    }
+
+    /// Fold each forge's (already FIFO-ordered) jobs into one queue. A job a scale-set runner already took is
+    /// counted in demand but is not waiting, so it is left out here.
+    static func queueSnapshot(
+        _ perForge: [(account: String, jobs: [ForgeJob])], runtime: (ForgeJob) -> RuntimeID
+    ) -> QueueSnapshot {
+        var entries: [FleetJobsReport.Entry] = []
+        var byForge: [String: Int] = [:]
+        var dates: [String: [RuntimeID: [Date]]] = [:]
+        var ids: Set<String> = []
+        for (account, jobs) in perForge {
+            let waiting = jobs.filter { !$0.isAssigned }
+            byForge[account] = waiting.count
+            // Per runtime, since an instance only serves jobs routed to its own runtime. An undated taken job still
+            // occupies a runner, so it keeps its place (as the oldest).
+            var taken: [RuntimeID: [Date]] = [:]
+            var waitingDates: [RuntimeID: [Date]] = [:]
+            for job in jobs {
+                let pool = runtime(job)
+                if job.isAssigned {
+                    taken[pool, default: []].append(job.correlation?.enqueuedAt ?? .distantPast)
+                } else if let created = job.correlation?.enqueuedAt {
+                    waitingDates[pool, default: []].append(created)
+                }
+            }
+            for pool in Set(taken.keys).union(waitingDates.keys) {
+                let ordered = (taken[pool] ?? []).sorted() + (waitingDates[pool] ?? []).sorted()
+                if !ordered.isEmpty { dates[account, default: [:]][pool] = ordered }
+            }
+            for job in waiting {
+                let id = job.queueKey(account: account)
+                ids.insert(id)
+                entries.append(
+                    FleetJobsReport.Entry(
+                        name: job.name, repo: job.repository, forge: account,
+                        enqueuedAt: job.correlation?.enqueuedAt, id: id, pool: runtime(job).rawValue))
+            }
+        }
+        let ordered = FleetJobsReport.fifo(entries)
+        return QueueSnapshot(
+            entries: Array(ordered.prefix(FleetStatus.queuedJobsLimit)), byForge: byForge, datesByForge: dates,
+            all: ordered, waitingIDs: ids)
+    }
+
+    /// Running jobs with a job two forges both reported counted once: the same runner, job and repository.
+    /// Jobs with no runner name cannot be told apart, so they all stay.
+    static func deduplicated(_ jobs: [RunningJob]) -> [RunningJob] {
+        var seen: Set<String> = []
+        return jobs.filter { job in
+            guard let runner = job.runnerName else { return true }
+            return seen.insert("\(runner)\u{1F}\(job.name)\u{1F}\(job.repository ?? "")").inserted
+        }
+    }
+
+    /// Marks the pinned jobs and lists them first, in pin order (each keeps its first-in, first-out `position`). A
+    /// pin whose job left the queue is dropped; a pass with an unreadable queue keeps every pin, so an outage never
+    /// reads as "the job started". Returns the runtimes holding a pinned job, in priority order, for the scale plan.
+    func applyPins(to queue: inout QueueSnapshot, failedForges: Set<String>) -> [RuntimeID] {
+        let pins = queuePins.withLock { pins -> [String] in
+            if failedForges.isEmpty { pins.removeAll { !queue.waitingIDs.contains($0) } }
+            return pins
+        }
+        // From every waiting job, not the capped head: a pinned job past the cap still lists first and still counts.
+        let byID = Dictionary(
+            queue.all.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
+        let pinned = pins.compactMap { byID[$0] }.map { entry -> FleetJobsReport.Entry in
+            var marked = entry
+            marked.pinned = true
+            return marked
+        }
+        let pinnedIDs = Set(pins)
+        let rest = queue.all.filter { entry in entry.id.map { !pinnedIDs.contains($0) } ?? true }
+        // Pinned jobs sort first, so the cap trims unpinned ones; runtime priority below still counts every pin.
+        queue.entries = Array((pinned + rest).prefix(FleetStatus.queuedJobsLimit))
+        var pools: [RuntimeID] = []
+        for entry in pinned {
+            if let pool = entry.pool.flatMap(RuntimeID.init(rawValue:)), !pools.contains(pool) { pools.append(pool) }
+        }
+        return pools
+    }
+}
+
+extension ForgeJob {
+    /// A key for this job that holds across polls: the forge's own job id when it exposes one, else the account,
+    /// repository and name (two identical jobs of one repository then share a pin, which is harmless).
+    func queueKey(account: String) -> String {
+        if let jobID = correlation?.jobID { return "\(account)#\(jobID)" }
+        return "\(account)/\(repository ?? "-")/\(name)"
+    }
+}

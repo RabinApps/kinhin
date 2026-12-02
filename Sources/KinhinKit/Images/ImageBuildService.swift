@@ -16,7 +16,9 @@ public enum ImageBuildService {
         case .tart:
             let options = try tartOptions(config: cfg, image: image)
             let tart = try TartController(configuredPath: cfg.tartPath)
-            try await ImagePreparer(tart: tart, ssh: SSHExecutor()).run(options)
+            var preparer = ImagePreparer(tart: tart, ssh: SSHExecutor())
+            preparer.bakedImages = BakedImageStore()  // the baseline an image update check compares against
+            try await preparer.run(options)
             // Derived project images were cloned from the base just replaced.
             await ProjectImageService.invalidate(base: options.target, tart: tart)
         case .appleContainer:
@@ -27,9 +29,7 @@ public enum ImageBuildService {
                 let base = LinuxImageOptions.baseImage(
                     configured: target, localImages: await AppleContainerRuntime(shell: shell).localImageNames(),
                     fallback: LinuxBaseImage.resolve(configured: container.baseImage(forImage: target)))
-                let options = ContainerImagePreparer.Options(
-                    image: base, target: target, platform: container.platform(forImage: target),
-                    docker: container.bakesDocker(image: target))
+                let options = containerOptions(container, target: target, base: base)
                 try await ContainerImagePreparer(shell: shell).prepare(options)
             }
         case .docker:
@@ -39,12 +39,65 @@ public enum ImageBuildService {
                 localImages: await DockerRuntime(shell: shell, image: docker.image).localImageNames(
                     reusing: docker.image, for: docker.platform),
                 fallback: LinuxBaseImage.resolve(configured: docker.baseImage))
-            var options = DockerImagePreparer.Options(image: base, target: docker.image)
-            options.platform = docker.platform
+            let options = dockerOptions(docker, base: base)
             try await DockerImagePreparer(shell: shell).prepare(options)
         case .host:
             break  // host runners use the Mac itself: nothing to build
         }
+    }
+
+    /// Rebuilds the image the update checker calls `key` from its source as the registry serves it now, and records
+    /// that digest. A macOS image goes through `rebuild`, which already bakes from the registry digest. A Linux
+    /// image is baked on the registry base at the digest just resolved: a plain `rebuild` starts from the previous
+    /// bake to stay incremental, which would never pick up a newer base.
+    public static func update(
+        _ key: String, config cfg: KinhinConfig, shell: ShellRunning = Shell(), resolver: (any DigestResolving)? = nil,
+        store: BakedImageStore? = nil
+    ) async throws {
+        let (runtime, name) = ImageUpdateKey.parse(key)
+        let store = store ?? BakedImageStore()
+        func pin(_ source: String) async throws -> String {
+            let digest = try await (resolver ?? TartBaseImage.digestResolver ?? RegistryDigestResolver())
+                .resolveDigest(source)
+            return digest
+        }
+        switch runtime {
+        case .appleContainer:
+            guard let container = cfg.container, container.poolImages.contains(name) else {
+                throw ImageError.unknownImage(name)
+            }
+            let source = LinuxBaseImage.resolve(configured: container.baseImage(forImage: name))
+            let digest = try await pin(source)
+            try await AppleContainerRuntime.startSystem(shell: shell)
+            let options = containerOptions(container, target: name, base: "\(source)@\(digest)")
+            try await ContainerImagePreparer(shell: shell).prepare(options)
+            store.recordBake(image: key, source: source, digest: digest)
+        case .docker:
+            guard let docker = cfg.docker, docker.image == name else { throw ImageError.unknownImage(name) }
+            let source = LinuxBaseImage.resolve(configured: docker.baseImage)
+            let digest = try await pin(source)
+            let options = dockerOptions(docker, base: "\(source)@\(digest)")
+            try await DockerImagePreparer(shell: shell).prepare(options)
+            store.recordBake(image: key, source: source, digest: digest)
+        case .tart, .host:
+            try await rebuild(.tart, config: cfg, image: name, shell: shell)
+        }
+    }
+
+    /// The bake options for one Apple container pool image. The provision script is the section's own
+    /// `container.provision_script`; the top-level (macOS VM) one never applies to a Linux bake.
+    static func containerOptions(
+        _ container: KinhinConfig.ContainerConfig, target: String, base: String
+    ) -> LinuxImageOptions {
+        LinuxImageOptions(
+            image: base, target: target, platform: container.platform(forImage: target),
+            docker: container.bakesDocker(image: target), provisionScriptPath: container.provisionScript)
+    }
+
+    /// The bake options for the Docker image (its own `docker.provision_script`, as for containers).
+    static func dockerOptions(_ docker: KinhinConfig.DockerForgeConfig, base: String) -> LinuxImageOptions {
+        LinuxImageOptions(
+            image: base, target: docker.image, platform: docker.platform, provisionScriptPath: docker.provisionScript)
     }
 
     /// The prepare options for a named tart image (nil/`image:` = the primary).

@@ -42,7 +42,7 @@ the exception: until the three-step setup wizard finishes, the window shows only
 
 | Section         | Contents |
 | --------------- | -------- |
-| **Fleet**       | The **Runtimes** diagram: a lane per execution runtime — 🍎 Tart VMs, 🐧 Apple containers, 🐳 Docker, 🖥 Host — holding one icon-led row per live instance (phase icon, VM-row detail, **Pipeline…**/**Delete**), or the word *idle*; then live status, Start/Stop/Pause, Current jobs, Queued work, and buttons for Logs, Diagnostics, Test Workflow and Make a Video. If the background daemon stops answering, the status line says "Fleet not responding" (with the reason). |
+| **Fleet**       | The **Runtimes** diagram: a lane per execution runtime — 🍎 Tart VMs, 🐧 Apple containers, 🐳 Docker, 🖥 Host — holding one icon-led row per live instance (phase icon, VM-row detail, **Pipeline…**/**Delete**), or the word *idle*; then live status, Start/Stop/Pause, Current jobs, Queued work (the waiting jobs, oldest first, with their forge), and buttons for Logs, Diagnostics, Test Workflow and Make a Video. If the background daemon stops answering, the status line says "Fleet not responding" (with the reason). |
 | **Runtimes**    | Fleet capacity (VM counts and sizes, what stays free for your Mac), the split between runtimes, a card per runtime (tool, base image, switch, **Keep idle** floors, named Apple container pools), then routes, the default pool and labels. Capacity and Keep idle stage until the pinned Apply bar; the rest saves as you go. |
 | **Accounts**    | Connect your forges (GitHub, GitLab, Gitea and Forgejo — select every one to serve; the planned forges carry an **untested** badge) and pick each account's repo, org, project or group (its `scope` in `accounts:`). |
 | **Toolchains**  | Read-only: **Repos** with each project's source and derived images, **Available toolchains**, **Examples**. |
@@ -93,6 +93,24 @@ What a forge exposes decides how deep it goes (the sheet says so when a forge re
 
 Output is cleaned of terminal colors and keeps the most recent 200,000 characters. A forge may not serve a log until the
 step has produced some, so a new step can read "no output yet" for a moment.
+
+**Live output from the instance.** Some forges publish a job's log only after the job ends, or have no log API at all.
+For those, kinhin reads the output from inside the VM or container while the job runs, over the same channel it
+registered the runner with (SSH for Tart VMs, `exec` for Apple containers and Docker). The forge's own log wins as soon
+as it has text.
+
+| Forge                | Live output while the job runs                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| GitHub, scale sets   | from the runner's per-step page files (`_diag/pages`); the forge's log appears at job end    |
+| Azure DevOps         | the forge's log, falling back to the agent's page files (`azure-agent/*/_diag/pages`)        |
+| Gitea, Forgejo       | the task log the runner keeps in `run-N/joblogs` (the whole job); the API has no log      |
+| GitLab, Buildkite, Bitbucket | the forge's own log, which is live; nothing is read from the instance                 |
+
+A running step shows the step running now; **Whole job output**, or a step that has finished, shows everything streamed
+so far. GitHub's runner writes its page files in chunks of a few kilobytes and removes each after upload, so a quiet step
+shows its output late and a step's last chunk can be missing until the forge log arrives. Secrets are masked before the
+text is kept (in memory, never on disk). Classic non-ephemeral runners and the host runtime have no live output and use
+the forge's log only.
 
 The CLI shows the same thing:
 

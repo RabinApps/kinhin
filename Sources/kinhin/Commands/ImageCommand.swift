@@ -48,7 +48,9 @@ enum ImageCommand {
                     configured: container?.baseImage(forImage: image), flagOverride: baseOverride),
                 target: target ?? image,
                 platform: platformOverride ?? container?.platform(forImage: image) ?? .arm64,
-                docker: container?.bakesDocker(image: image) ?? false)
+                docker: container?.bakesDocker(image: image) ?? false,
+                // The flag wins over the config key, as on the VM path.
+                provisionScriptPath: flag("--provision-script", in: args) ?? container?.provisionScript)
         }
         if args.contains("--all") {
             if hasFlag("--target", in: args) {
@@ -276,6 +278,7 @@ enum ImageCommand {
                 if options.platform.isEmulated {
                     warn(LinuxPlatform.emulationNotice)
                 }
+                options.provisionScriptPath = flag("--provision-script", in: args) ?? cfg.docker?.provisionScript
                 let baked = try await preparer.prepare(options)
                 print("docker image ready: \(baked)")
                 print("set `docker.image: \"\(baked)\"` in your config to use it")
@@ -305,7 +308,8 @@ enum ImageCommand {
         }
         do {
             let tart = try TartController(configuredPath: cfg.tartPath)
-            let preparer = ImagePreparer(tart: tart, ssh: SSHExecutor())
+            var preparer = ImagePreparer(tart: tart, ssh: SSHExecutor())
+            preparer.bakedImages = BakedImageStore()  // the baseline an image update check compares against
             // `--all` bakes `image:` and every `images:` entry, one after another (each bake
             // is disk-heavy); `--image NAME` picks one; neither = the primary `image:`.
             for name in try Self.bakeTargets(args: args, images: cfg.images) {

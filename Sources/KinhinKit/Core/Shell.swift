@@ -58,11 +58,29 @@ public protocol ShellRunning: Sendable {
     /// listed by `ps`. The default refuses, so a conformer that cannot feed
     /// stdin fails loudly instead of silently dropping the script.
     func run(_ argv: [String], input: Data, cwd: URL?, timeout: TimeInterval) async throws -> ShellResult
+
+    /// Like the `input` variant, handing each piece of stdout to `onStdout` as the child
+    /// writes it (a long-running tail), not only in the final result. The default runs to
+    /// completion and delivers all of stdout at once, so a conformer without incremental
+    /// reads (a fake) still works; the pieces always concatenate to `ShellResult.stdout`.
+    func run(
+        _ argv: [String], input: Data, cwd: URL?, timeout: TimeInterval,
+        onStdout: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult
 }
 
 public extension ShellRunning {
     func run(_ argv: [String], input: Data, cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
         throw ShellError.launchFailed("this shell runner cannot feed stdin")
+    }
+
+    func run(
+        _ argv: [String], input: Data, cwd: URL?, timeout: TimeInterval,
+        onStdout: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult {
+        let result = try await run(argv, input: input, cwd: cwd, timeout: timeout)
+        if !result.stdout.isEmpty { onStdout(result.stdout) }
+        return result
     }
 
     func run(_ argv: [String]) async throws -> ShellResult {
@@ -97,15 +115,23 @@ public struct Shell: ShellRunning {
         try await execute(argv, input: input, cwd: cwd, timeout: timeout)
     }
 
+    public func run(
+        _ argv: [String], input: Data, cwd: URL?, timeout: TimeInterval,
+        onStdout: @escaping @Sendable (String) -> Void
+    ) async throws -> ShellResult {
+        try await execute(argv, input: input, cwd: cwd, timeout: timeout, onStdout: onStdout)
+    }
+
     /// A child that exits without reading its stdin must not kill us with
     /// SIGPIPE when we write the input; ignored once, process-wide.
     private static let ignoreSIGPIPE: Void = {
         signal(SIGPIPE, SIG_IGN)
     }()
 
-    private func execute(_ argv: [String], input: Data?, cwd: URL?, timeout: TimeInterval) async throws
-        -> ShellResult
-    {
+    private func execute(
+        _ argv: [String], input: Data?, cwd: URL?, timeout: TimeInterval,
+        onStdout: (@Sendable (String) -> Void)? = nil
+    ) async throws -> ShellResult {
         guard let first = argv.first else {
             throw ShellError.launchFailed("empty argv")
         }
@@ -131,6 +157,7 @@ public struct Shell: ShellRunning {
         // that, a handler still holding its last chunk could be scheduled after the snapshot, losing the output.
         let outData = DataAccumulator()
         let errData = DataAccumulator()
+        let outDecoder = UTF8ChunkDecoder()
         let outEOF = OneShotSignal()
         let errEOF = OneShotSignal()
         outPipe.fileHandleForReading.readabilityHandler = { handle in
@@ -140,6 +167,7 @@ public struct Shell: ShellRunning {
                 outEOF.fire()
             } else {
                 outData.append(chunk)
+                if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
             }
         }
         errPipe.fileHandleForReading.readabilityHandler = { handle in
@@ -242,6 +270,36 @@ public struct Shell: ShellRunning {
             // This detached task is never cancelled; an early wake only sends SIGKILL sooner.
             try? await Task.sleep(for: .seconds(grace))
             if process.isRunning { kill(pid, SIGKILL) }
+        }
+    }
+}
+
+/// Decodes a pipe's chunks as UTF-8 without splitting a multi-byte character that straddles two reads:
+/// an incomplete trailing sequence is held back until the next chunk completes it.
+final class UTF8ChunkDecoder: Sendable {
+    private let held = Mutex(Data())
+
+    /// The text of `chunk` (plus any held-back bytes) up to the last complete character; nil when nothing is
+    /// complete yet.
+    func decode(_ chunk: Data) -> String? {
+        held.withLock { held in
+            held.append(chunk)
+            // A UTF-8 character is at most 4 bytes: look back over at most the last 3 for a lead byte whose
+            // sequence is not finished.
+            var cut = held.count
+            var back = 0
+            while back < min(3, held.count) {
+                let byte = held[held.count - 1 - back]
+                back += 1
+                if byte & 0b1100_0000 == 0b1000_0000 { continue }  // continuation byte: keep looking for its lead
+                let need = byte >= 0b1111_0000 ? 4 : byte >= 0b1110_0000 ? 3 : byte >= 0b1100_0000 ? 2 : 1
+                if need > back { cut = held.count - back }
+                break
+            }
+            guard cut > 0 else { return nil }
+            let text = String(decoding: held.prefix(cut), as: UTF8.self)
+            held = Data(held.suffix(from: held.startIndex + cut))
+            return text
         }
     }
 }

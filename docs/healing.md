@@ -189,6 +189,7 @@ kind is what `remediation.kind` says in the journal.
 | `prune_images` | Approval | The plan `kinhin image prune --yes` runs: stale records and unused local images across Tart, Apple container and Docker; images the fleet uses stay |
 | `repair_runtime` | Approval | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
 | `repair_tart` | Approval | The first repair the tart health check lists (reinstall, or roll back to the notarized build), each command allowed 30 minutes |
+| `update_image` | Approval | The rebuild `kinhin image update --apply --image NAME` runs, for an image (macOS, or Linux as `container:NAME` / `docker:NAME`) whose update mode is `approve` and whose registry source has a newer version than the one it was baked from |
 | `replace_token` | Yours | Shown: `kinhin auth set --account NAME` |
 | `prepare_image` | Yours | Shown: `kinhin image prepare` |
 | `inspect_instance` | Yours | Shown: delete the instance with its runtime (`tart delete`, `docker rm -f` or `container delete`), then `kinhin cleanup --vms` |
