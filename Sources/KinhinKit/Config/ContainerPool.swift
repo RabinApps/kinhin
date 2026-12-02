@@ -186,9 +186,14 @@ extension KinhinConfig.ContainerConfig {
         pools(running: image).first.map(\.provisionScript) ?? provisionScript
     }
 
-    /// Every provision script a bake of this section can run, each once: the section's own and each pool's.
-    public var provisionScripts: [String] {
+    /// Every provision script a bake of this section can run, each path once, with the pool that names it: nil for
+    /// the section's own `provision_script` (which pools that leave theirs out inherit).
+    public var provisionScripts: [(path: String, pool: String?)] {
         var seen = Set<String>()
-        return ([provisionScript] + pools.map(\.provisionScript)).compactMap { $0 }.filter { seen.insert($0).inserted }
+        let all = [(provisionScript, String?.none)] + pools.map { ($0.provisionScript, Optional($0.name)) }
+        return all.compactMap { path, pool in
+            guard let path, seen.insert(path).inserted else { return nil }
+            return (path, pool)
+        }
     }
 }

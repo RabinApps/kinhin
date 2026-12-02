@@ -250,13 +250,14 @@ public struct SetupStatusComputer: Sendable {
                         script: script, key: "docker.provision_script", id: "docker-provision-script",
                         title: "Docker provision script"))
             }
-            // The section's script and every pool's own: each distinct path gets a row (the first keeps the old id).
-            for (index, script) in (cfg.activeContainer?.provisionScripts ?? []).enumerated() {
+            // The section's script and every pool's own: each distinct path gets a row, naming the key that set it.
+            for (script, pool) in cfg.activeContainer?.provisionScripts ?? [] {
                 checks.append(
                     Self.provisionScriptCheck(
-                        script: script, key: "container.provision_script",
-                        id: index == 0 ? "container-provision-script" : "container-provision-script-\(index + 1)",
-                        title: index == 0 ? "Container provision script" : "Container pool provision script"))
+                        script: script,
+                        key: pool.map { "container.pools.\($0).provision_script" } ?? "container.provision_script",
+                        id: pool.map { "container-provision-script-\($0)" } ?? "container-provision-script",
+                        title: pool.map { "Container pool \($0) provision script" } ?? "Container provision script"))
             }
         }
 

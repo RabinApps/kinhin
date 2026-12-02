@@ -210,7 +210,8 @@ final class ContainerPoolsConfigTests: XCTestCase {
         XCTAssertEqual(
             ImageBuildService.containerOptions(container, target: "android", base: "ubuntu:24.04")
                 .provisionScriptPath, "/tmp/android.sh")
-        XCTAssertEqual(container.provisionScripts, ["/tmp/all.sh", "/tmp/android.sh"])
+        XCTAssertEqual(container.provisionScripts.map(\.path), ["/tmp/all.sh", "/tmp/android.sh"])
+        XCTAssertEqual(container.provisionScripts.map(\.pool), [nil, "android"])
     }
 
     func testAPoolsBlankProvisionScriptIsRejected() {

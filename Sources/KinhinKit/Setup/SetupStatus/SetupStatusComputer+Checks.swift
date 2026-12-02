@@ -55,7 +55,7 @@ extension SetupStatusComputer {
             if reason == "script is empty" {
                 return broken("\(path) is empty — add commands or remove \(key) from config.yaml")
             }
-            return broken("missing or unreadable at \(path) — fix the path in config.yaml")
+            return broken("missing or unreadable at \(path) — fix \(key) in config.yaml")
         } catch {
             return broken("\(script ?? "") (unusable: \(error))")
         }
