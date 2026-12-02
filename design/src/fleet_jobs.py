@@ -4,8 +4,9 @@ German state frame.
 
 Usage, from design/src (run `python3 headless-fonts.py` once so text renders):
   python3 fleet_jobs.py
-Idempotent: the card is replaced in place at its position (the button does not change a row's height, so the windows
-keep their size). Patches a scratch copy and replaces kinhin-app.fig only when every step succeeds. Afterwards:
+Idempotent: the card is replaced in place at its position and the German frame is redrawn where it was. The button
+makes each row 6 units taller (a 22-unit row, not 16), so the Running windows' content grows by about 24; both have
+more than that free below the card (84 and 180 units), so their heights are unchanged. Patches a scratch copy and replaces kinhin-app.fig only when every step succeeds. Afterwards:
   openpencil eval ../kinhin-app.fig -w -q --stdin < bind.js
   openpencil lint ../kinhin-app.fig --fix -o ../kinhin-app.fig
 """
@@ -31,7 +32,17 @@ def replace_jobs(name, jsx):
 def run():
     replace_jobs("Fleet · Running (in-process)", fleet.jobs())
     replace_jobs("Fleet · Running (daemon)", fleet.jobs())
-    y = int(float(fq.js(f"""return Math.max(...{fq.PAGE}.children.map(f=>f.y+f.height))"""))) + 100
+    # Without the German frame itself, or a rerun would move it down by its own height each time.
+    y = (
+        int(
+            float(
+                fq.js(
+                    f"""return Math.max(...{fq.PAGE}.children.filter(f=>f.name!=="Fleet · Current jobs (German)").map(f=>f.y+f.height))"""
+                )
+            )
+        )
+        + 100
+    )
     fq.add_frame("Fleet · Current jobs (German)", fleet.jobs(de=True), 0, y)
     print("done")
 

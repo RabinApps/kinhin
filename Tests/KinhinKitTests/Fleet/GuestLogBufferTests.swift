@@ -78,15 +78,57 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertTrue(second.isCancelled)
     }
 
-    func testPagesFromBeforeTheJobStartedAreLeftOut() {
-        let buffer = GuestLogBuffer()
-        buffer.append("\(rs)KINHIN-STEP 1 1 a\n2026-12-01T10:00:00.1234567Z previous job\n")
-        buffer.append("\(rs)KINHIN-STEP 2 1 a\n2026-12-01T10:05:00Z this job\n")
-        let start = ISO8601DateFormatter().date(from: "2026-12-01T10:04:00Z")
+    func testPagesLastWrittenBeforeTheJobStartedAreLeftOut() {
+        let clock = Clock(Date(timeIntervalSince1970: 1_000))
+        let buffer = GuestLogBuffer(now: { clock.now })
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nprevious job\n")
+        clock.now = Date(timeIntervalSince1970: 1_300)
+        buffer.append("\(rs)KINHIN-STEP 2 1 a\nthis job\n")  // no job name change to reset on
+        let start = Date(timeIntervalSince1970: 1_250)
         XCTAssertEqual(buffer.text(runner: 1, since: start, currentOnly: false), "this job\n")
         XCTAssertEqual(buffer.text(runner: 1, since: nil, currentOnly: false), "previous job\n\nthis job\n")
-        let later = ISO8601DateFormatter().date(from: "2026-12-01T10:06:00Z")
-        XCTAssertNil(buffer.text(runner: 1, since: later, currentOnly: false), "nothing of the new job yet")
+        XCTAssertNil(buffer.text(runner: 1, since: Date(timeIntervalSince1970: 1_400), currentOnly: false))
+    }
+
+    func testAnEarlierJobsLastWriteJustBeforeTheNextJobStartsIsStillLeftOut() {
+        // Ten seconds apart: a clock-skew allowance on the guest's own timestamps would have kept it.
+        let clock = Clock(Date(timeIntervalSince1970: 1_000))
+        let buffer = GuestLogBuffer(now: { clock.now })
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nlast page of A\n")
+        XCTAssertNil(buffer.text(runner: 1, since: Date(timeIntervalSince1970: 1_010 - 2), currentOnly: false))
+    }
+
+    func testARestartedStreamStartsItsOwnPagesAndTheTailResumes() {
+        let buffer = GuestLogBuffer()
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nfirst stream\n")
+        buffer.beginStream()
+        buffer.append("\(rs)KINHIN-STEP 1 1 a\nsecond stream\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: false), "first stream\n\nsecond stream\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "second stream\n")
+        XCTAssertFalse(StepLogTail.script(resuming: false).contains("RESUME=1"))
+        XCTAssertTrue(StepLogTail.script(resuming: true).hasPrefix("RESUME=1\n"))
+    }
+
+    private final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Date
+        init(_ date: Date) { value = date }
+        var now: Date {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+
+    func testCancellingAllTailsStopsEveryOne() async {
+        let buffers = GuestLogBuffers()
+        let one = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        let two = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        buffers.startTail(for: "vm-1") { one }
+        buffers.startTail(for: "vm-2") { two }
+        buffers.cancelAllTails()
+        XCTAssertTrue(one.isCancelled)
+        XCTAssertTrue(two.isCancelled)
     }
 
     func testOneChattyRunnerDoesNotEvictAnotherRunnersOutput() {

@@ -110,9 +110,11 @@ jobs:
         if: matrix.language == 'swift'
         # CodeQL's tracer is an x86_64 binary (Rosetta on Apple Silicon) with no arm64e slice, so it cannot follow arm64
         # children: an arm64 build compiles untraced ("no source code seen"), while a plain build mixes x86_64 processes
-        # with SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64. If this still fails on
-        # kinhin-xcode, set SWIFT_RUNNER back to macos-latest and drop `arch -x86_64`.
-        run: arch -x86_64 swift build
+        # with SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64. The x86_64 run then fails
+        # on SwiftPM's manifest sandbox, `/usr/bin/sandbox-exec`, which has no x86_64 slice ("Bad CPU type in
+        # executable"), so the sandbox is off; the runner is a throwaway build host for this repository's own code.
+        # If this still fails on kinhin-xcode, set SWIFT_RUNNER back to macos-latest and drop `arch -x86_64`.
+        run: arch -x86_64 swift build --disable-sandbox
 
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4

@@ -86,8 +86,8 @@ final class LiveLogFallbackTests: XCTestCase {
 
     func testAJobDoesNotShowThePreviousJobsOutputOnTheSameRunner() {
         let engine = makeEngine()
-        fill(engine)  // pages stamped 2026-12-01T10:00:00Z and :01Z
-        let started = ISO8601DateFormatter().date(from: "2026-12-01T10:30:00Z")
+        fill(engine)  // the previous job's pages, received just now
+        let started = Date().addingTimeInterval(60)  // after everything the buffer has been sent
         let next = PipelineJob(id: "j2", name: "CI", state: .running, startedAt: started, isCurrent: true)
         XCTAssertNil(engine.liveLog(vmID: "vm-1", job: next, step: nil), "its first page is not written yet")
     }
