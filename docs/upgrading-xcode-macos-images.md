@@ -127,7 +127,8 @@ The Apple container and Docker images follow the registry too, under the global 
 per-image `update:`). They are tracked as `container:<image>` and `docker:<image>`, and `kinhin image update --image NAME`
 takes the plain name. Their base is usually a Docker Hub name like `ubuntu:24.04`, which kinhin resolves against Docker
 Hub the way `docker pull` would. The same rules apply: a base pinned with `@sha256:` is never touched, and the first check
-takes a baseline.
+takes a baseline. A name that has no public image on the registry, such as a Linux image you built locally, is reported as
+`not tracked` by `kinhin image update`: it gets no baseline, raises no warning and is never rebuilt by an update.
 
 One difference matters. **A plain `kinhin image prepare` (or the app's Rebuild) of a Linux image starts from the previous
 bake**, so it stays incremental and never picks up a newer base. An update bakes on the registry base at the digest it
