@@ -26,13 +26,16 @@ extension GeneralConfigEditor.Snapshot {
         public var platform: String?
         /// `enabled:` as written (nil = not set, so on); only `false` is ever written back.
         public var enabled: Bool?
+        /// `provision_script:` as written; carried so rewriting the pool keeps it.
+        public var provisionScript: String?
 
         public init(
             name: String, image: String? = nil, baseImage: String? = nil, cpus: Int? = nil, memoryGB: Int? = nil,
             labels: [String]? = nil, fleetLabels: Bool? = nil, minIdle: Int? = nil, docker: Bool? = nil,
             dockerCache: Bool? = nil, flags: [String]? = nil, max: Int? = nil, platform: String? = nil,
-            enabled: Bool? = nil, dockerBuildCache: Bool? = nil
+            enabled: Bool? = nil, dockerBuildCache: Bool? = nil, provisionScript: String? = nil
         ) {
+            self.provisionScript = provisionScript
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.name = name
@@ -60,7 +63,8 @@ extension GeneralConfigEditor.Snapshot {
                     // `{ cache: true }` is the default spelled out: kept as nil, so a rewrite writes `docker: true`.
                     dockerCache: entry.docker?.cache == false ? false : nil, flags: entry.flags, max: entry.max,
                     platform: entry.platform, enabled: entry.enabled,
-                    dockerBuildCache: entry.docker?.buildCache == true ? true : nil)
+                    dockerBuildCache: entry.docker?.buildCache == true ? true : nil,
+                    provisionScript: entry.provisionScript)
             }
         }
 
@@ -88,6 +92,7 @@ extension GeneralConfigEditor.Snapshot {
             if let flags { body.append("\(key)flags: \(list(flags))") }
             if let max { body.append("\(key)max: \(max)") }
             if let platform { body.append("\(key)platform: \(YAMLText.quoted(platform))") }
+            if let provisionScript { body.append("\(key)provision_script: \(YAMLText.quoted(provisionScript))") }
             return body.isEmpty ? ["\(indent)\(name): {}"] : ["\(indent)\(name):"] + body
         }
     }

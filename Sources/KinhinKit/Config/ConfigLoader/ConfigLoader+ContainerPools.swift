@@ -29,7 +29,7 @@ extension ConfigLoader {
     /// Every pool of `container.pools`, sorted by name: each key a pool leaves out comes from `defaults` (the
     /// section's top-level keys), and every value is checked as the same key on `container:` is, under the pool's own
     /// key path. Across pools: no two with the same labels and platform (a job could not tell them apart), and no image
-    /// baked from two different bases or for two platforms.
+    /// baked from two different bases, for two platforms or with two provision scripts.
     private static func parsedPools(
         _ container: PartialConfig.PartialContainer, defaults: KinhinConfig.ContainerConfig, defaultImage: String?
     ) throws -> [KinhinConfig.ContainerConfig.Pool] {
@@ -47,7 +47,7 @@ extension ConfigLoader {
             let platform: LinuxPlatform
         }
         var labelSets: [LabelSet: String] = [:]
-        var bakes: [String: (pool: String, base: String?, platform: LinuxPlatform)] = [:]
+        var bakes: [String: (pool: String, base: String?, platform: LinuxPlatform, script: String?)] = [:]
         for pool in pools {
             // `runner` and `runner:latest` are one baked image, so they must agree on base and platform too.
             let bakeKey = ImageInventory.ociRunnableReference(pool.image)
@@ -69,7 +69,13 @@ extension ConfigLoader {
                         + "platforms; one image is baked for one platform (give the \(pool.platform.rawValue) pool an "
                         + "image of its own)")
             }
-            bakes[bakeKey] = (pool.name, pool.baseImage, pool.platform)
+            if let other = bakes[bakeKey], other.script != pool.provisionScript {
+                throw ConfigError.invalid(
+                    "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but name different "
+                        + "provision_script values; one image is baked with one script (give a pool an image of its own)"
+                )
+            }
+            bakes[bakeKey] = (pool.name, pool.baseImage, pool.platform, pool.provisionScript)
         }
         return pools
     }
@@ -116,6 +122,10 @@ extension ConfigLoader {
             fleetLabels: entry.fleetLabels ?? defaults.fleetLabels, minIdle: minIdle,
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
-            enabled: (entry.enabled ?? true) && defaults.enabled)
+            enabled: (entry.enabled ?? true) && defaults.enabled,
+            provisionScript: try entry.provisionScript.map {
+                try validatedProvisionScript($0, key: "\(key).provision_script")
+            }
+                ?? defaults.provisionScript)
     }
 }

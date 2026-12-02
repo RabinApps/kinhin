@@ -50,7 +50,8 @@ enum ImageCommand {
                 platform: platformOverride ?? container?.platform(forImage: image) ?? .arm64,
                 docker: container?.bakesDocker(image: image) ?? false,
                 // The flag wins over the config key, as on the VM path.
-                provisionScriptPath: flag("--provision-script", in: args) ?? container?.provisionScript)
+                provisionScriptPath: flag("--provision-script", in: args) ?? container?.provisionScript(forImage: image)
+            )
         }
         if args.contains("--all") {
             if hasFlag("--target", in: args) {
