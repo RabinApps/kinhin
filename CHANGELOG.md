@@ -4,6 +4,14 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- A `container.pools:` entry can set its own `provision_script`, so it bakes into that pool's image only; a pool that leaves it out takes `container.provision_script`. `examples/linux-android/provision-android.sh` uses it to bake a JDK, the Android SDK and the NDK into a `linux/amd64` pool. See [Android SDK on Linux](docs/toolchains.md#android-sdk-on-linux).
+
+**Fixed**
+
+- Editing the container section in the app no longer drops `container.provision_script` from `config.yaml`.
+
 ## v0.0.1-beta-8
 
 **Added**
