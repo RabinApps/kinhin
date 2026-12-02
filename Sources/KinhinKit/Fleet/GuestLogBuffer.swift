@@ -46,7 +46,15 @@ enum StepLogTail {
               # A header only when the file changes: one file's bytes stay contiguous, so a multi-byte
               # character split across two chunks is not cut by a header.
               if [ "$last" != "$f" ]; then
-                printf '\036KINHIN-STEP %s\n' "$(cat "$d/$k.ord")"
+                # The runner (actions-runner is 1, actions-runner-N is N; anything else 1) and the job the page
+                # belongs to (the page's name up to the first underscore: the job's timeline id), so several
+                # runners on one VM, and the successive jobs of a non-ephemeral runner, stay apart.
+                case "$f" in
+                  */actions-runner-[0-9]*/*) r="${f#*/actions-runner-}"; r="${r%%/*}" ;;
+                  *) r=1 ;;
+                esac
+                b="${f##*/}"; b="${b%.log}"; b="${b%%_*}"
+                printf '\036KINHIN-STEP %s %s %s\n' "$(cat "$d/$k.ord")" "$r" "$b"
                 last="$f"
               fi
               tail -c +$((off + 1)) "$f" | head -c $((size - off))
@@ -75,14 +83,17 @@ extension Runtime {
     /// Streams the runner's live step output into `buffer` until the task is cancelled, the instance goes away or
     /// the runtime has no live output (then it returns quietly and the forge's log is all there is).
     func streamStepLogs(_ id: String, ip: String?, into buffer: GuestLogBuffer) async {
+        Log.info(id, "streaming live step output")
         do {
             try await streamExec(id, ip: ip, StepLogTail.script, timeout: 6 * 3600 + 60) { buffer.append($0) }
+            Log.info(id, "live step output stream ended")
         } catch is CancellationError {
             return
         } catch StepLogStreamError.unsupported {
-            return
+            Log.info(id, "live step output is not available on this runtime; the forge's log is used")
         } catch {
-            Log.debug(id, "live step output ended: \(error.localizedDescription)")
+            // Info, not debug: this is why the pipeline pane shows no output for a running job.
+            Log.info(id, "live step output ended: \(error.localizedDescription)")
         }
     }
 }
@@ -95,6 +106,10 @@ extension Runtime {
 final class GuestLogBuffer: Sendable {
     struct Section: Sendable, Equatable {
         var ordinal: Int
+        /// The runner on the VM (1-based; `actions-runner-N` is N) whose page this is.
+        var runner = 1
+        /// The job the page belongs to, when the header names one: a new job on a runner starts its output afresh.
+        var job: String?
         var text = ""
         /// The trailing line with no newline yet.
         var partial = ""
@@ -133,23 +148,35 @@ final class GuestLogBuffer: Sendable {
                 }
                 Self.file(before, into: &state)
                 let header = state.pending[afterMarker..<newline]
-                if header.hasPrefix(StepLogTail.markerWord),
-                    let ordinal = Int(header.dropFirst(StepLogTail.markerWord.count))
-                {
-                    if state.sections.last?.ordinal != ordinal {
-                        if let index = state.sections.firstIndex(where: { $0.ordinal == ordinal }) {
-                            // Output of an earlier page again: keep appending to it, as the latest.
-                            let section = state.sections.remove(at: index)
-                            state.sections.append(section)
-                        } else {
-                            state.sections.append(Section(ordinal: ordinal))
-                        }
+                if header.hasPrefix(StepLogTail.markerWord) {
+                    // `<ordinal> [<runner> [<job>]]`; an older script sent the ordinal alone.
+                    let fields = header.dropFirst(StepLogTail.markerWord.count).split(separator: " ")
+                    if let ordinal = fields.first.flatMap({ Int($0) }) {
+                        let runner = fields.count > 1 ? Int(fields[1]) ?? 1 : 1
+                        let job = fields.count > 2 ? String(fields[2]) : nil
+                        Self.open(ordinal: ordinal, runner: runner, job: job, into: &state)
                     }
                 }
                 state.pending = String(state.pending[state.pending.index(after: newline)...])
             }
             Self.trim(&state, limit: limit)
         }
+    }
+
+    /// Makes the page `ordinal` the one output goes to.
+    private static func open(ordinal: Int, runner: Int, job: String?, into state: inout State) {
+        if state.sections.last?.ordinal == ordinal { return }
+        if let index = state.sections.firstIndex(where: { $0.ordinal == ordinal }) {
+            // Output of an earlier page again: keep appending to it, as the latest.
+            let section = state.sections.remove(at: index)
+            state.sections.append(section)
+            return
+        }
+        // A runner that starts another job leaves the previous job's output behind.
+        if let job, let previous = state.sections.last(where: { $0.runner == runner })?.job, previous != job {
+            state.sections.removeAll { $0.runner == runner }
+        }
+        state.sections.append(Section(ordinal: ordinal, runner: runner, job: job))
     }
 
     /// Output before the first header has no page to belong to and is dropped.
@@ -184,10 +211,12 @@ final class GuestLogBuffer: Sendable {
         }
     }
 
-    /// The output so far: the section running now (`currentOnly`) or every section in order; nil when empty.
-    func text(currentOnly: Bool) -> String? {
+    /// The output of one runner so far: its section running now (`currentOnly`) or every section in order; nil when
+    /// empty. With no `runner`, the whole VM's: the section running now is the latest page of any runner.
+    func text(runner: Int? = nil, currentOnly: Bool) -> String? {
         state.withLock { state in
-            let sections = currentOnly ? Array(state.sections.suffix(1)) : state.sections
+            let own = runner.map { r in state.sections.filter { $0.runner == r } } ?? state.sections
+            let sections = currentOnly ? Array(own.suffix(1)) : own
             let text = sections.map { $0.text + $0.partial }.joined(separator: "\n")
             return text.isEmpty ? nil : text
         }
@@ -197,6 +226,7 @@ final class GuestLogBuffer: Sendable {
 /// Per-instance buffers.
 final class GuestLogBuffers: Sendable {
     private let buffers = Mutex<[String: GuestLogBuffer]>([:])
+    private let tails = Mutex<[String: Task<Void, Never>]>([:])
 
     /// The buffer for `id`, made on first use.
     func buffer(for id: String) -> GuestLogBuffer {
@@ -210,5 +240,18 @@ final class GuestLogBuffers: Sendable {
 
     func existing(for id: String) -> GuestLogBuffer? { buffers.withLock { $0[id] } }
 
-    func remove(_ id: String) { buffers.withLock { _ = $0.removeValue(forKey: id) } }
+    /// Runs the instance's tail task for as long as the instance lives: a non-ephemeral runner serves many jobs, so
+    /// nothing ends the stream until the instance is removed. A second start replaces the first.
+    func startTail(for id: String, _ make: () -> Task<Void, Never>) {
+        let task = make()
+        let replaced = tails.withLock { $0.updateValue(task, forKey: id) }
+        replaced?.cancel()
+    }
+
+    /// Stops the instance's tail and forgets its output.
+    func remove(_ id: String) {
+        buffers.withLock { _ = $0.removeValue(forKey: id) }
+        let task = tails.withLock { $0.removeValue(forKey: id) }
+        task?.cancel()
+    }
 }

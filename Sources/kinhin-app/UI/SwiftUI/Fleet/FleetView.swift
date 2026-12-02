@@ -151,11 +151,15 @@ struct FleetView: View {
                             Text(verbatim: model.jobLocation(for: row))
                                 .typeStyle(.caption)
                                 .foregroundStyle(.secondary)
+                            // Every row is a busy VM, and a busy VM always opens its pipeline.
+                            Button("View job") { model.pipelineClicked(row.vmID) }
+                                .controlSize(.small)
+                                .accessibilityLabel("View job \(model.jobTitle(for: row))")
                         }
                         .padding(.horizontal, Spacing.md - 2)
                         .padding(.vertical, Spacing.sm)
                         .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
-                        .accessibilityElement(children: .combine)
+                        .accessibilityElement(children: .contain)
                     }
                 }
             }

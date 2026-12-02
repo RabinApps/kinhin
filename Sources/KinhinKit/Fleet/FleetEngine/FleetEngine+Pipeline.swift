@@ -75,18 +75,28 @@ extension FleetEngine {
 
     /// The output streamed from inside the instance, for when the forge has none yet (GitHub publishes a job's
     /// log only after the job ends; Gitea has no log API). A running step shows the step running now; any other
-    /// step, or the whole job, shows everything streamed so far, since a finished step's page cannot be matched
-    /// to it reliably.
+    /// step, or the whole job, shows everything that runner has streamed so far, since a finished step's page
+    /// cannot be matched to it reliably.
     func liveLog(vmID: String, job: PipelineJob, step: PipelineStep?) -> PipelineLog? {
-        // The stream is this VM's own job: another job of the same run, or one of several runners sharing the
-        // VM (their pages interleave), is not what the buffer holds.
-        guard job.state == .running, job.isCurrent, config.runnersPerVM <= 1,
+        // Only the output of the runner executing this job: another job of the same run runs elsewhere, and the
+        // runners sharing a VM write separate pages.
+        guard job.state == .running, let runner = liveRunner(vmID: vmID, job: job),
             let buffer = guestLogs.existing(for: vmID)
         else { return nil }
         let currentStep = step?.state == .running
-        guard let raw = buffer.text(currentOnly: currentStep) else { return nil }
+        guard let raw = buffer.text(runner: runner, currentOnly: currentStep) else { return nil }
         let cleaned = PipelineLogText.clean(raw)
         return PipelineLog(text: cleaned.text, scope: currentStep ? .step : .job, truncated: cleaned.truncated)
+    }
+
+    /// Which of the VM's runners (1-based, the order of `runnerNames(of:)`) executes `job`, or nil when it is not
+    /// one of this VM's. The forge names the runner when it can; otherwise the job flagged as this VM's is the
+    /// only runner's job, and with several runners it cannot be told which.
+    func liveRunner(vmID: String, job: PipelineJob) -> Int? {
+        let count = max(1, config.runnersPerVM)
+        guard let name = job.runnerName else { return job.isCurrent && count == 1 ? 1 : nil }
+        if count == 1 { return name == vmID ? 1 : nil }
+        return (1...count).first { name == "\(vmID)-r\($0)" }
     }
 
     /// The runner names a VM registered: its own id, or `<id>-rN` per runner.

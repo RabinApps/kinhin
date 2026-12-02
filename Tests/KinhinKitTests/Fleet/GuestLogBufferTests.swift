@@ -36,6 +36,48 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertEqual(buffer.text(currentOnly: false), "b\n\na\nc\n")
     }
 
+    func testRunnersOnOneVMKeepSeparateOutput() {
+        let buffer = GuestLogBuffer()
+        buffer.append(
+            "\(rs)KINHIN-STEP 1 1 jobA\none\n\(rs)KINHIN-STEP 2 2 jobB\ntwo\n\(rs)KINHIN-STEP 3 1 jobA\nmore one\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: false), "one\n\nmore one\n")
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "two\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "more one\n")
+        XCTAssertNil(buffer.text(runner: 3, currentOnly: false))
+        XCTAssertEqual(buffer.text(currentOnly: true), "more one\n", "no runner: the latest page of any")
+    }
+
+    func testARunnerStartingAnotherJobLeavesTheOldJobsOutputBehind() {
+        let buffer = GuestLogBuffer()
+        buffer.append("\(rs)KINHIN-STEP 1 1 jobA\nold\n\(rs)KINHIN-STEP 2 2 other\nkept\n")
+        buffer.append("\(rs)KINHIN-STEP 3 1 jobB\nnew\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: false), "new\n")
+        XCTAssertEqual(buffer.text(runner: 2, currentOnly: false), "kept\n", "another runner is untouched")
+    }
+
+    func testAHeaderFromAnOlderScriptCountsAsRunnerOne() {
+        let buffer = GuestLogBuffer()
+        buffer.append("\(rs)KINHIN-STEP 1\nlegacy\n")
+        XCTAssertEqual(buffer.text(runner: 1, currentOnly: true), "legacy\n")
+    }
+
+    func testTheTailScriptNamesRunnerAndJobInItsHeader() {
+        XCTAssertTrue(StepLogTail.script.contains("KINHIN-STEP %s %s %s"))
+        XCTAssertTrue(StepLogTail.script.contains("actions-runner-[0-9]*"))
+    }
+
+    func testStartingATailTwiceCancelsTheFirstAndRemovingStopsIt() async {
+        let buffers = GuestLogBuffers()
+        let first = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        buffers.startTail(for: "vm-1") { first }
+        let second = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
+        buffers.startTail(for: "vm-1") { second }
+        XCTAssertTrue(first.isCancelled)
+        XCTAssertFalse(second.isCancelled)
+        buffers.remove("vm-1")
+        XCTAssertTrue(second.isCancelled)
+    }
+
     func testOutputBeforeAnyHeaderIsDropped() {
         let buffer = GuestLogBuffer()
         buffer.append("stray\n")
@@ -117,17 +159,17 @@ final class GuestLogBufferTests: XCTestCase {
         try "time=\"x\" level=info msg=\"[CI/build]   | gitea step output\"\n".write(
             to: gitea.appendingPathComponent("2026-12-01-task-1.log"), atomically: true, encoding: .utf8)
 
-        let buffer = GuestLogBuffer()
+        // One VM never runs both agents, so read the raw stream: the buffer would (rightly) treat the second file's
+        // different job as the runner moving on.
+        let raw = RawCollector()
         let run = Task {
             try await Shell().run(
                 ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
-                cwd: nil, timeout: 30, onStdout: { buffer.append($0) })
+                cwd: nil, timeout: 30, onStdout: { raw.add($0) })
         }
         defer { run.cancel() }
-        try await waitFor {
-            let all = buffer.text(currentOnly: false) ?? ""
-            return all.contains("azure task output") && all.contains("gitea step output")
-        }
+        try await waitFor { raw.text.contains("azure task output") && raw.text.contains("gitea step output") }
+        XCTAssertTrue(raw.text.contains("KINHIN-STEP 1 1 t\n"), "runner 1 and the job (page name up to the underscore)")
     }
 
     /// Consecutive chunks of one file carry no header between them, so a character split across two reads of the

@@ -256,24 +256,23 @@ extension FleetEngine {
             // Phase: ready (or straight to busy if it picked up a job immediately)
             updateRecord(id) { $0.phase = .ready }
 
+            // Stream the runners' live step output while jobs run: the forge publishes a job's log only once it is
+            // done. Best effort: a runtime without it just shows the forge's log. The stream tells the runners of a
+            // VM apart (several per VM) and the successive jobs of one (non-ephemeral), so it runs in every mode,
+            // for as long as the instance lives (`deleteVMRecord` and the ephemeral exit below stop it).
+            guestLogs.startTail(for: id) {
+                Task { await recordRuntime.streamStepLogs(id, ip: ip, into: guestLogs.buffer(for: id)) }
+            }
+
             // Scale-set runners are always one-job ephemeral, independent of
             // the fleet-wide classic-runner setting.
             if config.vm.ephemeral || isScaleSet {
-                // Stream the runner's live step output while the job runs: the forge publishes its log only
-                // once the job is done. Best effort: a runtime without it just shows the forge's log.
-                // Not with several runners per VM: their output interleaves and cannot be told apart.
-                let tail: Task<Void, Never>? =
-                    config.runnersPerVM > 1
-                    ? nil
-                    : Task { await recordRuntime.streamStepLogs(id, ip: ip, into: guestLogs.buffer(for: id)) }
-                defer {
-                    tail?.cancel()
-                    guestLogs.remove(id)
-                }
+                defer { guestLogs.remove(id) }
                 // The watch clears the spawn backoff once the runner is seen online.
                 try await awaitRunnerExit(id: id, forge: forge)
             } else {
-                // Nothing watches a classic runner: the script finishing is all the signal there is.
+                // Nothing watches a classic runner: the script finishing is all the signal there is. Its output
+                // keeps streaming until the VM is deleted.
                 noteSpawnSuccess(id)
             }
         } catch is CancellationError {
@@ -565,6 +564,7 @@ extension FleetEngine {
         }
         await finalize?.value
         endJobTrace(id: id, result: Self.traceResult(forDeleteReason: reason), error: nil)
+        guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
         store.remove(id: id)
         Log.info(id, "VM deleted")
     }
