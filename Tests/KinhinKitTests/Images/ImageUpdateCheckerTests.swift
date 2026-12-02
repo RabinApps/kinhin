@@ -6,7 +6,9 @@ import XCTest
 final class ImageUpdateCheckerTests: XCTestCase {
     private struct StubResolver: DigestResolving {
         var digest: String?
+        var notPublic = false
         func resolveDigest(_ reference: String) async throws -> String {
+            if notPublic { throw ImageError.notOnRegistry(reference: reference, host: "registry-1.docker.io") }
             guard let digest else { throw ImageError.malformedVersionFeed(feed: reference, reason: "offline") }
             return digest
         }
@@ -80,6 +82,17 @@ final class ImageUpdateCheckerTests: XCTestCase {
 
         guard case .checkFailed = status else { return XCTFail("expected checkFailed, got \(status)") }
         XCTAssertEqual(store.record(for: "xcode")?.current, "sha256:aa")
+    }
+
+    func testAnImageThePublicRegistryDoesNotHaveIsNotTrackedAndGetsNoBaseline() async throws {
+        let store = try makeStore()
+        let checker = ImageUpdateChecker(store: store, resolver: StubResolver(notPublic: true))
+
+        let status = try await checker.check(candidate())
+
+        guard case .notTracked(let why) = status else { return XCTFail("expected notTracked, got \(status)") }
+        XCTAssertTrue(why.contains("not a public image"), why)
+        XCTAssertNil(store.record(for: "xcode"), "an image with no registry never gets a baseline")
     }
 
     // MARK: - candidates

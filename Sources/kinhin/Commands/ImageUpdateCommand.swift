@@ -97,6 +97,7 @@ enum ImageUpdateCommand {
             return "\(name): no earlier bake was recorded, so \(short(digest)) is now the baseline"
         case .updateAvailable(let baked, let latest):
             return "\(name): newer version available (baked \(short(baked)), registry \(short(latest)))"
+        case .notTracked(let why): return "\(name): not tracked: \(why)"
         case .checkFailed(let why): return "\(name): could not check: \(why)"
         }
     }

@@ -112,6 +112,30 @@ final class RegistryDigestResolverTests: XCTestCase {
         }
     }
 
+    /// Docker Hub mints an anonymous token even for a repository that does not exist, then answers the manifest HEAD
+    /// with 401. That is "no public image by this name", not an unusable answer (a locally built image is one).
+    func testA401OrA403OnTheManifestMeansNoPublicImage() async {
+        for status in [401, 403] {
+            StubProtocol.handler = { request in
+                if request.url?.path == "/token" { return (200, Data(#"{"token":"anon"}"#.utf8), [:]) }
+                return (status, Data(), [:])
+            }
+            do {
+                _ = try await makeResolver().resolveDigest("custom-ubuntu-libatomic:latest")
+                XCTFail("expected HTTP \(status) to throw")
+            } catch let error as ImageError {
+                guard case .notOnRegistry(let reference, let host) = error else {
+                    return XCTFail("HTTP \(status): wrong error \(error)")
+                }
+                XCTAssertEqual(reference, "registry-1.docker.io/library/custom-ubuntu-libatomic:latest")
+                XCTAssertEqual(host, "registry-1.docker.io")
+                XCTAssertTrue(error.localizedDescription.contains("not a public image"), error.localizedDescription)
+            } catch {
+                XCTFail("wrong error type: \(error)")
+            }
+        }
+    }
+
     func testAMissingDigestHeaderIsAnErrorNotAGuess() async throws {
         // Token minting succeeds; the manifest HEAD answers without the header.
         StubProtocol.handler = { request in
