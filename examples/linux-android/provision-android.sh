@@ -16,6 +16,13 @@ JAVA_VERSION=17
 CMDLINE_TOOLS_BUILD=11076708
 
 ANDROID_HOME=/opt/android-sdk
+
+# NDK r26 ships Linux x86_64 host tools only (arm64 hosts arrive in r31), so refuse an arm64 image up front. Run the
+# pool as `platform: linux/amd64`, or move ANDROID_NDK_VERSION to r31 or later (checking its `clang` runs) for native arm64.
+if [ "$(uname -m)" != "x86_64" ]; then
+  echo "error: NDK ${ANDROID_NDK_VERSION} needs an x86_64 image; set the pool's platform to linux/amd64" >&2
+  exit 1
+fi
 export DEBIAN_FRONTEND=noninteractive
 
 # The JDK comes first: sdkmanager is a Java program.
@@ -56,4 +63,5 @@ PROFILE
 java -version
 "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list_installed
 test -d "$ANDROID_HOME/ndk/${ANDROID_NDK_VERSION}"
+"$ANDROID_HOME/ndk/${ANDROID_NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version
 test -d "$ANDROID_HOME/platforms/android-${ANDROID_API_LEVEL}"

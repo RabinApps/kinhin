@@ -239,12 +239,14 @@ Linux container images carry no Android SDK, and the catalog has no Android entr
 [`examples/linux-android/provision-android.sh`](../examples/linux-android/provision-android.sh) installs JDK 17, the
 Android command-line tools, platform-tools, one platform, build-tools and an NDK, then writes
 `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME` and `PATH` to `/etc/profile.d/kinhin-android.sh` for
-runner login shells. It runs natively on the default `linux/arm64` platform, so nothing is emulated.
+runner login shells. The pinned NDK (r26) ships only x86_64 Linux host tools, so the Android pool runs `linux/amd64`,
+under Rosetta on Apple silicon; the script stops early on an arm64 image rather than bake an NDK that cannot run.
 
 ```yaml
 container:
   pools:
-    - name: linux-large-android # runs-on: kinhin-container-linux-large-android
+    linux-large-android: # runs-on: kinhin-container-linux-large-android
+      platform: linux/amd64 # the NDK has no Linux arm64 host tools before r31
       cpus: 4
       memory_gb: 12
       image: kinhin-ci-linux-android # its own image, so the script bakes here and nowhere else
@@ -252,7 +254,7 @@ container:
 ```
 
 ```bash
-kinhin image prepare --container
+kinhin image prepare --container --pool linux-large-android
 ```
 
 - **Versions are set in the script.** Edit the variables at its top and re-run prepare. kinhin runs the file verbatim, so
