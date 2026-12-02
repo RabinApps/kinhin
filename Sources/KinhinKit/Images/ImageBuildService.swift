@@ -84,14 +84,16 @@ public enum ImageBuildService {
         }
     }
 
-    /// The bake options for one Apple container pool image. The provision script is the section's own
-    /// `container.provision_script`; the top-level (macOS VM) one never applies to a Linux bake.
+    /// The bake options for one Apple container pool image. The provision script is the pool's own
+    /// `provision_script`, else the section's `container.provision_script`; the top-level (macOS VM) one never applies
+    /// to a Linux bake.
     static func containerOptions(
         _ container: KinhinConfig.ContainerConfig, target: String, base: String
     ) -> LinuxImageOptions {
         LinuxImageOptions(
             image: base, target: target, platform: container.platform(forImage: target),
-            docker: container.bakesDocker(image: target), provisionScriptPath: container.provisionScript)
+            docker: container.bakesDocker(image: target),
+            provisionScriptPath: container.provisionScript(forImage: target))
     }
 
     /// The bake options for the Docker image (its own `docker.provision_script`, as for containers).

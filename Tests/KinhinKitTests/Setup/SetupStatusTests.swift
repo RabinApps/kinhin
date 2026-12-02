@@ -284,6 +284,21 @@ final class SetupStatusTests: XCTestCase {
         XCTAssertEqual(container?.ok, true)
     }
 
+    func testAPoolsBrokenProvisionScriptNamesThePoolsKey() async throws {
+        var cfg = config()
+        cfg.container = KinhinConfig.ContainerConfig(
+            image: "ci",
+            pools: [.init(name: "android", image: "ci", provisionScript: "/nonexistent/pool-\(UUID()).sh")])
+        let computer = SetupStatusComputer(
+            host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
+            config: .loaded(cfg), accountTokensStored: ["github": true])
+        let status = await computer.compute()
+        XCTAssertNil(status.checks.first { $0.id == "container-provision-script" })
+        let row = status.checks.first { $0.id == "container-provision-script-android" }
+        XCTAssertEqual(row?.ok, false)
+        XCTAssertTrue(row?.detail.contains("container.pools.android.provision_script") ?? false, row?.detail ?? "")
+    }
+
     func testValidProvisionScriptProducesGreenRow() async throws {
         let path = try writeTempScript("#!/bin/bash\nmise install go@1.23.4\n")
         let computer = SetupStatusComputer(

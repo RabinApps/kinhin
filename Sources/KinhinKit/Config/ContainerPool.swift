@@ -32,14 +32,18 @@ extension KinhinConfig.ContainerConfig {
         /// Whether the pool takes jobs (`enabled:`, and the section's own `enabled:` for every pool). A disabled pool
         /// keeps its settings but is out of routing, scheduling and the Fleet page; its running instances drain.
         public var enabled: Bool
+        /// Host path of the script `kinhin image prepare --container` runs as root in this pool's image: the pool's own
+        /// `provision_script`, else the section's; nil = none.
+        public var provisionScript: String?
 
         public init(
             name: String, image: String, baseImage: String? = nil, cpus: Int = KinhinConfig.ContainerConfig.defaultCPUs,
             memoryGB: Int = KinhinConfig.ContainerConfig.defaultMemoryGB, labels: [String]? = nil,
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true
+            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil
         ) {
+            self.provisionScript = provisionScript
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.name = name
@@ -64,7 +68,8 @@ extension KinhinConfig.ContainerConfig {
                 memoryGB: section.memoryGB, labels: section.labels, fleetLabels: section.fleetLabels,
                 minIdle: section.minIdle, docker: section.docker, dockerCache: section.dockerCache,
                 dockerBuildCache: section.dockerBuildCache, flags: section.flags,
-                platform: section.platform, enabled: section.enabled)
+                platform: section.platform, enabled: section.enabled,
+                provisionScript: section.provisionScript)
         }
 
         /// Whether the pool's runners pull through the Docker Hub cache: Docker on, and the cache not turned off.
@@ -173,5 +178,22 @@ extension KinhinConfig.ContainerConfig {
     /// one), else the section's own.
     public func platform(forImage image: String) -> LinuxPlatform {
         pools(running: image).first?.platform ?? platform
+    }
+
+    /// The script baked into `image`: the `provision_script` of the named pools that run it (the loader keeps it to
+    /// one), else the section's own.
+    public func provisionScript(forImage image: String) -> String? {
+        pools(running: image).first.map(\.provisionScript) ?? provisionScript
+    }
+
+    /// Every provision script a bake of this section can run, each path once, with the pool that names it: nil for
+    /// the section's own `provision_script` (which pools that leave theirs out inherit).
+    public var provisionScripts: [(path: String, pool: String?)] {
+        var seen = Set<String>()
+        let all = [(provisionScript, String?.none)] + pools.map { ($0.provisionScript, Optional($0.name)) }
+        return all.compactMap { path, pool in
+            guard let path, seen.insert(path).inserted else { return nil }
+            return (path, pool)
+        }
     }
 }

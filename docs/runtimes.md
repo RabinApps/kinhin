@@ -265,6 +265,9 @@ container:
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in each pool's image after the agents install
 ```
 
+Need to build Android apps on a Linux pool? Bake the SDK and NDK into its image with a provision script; see
+[Android SDK on Linux](toolchains.md#android-sdk-on-linux).
+
 Install it with `kinhin setup repair container`, or by hand with `brew install container` and
 `container system start --enable-kernel-install` (the flag installs the default Linux kernel; without it `container run`
 fails). Then run `kinhin image prepare --container`. [Full install steps](install.md#installing-a-linux-runtime).
@@ -469,7 +472,7 @@ container:
 - **Images.** `kinhin image prepare --container --pool NAME` bakes one pool's image on its `base_image`;
   `--container --all` bakes every pool's image, each shared image once. A shared image gets Docker when any pool that
   runs it has `docker: true` (dockerd only starts in the pools that ask for it), and two pools sharing an image must
-  name the same `base_image` and `platform`. `kinhin image prune` keeps every pool's image. A pool whose image is not built yet is
+  name the same `base_image`, `platform` and `provision_script`. `kinhin image prune` keeps every pool's image. A pool whose image is not built yet is
   left out (logged once, and `kinhin doctor` says so): its jobs wait and its `min_idle` is skipped, instead of failed
   starts holding every pool back. kinhin rechecks the local images every minute, so a pool starts within a minute of
   its bake.

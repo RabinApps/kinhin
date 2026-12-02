@@ -27,7 +27,7 @@ prepare and leaves the previous image intact.
 - **Tart VM:** the top-level `provision_script` runs as the `admin` user on the guest's OS (macOS: `brew`, `mise`).
 - **Docker and Apple container:** `docker.provision_script` and `container.provision_script` run as `root` in a
   Debian/Ubuntu image, so write them for `apt-get` (and `mise`), not `brew`. The container key applies to every pool's
-  image. The top-level key is never used for these, so a macOS script cannot break a Linux bake.
+  image unless a `container.pools:` entry sets its own `provision_script`. The top-level key is never used for these, so a macOS script cannot break a Linux bake.
 - `--provision-script FILE` overrides the key for the runtime being prepared.
 
 ```bash
@@ -227,10 +227,44 @@ Run `kinhin toolchains` for the full list. Everything installs on macOS and Linu
 **Stacks** bundle several pieces:
 
 - `flutter[@version]`: Flutter SDK (default `stable`), plus fvm and CocoaPods on macOS. On Linux it builds web and
-  Linux desktop out of the box; Android needs `java` and an Android SDK you provide, and iOS needs macOS.
+  Linux desktop out of the box; Android needs `java` and an Android SDK you provide (see [Android SDK on Linux](#android-sdk-on-linux)), and iOS needs
+  macOS.
 - `expo[@version]`: `eas-cli` (needs node).
 - `react-native`: watchman, CocoaPods and JDK 17 (macOS). Add node yourself if you build JS.
 - `vercel[@version]` and `cloudflare[@version]`: the `vercel` and `wrangler` CLIs (need node).
+
+### Android SDK on Linux
+
+Linux container images carry no Android SDK, and the catalog has no Android entry, so bake one with a provision script.
+[`examples/linux-android/provision-android.sh`](../examples/linux-android/provision-android.sh) installs JDK 17, the
+Android command-line tools, platform-tools, one platform, build-tools and an NDK, then writes
+`JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME` and `PATH` to `/etc/profile.d/kinhin-android.sh` for
+runner login shells. The pinned NDK (r26) ships only x86_64 Linux host tools, so the Android pool runs `linux/amd64`,
+under Rosetta on Apple silicon; the script stops early on an arm64 image rather than bake an NDK that cannot run.
+
+```yaml
+container:
+  pools:
+    linux-large-android: # runs-on: kinhin-container-linux-large-android
+      platform: linux/amd64 # the NDK has no Linux arm64 host tools before r31
+      cpus: 4
+      memory_gb: 12
+      image: kinhin-ci-linux-android # its own image, so the script bakes here and nowhere else
+      provision_script: "~/kinhin/provision-android.sh" # a copy of the example, with your versions
+```
+
+```bash
+kinhin image prepare --container --pool linux-large-android
+```
+
+- **Versions are set in the script.** Edit the variables at its top and re-run prepare. kinhin runs the file verbatim, so
+  an environment variable set in your shell is not seen inside the image.
+- **A pool's `provision_script` bakes into its own image only.** A pool that leaves it out takes the section's
+  `container.provision_script`, if any. Pools that share an image must agree on the script (the config is rejected
+  otherwise), so give the Android pool an `image:` of its own.
+- **Builds, not emulators.** This covers `./gradlew assembleDebug`, lint and unit tests. A microVM has no nested
+  virtualization, so the Android emulator would run in software and is not worth it; run instrumented tests on a
+  macOS runner.
 
 ### Derived images
 

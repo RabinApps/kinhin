@@ -78,12 +78,16 @@ extension GeneralConfigEditor {
             public var dockerBuildCache: Bool
             /// `container.registry_cache_ttl_hours` as written, carried so a rewrite keeps it.
             public var registryCacheTTLHours: Int?
+            /// `container.provision_script` as written, carried so a rewrite keeps it (pools that leave their own out
+            /// inherit it).
+            public var provisionScript: String?
             public init(
                 image: String, cpus: Int, memoryGB: Int, baseImage: String? = nil, labels: [String]? = nil,
                 fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false, dockerCache: Bool = true,
                 flags: [String] = [], platform: String? = nil, pools: [ContainerPool] = [], enabled: Bool = true,
-                dockerBuildCache: Bool = false, registryCacheTTLHours: Int? = nil
+                dockerBuildCache: Bool = false, registryCacheTTLHours: Int? = nil, provisionScript: String? = nil
             ) {
+                self.provisionScript = provisionScript
                 self.enabled = enabled
                 self.dockerBuildCache = dockerBuildCache
                 self.registryCacheTTLHours = registryCacheTTLHours
@@ -180,7 +184,7 @@ extension GeneralConfigEditor {
                     fleetLabels: $0.fleetLabels, minIdle: $0.minIdle ?? 0, docker: $0.docker?.enabled ?? false,
                     dockerCache: $0.docker?.cache ?? true, flags: $0.flags ?? [], platform: $0.platform, pools: pools,
                     enabled: $0.enabled ?? true, dockerBuildCache: $0.docker?.buildCache ?? false,
-                    registryCacheTTLHours: $0.registryCacheTTLHours)
+                    registryCacheTTLHours: $0.registryCacheTTLHours, provisionScript: $0.provisionScript)
             },
             docker: partial.docker.map {
                 .init(
