@@ -8,6 +8,9 @@
 
 - A `container.pools:` entry can set its own `provision_script`, so it bakes into that pool's image only; a pool that leaves it out takes `container.provision_script`. `examples/linux-android/provision-android.sh` uses it to bake a JDK, the Android SDK and the NDK into a `linux/amd64` pool. See [Android SDK on Linux](docs/toolchains.md#android-sdk-on-linux).
 - The Fleet tab's **Current jobs** card has a **View job** button on each row that opens that job's pipeline, as the **Pipeline** button on the instance row does.
+- A new guide, [Runner image recipes](docs/runner-images.md), collects example runner images you can copy: a macOS
+  image that boots iOS simulators and an Android emulator on demand, plus browser, mobile-release and Linux Android
+  pools.
 
 **Fixed**
 

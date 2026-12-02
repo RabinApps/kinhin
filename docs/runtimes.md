@@ -40,7 +40,8 @@ exists. By hand, the first two steps are `tart clone ghcr.io/cirruslabs/macos-ta
 ### Multiple macOS images
 
 Besides the main `image:`, you can keep extra named images, each baked on its own base, for example one on a Cirrus
-`-xcode` image for jobs that need full Xcode:
+`-xcode` image for jobs that need full Xcode (ready-made examples, including iOS simulators and an Android emulator,
+are in [Runner image recipes](runner-images.md)):
 
 ```yaml
 image: "tahoe-base"

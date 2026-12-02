@@ -240,7 +240,8 @@ Linux container images carry no Android SDK, and the catalog has no Android entr
 Android command-line tools, platform-tools, one platform, build-tools and an NDK, then writes
 `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME` and `PATH` to `/etc/profile.d/kinhin-android.sh` for
 runner login shells. The pinned NDK (r26) ships only x86_64 Linux host tools, so the Android pool runs `linux/amd64`,
-under Rosetta on Apple silicon; the script stops early on an arm64 image rather than bake an NDK that cannot run.
+under Rosetta on Apple silicon; the script stops early on an arm64 image rather than bake an NDK that cannot run. More
+images to copy are in [Runner image recipes](runner-images.md).
 
 ```yaml
 container:
