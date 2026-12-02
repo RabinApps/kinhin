@@ -71,8 +71,8 @@ extension ConfigLoader {
             }
             if let other = bakes[bakeKey], other.script != pool.provisionScript {
                 throw ConfigError.invalid(
-                    "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but name different "
-                        + "provision_script values; one image is baked with one script (give a pool an image of its own)"
+                    "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but resolve to "
+                        + "different provision_script values; one image is baked with one script (give a pool an image of its own)"
                 )
             }
             bakes[bakeKey] = (pool.name, pool.baseImage, pool.platform, pool.provisionScript)

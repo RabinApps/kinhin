@@ -58,6 +58,7 @@ extension GeneralConfigEditor {
         if !c.flags.isEmpty { lines.append("  flags: [\(c.flags.map(YAMLText.quoted).joined(separator: ", "))]") }
         if let platform = c.platform, !platform.isEmpty { lines.append("  platform: \(YAMLText.quoted(platform))") }
         if let ttl = c.registryCacheTTLHours { lines.append("  registry_cache_ttl_hours: \(ttl)") }
+        if let script = c.provisionScript { lines.append("  provision_script: \(YAMLText.quoted(script))") }
         if !c.pools.isEmpty {
             lines.append("  pools:")
             lines += c.pools.flatMap { $0.lines(indent: "    ") }
