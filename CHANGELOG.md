@@ -4,8 +4,13 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- The Fleet tab's **Current jobs** card has a **View job** button on each row that opens that job's pipeline, as the **Pipeline** button on the instance row does.
+
 **Fixed**
 
+- Live step output now works for every runner mode. Classic non-ephemeral runners and VMs with `runners_per_vm` above 1 used to show "GitHub has no output for this step (yet)" until the job ended, because the in-instance stream only ran for one ephemeral runner per VM. The stream now runs for every instance, tells the runners of a VM apart, and starts afresh for each job of a non-ephemeral runner. `kinhin logs` reports when a runtime can't stream. See [the app](docs/app.md).
 - `kinhin image update` reports a Linux image whose name is not a public registry image (one you built locally, or a private one) as `not tracked` instead of `could not check: ... unusable payload`. A registry answering HTTP 401 or 403 to the anonymous read means there is nothing to follow, so no baseline is recorded, no warning is raised and an update never rebuilds it. A 404 and an unreachable registry are still reported as a failed check.
 
 ## v0.0.1-beta-8

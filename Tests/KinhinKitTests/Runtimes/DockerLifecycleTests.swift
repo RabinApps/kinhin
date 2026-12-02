@@ -144,7 +144,11 @@ final class DockerLifecycleTests: XCTestCase {
         await engine.recoverIfNeeded()
         try await Task.sleep(for: .seconds(1))
 
-        XCTAssertFalse(shell.argvSnapshot().contains { $0.contains("exec") }, "a live runner is not registered again")
+        // The adopted runner's live-output tail also runs over exec; only a registration script is the failure.
+        XCTAssertFalse(
+            shell.argvSnapshot().contains { argv in
+                argv.contains("exec") && argv.contains { $0.contains("config.sh") }
+            }, "a live runner is not registered again")
         XCTAssertEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .ready)
         await engine.detachKeepingInstances()
     }

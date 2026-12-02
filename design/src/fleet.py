@@ -62,8 +62,14 @@ def queued(daemon=False,state="list",de=False):
     tail=status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.","warn") if daemon else forge
     sub=("Oldest first · 17 queued" if more else "Oldest first · 5 queued")
     return card("Queued work",sub,qlist(QJOBS,more=more)+tail)
-def jobs():
-    return card("Current jobs","",vcol(row("build — acme/web","runner-a1 · busy"),row("test — acme/api","vm-b1 · runner 1 · busy"),row("lint — acme/api","vm-b1 · runner 2 · busy"),row("Running a job","kinhin-3 · busy"),gap=6))
+def jrow(l,loc,label="View job"):
+    """One Current jobs row: title, then location and a View job button."""
+    return row(l,hrow(T(loc,13,400,TX2),sbtn(label),gap=8,fill=False))
+def jobs(de=False):
+    if de:
+        return card("Aktuelle Jobs","",vcol(jrow("build — acme/web","runner-a1 · beschäftigt",label="Job ansehen"),jrow("test — acme/api","vm-b1 · Runner 1 · beschäftigt",label="Job ansehen"),jrow("Job läuft","kinhin-3 · beschäftigt",label="Job ansehen"),gap=6))
+    # Every row is a busy VM, and a busy VM always opens its pipeline (FleetDiagramModel.opensPipeline), so every row has the button.
+    return card("Current jobs","",vcol(jrow("build — acme/web","runner-a1 · busy"),jrow("test — acme/api","vm-b1 · runner 1 · busy"),jrow("lint — acme/api","vm-b1 · runner 2 · busy"),jrow("Running a job","kinhin-3 · busy"),gap=6))
 def running(daemon):
     c=header("Running",OK,"background daemon" if daemon else "in-process engine",[btn("Pause"),btn("Stop")])
     c+=banner("warn","Disk is almost full — new VMs are held until space frees up.",sbtn("Dismiss"))

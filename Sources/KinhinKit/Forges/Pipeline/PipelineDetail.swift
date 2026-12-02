@@ -61,15 +61,20 @@ public struct PipelineJob: Codable, Sendable, Equatable, Identifiable {
     public let steps: [PipelineStep]
     /// True for the job this VM's runner is executing.
     public let isCurrent: Bool
+    /// The runner executing the job, when the forge names it (GitHub does). With several runners per VM this says
+    /// which of the VM's runners the job is on, so its live output can be told apart.
+    public let runnerName: String?
     /// Where the forge keeps the job's output (opaque to everything but that
     /// forge); nil when it can't be read.
     public let logRef: String?
 
     public init(
         id: String, name: String, state: PipelineStepState, startedAt: Date? = nil, finishedAt: Date? = nil,
-        url: String? = nil, steps: [PipelineStep] = [], isCurrent: Bool = false, logRef: String? = nil
+        url: String? = nil, steps: [PipelineStep] = [], isCurrent: Bool = false, logRef: String? = nil,
+        runnerName: String? = nil
     ) {
         self.logRef = logRef
+        self.runnerName = runnerName
         self.id = id
         self.name = name
         self.state = state

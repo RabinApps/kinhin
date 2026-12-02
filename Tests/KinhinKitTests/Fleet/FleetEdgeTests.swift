@@ -229,6 +229,18 @@ final class FleetEdgeTests: XCTestCase {
         XCTAssertEqual(record.job, "build")
     }
 
+    func testAClassicNonEphemeralRunnerStreamsLiveOutputToo() async throws {
+        let github = FakeGitHub()
+        github.queueDepth = 1
+        var cfg = makeTestConfig(repo: "acme")
+        cfg.vm.ephemeral = false
+        let ssh = FakeSSH()
+        let engine = makeEngine(config: cfg, tart: FakeTart(), github: github, ssh: ssh)
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) { !ssh.streamedScripts.isEmpty }
+        XCTAssertTrue(ssh.streamedScripts[0].contains("KINHIN-STEP"), "the step-output tail is what streams")
+    }
+
     func testAutoResumeNeverReleasesOnAForgeOutage() async throws {
         let tart = FakeTart()
         let github = FakeGitHub()

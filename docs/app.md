@@ -109,8 +109,10 @@ as it has text.
 A running step shows the step running now; **Whole job output**, or a step that has finished, shows everything streamed
 so far. GitHub's runner writes its page files in chunks of a few kilobytes and removes each after upload, so a quiet step
 shows its output late and a step's last chunk can be missing until the forge log arrives. Secrets are masked before the
-text is kept (in memory, never on disk). Classic non-ephemeral runners and the host runtime have no live output and use
-the forge's log only.
+text is kept (in memory, never on disk). This works for every runner mode: ephemeral, scale-set and classic
+non-ephemeral runners, and several runners per VM (`runners_per_vm`), where each job shows its own runner's output. A
+non-ephemeral runner's output starts afresh with each job. The host runtime has no live output and uses the forge's log
+only. When there is none, `kinhin logs` says why ("streaming live step output", or the reason it ended).
 
 The CLI shows the same thing:
 
