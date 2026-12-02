@@ -82,9 +82,11 @@ baseline and flags nothing.
 
 **Run** means it was executed for this release. **Not yet** means it has not been, and I am not claiming it.
 
-- **Not yet:** the unit suite and the repository's release checks on the release preparation commit.
-- **Not yet:** ThreadSanitizer (`scripts/tsan.sh`) after the release preparation commit. The image swap and the update checker are new shared state.
+- **Run:** the unit suite and the repository's release checks (`scripts/check.sh`, all gates green) on the release preparation commit, and CI (CI, CodeQL and Docs) green on the tagged commit. The tagged commit differs from the tested one only by the release workflow's runner label.
+- **Run:** ThreadSanitizer (`scripts/tsan.sh`) on `main` after the release preparation: no reports. The first run stalled with no output and was killed and rerun once; I did not find which test stalled.
+- **Run:** a beta 8 build on a Mac with a real fleet config starts, passes the setup checklist, and answers `kinhin jobs`, `kinhin jobs --json` and `kinhin queue` with an empty list on an idle fleet. `kinhin image rollback` on an image baked only once says there is no earlier digest to go back to. That was an idle fleet: no job ran.
 - **Not yet:** `kinhin image update` and a rollback against a real macOS image on a real registry.
+- **Known gap:** a Linux image you built locally under a name that is not on Docker Hub is still checked against Docker Hub, which answers 401. The daemon logs that quietly and raises no warning, but `kinhin image update` prints `could not check`. It is not a bug in your image; I will make kinhin say so in a later beta.
 - **Not yet:** `approve` and `auto` on a live fleet, including spawns waiting while an image is swapped.
 - **Not yet:** the Docker and Apple container image updates, and the image-update end-to-end tests, in CI. They have passed on one machine for Docker, which I am not counting.
 - **Not yet:** live job output and Run next on a live fleet.
