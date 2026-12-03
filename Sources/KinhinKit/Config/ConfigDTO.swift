@@ -48,6 +48,7 @@ public struct PartialConfig: Decodable {
     var telemetry: PartialTelemetry?
     var alerts: PartialAlerts?
     var imageUpdates: PartialImageUpdates?
+    var placement: PartialPlacement?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
@@ -410,6 +411,7 @@ public struct PartialConfig: Decodable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case placement
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"

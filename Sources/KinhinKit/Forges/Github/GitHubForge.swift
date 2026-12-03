@@ -34,12 +34,14 @@ struct GitHubForge: Forge {
     /// forge compares labels; the single-set case keeps the client's exact match.
     static func demandLabelSets(fleetLabels: [String], servedLabels: [String]) -> [Set<String>] {
         let fleet = fleetLabels.map { $0.lowercased() }
+        // A job asking for a general name (`placement:`) is the fleet's whatever else it carries.
+        let general = Placement.generalNames(in: servedLabels).map { Set([$0]) }
         let arm64 = LinuxPlatform.arm64.runnerLabel
         let x64 = LinuxPlatform.amd64.runnerLabel
         guard fleet.contains(arm64), servedLabels.contains(where: { $0.lowercased() == x64 }) else {
-            return [Set(fleet)]
+            return [Set(fleet)] + general
         }
-        return [Set(fleet), Set(fleet.filter { $0 != arm64 } + [x64])]
+        return [Set(fleet), Set(fleet.filter { $0 != arm64 } + [x64])] + general
     }
 
     /// Whether a job with `labels` carries every label of one of `demandLabelSets`. With one set the client's own

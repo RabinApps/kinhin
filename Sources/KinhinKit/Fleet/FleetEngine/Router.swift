@@ -37,6 +37,9 @@ final class Router: Sendable {
         var containerMinIdle: [String: Int] = [:]
         /// `docker.min_idle`; 0 without an enabled `docker:` section.
         var dockerMinIdle: Int = 0
+        /// `placement:` and the targets its general names may use (none while it is off).
+        var placement: KinhinConfig.PlacementConfig = .off
+        var placementTargets: [Placement.Target] = []
 
         /// The union of the labels every pool (every named container pool and
         /// every named image included) registers runners with, de-duplicated
@@ -46,7 +49,9 @@ final class Router: Sendable {
             var union: [String] = []
             let pools = model.pools.values.sorted { $0.runtime.rawValue < $1.runtime.rawValue }
             let containerPools = model.containerPools.entries.flatMap(\.labels)
+            let general = placementTargets.flatMap { $0.names(sizes: placement.sizes) }
             for label in pools.flatMap(\.labels) + containerPools + images.flatMap({ $0.advertisedLabels ?? [] })
+                + general
             where seen.insert(label.lowercased()).inserted {
                 union.append(label)
             }
@@ -55,7 +60,7 @@ final class Router: Sendable {
 
         /// The routing state `config` describes, on `host`.
         static func make(config: KinhinConfig, host: HostResources) -> Snapshot {
-            Snapshot(
+            var snapshot = Snapshot(
                 model: RuntimeConfigModel(config: config),
                 // Mixed fleets partition the usable host budget between
                 // runtimes; single-pool fleets keep the fleet cap.
@@ -70,6 +75,9 @@ final class Router: Sendable {
                     (config.container?.enabledPools ?? []).map { ($0.name, $0.minIdle) },
                     uniquingKeysWith: { first, _ in first }),
                 dockerMinIdle: config.activeDocker?.minIdle ?? 0)
+            snapshot.placement = config.placement
+            snapshot.placementTargets = placementTargets(for: config, snapshot: snapshot)
+            return snapshot
         }
 
         /// Job slots the pool of `runtime` offers: its instance cap (the
