@@ -94,6 +94,9 @@ public struct ConfigLoader {
         if let trimtest = cfg.trimtest {
             try validateTrimtestLabels(cfg.imageLabels, trimtest, key: "image_labels")
             cfg.imageLabels = labelsWithTrimtest(cfg.imageLabels, trimtest)
+            // Compared again with the derived labels now in place: a default that writes no `image_labels:` still
+            // advertises `trimtest`/`trimtest-<version>`, which a named image may already have claimed.
+            try validateDefaultImageLabelsDistinct(cfg.imageLabels ?? [], images: cfg.images)
         }
         try parseToolchainSettings(partial, into: &cfg)
         cfg.container = try partial.container.map(parseContainer)

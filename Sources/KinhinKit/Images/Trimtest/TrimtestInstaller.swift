@@ -28,7 +28,9 @@ struct TrimtestInstaller {
             esac
             asset="trimtest-${platform}-${arch}"
             """)
-        lines.append("url=\"\(trimtest.releaseURLPrefix)/${asset}\"")
+        // The prefix is configuration, so it is quoted as literal data: a mirror path containing `$` or `'` must
+        // reach curl untouched. The asset is expanded by the shell.
+        lines.append("url=\(RunnerBootstrap.shellQuote(trimtest.releaseURLPrefix))/${asset}")
         lines.append("tmp=\"$(mktemp -d)\"")
         lines.append("trap 'rm -rf \"$tmp\"' EXIT")
         lines.append("echo \"trimtest: downloading \\(trimtest.version) (${asset})\"")
@@ -45,8 +47,12 @@ struct TrimtestInstaller {
         } else {
             lines.append("echo \"trimtest: version: latest is not checksum-verified (pin a version to verify one)\"")
         }
-        lines.append("install -d -m 0755 \"\(installDirectory)\"")
-        lines.append("install -m 0755 \"$tmp/$asset\" \"\(KinhinConfig.TrimtestConfig.installPath)\"")
+        // `/usr/local/bin` is root-owned on the Tart guests (a Linux guest's admin user reaches it through sudo, and
+        // so does a macOS guest's), while the container bakes already run as root.
+        lines.append("SUDO=\"\"")
+        lines.append("if [ \"$(id -u)\" -ne 0 ]; then SUDO=sudo; fi")
+        lines.append("$SUDO install -d -m 0755 \"\(installDirectory)\"")
+        lines.append("$SUDO install -m 0755 \"$tmp/$asset\" \"\(KinhinConfig.TrimtestConfig.installPath)\"")
         lines.append("\"\(KinhinConfig.TrimtestConfig.installPath)\" --version")
         return lines.joined(separator: "\n")
     }

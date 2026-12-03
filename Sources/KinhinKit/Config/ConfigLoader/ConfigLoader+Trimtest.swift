@@ -102,4 +102,13 @@ extension ConfigLoader {
         }
         return out
     }
+
+    /// `labels` without the labels `trimtest` derives — the generated ones a section adds to its own labels. A pool
+    /// that inherits them but pins another release must not keep them: its own release's labels are appended instead,
+    /// or the pool would advertise a version it does not bake.
+    static func labelsWithoutTrimtest(_ labels: [String]?, _ trimtest: KinhinConfig.TrimtestConfig?) -> [String]? {
+        guard let trimtest, let labels else { return labels }
+        let derived = Set(trimtest.labels.map { $0.lowercased() })
+        return labels.filter { !derived.contains($0.lowercased()) }
+    }
 }

@@ -88,7 +88,7 @@ extension ConfigLoader {
         if let imageLabels = partial.imageLabels {
             cfg.imageLabels = try Self.validatedImageLabels(
                 imageLabels, fleetLabels: cfg.labels, images: cfg.images,
-                linuxBase: TartBaseImage.isLinux(cfg.baseImage))
+                linuxBase: TartBaseImage.isLinux(cfg.baseImage), trimtest: cfg.trimtest)
         }
         if let minIdle = partial.imageMinIdle {
             guard minIdle >= 0 else { throw ConfigError.invalid("image_min_idle must be >= 0") }

@@ -10,7 +10,8 @@ final class TrimtestInstallerTests: XCTestCase {
     func testAPinnedReleaseDownloadsItsTagAndVerifiesTheChecksum() {
         let script = TrimtestInstaller.script(
             for: .init(version: "v1.2.3", checksum: "sha256:\(hex)"))
-        XCTAssertTrue(script.contains("https://github.com/trimtest/trimtest/releases/download/v1.2.3/${asset}"))
+        XCTAssertTrue(
+            script.contains("url='https://github.com/trimtest/trimtest/releases/download/v1.2.3'/${asset}"), script)
         XCTAssertTrue(script.contains("asset=\"trimtest-${platform}-${arch}\""))
         XCTAssertTrue(script.contains("Darwin) platform=\"darwin\""))
         XCTAssertTrue(script.contains("Linux) platform=\"linux\""))
@@ -24,7 +25,8 @@ final class TrimtestInstallerTests: XCTestCase {
 
     func testLatestUsesTheLatestReleasePathAndSaysItIsUnverified() {
         let script = TrimtestInstaller.script(for: .init(version: "latest"))
-        XCTAssertTrue(script.contains("https://github.com/trimtest/trimtest/releases/latest/download/${asset}"))
+        XCTAssertTrue(
+            script.contains("url='https://github.com/trimtest/trimtest/releases/latest/download'/${asset}"), script)
         XCTAssertTrue(script.contains("not checksum-verified"))
         XCTAssertFalse(script.contains("sha256sum -c"))
     }
@@ -33,7 +35,27 @@ final class TrimtestInstallerTests: XCTestCase {
         let script = TrimtestInstaller.script(
             for: .init(
                 version: "v1.2.3", checksum: "sha256:\(hex)", baseURL: "https://mirror.example.com/releases"))
-        XCTAssertTrue(script.contains("https://mirror.example.com/releases/download/v1.2.3/${asset}"))
+        XCTAssertTrue(
+            script.contains("url='https://mirror.example.com/releases/download/v1.2.3'/${asset}"), script)
+    }
+
+    /// The install directory is root-owned on the Tart guests (a Linux guest's admin user reaches it through sudo, as a
+    /// macOS guest's does), while the container bakes already run as root.
+    func testTheInstallElevatesOnlyWhenNotRoot() {
+        let script = TrimtestInstaller.script(for: .init(version: "v1.2.3", checksum: "sha256:\(hex)"))
+        XCTAssertTrue(script.contains("if [ \"$(id -u)\" -ne 0 ]; then SUDO=sudo; fi"), script)
+        XCTAssertTrue(script.contains("$SUDO install -d -m 0755 \"/usr/local/bin\""), script)
+        XCTAssertTrue(script.contains("$SUDO install -m 0755 \"$tmp/$asset\""), script)
+    }
+
+    /// A mirror path is configuration: a `$` in it must reach curl literally instead of being expanded by the guest's
+    /// shell (`set -u` would then fail the bake on an unset variable).
+    func testAMirrorWithShellMetacharactersIsQuotedAsData() {
+        let script = TrimtestInstaller.script(
+            for: .init(
+                version: "v1.2.3", checksum: "sha256:\(hex)", baseURL: "https://mirror.example.com/$channel"))
+        XCTAssertTrue(
+            script.contains("url='https://mirror.example.com/$channel/download/v1.2.3'/${asset}"), script)
     }
 
     /// A failing download or a mismatched checksum stops the bake: the script runs under `set -euo pipefail` and the

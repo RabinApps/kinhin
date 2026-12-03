@@ -121,6 +121,26 @@ final class TrimtestConfigTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(pools.first).labels?.contains("trimtest-v2-0-0") ?? true)
     }
 
+    /// A pool that pins its own release must not inherit the labels generated for the section's release, or it would
+    /// advertise a version it does not bake.
+    func testAPoolOverridingTheSectionReleaseDropsTheSectionsGeneratedLabels() throws {
+        let cfg = try parse(
+            """
+            container:
+              trimtest:
+                version: latest
+              pools:
+                pinned:
+                  image: ci-pinned
+                  trimtest:
+                    version: "v1.2.3"
+                    checksum: "\(checksumA)"
+            """)
+        let pool = try XCTUnwrap(cfg.container?.pools.first)
+        XCTAssertEqual(pool.labels, ["trimtest", "trimtest-v1-2-3"])
+        XCTAssertFalse(pool.labels?.contains("trimtest-latest") ?? true, "the section's release is not this pool's")
+    }
+
     func testTwoPoolsSharingAnImageMustBakeTheSameRelease() {
         let message = message(
             """
@@ -187,6 +207,42 @@ final class TrimtestConfigTests: XCTestCase {
         XCTAssertEqual(entry.labels, ["linux", "trimtest", "trimtest-v1-2-3"])
         // The top-level setting is the default image's: a named image does not inherit it.
         XCTAssertNil(cfg.trimtest)
+    }
+
+    /// Two images that name no `labels:` but bake releases whose tags sanitise to the same label would be
+    /// indistinguishable: `v1.2.3-rc.1` and `v1.2.3-rc-1` both become `trimtest-v1-2-3-rc-1`.
+    func testTwoImagesThatDeriveTheSameLabelSetAreRefused() {
+        let message = message(
+            """
+            image: runner
+            labels: [self-hosted, macos, arm64]
+            images:
+              - name: one
+                trimtest:
+                  version: "v1.2.3-rc.1"
+                  checksum: "\(checksumA)"
+              - name: two
+                trimtest:
+                  version: "v1.2.3-rc-1"
+                  checksum: "\(checksumB)"
+            """)
+        XCTAssertTrue(message?.contains("duplicate another image's labels") ?? false, message ?? "no message")
+    }
+
+    /// The default image advertises the release's labels even when `image_labels:` writes none, so a named image that
+    /// spells them out is a collision.
+    func testARootReleaseCollidesWithANamedImageClaimingItsLabels() {
+        let message = message(
+            """
+            image: runner
+            trimtest:
+              version: latest
+            images:
+              - name: other
+                labels: [trimtest, trimtest-latest]
+            """)
+        XCTAssertTrue(
+            message?.contains("duplicate the labels of images: other") ?? false, message ?? "no message")
     }
 
     // MARK: - Refusals

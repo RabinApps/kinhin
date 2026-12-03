@@ -72,8 +72,9 @@ the fleet has to be reproducible. `repository` (`trimtest/trimtest`) and `base_u
 `<base>/download/<tag>/<asset>`, or `<base>/latest/download/<asset>`) are optional, and `auto_update: true` is the
 same as `version: latest`.
 
-Each target that bakes a release advertises `trimtest` and `trimtest-<version>` on its runners (`trimtest-v1-2-3`), so
-a job pins one without needing a pool per version:
+Each Tart image and container pool that bakes a release advertises `trimtest` and `trimtest-<version>` on its runners
+(`trimtest-v1-2-3`), so a job pins one without needing a pool per version (the Docker image bakes a release too, but
+advertises no such label: one Docker image serves one release at a time):
 
 ```yaml
 jobs:

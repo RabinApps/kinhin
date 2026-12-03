@@ -133,10 +133,13 @@ extension ConfigLoader {
             ?? (defaults.docker, defaults.dockerCache, defaults.dockerBuildCache)
         let trimtest = try Self.parseTrimtest(entry.trimtest, key: "\(key).trimtest") ?? defaults.trimtest
         try Self.validateTrimtestLabels(entry.labels, trimtest, key: "\(key).labels")
+        // The section's own labels carry the labels generated for the section's release; a pool that pins another one
+        // drops those and gets its own appended, so it never advertises a version it does not bake.
+        let inherited = entry.labels ?? Self.labelsWithoutTrimtest(defaults.labels, defaults.trimtest)
         return KinhinConfig.ContainerConfig.Pool(
             name: name, image: image, baseImage: base, cpus: entry.cpus ?? defaults.cpus,
             memoryGB: entry.memoryGB ?? defaults.memoryGB,
-            labels: Self.labelsWithTrimtest(entry.labels ?? defaults.labels, trimtest),
+            labels: Self.labelsWithTrimtest(inherited, trimtest),
             fleetLabels: entry.fleetLabels ?? defaults.fleetLabels, minIdle: minIdle,
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
