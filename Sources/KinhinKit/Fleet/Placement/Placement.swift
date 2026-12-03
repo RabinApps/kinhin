@@ -69,12 +69,12 @@ enum Placement {
         }
     }
 
-    /// `targets` without those whose image is not built, which could not start a runner. An empty Tart listing is a
-    /// failed one, and leaves every Tart target in.
+    /// `targets` without those whose image is not built, which could not start a runner. A named Tart image is built
+    /// only when listed, so a failed or empty listing leaves every named one out.
     static func built(_ targets: [Target], unbuiltPools: Set<String>, listedImages: Set<String>) -> [Target] {
         targets.filter { target in
             if let pool = target.pool, unbuiltPools.contains(pool) { return false }
-            if let image = target.image, !listedImages.isEmpty { return listedImages.contains(image) }
+            if let image = target.image { return listedImages.contains(image) }
             return true
         }
     }

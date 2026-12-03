@@ -72,11 +72,15 @@ extension Router.Snapshot {
                 // Only the default image takes the top-level base: a named one without its own is macOS.
                 let base = image.map { name in named.first { $0.name == name }?.baseImage } ?? config.baseImage
                 let isLinux = base.map(TartBaseImage.isLinux) == true
+                // A placed job reaches an image by its labels: one they do not lead back to takes no general job.
+                let routing = labels(.tart, image: image)
+                let routed = ImageRouting.image(for: routing, in: snapshot.images)?.name
+                guard (routed ?? config.image) == (image ?? config.image) else { continue }
                 targets.append(
                     .init(
                         runtime: .tart, image: image, os: isLinux ? .linux : .macOS, cpus: config.vm.cpuCount,
                         memoryGB: config.vm.memoryGB, diskGB: config.diskGB,
-                        routingLabels: labels(.tart, image: image)))
+                        routingLabels: routing))
             }
         }
         if pools[.appleContainer] != nil, !excluded.contains("container"), let container = config.activeContainer {

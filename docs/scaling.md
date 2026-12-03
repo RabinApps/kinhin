@@ -190,6 +190,7 @@ any runner carrying its labels. A job that needs `apt-get`, `services:` or `xcod
   disk is known only when `disk_gb:` is set, except that a named image counts the disk `tart list` reports for it. A
   full target means the job waits; it never gets a smaller one.
 - A named image or container pool that is not prepared yet takes no job until it is.
+- A named image takes general jobs only if it has `labels:` that send a job to it.
 - kinhin tries Apple containers first, then Docker, Linux VMs and macOS VMs, smallest first within each.
 - Any other label in `runs-on:` (`self-hosted`, `x64`, a tool) must also be on the target. `kinhin status` reports a
   job that no target can serve.

@@ -51,7 +51,7 @@ final class Router: Sendable {
             let containerPools = model.containerPools.entries.flatMap(\.labels)
             // Every name, not only those today's targets meet: a listed disk can meet more, and a job no target
             // meets must still be seen to be reported.
-            let general = placementTargets.isEmpty ? [] : Placement.allNames(sizes: placement.sizes).sorted()
+            let general = placement.enabled ? Placement.allNames(sizes: placement.sizes).sorted() : []
             for label in pools.flatMap(\.labels) + containerPools + images.flatMap({ $0.advertisedLabels ?? [] })
                 + general
             where seen.insert(label.lowercased()).inserted {

@@ -163,6 +163,7 @@ final class PlacementTests: XCTestCase {
         base_image: "ghcr.io/cirruslabs/ubuntu:latest"
         images:
           - name: xcode
+            labels: [xcode]
         placement:
           enabled: true
           sizes:
@@ -211,6 +212,26 @@ final class PlacementTests: XCTestCase {
             defaultRuntime: .tart)
         var room = PlacementRoom(input: input)
         XCTAssertFalse(room.claim(.init(runtime: .tart, image: nil, pool: nil)), "no warm_pool target: evicted")
+    }
+
+    func testAnUnlistedNamedImageIsNoTarget() throws {
+        let targets = try snapshot(Self.images).placementTargets
+        let built = Placement.built(targets, unbuiltPools: [], listedImages: [])
+        XCTAssertFalse(built.contains { $0.image == "xcode" })
+        XCTAssertTrue(built.contains { $0.runtime == .tart && $0.image == nil })
+    }
+
+    func testAnImageItsLabelsDoNotLeadToTakesNoGeneralName() throws {
+        let snapshot = try snapshot("images:\n  - name: plain\n" + Self.enabled)
+        XCTAssertFalse(snapshot.placementTargets.contains { $0.image == "plain" })
+        let labels = try XCTUnwrap(snapshot.registeredLabels(runtime: .tart, image: "plain", pool: nil))
+        XCTAssertFalse(labels.contains("kinhin"))
+    }
+
+    func testGeneralNamesAreCountedWithEveryTargetExcluded() throws {
+        let snapshot = try snapshot(Self.enabled + "  exclude: [tart, container]\n")
+        XCTAssertTrue(snapshot.placementTargets.isEmpty)
+        XCTAssertTrue(snapshot.servedLabels.contains("kinhin"))
     }
 
     // MARK: - GitHub demand
