@@ -199,6 +199,7 @@ struct ScalePlan: Equatable {
             let tartSlots = plan.slots.count { $0.runtime == .tart }
             overflow = max(overflow, tartLive + tartSlots + unclaimed.count + inFlight.count - tartCap)
         }
+        overflow = max(overflow, borrowedWarmOverflow(unclaimed: unclaimed.count, slots: plan.slots, input: input))
         var dropped = Set<String>()
         if overflow > 0 {
             dropped = Set(unclaimed.prefix(overflow).map(\.id))

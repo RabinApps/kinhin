@@ -678,7 +678,8 @@ runtimes:
 - A runtime keeps its running and warm instances and, up to its share, room for its queued jobs and `min_idle`
   floors. Only what is left over is borrowed. Tart never borrows.
 - Nothing is stopped to give room back. A job that arrives after its room was borrowed waits for a runner to finish.
-- Every start, Tart included, must fit in what the Mac has left after the reserve.
+- Every start, Tart included, must fit in what the Mac has left after the reserve. A warm VM no job claims is removed
+  when its room is needed.
 - `max_runners`, the capacity cap, a container pool's `max:`, `docker.max_slots` and free disk still apply.
 - `kinhin status` keeps showing the shares, so more containers than the share is expected.
 - A fleet with one runtime has no shares, so the setting does nothing there.

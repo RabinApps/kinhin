@@ -38,6 +38,12 @@ extension ScalePlan {
         guard borrowing else { return free }
         let unmet = unmetByPool(records: live, input: input)
         for lender in input.existingPools where lender != runtime && !input.heldRuntimes.contains(lender) {
+            if lender == .appleContainer, !input.containerPools.isEmpty {
+                let kept = keptForContainerPools(live: live, occupied: occupied, input: input)
+                free.cpu -= kept.cpu
+                free.memoryGB -= kept.memoryGB
+                continue
+            }
             guard let size = borrow.shapes[lender] else { continue }
             let floors = input.minIdle.keys.filter { $0.runtime == lender }
                 .reduce(0) { $0 + idleShortfall($1, records: live, input: input) }
@@ -51,6 +57,47 @@ extension ScalePlan {
             free.memoryGB -= kept * size.memoryGB
         }
         return free
+    }
+
+    /// The room named container pools keep as a lender: each waiting or floored instance at its own pool's shape,
+    /// within the pool's `max:` and what is left of the share they have. Largest first, so a big job keeps its room.
+    private static func keptForContainerPools(
+        live: [VMRecord], occupied: [VMRecord], input: Input
+    ) -> RuntimeCapacity.Budget {
+        let share = input.containerBudget ?? input.borrow?.usable ?? .init(cpu: 0, memoryGB: 0)
+        let used = containerUsage(records: occupied, input: input)
+        var room = RuntimeCapacity.Budget(cpu: share.cpu - used.cpu, memoryGB: share.memoryGB - used.memoryGB)
+        var kept = RuntimeCapacity.Budget(cpu: 0, memoryGB: 0)
+        let largestFirst = input.containerPools.sorted {
+            ($1.value.cpus, $1.value.memoryGB, $0.key) < ($0.value.cpus, $0.value.memoryGB, $1.key)
+        }
+        for (name, shape) in largestFirst {
+            let key = IdleKey(runtime: .appleContainer, pool: name)
+            let running = occupied.count {
+                pool(of: $0, input: input) == .appleContainer && containerPool(of: $0, input: input) == name
+            }
+            let need = max(
+                containerPoolUnmet(name, records: live, input: input), idleShortfall(key, records: live, input: input))
+            var wanted = min(need, (shape.max ?? Int.max) - running)
+            while wanted > 0, shape.cpus <= room.cpu, shape.memoryGB <= room.memoryGB {
+                room.cpu -= shape.cpus
+                room.memoryGB -= shape.memoryGB
+                kept.cpu += shape.cpus
+                kept.memoryGB += shape.memoryGB
+                wanted -= 1
+            }
+        }
+        return kept
+    }
+
+    /// What the host has left beside `records`, with nothing kept for anyone's queue.
+    private static func hostRoom(beside records: [VMRecord], input: Input) -> RuntimeCapacity.Budget {
+        guard let borrow = input.borrow else { return .init(cpu: 0, memoryGB: 0) }
+        return records.reduce(into: borrow.usable) { free, record in
+            let used = footprint(of: record, borrow: borrow, input: input)
+            free.cpu -= used.cpu
+            free.memoryGB -= used.memoryGB
+        }
     }
 
     private static func footprint(of record: VMRecord, borrow: Borrow, input: Input) -> RuntimeCapacity.Budget {
@@ -86,10 +133,21 @@ extension ScalePlan {
         }
     }
 
-    /// Borrowing containers may hold Tart's share, so warm VMs only take what the host really has free.
+    /// How many of the `unclaimed` warm VMs no longer fit the host beside the live instances and the planned slots:
+    /// they give way, as they do to a count cap. A claimed one is counted once, as its slot.
+    static func borrowedWarmOverflow(unclaimed: Int, slots: [Slot], input: Input) -> Int {
+        guard let size = input.borrow?.shapes[.tart] else { return 0 }
+        let live = input.records.filter { $0.phase.isActive && $0.phase != .warm }
+        let planned = slots.enumerated().map { simulated($1, id: "plan-\($0)") }
+        let fit = hostRoom(beside: live + planned, input: input).count(cpu: size.cpu, memoryGB: size.memoryGB)
+        return max(0, unclaimed - fit)
+    }
+
+    /// Borrowing containers may hold Tart's share, so new warm VMs only take what the host really has free. The warm
+    /// pool's own shortfall is not kept back from itself.
     static func borrowedWarmRoom(input: Input) -> Int {
         guard let size = input.borrow?.shapes[.tart] else { return .max }
-        let free = freeRoom(for: .appleContainer, records: input.records, input: input)
-        return free.count(cpu: size.cpu, memoryGB: size.memoryGB)
+        let active = input.records.filter { $0.phase.isActive }
+        return hostRoom(beside: active, input: input).count(cpu: size.cpu, memoryGB: size.memoryGB)
     }
 }

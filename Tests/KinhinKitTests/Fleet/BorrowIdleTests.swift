@@ -137,6 +137,47 @@ final class BorrowIdleTests: XCTestCase {
         XCTAssertEqual(starts(input, .appleContainer), 6)
     }
 
+    func testAnUnclaimedWarmVMGivesWayToASlotThatNeedsItsRoom() throws {
+        var warm = VMRecord(id: "warm", phase: .warm)
+        warm.runtimeID = .tart
+        var input = input(
+            try config(.pool, borrow: true), demand: [.tart: 1], records: running(6, .appleContainer) + [warm])
+        input.warmPool = ["": 1]
+        input.imageDemand = ["xcode": 1]
+        let other = ScalePlan.make(input)
+        XCTAssertEqual(other.slots.map(\.image), ["xcode"])
+        XCTAssertEqual(other.evict, ["warm"])
+        input.imageDemand = [:]
+        let same = ScalePlan.make(input)
+        XCTAssertEqual(same.claims, ["warm"])
+        XCTAssertEqual(same.evict, [])
+    }
+
+    func testTheWarmPoolDoesNotKeepItsOwnRoomFromItself() throws {
+        var input = input(try config(.pool, borrow: true), demand: [:], records: running(4, .appleContainer))
+        input.warmPool = ["": 2]
+        XCTAssertEqual(ScalePlan.make(input).warmSpawn, ["": 2])
+        input.records = running(6, .appleContainer)
+        XCTAssertEqual(ScalePlan.make(input).warmSpawn, ["": 1])
+    }
+
+    func testAQueuedNamedPoolKeepsItsOwnShape() {
+        var input = ScalePlan.Input(
+            records: [], demand: ["github": [.appleContainer: 1, .docker: 10]], attached: ["github"], maxRunners: 20,
+            capacityCap: 20, poolCaps: [.appleContainer: 4, .docker: 4], existingPools: [.appleContainer, .docker],
+            defaultRuntime: .docker)
+        let small = RuntimeCapacity.Budget(cpu: 2, memoryGB: 4)
+        input.borrow = .init(usable: .init(cpu: 16, memoryGB: 64), shapes: [.appleContainer: small, .docker: small])
+        input.containerPools = [
+            "small": .init(cpus: 2, memoryGB: 4, max: nil), "big": .init(cpus: 8, memoryGB: 16, max: nil),
+        ]
+        input.defaultContainerPool = "small"
+        input.containerPoolDemand = ["big": 1]
+        input.containerBudget = .init(cpu: 8, memoryGB: 32)
+        XCTAssertEqual(starts(input, .docker), 4)
+        XCTAssertEqual(starts(input, .appleContainer), 1)
+    }
+
     func testTheOtherLimitsStillBind() throws {
         let capped = input(try config(.pool, borrow: true), demand: [.appleContainer: 10], maxRunners: 5)
         XCTAssertEqual(starts(capped, .appleContainer), 5)
