@@ -662,6 +662,27 @@ Manage routes in **Advanced → Routing** (pools with a live health chip, the na
 drag it or type a percent, and lock a pool to keep its share fixed while the others rebalance. `kinhin runtimes` prints the same summary. Changes edit only the relevant
 part of `config.yaml`, must pass full validation, and reach a running fleet without a restart.
 
+### Borrow idle share
+
+kinhin starts as many containers of one image as there are queued jobs and room for. In a mixed fleet the room is
+each runtime's share, even while another share sits idle. `borrow_idle` lets Apple container and Docker use it:
+
+```yaml
+max_runners: 8 # counts VMs and containers; the default of 2 would leave nothing to borrow
+runtimes:
+  default: tart
+  budget: { appleContainer: 0.4 }
+  borrow_idle: true # default false
+```
+
+- A runtime keeps its running and warm instances and, up to its share, room for its queued jobs and `min_idle`
+  floors. Only what is left over is borrowed. Tart never borrows.
+- Nothing is stopped to give room back. A job that arrives after its room was borrowed waits for a runner to finish.
+- Every start, Tart included, must fit in what the Mac has left after the reserve.
+- `max_runners`, the capacity cap, a container pool's `max:`, `docker.max_slots` and free disk still apply.
+- `kinhin status` keeps showing the shares, so more containers than the share is expected.
+- A fleet with one runtime has no shares, so the setting does nothing there.
+
 ## Turning a pool off
 
 Every pool has an on/off switch, so you can keep its settings without it taking jobs. In **Advanced → Routing** each

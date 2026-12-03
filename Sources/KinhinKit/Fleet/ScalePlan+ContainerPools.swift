@@ -54,6 +54,10 @@ extension ScalePlan {
             }
             if running >= max { return false }
         }
+        if input.borrow != nil {
+            let free = freeRoom(for: .appleContainer, records: records, input: input)
+            return shape.cpus <= free.cpu && shape.memoryGB <= free.memoryGB
+        }
         guard let budget = input.containerBudget else { return true }
         let used = containerUsage(records: records, input: input)
         return used.cpu + shape.cpus <= budget.cpu && used.memoryGB + shape.memoryGB <= budget.memoryGB
