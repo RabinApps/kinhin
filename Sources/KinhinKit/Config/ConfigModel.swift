@@ -119,6 +119,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var alerts: AlertsConfig = .default
     /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
     public var imageUpdates: ImageUpdatesConfig = .default
+    /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
+    public var toolchains: ToolchainsConfig? = nil
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
@@ -134,8 +136,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// top-level `warm_pool:` and `image_min_idle:`, which stay keyed separately (see `ScalePlan.warmPool`).
     public func effectiveImages() -> [ImageConfig] {
         let linuxDefault = baseImage.map { TartBaseImage.isLinux($0) } ?? false
-        guard imageLabels != nil || linuxDefault else { return images }
-        let synthesized = ImageConfig(name: image, baseImage: baseImage, labels: imageLabels, warmPool: 0)
+        let synthesized = ImageConfig(
+            name: image, baseImage: baseImage, labels: imageLabels, warmPool: 0, toolchains: toolchains)
+        guard imageLabels != nil || linuxDefault || !synthesized.toolLabels.isEmpty else { return images }
         return images + [synthesized]
     }
 
@@ -196,15 +199,42 @@ public struct KinhinConfig: Sendable, Equatable {
         /// "flutter@3.24.0" (SDK version), "expo", "react-native", "vercel",
         /// "cloudflare".
         public var stacks: [String]? = nil
+        /// Download settings for the release-installed tools in `specs` (`trimtest`), keyed by tool id.
+        public var releases: [String: ReleaseSettings]? = nil
 
-        public init(specs: [String]? = nil, brew: [String]? = nil, stacks: [String]? = nil) {
+        public init(
+            specs: [String]? = nil, brew: [String]? = nil, stacks: [String]? = nil,
+            releases: [String: ReleaseSettings]? = nil
+        ) {
             self.specs = specs
             self.brew = brew
             self.stacks = stacks
+            self.releases = releases
         }
 
         enum CodingKeys: String, CodingKey {
-            case specs, brew, stacks
+            case specs, brew, stacks, releases
+        }
+
+        /// How one release-installed tool is downloaded; its version is the one its spec names.
+        public struct ReleaseSettings: Codable, Sendable, Equatable {
+            /// `sha256:` plus 64 hex characters of the asset the bake downloads.
+            public var checksum: String?
+            /// A repository other than the catalog's (`owner/name` on GitHub).
+            public var repository: String?
+            /// A mirror's release prefix, through `/releases`.
+            public var baseURL: String?
+
+            public init(checksum: String? = nil, repository: String? = nil, baseURL: String? = nil) {
+                self.checksum = checksum
+                self.repository = repository
+                self.baseURL = baseURL
+            }
+
+            enum CodingKeys: String, CodingKey {
+                case checksum, repository
+                case baseURL = "base_url"
+            }
         }
     }
 
@@ -249,10 +279,23 @@ public struct KinhinConfig: Sendable, Equatable {
         /// What to do when the registry serves a newer version of this image's base; nil inherits
         /// `image_updates.mode`.
         public var update: ImageUpdateMode?
+        /// What `image prepare` bakes into this image. Each `tool@version` adds runner labels. nil = none.
+        public var toolchains: ToolchainsConfig?
+
+        /// The labels its runners register with: `labels` plus the baked toolchains' derived ones. `labels` itself stays
+        /// exactly as the file spells it — the app writes the model back through `ImagesConfigEditor`, and a derived
+        /// label there would be refused by the loader on the next read — so routing and registration read this.
+        public var advertisedLabels: [String]? {
+            KinhinConfig.ToolchainsConfig.advertising(toolchains, on: toolPlatform, labels)
+        }
+        /// The labels its baked toolchains derive.
+        var toolLabels: [String] { toolchains?.runnerLabels(platform: toolPlatform) ?? [] }
+        /// The guest its toolchains install on, as far as the config tells: a Linux `base_image:`, else macOS.
+        var toolPlatform: ToolchainPlatform { baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS }
 
         public init(
             name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0,
-            update: ImageUpdateMode? = nil
+            update: ImageUpdateMode? = nil, toolchains: ToolchainsConfig? = nil
         ) {
             self.name = name
             self.baseImage = baseImage
@@ -260,10 +303,11 @@ public struct KinhinConfig: Sendable, Equatable {
             self.warmPool = warmPool
             self.minIdle = minIdle
             self.update = update
+            self.toolchains = toolchains
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, labels, update
+            case name, labels, update, toolchains
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -341,6 +385,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case toolchains
     }
 
     public static let `default` = KinhinConfig(

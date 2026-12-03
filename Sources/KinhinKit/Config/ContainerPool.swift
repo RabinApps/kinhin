@@ -35,15 +35,29 @@ extension KinhinConfig.ContainerConfig {
         /// Host path of the script `kinhin image prepare --container` runs as root in this pool's image: the pool's own
         /// `provision_script`, else the section's; nil = none.
         public var provisionScript: String?
+        /// What is baked into this pool's image: the pool's own `toolchains`, else the section's; nil = none.
+        /// Each `tool@version` adds runner labels (see `ToolchainsConfig.runnerLabels`).
+        public var toolchains: KinhinConfig.ToolchainsConfig?
+
+        /// The labels its runners register with: `labels` plus the baked toolchains' derived ones. `labels` stays as the
+        /// file spells it, so a section or pool rewrite cannot write a derived label back (see
+        /// `KinhinConfig.ImageConfig.advertisedLabels`).
+        public var advertisedLabels: [String]? {
+            KinhinConfig.ToolchainsConfig.advertising(toolchains, on: .linux, labels)
+        }
+        /// The labels its baked toolchains derive.
+        var toolLabels: [String] { toolchains?.runnerLabels(platform: .linux) ?? [] }
 
         public init(
             name: String, image: String, baseImage: String? = nil, cpus: Int = KinhinConfig.ContainerConfig.defaultCPUs,
             memoryGB: Int = KinhinConfig.ContainerConfig.defaultMemoryGB, labels: [String]? = nil,
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil
+            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil,
+            toolchains: KinhinConfig.ToolchainsConfig? = nil
         ) {
             self.provisionScript = provisionScript
+            self.toolchains = toolchains
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.name = name
@@ -69,7 +83,7 @@ extension KinhinConfig.ContainerConfig {
                 minIdle: section.minIdle, docker: section.docker, dockerCache: section.dockerCache,
                 dockerBuildCache: section.dockerBuildCache, flags: section.flags,
                 platform: section.platform, enabled: section.enabled,
-                provisionScript: section.provisionScript)
+                provisionScript: section.provisionScript, toolchains: section.toolchains)
         }
 
         /// Whether the pool's runners pull through the Docker Hub cache: Docker on, and the cache not turned off.
@@ -184,6 +198,12 @@ extension KinhinConfig.ContainerConfig {
     /// one), else the section's own.
     public func provisionScript(forImage image: String) -> String? {
         pools(running: image).first.map(\.provisionScript) ?? provisionScript
+    }
+
+    /// What is baked into `image`: the `toolchains` of the named pools that run it (the loader keeps them the same),
+    /// else the section's own.
+    public func toolchains(forImage image: String) -> KinhinConfig.ToolchainsConfig? {
+        pools(running: image).first.map(\.toolchains) ?? toolchains
     }
 
     /// Every provision script a bake of this section can run, each path once, with the pool that names it: nil for

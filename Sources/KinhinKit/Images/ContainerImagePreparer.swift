@@ -30,6 +30,9 @@ public struct ContainerImagePreparer {
     private static let logTag = "container-image"
     /// Directory of the build context holding the scripts, bind-mounted into the `RUN` steps so they leave no layer.
     private static let scriptsDir = "bake"
+    /// The toolchains script has a directory of its own: BuildKit keys a step on everything it bind-mounts, so its
+    /// per-bake marker would otherwise rerun the agent install too.
+    private static let toolchainsDir = "bake-toolchains"
     private static let installScript = "install.sh"
     private static let toolchainsScript = "toolchains.sh"
     private static let provisionScript = "provision.sh"
@@ -37,11 +40,23 @@ public struct ContainerImagePreparer {
     /// Printed by the base-image check; how a failed build is told apart from a failed install.
     private static let notDebianMarker = "kinhin: base image has no apt-get"
 
+    /// The toolchains script the build runs. The step is cacheable and the builder cache is kept, so a set with an
+    /// entry that follows upstream carries a per-bake marker: without it the cached step would be reused and the image
+    /// would keep the version it downloaded last time. A fully pinned set stays byte-for-byte identical.
+    static func toolchainsBuildScript(_ toolchains: KinhinConfig.ToolchainsConfig, tag: String) -> String {
+        let script = LinuxImageBaker.managedToolchainsScript(toolchains, tag: tag)
+        guard toolchains.hasUnpinnedEntry else { return script }
+        return script + "\n# kinhin: unpinned versions resolve per bake \(UUID().uuidString)\n"
+    }
+
     /// The Dockerfile for one bake. `RUN` steps use exec form so the scripts run
     /// under `bash -l`, the login shell the scratch-container bake used.
-    static func dockerfile(image: String, hasToolchains: Bool, hasProvisionScript: Bool = false) -> String {
+    static func dockerfile(
+        image: String, hasToolchains: Bool, hasProvisionScript: Bool = false
+    ) -> String {
         func run(_ script: String) -> String {
-            "RUN --mount=type=bind,source=\(scriptsDir),target=\(guestScriptsDir) "
+            let source = script == toolchainsScript ? toolchainsDir : scriptsDir
+            return "RUN --mount=type=bind,source=\(source),target=\(guestScriptsDir) "
                 + "[\"/bin/bash\", \"-l\", \"\(guestScriptsDir)/\(script)\"]"
         }
         var lines = [
@@ -75,7 +90,7 @@ public struct ContainerImagePreparer {
         // Token-gated provisioning: identical policy to the VM path.
         let selection = try AgentSelection(override: options.storedTokens)
         let install = try LinuxImageBaker.installScript(options, selection: selection, versions: versions, tag: tag)
-        let toolchains = options.toolchains.map { LinuxImageBaker.managedToolchainsScript($0, tag: tag) }
+        let toolchains = options.toolchains.map { Self.toolchainsBuildScript($0, tag: tag) }
         // Validated before the context is written or anything is pulled.
         let provision = try LinuxImageBaker.resolveProvisionScript(options.provisionScriptPath, tag: tag)
 
@@ -95,8 +110,10 @@ public struct ContainerImagePreparer {
         try install.write(
             to: scripts.appendingPathComponent(Self.installScript), atomically: true, encoding: .utf8)
         if let toolchains {
+            let directory = context.appendingPathComponent(Self.toolchainsDir)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try toolchains.write(
-                to: scripts.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
+                to: directory.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
         }
 
         if let provision {
@@ -145,6 +162,9 @@ public struct ContainerImagePreparer {
             throw ImageError.containerProvisioningFailed("container build failed: \(build.failureExcerpt)")
         }
         // The previous image is only replaced by a successful build, so a failed or cancelled bake leaves it intact.
+        options.bakedImages?.recordToolchains(
+            image: ImageUpdateKey.container(options.target), source: options.image,
+            toolchains: options.toolchains?.entries)
         Log.info(tag, "prepared container image '\(options.target)' is ready")
         return options.target
     }

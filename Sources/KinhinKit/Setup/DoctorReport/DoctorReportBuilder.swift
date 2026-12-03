@@ -48,6 +48,8 @@ public struct DoctorReportBuilder: Sendable {
     /// configured-derived tart images (never prunable) and mark stale index
     /// entries — again, the `image list` read.
     let projectRecords: [ProjectImageRecord]?
+    /// What each image was baked with; nil reads the live store.
+    let bakedRecords: [BakedImageRecord]?
     /// `kinhin doctor --check-tokens`: probe every configured account's token
     /// against its forge (network). Off by default, so doctor stays offline.
     public var checkTokens: Bool
@@ -84,6 +86,7 @@ public struct DoctorReportBuilder: Sendable {
         },
         fleet: [VMRecord]? = nil,
         projectRecords: [ProjectImageRecord]? = nil,
+        bakedRecords: [BakedImageRecord]? = nil,
         registryCache: DoctorReport.RegistryCacheStatus? = nil,
         containerInstall: AppleContainerInstall? = nil,
         alertsTokenStored: @escaping @Sendable (String) throws -> Bool = {
@@ -113,6 +116,7 @@ public struct DoctorReportBuilder: Sendable {
         self.tokenCheck = tokenCheck
         self.fleet = fleet
         self.projectRecords = projectRecords
+        self.bakedRecords = bakedRecords
         self.registryCache = registryCache
         self.containerInstall = containerInstall
     }
@@ -333,7 +337,8 @@ public struct DoctorReportBuilder: Sendable {
             imageTotalGB: images.totalGB,
             imagePrune: images.prune,
             diskPressure: diskPressure,
-            tokenChecks: tokenChecks, alerts: alertsSection, storage: storageSection
+            tokenChecks: tokenChecks, alerts: alertsSection, storage: storageSection,
+            imageToolchains: images.toolchains
         )
     }
 }

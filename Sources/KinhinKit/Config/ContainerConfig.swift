@@ -21,14 +21,20 @@ extension KinhinConfig {
         /// `provision_script`, which is for the macOS VM.
         public var provisionScript: String?
 
+        /// What is baked into every pool's image that does not name its own set (`container.toolchains`);
+        /// nil = none.
+        public var toolchains: KinhinConfig.ToolchainsConfig?
+
         public init(
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, labels: [String]? = nil,
             baseImage: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false,
             dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             platform: LinuxPlatform = .arm64, pools: [Pool] = [], enabled: Bool = true,
-            registryCacheTTLHours: Int? = nil, provisionScript: String? = nil
+            registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
+            toolchains: KinhinConfig.ToolchainsConfig? = nil
         ) {
             self.provisionScript = provisionScript
+            self.toolchains = toolchains
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.registryCacheTTLHours = registryCacheTTLHours
@@ -50,6 +56,12 @@ extension KinhinConfig {
         /// workflows can opt in per job (`runs-on: [kinhin-container]`).
         /// Always merged with "kinhin-container" at pool construction.
         public var labels: [String]?
+
+        /// The labels its runners register with: `labels` plus the baked toolchains' derived ones; `labels` stays as the
+        /// file spells it (see `KinhinConfig.ImageConfig.advertisedLabels`).
+        public var advertisedLabels: [String]? {
+            KinhinConfig.ToolchainsConfig.advertising(toolchains, on: .linux, labels)
+        }
 
         /// How the pool builds its base labels. nil/true (default): inherit the fleet `labels:`,
         /// with the `macos` OS label stripped (these guests run Linux). false: replace — the pool's
@@ -109,7 +121,7 @@ extension KinhinConfig {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
-            case docker, flags, platform, pools
+            case docker, flags, platform, pools, toolchains
             case registryCacheTTLHours = "registry_cache_ttl_hours"
         }
     }

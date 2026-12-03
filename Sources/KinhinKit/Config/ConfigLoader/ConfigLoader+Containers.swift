@@ -28,6 +28,12 @@ extension ConfigLoader {
         }
         let containerBase = try Self.validatedBaseImage(container.baseImage, key: "container.base_image")
         let flags = try Self.validatedContainerRunFlags(container.flags, key: "container.flags")
+        let toolchains = try Self.parseTargetToolchains(
+            container.toolchains, key: "container.toolchains", platform: .linux)
+        try Self.validateToolLabels(
+            container.labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [], key: "container.labels")
+        // The section's labels stay as written, here and in every pool that inherits them: the release's labels are
+        // derived where runners register (`ContainerConfig.advertisedLabels`, `Pool.advertisedLabels`).
         let section = KinhinConfig.ContainerConfig(
             image: containerImage,
             cpus: container.cpus ?? KinhinConfig.ContainerConfig.defaultCPUs,
@@ -44,7 +50,8 @@ extension ConfigLoader {
             enabled: container.enabled ?? true,
             registryCacheTTLHours: container.registryCacheTTLHours,
             provisionScript: try Self.validatedProvisionScript(
-                container.provisionScript, key: "container.provision_script")
+                container.provisionScript, key: "container.provision_script"),
+            toolchains: toolchains
         )
         guard container.pools != nil else { return section }
         return try parseContainerPools(container, section: section)
@@ -101,7 +108,8 @@ extension ConfigLoader {
             fleetLabels: docker.fleetLabels,
             minIdle: docker.minIdle ?? 0,
             enabled: docker.enabled ?? true,
-            provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script")
+            provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script"),
+            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains", platform: .linux)
         )
     }
 

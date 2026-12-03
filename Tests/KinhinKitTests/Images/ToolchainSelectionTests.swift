@@ -39,31 +39,10 @@ final class ToolchainSelectionTests: XCTestCase {
         XCTAssertEqual(cfg.toolchainCache?.maxGB, 20)
     }
 
-    func testTopLevelToolchainsKeyIsRejected() {
-        let error = self.thrownConfigError(
-            """
-            accounts:
-              - name: github
-                forge: github
-                scope: "acme/widgets"
-            labels: ["self-hosted"]
-            toolchains: {specs: ["node@22"]}
-            """)
-        XCTAssertTrue(error.contains("toolchains: is gone"), error)
-    }
-
-    func testTopLevelToolchainsKeyMessageMentionsProjects() {
-        let error = self.thrownConfigError(
-            """
-            accounts:
-              - name: github
-                forge: github
-                scope: "acme/widgets"
-            labels: ["self-hosted"]
-            toolchains: {specs: ["node@22"]}
-            """)
-        XCTAssertTrue(error.contains("toolchains: is gone"), error)
-        XCTAssertTrue(error.contains("projects:"), error)
+    func testTopLevelToolchainsBakeIntoTheDefaultImage() throws {
+        let cfg = try ConfigLoader.parse("toolchains: {specs: [\"node@22\"]}")
+        XCTAssertEqual(cfg.toolchains?.specs, ["node@22"])
+        XCTAssertTrue(cfg.projects.isEmpty)
     }
 
     func testTemplateHasNoProjects() throws {

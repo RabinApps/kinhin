@@ -40,12 +40,15 @@ public struct ImageInventory: Sendable, Equatable, Codable {
         public let summary: String?
         /// Runner VM ids (tart) or container ids (Linux runtimes) using it.
         public let usedBy: [String]
+        /// What the bake installed from `toolchains:` (`baked-images.json`).
+        public let toolchains: [String]?
 
         public init(
             name: String, runtime: Runtime, role: Role, present: Bool, stale: Bool = false,
             source: String? = nil, sizeGB: Int? = nil, lastUsedAt: Date? = nil, summary: String? = nil,
-            usedBy: [String] = []
+            usedBy: [String] = [], toolchains: [String]? = nil
         ) {
+            self.toolchains = toolchains
             self.name = name
             self.runtime = runtime
             self.role = role
@@ -160,17 +163,20 @@ public struct ImageInventory: Sendable, Equatable, Codable {
     public static func build(
         config: KinhinConfig, tart: RuntimeImages, container: RuntimeImages? = nil,
         docker: RuntimeImages? = nil, fleet: [VMRecord] = [], projectRecords: [ProjectImageRecord] = [],
-        only: Set<Runtime>? = nil
+        bakedImages: [BakedImageRecord] = [], only: Set<Runtime>? = nil
     ) -> ImageInventory {
         var sections: [Section] = []
         if requested(.tart, in: only) {
-            sections.append(section(.tart, config: config, images: tart, fleet: fleet, projectRecords: projectRecords))
+            sections.append(
+                section(
+                    .tart, config: config, images: tart, fleet: fleet, projectRecords: projectRecords,
+                    bakedImages: bakedImages))
         }
         if let container, requested(.container, in: only) {
-            sections.append(section(.container, config: config, images: container))
+            sections.append(section(.container, config: config, images: container, bakedImages: bakedImages))
         }
         if let docker, requested(.docker, in: only) {
-            sections.append(section(.docker, config: config, images: docker))
+            sections.append(section(.docker, config: config, images: docker, bakedImages: bakedImages))
         }
         return ImageInventory(sections: sections)
     }
@@ -181,20 +187,21 @@ public struct ImageInventory: Sendable, Equatable, Codable {
     /// implementation. `build` composes these sections.
     public static func section(
         _ runtime: Runtime, config: KinhinConfig, images: RuntimeImages,
-        fleet: [VMRecord] = [], projectRecords: [ProjectImageRecord] = []
+        fleet: [VMRecord] = [], projectRecords: [ProjectImageRecord] = [], bakedImages: [BakedImageRecord] = []
     ) -> Section {
         switch runtime {
         case .tart:
-            return tartSection(config, images, fleet: fleet, projectRecords: projectRecords)
+            return tartSection(config, images, fleet: fleet, projectRecords: projectRecords, bakedImages: bakedImages)
         case .container:
             // With named pools, an image counts only with the tag its runners start, as the engine decides which pools
             // can run (`poolsMissingImage`); a single-image section keeps the looser rule it always had.
             let pooled = !(config.container?.pools.isEmpty ?? true)
             return ociSection(
                 .container, images, wanted: config.container?.enabledPoolImages ?? [],
-                configured: config.container?.poolImages ?? [], exactTag: pooled)
+                configured: config.container?.poolImages ?? [], exactTag: pooled, bakedImages: bakedImages)
         case .docker:
-            return ociSection(.docker, images, wanted: config.docker.map { [$0.image] } ?? [])
+            return ociSection(
+                .docker, images, wanted: config.docker.map { [$0.image] } ?? [], bakedImages: bakedImages)
         }
     }
 
@@ -210,6 +217,7 @@ public struct ImageInventory: Sendable, Equatable, Codable {
     public static func probe(config: KinhinConfig, only: Set<Runtime>? = nil) async throws -> ImageInventory {
         let fleet = FleetStore().all
         let records = ProjectImageStore().all
+        let baked = BakedImageStore().all
         let tart =
             requested(.tart, in: only)
             ? await listTart(config, fleet: fleet)
@@ -219,7 +227,7 @@ public struct ImageInventory: Sendable, Equatable, Codable {
             tart: tart,
             container: requested(.container, in: only) ? try await probeContainer(config) : nil,
             docker: requested(.docker, in: only) ? try await probeDocker(config) : nil,
-            fleet: fleet, projectRecords: records, only: only)
+            fleet: fleet, projectRecords: records, bakedImages: baked, only: only)
     }
 
     /// Asks one runtime for its local images — the single implementation
@@ -326,7 +334,8 @@ public struct ImageInventory: Sendable, Equatable, Codable {
     // MARK: - Tart
 
     private static func tartSection(
-        _ config: KinhinConfig, _ images: RuntimeImages, fleet: [VMRecord], projectRecords: [ProjectImageRecord]
+        _ config: KinhinConfig, _ images: RuntimeImages, fleet: [VMRecord], projectRecords: [ProjectImageRecord],
+        bakedImages: [BakedImageRecord]
     ) -> Section {
         let named = config.images.map(\.name)
         let known = Set([config.image] + named + projectRecords.map(\.name))
@@ -352,7 +361,8 @@ public struct ImageInventory: Sendable, Equatable, Codable {
                 Entry(
                     name: name, runtime: .tart, role: role, present: true,
                     source: images.sources[name], sizeGB: images.sizesGB[name],
-                    lastUsedAt: records[name]?.lastUsedAt, summary: records[name]?.summary, usedBy: usedBy))
+                    lastUsedAt: records[name]?.lastUsedAt, summary: records[name]?.summary, usedBy: usedBy,
+                    toolchains: bakedToolchains(bakedImages, runtime: .tart, name: name)))
         }
 
         // "Configured but not built" and stale index entries need to know
@@ -389,7 +399,7 @@ public struct ImageInventory: Sendable, Equatable, Codable {
     /// (`ociUses`; another tag of it does not count).
     private static func ociSection(
         _ runtime: Runtime, _ images: RuntimeImages, wanted: [String], configured: [String] = [],
-        exactTag: Bool = false
+        exactTag: Bool = false, bakedImages: [BakedImageRecord] = []
     ) -> Section {
         // `wanted` is what must be present (the enabled pools' images); `configured` adds the images of switched-off
         // pools, which are still the config's own: they keep their role and the in-use refusal, and are never reported missing.
@@ -403,7 +413,8 @@ public struct ImageInventory: Sendable, Equatable, Codable {
                 Entry(
                     name: name, runtime: runtime, role: matches ? .base : .local, present: true,
                     sizeGB: images.sizesGB[name],
-                    usedBy: uses ? images.instances.sorted() : []))
+                    usedBy: uses ? images.instances.sorted() : [],
+                    toolchains: bakedToolchains(bakedImages, runtime: runtime, name: name)))
         }
         func present(_ image: String) -> Bool {
             listed.contains { exactTag ? ociUses(name: $0, wanted: image) : ociMatches(name: $0, wanted: image) }

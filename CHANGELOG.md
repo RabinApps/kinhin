@@ -6,6 +6,7 @@
 
 **Added**
 
+- `toolchains:` now works on images as well as projects: the top level (the default `image:`), `images:`, `docker:`, `container:` and `container.pools:`. `kinhin image prepare` bakes the tools in, `image list` and `doctor` show what was baked, and every `tool@version` gives Tart images and container pools runner labels (`go`, `go-1-23-4`) that a job can ask for to pick a version, without having to. The catalog gains release-downloaded tools, starting with `trimtest`; in `config.yaml` a pinned release needs its `sha256` under `toolchains.releases`. See [Toolchains in images](docs/toolchains.md#toolchains-in-images). A top-level `toolchains:` left over from an old config no longer errors: it now bakes into the default image.
 - A `container.pools:` entry can set its own `provision_script`, so it bakes into that pool's image only; a pool that leaves it out takes `container.provision_script`. `examples/linux-android/provision-android.sh` uses it to bake a JDK, the Android SDK and the NDK into a `linux/amd64` pool. See [Android SDK on Linux](docs/toolchains.md#android-sdk-on-linux).
 - The Fleet tab's **Current jobs** card has a **View job** button on each row that opens that job's pipeline, as the **Pipeline** button on the instance row does.
 - A new guide, [Runner image recipes](docs/runner-images.md), collects example runner images you can copy: a macOS

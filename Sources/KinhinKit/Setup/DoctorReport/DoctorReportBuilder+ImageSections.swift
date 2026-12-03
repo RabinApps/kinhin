@@ -31,8 +31,9 @@ extension DoctorReportBuilder {
     func imageSections(
         config cfg: KinhinConfig?, tartImages: ImageInventory.RuntimeImages?,
         containerImages: ImageInventory.RuntimeImages?, dockerImages: ImageInventory.RuntimeImages?
-    ) -> (totalGB: [String: Int]?, prune: DoctorReport.ImagePruneSection?) {
-        guard let cfg else { return (nil, nil) }
+    ) -> (totalGB: [String: Int]?, prune: DoctorReport.ImagePruneSection?, toolchains: [String: [String]]?) {
+        guard let cfg else { return (nil, nil, nil) }
+        let baked = bakedRecords ?? BakedImageStore().all
         let fleetRecords = fleet ?? FleetStore().all
         let imageRecords = projectRecords ?? ProjectImageStore().all
         var sections: [ImageInventory.Section] = []
@@ -40,13 +41,14 @@ extension DoctorReportBuilder {
             sections.append(
                 ImageInventory.section(
                     .tart, config: cfg, images: tartImages,
-                    fleet: fleetRecords, projectRecords: imageRecords))
+                    fleet: fleetRecords, projectRecords: imageRecords, bakedImages: baked))
         }
         if let containerImages {
-            sections.append(ImageInventory.section(.container, config: cfg, images: containerImages))
+            sections.append(
+                ImageInventory.section(.container, config: cfg, images: containerImages, bakedImages: baked))
         }
         if let dockerImages {
-            sections.append(ImageInventory.section(.docker, config: cfg, images: dockerImages))
+            sections.append(ImageInventory.section(.docker, config: cfg, images: dockerImages, bakedImages: baked))
         }
         var totals: [String: Int] = [:]
         for section in sections {
@@ -61,7 +63,13 @@ extension DoctorReportBuilder {
             ? nil
             : DoctorReport.ImagePruneSection(
                 count: prunable.count, reclaimGB: plan.reclaimGB, command: "kinhin image prune")
-        return (totals.isEmpty ? nil : totals, prune)
+        var tools: [String: [String]] = [:]
+        for section in sections {
+            for entry in section.entries where entry.present {
+                if let list = entry.toolchains { tools["\(section.runtime.rawValue)/\(entry.name)"] = list }
+            }
+        }
+        return (totals.isEmpty ? nil : totals, prune, tools.isEmpty ? nil : tools)
     }
 
     /// Disk pressure — the engine's own pre-spawn guard, computed the same

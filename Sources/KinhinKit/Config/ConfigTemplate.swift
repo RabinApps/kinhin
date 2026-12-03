@@ -150,7 +150,8 @@ extension ConfigLoader {
 
         # Optional: per-project toolchains. Each repo gets the toolchains it
         # declares, baked into its own image (`kinhin image prepare --project
-        # owner/name`); there is no global toolchain list. Either let the repo
+        # owner/name`). (A top-level or per-image `toolchains:` instead bakes
+        # into every runner of that image.) Either let the repo
         # declare them in a .kinhin.yml (repo_file: true), or declare them here.
         # Every entry installs exactly its own pieces; a stack that needs a
         # runtime (vercel needs node) is a validation error until you list it.

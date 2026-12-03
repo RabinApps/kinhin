@@ -26,6 +26,8 @@ public struct LinuxImageOptions {
     public var provisionScriptPath: String?
     /// Timeout for the provision script exec (seconds).
     var provisionTimeout: TimeInterval
+    /// Where a finished bake records what it installed; nil records nothing.
+    public var bakedImages: BakedImageStore?
 
     public init(
         image: String, target: String, user: String = "admin", toolchains: KinhinConfig.ToolchainsConfig? = nil,

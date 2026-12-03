@@ -10,7 +10,7 @@ final class BuildContextCapturingShell: ShellRunning, Sendable {
     struct Context: Sendable {
         let argv: [String]
         let dockerfile: String
-        /// Script files of the context's `bake/` directory by name.
+        /// Script files of the context's script directories by name.
         let scripts: [String: String]
     }
 
@@ -22,11 +22,12 @@ final class BuildContextCapturingShell: ShellRunning, Sendable {
     func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
         if argv.dropFirst().first == "build", let path = argv.last {
             let dir = URL(fileURLWithPath: path)
-            let names =
-                (try? FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("bake").path)) ?? []
             var scripts: [String: String] = [:]
-            for name in names {
-                scripts[name] = try? String(contentsOf: dir.appendingPathComponent("bake/\(name)"), encoding: .utf8)
+            for folder in ["bake", "bake-toolchains"] {
+                let source = dir.appendingPathComponent(folder)
+                for name in (try? FileManager.default.contentsOfDirectory(atPath: source.path)) ?? [] {
+                    scripts[name] = try? String(contentsOf: source.appendingPathComponent(name), encoding: .utf8)
+                }
             }
             let dockerfile = (try? String(contentsOf: dir.appendingPathComponent("Dockerfile"), encoding: .utf8)) ?? ""
             captured.withLock { $0.append(Context(argv: argv, dockerfile: dockerfile, scripts: scripts)) }

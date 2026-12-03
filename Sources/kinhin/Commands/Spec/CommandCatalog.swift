@@ -283,9 +283,9 @@ enum CommandCatalog {
                     ],
                     details: [
                         "Bakes the runner agents plus your provision script into the base image once, using the "
-                            + "shared host download cache. Toolchains are per project (see --project).",
-                        "--container and --docker bake agents only; jobs install toolchains with "
-                            + "`kinhin-toolchain install`.",
+                            + "shared host download cache.",
+                        "An image's `toolchains:` are baked in too; per-repo sets are separate (see --project). "
+                            + "Jobs can also install their own with `kinhin-toolchain install`.",
                     ],
                     docs: "docs/toolchains.md"),
                 CommandSpec(

@@ -365,7 +365,7 @@ extension RuntimeConfigModel {
         self.init(
             config: routing,
             fleetLabels: config.labels,
-            containerLabels: config.container?.labels,
+            containerLabels: config.container?.advertisedLabels,
             // Every named pool off counts as no Apple container pool (an empty `pools` would mean the section itself).
             containerConfigured: !(config.container?.enabledPools.isEmpty ?? true),
             dockerConfigured: config.docker?.enabled ?? false,

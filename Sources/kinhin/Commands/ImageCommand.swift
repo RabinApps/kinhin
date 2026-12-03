@@ -47,10 +47,12 @@ enum ImageCommand {
                 image: LinuxBaseImage.resolve(
                     configured: container?.baseImage(forImage: image), flagOverride: baseOverride),
                 target: target ?? image,
+                toolchains: container?.toolchains(forImage: image),
                 platform: platformOverride ?? container?.platform(forImage: image) ?? .arm64,
                 docker: container?.bakesDocker(image: image) ?? false,
                 // The flag wins over the config key, as on the VM path.
-                provisionScriptPath: flag("--provision-script", in: args) ?? container?.provisionScript(forImage: image)
+                provisionScriptPath: flag("--provision-script", in: args)
+                    ?? container?.provisionScript(forImage: image)
             )
         }
         if args.contains("--all") {
@@ -219,7 +221,8 @@ enum ImageCommand {
                 let bakes = try Self.containerBakes(args: args, container: cfg.container)
                 let preparer = ContainerImagePreparer(shell: shell)
                 if bakes.contains(where: { $0.platform.isEmulated }) { warn(LinuxPlatform.containerEmulationNotice) }
-                for options in bakes {
+                for var options in bakes {
+                    options.bakedImages = BakedImageStore()
                     let baked = try await preparer.prepare(options)
                     print("container image ready: \(baked)")
                 }
@@ -280,6 +283,8 @@ enum ImageCommand {
                     warn(LinuxPlatform.emulationNotice)
                 }
                 options.provisionScriptPath = flag("--provision-script", in: args) ?? cfg.docker?.provisionScript
+                options.toolchains = cfg.docker?.toolchains
+                options.bakedImages = BakedImageStore()
                 let baked = try await preparer.prepare(options)
                 print("docker image ready: \(baked)")
                 print("set `docker.image: \"\(baked)\"` in your config to use it")

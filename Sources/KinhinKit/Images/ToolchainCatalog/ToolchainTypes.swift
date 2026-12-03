@@ -146,6 +146,10 @@ public struct ToolchainEntry: Sendable, Equatable {
         /// Debian/Ubuntu packages installed with apt-get (Linux guests only;
         /// the runner containers run as root so no sudo is needed).
         case apt(packages: [String])
+        /// A binary from a GitHub repository's releases, checksum-verified when the config pins one
+        /// (`toolchains.releases`). The asset is the archive
+        /// `<tool id>-<aarch64|x86_64>-<apple-darwin|unknown-linux-gnu>.tar.gz`, holding one file named `<tool id>`.
+        case release(repository: String)
     }
 
     public let id: String
@@ -313,6 +317,22 @@ struct BrewFormula: Sendable, Equatable, Hashable {
     }
 }
 
+/// One release-installed tool resolved for a bake or a per-job install.
+struct ResolvedRelease: Sendable, Equatable {
+    /// The version that follows the newest release instead of naming one.
+    static let latest = "latest"
+
+    let id: String
+    /// The release tag (`v1.2.3`), or `latest`.
+    let version: String
+    /// `sha256:` plus 64 hex characters of the asset; nil downloads it unverified.
+    let checksum: String?
+    /// The GitHub repository releases come from (`owner/name`).
+    let repository: String
+    /// A mirror's release prefix, through `/releases`; nil = GitHub's.
+    let baseURL: String?
+}
+
 /// Everything the managed-toolchain install script needs, resolved from a
 /// validated `toolchains:` config. Only what the user selected appears here
 /// — resolution maps ids to installers, caches, and verifications; it never
@@ -325,6 +345,8 @@ public struct ManagedToolchainSelection: Sendable, Equatable {
     var gems: [String] = []
     /// apt packages for Linux guests (e.g. `dotnet-sdk-10.0`).
     var aptPackages: [String] = []
+    /// Binaries downloaded from release pages.
+    var releases: [ResolvedRelease] = []
     /// Post-install steps emitted verbatim (e.g. `fvm install 3.24.0`).
     var stackSteps: [String] = []
     /// Deduped cache-env exports, in stable selection order.

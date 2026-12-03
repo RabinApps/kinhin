@@ -38,7 +38,7 @@ public struct PartialConfig: Decodable {
     var docker: PartialDocker?
     var runtimes: PartialRuntimes?
     var provisionScript: String?
-    /// Removed key: decoded only so the loader can point at `projects:`.
+    /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
     var maxProjectImages: Int?
@@ -111,6 +111,8 @@ public struct PartialConfig: Decodable {
         /// Host path of a script run as root in each container image after the agents install (every pool's image
         /// that does not name its own).
         var provisionScript: String?
+        /// What the bake installs into the image.
+        var toolchains: PartialToolchains?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -127,6 +129,7 @@ public struct PartialConfig: Decodable {
             case pools
             case registryCacheTTLHours = "registry_cache_ttl_hours"
             case provisionScript = "provision_script"
+            case toolchains
         }
     }
 
@@ -150,6 +153,8 @@ public struct PartialConfig: Decodable {
         /// Host path of a script run as root in this pool's image after the agents install; the section's own
         /// `provision_script` when the pool leaves it out.
         var provisionScript: String?
+        /// What the bake installs into the image.
+        var toolchains: PartialToolchains?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -165,6 +170,7 @@ public struct PartialConfig: Decodable {
             case max
             case platform
             case provisionScript = "provision_script"
+            case toolchains
         }
     }
 
@@ -181,6 +187,8 @@ public struct PartialConfig: Decodable {
         var enabled: Bool?
         /// Host path of a script run as root in the Docker image after the agents install.
         var provisionScript: String?
+        /// What the bake installs into the image.
+        var toolchains: PartialToolchains?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -193,6 +201,7 @@ public struct PartialConfig: Decodable {
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
             case provisionScript = "provision_script"
+            case toolchains
         }
     }
 
@@ -227,22 +236,6 @@ public struct PartialConfig: Decodable {
             case repoFile = "repo_file"
             case toolchains
             case shareCache = "share_cache"
-        }
-    }
-
-    struct PartialImage: Decodable {
-        var name: String?
-        var baseImage: String?
-        var labels: [String]?
-        var warmPool: Int?
-        var minIdle: Int?
-        var update: String?
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, labels, update
-            case baseImage = "base_image"
-            case warmPool = "warm_pool"
-            case minIdle = "min_idle"
         }
     }
 
@@ -358,24 +351,6 @@ public struct PartialConfig: Decodable {
             case cpu
             case memoryGB = "memory_gb"
             case diskGB = "disk_gb"
-        }
-    }
-
-    /// Public because `ConfigLoader.parseToolchains` (the shared validation
-    /// entry for project toolchains) exposes it.
-    public struct PartialToolchains: Decodable {
-        public var specs: [String]?
-        public var brew: [String]?
-        public var stacks: [String]?
-
-        public init(specs: [String]? = nil, brew: [String]? = nil, stacks: [String]? = nil) {
-            self.specs = specs
-            self.brew = brew
-            self.stacks = stacks
-        }
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case specs, brew, stacks
         }
     }
 

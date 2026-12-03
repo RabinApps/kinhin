@@ -54,6 +54,37 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
     }
 
+    /// A version label alone reaches the pool that bakes it; a plain job is not turned away by baked toolchains.
+    func testAToolVersionLabelSelectsThePoolThatBakesIt() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(name: "v2", image: "ci2", labels: ["linux"], toolchains: .init(specs: ["go@1.23.4"])),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+
+        XCTAssertEqual(table.entry(named: "v2")?.labels.contains("go-1-23-4"), true)
+        XCTAssertEqual(table.pool(for: ["linux", "go-1-23-4"])?.name, "v2")
+        XCTAssertEqual(table.pool(for: ["linux", "go-1-22-0"])?.name, "v1")
+        XCTAssertEqual(table.pool(for: ["linux"])?.name, "v1")
+        // No pool carries both, so the job is nobody's demand rather than the default pool's.
+        XCTAssertNil(table.pool(for: ["linux", "go-1-22-0", "go-1-23-4"]))
+        XCTAssertEqual(table.pool(for: ["linux", "extra", "go-1-23-4"])?.name, "v2")
+    }
+
+    func testAToolBakedOnlyForAnotherArchitectureStillConstrains() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(
+                name: "v2", image: "ci2", labels: ["linux"], platform: .amd64,
+                toolchains: .init(specs: ["go@1.23.4"])),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+        XCTAssertNil(table.pool(for: ["linux", "arm64", "go-1-23-4"]))
+        XCTAssertEqual(table.pool(for: ["linux", "arm64", "go-1-22-0"])?.name, "v1")
+    }
+
     func testFleetLabelsFalseOnAPoolReplacesTheFleetLabelsInAMixedFleet() {
         var cfg = Self.pooledConfig(runtimes: .init(defaultRuntime: .tart, budget: [:], routes: []))
         cfg.container?.pools[0].fleetLabels = false

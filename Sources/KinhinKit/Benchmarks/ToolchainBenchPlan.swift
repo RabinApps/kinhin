@@ -100,6 +100,7 @@ struct ToolchainBenchPlan: Sendable {
         case .npm(let package): return "npm \(package)"
         case .gem(let name): return "gem \(name)"
         case .apt(let packages): return "apt \(packages.joined(separator: " "))"
+        case .release(let repository): return "release \(repository)"
         }
     }
 
