@@ -29,6 +29,17 @@ enum RuntimesCommand {
             return
         }
 
+        if args.dropFirst().first == "size" {
+            do {
+                try size(Array(args.dropFirst(2)))
+            } catch let error as RouteError {
+                fail(error.errorDescription ?? "runtimes command failed", exit: .usage)
+            } catch {
+                fail(error)
+            }
+            return
+        }
+
         let summary: Summary
         do {
             summary = try await loadSummary(noHealth: args.contains("--no-health"))

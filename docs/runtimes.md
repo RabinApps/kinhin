@@ -619,6 +619,21 @@ jobs stay on macOS runners. `image_labels:` follows the same rules as a named en
 outside the fleet `labels:`, and no label set shared with a named entry); the top-level `warm_pool:` keeps covering
 these runners.
 
+## Instance size
+
+Show or change the CPUs and memory each instance gets:
+
+```bash
+kinhin runtimes size
+kinhin runtimes size tart --cpu 6 --memory 12
+kinhin runtimes size docker --cpu 4 --memory 8
+kinhin runtimes size appleContainer --pool big --cpu 8 --memory 16
+```
+
+These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `container.cpus` / `container.memory_gb` or
+the pool's own keys. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
+is replaced. Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
+
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see

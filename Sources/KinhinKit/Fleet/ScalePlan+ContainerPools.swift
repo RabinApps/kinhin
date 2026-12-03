@@ -34,8 +34,8 @@ extension ScalePlan {
         var used = RuntimeCapacity.Budget(cpu: 0, memoryGB: 0)
         for record in records where pool(of: record, input: input) == .appleContainer {
             guard let shape = input.containerPools[containerPool(of: record, input: input)] else { continue }
-            used.cpu += shape.cpus
-            used.memoryGB += shape.memoryGB
+            used.cpu += record.cpus ?? shape.cpus
+            used.memoryGB += record.memoryGB ?? shape.memoryGB
         }
         return used
     }

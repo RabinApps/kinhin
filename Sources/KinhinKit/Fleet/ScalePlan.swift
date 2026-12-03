@@ -57,6 +57,8 @@ struct ScalePlan: Equatable {
         var warmPool: [String: Int] = [:]
         /// A warm instance older than this is recycled.
         var warmMaxAge: TimeInterval = 3600
+        /// The size a Tart VM starts with now; a warm VM of another size is replaced. Nil: sizes are not compared.
+        var warmShape: RuntimeCapacity.Budget?
         /// Queued Tart jobs per named or derived image; the base image takes the rest of the Tart demand.
         var imageDemand: [String: Int] = [:]
         /// Registered, idle instances to keep per pool and per Tart image (`min_idle`). Absent or 0 = off.
@@ -158,10 +160,16 @@ struct ScalePlan: Equatable {
     // MARK: - Warm pool
 
     /// A warm VM whose pool is off or was removed (its images: entry dropped or renamed) serves nothing and holds
-    /// a slot, so it is recycled at once rather than at `warmMaxAge`.
+    /// a slot, so it is recycled at once rather than at `warmMaxAge`; so is one booted at another size.
     static func isStale(warm record: VMRecord, input: Input) -> Bool {
         input.now.timeIntervalSince(record.createdAt) > input.warmMaxAge
             || (input.warmPool[record.image ?? ""] ?? 0) == 0
+            || isResized(record, shape: input.warmShape)
+    }
+
+    static func isResized(_ record: VMRecord, shape: RuntimeCapacity.Budget?) -> Bool {
+        guard let shape, let cpus = record.cpus, let memoryGB = record.memoryGB else { return false }
+        return cpus != shape.cpu || memoryGB != shape.memoryGB
     }
 
     /// Claims warm instances for the Tart slots, evicts the stale and the overflow, and tops the

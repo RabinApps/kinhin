@@ -52,6 +52,12 @@ public enum GeneralConfigEditor {
         case dockerMinIdle(Int)
         /// `docker.max_slots`, edited in place. Needs a `docker:` section.
         case dockerMaxSlots(Int)
+        /// `container.cpus` / `.memory_gb`, edited in place. Needs a `container:` section.
+        case containerCPUs(Int)
+        case containerMemoryGB(Int)
+        /// `docker.cpus` / `.memory_gb`, edited in place. Needs a `docker:` section.
+        case dockerCPUs(Int)
+        case dockerMemoryGB(Int)
         case container(Snapshot.Container?)
         case docker(Snapshot.Docker?)
     }
@@ -86,6 +92,10 @@ public enum GeneralConfigEditor {
         case .reserveDiskGB: return .under("reserve", "disk_gb")
         case .warmMaxAgeMinutes: return .top("warm_max_age_minutes")
         case .imageMinIdle: return .top("image_min_idle")
+        case .containerCPUs: return .under("container", "cpus")
+        case .containerMemoryGB: return .under("container", "memory_gb")
+        case .dockerCPUs: return .under("docker", "cpus")
+        case .dockerMemoryGB: return .under("docker", "memory_gb")
         case .containerMinIdle: return .under("container", "min_idle")
         case .dockerMinIdle: return .under("docker", "min_idle")
         case .dockerMaxSlots: return .under("docker", "max_slots")
@@ -103,7 +113,8 @@ public enum GeneralConfigEditor {
         case .minRunners(let n), .warmPool(let n), .maxRunners(let n), .runnersPerVM(let n), .pollInterval(let n),
             .vmCPU(let n), .vmMemoryGB(let n), .reserveCPU(let n), .reserveMemoryGB(let n), .reserveDiskGB(let n),
             .warmMaxAgeMinutes(let n), .imageMinIdle(let n), .containerMinIdle(let n), .dockerMinIdle(let n),
-            .dockerMaxSlots(let n):
+            .dockerMaxSlots(let n), .containerCPUs(let n), .containerMemoryGB(let n), .dockerCPUs(let n),
+            .dockerMemoryGB(let n):
             return intText(n)
         case .vmEphemeral(let b): return boolText(b)
         case .autoResume(let b): return boolText(b)

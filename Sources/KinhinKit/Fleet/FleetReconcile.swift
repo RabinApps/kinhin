@@ -438,7 +438,8 @@ extension FleetEngine {
             maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, poolCaps: routerState.caps,
             heldRuntimes: held, existingPools: Set(routing.pools.keys), defaultRuntime: routing.defaultRuntime,
             warmPool: warmTargets(images: routerState.images),
-            warmMaxAge: TimeInterval(config.warmMaxAgeMinutes) * 60, imageDemand: demand.byImage,
+            warmMaxAge: TimeInterval(config.warmMaxAgeMinutes) * 60,
+            warmShape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB), imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
         input.priorityPools = demand.pinnedPools
         // Named container pools: their demand, shapes and the budget they share (none without `pools:`).
@@ -522,6 +523,7 @@ extension FleetEngine {
             record.runtime = slot.runtime.rawValue
             record.image = slot.image
             record.pool = slot.pool
+            record.stampShape(from: config)
             store.upsert(record)
             // The lifecycle waits its turn at the engine's `SpawnPacer`, so disk I/O does not
             // stampede; the pass itself never sleeps.
@@ -634,6 +636,7 @@ extension FleetEngine {
             record.runtime = RuntimeID.tart.rawValue
             record.image = slot.image
             record.pooled = true
+            record.stampShape(from: config)
             store.upsert(record)
             Log.info(record.id, "starting warm instance\(slot.image.map { " for \($0)" } ?? "")")
             spawnLifecycle(for: record)
