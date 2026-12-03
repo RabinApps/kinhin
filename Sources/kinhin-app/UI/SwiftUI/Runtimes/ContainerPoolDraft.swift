@@ -118,6 +118,6 @@ struct ContainerPoolDraft: Equatable {
             fleetLabels: original?.fleetLabels, minIdle: number(minIdle), docker: dockerValue,
             dockerCache: docker == .on ? original?.dockerCache : nil,
             flags: flagList.isEmpty ? nil : flagList, max: number(max), platform: original?.platform,
-            dockerBuildCache: docker == .on ? original?.dockerBuildCache : nil)
+            dockerBuildCache: docker == .on ? original?.dockerBuildCache : nil, trimtest: original?.trimtest)
     }
 }

@@ -205,6 +205,16 @@ extension ImagePreparer {
             outputLabel: "managed toolchain output (tail): ", doneMessage: "managed toolchains baked into the image")
     }
 
+    /// trimtest (`trimtest:`): the release's asset for the guest's own OS and architecture, checksum-verified, baked
+    /// before the user provision script so that script can use it.
+    func trimtestProvisionStep(_ trimtest: KinhinConfig.TrimtestConfig, guestOS: GuestOS) -> ProvisionStep {
+        Log.info("image", "installing trimtest \(trimtest.version) (\(guestOS.rawValue) guest)")
+        return ProvisionStep(
+            script: TrimtestInstaller.script(for: trimtest), timeout: 900,
+            failurePrefix: "trimtest install failed: ", outputLabel: "trimtest output (tail): ",
+            doneMessage: "trimtest \(trimtest.version) baked into the image")
+    }
+
     /// The user provision script, run verbatim.
     func userScriptProvisionStep(_ script: (path: String, content: String), timeout: TimeInterval) -> ProvisionStep {
         Log.info("image", "running user provision script: \(script.path)")

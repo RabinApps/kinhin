@@ -35,15 +35,20 @@ extension KinhinConfig.ContainerConfig {
         /// Host path of the script `kinhin image prepare --container` runs as root in this pool's image: the pool's own
         /// `provision_script`, else the section's; nil = none.
         public var provisionScript: String?
+        /// The trimtest release baked into this pool's image: the pool's own `trimtest`, else the section's; nil = none.
+        /// Its runners advertise `trimtest` and `trimtest-<version>` (see `TrimtestConfig.labels`).
+        public var trimtest: KinhinConfig.TrimtestConfig?
 
         public init(
             name: String, image: String, baseImage: String? = nil, cpus: Int = KinhinConfig.ContainerConfig.defaultCPUs,
             memoryGB: Int = KinhinConfig.ContainerConfig.defaultMemoryGB, labels: [String]? = nil,
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil
+            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil,
+            trimtest: KinhinConfig.TrimtestConfig? = nil
         ) {
             self.provisionScript = provisionScript
+            self.trimtest = trimtest
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.name = name
@@ -69,7 +74,7 @@ extension KinhinConfig.ContainerConfig {
                 minIdle: section.minIdle, docker: section.docker, dockerCache: section.dockerCache,
                 dockerBuildCache: section.dockerBuildCache, flags: section.flags,
                 platform: section.platform, enabled: section.enabled,
-                provisionScript: section.provisionScript)
+                provisionScript: section.provisionScript, trimtest: section.trimtest)
         }
 
         /// Whether the pool's runners pull through the Docker Hub cache: Docker on, and the cache not turned off.
@@ -184,6 +189,12 @@ extension KinhinConfig.ContainerConfig {
     /// one), else the section's own.
     public func provisionScript(forImage image: String) -> String? {
         pools(running: image).first.map(\.provisionScript) ?? provisionScript
+    }
+
+    /// The trimtest release baked into `image`: the `trimtest` of the named pools that run it (the loader keeps it to
+    /// one), else the section's own.
+    public func trimtest(forImage image: String) -> KinhinConfig.TrimtestConfig? {
+        pools(running: image).first.map(\.trimtest) ?? trimtest
     }
 
     /// Every provision script a bake of this section can run, each path once, with the pool that names it: nil for

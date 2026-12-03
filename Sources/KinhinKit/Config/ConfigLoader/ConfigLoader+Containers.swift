@@ -28,11 +28,17 @@ extension ConfigLoader {
         }
         let containerBase = try Self.validatedBaseImage(container.baseImage, key: "container.base_image")
         let flags = try Self.validatedContainerRunFlags(container.flags, key: "container.flags")
+        let trimtest = try Self.parseTrimtest(container.trimtest, key: "container.trimtest")
+        try Self.validateTrimtestLabels(container.labels, trimtest, key: "container.labels")
+        // Pools resolve their own labels (and their own trimtest), so only the section-as-one-pool shape carries the
+        // section's derived labels; a pool that inherits them gets them appended in `parsedPool`.
+        let sectionLabels =
+            container.pools == nil ? Self.labelsWithTrimtest(container.labels, trimtest) : container.labels
         let section = KinhinConfig.ContainerConfig(
             image: containerImage,
             cpus: container.cpus ?? KinhinConfig.ContainerConfig.defaultCPUs,
             memoryGB: container.memoryGB ?? KinhinConfig.ContainerConfig.defaultMemoryGB,
-            labels: container.labels,
+            labels: sectionLabels,
             baseImage: containerBase,
             fleetLabels: container.fleetLabels,
             minIdle: container.minIdle ?? 0,
@@ -44,7 +50,8 @@ extension ConfigLoader {
             enabled: container.enabled ?? true,
             registryCacheTTLHours: container.registryCacheTTLHours,
             provisionScript: try Self.validatedProvisionScript(
-                container.provisionScript, key: "container.provision_script")
+                container.provisionScript, key: "container.provision_script"),
+            trimtest: trimtest
         )
         guard container.pools != nil else { return section }
         return try parseContainerPools(container, section: section)
@@ -101,7 +108,8 @@ extension ConfigLoader {
             fleetLabels: docker.fleetLabels,
             minIdle: docker.minIdle ?? 0,
             enabled: docker.enabled ?? true,
-            provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script")
+            provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script"),
+            trimtest: try Self.parseTrimtest(docker.trimtest, key: "docker.trimtest")
         )
     }
 

@@ -21,14 +21,20 @@ extension KinhinConfig {
         /// `provision_script`, which is for the macOS VM.
         public var provisionScript: String?
 
+        /// The trimtest release baked into every pool's image that does not name its own
+        /// (`container.trimtest`); nil = none.
+        public var trimtest: KinhinConfig.TrimtestConfig?
+
         public init(
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, labels: [String]? = nil,
             baseImage: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false,
             dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             platform: LinuxPlatform = .arm64, pools: [Pool] = [], enabled: Bool = true,
-            registryCacheTTLHours: Int? = nil, provisionScript: String? = nil
+            registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
+            trimtest: KinhinConfig.TrimtestConfig? = nil
         ) {
             self.provisionScript = provisionScript
+            self.trimtest = trimtest
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.registryCacheTTLHours = registryCacheTTLHours
@@ -109,7 +115,7 @@ extension KinhinConfig {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
-            case docker, flags, platform, pools
+            case docker, flags, platform, pools, trimtest
             case registryCacheTTLHours = "registry_cache_ttl_hours"
         }
     }

@@ -45,6 +45,9 @@ public struct ImagePreparer: Sendable {
         /// Host path to a user script baked into the image after the runner
         /// agents are installed (toolchains etc.). nil = no user script.
         public var provisionScriptPath: String?
+        /// The trimtest release baked into the image (`trimtest:`), after the managed toolchains and before the user
+        /// provision script. nil = none.
+        public var trimtest: KinhinConfig.TrimtestConfig?
         /// Timeout for the user provision script's SSH exec (seconds) —
         /// installing heavy toolchains is slow, so it gets its own budget
         /// separate from the 900 s agent install.
@@ -75,8 +78,10 @@ public struct ImagePreparer: Sendable {
             storedTokens: Set<ForgeID>? = nil, provisionScriptPath: String? = nil,
             provisionTimeout: TimeInterval = 1800, toolchains: KinhinConfig.ToolchainsConfig? = nil,
             toolchainTimeout: TimeInterval = 1800, guestOS: GuestOS? = nil, shareCache: Bool = true,
-            cachePolicy: KinhinConfig.ToolchainCacheConfig? = nil, cacheScope: String? = nil
+            cachePolicy: KinhinConfig.ToolchainCacheConfig? = nil, cacheScope: String? = nil,
+            trimtest: KinhinConfig.TrimtestConfig? = nil
         ) {
+            self.trimtest = trimtest
             self.source = source
             self.target = target
             self.runnerVersion = runnerVersion
@@ -99,11 +104,14 @@ public struct ImagePreparer: Sendable {
         /// here so none of them drops a configured key.
         public init(config cfg: KinhinConfig) {
             self.init(config: cfg, target: cfg.image, baseImage: cfg.baseImage)
+            trimtest = cfg.trimtest
         }
 
-        /// The options for one named `images:` entry: its own target name and base.
+        /// The options for one named `images:` entry: its own target name, base and trimtest release (`trimtest:` on
+        /// the entry; a named image does not inherit the top-level one, which is the default image's).
         public init(config cfg: KinhinConfig, image: KinhinConfig.ImageConfig) {
             self.init(config: cfg, target: image.name, baseImage: image.baseImage)
+            trimtest = image.trimtest
         }
 
         private init(config cfg: KinhinConfig, target: String, baseImage: String?) {
@@ -224,6 +232,10 @@ public struct ImagePreparer: Sendable {
         if let toolchains = options.toolchains {
             try await run(
                 toolchainProvisionStep(session, toolchains: toolchains, timeout: options.toolchainTimeout), in: session)
+        }
+        try Task.checkCancellation()
+        if let trimtest = options.trimtest {
+            try await run(trimtestProvisionStep(trimtest, guestOS: session.guestOS), in: session)
         }
         try Task.checkCancellation()
         if let provisionScript {

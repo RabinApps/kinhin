@@ -49,6 +49,42 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 provision_script: "~/kinhin/provision.sh"
 ```
 
+## Bake trimtest into the image
+
+`trimtest:` installs the [trimtest](https://trimtest.dev) release of your choice into an image, verified, so every
+runner starts with it. It is set per target: at the top level for the default `image:`, on an `images:` entry, on
+`docker:`, on `container:` (every pool's default), or on a single `container.pools:` entry — so pools can keep
+different versions side by side, and a workflow picks the one it needs.
+
+```yaml
+container:
+  pools:
+    trimtest-v1:
+      image: kinhin-ci-linux-trimtest-v1
+      labels: [linux]
+      trimtest:
+        version: "v1.2.3"
+        checksum: "sha256:…"          # the release's .sha256; required for a pinned version
+```
+
+A pinned version needs its checksum; `version: latest` follows releases and is downloaded unverified, so pin one when
+the fleet has to be reproducible. `repository` (`trimtest/trimtest`) and `base_url` (an https mirror laid out as
+`<base>/download/<tag>/<asset>`, or `<base>/latest/download/<asset>`) are optional, and `auto_update: true` is the
+same as `version: latest`.
+
+Each target that bakes a release advertises `trimtest` and `trimtest-<version>` on its runners (`trimtest-v1-2-3`), so
+a job pins one without needing a pool per version:
+
+```yaml
+jobs:
+  e2e:
+    runs-on: [self-hosted, linux, trimtest-v1-2-3]
+```
+
+GitHub scale sets keep only the set name, so there the pool per version (`kinhin-container-trimtest-v1`) is how a job
+pins. The install runs after the runner agents and managed toolchains and before your `provision_script`, which can
+therefore use `trimtest`.
+
 - **The script is your version pin.** A Tart prepare rebuilds from the pristine upstream image, so edit the script and
   re-run prepare to change toolchains. Homebrew and mise are both in the base image. A Docker or Apple container
   prepare from the CLI also starts from the configured `base_image`, but a rebuild from the app starts from the

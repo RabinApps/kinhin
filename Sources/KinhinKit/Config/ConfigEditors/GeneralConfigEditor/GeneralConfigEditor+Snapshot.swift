@@ -81,13 +81,17 @@ extension GeneralConfigEditor {
             /// `container.provision_script` as written, carried so a rewrite keeps it (pools that leave their own out
             /// inherit it).
             public var provisionScript: String?
+            /// `container.trimtest` as written, carried so a rewrite keeps the release every pool inherits.
+            public var trimtest: TrimtestSetting?
             public init(
                 image: String, cpus: Int, memoryGB: Int, baseImage: String? = nil, labels: [String]? = nil,
                 fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false, dockerCache: Bool = true,
                 flags: [String] = [], platform: String? = nil, pools: [ContainerPool] = [], enabled: Bool = true,
-                dockerBuildCache: Bool = false, registryCacheTTLHours: Int? = nil, provisionScript: String? = nil
+                dockerBuildCache: Bool = false, registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
+                trimtest: TrimtestSetting? = nil
             ) {
                 self.provisionScript = provisionScript
+                self.trimtest = trimtest
                 self.enabled = enabled
                 self.dockerBuildCache = dockerBuildCache
                 self.registryCacheTTLHours = registryCacheTTLHours
@@ -120,11 +124,15 @@ extension GeneralConfigEditor {
             public var minIdle: Int
             /// `docker.enabled`, carried so a rewrite keeps a switched-off pool off (written only when false).
             public var enabled: Bool
+            /// `docker.trimtest` as written, carried so a rewrite keeps the release the Docker image bakes.
+            public var trimtest: TrimtestSetting?
             public init(
                 image: String, cpus: Int, memoryGB: Int, maxSlots: Int, baseImage: String? = nil,
-                platform: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true
+                platform: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
+                trimtest: TrimtestSetting? = nil
             ) {
                 self.enabled = enabled
+                self.trimtest = trimtest
                 self.image = image
                 self.cpus = cpus
                 self.memoryGB = memoryGB
@@ -184,20 +192,23 @@ extension GeneralConfigEditor {
                     fleetLabels: $0.fleetLabels, minIdle: $0.minIdle ?? 0, docker: $0.docker?.enabled ?? false,
                     dockerCache: $0.docker?.cache ?? true, flags: $0.flags ?? [], platform: $0.platform, pools: pools,
                     enabled: $0.enabled ?? true, dockerBuildCache: $0.docker?.buildCache ?? false,
-                    registryCacheTTLHours: $0.registryCacheTTLHours, provisionScript: $0.provisionScript)
+                    registryCacheTTLHours: $0.registryCacheTTLHours, provisionScript: $0.provisionScript,
+                    trimtest: TrimtestSetting($0.trimtest))
             },
             docker: partial.docker.map {
                 .init(
                     image: $0.image ?? "kinhin-ci-linux", cpus: $0.cpus ?? 2, memoryGB: $0.memoryGB ?? 4,
                     maxSlots: $0.maxSlots ?? 8, baseImage: $0.baseImage, platform: $0.platform,
-                    fleetLabels: $0.fleetLabels, minIdle: $0.minIdle ?? 0, enabled: $0.enabled ?? true)
+                    fleetLabels: $0.fleetLabels, minIdle: $0.minIdle ?? 0, enabled: $0.enabled ?? true,
+                    trimtest: TrimtestSetting($0.trimtest))
             },
             // Every per-image key is carried: the app rewrites the whole `images:` section from this list.
             images: (partial.images ?? []).compactMap { entry in
                 entry.name.map {
                     .init(
                         name: $0, baseImage: entry.baseImage, labels: entry.labels, warmPool: entry.warmPool ?? 0,
-                        minIdle: entry.minIdle ?? 0, update: entry.update.flatMap(ImageUpdateMode.init(rawValue:)))
+                        minIdle: entry.minIdle ?? 0, update: entry.update.flatMap(ImageUpdateMode.init(rawValue:)),
+                        trimtest: KinhinConfig.TrimtestConfig(raw: entry.trimtest))
                 }
             },
             imageMinIdle: partial.imageMinIdle ?? d.imageMinIdle,

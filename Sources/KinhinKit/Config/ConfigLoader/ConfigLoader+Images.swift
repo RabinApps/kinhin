@@ -62,6 +62,8 @@ extension ConfigLoader {
                     "\(position).labels must not include 'macos' on a Linux base_image: its "
                         + "runners cannot advertise macOS-only labels, so a job asking for them could never land on it")
             }
+            let trimtest = try parseTrimtest(entry.trimtest, key: "\(position).trimtest")
+            try validateTrimtestLabels(entry.labels, trimtest, key: "\(position).labels")
             if let labels = entry.labels, !labels.isEmpty {
                 let own = Set(labels.map { $0.lowercased() })
                 guard !own.isSubset(of: fleet) else {
@@ -81,8 +83,9 @@ extension ConfigLoader {
             let update = try entry.update.map { try parseImageUpdateMode($0, key: "\(position).update") }
             result.append(
                 .init(
-                    name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: warm, minIdle: minIdle,
-                    update: update))
+                    name: name, baseImage: entry.baseImage,
+                    labels: labelsWithTrimtest(entry.labels, trimtest), warmPool: warm, minIdle: minIdle,
+                    update: update, trimtest: trimtest))
         }
         return result
     }

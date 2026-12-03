@@ -119,6 +119,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var alerts: AlertsConfig = .default
     /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
     public var imageUpdates: ImageUpdatesConfig = .default
+    /// The trimtest release baked into the default `image:` (`trimtest:` at the top level). nil = none.
+    public var trimtest: TrimtestConfig? = nil
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
@@ -249,10 +251,13 @@ public struct KinhinConfig: Sendable, Equatable {
         /// What to do when the registry serves a newer version of this image's base; nil inherits
         /// `image_updates.mode`.
         public var update: ImageUpdateMode?
+        /// The trimtest release baked into this image (its guest's own asset, e.g. `trimtest-darwin-arm64`).
+        /// Its runners advertise `trimtest` and `trimtest-<version>` on top of `labels`. nil = none.
+        public var trimtest: TrimtestConfig?
 
         public init(
             name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0,
-            update: ImageUpdateMode? = nil
+            update: ImageUpdateMode? = nil, trimtest: TrimtestConfig? = nil
         ) {
             self.name = name
             self.baseImage = baseImage
@@ -260,10 +265,11 @@ public struct KinhinConfig: Sendable, Equatable {
             self.warmPool = warmPool
             self.minIdle = minIdle
             self.update = update
+            self.trimtest = trimtest
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, labels, update
+            case name, labels, update, trimtest
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -341,6 +347,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case trimtest
     }
 
     public static let `default` = KinhinConfig(

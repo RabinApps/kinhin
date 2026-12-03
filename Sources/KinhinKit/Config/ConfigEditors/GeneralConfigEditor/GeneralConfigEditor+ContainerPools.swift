@@ -28,14 +28,18 @@ extension GeneralConfigEditor.Snapshot {
         public var enabled: Bool?
         /// `provision_script:` as written; carried so rewriting the pool keeps it.
         public var provisionScript: String?
+        /// `trimtest:` as written; carried so rewriting the pool keeps the release it bakes.
+        public var trimtest: TrimtestSetting?
 
         public init(
             name: String, image: String? = nil, baseImage: String? = nil, cpus: Int? = nil, memoryGB: Int? = nil,
             labels: [String]? = nil, fleetLabels: Bool? = nil, minIdle: Int? = nil, docker: Bool? = nil,
             dockerCache: Bool? = nil, flags: [String]? = nil, max: Int? = nil, platform: String? = nil,
-            enabled: Bool? = nil, dockerBuildCache: Bool? = nil, provisionScript: String? = nil
+            enabled: Bool? = nil, dockerBuildCache: Bool? = nil, provisionScript: String? = nil,
+            trimtest: TrimtestSetting? = nil
         ) {
             self.provisionScript = provisionScript
+            self.trimtest = trimtest
             self.enabled = enabled
             self.dockerBuildCache = dockerBuildCache
             self.name = name
@@ -64,7 +68,7 @@ extension GeneralConfigEditor.Snapshot {
                     dockerCache: entry.docker?.cache == false ? false : nil, flags: entry.flags, max: entry.max,
                     platform: entry.platform, enabled: entry.enabled,
                     dockerBuildCache: entry.docker?.buildCache == true ? true : nil,
-                    provisionScript: entry.provisionScript)
+                    provisionScript: entry.provisionScript, trimtest: TrimtestSetting(entry.trimtest))
             }
         }
 
@@ -93,6 +97,7 @@ extension GeneralConfigEditor.Snapshot {
             if let max { body.append("\(key)max: \(max)") }
             if let platform { body.append("\(key)platform: \(YAMLText.quoted(platform))") }
             if let provisionScript { body.append("\(key)provision_script: \(YAMLText.quoted(provisionScript))") }
+            if let trimtest { body += trimtest.lines(indent: key) }
             return body.isEmpty ? ["\(indent)\(name): {}"] : ["\(indent)\(name):"] + body
         }
     }

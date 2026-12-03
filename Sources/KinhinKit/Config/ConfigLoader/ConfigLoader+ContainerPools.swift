@@ -46,8 +46,15 @@ extension ConfigLoader {
             let labels: Set<String>
             let platform: LinuxPlatform
         }
+        struct Bake {
+            let pool: String
+            let base: String?
+            let platform: LinuxPlatform
+            let script: String?
+            let trimtest: KinhinConfig.TrimtestConfig?
+        }
         var labelSets: [LabelSet: String] = [:]
-        var bakes: [String: (pool: String, base: String?, platform: LinuxPlatform, script: String?)] = [:]
+        var bakes: [String: Bake] = [:]
         for pool in pools {
             // `runner` and `runner:latest` are one baked image, so they must agree on base and platform too.
             let bakeKey = ImageInventory.ociRunnableReference(pool.image)
@@ -75,7 +82,15 @@ extension ConfigLoader {
                         + "different provision_script values; one image is baked with one script (give a pool an image of its own)"
                 )
             }
-            bakes[bakeKey] = (pool.name, pool.baseImage, pool.platform, pool.provisionScript)
+            if let other = bakes[bakeKey], other.trimtest != pool.trimtest {
+                throw ConfigError.invalid(
+                    "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but bake different "
+                        + "trimtest versions; one image is baked with one release (give a pool an image of its own)"
+                )
+            }
+            bakes[bakeKey] = Bake(
+                pool: pool.name, base: pool.baseImage, platform: pool.platform, script: pool.provisionScript,
+                trimtest: pool.trimtest)
         }
         return pools
     }
@@ -116,9 +131,12 @@ extension ConfigLoader {
         let docker =
             entry.docker.map { ($0.enabled, $0.cache ?? true, $0.buildCache ?? false) }
             ?? (defaults.docker, defaults.dockerCache, defaults.dockerBuildCache)
+        let trimtest = try Self.parseTrimtest(entry.trimtest, key: "\(key).trimtest") ?? defaults.trimtest
+        try Self.validateTrimtestLabels(entry.labels, trimtest, key: "\(key).labels")
         return KinhinConfig.ContainerConfig.Pool(
             name: name, image: image, baseImage: base, cpus: entry.cpus ?? defaults.cpus,
-            memoryGB: entry.memoryGB ?? defaults.memoryGB, labels: entry.labels ?? defaults.labels,
+            memoryGB: entry.memoryGB ?? defaults.memoryGB,
+            labels: Self.labelsWithTrimtest(entry.labels ?? defaults.labels, trimtest),
             fleetLabels: entry.fleetLabels ?? defaults.fleetLabels, minIdle: minIdle,
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
@@ -126,6 +144,7 @@ extension ConfigLoader {
             provisionScript: try entry.provisionScript.map {
                 try validatedProvisionScript($0, key: "\(key).provision_script")
             }
-                ?? defaults.provisionScript)
+                ?? defaults.provisionScript,
+            trimtest: trimtest)
     }
 }

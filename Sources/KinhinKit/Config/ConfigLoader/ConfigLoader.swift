@@ -88,7 +88,13 @@ public struct ConfigLoader {
         cfg.labels = try parseLabels(partial.labels)
         try parseScaling(partial, into: &cfg)
         try parseVM(partial.vm, into: &cfg)
+        // The top-level `trimtest:` feeds the default image's labels, so it is read before the image settings.
+        cfg.trimtest = try parseTrimtest(partial.trimtest, key: "trimtest")
         try parseImageSettings(partial, into: &cfg)
+        if let trimtest = cfg.trimtest {
+            try validateTrimtestLabels(cfg.imageLabels, trimtest, key: "image_labels")
+            cfg.imageLabels = labelsWithTrimtest(cfg.imageLabels, trimtest)
+        }
         try parseToolchainSettings(partial, into: &cfg)
         cfg.container = try partial.container.map(parseContainer)
         cfg.docker = try partial.docker.map(parseDocker)

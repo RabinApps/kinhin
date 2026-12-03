@@ -52,6 +52,8 @@ public struct PartialConfig: Decodable {
     var containerAppRoot: String?
     var registryCachePath: String?
     var toolchainCachePath: String?
+    /// The trimtest release baked into the default `image:`; nil = none.
+    var trimtest: PartialTrimtest?
 
     struct PartialAccount: Decodable {
         var name: String?
@@ -111,6 +113,8 @@ public struct PartialConfig: Decodable {
         /// Host path of a script run as root in each container image after the agents install (every pool's image
         /// that does not name its own).
         var provisionScript: String?
+        /// The trimtest release baked into every pool's image that does not name its own.
+        var trimtest: PartialTrimtest?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -127,6 +131,7 @@ public struct PartialConfig: Decodable {
             case pools
             case registryCacheTTLHours = "registry_cache_ttl_hours"
             case provisionScript = "provision_script"
+            case trimtest
         }
     }
 
@@ -150,6 +155,8 @@ public struct PartialConfig: Decodable {
         /// Host path of a script run as root in this pool's image after the agents install; the section's own
         /// `provision_script` when the pool leaves it out.
         var provisionScript: String?
+        /// The trimtest release baked into this pool's image; the section's own `trimtest` when the pool leaves it out.
+        var trimtest: PartialTrimtest?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -165,6 +172,7 @@ public struct PartialConfig: Decodable {
             case max
             case platform
             case provisionScript = "provision_script"
+            case trimtest
         }
     }
 
@@ -181,6 +189,8 @@ public struct PartialConfig: Decodable {
         var enabled: Bool?
         /// Host path of a script run as root in the Docker image after the agents install.
         var provisionScript: String?
+        /// The trimtest release baked into the Docker image.
+        var trimtest: PartialTrimtest?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -193,6 +203,7 @@ public struct PartialConfig: Decodable {
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
             case provisionScript = "provision_script"
+            case trimtest
         }
     }
 
@@ -227,22 +238,6 @@ public struct PartialConfig: Decodable {
             case repoFile = "repo_file"
             case toolchains
             case shareCache = "share_cache"
-        }
-    }
-
-    struct PartialImage: Decodable {
-        var name: String?
-        var baseImage: String?
-        var labels: [String]?
-        var warmPool: Int?
-        var minIdle: Int?
-        var update: String?
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, labels, update
-            case baseImage = "base_image"
-            case warmPool = "warm_pool"
-            case minIdle = "min_idle"
         }
     }
 
@@ -439,6 +434,7 @@ public struct PartialConfig: Decodable {
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"
         case toolchainCachePath = "toolchain_cache_path"
+        case trimtest
     }
 
     /// forgejo is a stored property (decoded for the removed-key rejection);

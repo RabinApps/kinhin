@@ -93,13 +93,15 @@ public enum ImageBuildService {
         LinuxImageOptions(
             image: base, target: target, platform: container.platform(forImage: target),
             docker: container.bakesDocker(image: target),
-            provisionScriptPath: container.provisionScript(forImage: target))
+            provisionScriptPath: container.provisionScript(forImage: target),
+            trimtest: container.trimtest(forImage: target))
     }
 
     /// The bake options for the Docker image (its own `docker.provision_script`, as for containers).
     static func dockerOptions(_ docker: KinhinConfig.DockerForgeConfig, base: String) -> LinuxImageOptions {
         LinuxImageOptions(
-            image: base, target: docker.image, platform: docker.platform, provisionScriptPath: docker.provisionScript)
+            image: base, target: docker.image, platform: docker.platform, provisionScriptPath: docker.provisionScript,
+            trimtest: docker.trimtest)
     }
 
     /// The prepare options for a named tart image (nil/`image:` = the primary).

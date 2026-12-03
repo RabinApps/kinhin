@@ -30,11 +30,15 @@ struct ConfigSchema {
     /// `docker:` on `container:` and on each pool: a Bool has no keys to check, the mapping form takes `cache`.
     private static let dockerSetting = Child.object(.init(PartialConfig.PartialDockerSetting.CodingKeys.self))
 
+    /// `trimtest:` on the root, `container:`, a pool, `docker:` and each `images:` entry.
+    private static let trimtest = Child.object(.init(PartialConfig.PartialTrimtest.CodingKeys.self))
+
     /// The whole `config.yaml` document.
     static let root = ConfigSchema(
         PartialConfig.CodingKeys.self,
         [
             "vm": .object(.init(PartialConfig.PartialVM.CodingKeys.self)),
+            "trimtest": trimtest,
             "reserve": .object(.init(PartialConfig.PartialReserve.CodingKeys.self)),
             "healing": .object(
                 .init(
@@ -54,10 +58,14 @@ struct ConfigSchema {
                     PartialConfig.PartialContainer.CodingKeys.self,
                     [
                         "docker": dockerSetting,
+                        "trimtest": trimtest,
                         "pools": .map(
-                            .init(PartialConfig.PartialContainerPool.CodingKeys.self, ["docker": dockerSetting])),
+                            .init(
+                                PartialConfig.PartialContainerPool.CodingKeys.self,
+                                ["docker": dockerSetting, "trimtest": trimtest])),
                     ])),
-            "docker": .object(.init(PartialConfig.PartialDocker.CodingKeys.self)),
+            "docker": .object(
+                .init(PartialConfig.PartialDocker.CodingKeys.self, ["trimtest": trimtest])),
             "toolchain_cache": .object(.init(PartialConfig.PartialCachePolicy.CodingKeys.self)),
             "runtimes": .object(
                 .init(
@@ -67,7 +75,8 @@ struct ConfigSchema {
                         "routes": .list(.init(PartialConfig.PartialRoute.CodingKeys.self)),
                         "tart": .object(.init(PartialConfig.PartialRuntimeTart.CodingKeys.self)),
                     ])),
-            "images": .list(.init(PartialConfig.PartialImage.CodingKeys.self)),
+            "images": .list(
+                .init(PartialConfig.PartialImage.CodingKeys.self, ["trimtest": trimtest])),
             "accounts": .list(
                 .init(
                     PartialConfig.PartialAccount.CodingKeys.self,

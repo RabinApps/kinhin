@@ -24,6 +24,9 @@ public struct LinuxImageOptions {
     /// Host path of the user provision script (`provision_script` / `--provision-script`), run as root in
     /// the image after the managed toolchains. nil = none.
     public var provisionScriptPath: String?
+    /// The trimtest release baked into the image (`trimtest:`), after the managed toolchains and before the user
+    /// provision script, so that script can use it. nil = none.
+    public var trimtest: KinhinConfig.TrimtestConfig?
     /// Timeout for the provision script exec (seconds).
     var provisionTimeout: TimeInterval
 
@@ -31,9 +34,10 @@ public struct LinuxImageOptions {
         image: String, target: String, user: String = "admin", toolchains: KinhinConfig.ToolchainsConfig? = nil,
         toolchainTimeout: TimeInterval = 1800, storedTokens: Set<ForgeID>? = nil,
         platform: LinuxPlatform = .arm64, docker: Bool = false, provisionScriptPath: String? = nil,
-        provisionTimeout: TimeInterval = 1800
+        provisionTimeout: TimeInterval = 1800, trimtest: KinhinConfig.TrimtestConfig? = nil
     ) {
         self.provisionScriptPath = provisionScriptPath
+        self.trimtest = trimtest
         self.provisionTimeout = provisionTimeout
         self.platform = platform
         self.docker = docker
@@ -170,6 +174,12 @@ struct LinuxImageBaker: Sendable {
                 try await bakeToolchains(toolchains, into: scratch)
             }
 
+            // 4b. trimtest (`trimtest:` on the pool, section or docker section), before the user script so that
+            //     script can use it. Failure aborts the bake so the previous target image stays intact.
+            if let trimtest = options.trimtest {
+                try await bakeTrimtest(trimtest, into: scratch)
+            }
+
             // 5. The user provision script, after the managed toolchains. Failure aborts the bake
             //    so the previous target image stays intact.
             if let provision {
@@ -251,6 +261,20 @@ struct LinuxImageBaker: Sendable {
             Log.info(tag, "managed toolchain output (tail): \(tail)")
         }
         Log.info(tag, "managed toolchains baked into the image")
+    }
+
+    /// Installs one trimtest release into the scratch container, verified against the configured checksum.
+    private func bakeTrimtest(_ trimtest: KinhinConfig.TrimtestConfig, into scratch: String) async throws {
+        let tag = backend.logTag
+        Log.info(tag, "installing trimtest \(trimtest.version)")
+        let result = try await shell.run(
+            [backend.binary, "exec", scratch, "/bin/bash", "-lc", TrimtestInstaller.script(for: trimtest)])
+        guard result.succeeded else {
+            throw ImageError.containerProvisioningFailed("trimtest install failed: \(result.failureExcerpt)")
+        }
+        let tail = String(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+        if !tail.isEmpty { Log.info(tag, "trimtest output (tail): \(tail)") }
+        Log.info(tag, "trimtest \(trimtest.version) baked into the image")
     }
 
     /// Reads the user provision script (the same validation as the VM path) and logs that it will be baked.
