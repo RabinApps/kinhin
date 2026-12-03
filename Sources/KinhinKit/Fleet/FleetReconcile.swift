@@ -285,7 +285,11 @@ extension FleetEngine {
             try await boundedMap(ordered, limit: 4) { forge -> ForgeAnswer in
                 do {
                     let jobs = try await forge.queuedJobs()
-                    let images = await self.resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
+                    // With placement on, images are resolved once the jobs have their targets.
+                    let images =
+                        routerState.placement.enabled
+                        ? ProjectImageDemand()
+                        : await self.resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
                     return .answered(jobs: jobs, images: images)
                 } catch is CancellationError {
                     // A cancelled pass is not a failed forge: no queue alert.
@@ -296,7 +300,22 @@ extension FleetEngine {
                         type: TelemetryErrorType.classify(error, stage: nil))
                 }
             }
-        for (forge, answer) in zip(ordered, answers) {
+        var resolved = answers
+        if routerState.placement.enabled {
+            let queued = answers.map { answer -> [ForgeJob] in
+                if case .answered(let jobs, _) = answer { return ForgeJob.fifoOrdered(jobs) }
+                return []
+            }
+            let placed = await placeGeneralJobs(queued, routerState: routerState)
+            demand.imageNotices.formUnion(placed.notices)
+            for (index, forge) in ordered.enumerated() {
+                guard case .answered = answers[index] else { continue }
+                let jobs = placed.jobs[index]
+                let images = await resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
+                resolved[index] = .answered(jobs: jobs, images: images)
+            }
+        }
+        for (forge, answer) in zip(ordered, resolved) {
             switch answer {
             case .answered(let forgeJobs, let projectDemand):
                 // First in, first out: the oldest created job leads, whatever order the forge listed them in.
@@ -397,6 +416,17 @@ extension FleetEngine {
         demand: Demand, attached: [Forge], unpreparedIdleImages: Set<String> = [],
         unpreparedContainerPools: Set<String> = []
     ) -> ScalePlan {
+        ScalePlan.make(
+            scalePlanInput(
+                demand: demand, attached: attached, unpreparedIdleImages: unpreparedIdleImages,
+                unpreparedContainerPools: unpreparedContainerPools))
+    }
+
+    /// What `scalePlan` decides from. Placement reads the same caps and pool shapes.
+    func scalePlanInput(
+        demand: Demand, attached: [Forge], unpreparedIdleImages: Set<String> = [],
+        unpreparedContainerPools: Set<String> = []
+    ) -> ScalePlan.Input {
         let held = spawnBackoff.withLock { $0.blocked(now: Date()) }
         let routerState = router.snapshot
         let routing = routerState.model
@@ -426,7 +456,7 @@ extension FleetEngine {
                 containerPools: unpreparedContainerPools.union(switchedOff),
                 demandByAccount: demand.byForgeContainerPool)
         }
-        return ScalePlan.make(input)
+        return input
     }
 
     /// Warm instances to keep per Tart image: the base `warm_pool` ("") and each `images:` entry's own.
