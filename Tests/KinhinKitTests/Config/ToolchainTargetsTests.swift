@@ -136,6 +136,17 @@ final class ToolchainTargetsTests: XCTestCase {
             try ConfigLoader.parse("container: {image: ci, toolchains: {specs: [\"awscli@2.15.0\"]}}"))
     }
 
+    func testOnlyTheFirstListedVersionOfAToolIsLabelled() {
+        let set = KinhinConfig.ToolchainsConfig(specs: ["go@1.22.0", "go@1.23.4"])
+        XCTAssertEqual(set.runnerLabels(platform: .linux), ["go", "go-1-22-0"])
+    }
+
+    func testAnEmptyToolchainsBlockSharesAnImageWithNone() {
+        XCTAssertNoThrow(
+            try ConfigLoader.parse(
+                "container: {image: ci, pools: {a: {labels: [a]}, b: {labels: [b], toolchains: {}}}}"))
+    }
+
     func testImagesMayShareWrittenLabelsWhenToolchainsTellThemApart() throws {
         let cfg = try ConfigLoader.parse(
             """

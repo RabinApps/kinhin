@@ -93,7 +93,8 @@ release's `.sha256` file holds it).
 
 Every catalog tool or stack written with `@version` gives a Tart image or container pool two runner labels: its name,
 and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v1-2-3`). Bare names, `brew` and
-pass-through specs give none, and neither do Docker or per-project images. An image refuses a version its installer
+pass-through specs give none, and neither do Docker or per-project images. Of two versions of one tool, only the first
+listed gets the version label, since it is the one the bare command runs. An image refuses a version its installer
 would ignore on that platform (`dotnet@8.0.100`, or `awscli@2.15.0` on macOS): write the bare name. Don't write a derived label by hand: the
 config is rejected.
 

@@ -72,6 +72,19 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.pool(for: ["linux", "extra", "go-1-23-4"])?.name, "v2")
     }
 
+    func testAToolBakedOnlyForAnotherArchitectureStillConstrains() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(
+                name: "v2", image: "ci2", labels: ["linux"], platform: .amd64,
+                toolchains: .init(specs: ["go@1.23.4"])),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+        XCTAssertNil(table.pool(for: ["linux", "arm64", "go-1-23-4"]))
+        XCTAssertEqual(table.pool(for: ["linux", "arm64", "go-1-22-0"])?.name, "v1")
+    }
+
     func testFleetLabelsFalseOnAPoolReplacesTheFleetLabelsInAMixedFleet() {
         var cfg = Self.pooledConfig(runtimes: .init(defaultRuntime: .tart, budget: [:], routes: []))
         cfg.container?.pools[0].fleetLabels = false

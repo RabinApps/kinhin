@@ -8,9 +8,11 @@ extension KinhinConfig.ToolchainsConfig {
     /// and pass-through specs add none.
     public func runnerLabels(platform: ToolchainPlatform) -> [String] {
         var out: [String] = []
+        // mise makes the first listed version of a tool the unversioned command, so only that entry names a version.
+        var listed: Set<String> = []
         func add(_ entry: String, _ platforms: (String) -> [ToolchainPlatform]?) {
             let (id, version) = ToolchainStack.splitSpec(entry.trimmingCharacters(in: .whitespacesAndNewlines))
-            guard let version, platforms(id)?.contains(platform) == true else { return }
+            guard listed.insert(id).inserted, let version, platforms(id)?.contains(platform) == true else { return }
             for label in [id, id + "-" + Self.labelComponent(version)] where !out.contains(label) {
                 out.append(label)
             }

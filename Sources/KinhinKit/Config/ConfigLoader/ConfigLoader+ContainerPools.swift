@@ -84,14 +84,16 @@ extension ConfigLoader {
                         + "different provision_script values; one image is baked with one script (give a pool an image of its own)"
                 )
             }
-            if let other = bakes[bakeKey], other.toolchains != pool.toolchains {
+            // Nothing selected is the same bake whether the block is absent or empty.
+            let selected = pool.toolchains.flatMap { $0.entries.isEmpty ? nil : $0 }
+            if let other = bakes[bakeKey], other.toolchains != selected {
                 throw ConfigError.invalid(
                     "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but resolve to "
                         + "different toolchains; one image is baked with one set (give a pool an image of its own)")
             }
             bakes[bakeKey] = Bake(
                 pool: pool.name, base: pool.baseImage, platform: pool.platform, script: pool.provisionScript,
-                toolchains: pool.toolchains)
+                toolchains: selected)
         }
         return pools
     }

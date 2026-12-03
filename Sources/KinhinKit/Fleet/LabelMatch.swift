@@ -15,10 +15,10 @@ enum LabelMatch {
 
     /// The index of the best of `targets` for a job requesting `requested` (lowercased), nil when none matches. A
     /// target matches when the job names all its own labels and every tool label the job asks for (one that any of
-    /// `targets` derives) is one it carries; a target with no own labels needs at least one asked for. The most
+    /// `targets`, or `known`, derives) is one it carries; a target with no own labels needs at least one asked for. The most
     /// matched labels wins, then the order given.
-    static func best(of targets: [Target], requested: Set<String>) -> Int? {
-        let toolLabels = Set(targets.flatMap { $0.derived.map { $0.lowercased() } })
+    static func best(of targets: [Target], requested: Set<String>, known: [String] = []) -> Int? {
+        let toolLabels = Set((targets.flatMap(\.derived) + known).map { $0.lowercased() })
         let asked = requested.intersection(toolLabels)
         var best: (index: Int, score: Int)?
         for (index, target) in targets.enumerated() {

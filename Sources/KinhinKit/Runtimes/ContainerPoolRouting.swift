@@ -83,8 +83,10 @@ struct ContainerPoolRouting: Sendable, Equatable {
         let wanted = Self.requestedPlatform(requested)
         let candidates = entries.filter { wanted == nil || $0.platform == wanted }
         let targets = candidates.map { LabelMatch.Target(own: $0.ownLabels, derived: $0.toolLabels) }
-        if let index = LabelMatch.best(of: targets, requested: requested) { return candidates[index] }
-        let asked = requested.intersection(entries.flatMap { $0.toolLabels.map { $0.lowercased() } })
+        // Every pool's tool labels constrain the job, including those only another architecture bakes.
+        let tools = entries.flatMap(\.toolLabels)
+        if let index = LabelMatch.best(of: targets, requested: requested, known: tools) { return candidates[index] }
+        let asked = requested.intersection(tools.map { $0.lowercased() })
         if !asked.isEmpty {
             // The fallbacks below ignore labels, so a tool constraint narrows them first.
             let able = candidates.filter { asked.isSubset(of: ($0.ownLabels + $0.toolLabels).map { $0.lowercased() }) }
