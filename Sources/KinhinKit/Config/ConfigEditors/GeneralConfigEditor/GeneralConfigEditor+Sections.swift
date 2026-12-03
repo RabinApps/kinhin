@@ -22,15 +22,15 @@ extension GeneralConfigEditor {
 
         let isTopKey = YAMLText.isTopLevelKey
 
-        if let start = lines.firstIndex(where: { isTopKey($0) && $0.trimmingCharacters(in: .whitespaces) == "\(name):" }
-        ) {
+        if let start = lines.firstIndex(where: { YAMLText.isSectionHeader($0, name) }) {
             var end = lines.count
             for index in (start + 1)..<lines.count where isTopKey(lines[index]) {
                 end = index
                 break
             }
             if present {
-                let block = (newText() ?? "").components(separatedBy: "\n")
+                var block = (newText() ?? "").components(separatedBy: "\n")
+                block[0] = lines[start]  // keeps a comment on the header line
                 lines.replaceSubrange(start..<end, with: block)
             } else {
                 lines.replaceSubrange(start..<end, with: [])
@@ -83,6 +83,7 @@ extension GeneralConfigEditor {
         if let platform = d.platform, !platform.isEmpty { lines.append("  platform: \(YAMLText.quoted(platform))") }
         if let fleetLabels = d.fleetLabels { lines.append("  fleet_labels: \(fleetLabels)") }
         if d.minIdle > 0 { lines.append("  min_idle: \(d.minIdle)") }
+        if let script = d.provisionScript { lines.append("  provision_script: \(YAMLText.quoted(script))") }
         if let toolchains = d.toolchains { lines += toolchains.yamlLines(indent: "  ") }
         return lines.joined(separator: "\n")
     }

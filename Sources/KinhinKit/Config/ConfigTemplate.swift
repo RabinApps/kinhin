@@ -120,7 +120,7 @@ extension ConfigLoader {
           disk_gb: 10
 
         # Optional overrides:
-        # disk_gb: 0           # extra scratch disk per VM (0 = none)
+        # disk_gb: 50          # disk each new instance is expected to use (planning only; resizes nothing)
         # tart_path: /opt/homebrew/bin/tart
         # tart_softnet: true   # isolate runner VMs from each other and the LAN (needs softnet; see docs/runtimes.md)
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).

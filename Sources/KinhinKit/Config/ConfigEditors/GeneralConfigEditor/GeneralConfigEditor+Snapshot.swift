@@ -124,13 +124,16 @@ extension GeneralConfigEditor {
             public var minIdle: Int
             /// `docker.enabled`, carried so a rewrite keeps a switched-off pool off (written only when false).
             public var enabled: Bool
+            /// `docker.provision_script` as written, carried so a rewrite keeps it.
+            public var provisionScript: String?
             /// `docker.toolchains` as written, carried so a rewrite keeps what the Docker image bakes.
             public var toolchains: KinhinConfig.ToolchainsConfig?
             public init(
                 image: String, cpus: Int, memoryGB: Int, maxSlots: Int, baseImage: String? = nil,
                 platform: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
-                toolchains: KinhinConfig.ToolchainsConfig? = nil
+                toolchains: KinhinConfig.ToolchainsConfig? = nil, provisionScript: String? = nil
             ) {
+                self.provisionScript = provisionScript
                 self.enabled = enabled
                 self.toolchains = toolchains
                 self.image = image
@@ -200,7 +203,7 @@ extension GeneralConfigEditor {
                     image: $0.image ?? "kinhin-ci-linux", cpus: $0.cpus ?? 2, memoryGB: $0.memoryGB ?? 4,
                     maxSlots: $0.maxSlots ?? 8, baseImage: $0.baseImage, platform: $0.platform,
                     fleetLabels: $0.fleetLabels, minIdle: $0.minIdle ?? 0, enabled: $0.enabled ?? true,
-                    toolchains: KinhinConfig.ToolchainsConfig(raw: $0.toolchains))
+                    toolchains: KinhinConfig.ToolchainsConfig(raw: $0.toolchains), provisionScript: $0.provisionScript)
             },
             // Every per-image key is carried: the app rewrites the whole `images:` section from this list.
             images: (partial.images ?? []).compactMap { entry in

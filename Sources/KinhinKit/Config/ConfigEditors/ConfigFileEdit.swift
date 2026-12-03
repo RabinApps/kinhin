@@ -42,6 +42,13 @@ enum YAMLText {
         return line.contains(":")
     }
 
+    /// Whether the line opens the top-level block section `name:`, with or without a trailing comment.
+    static func isSectionHeader(_ line: String, _ name: String) -> Bool {
+        guard isTopLevelKey(line), line.hasPrefix("\(name):") else { return false }
+        let rest = line.dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty || rest.hasPrefix("#")
+    }
+
     /// Leading spaces.
     static func indent(of line: String) -> Int {
         line.count - line.drop(while: { $0 == " " }).count

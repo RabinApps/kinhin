@@ -163,7 +163,7 @@ public enum GeneralConfigEditor {
         var sectionIdx: Int? = nil
         if let section = path.section {
             sectionIdx = lines.firstIndex(where: {
-                isTopKey($0) && $0.trimmingCharacters(in: .whitespaces) == "\(section):"
+                YAMLText.isSectionHeader($0, section)
             })
             if sectionIdx == nil {
                 // Append the section header before writing the key.
