@@ -6,14 +6,20 @@ cd "$(dirname "$0")/.."
 port=${PORT:-8788}
 base=http://localhost:$port
 
-# Reuse a server that is already answering on the port (a developer's `wrangler dev`, or a previous step); otherwise start one and
-# stop it, and everything it spawned, when this script ends.
+# Outside CI, reuse a server that is already answering on the port (a developer's `wrangler dev`); otherwise start one and stop
+# it, and everything it spawned, when this script ends. In CI never reuse one: runners can share a host's ports, so it may be
+# another job's build.
 started=0
-if curl -fsS -o /dev/null "$base/" 2>/dev/null; then
+log="${TMPDIR:-/tmp}/kinhin-wrangler-$port.log"
+if curl -s -o /dev/null "$base/" 2>/dev/null; then
+  if [ -n "${CI:-}" ]; then
+    echo "smoke: something is already listening on $base; set PORT to a free port" >&2
+    exit 1
+  fi
   echo "smoke: using the server already running at $base"
 else
   npx opennextjs-cloudflare populateCache local >/dev/null
-  npx wrangler dev --local --port "$port" >"${TMPDIR:-/tmp}/kinhin-wrangler.log" 2>&1 &
+  npx wrangler dev --local --port "$port" >"$log" 2>&1 &
   pid=$!
   started=1
 fi
@@ -33,7 +39,17 @@ cleanup() {
   if command -v lsof >/dev/null 2>&1; then lsof -ti "tcp:$port" 2>/dev/null | xargs kill 2>/dev/null || true; fi
 }
 trap cleanup EXIT
-for _ in $(seq 1 60); do curl -fsS -o /dev/null "$base/" 2>/dev/null && break; sleep 1; done
+for _ in $(seq 1 60); do
+  curl -fsS -o /dev/null "$base/" 2>/dev/null && break
+  [ "$started" = 1 ] && ! kill -0 "$pid" 2>/dev/null && break
+  sleep 1
+done
+# Our own server must be the one answering: if it exited (the port was taken), another process is.
+if [ "$started" = 1 ] && { ! kill -0 "$pid" 2>/dev/null || ! curl -fsS -o /dev/null "$base/"; }; then
+  echo "smoke: the server did not start on $base; its log:" >&2
+  cat "$log" >&2
+  exit 1
+fi
 
 fail=0
 check() { # <description> <expected> <actual>
@@ -60,4 +76,8 @@ for tag in $(node -e 'for (const v of JSON.parse(require("fs").readFileSync("ver
   [ -d "public/$tag" ] && check "snapshot $tag" 200 "$(code "$base/$tag/guide/quick-start")"
 done
 [ -f public/appcast.xml ] && check "Sparkle appcast" 200 "$(code "$base/appcast.xml")"
+if [ "$fail" != 0 ] && [ "$started" = 1 ]; then
+  echo "smoke: server log:" >&2
+  tail -n 50 "$log" >&2
+fi
 exit $fail
