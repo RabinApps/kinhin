@@ -17,7 +17,10 @@ struct PlacementRoom {
     /// `input` is read for its records, caps, held runtimes and container pool shapes; its demand is not used.
     init(input: ScalePlan.Input) {
         self.input = input
-        records = input.records.filter { $0.phase.isActive }
+        // A stale warm VM is evicted by this pass, so it is neither a free slot nor in the way.
+        records = input.records.filter { record in
+            record.phase.isActive && !(record.phase == .warm && ScalePlan.isStale(warm: record, input: input))
+        }
         for record in records where record.phase != .busy {
             free[key(of: record), default: 0] += max(1, input.runnersPerVM)
         }

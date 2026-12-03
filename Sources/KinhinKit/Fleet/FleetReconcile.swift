@@ -306,7 +306,7 @@ extension FleetEngine {
                 if case .answered(let jobs, _) = answer { return ForgeJob.fifoOrdered(jobs) }
                 return []
             }
-            let placed = placeGeneralJobs(queued, routerState: routerState)
+            let placed = await placeGeneralJobs(queued, routerState: routerState)
             demand.imageNotices.formUnion(placed.notices)
             for (index, forge) in ordered.enumerated() {
                 guard case .answered = answers[index] else { continue }

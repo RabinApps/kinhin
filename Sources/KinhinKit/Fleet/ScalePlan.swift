@@ -157,6 +157,13 @@ struct ScalePlan: Equatable {
 
     // MARK: - Warm pool
 
+    /// A warm VM whose pool is off or was removed (its images: entry dropped or renamed) serves nothing and holds
+    /// a slot, so it is recycled at once rather than at `warmMaxAge`.
+    static func isStale(warm record: VMRecord, input: Input) -> Bool {
+        input.now.timeIntervalSince(record.createdAt) > input.warmMaxAge
+            || (input.warmPool[record.image ?? ""] ?? 0) == 0
+    }
+
     /// Claims warm instances for the Tart slots, evicts the stale and the overflow, and tops the
     /// pool up when nothing else needs the slots. `inFlight` are pooled instances still cloning or
     /// booting for their image: they hold their pool target until they reach `.warm`, so the top-up
@@ -164,13 +171,7 @@ struct ScalePlan: Equatable {
     private static func applyWarm(
         _ warm: [VMRecord], to plan: inout ScalePlan, live: Int, inFlight: [VMRecord], cap: Int, input: Input
     ) {
-        // A warm VM whose pool is off or was removed (its images: entry dropped or renamed) serves
-        // nothing and holds a slot, so it is recycled now rather than at `warmMaxAge`.
-        let stale = Set(
-            warm.filter {
-                input.now.timeIntervalSince($0.createdAt) > input.warmMaxAge
-                    || (input.warmPool[$0.image ?? ""] ?? 0) == 0
-            }.map(\.id))
+        let stale = Set(warm.filter { isStale(warm: $0, input: input) }.map(\.id))
         let fresh = warm.filter { !stale.contains($0.id) }
         // A Tart slot binds the oldest fresh warm instance of its own image, if there is one.
         var claimed = Set<String>()

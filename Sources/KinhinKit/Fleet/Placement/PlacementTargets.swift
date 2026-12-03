@@ -23,16 +23,32 @@ extension Router.Snapshot {
         return base + extra.filter { label in !base.contains { $0.caseInsensitiveCompare(label) == .orderedSame } }
     }
 
+    /// `placementTargets` with each named Tart image at the disk size `tart list` reports for it: a clone keeps its
+    /// image's disk. An image with no listed size keeps the configured one.
+    func placementTargets(listedDiskGB: [String: Int]) -> [Placement.Target] {
+        placementTargets.map { target in
+            guard target.runtime == .tart, let name = target.image, let size = listedDiskGB[name] else {
+                return target
+            }
+            var target = target
+            target.diskGB = size
+            return target
+        }
+    }
+
     /// `targetLabels` plus the general names the target serves.
-    func registeredLabels(runtime: RuntimeID, image: String?, pool: String?) -> [String]? {
+    func registeredLabels(
+        runtime: RuntimeID, image: String?, pool: String?, listedDiskGB: [String: Int] = [:]
+    ) -> [String]? {
         guard let labels = targetLabels(runtime: runtime, image: image, pool: pool) else { return nil }
         let name = image == baseImage ? nil : image
         let entry = pool.flatMap { model.containerPools.entry(named: $0) }?.name
-        // A derived per-project image is the base image with more baked, so it serves what the base serves.
-        let known = placementTargets.contains { $0.runtime == runtime && $0.image == name }
-        let wanted = known ? name : nil
+        // A derived per-project image is the base image with more baked, so it serves what the base serves. A
+        // configured image without a target of its own is excluded, and takes no general name.
+        let configured = runtime == .tart && images.contains { $0.name == name }
+        let wanted = configured || placementTargets.contains { $0.runtime == runtime && $0.image == name } ? name : nil
         guard
-            let target = placementTargets.first(where: {
+            let target = placementTargets(listedDiskGB: listedDiskGB).first(where: {
                 $0.runtime == runtime && $0.image == wanted && $0.pool == entry
             })
         else { return labels }
@@ -53,10 +69,9 @@ extension Router.Snapshot {
             // The base image first (no name), then the named ones.
             let named = snapshot.images.filter { $0.name != config.image }
             for image in [nil] + named.map({ Optional($0.name) }) where !excluded.contains(image ?? config.image) {
-                let base = image.flatMap { name in named.first { $0.name == name }?.baseImage } ?? config.baseImage
-                let linux = base.map(TartBaseImage.isLinux) == true
-                // A named image on a Linux base keeps the base's OS; one with no base of its own is macOS.
-                let isLinux = image == nil ? config.baseImage.map(TartBaseImage.isLinux) == true : linux
+                // Only the default image takes the top-level base: a named one without its own is macOS.
+                let base = image.map { name in named.first { $0.name == name }?.baseImage } ?? config.baseImage
+                let isLinux = base.map(TartBaseImage.isLinux) == true
                 targets.append(
                     .init(
                         runtime: .tart, image: image, os: isLinux ? .linux : .macOS, cpus: config.vm.cpuCount,

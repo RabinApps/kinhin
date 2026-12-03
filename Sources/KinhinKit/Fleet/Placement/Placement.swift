@@ -62,7 +62,20 @@ enum Placement {
         let markers = ["container", "docker", "host"]
         return lowered.filter { label in
             label == baseName
-                || label.hasPrefix("\(baseName)-") && !markers.contains { label.hasPrefix("\(baseName)-\($0)") }
+                || label.hasPrefix("\(baseName)-")
+                    && !markers.contains {
+                        label == "\(baseName)-\($0)" || label.hasPrefix("\(baseName)-\($0)-")
+                    }
+        }
+    }
+
+    /// `targets` without those whose image is not built, which could not start a runner. An empty Tart listing is a
+    /// failed one, and leaves every Tart target in.
+    static func built(_ targets: [Target], unbuiltPools: Set<String>, listedImages: Set<String>) -> [Target] {
+        targets.filter { target in
+            if let pool = target.pool, unbuiltPools.contains(pool) { return false }
+            if let image = target.image, !listedImages.isEmpty { return listedImages.contains(image) }
+            return true
         }
     }
 

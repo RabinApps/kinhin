@@ -157,6 +157,62 @@ final class PlacementTests: XCTestCase {
         XCTAssertFalse(room.claim(tart))
     }
 
+    // MARK: - Review fixes
+
+    private static let images = """
+        base_image: "ghcr.io/cirruslabs/ubuntu:latest"
+        images:
+          - name: xcode
+        placement:
+          enabled: true
+          sizes:
+            roomy: { disk_gb: 80 }
+        """
+
+    func testASizeThatStartsLikeAMarkerIsStillAGeneralName() {
+        let names = Placement.generalNames(in: ["kinhin", "kinhin-linux", "kinhin-hostile", "kinhin-host"])
+        XCTAssertTrue(names.contains("kinhin-hostile"))
+        XCTAssertFalse(names.contains("kinhin-host"))
+    }
+
+    func testANamedImageWithoutABaseIsMacOS() throws {
+        let target = try XCTUnwrap(try snapshot(Self.images).placementTargets.first { $0.image == "xcode" })
+        XCTAssertEqual(target.os, .macOS)
+    }
+
+    func testAnExcludedImagesRunnersTakeNoGeneralName() throws {
+        let snapshot = try snapshot(Self.images + "\n  exclude: [xcode]\n")
+        let labels = try XCTUnwrap(snapshot.registeredLabels(runtime: .tart, image: "xcode", pool: nil))
+        XCTAssertFalse(labels.contains("kinhin"))
+        let derived = try XCTUnwrap(snapshot.registeredLabels(runtime: .tart, image: "derived", pool: nil))
+        XCTAssertTrue(derived.contains("kinhin"))
+    }
+
+    func testANamedImagesListedDiskDecidesItsSizes() throws {
+        let snapshot = try snapshot("disk_gb: 100\n" + Self.images)
+        func labels(_ listed: [String: Int]) -> [String] {
+            snapshot.registeredLabels(runtime: .tart, image: "xcode", pool: nil, listedDiskGB: listed) ?? []
+        }
+        XCTAssertTrue(labels([:]).contains("kinhin-roomy"))
+        XCTAssertFalse(labels(["xcode": 20]).contains("kinhin-roomy"))
+    }
+
+    func testAnUnbuiltImageIsNoTarget() throws {
+        let targets = try snapshot().placementTargets
+        let built = Placement.built(targets, unbuiltPools: ["small"], listedImages: [])
+        XCTAssertFalse(built.contains { $0.pool == "small" })
+        XCTAssertTrue(built.contains { $0.pool == "big" })
+    }
+
+    func testAStaleWarmVMIsNoFreeSlot() {
+        let warm = VMRecord(id: "warm", phase: .warm)
+        let input = ScalePlan.Input(
+            records: [warm], demand: [:], attached: [], maxRunners: 0, capacityCap: 0, existingPools: [.tart],
+            defaultRuntime: .tart)
+        var room = PlacementRoom(input: input)
+        XCTAssertFalse(room.claim(.init(runtime: .tart, image: nil, pool: nil)), "no warm_pool target: evicted")
+    }
+
     // MARK: - GitHub demand
 
     func testGitHubCountsAGeneralJobWithoutTheFleetLabels() throws {

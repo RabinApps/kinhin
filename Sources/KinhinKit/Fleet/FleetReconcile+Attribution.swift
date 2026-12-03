@@ -22,7 +22,8 @@ extension FleetEngine {
     /// forge's fleet labels), with the general names its target serves.
     func poolLabels(for record: VMRecord) -> [String]? {
         guard let runtimeID = record.runtimeID else { return nil }
-        return router.snapshot.registeredLabels(runtime: runtimeID, image: record.image, pool: record.pool)
+        return router.snapshot.registeredLabels(
+            runtime: runtimeID, image: record.image, pool: record.pool, listedDiskGB: cachedTartDiskGB())
     }
 
     // MARK: - Running-job attribution
