@@ -9,6 +9,9 @@
 - `trimtest:` bakes a trimtest release into an image, so every runner starts with it: on `container:` (every pool's default), a `container.pools:` entry, `docker:`, an `images:` entry, or at the top level for the default `image:`. A pinned version needs its `sha256` checksum and `version: latest` follows releases. Container pools and Tart images that bake one advertise `trimtest` and `trimtest-<version>` on their runners — so `runs-on: [self-hosted, linux, trimtest-v1-2-3]` pins one release, and pools can run different versions side by side. (The Docker image bakes it too, without a label: it serves one version at a time.)
 - A `container.pools:` entry can set its own `provision_script`, so it bakes into that pool's image only; a pool that leaves it out takes `container.provision_script`. `examples/linux-android/provision-android.sh` uses it to bake a JDK, the Android SDK and the NDK into a `linux/amd64` pool. See [Android SDK on Linux](docs/toolchains.md#android-sdk-on-linux).
 - The Fleet tab's **Current jobs** card has a **View job** button on each row that opens that job's pipeline, as the **Pipeline** button on the instance row does.
+- A new guide, [Runner image recipes](docs/runner-images.md), collects example runner images you can copy: a macOS
+  image that boots iOS simulators and an Android emulator on demand, plus browser, mobile-release and Linux Android
+  pools.
 
 **Fixed**
 
