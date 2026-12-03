@@ -64,7 +64,9 @@ extension ConfigLoader {
                     "\(position).labels must not include 'macos' on a Linux base_image: its "
                         + "runners cannot advertise macOS-only labels, so a job asking for them could never land on it")
             }
-            let toolchains = try parseTargetToolchains(entry.toolchains, key: "\(position).toolchains")
+            let toolchains = try parseTargetToolchains(
+                entry.toolchains, key: "\(position).toolchains",
+                platform: entry.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS)
             // The model keeps the labels as written: its runners' advertised ones are derived from `toolchains`.
             let image = KinhinConfig.ImageConfig(
                 name: name, baseImage: entry.baseImage, labels: entry.labels, toolchains: toolchains)

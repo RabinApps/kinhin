@@ -104,12 +104,12 @@ extension ConfigLoader {
     /// `toolchains:` on a bake target (`images:` entry, `container:`, a pool, `docker:`): nil when unset, errors
     /// prefixed with where they are.
     static func parseTargetToolchains(
-        _ partial: PartialConfig.PartialToolchains?, key: String
+        _ partial: PartialConfig.PartialToolchains?, key: String, platform: ToolchainPlatform
     ) throws -> KinhinConfig.ToolchainsConfig? {
         guard let partial else { return nil }
         do {
             let parsed = try parseToolchains(partial)
-            try rejectIgnoredVersions(parsed.specs ?? [])
+            try rejectIgnoredVersions(parsed.specs ?? [], platform: platform)
             return parsed
         } catch let error as ConfigError {
             guard case .invalid(let message) = error else { throw error }
@@ -117,21 +117,21 @@ extension ConfigLoader {
         }
     }
 
-    /// An image must not be asked for a version it will not get: brew, apt and gem install whatever they carry. Only
-    /// image targets refuse it; `projects:` and repo files accepted such pins before and still do.
-    private static func rejectIgnoredVersions(_ specs: [String]) throws {
+    /// An image must not be asked for a version it will not get: on `platform`, brew, apt and gem install whatever
+    /// they carry. `latest` asks for exactly that. Only image targets refuse it; `projects:` and repo files accepted
+    /// such pins before and still do.
+    private static func rejectIgnoredVersions(_ specs: [String], platform: ToolchainPlatform) throws {
         for spec in specs {
             let (id, version) = ToolchainStack.splitSpec(spec)
-            guard version != nil, let tool = ToolchainCatalog.tool(id: id) else { continue }
-            let honored = tool.platforms.contains { platform in
-                switch tool.installer(for: platform) {
-                case .mise, .npm, .release: return true
-                case .brew, .apt, .gem: return false
-                }
-            }
-            guard honored else {
+            guard let version, version != ResolvedRelease.latest, let tool = ToolchainCatalog.tool(id: id),
+                tool.platforms.contains(platform)
+            else { continue }
+            switch tool.installer(for: platform) {
+            case .mise, .npm, .release: continue
+            case .brew, .apt, .gem:
+                let name = platform == .macOS ? "macOS" : "Linux"
                 throw ConfigError.invalid(
-                    "toolchains.specs: '\(spec)' names a version that \(id)'s installer ignores; write '\(id)'")
+                    "toolchains.specs: '\(spec)' names a version that \(id)'s \(name) installer ignores; write '\(id)'")
             }
         }
     }

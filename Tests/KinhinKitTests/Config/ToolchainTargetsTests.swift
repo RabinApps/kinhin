@@ -128,6 +128,14 @@ final class ToolchainTargetsTests: XCTestCase {
             try ConfigLoader.parse("projects: [{pattern: a/b, toolchains: {specs: [\"dotnet@8\"]}}]"))
     }
 
+    func testAnIgnoredVersionIsJudgedOnTheImagesOwnPlatform() {
+        // awscli is a Homebrew formula on macOS and a mise tool on Linux.
+        XCTAssertThrowsError(try ConfigLoader.parse("toolchains: {specs: [\"awscli@2.15.0\"]}"))
+        XCTAssertNoThrow(try ConfigLoader.parse("toolchains: {specs: [\"awscli@latest\"]}"))
+        XCTAssertNoThrow(
+            try ConfigLoader.parse("container: {image: ci, toolchains: {specs: [\"awscli@2.15.0\"]}}"))
+    }
+
     func testImagesMayShareWrittenLabelsWhenToolchainsTellThemApart() throws {
         let cfg = try ConfigLoader.parse(
             """

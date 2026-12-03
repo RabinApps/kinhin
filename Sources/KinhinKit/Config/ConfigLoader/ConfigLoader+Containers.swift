@@ -28,7 +28,8 @@ extension ConfigLoader {
         }
         let containerBase = try Self.validatedBaseImage(container.baseImage, key: "container.base_image")
         let flags = try Self.validatedContainerRunFlags(container.flags, key: "container.flags")
-        let toolchains = try Self.parseTargetToolchains(container.toolchains, key: "container.toolchains")
+        let toolchains = try Self.parseTargetToolchains(
+            container.toolchains, key: "container.toolchains", platform: .linux)
         try Self.validateToolLabels(
             container.labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [], key: "container.labels")
         // The section's labels stay as written, here and in every pool that inherits them: the release's labels are
@@ -108,7 +109,7 @@ extension ConfigLoader {
             minIdle: docker.minIdle ?? 0,
             enabled: docker.enabled ?? true,
             provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script"),
-            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains")
+            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains", platform: .linux)
         )
     }
 

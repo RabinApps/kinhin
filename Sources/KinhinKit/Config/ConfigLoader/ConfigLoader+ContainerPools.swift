@@ -133,7 +133,8 @@ extension ConfigLoader {
             entry.docker.map { ($0.enabled, $0.cache ?? true, $0.buildCache ?? false) }
             ?? (defaults.docker, defaults.dockerCache, defaults.dockerBuildCache)
         let toolchains =
-            try Self.parseTargetToolchains(entry.toolchains, key: "\(key).toolchains") ?? defaults.toolchains
+            try Self.parseTargetToolchains(entry.toolchains, key: "\(key).toolchains", platform: .linux)
+            ?? defaults.toolchains
         let labels = entry.labels ?? defaults.labels
         try Self.validateToolLabels(
             labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [],

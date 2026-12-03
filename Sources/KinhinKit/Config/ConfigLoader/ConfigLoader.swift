@@ -90,7 +90,9 @@ public struct ConfigLoader {
         try parseVM(partial.vm, into: &cfg)
         // The top-level `toolchains:` feeds the default image's advertised labels, so it is read before the image
         // settings. The model keeps `imageLabels` as written; the derived ones are added where runners register.
-        cfg.toolchains = try parseTargetToolchains(partial.toolchains, key: "toolchains")
+        cfg.toolchains = try parseTargetToolchains(
+            partial.toolchains, key: "toolchains",
+            platform: partial.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS)
         try parseImageSettings(partial, into: &cfg)
         let defaultTools =
             cfg.toolchains?.runnerLabels(
