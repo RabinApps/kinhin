@@ -414,7 +414,7 @@ public struct ImageInventory: Sendable, Equatable, Codable {
                     name: name, runtime: runtime, role: matches ? .base : .local, present: true,
                     sizeGB: images.sizesGB[name],
                     usedBy: uses ? images.instances.sorted() : [],
-                    toolchains: bakedToolchains(bakedImages, runtime: runtime, name: name, wanted: known)))
+                    toolchains: bakedToolchains(bakedImages, runtime: runtime, name: name)))
         }
         func present(_ image: String) -> Bool {
             listed.contains { exactTag ? ociUses(name: $0, wanted: image) : ociMatches(name: $0, wanted: image) }

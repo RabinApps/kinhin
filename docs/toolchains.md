@@ -93,8 +93,8 @@ release's `.sha256` file holds it).
 
 Every catalog tool or stack written with `@version` gives a Tart image or container pool two runner labels: its name,
 and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v1-2-3`). Bare names, `brew` and
-pass-through specs give none, nor do tools whose installer ignores the version (such as `dotnet`), and neither do
-Docker or per-project images. Don't write a derived label by hand: the
+pass-through specs give none, and neither do Docker or per-project images. An image refuses a version its installer
+would ignore (`dotnet@8.0.100`): write `dotnet`. Don't write a derived label by hand: the
 config is rejected.
 
 A job never has to ask for these labels. Adding a tool to a pool leaves `runs-on: [self-hosted, linux]` jobs reaching

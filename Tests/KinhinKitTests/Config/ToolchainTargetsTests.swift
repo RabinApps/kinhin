@@ -112,6 +112,22 @@ final class ToolchainTargetsTests: XCTestCase {
                 "labels: [build]\nimages: [{name: ci, labels: [build], toolchains: {specs: [\"go@1.23.4\"]}}]"))
     }
 
+    func testOneDerivedFleetLabelIsEnoughToRefuseAnUnlabelledImage() {
+        for yaml in [
+            "labels: [go]\nimages: [{name: ci, toolchains: {specs: [\"go@1.23.4\"]}}]",
+            "labels: [go]\ntoolchains: {specs: [\"go@1.23.4\"]}",
+        ] {
+            XCTAssertThrowsError(try ConfigLoader.parse(yaml), yaml)
+        }
+    }
+
+    func testAnImageRefusesAVersionItsInstallerIgnores() {
+        XCTAssertThrowsError(try ConfigLoader.parse("toolchains: {specs: [\"dotnet@8.0.100\"]}"))
+        XCTAssertNoThrow(try ConfigLoader.parse("toolchains: {specs: [dotnet]}"))
+        XCTAssertNoThrow(
+            try ConfigLoader.parse("projects: [{pattern: a/b, toolchains: {specs: [\"dotnet@8\"]}}]"))
+    }
+
     func testImagesMayShareWrittenLabelsWhenToolchainsTellThemApart() throws {
         let cfg = try ConfigLoader.parse(
             """

@@ -102,8 +102,8 @@ final class ReleaseInstallTests: XCTestCase {
             image: ImageUpdateKey.docker("ci"), source: "ubuntu:24.04", digests: [], bakedAt: Date(),
             toolchains: ["uv"])
         XCTAssertEqual(
-            ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:latest", wanted: ["ci"]), ["uv"])
-        XCTAssertEqual(ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:latest"), ["uv"])
+            ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:latest"), ["uv"])
+        XCTAssertNil(ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:old"))
         XCTAssertNil(ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:v2"))
     }
 }

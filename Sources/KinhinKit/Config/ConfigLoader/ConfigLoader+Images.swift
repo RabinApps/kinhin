@@ -76,15 +76,10 @@ extension ConfigLoader {
                         "\(position).labels duplicate another image's labels, so jobs could not tell them apart")
                 }
             }
-            // Routing requires only the written labels (`LabelMatch`), so those must reach past the fleet labels. With
-            // none written, a job has to name a derived one, so the derived set must.
-            let selecting = entry.labels.flatMap { $0.isEmpty ? nil : $0 } ?? effective
-            if !selecting.isEmpty {
-                guard !Set(selecting.map { $0.lowercased() }).isSubset(of: fleet) else {
-                    throw ConfigError.invalid(
-                        "\(position).labels must include a label that is not already in the fleet labels:, or every job would match this image"
-                    )
-                }
+            if capturesFleetJobs(written: entry.labels ?? [], derived: image.toolLabels, fleet: fleet) {
+                throw ConfigError.invalid(
+                    "\(position).labels must include a label that is not already in the fleet labels: (and, with no "
+                        + "labels, its toolchains must derive none of them), or every job would match this image")
             }
             let warm = entry.warmPool ?? 0
             if warm < 0 { throw ConfigError.invalid("\(position).warm_pool must be >= 0") }
@@ -97,6 +92,13 @@ extension ConfigLoader {
                     update: update, toolchains: toolchains))
         }
         return result
+    }
+
+    /// Whether a job naming only fleet labels could select this target. Routing (`LabelMatch`) requires every written
+    /// label, so with some written they must reach past the fleet's. With none, any one derived label selects it.
+    static func capturesFleetJobs(written: [String], derived: [String], fleet: Set<String>) -> Bool {
+        if written.isEmpty { return derived.contains { fleet.contains($0.lowercased()) } }
+        return written.allSatisfy { fleet.contains($0.lowercased()) }
     }
 
     /// The error for `images[index].name` reusing a name: which key already has it, and how to fix it. `earlier` is
@@ -146,9 +148,9 @@ extension ConfigLoader {
         guard let defaultLabels = advertised else { return }
         let own = Set(defaultLabels.map { $0.lowercased() })
         guard !own.isEmpty else { return }
-        // As for `images:`: the written labels are what a job must name; the derived ones only when there are none.
-        let selecting = written.isEmpty ? own : Set(written.map { $0.lowercased() })
-        guard !selecting.isSubset(of: Set(fleetLabels.map { $0.lowercased() })) else {
+        // With nothing written, everything advertised is derived.
+        let fleet = Set(fleetLabels.map { $0.lowercased() })
+        guard !capturesFleetJobs(written: written, derived: written.isEmpty ? defaultLabels : [], fleet: fleet) else {
             throw ConfigError.invalid(
                 "image_labels must include a label that is not already in the fleet labels:, or every job would match the default image"
             )

@@ -108,10 +108,31 @@ extension ConfigLoader {
     ) throws -> KinhinConfig.ToolchainsConfig? {
         guard let partial else { return nil }
         do {
-            return try parseToolchains(partial)
+            let parsed = try parseToolchains(partial)
+            try rejectIgnoredVersions(parsed.specs ?? [])
+            return parsed
         } catch let error as ConfigError {
             guard case .invalid(let message) = error else { throw error }
             throw ConfigError.invalid("\(key): \(message)")
+        }
+    }
+
+    /// An image must not be asked for a version it will not get: brew, apt and gem install whatever they carry. Only
+    /// image targets refuse it; `projects:` and repo files accepted such pins before and still do.
+    private static func rejectIgnoredVersions(_ specs: [String]) throws {
+        for spec in specs {
+            let (id, version) = ToolchainStack.splitSpec(spec)
+            guard version != nil, let tool = ToolchainCatalog.tool(id: id) else { continue }
+            let honored = tool.platforms.contains { platform in
+                switch tool.installer(for: platform) {
+                case .mise, .npm, .release: return true
+                case .brew, .apt, .gem: return false
+                }
+            }
+            guard honored else {
+                throw ConfigError.invalid(
+                    "toolchains.specs: '\(spec)' names a version that \(id)'s installer ignores; write '\(id)'")
+            }
         }
     }
 
