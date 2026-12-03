@@ -39,15 +39,20 @@ cleanup() {
   if command -v lsof >/dev/null 2>&1; then lsof -ti "tcp:$port" 2>/dev/null | xargs kill 2>/dev/null || true; fi
 }
 trap cleanup EXIT
+# A server we started counts only once its own log says it is ready on this port: an answer alone could come from another
+# process that took the port first, while ours is still starting.
+ready() {
+  [ "$started" = 0 ] || { kill -0 "$pid" 2>/dev/null && grep -qE "Ready on http://localhost:$port([^0-9]|\$)" "$log"; } || return 1
+  curl -fsS -o /dev/null "$base/" 2>/dev/null
+}
 for _ in $(seq 1 60); do
-  curl -fsS -o /dev/null "$base/" 2>/dev/null && break
+  ready && break
   [ "$started" = 1 ] && ! kill -0 "$pid" 2>/dev/null && break
   sleep 1
 done
-# Our own server must be the one answering: if it exited (the port was taken), another process is.
-if [ "$started" = 1 ] && { ! kill -0 "$pid" 2>/dev/null || ! curl -fsS -o /dev/null "$base/"; }; then
-  echo "smoke: the server did not start on $base; its log:" >&2
-  cat "$log" >&2
+if ! ready; then
+  echo "smoke: the server did not start on $base" >&2
+  if [ "$started" = 1 ]; then cat "$log" >&2; fi
   exit 1
 fi
 
