@@ -30,6 +30,12 @@ Which key applies where:
 - **The top-level script is shared by every Tart bake.** One `provision_script` bakes into `image:`, every `images:`
   entry and every Linux Tart VM, so branch on the guest OS (`uname -s`) instead of keeping one script per image. The
   container and Docker keys are separate on purpose, so a macOS script cannot break a Linux bake.
+- **…and on the image's role, not only its OS.** There is one script per Mac, not one per Tart image, so a shared
+  script has to decide each role's work from what its base carries: the mobile branch below runs only when
+  `xcodebuild -version` answers, so the plain `image:` and the `macos` and `web` entries (no full Xcode) skip it
+  instead of downloading a simulator runtime and an Android SDK. A base of your own that does have Xcode but must not
+  get a toolchain cannot be told apart from inside the guest: give it a marker file in the base
+  (`/etc/kinhin-role`, then test for it) or keep it in a second `config.yaml` on another Mac.
 - **The script is your version pin.** A Tart bake starts from the pristine base and replaces the image only when
   everything succeeded, so edit the script and re-prepare to change versions. Log the versions at the end
   (`java -version`, `xcodebuild -version`): the output is the audit trail in `kinhin logs`.
@@ -66,6 +72,14 @@ set -euo pipefail
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "not a macOS guest; nothing to install for the mobile image"
+  exit 0
+fi
+
+# One script bakes into every Tart image, so the mobile role is selected by what the base carries: only an image with
+# full Xcode (`xcode-base`, `macos-golden-gate-xcode`) gets the simulator runtime and the Android SDK. The plain
+# `image:` and the `macos` and `web` entries skip this whole branch.
+if ! xcodebuild -version >/dev/null 2>&1; then
+  echo "no full Xcode in this base; the mobile toolchain belongs to the xcode/mobile images"
   exit 0
 fi
 
@@ -114,6 +128,8 @@ kinhin image list                      # the image, its size and whether a runne
 
 ```yaml
 # .github/workflows/mobile.yml
+on: workflow_dispatch
+
 jobs:
   ios:
     runs-on: [self-hosted, macos, arm64, xcode]
@@ -164,7 +180,9 @@ with `Pixel_9` as the AVD name.
 ## More macOS images
 
 Each row is a separate `images:` entry with its own `labels:`, baked from the same shared `provision_script` — that is
-where its extra tools go.
+where its extra tools go, as further branches of it. Because one script serves every Tart image, each branch selects
+itself from what the base carries (the `xcodebuild` guard above is what keeps the mobile branch off the plain base);
+the rows that share a base and need different extras are the ones to split with a marker file, as described above.
 
 | Entry | `base_image` | What it adds | Typical `runs-on:` |
 | --- | --- | --- | --- |
@@ -186,9 +204,14 @@ A web image, where the browsers are baked instead of downloaded per job:
 # macOS branch
 mise use --global node@22
 corepack enable
-npx --yes playwright install chromium firefox webkit
+npx --yes playwright@1.65.2 install chromium firefox webkit
 npx --yes cypress install
 ```
+
+**Browsers belong to a Playwright version.** Both browser recipes bake `playwright@1.65.2`, so the installed browser
+builds match that release. A job whose project pins another Playwright version does not find its browsers in the image
+and downloads them itself (or fails, if the download is blocked), so keep the image's pin in step with your projects —
+re-bake after a Playwright upgrade — or leave the browsers to the job.
 
 A mobile-release image, matching what [Mobile releases with fastlane](mobile-fastlane.md) needs on the runner:
 
@@ -211,7 +234,7 @@ want a newer one ([Linux images](upgrading-xcode-macos-images.md#linux-images)).
 | --- | --- | --- | --- |
 | `kinhin-ci-linux` | `ubuntu:24.04` | Nothing (the default) | Most jobs; install toolchains per job |
 | `kinhin-ci-linux-android` | `ubuntu:24.04` | JDK 17, Android SDK, NDK r26 | `./gradlew assembleDebug`, lint, unit tests |
-| `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system dependencies and browsers | Browser E2E without a per-job download |
+| `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system dependencies and browsers (pinned `playwright@1.65.2`) | Browser E2E without a per-job download, when the project uses that Playwright version |
 | `kinhin-ci-linux-docker` | `ubuntu:24.04` | Agents plus `docker: true` | `docker build`, `docker compose`, testcontainers |
 | `kinhin-ci-linux-x64` | `ubuntu:24.04`, `platform: linux/amd64` | Agents as x64 | x86_64-only toolchains, under Rosetta |
 
@@ -241,7 +264,7 @@ A browser pool, baked once so no job downloads Chromium:
 # container.provision_script — runs as root in a Debian/Ubuntu image
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl nodejs npm
-npx --yes playwright install --with-deps chromium firefox webkit
+npx --yes playwright@1.65.2 install --with-deps chromium firefox webkit
 ```
 
 A Docker-in-Docker pool (testcontainers, `docker compose up`), which needs no script at all:
