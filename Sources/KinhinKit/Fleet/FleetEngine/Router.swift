@@ -31,6 +31,8 @@ final class Router: Sendable {
         /// The CPU and memory the named container pools share
         /// (`RuntimeCapacity.containerBudget`); nil without named pools.
         var containerBudget: RuntimeCapacity.Budget? = nil
+        /// `runtimes.borrow_idle` (`ScalePlan.Borrow`); nil when off.
+        var borrow: ScalePlan.Borrow? = nil
         /// The default Tart image's `image_min_idle` floor (the named images' floors ride in `images`).
         var imageMinIdle: Int = 0
         /// Each enabled Apple container pool's `min_idle` floor (a disabled pool keeps none), keyed by pool name ("" for the unnamed section pool).
@@ -77,6 +79,7 @@ final class Router: Sendable {
                     (config.container?.enabledPools ?? []).map { ($0.name, $0.minIdle) },
                     uniquingKeysWith: { first, _ in first }),
                 dockerMinIdle: config.activeDocker?.minIdle ?? 0)
+            snapshot.borrow = RuntimeCapacity.borrow(for: config, host: host)
             snapshot.placement = config.placement
             snapshot.placementTargets = placementTargets(for: config, snapshot: snapshot)
             return snapshot

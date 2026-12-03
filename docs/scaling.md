@@ -20,7 +20,8 @@ Not sure how big a Mac you need? See [Hardware requirements & sizing](hardware.m
 When several runtimes are configured, this budget is partitioned across their pools by the
 `runtimes.budget` weights — for CPU cores and for RAM separately, so a light-on-cores yet fat-in-memory runtime is
 bounded by its RAM share too (see [Runtimes](runtimes.md#per-repo-and-per-workflow-routing)). The default pool gets
-whatever share the others leave.
+whatever share the others leave. With
+[`runtimes.borrow_idle`](runtimes.md#borrow-idle-share), container runtimes may also use the share others leave idle.
 
 With [named container pools](runtimes.md#several-container-pools) of different sizes, the Apple container cap above is
 counted with the smallest pool's CPU and memory, an upper bound, and each runner is admitted by its own pool's

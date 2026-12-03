@@ -21,6 +21,9 @@ extension KinhinConfig {
         /// `runtimes.tart.enabled` (default true). false takes the Tart VM pool out of routing and scheduling;
         /// running VMs drain.
         public var tartEnabled: Bool
+        /// `runtimes.borrow_idle` (default false): Apple container and Docker may use the share of the host that
+        /// other runtimes are not using (see `ScalePlan+Borrow`).
+        public var borrowIdle: Bool
 
         public struct Route: Sendable, Equatable {
             /// "owner/name" or "owner/name@Workflow Name".
@@ -45,8 +48,9 @@ extension KinhinConfig {
 
         public init(
             defaultRuntime: RuntimeID = .tart, budget: [String: Double] = [:], routes: [Route] = [],
-            tartEnabled: Bool = true
+            tartEnabled: Bool = true, borrowIdle: Bool = false
         ) {
+            self.borrowIdle = borrowIdle
             self.tartEnabled = tartEnabled
             self.defaultRuntime = defaultRuntime
             self.budget = budget
@@ -57,6 +61,7 @@ extension KinhinConfig {
             case defaultRuntime = "default"
             case budget, routes
             case tartEnabled = "tart"
+            case borrowIdle = "borrow_idle"
         }
     }
 }
