@@ -162,6 +162,8 @@ extension RunnerBootstrap {
             lines.append(contentsOf: selection.stackSteps.map { $0.replacingOccurrences(of: "<sudo>", with: "") })
         }
 
+        lines.append(contentsOf: selection.releases.map(ReleaseInstaller.script(for:)))
+
         if !selection.verifications.isEmpty {
             lines.append("# Audit trail: verify every managed tool (output is logged)")
             lines.append(selection.verifications.joined(separator: " && "))
@@ -304,6 +306,7 @@ extension RunnerBootstrap {
             lines.append("# Stack steps (version-pinned installs, e.g. flutter)")
             lines.append(contentsOf: selection.stackSteps.map { $0.replacingOccurrences(of: "<sudo>", with: s) })
         }
+        lines.append(contentsOf: selection.releases.map(ReleaseInstaller.script(for:)))
         if !selection.verifications.isEmpty {
             lines.append("# Audit trail: verify every managed tool (output is logged)")
             lines.append(selection.verifications.joined(separator: " && "))

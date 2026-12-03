@@ -12,6 +12,9 @@ public struct BakedImageRecord: Codable, Sendable, Equatable, Identifiable {
     /// The digest that was baked (`sha256:…`), newest first with the digests of earlier bakes after it.
     public var digests: [String]
     public let bakedAt: Date
+    /// What the bake installed from the target's `toolchains:`, as written there (so an unpinned entry names no
+    /// resolved version). nil = none, or a bake from before this was recorded.
+    public var toolchains: [String]?
 
     /// The digest the image on disk was baked from.
     public var current: String? { digests.first }
@@ -72,12 +75,17 @@ public final class BakedImageStore: Sendable {
         reload()
         mutex.withLock { list in
             var history: [String] = []
-            if let existing = list.first(where: { $0.image == image }), existing.source == source {
-                history = existing.digests.filter { $0 != digest }
+            var toolchains: [String]?
+            if let existing = list.first(where: { $0.image == image }) {
+                // The toolchains describe the image on disk, not the reference it came from, so a new source keeps
+                // them until the bake that changes the image says otherwise.
+                toolchains = existing.toolchains
+                if existing.source == source { history = existing.digests.filter { $0 != digest } }
             }
             let record = BakedImageRecord(
                 image: image, source: source,
-                digests: Array(([digest] + history).prefix(Self.historyLimit)), bakedAt: now)
+                digests: Array(([digest] + history).prefix(Self.historyLimit)), bakedAt: now,
+                toolchains: toolchains)
             if let idx = list.firstIndex(where: { $0.image == image }) {
                 list[idx] = record
             } else {
@@ -85,6 +93,25 @@ public final class BakedImageStore: Sendable {
             }
         }
         persist()
+    }
+
+    /// Remembers what a bake installed into `image`, leaving the digest history an update check keeps alone. nil
+    /// clears it: that bake installed no toolchains. A first bake records them even before any digest check has a
+    /// baseline for the image.
+    public func recordToolchains(image: String, source: String, toolchains: [String]?, now: Date = Date()) {
+        reload()
+        let changed = mutex.withLock { list -> Bool in
+            if let index = list.firstIndex(where: { $0.image == image }) {
+                guard list[index].toolchains != toolchains else { return false }
+                list[index].toolchains = toolchains
+                return true
+            }
+            guard let toolchains else { return false }
+            list.append(
+                BakedImageRecord(image: image, source: source, digests: [], bakedAt: now, toolchains: toolchains))
+            return true
+        }
+        if changed { persist() }
     }
 
     public func remove(image: String) {

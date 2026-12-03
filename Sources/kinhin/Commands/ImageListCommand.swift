@@ -162,6 +162,9 @@ enum ImageListCommand {
         }
         var parts: [String] = []
         if let summary = entry.summary, !summary.isEmpty { parts.append(summary) }
+        if let toolchains = entry.toolchains, !toolchains.isEmpty {
+            parts.append("baked \(toolchains.joined(separator: ", "))")
+        }
         if let used = entry.lastUsedAt {
             parts.append("last used \(used.formatted(date: .abbreviated, time: .shortened))")
         }

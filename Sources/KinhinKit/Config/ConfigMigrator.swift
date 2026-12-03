@@ -15,7 +15,7 @@ public struct ConfigMigration: Sendable, Equatable {
 }
 
 /// Translates the keys the loader now rejects (`repo:`, `gitea:`, `forgejo:`,
-/// the global `toolchains:`) into the current schema (`accounts:`,
+/// `toolchains.cache`) into the current schema (`accounts:`,
 /// `projects:`, `toolchain_cache:`). Works on text so comments and layout
 /// elsewhere in the file survive, and never touches the disk: callers decide
 /// whether to print or save the result.
@@ -96,14 +96,12 @@ private struct Migration {
 
         // Legacy keys whose block is rewritten, in file order, with the new entries they produce.
         var accountEntries: [[String]] = []
-        var owners: [String] = []
         var accountSources: [String] = []
 
         if let repo = root["repo"] {
             if let scope = repo as? String, !scope.isEmpty {
                 accountEntries.append(
                     accountLines(name: "github", forge: "github", scope: scope, instance: nil, labels: nil))
-                owners.append(Self.owner(of: scope))
                 accountSources.append("repo")
                 changes.append("repo: \(scope) -> accounts: {name: github, forge: github, scope: \(scope)}")
             } else if repo is NSNull || (repo as? String)?.isEmpty == true {
@@ -126,7 +124,6 @@ private struct Migration {
                 let labels = section["labels"] as? [String]
                 accountEntries.append(
                     accountLines(name: forge, forge: forge, scope: scope, instance: instance, labels: labels))
-                owners.append(Self.owner(of: scope))
                 accountSources.append(forge)
                 changes.append("\(forge): \(scope) -> accounts: {name: \(forge), forge: \(forge), scope: \(scope)}")
             } else {
@@ -134,46 +131,35 @@ private struct Migration {
             }
         }
 
-        var projectEntries: [[String]] = []
-        var cacheLines: [String] = []
-        var toolchainsMigrated = false
-        if let raw = root["toolchains"] {
-            if raw is NSNull {
-                toolchainsMigrated = true
-                changes.append("toolchains: (empty) removed")
-            } else if let section = raw as? [String: Any] {
-                toolchainsMigrated = true
-                let distinctOwners = Self.unique(owners)
-                let patterns = distinctOwners.isEmpty ? ["OWNER/*"] : distinctOwners.map { "\($0)/*" }
-                if distinctOwners.isEmpty {
-                    warnings.append(
-                        "toolchains: applied to every repo; no forge scope was found to derive a project pattern, "
-                            + "so the new projects: entry uses the placeholder OWNER/* — replace it")
-                } else {
-                    warnings.append(
-                        "toolchains: applied to every repo; it now applies to \(patterns.joined(separator: ", ")) "
-                            + "only. Add more projects: entries for other owners")
-                }
-                for pattern in patterns {
-                    projectEntries.append(projectLines(pattern: pattern, section: section))
-                    changes.append("toolchains: -> projects: {pattern: \(pattern)}")
-                }
-                if let cache = section["cache"] as? [String: Any], root["toolchain_cache"] == nil {
-                    cacheLines = cacheBlock(cache)
-                    changes.append("toolchains.cache -> toolchain_cache:")
-                } else if section["cache"] != nil {
-                    warnings.append("toolchains.cache dropped: toolchain_cache: already exists")
-                }
-            } else {
-                warnings.append("toolchains: is not a mapping; left in place for you to convert")
+        // `toolchains:` is a current key (what the default `image:` bakes); only the old cache policy inside it moves.
+        var toolLines: [String]?
+        if let section = root["toolchains"] as? [String: Any],
+            section["cache"] != nil || section["share_cache"] != nil
+        {
+            var out: [String] = []
+            for key in ["specs", "brew", "stacks"] {
+                if let list = section[key] as? [String], !list.isEmpty { out.append("  \(key): \(Self.flow(list))") }
+            }
+            out += releaseBlock(section["releases"] as? [String: Any] ?? [:])
+            toolLines = out.isEmpty ? [] : ["toolchains:"] + out
+            if let cache = section["cache"] as? [String: Any], root["toolchain_cache"] == nil {
+                toolLines? += cacheBlock(cache)
+                changes.append("toolchains.cache -> toolchain_cache:")
+            } else if section["cache"] != nil {
+                changes.append("toolchains.cache removed")
+                warnings.append("toolchains.cache dropped: toolchain_cache: already exists")
+            }
+            if section["share_cache"] != nil {
+                changes.append("toolchains.share_cache removed")
+                warnings.append("toolchains.share_cache dropped: set share_cache on a projects: entry instead")
             }
         }
 
         // Rewrite the text. Accounts first (they decide where the block lands).
         applyAccounts(entries: accountEntries, sources: accountSources, existing: root["accounts"] != nil)
-        applyProjects(
-            entries: projectEntries, cache: cacheLines, remove: toolchainsMigrated,
-            existingProjects: root["projects"] != nil)
+        if let toolLines, let tool = block(of: "toolchains") {
+            apply([(tool, toolLines.isEmpty ? nil : toolLines)])
+        }
     }
 
     // MARK: Text surgery
@@ -236,35 +222,6 @@ private struct Migration {
         }
     }
 
-    private mutating func applyProjects(
-        entries: [[String]], cache: [String], remove: Bool, existingProjects: Bool
-    ) {
-        guard remove, let tool = block(of: "toolchains") else { return }
-        let flat = entries.flatMap { $0 }
-        var replacement: [String] = []
-        var edits: [(Range<Int>, [String]?)] = []
-        if !flat.isEmpty {
-            if existingProjects {
-                if let projects = block(of: "projects"), appendableList(projects) {
-                    let indent = listIndent(projects)
-                    edits.append((projects.upperBound..<projects.upperBound, flat.map { indent + $0 }))
-                } else {
-                    warnings.append(
-                        "projects: already exists in a form the migrator cannot extend; "
-                            + "left toolchains: in place — add the project entries by hand")
-                    changes.removeAll { $0.hasPrefix("toolchains") }
-                    return
-                }
-            } else {
-                replacement +=
-                    ["# Migrated from the old global toolchains: key.", "projects:"] + flat.map { "  " + $0 }
-            }
-        }
-        if !cache.isEmpty { replacement += cache }
-        edits.append((tool, replacement.isEmpty ? nil : replacement))
-        apply(edits)
-    }
-
     private mutating func remove(_ ranges: [Range<Int>]) {
         apply(ranges.map { ($0, nil) })
     }
@@ -310,18 +267,13 @@ private struct Migration {
         return out
     }
 
-    private func projectLines(pattern: String, section: [String: Any]) -> [String] {
-        var out = ["- pattern: \(Self.quoted(pattern))"]
-        var toolLines: [String] = []
-        for key in ["specs", "brew", "stacks"] {
-            if let list = section[key] as? [String], !list.isEmpty {
-                toolLines.append("    \(key): \(Self.flow(list))")
-            }
+    private func releaseBlock(_ releases: [String: Any]) -> [String] {
+        let entries = releases.keys.sorted().map { id in
+            let settings = (releases[id] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
+            let body = settings.keys.sorted().map { "\($0): \(Self.quoted(settings[$0] ?? ""))" }
+            return "    \(id): {\(body.joined(separator: ", "))}"
         }
-        if !toolLines.isEmpty { out += ["  toolchains:"] + toolLines }
-        if section["share_cache"] as? Bool == true { out.append("  share_cache: true") }
-        if toolLines.isEmpty && section["share_cache"] as? Bool != true { out.append("  repo_file: false") }
-        return out
+        return entries.isEmpty ? [] : ["  releases:"] + entries
     }
 
     private func cacheBlock(_ cache: [String: Any]) -> [String] {
@@ -340,15 +292,5 @@ private struct Migration {
 
     private static func flow(_ list: [String]) -> String {
         "[" + list.map(quoted).joined(separator: ", ") + "]"
-    }
-
-    /// `acme/widgets` -> `acme`; a bare org stays itself.
-    private static func owner(of scope: String) -> String {
-        scope.split(separator: "/").first.map(String.init) ?? scope
-    }
-
-    private static func unique(_ values: [String]) -> [String] {
-        var seen: Set<String> = []
-        return values.filter { seen.insert($0).inserted }
     }
 }

@@ -132,7 +132,7 @@ extension FleetEngine {
         let routerState = router.snapshot
         let pools = routerState.model.pools
         var plan: [ScaleSetPlanEntry] = []
-        let images = routerState.images.filter { !($0.labels ?? []).isEmpty }
+        let images = routerState.images.filter { !($0.advertisedLabels ?? []).isEmpty }
         let containerPools = routerState.model.containerPools
         let single = pools.count == 1 && images.isEmpty
         // "kinhin-container" etc. — the marker already names the pool.
@@ -159,7 +159,7 @@ extension FleetEngine {
         }
         if let tart = pools[.tart] {
             for image in images {
-                plan.append(("\(baseName)-\(image.name)", .tart, tart.labels + (image.labels ?? []), nil))
+                plan.append(("\(baseName)-\(image.name)", .tart, tart.labels + (image.advertisedLabels ?? []), nil))
             }
         }
         // The base-named set (primary) first.

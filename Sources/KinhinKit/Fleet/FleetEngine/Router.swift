@@ -46,7 +46,7 @@ final class Router: Sendable {
             var union: [String] = []
             let pools = model.pools.values.sorted { $0.runtime.rawValue < $1.runtime.rawValue }
             let containerPools = model.containerPools.entries.flatMap(\.labels)
-            for label in pools.flatMap(\.labels) + containerPools + images.flatMap({ $0.labels ?? [] })
+            for label in pools.flatMap(\.labels) + containerPools + images.flatMap({ $0.advertisedLabels ?? [] })
             where seen.insert(label.lowercased()).inserted {
                 union.append(label)
             }

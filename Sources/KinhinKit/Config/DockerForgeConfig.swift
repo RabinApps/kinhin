@@ -25,8 +25,8 @@ extension KinhinConfig {
         /// Host path of a script `kinhin image prepare --docker` runs as root in the image after the agents install
         /// (`docker.provision_script`); nil = none. Separate from the top-level `provision_script` (macOS VM).
         public var provisionScript: String?
-        /// The trimtest release baked into the Docker image (`docker.trimtest`); nil = none.
-        public var trimtest: KinhinConfig.TrimtestConfig?
+        /// What is baked into the Docker image (`docker.toolchains`); nil = none.
+        public var toolchains: KinhinConfig.ToolchainsConfig?
         /// Container architecture. `linux/amd64` runs under emulation on
         /// Apple Silicon (see `LinuxPlatform.emulationNotice`).
         public var platform: LinuxPlatform
@@ -35,10 +35,10 @@ extension KinhinConfig {
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, maxSlots: Int = defaultMaxSlots,
             baseImage: String? = nil,
             platform: LinuxPlatform = .arm64, fleetLabels: Bool? = nil, minIdle: Int = 0, enabled: Bool = true,
-            provisionScript: String? = nil, trimtest: KinhinConfig.TrimtestConfig? = nil
+            provisionScript: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil
         ) {
             self.provisionScript = provisionScript
-            self.trimtest = trimtest
+            self.toolchains = toolchains
             self.enabled = enabled
             self.image = image
             self.cpus = cpus
@@ -64,7 +64,7 @@ extension KinhinConfig {
         public var enabled: Bool
 
         enum CodingKeys: String, CodingKey {
-            case enabled, image, cpus, platform, trimtest
+            case enabled, image, cpus, platform, toolchains
             case memoryGB = "memory_gb"
             case maxSlots = "max_slots"
             case baseImage = "base_image"

@@ -42,8 +42,14 @@ extension ImagePreparer {
     }
 
     /// Remembers what a finished bake was made from. Called only after the commit succeeded.
-    func recordBake(_ resolved: ResolvedSource, target: String) {
-        guard let store = bakedImages, let reference = resolved.reference, let digest = resolved.digest else { return }
-        store.recordBake(image: target, source: reference, digest: digest)
+    /// The toolchains are recorded even when no digest was resolved (a local source VM).
+    func recordBake(
+        _ resolved: ResolvedSource, target: String, source: String, toolchains: KinhinConfig.ToolchainsConfig?
+    ) {
+        guard let store = bakedImages else { return }
+        if let reference = resolved.reference, let digest = resolved.digest {
+            store.recordBake(image: target, source: reference, digest: digest)
+        }
+        store.recordToolchains(image: target, source: resolved.reference ?? source, toolchains: toolchains?.entries)
     }
 }

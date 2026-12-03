@@ -29,7 +29,8 @@ public enum ImageBuildService {
                 let base = LinuxImageOptions.baseImage(
                     configured: target, localImages: await AppleContainerRuntime(shell: shell).localImageNames(),
                     fallback: LinuxBaseImage.resolve(configured: container.baseImage(forImage: target)))
-                let options = containerOptions(container, target: target, base: base)
+                var options = containerOptions(container, target: target, base: base)
+                options.bakedImages = BakedImageStore()
                 try await ContainerImagePreparer(shell: shell).prepare(options)
             }
         case .docker:
@@ -39,7 +40,8 @@ public enum ImageBuildService {
                 localImages: await DockerRuntime(shell: shell, image: docker.image).localImageNames(
                     reusing: docker.image, for: docker.platform),
                 fallback: LinuxBaseImage.resolve(configured: docker.baseImage))
-            let options = dockerOptions(docker, base: base)
+            var options = dockerOptions(docker, base: base)
+            options.bakedImages = BakedImageStore()
             try await DockerImagePreparer(shell: shell).prepare(options)
         case .host:
             break  // host runners use the Mac itself: nothing to build
@@ -69,14 +71,16 @@ public enum ImageBuildService {
             let source = LinuxBaseImage.resolve(configured: container.baseImage(forImage: name))
             let digest = try await pin(source)
             try await AppleContainerRuntime.startSystem(shell: shell)
-            let options = containerOptions(container, target: name, base: "\(source)@\(digest)")
+            var options = containerOptions(container, target: name, base: "\(source)@\(digest)")
+            options.bakedImages = store
             try await ContainerImagePreparer(shell: shell).prepare(options)
             store.recordBake(image: key, source: source, digest: digest)
         case .docker:
             guard let docker = cfg.docker, docker.image == name else { throw ImageError.unknownImage(name) }
             let source = LinuxBaseImage.resolve(configured: docker.baseImage)
             let digest = try await pin(source)
-            let options = dockerOptions(docker, base: "\(source)@\(digest)")
+            var options = dockerOptions(docker, base: "\(source)@\(digest)")
+            options.bakedImages = store
             try await DockerImagePreparer(shell: shell).prepare(options)
             store.recordBake(image: key, source: source, digest: digest)
         case .tart, .host:
@@ -91,17 +95,17 @@ public enum ImageBuildService {
         _ container: KinhinConfig.ContainerConfig, target: String, base: String
     ) -> LinuxImageOptions {
         LinuxImageOptions(
-            image: base, target: target, platform: container.platform(forImage: target),
+            image: base, target: target, toolchains: container.toolchains(forImage: target),
+            platform: container.platform(forImage: target),
             docker: container.bakesDocker(image: target),
-            provisionScriptPath: container.provisionScript(forImage: target),
-            trimtest: container.trimtest(forImage: target))
+            provisionScriptPath: container.provisionScript(forImage: target))
     }
 
     /// The bake options for the Docker image (its own `docker.provision_script`, as for containers).
     static func dockerOptions(_ docker: KinhinConfig.DockerForgeConfig, base: String) -> LinuxImageOptions {
         LinuxImageOptions(
-            image: base, target: docker.image, platform: docker.platform, provisionScriptPath: docker.provisionScript,
-            trimtest: docker.trimtest)
+            image: base, target: docker.image, toolchains: docker.toolchains, platform: docker.platform,
+            provisionScriptPath: docker.provisionScript)
     }
 
     /// The prepare options for a named tart image (nil/`image:` = the primary).

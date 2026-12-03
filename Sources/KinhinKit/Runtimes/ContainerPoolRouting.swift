@@ -6,8 +6,8 @@ import Foundation
 ///
 /// 1. A job that carries a pool's own marker (`runs-on: [..., kinhin-container-big]`) runs there.
 /// 2. Else, among the pools of the architecture the job asks for (`x64` or `arm64` in its labels; every pool when it
-///    names neither), the most specific one whose labels the job carries all of (case-insensitive, as the forges
-///    compare them): the most labels wins, then the first by name.
+///    names neither), the most specific match by `LabelMatch`: the job carries all the pool's own labels, and the
+///    pool bakes every tool label it asks for. The most matched labels wins, then the first by name.
 /// 3. Else the default pool (`ContainerConfig.defaultPool`: the fewest labels, then the first by name), or, when that
 ///    one runs the other architecture, the same choice among the pools of the job's.
 ///
@@ -16,8 +16,10 @@ struct ContainerPoolRouting: Sendable, Equatable {
     /// One named pool as routing sees it.
     struct Entry: Sendable, Equatable {
         let name: String
-        /// The pool's own `labels:`: what a job must carry for rule 2.
+        /// The pool's own `labels:`, as the file spells them: what a job must carry for rule 2.
         let ownLabels: [String]
+        /// The labels the pool's toolchains derive; empty without any (see `LabelMatch`).
+        let toolLabels: [String]
         /// Every label the pool's runners register with: the base labels (`RuntimePool.labelsFor`, honouring the
         /// pool's `fleet_labels` and swapping `arm64` for `x64` on an amd64 pool), its own, `kinhin-container` and
         /// `kinhin-container-<name>`, in that order.
@@ -48,11 +50,13 @@ struct ContainerPoolRouting: Sendable, Equatable {
         let named = pools.filter(\.isNamed).sorted { $0.name < $1.name }
         self.entries = named.map { pool in
             var labels = RuntimePool.labelsFor(
-                .appleContainer, fleetLabels: fleetLabels, containerExtra: pool.labels,
+                .appleContainer, fleetLabels: fleetLabels, containerExtra: pool.advertisedLabels,
                 containerPlatform: pool.platform,
                 inheritingFleetLabels: honoursFleetLabels ? pool.fleetLabels ?? true : true)
             if let marker = pool.marker, !labels.contains(marker) { labels.append(marker) }
-            return Entry(name: pool.name, ownLabels: pool.labels ?? [], labels: labels, platform: pool.platform)
+            return Entry(
+                name: pool.name, ownLabels: pool.labels ?? [], toolLabels: pool.toolLabels,
+                labels: labels, platform: pool.platform)
         }
         self.defaultName = KinhinConfig.ContainerConfig.defaultPool(of: named)?.name ?? ""
     }
@@ -77,12 +81,8 @@ struct ContainerPoolRouting: Sendable, Equatable {
         let requested = Set((jobLabels ?? []).map { $0.lowercased() })
         let wanted = Self.requestedPlatform(requested)
         let candidates = entries.filter { wanted == nil || $0.platform == wanted }
-        var best: Entry?
-        for entry in candidates where !entry.ownLabels.isEmpty {
-            guard Set(entry.ownLabels.map { $0.lowercased() }).isSubset(of: requested) else { continue }
-            if best == nil || entry.ownLabels.count > (best?.ownLabels.count ?? 0) { best = entry }
-        }
-        if let best { return best }
+        let targets = candidates.map { LabelMatch.Target(own: $0.ownLabels, derived: $0.toolLabels) }
+        if let index = LabelMatch.best(of: targets, requested: requested) { return candidates[index] }
         if let fallback = candidates.first(where: { $0.name == defaultName }) { return fallback }
         let ofJobsPlatform = candidates.min { ($0.ownLabels.count, $0.name) < ($1.ownLabels.count, $1.name) }
         return ofJobsPlatform ?? entry(named: defaultName)

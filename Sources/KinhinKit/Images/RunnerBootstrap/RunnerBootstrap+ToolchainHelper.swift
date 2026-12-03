@@ -34,7 +34,7 @@ struct ToolchainHelperEntry: Sendable, Equatable {
             let plain = render(.init(specs: [tool.id]))
             var versioned: String? = nil
             switch tool.installer(for: platform) {
-            case .mise, .npm:
+            case .mise, .npm, .release:
                 versioned = render(.init(specs: ["\(tool.id)@\(versionSentinel)"])).body
             case .brew, .gem, .apt:
                 break

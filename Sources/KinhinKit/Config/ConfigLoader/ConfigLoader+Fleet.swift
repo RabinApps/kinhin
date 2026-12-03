@@ -88,7 +88,7 @@ extension ConfigLoader {
         if let imageLabels = partial.imageLabels {
             cfg.imageLabels = try Self.validatedImageLabels(
                 imageLabels, fleetLabels: cfg.labels, images: cfg.images,
-                linuxBase: TartBaseImage.isLinux(cfg.baseImage), trimtest: cfg.trimtest)
+                linuxBase: TartBaseImage.isLinux(cfg.baseImage))
         }
         if let minIdle = partial.imageMinIdle {
             guard minIdle >= 0 else { throw ConfigError.invalid("image_min_idle must be >= 0") }
@@ -236,13 +236,6 @@ extension ConfigLoader {
     /// Removed keys: decoded only so they can be rejected with a pointer to
     /// their replacement instead of being silently ignored.
     static func rejectRemovedKeys(_ partial: PartialConfig) throws {
-        if partial.toolchains != nil {
-            throw ConfigError.invalid(
-                "toolchains: is gone — every project declares its own: projects: "
-                    + "[{pattern: owner/name, toolchains: {specs: [go@1.23.4]}}], or let the repo declare them in a "
-                    + ".kinhin.yml (projects: [{pattern: owner/name, repo_file: true}]). The cache policy moved to toolchain_cache:. \(ConfigMigrator.hint)"
-            )
-        }
         if partial.repo != nil {
             throw ConfigError.invalid(
                 "repo: is gone — declare the forge as an accounts: entry: "

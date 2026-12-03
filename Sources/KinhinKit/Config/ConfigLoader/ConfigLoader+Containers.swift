@@ -28,17 +28,16 @@ extension ConfigLoader {
         }
         let containerBase = try Self.validatedBaseImage(container.baseImage, key: "container.base_image")
         let flags = try Self.validatedContainerRunFlags(container.flags, key: "container.flags")
-        let trimtest = try Self.parseTrimtest(container.trimtest, key: "container.trimtest")
-        try Self.validateTrimtestLabels(container.labels, trimtest, key: "container.labels")
-        // Pools resolve their own labels (and their own trimtest), so only the section-as-one-pool shape carries the
-        // section's derived labels; a pool that inherits them gets them appended in `parsedPool`.
-        let sectionLabels =
-            container.pools == nil ? Self.labelsWithTrimtest(container.labels, trimtest) : container.labels
+        let toolchains = try Self.parseTargetToolchains(container.toolchains, key: "container.toolchains")
+        try Self.validateToolLabels(
+            container.labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [], key: "container.labels")
+        // The section's labels stay as written, here and in every pool that inherits them: the release's labels are
+        // derived where runners register (`ContainerConfig.advertisedLabels`, `Pool.advertisedLabels`).
         let section = KinhinConfig.ContainerConfig(
             image: containerImage,
             cpus: container.cpus ?? KinhinConfig.ContainerConfig.defaultCPUs,
             memoryGB: container.memoryGB ?? KinhinConfig.ContainerConfig.defaultMemoryGB,
-            labels: sectionLabels,
+            labels: container.labels,
             baseImage: containerBase,
             fleetLabels: container.fleetLabels,
             minIdle: container.minIdle ?? 0,
@@ -51,7 +50,7 @@ extension ConfigLoader {
             registryCacheTTLHours: container.registryCacheTTLHours,
             provisionScript: try Self.validatedProvisionScript(
                 container.provisionScript, key: "container.provision_script"),
-            trimtest: trimtest
+            toolchains: toolchains
         )
         guard container.pools != nil else { return section }
         return try parseContainerPools(container, section: section)
@@ -109,7 +108,7 @@ extension ConfigLoader {
             minIdle: docker.minIdle ?? 0,
             enabled: docker.enabled ?? true,
             provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script"),
-            trimtest: try Self.parseTrimtest(docker.trimtest, key: "docker.trimtest")
+            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains")
         )
     }
 

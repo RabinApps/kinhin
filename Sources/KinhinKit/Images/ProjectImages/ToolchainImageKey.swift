@@ -10,14 +10,20 @@ enum ToolchainImageKey {
     static func make(
         toolchains: KinhinConfig.ToolchainsConfig, base: String, platform: ToolchainPlatform, shareCache: Bool = false
     ) -> String {
-        let canonical = [
+        var parts = [
             "base=\(base)",
             "platform=\(platform)",
             "cache=\(shareCache)",
             "specs=\(normalized(toolchains.specs).joined(separator: ","))",
             "brew=\(normalized(toolchains.brew).joined(separator: ","))",
             "stacks=\(normalized(toolchains.stacks).joined(separator: ","))",
-        ].joined(separator: "\n")
+        ]
+        // Appended only when set, so a set without release settings keeps the key (and image) it had.
+        for (id, settings) in (toolchains.releases ?? [:]).sorted(by: { $0.key < $1.key }) {
+            parts.append(
+                "release=\(id),\(settings.checksum ?? ""),\(settings.repository ?? ""),\(settings.baseURL ?? "")")
+        }
+        let canonical = parts.joined(separator: "\n")
         let digest = SHA256.hash(data: Data(canonical.utf8))
         let hex = digest.map { String(format: "%02x", $0) }.joined()
         return "p" + hex.prefix(8)

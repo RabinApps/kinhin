@@ -279,6 +279,7 @@ enum ToolchainWorkloads {
             "packer", "packer validate",
             "printf 'variable \"x\" {\\n  default = 1\\n}\\n' > t.pkr.hcl\npacker validate -syntax-only t.pkr.hcl </dev/null"
         ),
+        "trimtest": skip("trimtest has no offline workload yet"),
         "vault": skip("every vault command talks to a Vault server"),
         "gh": skip("every gh command talks to github.com"),
         "awscli": skip("every aws command talks to AWS"),

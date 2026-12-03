@@ -26,8 +26,8 @@ extension ConfigLoader {
         // Each name taken so far, and where: nil for `image:`, the index for an `images:` entry.
         var seen: [String: Int?] = [primary: nil]
         var seenLabelSets: Set<Set<String>> = []
-        // The labels the runners actually advertise, trimtest's derived ones included: two entries can spell different
-        // `labels:` and still end up asking for the same version (`v1.2.3-rc.1` and `v1.2.3-rc-1`).
+        // The labels the runners actually advertise, derived ones included: two entries can spell different
+        // `labels:` and still end up asking for the same version (`go@1.2.3-rc.1` and `go@1.2.3-rc-1`).
         var seenEffectiveLabelSets: Set<Set<String>> = []
         let fleet = Set(fleetLabels.map { $0.lowercased() })
         var result: [KinhinConfig.ImageConfig] = []
@@ -65,23 +65,29 @@ extension ConfigLoader {
                     "\(position).labels must not include 'macos' on a Linux base_image: its "
                         + "runners cannot advertise macOS-only labels, so a job asking for them could never land on it")
             }
-            let trimtest = try parseTrimtest(entry.trimtest, key: "\(position).trimtest")
-            try validateTrimtestLabels(entry.labels, trimtest, key: "\(position).labels")
-            let effective = labelsWithTrimtest(entry.labels, trimtest) ?? []
+            let toolchains = try parseTargetToolchains(entry.toolchains, key: "\(position).toolchains")
+            // The model keeps the labels as written: its runners' advertised ones are derived from `toolchains`.
+            let image = KinhinConfig.ImageConfig(
+                name: name, baseImage: entry.baseImage, labels: entry.labels, toolchains: toolchains)
+            try validateToolLabels(entry.labels, derived: image.toolLabels, key: "\(position).labels")
+            let effective = image.advertisedLabels ?? []
             if !effective.isEmpty {
                 guard seenEffectiveLabelSets.insert(Set(effective.map { $0.lowercased() })).inserted else {
                     throw ConfigError.invalid(
                         "\(position).labels duplicate another image's labels, so jobs could not tell them apart")
                 }
             }
-            if let labels = entry.labels, !labels.isEmpty {
-                let own = Set(labels.map { $0.lowercased() })
-                guard !own.isSubset(of: fleet) else {
+            // The fleet-subset rule reads what the image advertises: a `toolchains:` alone can put an image's labels
+            // wholly inside the fleet labels, and every fleet job would match it.
+            if !effective.isEmpty {
+                guard !Set(effective.map { $0.lowercased() }).isSubset(of: fleet) else {
                     throw ConfigError.invalid(
                         "\(position).labels must include a label that is not already in the fleet labels:, or every job would match this image"
                     )
                 }
-                guard seenLabelSets.insert(own).inserted else {
+            }
+            if let labels = entry.labels, !labels.isEmpty {
+                guard seenLabelSets.insert(Set(labels.map { $0.lowercased() })).inserted else {
                     throw ConfigError.invalid(
                         "\(position).labels duplicate another image's labels, so jobs could not tell them apart")
                 }
@@ -93,9 +99,8 @@ extension ConfigLoader {
             let update = try entry.update.map { try parseImageUpdateMode($0, key: "\(position).update") }
             result.append(
                 .init(
-                    name: name, baseImage: entry.baseImage,
-                    labels: labelsWithTrimtest(entry.labels, trimtest), warmPool: warm, minIdle: minIdle,
-                    update: update, trimtest: trimtest))
+                    name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: warm, minIdle: minIdle,
+                    update: update, toolchains: toolchains))
         }
         return result
     }
@@ -124,8 +129,7 @@ extension ConfigLoader {
     /// default base additionally rejects `macos`: its runners never advertise macOS-only
     /// labels, so a job asking for the image's `macos` label could never land on it.
     static func validatedImageLabels(
-        _ labels: [String], fleetLabels: [String], images: [KinhinConfig.ImageConfig], linuxBase: Bool,
-        trimtest: KinhinConfig.TrimtestConfig? = nil
+        _ labels: [String], fleetLabels: [String], images: [KinhinConfig.ImageConfig], linuxBase: Bool
     ) throws -> [String] {
         if labels.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
             throw ConfigError.invalid("image_labels must not contain empty labels")
@@ -135,28 +139,26 @@ extension ConfigLoader {
                 "image_labels must not include 'macos' when base_image is a Linux image: its runners "
                     + "cannot advertise macOS-only labels, so a job asking for them could never land on it")
         }
-        let own = Set(labels.map { $0.lowercased() })
-        let fleet = Set(fleetLabels.map { $0.lowercased() })
-        guard !own.isSubset(of: fleet) else {
+        return labels
+    }
+
+    /// The default image's advertised labels must stay usable: not wholly inside the fleet labels (every job would
+    /// match it) and different from every named image's (a job could not tell the two apart). Both sides include the
+    /// labels of what they bake, so a `toolchains:` alone gives the default image a voice even when the file
+    /// writes no `image_labels:`.
+    static func validateDefaultImageLabelsDistinct(
+        _ advertised: [String]?, images: [KinhinConfig.ImageConfig], fleetLabels: [String]
+    ) throws {
+        guard let defaultLabels = advertised else { return }
+        let own = Set(defaultLabels.map { $0.lowercased() })
+        guard !own.isEmpty else { return }
+        guard !own.isSubset(of: Set(fleetLabels.map { $0.lowercased() })) else {
             throw ConfigError.invalid(
                 "image_labels must include a label that is not already in the fleet labels:, or every job would match the default image"
             )
         }
-        // The trimtest labels are appended to `imageLabels` after this returns, so they are compared here as they will
-        // be advertised.
-        try validateDefaultImageLabelsDistinct(labelsWithTrimtest(labels, trimtest) ?? [], images: images)
-        return labels
-    }
-
-    /// The default image's final labels must differ from every named image's (which already carry the labels of the
-    /// release they bake), or a job could not tell the two apart.
-    static func validateDefaultImageLabelsDistinct(
-        _ labels: [String], images: [KinhinConfig.ImageConfig]
-    ) throws {
-        let own = Set(labels.map { $0.lowercased() })
-        guard !own.isEmpty else { return }
         for image in images {
-            guard let imageLabels = image.labels, !imageLabels.isEmpty else { continue }
+            guard let imageLabels = image.advertisedLabels, !imageLabels.isEmpty else { continue }
             if Set(imageLabels.map { $0.lowercased() }) == own {
                 throw ConfigError.invalid(
                     "image_labels duplicate the labels of images: \(image.name), so jobs could not tell them apart")

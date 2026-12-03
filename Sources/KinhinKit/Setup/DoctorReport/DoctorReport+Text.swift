@@ -184,6 +184,9 @@ extension DoctorReport {
         // A runtime whose sizes were not read has no total and is left out
         // (its own rows above already say whether it could be listed).
         if let usage = imageTotalLine { row("images", usage) }
+        for (image, tools) in (imageToolchains ?? [:]).sorted(by: { $0.key < $1.key }) {
+            row("baked", "\(image): \(tools.joined(separator: ", "))")
+        }
         // …and the sweep that would give some of it back — only when there
         // is something to sweep (the plan's own selection, not a guess).
         if let prune = imagePruneLine { row("prune", prune) }

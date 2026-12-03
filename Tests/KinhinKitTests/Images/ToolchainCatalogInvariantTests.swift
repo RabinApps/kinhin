@@ -48,7 +48,7 @@ final class ToolchainCatalogInvariantTests: XCTestCase {
                 XCTAssertFalse(selection.skippedEntries.contains(tool.id), "\(tool.id) skipped on \(platform)")
                 let installs =
                     !selection.miseSpecs.isEmpty || !selection.npmPackages.isEmpty || !selection.aptPackages.isEmpty
-                    || !selection.brewFormulas.isEmpty || !selection.gems.isEmpty
+                    || !selection.brewFormulas.isEmpty || !selection.gems.isEmpty || !selection.releases.isEmpty
                 XCTAssertTrue(installs, "\(tool.id) resolves to nothing on \(platform)")
                 XCTAssertTrue(selection.verifications.contains(tool.verify), "\(tool.id) not verified on \(platform)")
             }

@@ -70,7 +70,7 @@ enum ToolchainNormalizer {
     private static func toolSpec(_ id: String, _ version: String?) -> String {
         guard let tool = ToolchainCatalog.tool(id: id) else { return id }
         switch tool.installer {
-        case .mise, .npm:
+        case .mise, .npm, .release:
             if let version { return "\(id)@\(version)" }
             return tool.defaultSpec.isEmpty ? id : tool.defaultSpec
         default:

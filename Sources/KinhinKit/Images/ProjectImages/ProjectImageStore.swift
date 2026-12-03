@@ -23,17 +23,20 @@ public struct ProjectImageRecord: Codable, Sendable, Equatable, Identifiable {
         public let specs: [String]
         public let brew: [String]
         public let stacks: [String]
+        /// Absent in records written before release tools.
+        public let releases: [String: KinhinConfig.ToolchainsConfig.ReleaseSettings]?
 
         init(_ config: KinhinConfig.ToolchainsConfig) {
             specs = config.specs ?? []
             brew = config.brew ?? []
             stacks = config.stacks ?? []
+            releases = config.releases
         }
 
         var config: KinhinConfig.ToolchainsConfig {
             KinhinConfig.ToolchainsConfig(
                 specs: specs.isEmpty ? nil : specs, brew: brew.isEmpty ? nil : brew,
-                stacks: stacks.isEmpty ? nil : stacks)
+                stacks: stacks.isEmpty ? nil : stacks, releases: releases)
         }
     }
 }

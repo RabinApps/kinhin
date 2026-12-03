@@ -30,15 +30,18 @@ struct ConfigSchema {
     /// `docker:` on `container:` and on each pool: a Bool has no keys to check, the mapping form takes `cache`.
     private static let dockerSetting = Child.object(.init(PartialConfig.PartialDockerSetting.CodingKeys.self))
 
-    /// `trimtest:` on the root, `container:`, a pool, `docker:` and each `images:` entry.
-    private static let trimtest = Child.object(.init(PartialConfig.PartialTrimtest.CodingKeys.self))
+    /// `toolchains:` on the root, `container:`, a pool, `docker:`, each `images:` and each `projects:` entry.
+    private static let toolchains = Child.object(
+        .init(
+            PartialConfig.PartialToolchains.CodingKeys.self,
+            ["releases": .map(.init(PartialConfig.PartialRelease.CodingKeys.self))]))
 
     /// The whole `config.yaml` document.
     static let root = ConfigSchema(
         PartialConfig.CodingKeys.self,
         [
             "vm": .object(.init(PartialConfig.PartialVM.CodingKeys.self)),
-            "trimtest": trimtest,
+            "toolchains": toolchains,
             "reserve": .object(.init(PartialConfig.PartialReserve.CodingKeys.self)),
             "healing": .object(
                 .init(
@@ -58,14 +61,14 @@ struct ConfigSchema {
                     PartialConfig.PartialContainer.CodingKeys.self,
                     [
                         "docker": dockerSetting,
-                        "trimtest": trimtest,
+                        "toolchains": toolchains,
                         "pools": .map(
                             .init(
                                 PartialConfig.PartialContainerPool.CodingKeys.self,
-                                ["docker": dockerSetting, "trimtest": trimtest])),
+                                ["docker": dockerSetting, "toolchains": toolchains])),
                     ])),
             "docker": .object(
-                .init(PartialConfig.PartialDocker.CodingKeys.self, ["trimtest": trimtest])),
+                .init(PartialConfig.PartialDocker.CodingKeys.self, ["toolchains": toolchains])),
             "toolchain_cache": .object(.init(PartialConfig.PartialCachePolicy.CodingKeys.self)),
             "runtimes": .object(
                 .init(
@@ -76,7 +79,7 @@ struct ConfigSchema {
                         "tart": .object(.init(PartialConfig.PartialRuntimeTart.CodingKeys.self)),
                     ])),
             "images": .list(
-                .init(PartialConfig.PartialImage.CodingKeys.self, ["trimtest": trimtest])),
+                .init(PartialConfig.PartialImage.CodingKeys.self, ["toolchains": toolchains])),
             "accounts": .list(
                 .init(
                     PartialConfig.PartialAccount.CodingKeys.self,
@@ -84,7 +87,7 @@ struct ConfigSchema {
             "projects": .list(
                 .init(
                     PartialConfig.PartialProject.CodingKeys.self,
-                    ["toolchains": .object(.init(PartialConfig.PartialToolchains.CodingKeys.self))])),
+                    ["toolchains": toolchains])),
         ])
 
     /// One key the schema does not know.

@@ -32,9 +32,13 @@ extension ConfigLoader {
     ///
     /// Public so the CLI can validate `image prepare --toolchain/--stack`
     /// flag overrides through the exact same rules as config parsing.
-    public static func parseToolchains(_ partial: PartialConfig.PartialToolchains) throws
-        -> KinhinConfig.ToolchainsConfig
-    {
+    public static func parseToolchains(
+        _ partial: PartialConfig.PartialToolchains, requireChecksums: Bool = true
+    ) throws -> KinhinConfig.ToolchainsConfig {
+        if partial.cache != nil {
+            throw ConfigError.invalid(
+                "toolchains.cache is gone: the cache policy moved to toolchain_cache:. \(ConfigMigrator.hint)")
+        }
         let specs = try Self.parseList(partial.specs, key: "toolchains.specs")
         let brew = try Self.parseList(partial.brew, key: "toolchains.brew")
         let stackNames = try Self.parseList(partial.stacks, key: "toolchains.stacks")
@@ -92,7 +96,102 @@ extension ConfigLoader {
             }
         }
 
-        return toolchains
+        var result = toolchains
+        result.releases = try parseReleases(partial.releases, specs: specs, requireChecksums: requireChecksums)
+        return result
+    }
+
+    /// `toolchains:` on a bake target (`images:` entry, `container:`, a pool, `docker:`): nil when unset, errors
+    /// prefixed with where they are.
+    static func parseTargetToolchains(
+        _ partial: PartialConfig.PartialToolchains?, key: String
+    ) throws -> KinhinConfig.ToolchainsConfig? {
+        guard let partial else { return nil }
+        do {
+            return try parseToolchains(partial)
+        } catch let error as ConfigError {
+            guard case .invalid(let message) = error else { throw error }
+            throw ConfigError.invalid("\(key): \(message)")
+        }
+    }
+
+    /// Rejects a hand-written label this target's baked toolchains already derive: spelling it out would drift from
+    /// the version in `specs`.
+    static func validateToolLabels(_ labels: [String]?, derived: [String], key: String) throws {
+        let reserved = Set(derived.map { $0.lowercased() })
+        for label in labels ?? [] where reserved.contains(label.lowercased()) {
+            throw ConfigError.invalid(
+                "\(key) must not include '\(label)': kinhin adds it from this target's toolchains")
+        }
+    }
+
+    /// `toolchains.releases`, checked against the release-installed tools in `specs`. A version pinned in
+    /// `config.yaml` needs its checksum (`requireChecksums`; a repo file cannot set one); `latest` cannot have one,
+    /// since its asset changes with each release.
+    private static func parseReleases(
+        _ raw: [String: PartialConfig.PartialRelease]?, specs: [String], requireChecksums: Bool
+    ) throws -> [String: KinhinConfig.ToolchainsConfig.ReleaseSettings]? {
+        var versions: [String: String] = [:]
+        for spec in specs {
+            let (id, version) = ToolchainStack.splitSpec(spec)
+            guard case .release = ToolchainCatalog.tool(id: id)?.installer else { continue }
+            guard versions[id] == nil else {
+                throw ConfigError.invalid("toolchains.specs names '\(id)' twice: an image holds one version of it")
+            }
+            versions[id] = version ?? ResolvedRelease.latest
+        }
+
+        var settings: [String: KinhinConfig.ToolchainsConfig.ReleaseSettings] = [:]
+        for (id, entry) in (raw ?? [:]).sorted(by: { $0.key < $1.key }) {
+            let key = "toolchains.releases.\(id)"
+            guard versions[id] != nil else {
+                throw ConfigError.invalid(
+                    "\(key) has no matching release tool in toolchains.specs (add \"\(id)@<version>\" or remove it)")
+            }
+            let repository = entry.repository?.trimmingCharacters(in: .whitespaces)
+            if let repository,
+                repository.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z"#, options: .regularExpression) == nil
+            {
+                throw ConfigError.invalid("\(key).repository must be owner/name on GitHub, got '\(repository)'")
+            }
+            let base = entry.baseURL?.trimmingCharacters(in: .whitespaces)
+            if let base, !base.lowercased().hasPrefix("https://") {
+                throw ConfigError.invalid("\(key).base_url must be an https:// URL, got '\(base)'")
+            }
+            let checksum = entry.checksum?.trimmingCharacters(in: .whitespaces)
+            if let checksum,
+                checksum.range(of: #"^sha256:[0-9a-fA-F]{64}\z"#, options: .regularExpression) == nil
+            {
+                throw ConfigError.invalid(
+                    "\(key).checksum must be sha256: followed by 64 hex characters, got '\(checksum)'")
+            }
+            settings[id] = .init(checksum: checksum, repository: repository, baseURL: base)
+        }
+
+        for (id, version) in versions.sorted(by: { $0.key < $1.key }) {
+            let key = "toolchains.releases.\(id).checksum"
+            if version == ResolvedRelease.latest {
+                if settings[id]?.checksum != nil {
+                    throw ConfigError.invalid(
+                        "\(key) cannot be set with the latest release: its asset changes with each one. Pin a version "
+                            + "to verify a checksum")
+                }
+                continue
+            }
+            guard
+                version.range(of: #"^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.+-]+)?\z"#, options: .regularExpression) != nil
+            else {
+                throw ConfigError.invalid(
+                    "toolchains.specs: '\(id)@\(version)' is not a release tag: name MAJOR.MINOR.PATCH "
+                        + "(v1.2.3) or latest")
+            }
+            if requireChecksums, settings[id]?.checksum == nil {
+                throw ConfigError.invalid(
+                    "\(key) is required for a pinned version: download the asset and run `sha256sum <asset>`, or "
+                        + "use \(id)@latest")
+            }
+        }
+        return settings.isEmpty ? nil : settings
     }
 
     /// Shared list parsing: every entry non-empty, no duplicates, list must

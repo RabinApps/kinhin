@@ -9,7 +9,7 @@ ways to get tools onto a runner:
 
 | Approach | Best for | How |
 | --- | --- | --- |
-| [Base image](#bake-tools-into-the-base-image) | Tools every job on this Mac needs | A provision script run by `kinhin image prepare` |
+| [Base image](#bake-tools-into-the-base-image) | Tools every job on an image needs | [`toolchains:` on the image](#toolchains-in-images), or a provision script, applied by `kinhin image prepare` |
 | [Per project](#per-project-toolchains) | Different repos needing different versions | `.kinhin/config.yml` in the repo, or `projects:` in `config.yaml`. kinhin bakes an image per project. |
 | [Per job](#per-job-toolchains) | Tools only some workflows need, and all Linux container runtimes | `kinhin-toolchain install` in a workflow step |
 
@@ -49,32 +49,56 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 provision_script: "~/kinhin/provision.sh"
 ```
 
-## Bake trimtest into the image
+## Toolchains in images
 
-`trimtest:` installs the [trimtest](https://trimtest.dev) release of your choice into an image, verified, so every
-runner starts with it. It is set per target: at the top level for the default `image:`, on an `images:` entry, on
-`docker:`, on `container:` (every pool's default), or on a single `container.pools:` entry — so pools can keep
-different versions side by side, and a workflow picks the one it needs.
+`toolchains:` also works on an image itself, so every runner from it starts with those tools. It takes the same
+`specs`, `brew` and `stacks` as [per project](#per-project-toolchains), from the same [catalog](#the-catalog), on:
+
+- the top level, for the default `image:`
+- an `images:` entry
+- `docker:`
+- `container:` (every pool's default), or a single `container.pools:` entry
+
+A pool's block replaces the section's rather than adding to it, and pools that share an image must agree. The tools are
+installed by `kinhin image prepare`, after the runner agents and before your `provision_script`, which can use them.
 
 ```yaml
+toolchains:                       # the default `image:`
+  specs: ["go@1.23.4"]
 container:
   pools:
-    trimtest-v1:
-      image: kinhin-ci-linux-trimtest-v1
+    e2e:
+      image: kinhin-ci-linux-e2e
       labels: [linux]
-      trimtest:
-        version: "v1.2.3"
-        checksum: "sha256:…"          # the release's .sha256; required for a pinned version
+      toolchains:
+        specs: ["trimtest@v1.2.3", "node@22"]
+        releases:
+          trimtest:
+            checksum: "sha256:…"  # the SHA-256 of the asset this image downloads
 ```
 
-A pinned version needs its checksum; `version: latest` follows releases and is downloaded unverified, so pin one when
-the fleet has to be reproducible. `repository` (`trimtest/trimtest`) and `base_url` (an https mirror laid out as
-`<base>/download/<tag>/<asset>`, or `<base>/latest/download/<asset>`) are optional, and `auto_update: true` is the
-same as `version: latest`.
+### Tools installed from their releases
 
-Each Tart image and container pool that bakes a release advertises `trimtest` and `trimtest-<version>` on its runners
-(`trimtest-v1-2-3`), so a job pins one without needing a pool per version (the Docker image bakes a release too, but
-advertises no such label: one Docker image serves one release at a time):
+Some catalog tools, such as [trimtest](https://trimtest.dev), are downloaded as an archive from their GitHub releases,
+and the binary installed in `/usr/local/bin`. In `config.yaml`, a pinned version (`trimtest@v1.2.3`) needs a `checksum` under
+`releases:`; `latest`, or no version, follows new releases, is downloaded unverified and refuses a checksum. The
+asset is `<tool>-<aarch64|x86_64>-<apple-darwin|unknown-linux-gnu>.tar.gz`, so a checksum matches one platform (a
+release's `.sha256` file holds it).
+
+`releases:` also takes `repository` (`owner/name` on GitHub) and `base_url`, an https mirror laid out as
+`<base>/download/<tag>/<asset>` or `<base>/latest/download/<asset>`. A repo's `.kinhin/config.yml` cannot set
+`releases:`: it can name a version, which is downloaded from the catalog's repository without a checksum.
+
+### Labels for what an image bakes
+
+Every catalog tool or stack written with `@version` gives a Tart image or container pool two runner labels: its name,
+and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v1-2-3`). Bare names, `brew` and
+pass-through specs give none, and neither do Docker or per-project images. Don't write a derived label by hand: the
+config is rejected.
+
+A job never has to ask for these labels. Adding a tool to a pool leaves `runs-on: [self-hosted, linux]` jobs reaching
+it as before. A job that does ask for one is only sent to a target that bakes it, so pools can keep different versions
+side by side:
 
 ```yaml
 jobs:
@@ -82,28 +106,16 @@ jobs:
     runs-on: [self-hosted, linux, trimtest-v1-2-3]
 ```
 
-GitHub scale sets keep only the set name, so there the pool per version (`kinhin-container-trimtest-v1`) is how a job
-pins. The install runs after the runner agents and managed toolchains and before your `provision_script`, which can
-therefore use `trimtest`.
+GitHub scale sets keep only the set name, so there a job chooses a version by choosing the pool.
 
-- **The script is your version pin.** A Tart prepare rebuilds from the pristine upstream image, so edit the script and
-  re-run prepare to change toolchains. Homebrew and mise are both in the base image. A Docker or Apple container
-  prepare from the CLI also starts from the configured `base_image`, but a rebuild from the app starts from the
-  previous bake when there is one, so a package the script no longer installs can stay in the image: bake from the
-  CLI to start clean.
-- **Need full Xcode?** Don't install it from a script (tens of GB). Point `image:` (or `image prepare --source`) at
-  Cirrus Labs' `macos-tahoe-xcode:16`, `macos-golden-gate-xcode` or `macos-runner:tahoe` images instead.
-- The script has a 30-minute budget. Docker enforces it on the script alone; Apple container adds it to the whole
-  build's timeout, shared with the agent and toolchain steps. A configured script (the top-level key, or `docker.` /
-  `container.` `provision_script`) that is missing or empty fails the setup checklist before a long prepare starts
-  (Docker and container rows only while that runtime is enabled). For Docker and Apple container a blank
-  `--provision-script` is rejected rather than read as "no script"; for Tart it still means no script.
+`kinhin image list` and `kinhin doctor` show what each image's last bake was asked to install. For an unpinned entry
+that is the request (`trimtest@latest`), not the version it resolved to.
 
 ## Per-project toolchains
 
 Declare what a project needs and kinhin installs, pins and verifies it. Each distinct set is baked into its own
-**derived image** (Tart only), so repos with different versions never interfere. Toolchains are always per project;
-there is no global list.
+**derived image** (Tart only), so repos with different versions never interfere. To put tools in every runner of an
+image instead, see [Toolchains in images](#toolchains-in-images).
 
 You can declare them in two places:
 
@@ -257,7 +269,7 @@ Run `kinhin toolchains` for the full list. Everything installs on macOS and Linu
 - **JavaScript tools** (need node): pnpm, yarn, playwright, cypress, netlify-cli, firebase-tools, typescript, eslint,
   prettier, turbo, nx.
 - **Build & quality:** cmake, ninja, maven, gradle, sbt, just, task, jq, yq, direnv, shellcheck, hadolint, yamllint,
-  composer, fastlane.
+  composer, fastlane, trimtest.
 - **Cloud & DevOps:** terraform, opentofu, kubectl, helm, kustomize, k9s, pulumi, packer, vault, gh, awscli, gcloud,
   flyctl, supabase.
 

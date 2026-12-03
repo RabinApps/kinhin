@@ -59,7 +59,7 @@ extension GeneralConfigEditor {
         if let platform = c.platform, !platform.isEmpty { lines.append("  platform: \(YAMLText.quoted(platform))") }
         if let ttl = c.registryCacheTTLHours { lines.append("  registry_cache_ttl_hours: \(ttl)") }
         if let script = c.provisionScript { lines.append("  provision_script: \(YAMLText.quoted(script))") }
-        if let trimtest = c.trimtest { lines += trimtest.lines(indent: "  ") }
+        if let toolchains = c.toolchains { lines += toolchains.yamlLines(indent: "  ") }
         if !c.pools.isEmpty {
             lines.append("  pools:")
             lines += c.pools.flatMap { $0.lines(indent: "    ") }
@@ -83,7 +83,7 @@ extension GeneralConfigEditor {
         if let platform = d.platform, !platform.isEmpty { lines.append("  platform: \(YAMLText.quoted(platform))") }
         if let fleetLabels = d.fleetLabels { lines.append("  fleet_labels: \(fleetLabels)") }
         if d.minIdle > 0 { lines.append("  min_idle: \(d.minIdle)") }
-        if let trimtest = d.trimtest { lines += trimtest.lines(indent: "  ") }
+        if let toolchains = d.toolchains { lines += toolchains.yamlLines(indent: "  ") }
         return lines.joined(separator: "\n")
     }
 }
