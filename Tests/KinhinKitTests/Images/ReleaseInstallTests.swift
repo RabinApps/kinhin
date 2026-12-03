@@ -103,5 +103,7 @@ final class ReleaseInstallTests: XCTestCase {
             toolchains: ["uv"])
         XCTAssertEqual(
             ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:latest", wanted: ["ci"]), ["uv"])
+        XCTAssertEqual(ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:latest"), ["uv"])
+        XCTAssertNil(ImageInventory.bakedToolchains([record], runtime: .docker, name: "ci:v2"))
     }
 }

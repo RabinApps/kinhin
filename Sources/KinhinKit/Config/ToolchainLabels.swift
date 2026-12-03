@@ -15,8 +15,21 @@ extension KinhinConfig.ToolchainsConfig {
                 out.append(label)
             }
         }
-        for spec in specs ?? [] { add(spec) { ToolchainCatalog.tool(id: $0)?.platforms } }
-        for stack in stacks ?? [] { add(stack) { ToolchainCatalog.stack(id: $0)?.platforms } }
+        // Only an installer that honors the version earns a label: brew, apt and gem install whatever they carry.
+        for spec in specs ?? [] {
+            add(spec) { id in
+                guard let tool = ToolchainCatalog.tool(id: id) else { return nil }
+                switch tool.installer(for: platform) {
+                case .mise, .npm, .release: return tool.platforms
+                case .brew, .apt, .gem: return nil
+                }
+            }
+        }
+        for stack in stacks ?? [] {
+            add(stack) { id in
+                ToolchainCatalog.stack(id: id).flatMap { $0.versionKind == nil ? nil : $0.platforms }
+            }
+        }
         return out
     }
 

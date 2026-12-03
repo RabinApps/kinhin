@@ -132,7 +132,8 @@ extension FleetEngine {
         let routerState = router.snapshot
         let pools = routerState.model.pools
         var plan: [ScaleSetPlanEntry] = []
-        let images = routerState.images.filter { !($0.advertisedLabels ?? []).isEmpty }
+        // `images:` are Tart images: without that pool they get no set, and must not rename the base one.
+        let images = pools[.tart] == nil ? [] : routerState.images.filter { !($0.advertisedLabels ?? []).isEmpty }
         let containerPools = routerState.model.containerPools
         let single = pools.count == 1 && images.isEmpty
         // "kinhin-container" etc. — the marker already names the pool.

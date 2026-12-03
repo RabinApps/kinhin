@@ -25,9 +25,8 @@ extension ConfigLoader {
     ) throws -> [KinhinConfig.ImageConfig] {
         // Each name taken so far, and where: nil for `image:`, the index for an `images:` entry.
         var seen: [String: Int?] = [primary: nil]
-        var seenLabelSets: Set<Set<String>> = []
-        // The labels the runners actually advertise, derived ones included: two entries can spell different
-        // `labels:` and still end up asking for the same version (`go@1.2.3-rc.1` and `go@1.2.3-rc-1`).
+        // The labels the runners actually advertise, derived ones included: entries may share written labels when
+        // their toolchains tell them apart, and may not when the advertised sets are equal.
         var seenEffectiveLabelSets: Set<Set<String>> = []
         let fleet = Set(fleetLabels.map { $0.lowercased() })
         var result: [KinhinConfig.ImageConfig] = []
@@ -77,19 +76,14 @@ extension ConfigLoader {
                         "\(position).labels duplicate another image's labels, so jobs could not tell them apart")
                 }
             }
-            // The fleet-subset rule reads what the image advertises: a `toolchains:` alone can put an image's labels
-            // wholly inside the fleet labels, and every fleet job would match it.
-            if !effective.isEmpty {
-                guard !Set(effective.map { $0.lowercased() }).isSubset(of: fleet) else {
+            // Routing requires only the written labels (`LabelMatch`), so those must reach past the fleet labels. With
+            // none written, a job has to name a derived one, so the derived set must.
+            let selecting = entry.labels.flatMap { $0.isEmpty ? nil : $0 } ?? effective
+            if !selecting.isEmpty {
+                guard !Set(selecting.map { $0.lowercased() }).isSubset(of: fleet) else {
                     throw ConfigError.invalid(
                         "\(position).labels must include a label that is not already in the fleet labels:, or every job would match this image"
                     )
-                }
-            }
-            if let labels = entry.labels, !labels.isEmpty {
-                guard seenLabelSets.insert(Set(labels.map { $0.lowercased() })).inserted else {
-                    throw ConfigError.invalid(
-                        "\(position).labels duplicate another image's labels, so jobs could not tell them apart")
                 }
             }
             let warm = entry.warmPool ?? 0
@@ -147,12 +141,14 @@ extension ConfigLoader {
     /// labels of what they bake, so a `toolchains:` alone gives the default image a voice even when the file
     /// writes no `image_labels:`.
     static func validateDefaultImageLabelsDistinct(
-        _ advertised: [String]?, images: [KinhinConfig.ImageConfig], fleetLabels: [String]
+        _ advertised: [String]?, written: [String], images: [KinhinConfig.ImageConfig], fleetLabels: [String]
     ) throws {
         guard let defaultLabels = advertised else { return }
         let own = Set(defaultLabels.map { $0.lowercased() })
         guard !own.isEmpty else { return }
-        guard !own.isSubset(of: Set(fleetLabels.map { $0.lowercased() })) else {
+        // As for `images:`: the written labels are what a job must name; the derived ones only when there are none.
+        let selecting = written.isEmpty ? own : Set(written.map { $0.lowercased() })
+        guard !selecting.isSubset(of: Set(fleetLabels.map { $0.lowercased() })) else {
             throw ConfigError.invalid(
                 "image_labels must include a label that is not already in the fleet labels:, or every job would match the default image"
             )

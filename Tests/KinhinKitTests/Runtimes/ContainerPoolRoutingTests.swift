@@ -67,6 +67,9 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.pool(for: ["linux", "go-1-23-4"])?.name, "v2")
         XCTAssertEqual(table.pool(for: ["linux", "go-1-22-0"])?.name, "v1")
         XCTAssertEqual(table.pool(for: ["linux"])?.name, "v1")
+        // No pool carries both, so the job is nobody's demand rather than the default pool's.
+        XCTAssertNil(table.pool(for: ["linux", "go-1-22-0", "go-1-23-4"]))
+        XCTAssertEqual(table.pool(for: ["linux", "extra", "go-1-23-4"])?.name, "v2")
     }
 
     func testFleetLabelsFalseOnAPoolReplacesTheFleetLabelsInAMixedFleet() {

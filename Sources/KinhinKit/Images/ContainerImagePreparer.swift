@@ -30,6 +30,9 @@ public struct ContainerImagePreparer {
     private static let logTag = "container-image"
     /// Directory of the build context holding the scripts, bind-mounted into the `RUN` steps so they leave no layer.
     private static let scriptsDir = "bake"
+    /// The toolchains script has a directory of its own: BuildKit keys a step on everything it bind-mounts, so its
+    /// per-bake marker would otherwise rerun the agent install too.
+    private static let toolchainsDir = "bake-toolchains"
     private static let installScript = "install.sh"
     private static let toolchainsScript = "toolchains.sh"
     private static let provisionScript = "provision.sh"
@@ -52,7 +55,8 @@ public struct ContainerImagePreparer {
         image: String, hasToolchains: Bool, hasProvisionScript: Bool = false
     ) -> String {
         func run(_ script: String) -> String {
-            "RUN --mount=type=bind,source=\(scriptsDir),target=\(guestScriptsDir) "
+            let source = script == toolchainsScript ? toolchainsDir : scriptsDir
+            return "RUN --mount=type=bind,source=\(source),target=\(guestScriptsDir) "
                 + "[\"/bin/bash\", \"-l\", \"\(guestScriptsDir)/\(script)\"]"
         }
         var lines = [
@@ -106,8 +110,10 @@ public struct ContainerImagePreparer {
         try install.write(
             to: scripts.appendingPathComponent(Self.installScript), atomically: true, encoding: .utf8)
         if let toolchains {
+            let directory = context.appendingPathComponent(Self.toolchainsDir)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try toolchains.write(
-                to: scripts.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
+                to: directory.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
         }
 
         if let provision {

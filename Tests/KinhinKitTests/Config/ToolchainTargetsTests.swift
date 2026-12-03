@@ -100,6 +100,40 @@ final class ToolchainTargetsTests: XCTestCase {
 
     // MARK: - Labels and routing
 
+    func testAVersionTheInstallerIgnoresAddsNoLabel() {
+        let set = KinhinConfig.ToolchainsConfig(specs: ["dotnet@8.0.100"])
+        XCTAssertEqual(set.runnerLabels(platform: .linux), [])
+        XCTAssertEqual(set.runnerLabels(platform: .macOS), [])
+    }
+
+    func testWrittenLabelsInsideTheFleetLabelsAreRefusedEvenWithToolchains() {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                "labels: [build]\nimages: [{name: ci, labels: [build], toolchains: {specs: [\"go@1.23.4\"]}}]"))
+    }
+
+    func testImagesMayShareWrittenLabelsWhenToolchainsTellThemApart() throws {
+        let cfg = try ConfigLoader.parse(
+            """
+            images:
+              - {name: a, labels: [build], toolchains: {specs: ["go@1.22.0"]}}
+              - {name: b, labels: [build], toolchains: {specs: ["go@1.23.4"]}}
+            """)
+        XCTAssertEqual(ImageRouting.image(for: ["build", "go-1-23-4"], in: cfg.images)?.name, "b")
+    }
+
+    func testAnInheritedPoolLabelMayNotRepeatADerivedOne() {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                """
+                container:
+                  image: ci
+                  labels: [go]
+                  pools:
+                    a: {toolchains: {specs: ["go@1.23.4"]}}
+                """))
+    }
+
     func testOnlyVersionedCatalogEntriesInstalledOnThePlatformAreLabelled() {
         let set = KinhinConfig.ToolchainsConfig(
             specs: ["java@temurin-21", "uv", "npm:thing@1"], brew: ["wget"], stacks: ["react-native@1"])

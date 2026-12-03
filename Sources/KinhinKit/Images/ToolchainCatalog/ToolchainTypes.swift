@@ -146,8 +146,9 @@ public struct ToolchainEntry: Sendable, Equatable {
         /// Debian/Ubuntu packages installed with apt-get (Linux guests only;
         /// the runner containers run as root so no sudo is needed).
         case apt(packages: [String])
-        /// A single binary downloaded from a GitHub repository's releases and checksum-verified when the config pins
-        /// one (`toolchains.releases`). The asset is `<tool id>-<darwin|linux>-<arm64|x86_64>`.
+        /// A binary from a GitHub repository's releases, checksum-verified when the config pins one
+        /// (`toolchains.releases`). The asset is the archive
+        /// `<tool id>-<aarch64|x86_64>-<apple-darwin|unknown-linux-gnu>.tar.gz`, holding one file named `<tool id>`.
         case release(repository: String)
     }
 

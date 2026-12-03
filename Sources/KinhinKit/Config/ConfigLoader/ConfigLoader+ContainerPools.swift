@@ -134,14 +134,16 @@ extension ConfigLoader {
             ?? (defaults.docker, defaults.dockerCache, defaults.dockerBuildCache)
         let toolchains =
             try Self.parseTargetToolchains(entry.toolchains, key: "\(key).toolchains") ?? defaults.toolchains
+        let labels = entry.labels ?? defaults.labels
         try Self.validateToolLabels(
-            entry.labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [], key: "\(key).labels")
+            labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [],
+            key: entry.labels == nil ? "container.labels (inherited by \(key))" : "\(key).labels")
         // Labels are carried as written (the section's when the pool names none); each pool advertises its own
         // toolchains' labels on top, so one pinning another version never claims the section's (see
         // `Pool.advertisedLabels`).
         return KinhinConfig.ContainerConfig.Pool(
             name: name, image: image, baseImage: base, cpus: entry.cpus ?? defaults.cpus,
-            memoryGB: entry.memoryGB ?? defaults.memoryGB, labels: entry.labels ?? defaults.labels,
+            memoryGB: entry.memoryGB ?? defaults.memoryGB, labels: labels,
             fleetLabels: entry.fleetLabels ?? defaults.fleetLabels, minIdle: minIdle,
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,

@@ -102,7 +102,7 @@ public struct ConfigLoader {
             KinhinConfig.ToolchainsConfig.advertising(
                 cfg.toolchains, on: cfg.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS,
                 cfg.imageLabels),
-            images: cfg.images, fleetLabels: cfg.labels)
+            written: cfg.imageLabels ?? [], images: cfg.images, fleetLabels: cfg.labels)
         try parseToolchainSettings(partial, into: &cfg)
         cfg.container = try partial.container.map(parseContainer)
         cfg.docker = try partial.docker.map(parseDocker)

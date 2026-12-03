@@ -75,7 +75,8 @@ struct ContainerPoolRouting: Sendable, Equatable {
         return entries.first { requested.contains($0.marker) }
     }
 
-    /// The pool that serves a job with `jobLabels` (rules 1 to 3). Nil only when the table is empty.
+    /// The pool that serves a job with `jobLabels` (rules 1 to 3). Nil when the table is empty, or when the job asks
+    /// for tool labels no single pool carries: counting it against a pool would start runners that cannot take it.
     func pool(for jobLabels: [String]?) -> Entry? {
         if let explicit = explicitPool(for: jobLabels) { return explicit }
         let requested = Set((jobLabels ?? []).map { $0.lowercased() })
@@ -83,6 +84,12 @@ struct ContainerPoolRouting: Sendable, Equatable {
         let candidates = entries.filter { wanted == nil || $0.platform == wanted }
         let targets = candidates.map { LabelMatch.Target(own: $0.ownLabels, derived: $0.toolLabels) }
         if let index = LabelMatch.best(of: targets, requested: requested) { return candidates[index] }
+        let asked = requested.intersection(entries.flatMap { $0.toolLabels.map { $0.lowercased() } })
+        if !asked.isEmpty {
+            // The fallbacks below ignore labels, so a tool constraint narrows them first.
+            let able = candidates.filter { asked.isSubset(of: ($0.ownLabels + $0.toolLabels).map { $0.lowercased() }) }
+            return able.first { $0.name == defaultName } ?? able.min { $0.name < $1.name }
+        }
         if let fallback = candidates.first(where: { $0.name == defaultName }) { return fallback }
         let ofJobsPlatform = candidates.min { ($0.ownLabels.count, $0.name) < ($1.ownLabels.count, $1.name) }
         return ofJobsPlatform ?? entry(named: defaultName)
