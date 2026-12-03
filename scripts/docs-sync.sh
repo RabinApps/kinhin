@@ -106,7 +106,7 @@ gen_cli-help() {
 }
 
 # `MaturityTable`: the forges and runtimes that are live-tested. The app shows
-# an "untested" badge on everything else.
+# an "experimental" or "untested" badge on everything else.
 gen_maturity() {
     local forges runtimes
     forges=$(sed -nE 's/^.*liveTestedForges: \[ForgeID\] = \[(.*)\]$/\1/p' Sources/KinhinKit/Core/MaturityTable.swift |
@@ -117,7 +117,7 @@ gen_maturity() {
     experimental=$(sed -nE 's/^.*experimentalForges: \[ForgeID\] = \[(.*)\]$/\1/p' Sources/KinhinKit/Core/MaturityTable.swift |
         sed -E 's/\.([a-zA-Z]+)/`\1`/g')
     echo "Live-tested forges (\`MaturityTable\`): $forges. Live-tested runtimes: $runtimes (\`tart\` means macOS VMs)."
-    echo "Experimental forges (real jobs for a user, not yet in the project's own tests): $experimental, shown with an **experimental** badge."
+    echo "Experimental forges (not tested by the project): $experimental, shown with an **experimental** badge."
     if grep -q 'tartLinux: Maturity = .liveTested' Sources/KinhinKit/Core/MaturityTable.swift; then
         echo "Tart serving Linux VMs is live-tested too. Every other forge and runtime is shown with an **untested** badge."
     else

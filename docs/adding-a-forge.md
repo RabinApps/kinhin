@@ -216,7 +216,7 @@ The runner has to be installed (in the base image, or on the host) and started f
 33. `docs/forges/<id>.md`: the API notes page. Copy the structure of `docs/forges/bitbucket.md` (overview, auth,
     endpoints, registration flow, demand and label matching, pagination, open notes, "Verified" date).
 34. `docs/forges/README.md`: add a row to each table and update the audit summary.
-35. `docs/forges.md`: the top table, the "What has been tested" table (a new forge is "untested"), a `### <Name>` setup
+35. `docs/forges.md`: the top table, the "What has been tested" table (a new forge is "experimental"), a `### <Name>` setup
     section with a YAML example, and the plain-http and per-project-toolchain paragraphs if they apply.
 36. `website/site.config.ts`: add the page to the "Forge API notes" sidebar group. The link rewriting (`website/scripts/content/links.ts`) needs no change.
 37. **Manual:** every other place that lists forges. Compare with `git show 9a0f846 --stat`: `README.md` (about 8 spots),
@@ -253,7 +253,7 @@ The runner has to be installed (in the base image, or on the host) and started f
   `projects[].toolchains` or the base image.
 - **Label routing.** Check `docs/runtimes.md` for which forges honor `runs-on` label selection. A forge that registers
   with the fleet labels only cannot route by label.
-- **Status honesty.** Document a new forge as untested until it has run for real (see `docs/beta-roadmap.md`).
+- **Status honesty.** Document a new forge as experimental until it has run for real (see `docs/forges.md`, Experimental forges).
 - **Dirty trees.** Check `git status` first. Do not mix unrelated changes into the forge commits.
 
 ## Completeness check
