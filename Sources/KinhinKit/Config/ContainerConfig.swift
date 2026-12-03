@@ -31,8 +31,9 @@ extension KinhinConfig {
             dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             platform: LinuxPlatform = .arm64, pools: [Pool] = [], enabled: Bool = true,
             registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
-            toolchains: KinhinConfig.ToolchainsConfig? = nil
+            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
         ) {
+            self.dockerBuildCacheGB = dockerBuildCacheGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
             self.enabled = enabled
@@ -85,6 +86,8 @@ extension KinhinConfig {
         /// persistent volume of its own at `/var/lib/docker` (`docker: { build_cache: true }`, default off; see
         /// `DockerBuildCacheVolumes`). Means nothing while `docker` is off; read `Pool.usesDockerBuildCache`.
         public var dockerBuildCache: Bool
+        /// `docker: { build_cache_gb: N }`; nil = the default size.
+        public var dockerBuildCacheGB: Int?
 
         /// The Docker Hub cache's proxy TTL in hours (`container.registry_cache_ttl_hours`): how long a cached layer
         /// or manifest is kept before Docker Hub is asked again. nil = `defaultRegistryCacheTTLHours`; 0 = never

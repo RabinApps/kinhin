@@ -158,6 +158,7 @@ extension FleetEngine {
                 // Phase: provisioning (clone+boot for VMs, container run for
                 // containers; idempotent for an existing id — recovery path).
                 updateRecord(id) { $0.phase = .cloning }
+                await restampRecoveredVM(id: id)
                 try await timed(.provision, id: id) {
                     try await recordRuntime.provision(id: id, route: route(forRecord: id))
                 }

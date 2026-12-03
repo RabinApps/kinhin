@@ -10,6 +10,7 @@
 
 **Added**
 
+- `container.docker.build_cache_gb` (also per pool) sets the size of new Docker build cache volumes, which was fixed at 64 GB. See [Build cache size](docs/runtimes.md#build-cache-size).
 - `kinhin runtimes size` shows and changes the CPUs and memory of Tart VMs, Apple containers (including a named pool) and Docker containers. Running instances keep the size they started with, and an idle warm VM of the old size is replaced. See [Instance size](docs/runtimes.md#instance-size).
 - Opt-in `placement:` adds general `runs-on:` names (`kinhin`, `kinhin-linux`, `kinhin-macos`, and sized ones such as `kinhin-large`) that any container or VM with room may serve. It covers GitHub classic runners, Gitea, Forgejo and GitLab; GitHub scale sets, Azure, Buildkite and Bitbucket are not covered yet. See [General names](docs/scaling.md#general-names-run-a-job-wherever-there-is-room).
 - `toolchains:` now works on images as well as projects: the top level (the default `image:`), `images:`, `docker:`, `container:` and `container.pools:`. `kinhin image prepare` bakes the tools in, `image list` and `doctor` show what was baked, and every `tool@version` gives Tart images and container pools runner labels (`go`, `go-1-23-4`) that a job can ask for to pick a version, without having to. The catalog gains release-downloaded tools, starting with `trimtest`; in `config.yaml` a pinned release needs its `sha256` under `toolchains.releases`. See [Toolchains in images](docs/toolchains.md#toolchains-in-images). A top-level `toolchains:` left over from an old config no longer errors: it now bakes into the default image.
@@ -22,6 +23,7 @@
 **Fixed**
 
 - Editing the container section in the app no longer drops `container.provision_script` from `config.yaml`.
+- Editing a container pool in the app no longer drops its `provision_script` or turns a disabled pool back on.
 - Editing the Docker section in the app no longer drops `docker.provision_script` from `config.yaml`.
 - A `container:` or `docker:` line with a trailing comment no longer gets a second section appended when the app edits it.
 - Live step output now works for every runner mode. Classic non-ephemeral runners and VMs with `runners_per_vm` above 1 used to show "GitHub has no output for this step (yet)" until the job ended, because the in-instance stream only ran for one ephemeral runner per VM. The stream now runs for every instance, tells the runners of a VM apart, and starts afresh for each job of a non-ephemeral runner. `kinhin logs` reports when a runtime can't stream. See [the app](docs/app.md).

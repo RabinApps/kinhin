@@ -51,8 +51,9 @@ extension ConfigLoader {
             registryCacheTTLHours: container.registryCacheTTLHours,
             provisionScript: try Self.validatedProvisionScript(
                 container.provisionScript, key: "container.provision_script"),
-            toolchains: toolchains
-        )
+            toolchains: toolchains,
+            dockerBuildCacheGB: try Self.validatedBuildCacheGB(
+                container.docker?.buildCacheGB, key: "container.docker.build_cache_gb"))
         guard container.pools != nil else { return section }
         return try parseContainerPools(container, section: section)
     }

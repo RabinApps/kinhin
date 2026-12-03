@@ -634,6 +634,18 @@ These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `cont
 the pool's own keys. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
 is replaced. Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
 
+### Build cache size
+
+Each Docker build cache volume is 64 GB (sparse) unless `build_cache_gb` says otherwise:
+
+```yaml
+container:
+  docker: { build_cache: true, build_cache_gb: 128 }
+```
+
+The size applies to volumes created afterwards. To resize one, delete it (`container volume delete <name>`) while no
+runner holds it; the next runner creates it again, empty.
+
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see
