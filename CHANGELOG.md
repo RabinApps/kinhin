@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Changed**
+
+- Azure Pipelines, Buildkite and Bitbucket Pipelines are experimental until further notice: not tested by the project, with no release date. They stay usable; the app badges them and `kinhin auth add` warns. See [Experimental forges](docs/forges.md#experimental-forges).
+
 **Added**
 
 - `toolchains:` now works on images as well as projects: the top level (the default `image:`), `images:`, `docker:`, `container:` and `container.pools:`. `kinhin image prepare` bakes the tools in, `image list` and `doctor` show what was baked, and every `tool@version` gives Tart images and container pools runner labels (`go`, `go-1-23-4`) that a job can ask for to pick a version, without having to. The catalog gains release-downloaded tools, starting with `trimtest`; in `config.yaml` a pinned release needs its `sha256` under `toolchains.releases`. See [Toolchains in images](docs/toolchains.md#toolchains-in-images). A top-level `toolchains:` left over from an old config no longer errors: it now bakes into the default image.

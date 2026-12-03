@@ -54,11 +54,11 @@ export default defineConfig({
     : {
         command: `npx opennextjs-cloudflare populateCache local && npx wrangler dev --local --port ${port}`,
         url: `${baseURL}/`,
-        // A server may already be up on the port: scripts/smoke.sh in the same CI job, or `wrangler dev` in another terminal. Reuse it
-        // (Playwright waits for `/`, runs, and leaves it running); otherwise it starts the Worker itself, as above.
-        reuseExistingServer: true,
+        // Outside CI, reuse a server already on the port (`wrangler dev` in another terminal). In CI never: runners can share a
+        // host's ports, so it may be another job's build, and it goes away when that job ends. A taken port then fails the run.
+        reuseExistingServer: !process.env.CI,
         timeout: 180_000,
         stdout: 'ignore',
-        stderr: 'ignore',
+        stderr: process.env.CI ? 'pipe' : 'ignore',
       },
 })

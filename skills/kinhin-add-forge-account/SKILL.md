@@ -7,8 +7,8 @@ description: Connect an existing kinhin install to a CI forge account - GitHub, 
 
 One fleet can serve several forges at once. Run `kinhin help` for the current flags.
 
-**Beta status:** GitHub, Gitea, Forgejo and GitLab CE are supported. Buildkite, Azure DevOps and Bitbucket are planned
-and not supported yet: tell the user so instead of setting one up.
+**Beta status:** GitHub, Gitea, Forgejo and GitLab CE are supported. Buildkite, Azure DevOps and Bitbucket are
+experimental, not tested by the project: set one up only if the user asks, and warn them it may not work.
 
 ## Steps
 

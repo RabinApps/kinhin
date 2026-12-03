@@ -13572,6 +13572,53 @@
         }
       }
     },
+    "Experimental: not tested by the project and may not work. Please report results on GitHub." : {
+      "comment" : "Text in MaturityBadge popover for an experimental forge",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجريبي: لم يختبره المشروع وقد لا يعمل. يُرجى الإبلاغ عن النتائج على GitHub."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentell: vom Projekt nicht getestet und funktioniert möglicherweise nicht. Bitte melde deine Ergebnisse auf GitHub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental: el proyecto no lo ha probado y puede que no funcione. Informa de los resultados en GitHub."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expérimental : non testé par le projet et susceptible de ne pas fonctionner. Merci de signaler vos résultats sur GitHub."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניסיוני: לא נבדק על ידי הפרויקט וייתכן שלא יעבוד. דווחו על התוצאות ב-GitHub."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperimentale: non testato dal progetto e potrebbe non funzionare. Segnalare i risultati su GitHub."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実験的機能: プロジェクトではテストされておらず、動作しない可能性があります。結果を GitHub で報告してください。"
+          }
+        }
+      }
+    },
     "Expired" : {
       "comment" : "Healing event outcome: left open when the fleet stopped",
       "localizations" : {
@@ -15093,53 +15140,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "group/subgroup または group/project"
-          }
-        }
-      }
-    },
-    "Has run real jobs for a user, but not yet in kinhin's own end-to-end tests. Please report errors on GitHub to help us improve support for this forge." : {
-      "comment" : "Text in MaturityBadge popover for an experimental forge",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "شغّل مهامًا حقيقية لدى مستخدم، لكن لم يُجرَّب بعد في اختبارات kinhin الشاملة. يُرجى الإبلاغ عن الأخطاء على GitHub لمساعدتنا في تحسين دعم هذا الـ forge."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hat für einen Nutzer echte Jobs ausgeführt, aber noch nicht in den eigenen End-to-End-Tests von kinhin. Bitte melde Fehler auf GitHub, damit wir die Unterstützung für diese Forge verbessern können."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ha ejecutado trabajos reales para un usuario, pero aún no en las pruebas de extremo a extremo de kinhin. Informa de los errores en GitHub para ayudarnos a mejorar la compatibilidad con esta forja."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A exécuté de vrais jobs pour un utilisateur, mais pas encore dans les tests de bout en bout de kinhin. Merci de signaler les erreurs sur GitHub pour nous aider à améliorer la prise en charge de cette forge."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הורצו בו משימות אמיתיות אצל משתמש, אך עדיין לא בבדיקות ה-end-to-end של kinhin. דווחו על שגיאות ב-GitHub כדי לעזור לנו לשפר את התמיכה בפורג' הזה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ha eseguito job reali per un utente, ma non ancora nei test end-to-end di kinhin. Segnalare gli errori su GitHub per aiutarci a migliorare il supporto per questo forge."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ユーザーのために実際のジョブを実行した実績はありますが、kinhin 自身のエンドツーエンドテストではまだ検証されていません。このフォージのサポート改善のため、エラーを GitHub に報告してください。"
           }
         }
       }
