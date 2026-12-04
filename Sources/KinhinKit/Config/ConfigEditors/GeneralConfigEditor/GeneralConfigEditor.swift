@@ -184,7 +184,15 @@ public enum GeneralConfigEditor {
             }
         }
 
-        let baseIndent = path.section != nil ? 2 : 0
+        // The section's own child indentation (its first key's), two spaces when it has none yet.
+        var baseIndent = path.section != nil ? 2 : 0
+        if let section = sectionIdx {
+            let child = lines[(section + 1)...].first {
+                let text = $0.trimmingCharacters(in: .whitespaces)
+                return !text.isEmpty && !text.hasPrefix("#")
+            }
+            if let child, indent(of: child) > 0 { baseIndent = indent(of: child) }
+        }
         let keyPrefix = String(repeating: " ", count: baseIndent) + "\(path.key):"
 
         let searchStart = sectionIdx.map { $0 + 1 } ?? 0

@@ -443,6 +443,7 @@ extension FleetEngine {
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
         input.priorityPools = demand.pinnedPools
         input.borrow = routerState.borrow
+        input.shapes = ScalePlan.countedShapes(of: config)
         // Named container pools: their demand, shapes and the budget they share (none without `pools:`).
         if let container = config.container, !container.pools.isEmpty {
             input.containerPoolDemand = demand.byContainerPool

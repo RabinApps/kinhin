@@ -45,6 +45,32 @@ final class SizingConfigEditorTests: XCTestCase {
         XCTAssertTrue(try text.contains("image: ci # keep"))
     }
 
+    func testSectionsIndentedDeeperThanTwoSpacesAreEditedInPlace() throws {
+        try write("vm:\n    cpu: 4\ncontainer:\n    image: ci\n    cpus: 2\n")
+
+        try SizingConfigEditor.apply(.init(cpus: 6, memoryGB: 12), runtime: .tart, to: file)
+        try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file)
+
+        let config = try ConfigLoader.load(from: file)
+        XCTAssertEqual([config.vm.cpuCount, config.vm.memoryGB, config.container?.cpus], [6, 12, 3])
+    }
+
+    func testAnInstanceStartedLargerTakesMoreThanOneSlot() {
+        var record = VMRecord(id: "kinhin-1-a", phase: .busy)
+        record.runtimeID = .docker
+        record.cpus = 8
+        record.memoryGB = 16
+        var input = ScalePlan.Input(
+            records: [record], demand: [:], attached: [], maxRunners: 10, capacityCap: 10,
+            poolCaps: [.docker: 5], existingPools: [.docker], defaultRuntime: .docker)
+        input.shapes = [.docker: .init(cpu: 2, memoryGB: 4)]
+
+        XCTAssertEqual(ScalePlan.headroom(.docker, records: [record], input: input), 1)
+
+        input.poolCaps = [:]
+        XCTAssertEqual(ScalePlan.headroom(.docker, records: [record], input: input), 6)
+    }
+
     func testNamedPoolIsSizedAlone() throws {
         try write("container:\n  image: ci\n  pools:\n    big: { labels: [big] }\n    small: { labels: [small] }\n")
 

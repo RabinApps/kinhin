@@ -49,17 +49,29 @@ extension RuntimesCommand {
         } catch let error as ConfigEditError {
             throw RouteError.usage(error.errorDescription ?? "config update rejected")
         }
+        if json {
+            let rows = sizes(of: try ConfigLoader.load(from: configURL))
+            let row = rows.first { $0.runtime == runtime.rawValue && $0.pool == pool }
+            print(String(decoding: try CLIJSON.data(row), as: UTF8.self))
+            if notifyDaemon { reloadDaemon(quiet: true) }
+            return
+        }
         let target = pool.map { "\(runtime.rawValue) pool \($0)" } ?? runtime.rawValue
         let values = [change.cpus.map { "\($0) CPUs" }, change.memoryGB.map { "\($0) GB" }].compactMap { $0 }
         print("✓ \(target): \(values.joined(separator: ", "))")
         print("  running instances keep their size; new ones use this one")
 
-        guard notifyDaemon, RPCClient.isDaemonAlive() else { return }
+        if notifyDaemon { reloadDaemon(quiet: false) }
+    }
+
+    /// Asks a running daemon to reload; `quiet` keeps stdout to the command's own output.
+    private static func reloadDaemon(quiet: Bool) {
+        guard RPCClient.isDaemonAlive() else { return }
         do {
             try RPCClient().reloadConfig()
-            print("  daemon notified — config reloaded")
+            if !quiet { print("  daemon notified — config reloaded") }
         } catch {
-            print("  warning: daemon did not accept the reload — \(error.localizedDescription)")
+            printError("warning: saved, but the daemon did not accept the reload — \(error.localizedDescription)")
         }
     }
 
