@@ -22,7 +22,7 @@ permissions:
 jobs:
   changes:
     name: Find changed languages
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       any: ${{ steps.detect.outputs.any }}
       matrix: ${{ steps.detect.outputs.matrix }}
@@ -37,6 +37,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          SCAN_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-macos' }}
           # The shared kinhin-xcode Mac never runs code from fork PRs (see ci.yml), so those use hosted macOS.
           # Trying kinhin-xcode again: see the Swift build step for how the tracer is kept out of arm64e's way.
           SWIFT_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'kinhin-xcode' }}
@@ -67,13 +68,13 @@ jobs:
               include+=("{\"language\":\"$1\",\"os\":\"$3\",\"build-mode\":\"$4\"}")
             fi
           }
-          # Linux analysis runs on Blacksmith; 2 vCPU covers CodeQL's none build modes.
-          add actions '^\.github/workflows/' blacksmith-2vcpu-ubuntu-2404 none
-          add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' blacksmith-2vcpu-ubuntu-2404 none
-          add python '\.py$' blacksmith-2vcpu-ubuntu-2404 none
-          add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' blacksmith-2vcpu-ubuntu-2404 none
+          # CodeQL has no arm64 Linux build, so on the fleet these run on a macOS VM; fork PRs stay on Blacksmith.
+          add actions '^\.github/workflows/' "$SCAN_RUNNER" none
+          add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' "$SCAN_RUNNER" none
+          add python '\.py$' "$SCAN_RUNNER" none
+          add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' "$SCAN_RUNNER" none
           # none analyzes Java only; Kotlin needs a build, which none does not run.
-          add java-kotlin '\.(java|kt|kts)$' blacksmith-2vcpu-ubuntu-2404 none
+          add java-kotlin '\.(java|kt|kts)$' "$SCAN_RUNNER" none
           # Swift needs macOS, and a traced build (none is not supported for Swift). Autobuild would also try every
           # example project, so the build is a manual step in the analyze job.
           add swift '\.swift$' "$SWIFT_RUNNER" manual

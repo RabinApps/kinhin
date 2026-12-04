@@ -39,10 +39,10 @@ jobs:
     if: >-
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # Runs on kinhin's own Apple-container pool (`kinhin-container-linux-large` is its exclusive marker), for deploys
-    # and pull requests alike. Pull requests are limited to branches of this repository (the `if` above), and the
+    # Runs on any large target of kinhin's own fleet, Linux or macOS (`kinhin-large`), for deploys and pull requests
+    # alike. Pull requests are limited to branches of this repository (the `if` above), and the
     # Cloudflare secrets are only passed to the deploy steps, which never run for a pull request.
-    runs-on: kinhin-container-linux-large
+    runs-on: kinhin-large
     steps:
       - name: Check toolchain
         # The per-tag worktrees need git (Node comes from setup-node below). Fail with the fix instead of
@@ -150,8 +150,8 @@ jobs:
         working-directory: website
         run: scripts/smoke.sh
 
-      # The browser suite (website/e2e): runs on pull requests, on a GitHub-hosted runner that can install Chromium; the
-      # deploy image does not carry one. It serves the same build the smoke test just checked, with a server of its own.
+      # The browser suite (website/e2e): runs on pull requests, installing Chromium when the
+      # runner does not carry one. It serves the same build the smoke test just checked, with a server of its own.
       # Blacksmith's colocated cache backs actions/cache automatically: this keeps the ~170 MB Chromium build
       # out of the PR path after the first run. Keyed on the lockfile, so a Playwright bump downloads it again.
       # A pull request runs only the specs it changes when nothing but specs changed; any other docs/ or website/ change
@@ -239,12 +239,12 @@ jobs:
             echo "service token: 200"
           fi
 
-  # The browser suite (website/e2e) also runs on every `develop` push, on a GitHub-hosted runner: the deploy pool has no
-  # Chromium, and a link only a component generates should fail here rather than be found on dev.kinhin.dev. Pull
+  # The browser suite (website/e2e) also runs on every `develop` push, as its own job (it installs Chromium
+  # itself):  a link only a component generates should fail here rather than be found on dev.kinhin.dev. Pull
   # requests run it inside the `site` job above, against the Worker that job already built.
   e2e:
     if: github.event_name == 'push' && github.ref_name == 'develop'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: kinhin-large
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
