@@ -71,6 +71,20 @@ final class SizingConfigEditorTests: XCTestCase {
         XCTAssertEqual(ScalePlan.headroom(.docker, records: [record], input: input), 6)
     }
 
+    func testMinRunnersTopUpStopsBesideALargerInstance() {
+        var record = VMRecord(id: "kinhin-1-a", phase: .busy)
+        record.runtimeID = .docker
+        record.cpus = 8
+        record.memoryGB = 16
+        var input = ScalePlan.Input(
+            records: [record], demand: [:], attached: [], maxRunners: 10, capacityCap: 5,
+            poolCaps: [.docker: 5], existingPools: [.docker], defaultRuntime: .docker)
+        input.minRunners = 3
+        input.shapes = [.docker: .init(cpu: 2, memoryGB: 4)]
+
+        XCTAssertEqual(ScalePlan.make(input).slots.count, 1)
+    }
+
     func testNamedPoolIsSizedAlone() throws {
         try write("container:\n  image: ci\n  pools:\n    big: { labels: [big] }\n    small: { labels: [small] }\n")
 

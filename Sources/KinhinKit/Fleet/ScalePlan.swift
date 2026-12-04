@@ -344,8 +344,8 @@ struct ScalePlan: Equatable {
             else { break }  // unmet demand but no pool may take another instance
             if input.heldRuntimes.contains(chosen) { break }  // every pool with demand is backing off
             if exhausted.contains(chosen) { break }  // the fallback runtime is out of room
-            // A `min_runners` top-up ignores the count caps, but borrowing must not overfill the host.
-            if input.borrow != nil, chosen != .host, headroom(chosen, records: sim, input: input) == 0 { break }
+            // A `min_runners` top-up ignores the count caps, but must not overfill the host.
+            if topUpOverfills(chosen, records: sim, input: input, reserved: reserved[chosen] ?? 0) { break }
 
             // The account for the instance: the one whose queued jobs it can serve, oldest job first (the most
             // unmet demand without queue dates), counting the instances that already cover each account's jobs.

@@ -31,6 +31,16 @@ extension ScalePlan {
         return occupiedSlots(runtime, records: records, input: input) > count ? input.capacityCap : Int.max
     }
 
+    /// Whether one more `runtime` instance would overfill where the count caps alone would not stop it: when
+    /// borrowing, and while a larger instance is running.
+    static func topUpOverfills(_ runtime: RuntimeID, records: [VMRecord], input: Input, reserved: Int) -> Bool {
+        guard runtime != .host else { return false }
+        if input.borrow != nil { return headroom(runtime, records: records, input: input) == 0 }
+        let count = records.count { pool(of: $0, input: input) == runtime }
+        guard occupiedSlots(runtime, records: records, input: input) > count else { return false }
+        return headroom(runtime, records: records, input: input, reserved: reserved) == 0
+    }
+
     /// Puts the slot loop's `caps` and `running` counts in the same slots `headroom` uses. A held runtime stays at 0.
     static func countResized(
         caps: inout [RuntimeID: Int], running: inout [RuntimeID: Int], records: [VMRecord], input: Input
