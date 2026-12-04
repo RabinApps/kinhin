@@ -39,7 +39,7 @@ concurrency:
 jobs:
   test:
     # Builds the image and renders a video in it: CPU-bound, so twice the smallest pool size.
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-4vcpu-ubuntu-2404' || 'kinhin-linux-large' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +59,7 @@ jobs:
     # the kernel the Docker daemon builds on. GitHub-hosted runners have that (every publish before the Blacksmith move
     # passed); the Blacksmith runners do not: `docker run --platform linux/arm64` dies with "exec format error" after
     # `tonistiigi/binfmt --install arm64` reports OK, so every develop push failed here from #117 on. The `test` job needs
-    # no emulation and stays on Blacksmith.
+    # no emulation and runs on the fleet (fork PRs on Blacksmith).
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
