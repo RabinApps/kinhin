@@ -211,9 +211,11 @@ public struct PartialConfig: Decodable {
         var budget: [String: Double]?
         var routes: [PartialRoute]?
         var tart: PartialRuntimeTart?
+        var borrowIdle: Bool?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case `default`, budget, routes, tart
+            case borrowIdle = "borrow_idle"
         }
     }
 

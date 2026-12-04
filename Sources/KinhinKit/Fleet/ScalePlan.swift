@@ -72,6 +72,8 @@ struct ScalePlan: Equatable {
         var defaultContainerPool = ""
         /// The CPU and memory the named container pools share; nil = no limit beyond the count caps.
         var containerBudget: RuntimeCapacity.Budget?
+        /// `runtimes.borrow_idle` (`ScalePlan+Borrow`); nil = off, or an unpartitioned fleet.
+        var borrow: Borrow?
         /// Named container pools that may start nothing this pass (their image is not built; see `exclude`).
         var unavailableContainerPools: Set<String> = []
         /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
@@ -159,19 +161,6 @@ struct ScalePlan: Equatable {
 
     // MARK: - Warm pool
 
-    /// A warm VM whose pool is off or was removed (its images: entry dropped or renamed) serves nothing and holds
-    /// a slot, so it is recycled at once rather than at `warmMaxAge`; so is one booted at another size.
-    static func isStale(warm record: VMRecord, input: Input) -> Bool {
-        input.now.timeIntervalSince(record.createdAt) > input.warmMaxAge
-            || (input.warmPool[record.image ?? ""] ?? 0) == 0
-            || isResized(record, shape: input.warmShape)
-    }
-
-    static func isResized(_ record: VMRecord, shape: RuntimeCapacity.Budget?) -> Bool {
-        guard let shape, let cpus = record.cpus, let memoryGB = record.memoryGB else { return false }
-        return cpus != shape.cpu || memoryGB != shape.memoryGB
-    }
-
     /// Claims warm instances for the Tart slots, evicts the stale and the overflow, and tops the
     /// pool up when nothing else needs the slots. `inFlight` are pooled instances still cloning or
     /// booting for their image: they hold their pool target until they reach `.warm`, so the top-up
@@ -205,6 +194,7 @@ struct ScalePlan: Equatable {
             let tartSlots = plan.slots.count { $0.runtime == .tart }
             overflow = max(overflow, tartLive + tartSlots + unclaimed.count + inFlight.count - tartCap)
         }
+        overflow = max(overflow, borrowedWarmOverflow(unclaimed: unclaimed.count, slots: plan.slots, input: input))
         var dropped = Set<String>()
         if overflow > 0 {
             dropped = Set(unclaimed.prefix(overflow).map(\.id))
@@ -226,6 +216,7 @@ struct ScalePlan: Equatable {
         var room = min(
             cap - max(plan.target, live) - kept.values.reduce(0, +) - inFlightCount,
             (input.poolCaps[tart] ?? Int.max) - tartRunning)
+        room = min(room, borrowedWarmRoom(input: input))
         // The base image first (its key sorts first), then named images in name order.
         for image in input.warmPool.keys.sorted() {
             let want = input.warmPool[image] ?? 0
@@ -312,6 +303,9 @@ struct ScalePlan: Equatable {
     /// that in-flight pooled clones already hold.
     static func headroom(_ pool: RuntimeID, records: [VMRecord], input: Input, reserved: Int = 0) -> Int {
         guard input.existingPools.contains(pool), !input.heldRuntimes.contains(pool) else { return 0 }
+        if input.borrow != nil, pool != .host {
+            return borrowedHeadroom(pool, records: records, input: input, reserved: reserved)
+        }
         let running = records.count { Self.pool(of: $0, input: input) == pool }
         return max(0, (input.poolCaps[pool] ?? Int.max) - running - reserved)
     }
@@ -337,6 +331,8 @@ struct ScalePlan: Equatable {
             for record in sim { running[pool(of: record, input: input), default: 0] += 1 }
             // The in-flight pooled clones already hold a slot in their pool.
             for (pool, count) in reserved { running[pool, default: 0] += count }
+            refreshBorrowedCaps(
+                &caps, running: running, records: sim, input: input, reserved: reserved, exhausted: exhausted)
             guard
                 let chosen = selectRuntime(
                     unmet: unmet, active: running, caps: caps, fallback: input.defaultRuntime,
@@ -344,6 +340,8 @@ struct ScalePlan: Equatable {
             else { break }  // unmet demand but no pool may take another instance
             if input.heldRuntimes.contains(chosen) { break }  // every pool with demand is backing off
             if exhausted.contains(chosen) { break }  // the fallback runtime is out of room
+            // A `min_runners` top-up ignores the count caps, but borrowing must not overfill the host.
+            if input.borrow != nil, chosen != .host, headroom(chosen, records: sim, input: input) == 0 { break }
 
             // The account for the instance: the one whose queued jobs it can serve, oldest job first (the most
             // unmet demand without queue dates), counting the instances that already cover each account's jobs.

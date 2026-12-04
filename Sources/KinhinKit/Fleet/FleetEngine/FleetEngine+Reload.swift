@@ -182,7 +182,9 @@ extension FleetEngine {
     /// Logs each named container pool whose shape is larger than the whole budget the pools share: the scale plan
     /// never starts one, so its jobs would wait without a word otherwise. `kinhin doctor` reports the same.
     func warnAboutUnfittableContainerPools(_ snapshot: Router.Snapshot) {
-        guard let budget = snapshot.containerBudget else { return }
+        // A borrowing pool may grow past its share, up to the host.
+        guard let budget = snapshot.borrow?.usable ?? snapshot.containerBudget, snapshot.containerBudget != nil
+        else { return }
         for pool in config.activeContainer?.enabledPools ?? []
         where budget.count(cpu: pool.cpus, memoryGB: pool.memoryGB) == 0 {
             Log.warn(

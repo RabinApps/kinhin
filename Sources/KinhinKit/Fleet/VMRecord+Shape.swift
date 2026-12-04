@@ -23,7 +23,7 @@ extension FleetEngine {
     func restampRecoveredVM(id: String) async {
         guard let record = store.all.first(where: { $0.id == id }), record.runtimeID == .tart,
             ScalePlan.isResized(record, shape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB)),
-        // try?: a failed listing leaves the record as it was; provisioning reports tart errors itself.
+            // try?: a failed listing leaves the record as it was; provisioning reports tart errors itself.
             let existing = try? await tart.list(), let vm = existing.first(where: { $0.name == id }),
             vm.status != "running"
         else { return }
