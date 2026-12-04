@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Fixed**
+
+- With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).
+
 ## v0.0.1-beta-9
 
 **Changed**

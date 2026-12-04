@@ -12,6 +12,8 @@ extension FleetEngine {
         /// jobs a scale-set runner already took first (their runners count as coverage), then the waiting jobs
         /// oldest first, so advancing past the covered prefix lands on the oldest job that is still waiting.
         var datesByForge: [String: [RuntimeID: [Date]]]
+        /// The same per account and named container pool or Tart image.
+        var datesByMember: [String: [ScalePlan.IdleKey: [Date]]] = [:]
         /// Every waiting job in first-in, first-out order, before the display cap: a pinned job past the cap still
         /// lists and still counts for runtime priority.
         var all: [FleetJobsReport.Entry] = []
@@ -22,31 +24,22 @@ extension FleetEngine {
     /// Fold each forge's (already FIFO-ordered) jobs into one queue. A job a scale-set runner already took is
     /// counted in demand but is not waiting, so it is left out here.
     static func queueSnapshot(
-        _ perForge: [(account: String, jobs: [ForgeJob])], runtime: (ForgeJob) -> RuntimeID
+        _ perForge: [(account: String, jobs: [ForgeJob])], runtime: (ForgeJob) -> RuntimeID,
+        member: (String, ForgeJob) -> ScalePlan.IdleKey? = { _, _ in nil }
     ) -> QueueSnapshot {
         var entries: [FleetJobsReport.Entry] = []
         var byForge: [String: Int] = [:]
         var dates: [String: [RuntimeID: [Date]]] = [:]
+        var memberDates: [String: [ScalePlan.IdleKey: [Date]]] = [:]
         var ids: Set<String> = []
         for (account, jobs) in perForge {
             let waiting = jobs.filter { !$0.isAssigned }
             byForge[account] = waiting.count
-            // Per runtime, since an instance only serves jobs routed to its own runtime. An undated taken job still
-            // occupies a runner, so it keeps its place (as the oldest).
-            var taken: [RuntimeID: [Date]] = [:]
-            var waitingDates: [RuntimeID: [Date]] = [:]
-            for job in jobs {
-                let pool = runtime(job)
-                if job.isAssigned {
-                    taken[pool, default: []].append(job.correlation?.enqueuedAt ?? .distantPast)
-                } else if let created = job.correlation?.enqueuedAt {
-                    waitingDates[pool, default: []].append(created)
-                }
-            }
-            for pool in Set(taken.keys).union(waitingDates.keys) {
-                let ordered = (taken[pool] ?? []).sorted() + (waitingDates[pool] ?? []).sorted()
-                if !ordered.isEmpty { dates[account, default: [:]][pool] = ordered }
-            }
+            // Per runtime, since an instance only serves jobs routed to its own runtime.
+            let byRuntime = orderedDates(jobs) { runtime($0) }
+            if !byRuntime.isEmpty { dates[account] = byRuntime }
+            let byMember = orderedDates(jobs) { member(account, $0) }
+            if !byMember.isEmpty { memberDates[account] = byMember }
             for job in waiting {
                 let id = job.queueKey(account: account)
                 ids.insert(id)
@@ -59,7 +52,40 @@ extension FleetEngine {
         let ordered = FleetJobsReport.fifo(entries)
         return QueueSnapshot(
             entries: Array(ordered.prefix(FleetStatus.queuedJobsLimit)), byForge: byForge, datesByForge: dates,
-            all: ordered, waitingIDs: ids)
+            datesByMember: memberDates, all: ordered, waitingIDs: ids)
+    }
+
+    /// `jobs`' created dates per `key`: taken jobs first, then waiting ones, each oldest first. An undated taken job
+    /// still occupies a runner, so it keeps its place (as the oldest).
+    private static func orderedDates<Key: Hashable>(_ jobs: [ForgeJob], key: (ForgeJob) -> Key?) -> [Key: [Date]] {
+        var taken: [Key: [Date]] = [:]
+        var waiting: [Key: [Date]] = [:]
+        for job in jobs {
+            guard let key = key(job) else { continue }
+            if job.isAssigned {
+                taken[key, default: []].append(job.correlation?.enqueuedAt ?? .distantPast)
+            } else if let created = job.correlation?.enqueuedAt {
+                waiting[key, default: []].append(created)
+            }
+        }
+        return Dictionary(
+            uniqueKeysWithValues: Set(taken.keys).union(waiting.keys).map { key in
+                (key, (taken[key] ?? []).sorted() + (waiting[key] ?? []).sorted())
+            })
+    }
+
+    /// The named container pool or Tart image a queued job waits for; nil on a runtime without members.
+    static func queueMember(
+        _ job: ForgeJob, account: String, model: RuntimeConfigModel, imageOfJob: [String: String]
+    ) -> ScalePlan.IdleKey? {
+        switch model.runtime(for: job) {
+        case .tart:
+            return .init(runtime: .tart, image: imageOfJob[job.queueKey(account: account)] ?? "")
+        case .appleContainer where !model.containerPools.isEmpty:
+            return model.containerPools.pool(for: job.labels).map { .init(runtime: .appleContainer, pool: $0.name) }
+        default:
+            return nil
+        }
     }
 
     /// Running jobs with a job two forges both reported counted once: the same runner, job and repository.
