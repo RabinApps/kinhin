@@ -85,7 +85,13 @@ final class UsageSampler: Sendable {
         let tools = Set(live.compactMap { Self.containerTool(for: $0.runtimeID) })
 
         var byInstance: [String: ResourceUsage] = [:]
-        if !tartIDs.isEmpty { byInstance.merge(await tartUsage(names: tartIDs, now: now)) { $1 } }
+        if !tartIDs.isEmpty {
+            let shapes = live.reduce(into: [String: RuntimeCapacity.Budget]()) { result, record in
+                guard let cpus = record.cpus, let memoryGB = record.memoryGB else { return }
+                result[record.id] = .init(cpu: cpus, memoryGB: memoryGB)
+            }
+            byInstance.merge(await tartUsage(names: tartIDs, shapes: shapes, now: now)) { $1 }
+        }
         var seenContainers = Set<String>()
         for tool in tools {
             do {
@@ -133,7 +139,9 @@ final class UsageSampler: Sendable {
         }
     }
 
-    private func tartUsage(names: [String], now: ContinuousClock.Instant) async -> [String: ResourceUsage] {
+    private func tartUsage(
+        names: [String], shapes: [String: RuntimeCapacity.Budget], now: ContinuousClock.Instant
+    ) async -> [String: ResourceUsage] {
         let samples: [String: ProcessSample]
         do {
             samples = try await tart.processSamples(of: names)
@@ -148,8 +156,8 @@ final class UsageSampler: Sendable {
         } catch {
             Log.warn("usage", "tart disk sizes unavailable: \(error.localizedDescription)")
         }
-        let limit = tartMemoryMB()
-        let cores = Double(max(1, tartCPUCount()))
+        let configuredLimit = tartMemoryMB()
+        let configuredCPUs = tartCPUCount()
         // The host process maps all guest RAM, so ask the guest for its real use.
         var guestMB: [String: Int] = [:]
         await withTaskGroup(of: (String, Int?).self) { group in
@@ -164,6 +172,7 @@ final class UsageSampler: Sendable {
                     let wall = (now - before.at) / .seconds(1)
                     if wall > 0, sample.cpuSeconds >= before.seconds {
                         // Percent of the VM's own cores, like the host line.
+                        let cores = Double(max(1, shapes[name]?.cpu ?? configuredCPUs))
                         cpu = min(100, (sample.cpuSeconds - before.seconds) / wall * 100 / cores)
                     }
                 }
@@ -171,6 +180,7 @@ final class UsageSampler: Sendable {
                 // The host process carries its own overhead above the guest:
                 // never report more than the guest is allowed.
                 let hostMB = guestMB[name] ?? sample.rssMB
+                let limit = shapes[name].map { $0.memoryGB * 1024 } ?? configuredLimit
                 let usedMB = limit > 0 ? min(hostMB, limit) : hostMB
                 out[name] = ResourceUsage(
                     cpuPercent: cpu, memoryUsedMB: usedMB, memoryLimitMB: limit > 0 ? limit : nil,

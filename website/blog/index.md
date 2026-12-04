@@ -11,6 +11,9 @@ News and notes from kinhin, the mindful CI.
 
 ## Posts
 
+- **December 3, 2026: [Beta 9: size your runners, run a job wherever there is room, and bake tools into images](/blog/beta-9)**
+  The ninth public beta. What is new in beta 9, what changes when you upgrade, what has been run, what has not, and where I need your help.
+
 - **December 1, 2026: [Beta 8: images that follow their registry, a live queue, and live job output](/blog/beta-8)**
   The eighth public beta. What is new in beta 8, what changes when you upgrade, what has been run, what has not, and where I need your help.
 

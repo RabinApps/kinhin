@@ -71,9 +71,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var images: [ImageConfig] = []
     /// How long a freshly booted VM may take to join as a registered runner (seconds).
     var vmBootTimeout: Int
-    /// Extra scratch disk (GB) attached to each VM. 0 disables the extra
-    /// disk; nil means "not configured" (the scaler then assumes a default
-    /// per-VM disk footprint — see `effectiveDiskPerVMGB`).
+    /// Disk (GB) each new instance is expected to use, for the disk-pressure guard and `placement:` size matching.
+    /// It attaches and resizes nothing. nil means "not configured" (see `effectiveDiskPerVMGB`).
     public var diskGB: Int?
     /// Optional tart binary path override.
     public var tartPath: String?

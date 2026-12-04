@@ -33,6 +33,8 @@ public struct AppleContainerRuntime: Runtime {
     var buildCacheVolumes: DockerBuildCacheVolumes?
     /// The pool's name ("" for the section's unnamed pool), which names its build cache volumes.
     var poolName = ""
+    /// `build_cache_gb` of the pool; nil = the default size.
+    var buildCacheGB: Int?
     /// Binary-path override (tests); nil resolves from PATH/brew prefixes.
     let binPath: String?
     /// Existence probe for the binary (tests inject a constant; production
@@ -97,6 +99,7 @@ public struct AppleContainerRuntime: Runtime {
         self.registryCache = pool.usesDockerCache ? registryCache : nil
         self.buildCacheVolumes = pool.usesDockerBuildCache ? buildCacheVolumes : nil
         self.poolName = pool.name
+        self.buildCacheGB = pool.dockerBuildCacheGB
     }
 
     /// The `container run` flags that pick the architecture: none on native arm64 (the argv is exactly as before

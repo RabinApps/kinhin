@@ -21,6 +21,8 @@ extension GeneralConfigEditor.Snapshot {
         public var dockerCache: Bool?
         /// true for `docker: { build_cache: true }`; nil otherwise (the default, off). Written only with `docker` true.
         public var dockerBuildCache: Bool?
+        /// `docker: { build_cache_gb: N }` as written.
+        public var dockerBuildCacheGB: Int?
         public var flags: [String]?
         public var max: Int?
         public var platform: String?
@@ -36,8 +38,9 @@ extension GeneralConfigEditor.Snapshot {
             labels: [String]? = nil, fleetLabels: Bool? = nil, minIdle: Int? = nil, docker: Bool? = nil,
             dockerCache: Bool? = nil, flags: [String]? = nil, max: Int? = nil, platform: String? = nil,
             enabled: Bool? = nil, dockerBuildCache: Bool? = nil, provisionScript: String? = nil,
-            toolchains: KinhinConfig.ToolchainsConfig? = nil
+            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
         ) {
+            self.dockerBuildCacheGB = dockerBuildCacheGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
             self.enabled = enabled
@@ -69,7 +72,8 @@ extension GeneralConfigEditor.Snapshot {
                     platform: entry.platform, enabled: entry.enabled,
                     dockerBuildCache: entry.docker?.buildCache == true ? true : nil,
                     provisionScript: entry.provisionScript,
-                    toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains))
+                    toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains),
+                    dockerBuildCacheGB: entry.docker?.buildCacheGB)
             }
         }
 
@@ -90,7 +94,9 @@ extension GeneralConfigEditor.Snapshot {
             if let docker {
                 let value =
                     docker
-                    ? GeneralConfigEditor.dockerValue(cache: dockerCache ?? true, buildCache: dockerBuildCache ?? false)
+                    ? GeneralConfigEditor.dockerValue(
+                        cache: dockerCache ?? true, buildCache: dockerBuildCache ?? false,
+                        buildCacheGB: dockerBuildCacheGB)
                     : "false"
                 body.append("\(key)docker: \(value)")
             }

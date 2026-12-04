@@ -377,7 +377,7 @@ container:
 - **Volumes.** Each runner gets an Apple container volume of its own mounted at `/var/lib/docker` (dockerd's image
   store and BuildKit's cache), named `docker-cache-kinhin-<pool>-<n>` (`default` for a section without `pools:`). A
   runner takes the lowest-numbered volume of its pool that no container holds, so a pool has as many volumes as it has
-  had runners at once. Volumes are created on first use as sparse 64 GB ext4 disk images (dockerd's overlay2 needs a
+  had runners at once. Volumes are created on first use as sparse ext4 disk images, 64 GB unless `build_cache_gb` says otherwise (dockerd's overlay2 needs a
   real file system, which a bind-mounted host directory is not) and take only the space dockerd writes. `container
   volume list` shows them; `container volume delete <name>` empties one while no runner holds it.
 - **One writer per cache.** A volume belongs to one runner at a time (recorded as the container label
@@ -618,6 +618,35 @@ A Linux default — whether from `base_image:` or a named image — strips the f
 jobs stay on macOS runners. `image_labels:` follows the same rules as a named entry's `labels:` (at least one label
 outside the fleet `labels:`, and no label set shared with a named entry); the top-level `warm_pool:` keeps covering
 these runners.
+
+## Instance size
+
+Show or change the CPUs and memory each instance gets:
+
+```bash
+kinhin runtimes size
+kinhin runtimes size tart --cpu 6 --memory 12
+kinhin runtimes size docker --cpu 4 --memory 8
+kinhin runtimes size appleContainer --pool big --cpu 8 --memory 16
+```
+
+These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `container.cpus` / `container.memory_gb` or
+the pool's own keys. With named pools, `appleContainer` needs `--pool`. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
+is replaced (one started before beta 9 has no recorded size, so it stays until it expires).
+Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
+
+### Build cache size
+
+Each Docker build cache volume is 64 GB (sparse) unless `build_cache_gb` says otherwise:
+
+```yaml
+container:
+  docker: { build_cache: true, build_cache_gb: 128 }
+```
+
+The size applies to volumes created afterwards. To resize one, delete it (`container volume delete <name>`) while no
+runner holds it. It is created again, empty and at the new size, when a runner next needs it; a runner takes the
+lowest-numbered free volume of its pool, which may be another one.
 
 ## How usage is measured
 

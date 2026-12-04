@@ -58,6 +58,21 @@ final class BorrowIdleTests: XCTestCase {
         return input
     }
 
+    func testInstancesStartedAtALargerSizeStillTakeTheirOwnRoom() throws {
+        let config = try config(.unnamed, borrow: true)
+        let larger = running(1, .appleContainer).map { record in
+            var record = record
+            record.cpus = 10
+            record.memoryGB = 40
+            return record
+        }
+        let input = input(config, demand: [:], records: larger)
+
+        let free = ScalePlan.freeRoom(for: .appleContainer, records: larger, input: input)
+
+        XCTAssertEqual(free, .init(cpu: 6, memoryGB: 24))
+    }
+
     private func starts(_ input: ScalePlan.Input, _ runtime: RuntimeID) -> Int {
         ScalePlan.make(input).slots.count { $0.runtime == runtime }
     }

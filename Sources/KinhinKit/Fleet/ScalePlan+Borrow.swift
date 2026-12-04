@@ -102,6 +102,8 @@ extension ScalePlan {
 
     private static func footprint(of record: VMRecord, borrow: Borrow, input: Input) -> RuntimeCapacity.Budget {
         let runtime = pool(of: record, input: input)
+        // A started instance keeps its size through a resize.
+        if let cpus = record.cpus, let memoryGB = record.memoryGB { return .init(cpu: cpus, memoryGB: memoryGB) }
         if runtime == .appleContainer, let named = input.containerPools[containerPool(of: record, input: input)] {
             return .init(cpu: named.cpus, memoryGB: named.memoryGB)
         }

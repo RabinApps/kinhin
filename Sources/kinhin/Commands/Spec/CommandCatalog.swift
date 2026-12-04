@@ -241,7 +241,22 @@ enum CommandCatalog {
                             positionals: "<pattern>"),
                     ],
                     details: ["A running daemon reloads route changes live."],
-                    requiresSubcommand: true)
+                    requiresSubcommand: true),
+                CommandSpec(
+                    name: "size",
+                    command: .runtimes,
+                    summary: "Show or change the CPUs and memory of instances",
+                    positionals: "[<runtime>]",
+                    flags: [
+                        .value("--pool", "<name>", "An Apple container pool"),
+                        .value("--cpu", "<n>", "CPUs per instance"),
+                        .value("--memory", "<GB>", "Memory per instance"),
+                        jsonFlag,
+                    ],
+                    details: [
+                        "<runtime> is tart, appleContainer or docker; without it, every size is listed.",
+                        "Running instances keep their size; a running daemon applies it to new ones.",
+                    ]),
             ],
             docs: "docs/runtimes.md"),
 
