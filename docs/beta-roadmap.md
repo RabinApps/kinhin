@@ -5,7 +5,7 @@ What is supported today, and the milestones between the current beta and the **v
 [← Back to README](../README.md) · [Forge support](forges.md#what-has-been-tested)
 
 <!-- docs-sync:begin release-line -->
-kinhin is in beta (`v0.0.1-beta-8`).
+kinhin is in beta (`v0.0.1-beta-9`).
 <!-- docs-sync:end release-line -->
 
 The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pipelines and Bitbucket Pipelines are
@@ -80,7 +80,7 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 - `tart_home`, `container_app_root` and the cache paths move storage to another volume, with a mount and ownership check.
 - Opt-in Docker build cache for container runners, a configurable Docker Hub cache TTL and repair of broken entries.
 
-### beta-8: image updates and a live queue (current)
+### beta-8: image updates and a live queue
 
 - Images follow their registry: `image_updates:` warns (`notify`, the default), queues the rebuild for approval (`approve`) or
   rebuilds when the queue is quiet (`auto`), `kinhin image update` and `kinhin image rollback` do it by hand, and the Linux images follow too.
@@ -88,7 +88,14 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 - A running job's output streams from inside its VM or container into the pipeline pane and `kinhin pipeline --log --follow`.
 - `container.provision_script` and `docker.provision_script` bake your own script into the Linux images.
 
-### beta-9: mixed fleets and nightly tests
+### beta-9: runner sizing, placement and toolchains in images (current)
+
+- `kinhin runtimes size` changes the CPUs and memory of VMs and containers, and `build_cache_gb` sizes the Docker build cache.
+- Opt-in `placement:` general `runs-on:` names and `runtimes.borrow_idle`.
+- `toolchains:` bakes into images, with a `provision_script` per container pool and runner image recipes.
+- Live step output in every runner mode, and **View job** on the Current jobs card.
+
+### beta-10: mixed fleets and nightly tests
 
 - Multi-account and mixed-forge fleets on one shared pool.
 - Register the dedicated `kinhin-e2e` Mac, run the GitHub lane, and turn on the nightly end-to-end run.

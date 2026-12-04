@@ -4,6 +4,8 @@
 
 <!-- changelog: entries for the next release go here -->
 
+## v0.0.1-beta-9
+
 **Changed**
 
 - Azure Pipelines, Buildkite and Bitbucket Pipelines are experimental until further notice: not tested by the project, with no release date. They stay usable; the app badges them and `kinhin auth add` warns. See [Experimental forges](docs/forges.md#experimental-forges).
