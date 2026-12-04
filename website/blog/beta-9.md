@@ -7,7 +7,7 @@ aside: false
 
 # Beta 9: size your runners, run a job wherever there is room, and bake tools into images
 
-_Thursday, December 3, 2026 · Alex Rabin_
+_Friday, December 4, 2026 · Alex Rabin_
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the
