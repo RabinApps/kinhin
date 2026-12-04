@@ -30,6 +30,11 @@ public enum SizingConfigEditor {
             }
             return try applyPool(change, named: pool, to: url)
         }
+        // Pools with their own size ignore the top-level one, so a change there would look saved and do nothing.
+        if runtime == .appleContainer, let pools = try ConfigStore.snapshot(at: url)?.container?.pools, !pools.isEmpty {
+            let names = pools.map(\.name).joined(separator: ", ")
+            throw ConfigEditError.unsupported("Apple container has named pools (\(names)); choose one with --pool")
+        }
         let fields: [GeneralConfigEditor.Field]
         switch runtime {
         case .tart:

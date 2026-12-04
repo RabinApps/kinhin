@@ -35,7 +35,8 @@ carries only command output, so JSON stays parseable.
 ## Scaling
 
 - `kinhin runtimes size [<tart|appleContainer|docker> [--pool NAME] [--cpu N] [--memory GB]]` shows or changes the
-  CPUs and memory of new instances; running ones keep theirs.
+  CPUs and memory of new instances; running ones keep theirs. With named Apple container pools, `appleContainer`
+  needs `--pool`.
 - Tune `max_runners`, `runners_per_vm` and `reserve` in the config, then `kinhin config validate` and `kinhin doctor`. Doctor prints the capacity cap, the binding constraint and each runtime's image disk usage
   (`imageTotalGB`; `imagePrune` names the reclaimable space and the command when unused images are wasting disk).
 - macOS allows two concurrent macOS VMs per Mac. Beyond that, raise `runners_per_vm` (1 to 8) or add Macs.

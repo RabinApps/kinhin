@@ -631,7 +631,7 @@ kinhin runtimes size appleContainer --pool big --cpu 8 --memory 16
 ```
 
 These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `container.cpus` / `container.memory_gb` or
-the pool's own keys. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
+the pool's own keys. With named pools, `appleContainer` needs `--pool`. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
 is replaced (one started before beta 9 has no recorded size, so it stays until it expires).
 Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
 

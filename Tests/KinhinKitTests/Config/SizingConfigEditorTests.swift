@@ -81,6 +81,16 @@ final class SizingConfigEditorTests: XCTestCase {
         XCTAssertEqual(pools.first { $0.name == "small" }?.memoryGB, 8)
     }
 
+    func testNamedPoolsRequireChoosingOne() throws {
+        try write("container:\n  image: ci\n  pools:\n    big: { labels: [big] }\n")
+        let before = try text
+
+        XCTAssertThrowsError(try SizingConfigEditor.apply(.init(cpus: 3), runtime: .appleContainer, to: file)) {
+            XCTAssertTrue($0.localizedDescription.contains("big"))
+        }
+        XCTAssertEqual(try text, before)
+    }
+
     func testRejectedChangesWriteNothing() throws {
         try write("docker:\n  image: ci\n")
         let before = try text
