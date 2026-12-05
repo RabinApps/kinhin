@@ -31,7 +31,8 @@ done
 
 # Every snapshot is built: publish them with the site (public/ is copied into the Worker's assets).
 if [ -d .snapshots-out ]; then
-  for d in .snapshots-out/*/; do [ -d "$d" ] && cp -R "$d" public/; done
+  # No trailing slash on the source: BSD cp (macOS) would copy the contents instead of the folder.
+  for d in .snapshots-out/*/; do [ -d "$d" ] && cp -R "${d%/}" public/; done
   rm -rf .snapshots-out
 fi
 
