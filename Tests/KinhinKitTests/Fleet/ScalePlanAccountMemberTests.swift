@@ -97,6 +97,18 @@ final class ScalePlanAccountMemberTests: XCTestCase {
         XCTAssertEqual(placed(plan), ["beta/native"])
     }
 
+    /// Alpha has three busy instances and beta one ready instance, and nothing is queued for `app`. The top-up goes
+    /// to the account with fewer instances, so beta: a busy instance still counts toward its account's total.
+    func testAnIdleTopUpCountsBusyInstancesInAnAccountsTotal() {
+        let records = [
+            record("a1", "alpha", pool: "native", phase: .busy), record("a2", "alpha", pool: "native", phase: .busy),
+            record("a3", "alpha", pool: "native", phase: .busy), record("b1", "beta", pool: "native"),
+        ]
+        let floor = [ScalePlan.IdleKey(runtime: .appleContainer, pool: "app"): 1]
+        let plan = ScalePlan.make(input([:], records: records, minIdle: floor))
+        XCTAssertEqual(placed(plan), ["beta/app idle"])
+    }
+
     func testAFreedPoolGoesToTheAccountWaitingForIt() {
         let records = [
             record("a1", "alpha", pool: "app", phase: .busy), record("i", "alpha", pool: "native"),

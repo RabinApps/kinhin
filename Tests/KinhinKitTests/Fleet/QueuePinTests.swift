@@ -36,6 +36,18 @@ final class QueuePinTests: XCTestCase {
         XCTAssertEqual(without.queueKey(account: "gitea"), "gitea/acme/web/build")
     }
 
+    /// Placeholders with no job id can share a name and repository while asking for different images; their keys
+    /// must differ, and two jobs asking for the same labels must still share one.
+    func testQueueKeyKeepsPlaceholdersThatAskForDifferentImagesApart() {
+        let xcode = ForgeJob(
+            name: "build", runnerName: nil, repository: "acme/web", labels: ["kinhin-xcode", "arm64"])
+        let base = ForgeJob(name: "build", runnerName: nil, repository: "acme/web", labels: ["kinhin-large", "arm64"])
+        let sameAsXcode = ForgeJob(
+            name: "build", runnerName: nil, repository: "acme/web", labels: ["arm64", "kinhin-xcode"])
+        XCTAssertNotEqual(xcode.queueKey(account: "github"), base.queueKey(account: "github"))
+        XCTAssertEqual(xcode.queueKey(account: "github"), sameAsXcode.queueKey(account: "github"))
+    }
+
     // MARK: - Scale plan
 
     func testPriorityPoolWinsOverTheLargerUnmetDemand() {

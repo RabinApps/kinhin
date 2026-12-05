@@ -80,10 +80,16 @@ extension ScalePlan {
     ) -> String {
         var all: [String: Int] = [:]
         var here: [String: Int] = [:]
-        for record in records where covers(record, includesRunning: input.includesRunning) {
+        for record in records {
             guard let account = record.platform else { continue }
+            // Every live instance counts toward the account's total, so a busy one still makes the account
+            // bigger. Only instances that cover queued demand count toward this member's coverage.
             all[account, default: 0] += 1
-            if record.phase != .warm, idleKey(of: record, input: input) == key { here[account, default: 0] += 1 }
+            if covers(record, includesRunning: input.includesRunning), record.phase != .warm,
+                idleKey(of: record, input: input) == key
+            {
+                here[account, default: 0] += 1
+            }
         }
         let queued = input.attached.intersection(demand.keys)
         guard !queued.isEmpty else {
@@ -119,10 +125,14 @@ extension ScalePlan {
         }
         var coverage: [String: Int] = [:]
         var onRuntime: [String: Int] = [:]
-        for record in records where covers(record, includesRunning: input.includesRunning) {
+        for record in records {
             guard let account = record.platform else { continue }
+            // A top-up with nothing queued compares total instances, busy ones included. Only instances that
+            // cover queued demand count toward `onRuntime`.
             coverage[account, default: 0] += 1
-            if pool(of: record, input: input) == runtime { onRuntime[account, default: 0] += 1 }
+            if covers(record, includesRunning: input.includesRunning), pool(of: record, input: input) == runtime {
+                onRuntime[account, default: 0] += 1
+            }
         }
         var attached = input.attached
         let narrowed = attached.intersection(input.demand.filter { ($0.value[runtime] ?? 0) > 0 }.keys)

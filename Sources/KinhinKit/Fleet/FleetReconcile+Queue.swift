@@ -128,9 +128,12 @@ extension FleetEngine {
 
 extension ForgeJob {
     /// A key for this job that holds across polls: the forge's own job id when it exposes one, else the account,
-    /// repository and name (two identical jobs of one repository then share a pin, which is harmless).
+    /// repository, name and the labels it asks for. Two identical jobs of one repository then share a pin, which is
+    /// harmless. The labels keep apart scale-set placeholders that have no job id and share a name and repository
+    /// but ask for different images, so a pin cannot map one of them to the other's image.
     func queueKey(account: String) -> String {
         if let jobID = correlation?.jobID { return "\(account)#\(jobID)" }
-        return "\(account)/\(repository ?? "-")/\(name)"
+        let labelPart = (labels ?? []).sorted().joined(separator: ",")
+        return "\(account)/\(repository ?? "-")/\(name)" + (labelPart.isEmpty ? "" : "[\(labelPart)]")
     }
 }
