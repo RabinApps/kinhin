@@ -48,7 +48,7 @@ jobs:
         # The per-tag worktrees need git (Node comes from setup-node below). Fail with the fix instead of
         # "command not found" after a long build.
         run: |
-          git --version || { echo "::error::git is missing in the container image; re-bake it with kinhin image prepare --container"; exit 1; }
+          git --version || { echo "::error::git is missing on this runner; for a container pool re-bake it with kinhin image prepare --container"; exit 1; }
 
       # Where this run deploys: `develop` pushes go to dev.kinhin.dev, `main`, a finished Release and a manual run of
       # "production" go to kinhin.dev, a manual run defaults to dev, and pull requests deploy nowhere.
@@ -167,8 +167,11 @@ jobs:
         if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('website/package-lock.json') }}
+          # Playwright's browser folder differs: the first is Linux's, the second macOS's.
+          path: |
+            ~/.cache/ms-playwright
+            ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/package-lock.json') }}
 
       - name: Install Chromium for the end-to-end tests
         if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
@@ -265,8 +268,11 @@ jobs:
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('website/package-lock.json') }}
+          # Playwright's browser folder differs: the first is Linux's, the second macOS's.
+          path: |
+            ~/.cache/ms-playwright
+            ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/package-lock.json') }}
 
       - name: Install Chromium
         working-directory: website
