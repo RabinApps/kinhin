@@ -3,6 +3,7 @@
 #   scripts/smoke.sh      (after scripts/build-site.sh)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+command -v pgrep >/dev/null || { echo "smoke: pgrep not found (install procps)" >&2; exit 1; }
 port=${PORT:-8788}
 base=http://localhost:$port
 
