@@ -35,9 +35,11 @@ fi
 # fixed indentation: 12 spaces for a top-level command, 20 for a subcommand.
 # Heads are the top-level names and aliases; pairs are `<top> <sub>`.
 catalog_words=$(awk '
-    /^ {12}(name|aliases): / || /^ {20}(name|aliases): / {
+    /^ +(name|aliases): / {
+        # Counted here, not with ` {12}`: some mawk builds panic on a regex interval.
         match($0, /^ +/)
         level = RLENGTH
+        if (level != 12 && level != 20) next
         key = ($0 ~ /^ +name:/) ? "name" : "aliases"
         line = $0
         n = 0
