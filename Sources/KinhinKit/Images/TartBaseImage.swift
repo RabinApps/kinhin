@@ -110,6 +110,14 @@ public enum TartBaseImage {
         return String(reference[..<range.lowerBound])
     }
 
+    /// `reference` without its tag (`registry/repo:tag` → `registry/repo`), for building a digest-only
+    /// reference: Tart rejects `repo:tag@sha256:…`. A port in the registry host (`host:5000/repo`) is kept.
+    public static func untagged(_ reference: String) -> String {
+        let repoStart = reference.lastIndex(of: "/") ?? reference.startIndex
+        guard let colon = reference[repoStart...].firstIndex(of: ":") else { return reference }
+        return String(reference[..<colon])
+    }
+
     /// The digest of a digest-pinned reference (`ref@sha256:…` → the
     /// `sha256:…` part), or nil when the reference is not pinned.
     public static func digestSuffix(_ reference: String) -> String? {

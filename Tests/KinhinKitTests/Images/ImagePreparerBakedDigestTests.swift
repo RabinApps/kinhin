@@ -41,8 +41,9 @@ final class ImagePreparerBakedDigestTests: XCTestCase {
         try await preparer.run(options(source: tag))
 
         let digest = try XCTUnwrap(stub.digest)
-        XCTAssertEqual(tart.pullCalls, ["\(tag)@\(digest)"])
-        XCTAssertEqual(tart.cloneCalls.first?.source, "\(tag)@\(digest)")
+        // Digest-only reference: the tag is not part of the pinned form.
+        XCTAssertEqual(tart.pullCalls, ["ghcr.io/cirruslabs/macos-tahoe-xcode@\(digest)"])
+        XCTAssertEqual(tart.cloneCalls.first?.source, "ghcr.io/cirruslabs/macos-tahoe-xcode@\(digest)")
         let record = try XCTUnwrap(store.record(for: "xcode"))
         XCTAssertEqual(record.source, tag)
         XCTAssertEqual(record.current, digest)

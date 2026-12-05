@@ -27,7 +27,8 @@ extension ImagePreparer {
             let resolver = digestResolver ?? TartBaseImage.digestResolver ?? RegistryDigestResolver()
             let digest = try await resolver.resolveDigest(source)
             var pinned = options
-            pinned.source = "\(source)@\(digest)"
+            // Digest-only: Tart rejects `repo:tag@sha256:…`, so the tag is dropped and the digest pins it.
+            pinned.source = "\(TartBaseImage.untagged(source))@\(digest)"
             Log.info("image", "baking \(options.target) from \(source) at \(digest)")
             return ResolvedSource(options: pinned, reference: source, digest: digest)
         } catch is CancellationError {
