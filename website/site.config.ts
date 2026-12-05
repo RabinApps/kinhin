@@ -48,6 +48,7 @@ export const sidebar: SidebarItem[] = [
       { text: 'Requeue and skip queued jobs', link: '/guide/requeue-skip' },
       { text: 'The healing agent', link: '/guide/healing' },
       { text: 'Telemetry (OpenTelemetry)', link: '/guide/telemetry' },
+      { text: 'Monitoring the fleet', link: '/guide/monitoring' },
       { text: 'Alerts (webhooks)', link: '/guide/alerts' },
       { text: 'Test workflows locally', link: '/guide/workflow-testing' },
       { text: 'Benchmarks', link: '/guide/benchmarks' },
