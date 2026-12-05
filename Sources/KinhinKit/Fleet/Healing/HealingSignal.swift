@@ -27,6 +27,8 @@ public struct HealingSignal: Codable, Sendable, Hashable {
         case setupCheck = "setup_check"
         /// A prepared image's registry source serves a newer version than the one baked. Subject: the image.
         case imageStale = "image_stale"
+        /// The host's CPU or RAM has stayed over the threshold for the window (`HostPressureWindow`). Subject: `cpu` or `memory`.
+        case hostPressure = "host_pressure"
     }
 
     /// What the engine learned while building the signal, when it probed.

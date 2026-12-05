@@ -34,6 +34,8 @@ enum HealingPlaybook {
             return setupFixes(signal)
         case .imageStale:
             return [Remediation(.updateImage, subject: signal.subject)]
+        case .hostPressure:
+            return [Remediation(.reclaimIdleInstances)]
         }
     }
 
@@ -42,6 +44,8 @@ enum HealingPlaybook {
     static func minimumAge(of kind: HealingSignal.Kind) -> TimeInterval {
         switch kind {
         case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck, .imageStale: return 0
+        // The window (`HostPressureWindow`) already holds the signal back until pressure is sustained.
+        case .hostPressure: return 0
         case .accountDetached: return 60
         case .queueUnreadable, .reconcileFailing: return 120
         case .teardownStuck: return 600
@@ -66,8 +70,8 @@ enum HealingPlaybook {
         case .diskPressure, .reconcileFailing:
             return context.cacheAutoPrune
                 ? [Remediation(.pruneToolchainCache), Remediation(.pruneImages)] : [Remediation(.pruneImages)]
-        case .credentials, .setupCheck, .teardownStuck, .imageStale:
-            // Tokens, setup, a stuck teardown and an image update each have one answer: nothing for a model to pick.
+        case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure:
+            // Tokens, setup, a stuck teardown, an image update and host pressure each have one answer: nothing for a model to pick.
             return []
         }
     }

@@ -11,6 +11,13 @@ final class HealingPlaybookTests: XCTestCase {
         HealingPlaybook.remediations(for: signal, context: context ?? pruning)
     }
 
+    func testHostPressureReclaimsIdleInstancesAutomatically() {
+        let signal = HealingSignal(kind: .hostPressure, subject: "memory", detail: "over 90%")
+        XCTAssertEqual(fixes(signal), [Remediation(.reclaimIdleInstances)])
+        XCTAssertEqual(fixes(signal).first?.tier, .automatic)
+        XCTAssertEqual(HealingPlaybook.candidates(for: signal, context: pruning), [])
+    }
+
     func testAVanishedInstanceIsRecycled() {
         let signal = HealingSignal(kind: .instanceGone, subject: "kinhin-1-a", detail: "gone")
         XCTAssertEqual(fixes(signal), [Remediation(.recycleInstance, subject: "kinhin-1-a")])

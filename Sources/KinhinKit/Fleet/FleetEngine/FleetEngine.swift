@@ -158,6 +158,9 @@ public final class FleetEngine: Sendable {
     let router: Router
     /// Runtimes whose instances keep failing to register are held back (see `SpawnBackoff`).
     let spawnBackoff = Mutex(SpawnBackoff())
+    /// Host CPU and RAM over the healing window (`hostPressureSignals`), and the sampler feeding it.
+    let hostPressure = Mutex(HostPressureWindow())
+    let hostUsage = HostUsageProbe()
     /// The last `tart list`, so a reconcile pass does not list again, and the named images whose warm
     /// pool was skipped for being unprepared, so the skip is logged once rather than every pass.
     let tartListing = Mutex(TartListing())

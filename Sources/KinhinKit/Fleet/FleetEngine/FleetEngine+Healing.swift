@@ -53,6 +53,7 @@ extension FleetEngine: HealingActions {
         }
         signals += await spawnFailureSignals(now: now)
         signals += imageUpdateSignals()
+        signals += hostPressureSignals(now: now)
         // The setup checklist spawns processes and reads the Keychain: run it once, then again only while it
         // reported problems (to see them fixed) or runners keep failing (to learn why), at most once a probeTTL.
         let cached = healing.cachedProbe("setup")
@@ -62,6 +63,40 @@ extension FleetEngine: HealingActions {
         // One signal per problem: the first source wins.
         var seen: Set<String> = []
         return signals.filter { seen.insert($0.key).inserted }
+    }
+
+    /// Host CPU or RAM that has stayed over the threshold for the whole window. Each pass takes one host sample
+    /// (the CPU reading is a delta since the previous pass, so the first pass reads nothing).
+    func hostPressureSignals(now: Date) -> [HealingSignal] {
+        let sustained = hostPressure.withLock { $0.record(hostUsage.sample(), now: now) }
+        return sustained.sorted { $0.rawValue < $1.rawValue }.map { resource in
+            let what = resource == .cpu ? "CPU" : "memory"
+            return HealingSignal(
+                kind: .hostPressure, subject: resource.rawValue,
+                detail: "host \(what) has stayed above \(Int(HostPressureWindow.defaultThreshold))% for "
+                    + "\(Int(HostPressureWindow.defaultWindow / 60)) minutes")
+        }
+    }
+
+    /// The idle reclaim: deletes every ready and warm instance, but only while the fleet has no job, no
+    /// queued work and no spawn in flight. Each ready instance gets the same forge re-check as scale-down
+    /// before it goes, so a job picked up mid-pass is never killed. Returns what it did, for the journal.
+    func reclaimIdleInstances() async -> String {
+        let queued = await statusBox.get().queuedJobs?.count
+        guard FleetIdleness.isIdle(phases: store.all.map(\.phase), queuedJobs: queued) else {
+            return "the fleet is busy; nothing reclaimed"
+        }
+        var removed: [String] = []
+        for record in store.all where record.phase == .ready || record.phase == .warm {
+            if record.phase == .ready {
+                guard await confirmIdleForScaleDown(record.id) else { continue }
+            }
+            await deleteVMRecord(id: record.id, reason: "healing: host pressure while the fleet is idle")
+            removed.append(record.id)
+        }
+        guard !removed.isEmpty else { return "no idle instances to reclaim" }
+        pollSoon()
+        return "reclaimed \(removed.count) idle instance(s): \(removed.joined(separator: ", "))"
     }
 
     /// The problems status alerts describe. The engine's own retries (spawn
@@ -210,6 +245,8 @@ extension FleetEngine: HealingActions {
         case .updateImage:
             guard let image = fix.subject else { throw EngineError.healingFailed("no image named for the update") }
             return try await updateImage(image)
+        case .reclaimIdleInstances:
+            return await reclaimIdleInstances()
         case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
             throw EngineError.healingFailed("\(fix.summary) is yours to do; kinhin never does it on its own")
         }
