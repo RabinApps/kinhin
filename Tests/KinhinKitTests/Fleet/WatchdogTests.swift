@@ -171,4 +171,16 @@ final class WatchdogTests: XCTestCase {
         await engine.sweepOrphans(now: start.addingTimeInterval(710))
         XCTAssertEqual(tart.deleteCalls, [name], "the first-seen time survived the failed pass")
     }
+
+    /// A switched-off Docker pool keeps its runtime, so records left from when it was on
+    /// still resolve to Docker for resume and teardown, while new work never routes there.
+    func testSwitchedOffDockerPoolKeepsItsRuntimeForExistingRecords() {
+        var config = makeTestConfig()
+        config.docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", enabled: false)
+        XCTAssertNil(config.activeDocker)
+        let engine = FleetEngine(
+            config: config, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            host: testHost, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+        XCTAssertTrue(engine.runtimesByRuntime[.docker] is DockerRuntime)
+    }
 }
