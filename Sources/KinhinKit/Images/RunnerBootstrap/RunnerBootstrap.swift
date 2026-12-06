@@ -201,7 +201,8 @@ enum RunnerBootstrap {
     /// `isolatedUsers` (default `true`) gives each runner of a multi-runner guest its own Unix user and directory
     /// (see `RunnerBootstrap+RunnerUser.swift`). It only applies when `runnerCount > 1`: a single runner keeps the
     /// classic script, because a guest with one runner has no other runner to be isolated from. The host runtime
-    /// registers as the Mac's own user and must pass `isolatedUsers: false`.
+    /// registers as the Mac's own user and must pass `isolatedUsers: false`. `runnerUserSudo` (`runner_user_sudo`,
+    /// default off) gives each isolated runner user passwordless sudo.
     static func registrationScript(
         configureURL: String,
         token: String,
@@ -209,7 +210,8 @@ enum RunnerBootstrap {
         ephemeral: Bool,
         name: String,
         runnerCount: Int = 1,
-        isolatedUsers: Bool = true
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false
     ) -> String {
         let labelList = labels.joined(separator: ",")
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
@@ -243,7 +245,8 @@ enum RunnerBootstrap {
                 \(isolatedGitHubRegistrationBody(
                     configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
                     runnerCount: runnerCount, templateDirectory: "~/actions-runner",
-                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "_work-\($0)" }))
+                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "_work-\($0)" },
+                    runnerUserSudo: runnerUserSudo))
                 """
         }
 
@@ -311,13 +314,14 @@ enum RunnerBootstrap {
         labels: [String],
         name: String,
         runnerCount: Int = 1,
-        isolatedUsers: Bool = true
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false
     ) -> String {
         // Same flow as the Linux guests: `gitea-runner` has `register` and `daemon` (no `run`, no `remove`), and
         // the macOS bake puts the binary at `$HOME/gitea-runner/gitea-runner`.
         linuxGiteaRegistrationScript(
             instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
-            agentDirectory: "$HOME/gitea-runner", isolatedUsers: isolatedUsers)
+            agentDirectory: "$HOME/gitea-runner", isolatedUsers: isolatedUsers, runnerUserSudo: runnerUserSudo)
     }
 
 }

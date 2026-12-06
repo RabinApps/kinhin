@@ -53,7 +53,9 @@ and credential files belong to that user only. The image is still baked once, so
   state and config, `~/.rustup`, and `~/.cargo/bin` and `~/.cargo/env`. Mise's cache and cargo's registry are not copied;
   each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
   ([Storage](hardware.md#storage)).
-- Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner.
+- Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner. Runner users
+  can run them but not change them, and have no sudo unless `runner_user_sudo: true`
+  ([Runner users in shared guests](security.md#runner-users-in-shared-guests)), so install what jobs need at bake time.
 - A single-runner guest and a host-mode runner have no runner user and keep the shared layout.
 
 ## macOS with iOS simulators and an Android emulator

@@ -19,11 +19,13 @@ final class RunnerUserIsolationTests: XCTestCase {
         let script = isolatedMacScript()
         for index in 1...3 {
             XCTAssertTrue(script.contains("id kinhin-r\(index) >/dev/null 2>&1"), "no user check for runner \(index)")
-            XCTAssertTrue(script.contains("useradd -m -s /bin/bash kinhin-r\(index)"), "no Linux useradd for \(index)")
+            XCTAssertTrue(
+                script.contains("useradd -m -U -s /bin/bash kinhin-r\(index)"), "no Linux useradd for \(index)")
             XCTAssertTrue(script.contains("UniqueID \(600 + index)"), "no dscl UniqueID for \(index)")
             XCTAssertTrue(script.contains("/opt/actions-runner-\(index)"), "no agent directory for \(index)")
             XCTAssertTrue(
-                script.contains("kinhin_as kinhin-r\(index) sh -c './config.sh --url"), "config.sh not run as \(index)")
+                script.contains("kinhin_as kinhin-r\(index) sh -c 'ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$2\")\""),
+                "config.sh not run as \(index)")
         }
         // Runner 1 is isolated too: the shared template is copied, never registered in place.
         XCTAssertFalse(script.contains("cd '~/actions-runner'"), script)
@@ -96,11 +98,14 @@ final class RunnerUserIsolationTests: XCTestCase {
         let github = RunnerBootstrap.registrationScript(
             configureURL: "https://github.example/o/r", token: "T", labels: ["a"], ephemeral: false, name: "n",
             runnerCount: 2)
-        XCTAssertTrue(github.contains("kinhin_as kinhin-r2 sh -c './config.sh --url"), github)
+        XCTAssertTrue(
+            github.contains("kinhin_as kinhin-r2 sh -c 'ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$2\")\""), github)
         let linuxGitHub = RunnerBootstrap.linuxGitHubRegistrationScript(
             configureURL: "https://github.example/o/r", token: "T", labels: ["a"], ephemeral: false, name: "n",
             runnerCount: 2)
-        XCTAssertTrue(linuxGitHub.contains("kinhin_as kinhin-r2 sh -c './config.sh --url"), linuxGitHub)
+        XCTAssertTrue(
+            linuxGitHub.contains("kinhin_as kinhin-r2 sh -c 'ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$2\")\""), linuxGitHub
+        )
         let gitea = RunnerBootstrap.giteaRegistrationScript(
             instance: "https://gitea.example", token: "T", labels: ["a"], name: "n", runnerCount: 2)
         XCTAssertTrue(gitea.contains("kinhin_as kinhin-r2 sh -c '\"$1\" register"), gitea)
@@ -147,11 +152,14 @@ final class RunnerUserIsolationTests: XCTestCase {
         XCTAssertTrue(script.contains("cp -a --reflink=auto \"$1\" \"$2\""), "Linux reflink copy missing")
         XCTAssertTrue(script.contains("cp -a \"$1\" \"$2\""), "Linux plain copy fallback missing")
         XCTAssertTrue(script.contains("[ -e \"$kinhin_template_home/$kinhin_rel\" ]"), "missing source must be skipped")
-        XCTAssertTrue(script.contains("[ ! -e \"$kinhin_user_home/$kinhin_rel\" ]"), "copy must be idempotent")
+        // Idempotent, and checked through sudo: the runner's home is 0700, so the SSH user cannot look inside it.
+        XCTAssertTrue(
+            script.contains("! $kinhin_sudo test -e \"$kinhin_user_home/$kinhin_rel\""), "copy must be idempotent")
         XCTAssertTrue(script.contains("chown -R kinhin-r2:\"$runner_group\" \"$kinhin_user_home/$kinhin_rel\""), script)
 
         let copy = try XCTUnwrap(script.range(of: "kinhin_copy_tree \"$kinhin_template_home/$kinhin_rel\""))
-        let firstRegistration = try XCTUnwrap(script.range(of: "kinhin_as kinhin-r1 sh -c './config.sh --url"))
+        let firstRegistration = try XCTUnwrap(
+            script.range(of: "kinhin_as kinhin-r1 sh -c 'ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$2\")\""))
         XCTAssertLessThan(copy.lowerBound, firstRegistration.lowerBound, "toolchains are copied before registration")
     }
 
@@ -233,7 +241,8 @@ final class RunnerUserIsolationTests: XCTestCase {
         let script = RunnerBootstrap.linuxGitHubRegistrationScript(
             configureURL: "https://github.example/o/r", token: token, labels: ["kinhin"], ephemeral: true,
             name: "kinhin-1", runnerCount: 2, isolatedUsers: true)
-        XCTAssertTrue(script.contains("kinhin_as kinhin-r2 sh -c './config.sh --url"), script)
+        XCTAssertTrue(
+            script.contains("kinhin_as kinhin-r2 sh -c 'ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$2\")\""), script)
         XCTAssertTrue(script.contains("'/opt/work-2' >/dev/null"), script)
         XCTAssertTrue(script.contains("chown -R kinhin-r2:\"$runner_group\" '/opt/work-2'"), script)
         XCTAssertTrue(script.contains("stop_agent"), "leftover-agent cleanup must stay")
@@ -256,10 +265,13 @@ final class RunnerUserIsolationTests: XCTestCase {
             pidFile: "/var/run/kinhin-x-r2.pid")
         XCTAssertTrue(block.hasPrefix("set -euo pipefail"), block)
         XCTAssertTrue(block.contains("kinhin_as kinhin-r2 sh -c '"), block)
-        // The config is written to a file, and the `sh -c` reads and removes that file before it execs run.sh.
+        // The config is written to a file, and the `sh -c` reads it into the runner's input variable and removes the
+        // file before it execs run.sh, so the config is in no argv (no `--jitconfig`).
         let inner =
-            "jit=\"$(cat \"$1\")\"; rm -f \"$1\"; exec ./run.sh --jitconfig \"$jit\" > run.log 2>&1 </dev/null"
+            "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
+            + "exec ./run.sh > run.log 2>&1 </dev/null"
         XCTAssertTrue(block.contains(RunnerBootstrap.shellQuote(inner)), block)
+        XCTAssertFalse(block.contains("--jitconfig"), "the JIT config must not be passed as an argument")
         XCTAssertFalse(block.contains("--jitconfig abc'def"), "config reached the script unquoted")
         XCTAssertTrue(
             block.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote("abc'def")) > "), block)
@@ -343,7 +355,11 @@ final class RunnerUserIsolationTests: XCTestCase {
                 "$kinhin_sudo mv -f \"$kinhin_template_home/.kinhin-stage-2\" '/opt/actions-runner-2/.kinhin-token'"),
             "token file not moved into the runner's directory")
         // `remove` reads the token but keeps the file; `register` reads it and removes it.
-        XCTAssertTrue(script.contains("./config.sh remove --token \"$(cat \"$1\")\""), "remove must read the file")
+        XCTAssertTrue(
+            script.contains(
+                "ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_TOKEN; ./config.sh remove"),
+            "remove must read the file into the runner's input variable")
+        XCTAssertFalse(script.contains("--token"), "the registration token must not be passed as an argument")
         XCTAssertTrue(script.contains("rm -f \"$2\"; exit $rc"), "token file not removed after register")
 
         let jit = RunnerBootstrap.isolatedJitRunnerBlock(
@@ -351,7 +367,7 @@ final class RunnerUserIsolationTests: XCTestCase {
             directory: "/opt/actions-runner-2", templateDirectory: "/opt/actions-runner", workFolder: nil,
             pidFile: nil)
         XCTAssertTrue(
-            jit.contains("jit=\"$(cat \"$1\")\"; rm -f \"$1\"; exec ./run.sh"),
+            jit.contains("export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; exec ./run.sh"),
             "the JIT file must be read and removed before run.sh execs")
         XCTAssertTrue(
             jit.contains("sh '/opt/actions-runner-2/.kinhin-jitconfig' >/dev/null 2>&1 </dev/null &"), jit)

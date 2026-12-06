@@ -32,7 +32,10 @@ extension GitHubDescriptor {
                 return RunnerBootstrap.isolatedJitRunnerBlock(
                     user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
                     directory: "/opt/actions-runner-\(number)", templateDirectory: "~/actions-runner",
-                    workFolder: "_work-\(number)", pidFile: nil)
+                    workFolder: "_work-\(number)", pidFile: nil,
+                    // Scale-set bases may not bake the template: download the runner instead of aborting.
+                    runnerVersion: RunnerVersionResolver.fallback.github,
+                    runnerUserSudo: request.route.runnerUserSudo)
             }.joined(separator: "\n")
         }
         if case .jitConfig = forge.registration {
@@ -76,7 +79,8 @@ extension GitHubDescriptor {
             ephemeral: request.route.ephemeral,
             name: request.name,
             runnerCount: runnerCount,
-            isolatedUsers: true
+            isolatedUsers: true,
+            runnerUserSudo: request.route.runnerUserSudo
         )
     }
 
@@ -91,7 +95,8 @@ extension GitHubDescriptor {
                 return RunnerBootstrap.isolatedJitRunnerBlock(
                     user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
                     directory: "/opt/actions-runner-\(number)", templateDirectory: "/opt/actions-runner",
-                    workFolder: "/opt/work-\(number)", pidFile: "/var/run/kinhin-\(name)-r\(number).pid")
+                    workFolder: "/opt/work-\(number)", pidFile: "/var/run/kinhin-\(name)-r\(number).pid",
+                    runnerUserSudo: request.route.runnerUserSudo)
             }.joined(separator: "\n")
         }
         if case .jitConfig = forge.registration {
@@ -127,6 +132,7 @@ extension GitHubDescriptor {
         }
         return RunnerBootstrap.linuxGitHubRegistrationScript(
             configureURL: forge.registrationURL(), token: request.token, labels: request.labels ?? forge.labels,
-            ephemeral: request.route.ephemeral, name: name, runnerCount: runnerCount, isolatedUsers: true)
+            ephemeral: request.route.ephemeral, name: name, runnerCount: runnerCount, isolatedUsers: true,
+            runnerUserSudo: request.route.runnerUserSudo)
     }
 }

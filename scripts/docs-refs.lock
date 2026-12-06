@@ -54,8 +54,8 @@ docs/forges/gitea.mdGiteaClient.swift36token: token, scope: scope, instance: 
 docs/forges/gitea.mdGiteaClient.swift44var actionsBase: String {
 docs/forges/gitea.mdGiteaClient.swift91// GET is what Gitea up to 1.25 and every Forgejo release answer.
 docs/forges/gitea.mdGiteaForge.swift102self.account = account ?? id.rawValue
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift248"\(agentDirectory)/gitea-runner" register --no-interactive \\
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift257nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift251"\(agentDirectory)/gitea-runner" register --no-interactive \\
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift260nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
 docs/forges/github.mdGitHubClient+Runs.swift152/// `steps[]`, so this costs no request beyond the runs/jobs reads the
 docs/forges/github.mdGitHubClient+Runs.swift154public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
@@ -67,8 +67,8 @@ docs/forges/github.mdGitHubClient.swift285let perRun = try await boundedMap(r
 docs/forges/github.mdGitHubClient.swift327}
 docs/forges/github.mdGitHubClient.swift359try await withThrowingTaskGroup(of: Bool.self) { group in
 docs/forges/github.mdGitHubCredentials.swift104request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
-docs/forges/github.mdRunnerBootstrap+Linux.swift182mkdir -p "\(dir)"
-docs/forges/github.mdRunnerBootstrap+Linux.swift198
+docs/forges/github.mdRunnerBootstrap+Linux.swift184mkdir -p "\(dir)"
+docs/forges/github.mdRunnerBootstrap+Linux.swift200
 docs/forges/gitlab.mdForgeTransport.swift143case .privateToken(let token): return ("PRIVATE-TOKEN", token)
 docs/forges/gitlab.mdGitLabClient.swift103switch scope {
 docs/forges/gitlab.mdGitLabClient.swift112let (data, _) = try await send("POST", "/user/runners", body: json)

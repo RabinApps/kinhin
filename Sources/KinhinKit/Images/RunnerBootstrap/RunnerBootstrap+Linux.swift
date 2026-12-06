@@ -156,7 +156,8 @@ extension RunnerBootstrap {
         ephemeral: Bool,
         name: String,
         runnerCount: Int = 1,
-        isolatedUsers: Bool = true
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false
     ) -> String {
         if isolatedUsers && runnerCount > 1 {
             // Same cleanup as the shared layout; the runner users are created by the isolated body.
@@ -168,7 +169,8 @@ extension RunnerBootstrap {
                 \(isolatedGitHubRegistrationBody(
                     configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
                     runnerCount: runnerCount, templateDirectory: "/opt/actions-runner",
-                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" }))
+                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" },
+                    runnerUserSudo: runnerUserSudo))
                 """
         }
         let labelList = labels.joined(separator: ",")
@@ -223,7 +225,8 @@ extension RunnerBootstrap {
         name: String,
         runnerCount: Int = 1,
         agentDirectory: String = "/opt/gitea-runner",
-        isolatedUsers: Bool = true
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false
     ) -> String {
         if isolatedUsers && runnerCount > 1 {
             return """
@@ -232,7 +235,7 @@ extension RunnerBootstrap {
 
                 \(isolatedGiteaRegistrationBody(
                     instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
-                    agentDirectory: agentDirectory))
+                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo))
                 """
         }
         let labelList = labels.joined(separator: ",")

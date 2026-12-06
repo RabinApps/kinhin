@@ -69,7 +69,8 @@ extension ConfigLoader {
     }
 
     /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
-    /// `tart_path`, `tart_softnet`, `provision_script`: everything about the Tart VM images.
+    /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `provision_script`: everything about the Tart VM images, plus
+    /// whether a shared guest's runner users get sudo.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
         if let image = partial.image {
             guard !image.isEmpty else { throw ConfigError.invalid("image must not be empty") }
@@ -118,6 +119,7 @@ extension ConfigLoader {
         }
         if let tartPath = partial.tartPath { cfg.tartPath = tartPath }
         if let softnet = partial.tartSoftnet { cfg.tartSoftnet = softnet }
+        if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
         if let provision = partial.provisionScript {
             guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ConfigError.invalid(
