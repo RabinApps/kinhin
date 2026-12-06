@@ -6,6 +6,8 @@ import Foundation
 /// wiring passes `.live`.
 public struct HealingHostActions: Sendable {
     var pruneToolchainCache: @Sendable (KinhinConfig) async throws -> String
+    /// Prunes Tart's OCI pull cache by `tart_cache:`; the detail says what it did, or that the cache is not bounded.
+    var pruneTartCache: @Sendable (KinhinConfig) async throws -> String
     var pruneImages: @Sendable (KinhinConfig, [VMRecord]) async throws -> String
     var startContainerSystem: @Sendable () async throws -> String
     var repairRuntime: @Sendable (RuntimeID) async throws -> String
@@ -17,6 +19,9 @@ public struct HealingHostActions: Sendable {
 
     init(
         pruneToolchainCache: @escaping @Sendable (KinhinConfig) async throws -> String,
+        pruneTartCache: @escaping @Sendable (KinhinConfig) async throws -> String = { _ in
+            throw EngineError.healingFailed("host fixes are off in this engine")
+        },
         pruneImages: @escaping @Sendable (KinhinConfig, [VMRecord]) async throws -> String,
         startContainerSystem: @escaping @Sendable () async throws -> String,
         repairRuntime: @escaping @Sendable (RuntimeID) async throws -> String,
@@ -28,6 +33,7 @@ public struct HealingHostActions: Sendable {
         }
     ) {
         self.pruneToolchainCache = pruneToolchainCache
+        self.pruneTartCache = pruneTartCache
         self.pruneImages = pruneImages
         self.startContainerSystem = startContainerSystem
         self.repairRuntime = repairRuntime
@@ -42,6 +48,7 @@ public struct HealingHostActions: Sendable {
     /// default for engines built without production wiring (tests).
     public static let inert = HealingHostActions(
         pruneToolchainCache: { _ in throw EngineError.healingFailed("host fixes are off in this engine") },
+        pruneTartCache: { _ in throw EngineError.healingFailed("host fixes are off in this engine") },
         pruneImages: { _, _ in throw EngineError.healingFailed("host fixes are off in this engine") },
         startContainerSystem: { throw EngineError.healingFailed("host fixes are off in this engine") },
         repairRuntime: { _ in throw EngineError.healingFailed("host fixes are off in this engine") },
@@ -59,6 +66,9 @@ public struct HealingHostActions: Sendable {
             }.value
             let megabytes = report.freedBytes / 1_048_576
             return "freed \(megabytes) MB from \(report.entries.count) cache entr(ies)"
+        },
+        pruneTartCache: { config in
+            try await TartCachePrune.run(config: config) ?? "Tart's cache is not bounded"
         },
         pruneImages: { config, fleet in
             let inventory = try await ImageInventory.probe(config: config)

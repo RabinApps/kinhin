@@ -188,6 +188,12 @@ extension FleetEngine {
             return (report, report.remainingBytes)
         }.value
         noteCacheSweep(report: report, totalBytes: size)
+        // Tart's own pull cache, on the same daily cadence: bounded by `tart_cache:` only, never by default.
+        do {
+            if let detail = try await TartCachePrune.run(config: config) { Log.info("engine", detail) }
+        } catch {
+            Log.warn("engine", "could not prune Tart's OCI cache: \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Pause and status
