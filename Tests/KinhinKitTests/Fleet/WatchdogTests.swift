@@ -174,13 +174,26 @@ final class WatchdogTests: XCTestCase {
 
     /// A switched-off Docker pool keeps its runtime, so records left from when it was on
     /// still resolve to Docker for resume and teardown, while new work never routes there.
-    func testSwitchedOffDockerPoolKeepsItsRuntimeForExistingRecords() {
+    func testSwitchedOffDockerPoolKeepsItsRuntimeForExistingRecords() throws {
         var config = makeTestConfig()
-        config.docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", enabled: false)
+        config.docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", enabled: true)
+        let store = makeTestStore()
+        var record = VMRecord(id: "kinhin-docker-1", phase: .ready)
+        record.runtimeID = .docker
+        store.upsert(record)
+
+        // Switching the pool off rebuilds the engine over the same state directory.
+        config.docker?.enabled = false
         XCTAssertNil(config.activeDocker)
         let engine = FleetEngine(
-            config: config, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
-            host: testHost, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+            config: config, github: FakeGitHub(), tart: FakeTart(), store: FleetStore(directory: store.directory),
+            ssh: FakeSSH(), host: testHost, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+        let survivor = try XCTUnwrap(
+            engine.store.all.first { $0.id == "kinhin-docker-1" }, "the Docker record survives the rebuild")
         XCTAssertTrue(engine.runtimesByRuntime[.docker] is DockerRuntime)
+        XCTAssertTrue(
+            engine.runtime(for: survivor) is DockerRuntime,
+            "resume and teardown of the record go through Docker, not the primary Tart runtime")
+        XCTAssertTrue(engine.runtime is TartRuntime, "new work still uses the primary runtime")
     }
 }
