@@ -30,4 +30,47 @@ extension FleetEngine {
             return false
         }
     }
+
+    /// Puts `.busy` records that nothing watches back in the pool once their runners are idle.
+    ///
+    /// The scale-down check above and the idle reclaim set `.busy` on a runner they found working. An ephemeral or
+    /// scale-set runner's exit watch moves it back, but a classic persistent runner has no watch after registration,
+    /// and a warm instance has no lifecycle at all, so without this the record stayed `.busy` for good: the fleet never
+    /// read as idle again and the reclaim deferred forever. Each pass reads the shared (seconds-old) runner list: no
+    /// busy runner returns the record to `.ready` (`.warm` for an unclaimed warm instance). A stale "idle" costs
+    /// nothing, since scale-down and the reclaim both re-confirm against the forge before they delete; a failed read
+    /// leaves the record as it is.
+    func recoverIdleBusyRecords() async {
+        for record in store.all where record.phase == .busy && record.job == nil && record.runningJobs == nil {
+            let restored: VMPhase = record.pooled == true ? .warm : .ready
+            let forges: [Forge]
+            if restored == .warm {
+                forges = forgeState.withLock { Array($0.byPlatform.values) }
+            } else {
+                let account = record.platform ?? ForgeID.github.rawValue
+                // A watched runner's exit watch owns its phase; a detached forge is the adoption path's to settle.
+                guard let forge = forgeState.withLock({ $0.byPlatform[account] }), !watchesRunnerExit(on: forge) else {
+                    continue
+                }
+                forges = [forge]
+            }
+            let expected = Self.runnerNames(for: record.id, count: config.runnersPerVM)
+            var busy = false
+            do {
+                for forge in forges where !busy {
+                    busy = try await observedRunners(of: forge, expected: expected, fresh: false).contains(where: \.busy)
+                }
+            } catch {
+                continue
+            }
+            guard !busy else { continue }
+            var recovered = false
+            updateRecord(record.id) { current in
+                guard current.phase == .busy else { return }
+                current.phase = restored
+                recovered = true
+            }
+            if recovered { Log.info(record.id, "its runner is idle again; back to \(restored.rawValue)") }
+        }
+    }
 }

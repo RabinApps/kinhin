@@ -114,19 +114,203 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertTrue(later.contains { $0.kind == .fleetIdle })
     }
 
-    /// A leftover VM no record tracks is removed by the reclaim, and a VM a record tracks is left to the records.
+    /// A leftover VM no record tracks is removed by the reclaim, and a VM a record tracks is left to the records. An
+    /// image-bake scratch VM is never touched: the bake that owns it may still be running in another process.
     func testTheReclaimRemovesLeftoverVMsButNotTrackedOnes() async throws {
         let tart = FakeTart()
-        tart.vms["kinhin-1700000000-aaaa0199"] = TartVM(
-            name: "kinhin-1700000000-aaaa0199", source: "tahoe-base", status: "stopped")
+        let leftover = "kinhin-1700000000-aaaa0199"
+        let tracked = "kinhin-1700000000-aaaa0198"
+        let scratch = ImagePreparer.scratchPrefix + "1700000000"
+        for name in [leftover, tracked, scratch] {
+            tart.vms[name] = TartVM(name: name, source: "tahoe-base", status: "stopped")
+        }
         let engine = makeEngine(tart: tart)
         await engine.statusBox.modify {
             $0.queuedJobs = []
             $0.queuePolledAt = Date()
         }
+        // A record the reclaim cannot take (it is mid-teardown) still owns its VM.
+        var record = VMRecord(id: tracked, phase: .deleting)
+        record.runtime = RuntimeID.tart.rawValue
+        engine.store.upsert(record)
+
         let detail = try await engine.reclaimIdleInstances()
-        XCTAssertTrue(detail.contains("kinhin-1700000000-aaaa0199"), detail)
-        XCTAssertNil(tart.vms["kinhin-1700000000-aaaa0199"])
+        XCTAssertTrue(detail.contains(leftover), detail)
+        XCTAssertNil(tart.vms[leftover])
+        XCTAssertNotNil(tart.vms[tracked], "a VM a record tracks is not a leftover")
+        XCTAssertNotNil(tart.vms[scratch], "a bake's scratch VM is not the reclaim's to delete")
+        XCTAssertFalse(tart.deleteCalls.contains(tracked))
+    }
+
+    /// A cancelled stop of a leftover VM ends the reclaim: the delete after it does not run.
+    func testACancelledLeftoverStopIsNotSwallowed() async throws {
+        let tart = FakeTart()
+        let leftover = "kinhin-1700000000-aaaa0197"
+        tart.vms[leftover] = TartVM(name: leftover, source: "tahoe-base", status: "running")
+        let engine = makeEngine(tart: tart)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        tart.blockNextStop()
+        let reclaim = Task { try await engine.reclaimIdleInstances() }
+        await tart.waitUntilStopParked()
+        tart.releaseStop(throwing: CancellationError())
+        do {
+            _ = try await reclaim.value
+            XCTFail("a cancelled stop must end the reclaim")
+        } catch is CancellationError {}
+        XCTAssertNotNil(tart.vms[leftover])
+        XCTAssertFalse(tart.deleteCalls.contains(leftover))
+    }
+
+    /// A configured account with no attached forge has no queue read at all, which is not an empty queue.
+    func testADetachedAccountIsNeverIdle() async {
+        var config = makeTestConfig()
+        config.accounts.append(AccountConfig(name: "work", forge: .github, scope: "acme/other"))
+        let engine = makeEngine(config: config)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        let idle = await engine.fleetIsIdle()
+        XCTAssertFalse(idle)
+    }
+
+    /// A persistent runner stays `.ready` while it works: the job the forge attributes to it keeps the fleet busy.
+    func testARunningJobOnAReadyRecordIsNotIdle() async {
+        let engine = makeEngine()
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        var record = VMRecord(id: "kinhin-1700000000-aaaa0130", phase: .ready)
+        record.runtime = RuntimeID.tart.rawValue
+        record.job = "build"
+        engine.store.upsert(record)
+        let busy = await engine.fleetIsIdle()
+        XCTAssertFalse(busy)
+        record.job = nil
+        engine.store.upsert(record)
+        let idle = await engine.fleetIsIdle()
+        XCTAssertTrue(idle)
+    }
+
+    /// Once nothing is left to reclaim the idle clock restarts, so a later instance waits a grace period of its own.
+    func testTheIdleClockRestartsOnceNothingIsLeftToReclaim() async {
+        var config = makeTestConfig()
+        config.healing.idleGrace = 60
+        let engine = makeEngine(config: config)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        _ = await engine.fleetIdleSignal(now: start)
+        let empty = await engine.fleetIdleSignal(now: start.addingTimeInterval(60))
+        XCTAssertNil(empty)
+        XCTAssertNil(engine.idleSince.withLock { $0 }, "an episode with nothing to reclaim is over")
+
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0131"))
+        let fresh = await engine.fleetIdleSignal(now: start.addingTimeInterval(61))
+        XCTAssertNil(fresh, "a new episode waits its own grace period")
+        let later = await engine.fleetIdleSignal(now: start.addingTimeInterval(121))
+        XCTAssertEqual(later?.kind, .fleetIdle)
+    }
+
+    /// After the reclaim removed warm instances, the warm pool is not refilled while the fleet stays idle, and the
+    /// hold ends when work returns.
+    func testTheWarmPoolIsNotRefilledBehindAReclaim() async throws {
+        var config = makeTestConfig()
+        config.warmPool = 1
+        let engine = makeEngine(config: config)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0132"))
+        _ = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(engine.store.all.isEmpty)
+
+        await engine.topUpWarmPool(["": 1], diskBlocked: false)
+        XCTAssertTrue(engine.store.all.isEmpty, "the reclaim's work is not undone while the fleet is idle")
+
+        await engine.statusBox.modify {
+            $0.queuedJobs = [FleetJobsReport.Entry(name: "build", forge: "github")]
+        }
+        let holds = await engine.idleReclaimHolds()
+        XCTAssertFalse(holds, "work returning ends the hold")
+        XCTAssertFalse(engine.idleReclaimed.withLock { $0 })
+    }
+
+    /// A classic persistent runner the scale-down check set `.busy` has no exit watch: once the forge shows its
+    /// runner idle, a reconcile pass puts it back to `.ready`, so the fleet can read as idle again.
+    func testAnUnwatchedBusyRecordReturnsToReadyOnceItsRunnerIsIdle() async {
+        let github = FakeGitHub()
+        var config = makeTestConfig()
+        config.vm.ephemeral = false
+        let engine = makeEngine(config: config, github: github)
+        let id = "kinhin-1700000000-aaaa0133"
+        var record = VMRecord(id: id, phase: .busy)
+        record.runtime = RuntimeID.tart.rawValue
+        record.platform = "github"
+        engine.store.upsert(record)
+        github.register(name: id, busy: true)
+
+        await engine.recoverIdleBusyRecords()
+        XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .busy, "a busy runner keeps its record busy")
+
+        github.deregister(name: id)
+        github.register(name: id, busy: false)
+        engine.runnerDirectory.invalidate(account: "github")
+        await engine.recoverIdleBusyRecords()
+        XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .ready)
+    }
+
+    /// A warm instance the reclaim found a busy registration for goes back to `.warm`, not `.ready`, once it is idle.
+    func testAWarmRecordLeftBusyByTheReclaimReturnsToWarm() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(github: github)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        let id = "kinhin-1700000000-aaaa0134"
+        var warm = warmRecord(id)
+        warm.pooled = true
+        engine.store.upsert(warm)
+        github.register(name: id, busy: true)
+        // Deferred (it throws): the registration is busy, which is the state under test.
+        _ = try? await engine.reclaimIdleInstances()
+        XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .busy)
+
+        github.deregister(name: id)
+        engine.runnerDirectory.invalidate(account: "github")
+        await engine.recoverIdleBusyRecords()
+        XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .warm)
+    }
+
+    /// Under host pressure, only running work holds new instances: queued-only demand is not blocked.
+    func testOnlyRunningWorkCountsForThePressureHold() {
+        let engine = makeEngine()
+        var ready = VMRecord(id: "kinhin-1700000000-aaaa0135", phase: .ready)
+        ready.runtime = RuntimeID.tart.rawValue
+        engine.store.upsert(ready)
+        XCTAssertFalse(engine.workIsRunning)
+        ready.phase = .busy
+        engine.store.upsert(ready)
+        XCTAssertTrue(engine.workIsRunning)
+    }
+
+    /// An instance the reclaim holds is not scheduled for teardown by a reconcile pass, until the reclaim releases it.
+    func testAReservedInstanceIsNotScheduledForTeardown() {
+        let engine = makeEngine()
+        let id = "kinhin-1700000000-aaaa0120"
+        engine.store.upsert(warmRecord(id))
+        XCTAssertNotNil(engine.reserveForReclaim(id))
+        XCTAssertFalse(engine.scheduleDelete(id: id, reason: "retrying failed teardown"))
+        engine.releaseReclaim(id)
+        XCTAssertTrue(engine.scheduleDelete(id: id, reason: "retrying failed teardown"))
     }
 
     func testAStaleOrFailedQueueReadIsNeverIdle() async {

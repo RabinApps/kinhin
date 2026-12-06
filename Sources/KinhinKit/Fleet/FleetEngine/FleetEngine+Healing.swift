@@ -83,29 +83,59 @@ extension FleetEngine: HealingActions {
     static let queueFreshness: TimeInterval = TimeInterval(PollCadence.idleInterval * 3)
 
     /// Whether the fleet has no job, no queued work it can see, and no spawn in flight. A forge whose queue read
-    /// failed, or a queue read older than `queueFreshness`, counts as unknown, so it is never idle.
+    /// failed, a queue read older than `queueFreshness`, or a configured account with no attached forge (whose queue
+    /// is not read at all) counts as unknown, so it is never idle. A job the forge says is running on an instance
+    /// counts as work even when its record reads `.ready` (a persistent runner stays `.ready` while it works).
     func fleetIsIdle() async -> Bool {
+        let detached = forgeState.withLock { state in
+            config.accounts.contains { state.byPlatform[$0.name] == nil }
+        }
+        guard !detached else { return false }
         let status = await statusBox.get()
         let queueFailed = (status.alerts ?? []).contains { $0.source.hasPrefix("queue:") }
         let fresh = status.queuePolledAt.map { Date().timeIntervalSince($0) < Self.queueFreshness } ?? false
         let queued: Int? = queueFailed || !fresh ? nil : status.queuedJobs?.count
-        return FleetIdleness.isIdle(phases: store.all.map(\.phase), queuedJobs: queued)
+        let records = store.all
+        let running = records.filter { $0.job != nil || $0.runningJobs?.isEmpty == false }.count
+        return FleetIdleness.isIdle(phases: records.map(\.phase), queuedJobs: queued, runningJobs: running)
+    }
+
+    /// Whether some instance is running a job right now: a `.busy` record, or one the forge attributes a job to.
+    var workIsRunning: Bool {
+        store.all.contains { $0.phase == .busy || $0.job != nil || $0.runningJobs?.isEmpty == false }
     }
 
     /// Whether host CPU or RAM is sustained over the threshold right now (warm top-up pauses while it is).
     var hostUnderPressure: Bool { hostPressure.withLock { !$0.sustained.isEmpty } }
 
+    /// Whether the warm pool stays empty because the idle reclaim emptied it in this idle episode. The hold ends,
+    /// and is forgotten, as soon as the fleet is no longer idle.
+    func idleReclaimHolds() async -> Bool {
+        guard idleReclaimed.withLock({ $0 }) else { return false }
+        if await fleetIsIdle() { return true }
+        idleReclaimed.withLock { $0 = false }
+        return false
+    }
+
     /// Takes one instance out of the pool for deletion, atomically: only a `.warm` or `.ready` record is moved to
     /// `.deleting`, so a concurrent `claimWarm` (which needs `.warm`) cannot claim it afterwards. Returns the phase
     /// it had, so a reclaim that does not go ahead can put it back; nil when nothing was reserved.
     func reserveForReclaim(_ id: String) -> VMPhase? {
+        // Marked before the phase changes, so no reconcile pass can see `.deleting` for it without the mark.
+        deletes.withLock { _ = $0.reclaiming.insert(id) }
         var previous: VMPhase?
         _ = store.update(id: id) { record in
             guard record.phase == .warm || record.phase == .ready else { return }
             previous = record.phase
             record.phase = .deleting
         }
+        if previous == nil { releaseReclaim(id) }
         return previous
+    }
+
+    /// Hands an instance back to the reconcile pass once the reclaim is done with it.
+    func releaseReclaim(_ id: String) {
+        deletes.withLock { _ = $0.reclaiming.remove(id) }
     }
 
     /// Removes the forge registrations of `id`'s runners before its VM is torn down. Once a registration is gone the
@@ -126,11 +156,14 @@ extension FleetEngine: HealingActions {
 
     /// The fleet has stayed idle for `healing.idle_grace` seconds and has idle instances or leftover VMs to reclaim.
     /// Raised only while the fleet stays idle: the idle clock restarts the moment work returns, and the signal's
-    /// budget clears with it (the healing agent forgets a pair whose problem is no longer live).
+    /// budget clears with it (the healing agent forgets a pair whose problem is no longer live). Once nothing is
+    /// left to reclaim the clock restarts too, so instances that appear later are not reclaimed at once by an episode
+    /// whose grace period (and reclaim) already ran.
     func fleetIdleSignal(now: Date) async -> HealingSignal? {
         let grace = config.healing.idleGrace
         guard config.healing.idleReclaim != .off, await fleetIsIdle() else {
             idleSince.withLock { $0 = nil }
+            idleReclaimed.withLock { $0 = false }
             return nil
         }
         let since = idleSince.withLock { state -> Date in
@@ -141,22 +174,29 @@ extension FleetEngine: HealingActions {
         guard now.timeIntervalSince(since) >= TimeInterval(grace) else { return nil }
         let reclaimable = store.all.contains { $0.phase == .ready || $0.phase == .warm }
         if !reclaimable {
-            guard await !leftoverVMs().isEmpty else { return nil }
+            guard await !leftoverVMs().isEmpty else {
+                // Nothing to reclaim: this episode is done, and the next one starts its own grace period.
+                idleSince.withLock { $0 = nil }
+                return nil
+            }
         }
         return HealingSignal(
             kind: .fleetIdle,
             detail: "the fleet has been idle for \(grace / 60) minute(s); idle instances can be reclaimed")
     }
 
-    /// Tart VMs kinhin made that no record tracks: scratch VMs from a killed image bake, or runners a previous
-    /// daemon left behind. Base and named images are never included.
+    /// Tart VMs kinhin made that no record tracks: runners a previous daemon left behind. Base and named images are
+    /// never included, and neither are image-bake scratch VMs: a bake can run in another process (`kinhin prepare`,
+    /// the app) that this daemon cannot see, so a scratch VM may belong to a bake in progress. The next bake's own
+    /// sweep and `kinhin cleanup` remove the ones a killed bake left.
     func leftoverVMs() async -> [String] {
-        let tracked = Set(store.all.map(\.id))
         // A listing that fails means no leftovers this pass, which is the safe answer.
         let plan = try? await CleanupPlan.plan(
             targets: CleanupPlan.Targets(vms: true), tart: tart, baseImage: config.image,
             namedImages: config.images.map(\.name), cacheRoot: URL(fileURLWithPath: "/"))
-        return ((plan?.vms ?? []) + (plan?.scratchVMs ?? [])).filter { !tracked.contains($0) }
+        // Read after the listing: a record created while it ran tracks its VM, which is then not a leftover.
+        let tracked = Set(store.all.map(\.id))
+        return (plan?.vms ?? []).filter { !tracked.contains($0) && !$0.hasPrefix(ImagePreparer.scratchPrefix) }
     }
 
     /// The idle reclaim: deletes every ready and warm instance, plus any leftover VM no record tracks, but only while
@@ -179,9 +219,19 @@ extension FleetEngine: HealingActions {
         var removed: [String] = []
         var retained: [String] = []
         var busy = false
+        // The warm pool is not refilled behind the reclaim's back while it runs, nor for the rest of the idle episode
+        // once it removed something (see `idleReclaimHolds`).
+        let alreadyHeld = idleReclaimed.withLock { held in
+            defer { held = true }
+            return held
+        }
+        defer {
+            if removed.isEmpty, !alreadyHeld { idleReclaimed.withLock { $0 = false } }
+        }
         for record in candidates {
             guard await fleetIsIdle() else { break }
             guard let previous = reserveForReclaim(record.id) else { continue }
+            defer { releaseReclaim(record.id) }
             do {
                 try await clearRegistrations(of: record.id)
             } catch RegistrationClearance.busy {
@@ -189,6 +239,9 @@ extension FleetEngine: HealingActions {
                 updateRecord(record.id) { $0.phase = .busy }
                 busy = true
                 break
+            } catch let cancelled as CancellationError {
+                updateRecord(record.id) { $0.phase = previous }
+                throw cancelled
             } catch {
                 Log.warn(record.id, "keeping: could not clear its runner registrations (\(error.localizedDescription))")
                 updateRecord(record.id) { $0.phase = previous }
@@ -206,11 +259,20 @@ extension FleetEngine: HealingActions {
         // Leftover VMs have no record, so nothing else can be using them: stop and delete them like any VM.
         for vm in leftovers where !busy {
             guard await fleetIsIdle() else { break }
+            // A record that took the name since the listing owns the VM now.
+            guard !store.all.contains(where: { $0.id == vm }) else { continue }
             do {
-                // Not running (or already stopped) is what the delete wants, so a failed stop is ignored.
-                try? await tart.stop(name: vm)
+                do {
+                    try await tart.stop(name: vm)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    // Not running (or already stopped) is what the delete wants, so a failed stop is ignored.
+                }
                 try await tart.delete(name: vm)
                 removed.append(vm)
+            } catch let cancelled as CancellationError {
+                throw cancelled
             } catch {
                 Log.warn(vm, "could not remove leftover VM (\(error.localizedDescription))")
                 retained.append(vm)

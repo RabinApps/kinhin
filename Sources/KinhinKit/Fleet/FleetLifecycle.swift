@@ -592,7 +592,9 @@ extension FleetEngine {
     @discardableResult
     func scheduleDelete(id: String, reason: String) -> Bool {
         deletes.withLock { state in
-            guard state.tasks[id] == nil, !state.inFlight.contains(id) else { return false }
+            guard state.tasks[id] == nil, !state.inFlight.contains(id), !state.reclaiming.contains(id) else {
+                return false
+            }
             // The task removes itself under this same lock, so it cannot finish before it is stored.
             state.tasks[id] = Task { [weak self] in
                 await self?.deleteVMRecord(id: id, reason: reason)

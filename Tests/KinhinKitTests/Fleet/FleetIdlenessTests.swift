@@ -25,6 +25,10 @@ final class FleetIdlenessTests: XCTestCase {
         XCTAssertFalse(FleetIdleness.isIdle(phases: [.ready], queuedJobs: 3))
     }
 
+    func testARunningJobOnAReadyRunnerMakesTheFleetBusy() {
+        XCTAssertFalse(FleetIdleness.isIdle(phases: [.ready], queuedJobs: 0, runningJobs: 1))
+    }
+
     func testAnUnknownQueueIsNotIdle() {
         XCTAssertFalse(FleetIdleness.isIdle(phases: [.ready], queuedJobs: nil))
     }

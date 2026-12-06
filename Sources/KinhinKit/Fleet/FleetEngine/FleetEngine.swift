@@ -162,6 +162,9 @@ public final class FleetEngine: Sendable {
     let hostPressure = Mutex(HostPressureWindow())
     /// When the fleet last became idle (nil while it is not), for the `healing.idle_grace` period.
     let idleSince = Mutex<Date?>(nil)
+    /// Whether the idle reclaim removed instances in the current idle episode. While it holds, the warm pool is not
+    /// refilled (that would undo the reclaim); it clears the moment work returns.
+    let idleReclaimed = Mutex(false)
     let hostUsage: any HostUsageSampling
     /// The last `tart list`, so a reconcile pass does not list again, and the named images whose warm
     /// pool was skipped for being unprepared, so the skip is logged once rather than every pass.
