@@ -66,6 +66,12 @@ extension ConfigLoader {
         if let e = vm.ephemeral { cfg.vm.ephemeral = e }
         if let cpu = vm.cpu { cfg.vm.cpuCount = cpu }
         if let mem = vm.memoryGB { cfg.vm.memoryGB = mem }
+        if let disk = vm.diskGB {
+            guard disk >= 1 else { throw ConfigError.invalid("vm.disk_gb must be >= 1") }
+            cfg.vm.diskGB = disk
+            // The planning footprint follows the real disk unless `disk_gb` says otherwise.
+            if cfg.diskGB == nil { cfg.diskGB = disk }
+        }
     }
 
     /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,

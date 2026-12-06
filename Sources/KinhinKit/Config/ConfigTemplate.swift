@@ -121,6 +121,8 @@ extension ConfigLoader {
 
         # Optional overrides:
         # disk_gb: 50          # disk each new instance is expected to use (planning only; resizes nothing)
+        # vm:
+        #   disk_gb: 120       # Tart: grow each VM's virtual disk to this size (grow only; applied on clone and on recovery of a stopped VM)
         # tart_path: /opt/homebrew/bin/tart
         # tart_softnet: true   # isolate runner VMs from each other and the LAN (needs softnet; see docs/runtimes.md)
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).

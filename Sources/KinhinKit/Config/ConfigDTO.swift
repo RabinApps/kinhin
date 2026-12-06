@@ -82,11 +82,13 @@ public struct PartialConfig: Decodable {
         var cpu: Int?
         var memoryGB: Int?
         var ephemeral: Bool?
+        var diskGB: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case cpu
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
     }
 

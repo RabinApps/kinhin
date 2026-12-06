@@ -9,11 +9,15 @@ public struct KinhinConfig: Sendable, Equatable {
         public var memoryGB: Int
         /// Delete each VM as soon as its job finishes (ephemeral mode).
         public var ephemeral: Bool
+        /// Virtual disk (GB) each Tart VM is grown to (`vm.disk_gb`). Grow only: a clone never shrinks below the
+        /// size it inherits from its image. nil keeps the image's size.
+        public var diskGB: Int?
 
         enum CodingKeys: String, CodingKey {
             case cpuCount = "cpu"
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
 
         public static let `default` = VM(cpuCount: 4, memoryGB: 8, ephemeral: true)
