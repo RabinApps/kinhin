@@ -239,6 +239,10 @@ extension FleetEngine {
         var byContainerPool: [String: Int] = [:]
         /// The same jobs per account and named container pool.
         var byForgeContainerPool: [String: [String: Int]] = [:]
+        /// Every account with Tart jobs, with its jobs per image (empty without images or projects).
+        var byForgeImage: [String: [String: Int]] = [:]
+        /// `queueDatesByForge` per named container pool or Tart image.
+        var queueDatesByMember: [String: [ScalePlan.IdleKey: [Date]]] = [:]
         /// Jobs waiting on an image bake, for the status snapshot.
         var imageNotices: Set<String> = []
         /// Accounts whose queue could not be read this pass. A failed read is
@@ -269,6 +273,7 @@ extension FleetEngine {
         var demand = Demand()
         var perForgeJobs: [String: (attribution: Bool, jobs: [ForgeJob])] = [:]
         var queueOrder: [(account: String, jobs: [ForgeJob])] = []
+        var imageOfJob: [String: String] = [:]
         var answeredQueue = false
         // Every forge's queue (and its project-image resolution) is read
         // concurrently, bounded; the results are folded in account order so
@@ -338,6 +343,10 @@ extension FleetEngine {
                     demand.byPool[poolID, default: 0] += count
                 }
                 for (image, count) in projectDemand.byImage { demand.byImage[image, default: 0] += count }
+                if pools[.tart] != nil, !routerState.images.isEmpty || !routerState.projects.isEmpty {
+                    demand.byForgeImage[forge.account] = projectDemand.byImage
+                }
+                imageOfJob.merge(projectDemand.imageOfJob) { first, _ in first }
                 let containerPools = routerState.model.demandByContainerPool(for: jobs)
                 if !containerPools.isEmpty { demand.byForgeContainerPool[forge.account] = containerPools }
                 for (pool, count) in containerPools {
@@ -351,8 +360,11 @@ extension FleetEngine {
                 await statusBox.modify { $0.setAlert("queue:\(forge.account)", message) }
             }
         }
-        var queue = Self.queueSnapshot(queueOrder, runtime: { routerState.model.runtime(for: $0) })
+        var queue = Self.queueSnapshot(
+            queueOrder, runtime: { routerState.model.runtime(for: $0) },
+            member: { Self.queueMember($1, account: $0, model: routerState.model, imageOfJob: imageOfJob) })
         demand.queueDatesByForge = queue.datesByForge
+        demand.queueDatesByMember = queue.datesByMember
         demand.pinnedPools = applyPins(to: &queue, failedForges: demand.failedForges)
         publishQueueTelemetry(
             byForge: demand.byForge, byPool: demand.byPool, byContainerPool: demand.byContainerPool,
@@ -442,6 +454,8 @@ extension FleetEngine {
             warmShape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB), imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
         input.priorityPools = demand.pinnedPools
+        input.perAccount = .init(
+            containerPools: demand.byForgeContainerPool, images: demand.byForgeImage, dates: demand.queueDatesByMember)
         input.borrow = routerState.borrow
         input.shapes = ScalePlan.countedShapes(of: config)
         // Named container pools: their demand, shapes and the budget they share (none without `pools:`).

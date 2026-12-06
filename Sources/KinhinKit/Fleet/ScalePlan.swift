@@ -38,6 +38,8 @@ struct ScalePlan: Equatable {
         var attached: Set<String>
         /// Each account's queued jobs' created dates, oldest first, for first-in, first-out account choice.
         var queueDatesByAccount: [String: [RuntimeID: [Date]]] = [:]
+        /// The same queue per account and named container pool or Tart image (`ScalePlan+Account`).
+        var perAccount = PerAccount()
         /// Accounts whose queue could not be read this pass.
         var failedForges: Set<String> = []
         var runnersPerVM = 1
@@ -347,20 +349,8 @@ struct ScalePlan: Equatable {
             // A `min_runners` top-up ignores the count caps, but must not overfill the host.
             if topUpOverfills(chosen, records: sim, input: input, reserved: reserved[chosen] ?? 0) { break }
 
-            // The account for the instance: the one whose queued jobs it can serve, oldest job first (the most
-            // unmet demand without queue dates), counting the instances that already cover each account's jobs.
-            let account = account(for: chosen, totals: totals, records: sim, input: input)
-
-            // The image for a Tart slot, counting only instances that serve demand (warm ones do not).
-            var image: String?
-            if chosen == .tart {
-                var served: [String: Int] = [:]
-                for record in sim
-                where pool(of: record, input: input) == .tart && servesImageDemand(record, input: input) {
-                    served[record.image ?? "", default: 0] += 1
-                }
-                image = chooseImage(queuedTart: queuedTart, byImage: input.imageDemand, active: served)
-            }
+            // The image for a Tart slot.
+            let image = chosen == .tart ? slotImage(records: sim, queuedTart: queuedTart, input: input) : nil
             // The named container pool for an Apple container slot; none fits: try the other runtimes.
             var pool: String?
             if chosen == .appleContainer, !input.containerPools.isEmpty {
@@ -371,6 +361,9 @@ struct ScalePlan: Equatable {
                 pool = picked
             }
 
+            // The account comes last: the one whose queued jobs this pool or image can serve (`account(for:)`).
+            let member = slotMember(chosen, image: image, pool: pool)
+            let account = account(for: chosen, member: member, totals: totals, records: sim, input: input)
             out.append(Slot(account: account, runtime: chosen, image: image, pool: pool))
             sim.append(simulated(out[out.count - 1], id: "plan-\(out.count)"))
         }
