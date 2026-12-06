@@ -155,8 +155,22 @@ extension RunnerBootstrap {
         labels: [String],
         ephemeral: Bool,
         name: String,
-        runnerCount: Int = 1
+        runnerCount: Int = 1,
+        isolatedUsers: Bool = true
     ) -> String {
+        if isolatedUsers && runnerCount > 1 {
+            // Same cleanup as the shared layout; the runner users are created by the isolated body.
+            return """
+                set -euo pipefail
+                export RUNNER_ALLOW_RUNASROOT=1
+                \(stopLeftoverAgentScript(executable: "Runner.Listener"))
+
+                \(isolatedGitHubRegistrationBody(
+                    configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
+                    runnerCount: runnerCount, templateDirectory: "/opt/actions-runner",
+                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" }))
+                """
+        }
         let labelList = labels.joined(separator: ",")
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
         var blocks = ""
@@ -208,8 +222,19 @@ extension RunnerBootstrap {
         labels: [String],
         name: String,
         runnerCount: Int = 1,
-        agentDirectory: String = "/opt/gitea-runner"
+        agentDirectory: String = "/opt/gitea-runner",
+        isolatedUsers: Bool = true
     ) -> String {
+        if isolatedUsers && runnerCount > 1 {
+            return """
+                set -euo pipefail
+                \(stopLeftoverAgentScript(executable: "gitea-runner", arguments: ["daemon"]))
+
+                \(isolatedGiteaRegistrationBody(
+                    instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
+                    agentDirectory: agentDirectory))
+                """
+        }
         let labelList = labels.joined(separator: ",")
         let count = max(1, runnerCount)
         var blocks = ""

@@ -354,6 +354,24 @@ final class HostRuntimeTests: XCTestCase {
             id: "kinhin-host1", route: RepoRoute(repo: "acme", image: "img", ephemeral: true, bootTimeout: 5))
     }
 
+    /// The host runs every runner as the Mac's own user: no per-runner users, no prelude, no toolchain copy.
+    func testHostMultiRunnerScriptKeepsTheSharedLayout() async throws {
+        let (runtime, _, agentDir) = makeRuntime()
+        FileManager.default.createFile(atPath: agentDir.appendingPathComponent("config.sh").path, contents: Data())
+        let github = GitHubForge(
+            credentials: .github(token: "t", scope: "acme/widgets"),
+            labels: ["kinhin"], client: FakeGitHub())
+        let script = try await runtime.registrationScript(
+            forge: github, token: "T", name: "kinhin-host1", runnerCount: 3,
+            route: RepoRoute(repo: "acme", image: "img", ephemeral: true, bootTimeout: 5),
+            labels: ["kinhin", "kinhin-host"])
+        XCTAssertFalse(script.contains("kinhin-r"), "the Mac's own user runs every runner")
+        XCTAssertFalse(script.contains("useradd"), script)
+        XCTAssertFalse(script.contains("kinhin_copy_tree"), "no toolchain copy on the host")
+        XCTAssertFalse(script.contains("kinhin_home_of"), script)
+        XCTAssertEqual(script.components(separatedBy: "nohup ./run.sh").count - 1, 3, "three shared-layout runners")
+    }
+
     // MARK: - Pool labels
 
     func testHostPoolRegistersWithExclusiveMarker() {

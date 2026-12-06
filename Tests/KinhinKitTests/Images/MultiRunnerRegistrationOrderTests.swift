@@ -22,10 +22,13 @@ final class MultiRunnerRegistrationOrderTests: XCTestCase {
     /// writes `.runner` into the working directory) and its daemon starts only after that runner's registration.
     /// The macOS VM script and the Linux/container script are the same flow, differing in the agent directory.
     func testGiteaRunnersRegisterBeforeTheyStart() throws {
+        // The shared layout: the isolated layout (default for guests) is checked in RunnerUserIsolationTests.
         let mac = RunnerBootstrap.giteaRegistrationScript(
-            instance: "https://gitea.example", token: "TOKEN", labels: ["x"], name: "kinhin-1", runnerCount: 3)
+            instance: "https://gitea.example", token: "TOKEN", labels: ["x"], name: "kinhin-1", runnerCount: 3,
+            isolatedUsers: false)
         let linux = RunnerBootstrap.linuxGiteaRegistrationScript(
-            instance: "https://gitea.example", token: "TOKEN", labels: ["x"], name: "kinhin-1", runnerCount: 3)
+            instance: "https://gitea.example", token: "TOKEN", labels: ["x"], name: "kinhin-1", runnerCount: 3,
+            isolatedUsers: false)
         for script in [mac, linux] {
             let lines = script.split(separator: "\n").map(String.init)
             XCTAssertEqual(lines.filter { $0.contains("gitea-runner\" register") }.count, 3)
