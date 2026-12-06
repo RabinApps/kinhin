@@ -4,6 +4,11 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- `tart_cache:` (`max_gb`, `max_age_days`) bounds Tart's own OCI pull cache, which grew without limit (a host reached 144 GB). kinhin runs `tart prune` with those limits on the daily cache sweep and when disk pressure triggers healing, skipping while a `tart pull` or `tart clone` runs or a pull finished under an hour ago. Unset, nothing changes. See [Expiry and pruning](docs/toolchains.md#expiry-and-pruning) ([#175](https://github.com/RabinApps/kinhin/issues/175)).
+- The healing agent's `prune_tart_cache` fix runs on disk pressure whenever `tart_cache:` is set, even with toolchain `auto_prune` off.
+
 **Fixed**
 
 - With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).
