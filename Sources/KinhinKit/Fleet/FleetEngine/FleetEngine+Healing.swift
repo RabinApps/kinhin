@@ -53,6 +53,7 @@ extension FleetEngine: HealingActions {
         }
         signals += await spawnFailureSignals(now: now)
         signals += imageUpdateSignals()
+        signals += hostPressureSignals(now: now)
         // The setup checklist spawns processes and reads the Keychain: run it once, then again only while it
         // reported problems (to see them fixed) or runners keep failing (to learn why), at most once a probeTTL.
         let cached = healing.cachedProbe("setup")
@@ -62,6 +63,119 @@ extension FleetEngine: HealingActions {
         // One signal per problem: the first source wins.
         var seen: Set<String> = []
         return signals.filter { seen.insert($0.key).inserted }
+    }
+
+    /// Host CPU or RAM that has stayed over the threshold for the whole window. Each pass takes one host sample
+    /// (the CPU reading is a delta since the previous pass, so the first pass reads nothing).
+    func hostPressureSignals(now: Date) -> [HealingSignal] {
+        let sustained = hostPressure.withLock { $0.record(hostUsage.sample(), now: now) }
+        return sustained.sorted { $0.rawValue < $1.rawValue }.map { resource in
+            let what = resource == .cpu ? "CPU" : "memory"
+            return HealingSignal(
+                kind: .hostPressure, subject: resource.rawValue,
+                detail: "host \(what) has stayed above \(Int(HostPressureWindow.defaultThreshold))% for "
+                    + "\(Int(HostPressureWindow.defaultWindow / 60)) minutes")
+        }
+    }
+
+    /// A queue read older than this is not trusted as "empty" (the idle poll runs about once a minute).
+    static let queueFreshness: TimeInterval = TimeInterval(PollCadence.idleInterval * 3)
+
+    /// Whether the fleet has no job, no queued work it can see, and no spawn in flight. A forge whose queue read
+    /// failed, or a queue read older than `queueFreshness`, counts as unknown, so it is never idle.
+    func fleetIsIdle() async -> Bool {
+        let status = await statusBox.get()
+        let queueFailed = (status.alerts ?? []).contains { $0.source.hasPrefix("queue:") }
+        let fresh = status.queuePolledAt.map { Date().timeIntervalSince($0) < Self.queueFreshness } ?? false
+        let queued: Int? = queueFailed || !fresh ? nil : status.queuedJobs?.count
+        return FleetIdleness.isIdle(phases: store.all.map(\.phase), queuedJobs: queued)
+    }
+
+    /// Whether host CPU or RAM is sustained over the threshold right now (warm top-up pauses while it is).
+    var hostUnderPressure: Bool { hostPressure.withLock { !$0.sustained.isEmpty } }
+
+    /// Takes one instance out of the pool for deletion, atomically: only a `.warm` or `.ready` record is moved to
+    /// `.deleting`, so a concurrent `claimWarm` (which needs `.warm`) cannot claim it afterwards. Returns the phase
+    /// it had, so a reclaim that does not go ahead can put it back; nil when nothing was reserved.
+    func reserveForReclaim(_ id: String) -> VMPhase? {
+        var previous: VMPhase?
+        _ = store.update(id: id) { record in
+            guard record.phase == .warm || record.phase == .ready else { return }
+            previous = record.phase
+            record.phase = .deleting
+        }
+        return previous
+    }
+
+    /// Removes the forge registrations of `id`'s runners before its VM is torn down. Once a registration is gone the
+    /// runner cannot be assigned a job, so the teardown no longer races an assignment. A busy runner, or a list or
+    /// removal that fails, throws: `deleteVMRecord`'s own cleanup ignores failures, so it cannot be used here.
+    func clearRegistrations(of id: String) async throws {
+        let attached = forgeState.withLock { Array($0.byPlatform.values) }
+        for forge in attached {
+            let runners = try await runnerDirectory.freshRunners(of: forge).filter {
+                $0.name == id || $0.name.hasPrefix("\(id)-r")
+            }
+            if runners.contains(where: \.busy) { throw RegistrationClearance.busy }
+            for runner in runners {
+                try await forge.deleteRunner(id: runner.id)
+            }
+        }
+    }
+
+    /// The idle reclaim: deletes every ready and warm instance, but only while the fleet is idle. Ready instances
+    /// all get the scale-down forge re-check first, and any busy or unconfirmed one stops the whole reclaim before
+    /// anything is deleted. Each instance is reserved, its forge registrations are removed, and only then is its VM
+    /// torn down, with the fleet re-checked before each one. A fleet that is busy is deferred, not an attempt.
+    func reclaimIdleInstances() async throws -> String {
+        guard await fleetIsIdle() else {
+            throw EngineError.healingDeferred("the fleet is busy; nothing reclaimed (retried after the cooldown)")
+        }
+        let candidates = store.all.filter { $0.phase == .ready || $0.phase == .warm }
+        guard !candidates.isEmpty else { return "no idle instances to reclaim" }
+        for record in candidates where record.phase == .ready {
+            guard await confirmIdleForScaleDown(record.id) else {
+                throw EngineError.healingDeferred("a runner took a job during the reclaim; nothing reclaimed")
+            }
+        }
+        var removed: [String] = []
+        var retained: [String] = []
+        var busy = false
+        for record in candidates {
+            guard await fleetIsIdle() else { break }
+            guard let previous = reserveForReclaim(record.id) else { continue }
+            do {
+                try await clearRegistrations(of: record.id)
+            } catch RegistrationClearance.busy {
+                // A runner took a job after its confirmation: keep it, and leave the rest of the pool alone.
+                updateRecord(record.id) { $0.phase = .busy }
+                busy = true
+                break
+            } catch {
+                Log.warn(record.id, "keeping: could not clear its runner registrations (\(error.localizedDescription))")
+                updateRecord(record.id) { $0.phase = previous }
+                retained.append(record.id)
+                break
+            }
+            await deleteVMRecord(id: record.id, reason: "healing: host pressure while the fleet is idle")
+            // A record still in the store after the teardown is one that could not be removed, not a reclaim.
+            if store.all.contains(where: { $0.id == record.id }) {
+                retained.append(record.id)
+            } else {
+                removed.append(record.id)
+            }
+        }
+        if !removed.isEmpty { pollSoon() }
+        if !retained.isEmpty {
+            throw EngineError.healingFailed(
+                "could not remove \(retained.joined(separator: ", ")); removed \(removed.count) idle instance(s)")
+        }
+        if removed.isEmpty {
+            if busy { throw EngineError.healingDeferred("a runner took a job during the reclaim; nothing reclaimed") }
+            return "no idle instances to reclaim"
+        }
+        let rest = busy ? "; a runner took a job, so the rest was left in place" : ""
+        return "reclaimed \(removed.count) idle instance(s): \(removed.joined(separator: ", "))\(rest)"
     }
 
     /// The problems status alerts describe. The engine's own retries (spawn
@@ -210,6 +324,8 @@ extension FleetEngine: HealingActions {
         case .updateImage:
             guard let image = fix.subject else { throw EngineError.healingFailed("no image named for the update") }
             return try await updateImage(image)
+        case .reclaimIdleInstances:
+            return try await reclaimIdleInstances()
         case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
             throw EngineError.healingFailed("\(fix.summary) is yours to do; kinhin never does it on its own")
         }
@@ -224,4 +340,9 @@ extension FleetEngine: HealingActions {
             status.setAlert("healing", alert)
         }
     }
+}
+
+/// Why a reclaim could not clear an instance's runner registrations: a runner on it is busy.
+private enum RegistrationClearance: Error {
+    case busy
 }

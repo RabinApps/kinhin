@@ -9,14 +9,16 @@ import XCTest
 final class FleetEngineHealingTests: XCTestCase {
     private func makeEngine(
         tart: FakeTart = FakeTart(), config: KinhinConfig = makeTestConfig(),
-        host: HealingHostActions = .inert, store: FleetStore = makeTestStore()
+        host: HealingHostActions = .inert, store: FleetStore = makeTestStore(),
+        github: FakeGitHub = FakeGitHub(), sampler: (any HostUsageSampling)? = nil
     ) -> FleetEngine {
         var dependencies = FleetEngine.Dependencies(
             tokenLoader: { _, _ in "test-token" }, watchdog: Watchdog(unwatchedGrace: .zero))
         dependencies.healingHost = host
+        if let sampler { dependencies.hostUsageSampler = sampler }
         dependencies.healingTimings = HealingAgent.Timings(cooldown: 0, ageScale: 0, probeTTL: 0)
         return FleetEngine(
-            config: config, github: FakeGitHub(), tart: tart, store: store, ssh: FakeSSH(), host: testHost,
+            config: config, github: github, tart: tart, store: store, ssh: FakeSSH(), host: testHost,
             dependencies: dependencies)
     }
 
@@ -25,6 +27,92 @@ final class FleetEngineHealingTests: XCTestCase {
         record.runtime = RuntimeID.tart.rawValue
         record.updatedAt = Date().addingTimeInterval(-60)
         return record
+    }
+
+    // MARK: - Host pressure and the idle reclaim
+
+    private struct FixedSampler: HostUsageSampling {
+        let usage: HostUsage?
+        func sample() -> HostUsage? { usage }
+    }
+
+    func testHostPressureIsRaisedOnlyAfterTheWindow() async {
+        let hot = HostUsage(cpuPercent: 95, memoryUsedGB: 10, memoryTotalGB: 100)
+        let engine = makeEngine(sampler: FixedSampler(usage: hot))
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let early = await engine.healingSignals(now: start)
+        XCTAssertFalse(early.contains { $0.kind == .hostPressure })
+        let later = await engine.healingSignals(now: start.addingTimeInterval(HostPressureWindow.defaultWindow))
+        XCTAssertEqual(later.filter { $0.kind == .hostPressure }.map(\.subject), ["cpu"])
+        XCTAssertTrue(engine.hostUnderPressure)
+    }
+
+    func testTheReclaimIsDeferredWhileBusyAndRemovesWarmInstancesWhenIdle() async throws {
+        let engine = makeEngine()
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        var busy = VMRecord(id: "kinhin-1700000000-aaaa0101", phase: .busy)
+        busy.runtime = RuntimeID.tart.rawValue
+        engine.store.upsert(busy)
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0102"))
+
+        do {
+            _ = try await engine.reclaimIdleInstances()
+            XCTFail("a busy fleet must defer the reclaim")
+        } catch EngineError.healingDeferred(let reason) {
+            XCTAssertTrue(reason.contains("busy"))
+        }
+        XCTAssertNotNil(engine.store.all.first { $0.id == "kinhin-1700000000-aaaa0102" })
+
+        var failed = busy
+        failed.phase = .failed
+        engine.store.upsert(failed)
+        let detail = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(detail.contains("kinhin-1700000000-aaaa0102"), detail)
+        XCTAssertNil(engine.store.all.first { $0.id == "kinhin-1700000000-aaaa0102" })
+    }
+
+    /// A warm instance whose runner registration is busy on the forge is not torn down: the reclaim stops, the
+    /// record goes back to `.busy`, and the attempt is deferred.
+    func testABusyRegistrationStopsTheReclaimBeforeTeardown() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(github: github)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        let id = "kinhin-1700000000-aaaa0105"
+        engine.store.upsert(warmRecord(id))
+        github.register(name: id, busy: true)
+
+        do {
+            _ = try await engine.reclaimIdleInstances()
+            XCTFail("a busy registration must stop the reclaim")
+        } catch EngineError.healingDeferred(let reason) {
+            XCTAssertTrue(reason.contains("took a job"), reason)
+        }
+        XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .busy)
+    }
+
+    func testAStaleOrFailedQueueReadIsNeverIdle() async {
+        let engine = makeEngine()
+        var warm = warmRecord("kinhin-1700000000-aaaa0103")
+        warm.runtime = RuntimeID.tart.rawValue
+        engine.store.upsert(warm)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date().addingTimeInterval(-3600)
+        }
+        let stale = await engine.fleetIsIdle()
+        XCTAssertFalse(stale)
+        await engine.statusBox.modify {
+            $0.queuePolledAt = Date()
+            $0.setAlert("queue:work", "503")
+        }
+        let failed = await engine.fleetIsIdle()
+        XCTAssertFalse(failed)
     }
 
     // MARK: - Teardown and alerts

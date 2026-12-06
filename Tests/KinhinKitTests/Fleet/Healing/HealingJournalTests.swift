@@ -26,6 +26,16 @@ final class HealingJournalTests: XCTestCase {
         XCTAssertEqual(journal.events.count, HealingJournal.capacity)
     }
 
+    func testAnOpenEventSurvivesAFullJournal() {
+        var journal = HealingJournal()
+        let surfaced = event(.surfaced, detail: "still waiting")
+        journal.append(surfaced)
+        for _ in 0..<(HealingJournal.capacity + 20) { journal.append(event(.succeeded)) }
+        XCTAssertEqual(journal.events.count, HealingJournal.capacity)
+        XCTAssertNotNil(journal.event(surfaced.id), "an open event is never evicted for history")
+        XCTAssertEqual(journal.events.first?.id, surfaced.id)
+    }
+
     func testSaveAndLoadRoundTripOwnerOnly() throws {
         var journal = HealingJournal()
         journal.append(event(.succeeded))

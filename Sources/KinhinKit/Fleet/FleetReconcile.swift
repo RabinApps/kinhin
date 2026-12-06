@@ -616,7 +616,8 @@ extension FleetEngine {
     /// Starts the warm instances planned per image (cloned and booted, never registered) unless the
     /// disk is short. A named image that is not prepared yet has nothing to clone, so it is skipped.
     func topUpWarmPool(_ spawns: [String: Int], diskBlocked: Bool) async {
-        guard !spawns.isEmpty, !diskBlocked else { return }
+        // Warm instances are what the idle reclaim deletes: while host pressure asks for that, none are refilled.
+        guard !spawns.isEmpty, !diskBlocked, !hostUnderPressure else { return }
         var wanted = spawns
         var listed: [TartVM] = []
         let named = spawns.keys.filter { !$0.isEmpty }
@@ -636,6 +637,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
+        // The listing above suspends: pressure that started during it must still stop the refill.
+        guard !hostUnderPressure else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)

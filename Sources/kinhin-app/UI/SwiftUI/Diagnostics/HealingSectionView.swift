@@ -121,7 +121,7 @@ extension HealingPresentation.Item {
         case .failed, .surfaced: return .error
         case .pending: return .warn
         case .running: return .accent
-        case .dismissed, .expired: return .neutral
+        case .dismissed, .expired, .deferred: return .neutral
         }
     }
 }
