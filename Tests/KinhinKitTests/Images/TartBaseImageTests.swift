@@ -30,6 +30,23 @@ final class TartBaseImageTests: XCTestCase {
         XCTAssertEqual(TartBaseImage.shortName(for: "tahoe-base"), "tahoe-base")
     }
 
+    func testUntaggedDropsTheTagAndKeepsARegistryPort() {
+        XCTAssertEqual(
+            TartBaseImage.untagged("ghcr.io/cirruslabs/macos-tahoe-base:latest"),
+            "ghcr.io/cirruslabs/macos-tahoe-base")
+        XCTAssertEqual(
+            TartBaseImage.untagged("ghcr.io/cirruslabs/macos-tahoe-base"), "ghcr.io/cirruslabs/macos-tahoe-base")
+        XCTAssertEqual(TartBaseImage.untagged("localhost:5000/team/app:1.0"), "localhost:5000/team/app")
+        XCTAssertEqual(TartBaseImage.untagged("localhost:5000/team/app"), "localhost:5000/team/app")
+        XCTAssertEqual(TartBaseImage.untagged("tahoe-base:latest"), "tahoe-base")
+        XCTAssertEqual(
+            TartBaseImage.untagged("ghcr.io/cirruslabs/ubuntu@sha256:\(Self.digest)"),
+            "ghcr.io/cirruslabs/ubuntu@sha256:\(Self.digest)", "a digest-only reference keeps its digest")
+        XCTAssertEqual(
+            TartBaseImage.untagged("localhost:5000/team/app:1.0@sha256:\(Self.digest)"),
+            "localhost:5000/team/app@sha256:\(Self.digest)")
+    }
+
     func testResolveSourceKeepsCuratedNamesPinnedToTheirReference() {
         XCTAssertEqual(
             TartBaseImage.resolveSource(preparedName: "macos-sequoia-base"),
