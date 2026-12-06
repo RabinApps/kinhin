@@ -11,6 +11,8 @@ extension TartController {
     }
 
     public func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {
+        // A configured TART_HOME on a volume that is away: stop before tart touches anywhere else, as clone/run/pull do.
+        try StoragePreflight.live.requireReady(.tartHome)
         guard spaceBudgetGB != nil || olderThanDays != nil else { return }
         let result = try await exec(
             Self.pruneCacheArguments(spaceBudgetGB: spaceBudgetGB, olderThanDays: olderThanDays), timeout: 600)

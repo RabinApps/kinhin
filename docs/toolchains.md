@@ -414,7 +414,7 @@ share state.
 
 Tart keeps every pulled OCI layer in its own cache (`$TART_HOME/cache/OCIs`, default `~/.tart/cache/OCIs`), which
 `toolchain_cache:` does not cover. It grows without bound unless you bound it. `tart_cache:` runs `tart prune` with
-your limits, in the same daily sweep and in the same `prune_toolchain_cache` fix:
+your limits, in the same daily sweep and in its own `prune_tart_cache` healing fix on disk pressure:
 
 ```yaml
 # config.yaml

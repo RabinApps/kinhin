@@ -67,9 +67,7 @@ public struct HealingHostActions: Sendable {
             let megabytes = report.freedBytes / 1_048_576
             return "freed \(megabytes) MB from \(report.entries.count) cache entr(ies)"
         },
-        pruneTartCache: { config in
-            try await TartCachePrune.run(config: config) ?? "Tart's cache is not bounded"
-        },
+        pruneTartCache: { config in try await pruneTartCacheFix(config: config) },
         pruneImages: { config, fleet in
             let inventory = try await ImageInventory.probe(config: config)
             let plan = ImagePrunePlan.plan(inventory: inventory, config: config, fleet: fleet)
@@ -135,4 +133,17 @@ public struct HealingHostActions: Sendable {
             try await ImageBuildService.update(image, config: config)
             return "rebuilt \(image) from the latest version"
         })
+
+    /// The `prune_tart_cache` fix. A prune the pull guard holds back did nothing, so it throws
+    /// `EngineError.healingDeferred` and the agent gives the try back instead of journaling a success.
+    static func pruneTartCacheFix(
+        config: KinhinConfig, pullGuard: TartPullGuard = .live(), tart: (any TartControlling)? = nil
+    ) async throws -> String {
+        do {
+            return try await TartCachePrune.run(config: config, pullGuard: pullGuard, tart: tart)
+                ?? "Tart's cache is not bounded"
+        } catch let deferred as TartCachePrune.Deferred {
+            throw EngineError.healingDeferred(deferred.reason)
+        }
+    }
 }

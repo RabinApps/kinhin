@@ -67,6 +67,7 @@ final class TartCachePruneTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // A scratch directory that is already gone (or was never made) is nothing to clean up.
         try? FileManager.default.removeItem(at: markerDirectory)
         try super.tearDownWithError()
     }
@@ -82,22 +83,50 @@ final class TartCachePruneTests: XCTestCase {
         try text.write(to: marker, atomically: true, encoding: .utf8)
     }
 
-    func testARunningPullSkipsThePrune() async throws {
+    /// The prune's error when the guard holds it back, or nil when it ran.
+    private func deferral(_ cfg: KinhinConfig, guard pullGuard: TartPullGuard, tart: FakeTart) async throws
+        -> TartCachePrune.Deferred?
+    {
+        do {
+            _ = try await TartCachePrune.run(config: cfg, pullGuard: pullGuard, tart: tart)
+            return nil
+        } catch let deferred as TartCachePrune.Deferred {
+            return deferred
+        }
+    }
+
+    func testARunningPullDefersThePrune() async throws {
         let tart = FakeTart()
         let cfg = try parse("tart_cache:\n  max_gb: 50\n")
-        let detail = try await TartCachePrune.run(
-            config: cfg, pullGuard: guardFor(pullRunning: true, now: now), tart: tart)
-        XCTAssertEqual(detail, "skipped: a tart pull is in progress")
+        let deferred = try await deferral(cfg, guard: guardFor(pullRunning: true, now: now), tart: tart)
+        XCTAssertEqual(deferred?.reason, "a tart pull or clone is in progress")
         XCTAssertTrue(tart.pruneCalls.isEmpty)
     }
 
-    func testAPullFinishedWithinAnHourSkipsThePrune() async throws {
+    func testTheHealingFixReportsAHeldBackPruneAsDeferredNotDone() async throws {
+        let tart = FakeTart()
+        let cfg = try parse("tart_cache:\n  max_gb: 50\n")
+        do {
+            let detail = try await HealingHostActions.pruneTartCacheFix(
+                config: cfg, pullGuard: guardFor(pullRunning: true, now: now), tart: tart)
+            XCTFail("a held-back prune must not report success: \(detail)")
+        } catch EngineError.healingDeferred(let reason) {
+            XCTAssertEqual(reason, "a tart pull or clone is in progress")
+        }
+        XCTAssertTrue(tart.pruneCalls.isEmpty)
+
+        let detail = try await HealingHostActions.pruneTartCacheFix(
+            config: cfg, pullGuard: guardFor(pullRunning: false, now: now), tart: tart)
+        XCTAssertEqual(detail, "pruned Tart's OCI cache (budget 50 GB)")
+        XCTAssertEqual(tart.pruneCalls.count, 1)
+    }
+
+    func testAPullFinishedWithinAnHourDefersThePrune() async throws {
         try writeMarker(String(now.addingTimeInterval(-10 * 60).timeIntervalSince1970))
         let tart = FakeTart()
         let cfg = try parse("tart_cache:\n  max_gb: 50\n")
-        let detail = try await TartCachePrune.run(
-            config: cfg, pullGuard: guardFor(pullRunning: false, now: now), tart: tart)
-        XCTAssertEqual(detail, "skipped: a tart pull finished 10 min ago")
+        let deferred = try await deferral(cfg, guard: guardFor(pullRunning: false, now: now), tart: tart)
+        XCTAssertEqual(deferred?.reason, "a tart pull finished 10 min ago")
         XCTAssertTrue(tart.pruneCalls.isEmpty)
     }
 
@@ -157,7 +186,19 @@ final class TartCachePruneTests: XCTestCase {
         XCTAssertTrue(matchedRunning)
         XCTAssertFalse(noneRunning)
         XCTAssertTrue(brokenRunning, "a check that cannot run must not be read as no pull")
-        XCTAssertEqual(matched.calls, [["/usr/bin/pgrep", "-f", "tart pull"]])
+        XCTAssertEqual(matched.calls, [["/usr/bin/pgrep", "-f", "tart (pull|clone)"]])
+    }
+
+    /// `tart clone` of a registry ref pulls into the same cache, so the live check must see it as well as `tart pull`.
+    func testThePgrepPatternMatchesPullsAndClonesOnly() throws {
+        let pattern = try NSRegularExpression(pattern: TartPullGuard.pullOrClonePattern)
+        func matches(_ line: String) -> Bool {
+            pattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+        }
+        XCTAssertTrue(matches("/opt/homebrew/bin/tart pull ghcr.io/cirruslabs/macos-sequoia-xcode:latest"))
+        XCTAssertTrue(matches("/opt/homebrew/bin/tart clone ghcr.io/cirruslabs/macos-sequoia-xcode:latest kinhin-1-a"))
+        XCTAssertFalse(matches("/opt/homebrew/bin/tart run kinhin-1-a"))
+        XCTAssertFalse(matches("/opt/homebrew/bin/tart prune --entries caches"))
     }
 }
 

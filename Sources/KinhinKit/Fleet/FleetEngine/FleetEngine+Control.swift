@@ -145,11 +145,7 @@ extension FleetEngine {
     /// disturb scaling. The pruner's grace window keeps it from racing any
     /// in-flight download or install.
     func startCachePruneSweepIfNeeded() {
-        // Telemetry measures the cache too (`kinhin.cache.size`), so it counts as a reason to sweep.
-        guard
-            ToolchainCachePolicy(from: config.toolchainCache).autoPrune || !config.projects.isEmpty
-                || telemetry.isEnabled
-        else { return }
+        guard Self.needsCacheSweep(config: config, telemetryEnabled: telemetry.isEnabled) else { return }
         cachePruneTask = Task { [weak self] () -> Void in
             while !Task.isCancelled {
                 guard let self else { return }
@@ -171,10 +167,21 @@ extension FleetEngine {
         }
     }
 
+    /// Whether the daily sweep has anything to do: the toolchain cache to prune, project images to prune, Tart's
+    /// pull cache bounded by `tart_cache:`, or telemetry, which measures the cache too (`kinhin.cache.size`).
+    static func needsCacheSweep(config: KinhinConfig, telemetryEnabled: Bool) -> Bool {
+        ToolchainCachePolicy(from: config.toolchainCache).autoPrune || !config.projects.isEmpty
+            || (config.tartCache?.isBounded ?? false) || telemetryEnabled
+    }
+
     /// One sweep, skipped when the marker says the last one was recent. The
     /// tree walk is synchronous file I/O, so it runs detached at utility
-    /// priority instead of holding a cooperative-pool thread.
-    func runCacheSweep(pruner: ToolchainCachePruner = ToolchainCachePruner()) async {
+    /// priority instead of holding a cooperative-pool thread. `tartPrune`
+    /// applies `tart_cache:` (tests pass one with a fake tart and pull guard).
+    func runCacheSweep(
+        pruner: ToolchainCachePruner = ToolchainCachePruner(),
+        tartPrune: @Sendable (KinhinConfig) async throws -> String? = { try await TartCachePrune.run(config: $0) }
+    ) async {
         guard pruner.isSweepDue(minInterval: Self.cacheSweepInterval) else { return }
         await pruneProjectImages()
         let policy = ToolchainCachePolicy(from: config.toolchainCache)
@@ -190,7 +197,9 @@ extension FleetEngine {
         noteCacheSweep(report: report, totalBytes: size)
         // Tart's own pull cache, on the same daily cadence: bounded by `tart_cache:` only, never by default.
         do {
-            if let detail = try await TartCachePrune.run(config: config) { Log.info("engine", detail) }
+            if let detail = try await tartPrune(config) { Log.info("engine", detail) }
+        } catch let deferred as TartCachePrune.Deferred {
+            Log.info("engine", "Tart's OCI cache prune \(deferred.localizedDescription)")
         } catch {
             Log.warn("engine", "could not prune Tart's OCI cache: \(error.localizedDescription)")
         }

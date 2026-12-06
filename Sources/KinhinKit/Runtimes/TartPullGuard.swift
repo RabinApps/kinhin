@@ -2,13 +2,14 @@ import Foundation
 
 /// Keeps `tart prune --entries caches` from racing a live `tart pull`. Pulls run in the fleet engine and in
 /// `kinhin image prepare`, a separate process, so an in-process lock cannot cover both. The guard therefore checks
-/// the process table for a running `tart pull`, and a marker that records when the last pull finished, so a prune
+/// the process table for a running `tart pull` or `tart clone` (a clone of a registry ref pulls it into the same
+/// cache), and a marker that records when the last pull finished, so a prune
 /// also waits out a grace window after any pull (the same one-hour rule the toolchain cache uses).
 public struct TartPullGuard: Sendable {
     /// A pull that finished less than this long ago blocks a prune.
     static let graceWindow: TimeInterval = 60 * 60
 
-    /// True while a `tart pull` process runs on this Mac.
+    /// True while a `tart pull` or `tart clone` process runs on this Mac.
     let pullInProgress: @Sendable () async -> Bool
     /// Where `TartController.pull` records when the last pull finished (Unix seconds, as text).
     let markerURL: URL
@@ -35,7 +36,7 @@ public struct TartPullGuard: Sendable {
 
     /// Why a prune must wait, or nil when it may run.
     public func blockingReason() async -> String? {
-        if await pullInProgress() { return "a tart pull is in progress" }
+        if await pullInProgress() { return "a tart pull or clone is in progress" }
         guard let finished = Self.lastPullFinished(marker: markerURL) else { return nil }
         let age = now().timeIntervalSince(finished)
         // A marker dated far in the future (clock change) must not block forever.
@@ -65,11 +66,15 @@ public struct TartPullGuard: Sendable {
         return Date(timeIntervalSince1970: seconds)
     }
 
+    /// The `pgrep -f` pattern (extended regex): `tart pull`, and `tart clone`, which pulls a registry ref itself.
+    static let pullOrClonePattern = "tart (pull|clone)"
+
     /// `pgrep -f` exits 0 when a process matches and 1 when none does. Any other outcome (pgrep broken, the check
     /// itself failing) counts as a pull in progress: skipping a prune is safe, racing a pull is not.
     static func pullProcessRunning(shell: ShellRunning) async -> Bool {
         do {
-            let result = try await shell.run(["/usr/bin/pgrep", "-f", "tart pull"], cwd: nil, timeout: 10)
+            let result = try await shell.run(
+                ["/usr/bin/pgrep", "-f", pullOrClonePattern], cwd: nil, timeout: 10)
             switch result.exitCode {
             case 0: return true
             case 1: return false
