@@ -49,6 +49,8 @@ final class ImagePreparerBakedDigestTests: XCTestCase {
         XCTAssertEqual(record.current, digest)
     }
 
+    /// `kinhin image digest` and the app's pin write `repo:tag@sha256:…`, which Tart rejects: the tag is dropped
+    /// before the pull and clone, and the record keeps the tagged reference.
     func testAnAlreadyPinnedSourceIsRecordedWithoutAskingTheRegistry() async throws {
         let tart = FakeTart()
         let store = try makeStore()
@@ -58,7 +60,8 @@ final class ImagePreparerBakedDigestTests: XCTestCase {
 
         try await preparer.run(options(source: "\(tag)@sha256:cc"))
 
-        XCTAssertEqual(tart.pullCalls, ["\(tag)@sha256:cc"])
+        XCTAssertEqual(tart.pullCalls, ["ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:cc"])
+        XCTAssertEqual(tart.cloneCalls.first?.source, "ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:cc")
         let record = try XCTUnwrap(store.record(for: "xcode"))
         XCTAssertEqual(record.source, tag)
         XCTAssertEqual(record.current, "sha256:cc")
@@ -136,30 +139,29 @@ final class ImagePreparerBakedDigestTests: XCTestCase {
         XCTAssertEqual(store.record(for: "xcode")?.source, source)
     }
 
-    /// The tag never reaches Tart: no pull or clone argument may contain `@sha256:` after a `:tag`.
-    func testNoPulledOrClonedReferenceEverKeepsATagBeforeTheDigest() async throws {
-        let tart = FakeTart()
-        var preparer = ImagePreparer(tart: tart, ssh: FakeSSH())
-        preparer.bakedImages = try makeStore()  // a digest is only resolved when a store records it
-        preparer.digestResolver = StubResolver()
-
-        try await preparer.run(options(source: tag))
-
-        for reference in tart.pullCalls + tart.cloneCalls.map(\.source) {
-            let beforeDigest = reference.components(separatedBy: "@sha256:").first ?? reference
-            XCTAssertFalse(beforeDigest.contains(":"), "\(reference) keeps a tag before its digest")
-        }
-    }
-
-    /// A source that is already pinned is used exactly as configured: it is not resolved again.
+    /// A digest-only source is used exactly as configured: it is not resolved again or rewritten.
     func testAnAlreadyPinnedSourceIsNeverRewritten() async throws {
         let tart = FakeTart()
         var preparer = ImagePreparer(tart: tart, ssh: FakeSSH())
+        preparer.bakedImages = try makeStore()  // without a store resolveSource would return before the pinned path
         preparer.digestResolver = StubResolver(digest: nil)  // would throw if asked
 
         let pinned = "ghcr.io/cirruslabs/macos-tahoe-base@sha256:cc"
         try await preparer.run(options(source: pinned))
 
         XCTAssertEqual(tart.pullCalls, [pinned])
+        XCTAssertEqual(tart.cloneCalls.first?.source, pinned)
+    }
+
+    /// Without a store nothing is recorded, but a tagged pin (port kept) still reaches Tart digest-only.
+    func testATaggedPinnedSourcePullsDigestOnlyWithoutAStore() async throws {
+        let tart = FakeTart()
+        var preparer = ImagePreparer(tart: tart, ssh: FakeSSH())
+        preparer.digestResolver = StubResolver(digest: nil)  // would throw if asked
+
+        try await preparer.run(options(source: "localhost:5000/team/app:1.0@sha256:cc"))
+
+        XCTAssertEqual(tart.pullCalls, ["localhost:5000/team/app@sha256:cc"])
+        XCTAssertEqual(tart.cloneCalls.first?.source, "localhost:5000/team/app@sha256:cc")
     }
 }

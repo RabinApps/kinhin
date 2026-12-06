@@ -17,12 +17,20 @@ extension ImagePreparer {
     /// Only when `bakedImages` is set: that is how a caller says it wants the digest recorded, and it keeps a bake
     /// that records nothing from making a registry request. A registry that cannot be asked is not an error. The
     /// bake proceeds from the tag, as it always has, and records nothing.
+    ///
+    /// A source that is already pinned is not resolved again, but its tag is dropped before it reaches Tart
+    /// (`repo:tag@sha256:…` → `repo@sha256:…`), with or without a store: the config keeps the tagged form
+    /// (`kinhin image digest` and the app's pin write it), and Tart rejects it.
     func resolveSource(_ options: Options) async throws -> ResolvedSource {
-        guard bakedImages != nil, options.source.contains("/") else { return ResolvedSource(options: options) }
+        guard options.source.contains("/") else { return ResolvedSource(options: options) }
         let source = options.source
         if let digest = TartBaseImage.digestSuffix(source) {
-            return ResolvedSource(options: options, reference: TartBaseImage.pinnedDigestSuffix(source), digest: digest)
+            var pinned = options
+            pinned.source = TartBaseImage.untagged(source)
+            guard bakedImages != nil else { return ResolvedSource(options: pinned) }
+            return ResolvedSource(options: pinned, reference: TartBaseImage.pinnedDigestSuffix(source), digest: digest)
         }
+        guard bakedImages != nil else { return ResolvedSource(options: options) }
         do {
             let resolver = digestResolver ?? TartBaseImage.digestResolver ?? RegistryDigestResolver()
             let digest = try await resolver.resolveDigest(source)
