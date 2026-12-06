@@ -623,6 +623,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
+        // The listing above suspends: pressure that started during it must still stop the refill.
+        guard !hostUnderPressure else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)

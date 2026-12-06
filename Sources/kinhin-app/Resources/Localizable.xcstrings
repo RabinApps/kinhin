@@ -10616,6 +10616,53 @@
         }
       }
     },
+    "Deferred" : {
+      "comment" : "Healing event outcome: the fix was held back while the fleet was busy, and will be retried",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤجل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückgestellt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplazado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reporté"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נדחה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinviato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延期"
+          }
+        }
+      }
+    },
     "Delete" : {
       "comment" : "Destructive confirm button",
       "localizations" : {
@@ -39873,9 +39920,6 @@
           }
         }
       }
-    },
-    "Waiting for a quiet moment" : {
-      "comment" : "Healing event outcome: the fix will run once the fleet is idle"
     },
     "Waiting for your approval" : {
       "comment" : "Diagnostics healing card section header: fixes waiting for approval",

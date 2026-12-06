@@ -276,11 +276,11 @@ final class HealingAgent: Sendable {
         } catch is CancellationError {
             finish(id, outcome: .failed, detail: "interrupted (the engine stopped)")
             throw CancellationError()
-        } catch let deferred as HealingDeferred {
+        } catch EngineError.healingDeferred(let reason) {
             // Not an attempt: give the try back, and let the cooldown decide when it is asked again.
             state.withLock { $0.budget.refund(signal, fix) }
-            Log.info("healing", "\(fix.summary) deferred: \(deferred.reason)")
-            finish(id, outcome: .deferred, detail: deferred.reason)
+            Log.info("healing", "\(fix.summary) deferred: \(reason)")
+            finish(id, outcome: .deferred, detail: reason)
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             Log.warn("healing", "\(fix.summary) failed: \(message)")
@@ -313,16 +313,4 @@ final class HealingAgent: Sendable {
             journal.save(to: journalURL)
         }
     }
-}
-
-/// A fix that could not run now, for a reason that is expected to pass (the fleet is busy). The agent does not
-/// count it as an attempt, so the fix is tried again after its cooldown.
-public struct HealingDeferred: LocalizedError, Sendable {
-    public let reason: String
-
-    public init(_ reason: String) {
-        self.reason = reason
-    }
-
-    public var errorDescription: String? { reason }
 }

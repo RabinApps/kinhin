@@ -10,7 +10,7 @@ final class FleetEngineHealingTests: XCTestCase {
     private func makeEngine(
         tart: FakeTart = FakeTart(), config: KinhinConfig = makeTestConfig(),
         host: HealingHostActions = .inert, store: FleetStore = makeTestStore(),
-        sampler: (any HostUsageSampling)? = nil
+        github: FakeGitHub = FakeGitHub(), sampler: (any HostUsageSampling)? = nil
     ) -> FleetEngine {
         var dependencies = FleetEngine.Dependencies(
             tokenLoader: { _, _ in "test-token" }, watchdog: Watchdog(unwatchedGrace: .zero))
@@ -18,7 +18,7 @@ final class FleetEngineHealingTests: XCTestCase {
         if let sampler { dependencies.hostUsageSampler = sampler }
         dependencies.healingTimings = HealingAgent.Timings(cooldown: 0, ageScale: 0, probeTTL: 0)
         return FleetEngine(
-            config: config, github: FakeGitHub(), tart: tart, store: store, ssh: FakeSSH(), host: testHost,
+            config: config, github: github, tart: tart, store: store, ssh: FakeSSH(), host: testHost,
             dependencies: dependencies)
     }
 
@@ -61,8 +61,8 @@ final class FleetEngineHealingTests: XCTestCase {
         do {
             _ = try await engine.reclaimIdleInstances()
             XCTFail("a busy fleet must defer the reclaim")
-        } catch let deferred as HealingDeferred {
-            XCTAssertTrue(deferred.reason.contains("busy"))
+        } catch EngineError.healingDeferred(let reason) {
+            XCTAssertTrue(reason.contains("busy"))
         }
         XCTAssertNotNil(engine.store.all.first { $0.id == "kinhin-1700000000-aaaa0102" })
 
@@ -72,6 +72,28 @@ final class FleetEngineHealingTests: XCTestCase {
         let detail = try await engine.reclaimIdleInstances()
         XCTAssertTrue(detail.contains("kinhin-1700000000-aaaa0102"), detail)
         XCTAssertNil(engine.store.all.first { $0.id == "kinhin-1700000000-aaaa0102" })
+    }
+
+    /// A warm instance whose runner registration is busy on the forge is not torn down: the reclaim stops, the
+    /// record goes back to `.busy`, and the attempt is deferred.
+    func testABusyRegistrationStopsTheReclaimBeforeTeardown() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(github: github)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        let id = "kinhin-1700000000-aaaa0105"
+        engine.store.upsert(warmRecord(id))
+        github.register(name: id, busy: true)
+
+        do {
+            _ = try await engine.reclaimIdleInstances()
+            XCTFail("a busy registration must stop the reclaim")
+        } catch EngineError.healingDeferred(let reason) {
+            XCTAssertTrue(reason.contains("took a job"), reason)
+        }
+        XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .busy)
     }
 
     func testAStaleOrFailedQueueReadIsNeverIdle() async {
