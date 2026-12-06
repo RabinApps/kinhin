@@ -43,6 +43,19 @@ Which key applies where:
   one more, so keep each script to what its image needs. If it overruns, start from a base that already carries the
   toolchain instead of installing it.
 
+## Runner users in shared VMs
+
+With `runners_per_vm` above 1, one guest runs several runners, and each runner runs as its own Unix user (`kinhin-r1`,
+`kinhin-r2`, …). Its agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`), and its work directory
+and credential files belong to that user only. The image is still baked once, so the provision script does not change:
+
+- Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
+  state and config, `~/.rustup`, and `~/.cargo/bin` and `~/.cargo/env`. Mise's cache and cargo's registry are not copied;
+  each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
+  ([Storage](hardware.md#storage)).
+- Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner.
+- A single-runner guest and a host-mode runner have no runner user and keep the shared layout.
+
 ## macOS with iOS simulators and an Android emulator
 
 A named `xcode` image on a local Tart VM, plus the macOS branch of a shared provision script. The image itself stays

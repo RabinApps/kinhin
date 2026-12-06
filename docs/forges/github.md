@@ -156,8 +156,10 @@ and label edits are the ones that apply live; everything else waits for a rebuil
 
 #### `cd: /Users/admin/actions-runner-N: No such file or directory`
 
-`bash: line …: cd: …` in the in-VM registration script: the image has no per-runner directory for
-the slot the fleet is asking for, which is a `runners_per_vm` bake/fleet mismatch. Scale-set mode
+`bash: line …: cd: …` in the in-VM registration script. The `~/actions-runner-N` path is the shared layout, which
+a VM with several runners no longer registers with: it copies the baked `~/actions-runner` into
+`/opt/actions-runner-N`, owned by that runner's user. So if this appears on a VM, the registration fell back to
+the shared layout, and it points at a `runners_per_vm` bake/fleet mismatch. Scale-set mode
 uses the same baked image as classic mode, so bake with the density you run (or run the density
 you baked with) and re-run `kinhin image prepare`.
 
@@ -234,7 +236,7 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 - Registration mode `sharedShortLived`, exit semantics `deregisters` (`GitHubForge.swift`).
 - Token lifetime: about one hour, cached per account by `RegistrationTokenCache` (`Fleet/FleetEngine+Accounts.swift`, `token_ttl` in config).
-- The runner starts with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:168,184`).
+- The runner starts with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:182,198`).
 - The classic path does **not** use JIT runner configuration; [scale-set mode](#scale-set-mode-in-kinhin) does. GitHub also documents `POST /{orgs|repos}/.../actions/runners/generate-jitconfig` (body: `name`, `runner_group_id`, `labels`), present in every API version and in GHES; using it on the classic path would remove the shared token from the VM.
 
 ## Demand and label matching

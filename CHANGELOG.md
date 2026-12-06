@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Changed**
+
+- A guest that runs several runners now gives each runner its own Unix user (`kinhin-r1`, `kinhin-r2`, …) by default, so one runner cannot read another's registration credentials or work directory. Agent directories move to `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`). Registration tokens and JIT configs reach each runner through owner-only files, not command-line arguments. Each runner user gets its own copy of the mise, rustup and cargo state in its home directory: a clone on APFS that costs little until written, a reflink or full copy on Linux, so budget disk for one copy per runner. Single-runner guests and host-mode runners keep the shared layout. See [Known limits](docs/security.md#known-limits).
+
 ## v0.0.1-beta-9
 
 **Changed**
