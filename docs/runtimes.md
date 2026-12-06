@@ -633,7 +633,14 @@ kinhin runtimes size appleContainer --pool big --cpu 8 --memory 16
 These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `container.cpus` / `container.memory_gb` or
 the pool's own keys. With named pools, `appleContainer` needs `--pool`. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
 is replaced (one started before beta 9 has no recorded size, so it stays until it expires).
-Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
+Tart VM disks are set with `vm.disk_gb`. It grows each VM's virtual disk with `tart set --disk-size` when a clone is created and when a stopped VM is recovered. Tart cannot shrink a disk, so a larger disk is left alone. Running and warm VMs keep their size until they are recycled.
+
+```yaml
+vm:
+  disk_gb: 120
+```
+
+Top-level `disk_gb` is only the disk kinhin expects a new instance to use. It resizes nothing. When `disk_gb` is unset, `vm.disk_gb` sets that planning footprint too.
 
 ### Build cache size
 

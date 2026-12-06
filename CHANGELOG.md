@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- `vm.disk_gb` grows each Tart VM's virtual disk to that size (`tart set --disk-size`) when a clone is created and when a stopped VM is recovered. It never shrinks a disk. Without it, Tart VMs keep the disk size of their image.
+
 **Fixed**
 
 - With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).

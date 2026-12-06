@@ -96,7 +96,7 @@ What kinhin puts on disk, and how much to plan for:
 | Item                                        | Planning number                                                                   |
 | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | Prepared macOS base image                   | ~40–60 GB (Xcode-baked images: more)                                              |
-| Per-instance footprint (`disk_per_vm`)      | 50 GB default for Tart VMs (macOS or Linux) and 8 GB for container slots; override with `disk_gb` |
+| Per-instance footprint (`disk_per_vm`)      | 50 GB default for Tart VMs (macOS or Linux) and 8 GB for container slots; `vm.disk_gb` sets the real Tart disk (grow only), and `disk_gb` alone is planning only |
 | Download cache (`toolchain_cache.max_gb`)  | 50 GB default, LRU-pruned with 30-day expiry                                      |
 | Host reserve (`reserve.disk_gb`)            | 10 GB default; spawns hold below reserve + one instance's footprint               |
 
