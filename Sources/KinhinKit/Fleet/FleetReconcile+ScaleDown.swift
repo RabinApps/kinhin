@@ -58,7 +58,8 @@ extension FleetEngine {
             var busy = false
             do {
                 for forge in forges where !busy {
-                    busy = try await observedRunners(of: forge, expected: expected, fresh: false).contains(where: \.busy)
+                    busy = try await observedRunners(of: forge, expected: expected, fresh: false).contains(
+                        where: \.busy)
                 }
             } catch {
                 continue
