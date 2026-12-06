@@ -8,6 +8,8 @@ extension FleetEngine {
     struct ProjectImageDemand {
         /// Queued tart jobs per image name: a named `images:` entry, or a ready derived project image.
         var byImage: [String: Int] = [:]
+        /// The image of each job counted in `byImage`, by `ForgeJob.queueKey`.
+        var imageOfJob: [String: String] = [:]
         /// Notices for jobs still waiting on a bake, deduplicated.
         var notices: Set<String> = []
     }
@@ -38,6 +40,7 @@ extension FleetEngine {
                 // as the empty string, so demand and supply meet under one key.
                 let key = named.name == routerState.baseImage ? "" : named.name
                 result.byImage[key, default: 0] += 1
+                result.imageOfJob[job.queueKey(account: forge.account)] = key
                 continue
             }
             if !projects.isEmpty { candidates.append(job) }
@@ -59,6 +62,7 @@ extension FleetEngine {
             switch availability {
             case .ready(let name):
                 result.byImage[name, default: 0] += 1
+                result.imageOfJob[job.queueKey(account: forge.account)] = name
             case .building:
                 let repo = job.repository ?? "a repository"
                 result.notices.insert(
