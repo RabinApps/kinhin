@@ -241,7 +241,9 @@ public final class FleetEngine: Sendable {
                     shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
             }
         }
-        if let docker = config.docker {
+        // Only an enabled Docker pool is a runtime: a switched-off one has no daemon to ask, and the
+        // orphan sweep would warn about it on every pass.
+        if let docker = config.activeDocker {
             runtimes[.docker] = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
                 platform: docker.platform)
