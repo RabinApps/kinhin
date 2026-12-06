@@ -160,6 +160,8 @@ public final class FleetEngine: Sendable {
     let spawnBackoff = Mutex(SpawnBackoff())
     /// Host CPU and RAM over the healing window (`hostPressureSignals`), and the sampler feeding it.
     let hostPressure = Mutex(HostPressureWindow())
+    /// When the fleet last became idle (nil while it is not), for the `healing.idle_grace` period.
+    let idleSince = Mutex<Date?>(nil)
     let hostUsage: any HostUsageSampling
     /// The last `tart list`, so a reconcile pass does not list again, and the named images whose warm
     /// pool was skipped for being unprepared, so the skip is logged once rather than every pass.

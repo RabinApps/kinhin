@@ -12,6 +12,16 @@ extension KinhinConfig {
             case none
         }
 
+        /// What happens to idle instances once the fleet has been idle for `idle_grace` (`healing.idle_reclaim`).
+        public enum IdleReclaim: String, Sendable, CaseIterable {
+            /// The reclaim runs on its own.
+            case auto
+            /// The reclaim waits for approval (`kinhin heal approve` or the app).
+            case approval
+            /// Idle instances are never reclaimed by healing.
+            case off
+        }
+
         /// Which advisor is asked about problems no rule covers.
         public enum AIMode: String, Sendable, CaseIterable {
             /// On when this Mac has Apple Intelligence (macOS 26+).
@@ -69,26 +79,39 @@ extension KinhinConfig {
         public var maxAttempts: Int
         /// The Ollama models, set when `ai` is `.ollama`.
         public var ollama: OllamaConfig?
+        /// What happens to idle instances (`healing.idle_reclaim`).
+        public var idleReclaim: IdleReclaim
+        /// Seconds the fleet must stay idle before idle instances are reclaimed (`healing.idle_grace`).
+        public var idleGrace: Int
 
         public init(
             enabled: Bool = true, auto: AutoMode = .safe, ai: AIMode = .auto, maxAttempts: Int = 3,
-            ollama: OllamaConfig? = nil
+            ollama: OllamaConfig? = nil, idleReclaim: IdleReclaim = .auto, idleGrace: Int = defaultIdleGrace
         ) {
             self.enabled = enabled
             self.auto = auto
             self.ai = ai
             self.maxAttempts = maxAttempts
             self.ollama = ollama
+            self.idleReclaim = idleReclaim
+            self.idleGrace = idleGrace
         }
+
+        /// The default `idle_grace`: ten minutes.
+        public static let defaultIdleGrace = 600
 
         public static let `default` = HealingConfig()
 
         /// The allowed range of `max_attempts`.
         static let maxAttemptsRange = 1...10
+        /// The allowed range of `idle_grace`, in seconds.
+        static let idleGraceRange = 60...86_400
 
         enum CodingKeys: String, CodingKey {
             case enabled, auto, ai
             case maxAttempts = "max_attempts"
+            case idleReclaim = "idle_reclaim"
+            case idleGrace = "idle_grace"
         }
     }
 }

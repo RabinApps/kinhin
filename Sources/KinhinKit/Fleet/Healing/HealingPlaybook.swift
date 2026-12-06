@@ -8,6 +8,8 @@ enum HealingPlaybook {
     struct Context: Sendable, Equatable {
         /// `toolchain_cache.auto_prune`: the user lets kinhin prune the cache.
         var cacheAutoPrune: Bool
+        /// `healing.idle_reclaim`: `off` takes the reclaim out of the rules.
+        var idleReclaim: KinhinConfig.HealingConfig.IdleReclaim = .auto
     }
 
     /// The fixes to try for `signal`, first to last. Empty: no rule covers it
@@ -34,8 +36,8 @@ enum HealingPlaybook {
             return setupFixes(signal)
         case .imageStale:
             return [Remediation(.updateImage, subject: signal.subject)]
-        case .hostPressure:
-            return [Remediation(.reclaimIdleInstances)]
+        case .hostPressure, .fleetIdle:
+            return context.idleReclaim == .off ? [] : [Remediation(.reclaimIdleInstances)]
         }
     }
 
@@ -44,6 +46,8 @@ enum HealingPlaybook {
     static func minimumAge(of kind: HealingSignal.Kind) -> TimeInterval {
         switch kind {
         case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck, .imageStale: return 0
+        // The grace period (`healing.idle_grace`) is already spent when the signal is raised.
+        case .fleetIdle: return 0
         // The window (`HostPressureWindow`) already holds the signal back until pressure is sustained.
         case .hostPressure: return 0
         case .accountDetached: return 60
@@ -70,7 +74,7 @@ enum HealingPlaybook {
         case .diskPressure, .reconcileFailing:
             return context.cacheAutoPrune
                 ? [Remediation(.pruneToolchainCache), Remediation(.pruneImages)] : [Remediation(.pruneImages)]
-        case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure:
+        case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure, .fleetIdle:
             // Tokens, setup, a stuck teardown, an image update and host pressure each have one answer: nothing for a model to pick.
             return []
         }

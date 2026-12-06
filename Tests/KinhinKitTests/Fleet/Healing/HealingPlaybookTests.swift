@@ -18,6 +18,16 @@ final class HealingPlaybookTests: XCTestCase {
         XCTAssertEqual(HealingPlaybook.candidates(for: signal, context: pruning), [])
     }
 
+    func testAnIdleFleetReclaimsUnlessTheUserTurnedItOff() {
+        let signal = HealingSignal(kind: .fleetIdle, detail: "idle for 10 minutes")
+        XCTAssertEqual(fixes(signal), [Remediation(.reclaimIdleInstances)])
+        XCTAssertEqual(fixes(signal).first?.tier, .automatic)
+        var off = pruning
+        off.idleReclaim = .off
+        XCTAssertEqual(fixes(signal, off), [])
+        XCTAssertEqual(fixes(HealingSignal(kind: .hostPressure, subject: "cpu", detail: "x"), off), [])
+    }
+
     func testAVanishedInstanceIsRecycled() {
         let signal = HealingSignal(kind: .instanceGone, subject: "kinhin-1-a", detail: "gone")
         XCTAssertEqual(fixes(signal), [Remediation(.recycleInstance, subject: "kinhin-1-a")])

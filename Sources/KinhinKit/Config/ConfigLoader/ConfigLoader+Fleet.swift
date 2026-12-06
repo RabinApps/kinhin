@@ -181,6 +181,21 @@ extension ConfigLoader {
             }
             healing.maxAttempts = attempts
         }
+        if let reclaim = partial.idleReclaim {
+            guard let mode = KinhinConfig.HealingConfig.IdleReclaim(rawValue: reclaim) else {
+                throw ConfigError.invalid("healing.idle_reclaim must be auto, approval or off, got '\(reclaim)'")
+            }
+            healing.idleReclaim = mode
+        }
+        if let grace = partial.idleGrace {
+            let range = KinhinConfig.HealingConfig.idleGraceRange
+            guard range.contains(grace) else {
+                throw ConfigError.invalid(
+                    "healing.idle_grace must be between \(range.lowerBound) and \(range.upperBound) seconds, "
+                        + "got \(grace)")
+            }
+            healing.idleGrace = grace
+        }
         switch (healing.ai, partial.ollama) {
         case (.ollama, let block?):
             healing.ollama = try parseOllama(block)

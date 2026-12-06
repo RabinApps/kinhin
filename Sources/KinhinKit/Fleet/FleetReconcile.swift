@@ -507,6 +507,11 @@ extension FleetEngine {
     func spawn(plan: ScalePlan, demand: Demand) async {
         defer { publishSpawnBackoff() }
         var slots = await admitIdleTopUps(plan.slots)
+        // Under sustained host CPU or RAM pressure while work is running, new instances wait until it clears.
+        // Claims of warm instances are already on disk, so they still go ahead; running jobs are not touched.
+        if hostUnderPressure, !(await fleetIsIdle()) {
+            slots = slots.filter { $0.claim != nil }
+        }
         var diskPressureMessage: String?
         diskHold.withLock { $0 = false }
         if slots.contains(where: { $0.runtime != .host && $0.claim == nil }) {

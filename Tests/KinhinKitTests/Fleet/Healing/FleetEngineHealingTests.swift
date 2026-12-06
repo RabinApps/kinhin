@@ -96,6 +96,39 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .busy)
     }
 
+    /// The fleet is idle only for the grace period before the signal is raised, and the clock restarts when work returns.
+    func testTheIdleSignalWaitsForTheGracePeriod() async {
+        var config = makeTestConfig()
+        config.healing.idleGrace = 60
+        let engine = makeEngine(config: config)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0110"))
+        let start = Date(timeIntervalSince1970: 1_000_000)
+
+        let early = await engine.healingSignals(now: start)
+        XCTAssertFalse(early.contains { $0.kind == .fleetIdle })
+        let later = await engine.healingSignals(now: start.addingTimeInterval(60))
+        XCTAssertTrue(later.contains { $0.kind == .fleetIdle })
+    }
+
+    /// A leftover VM no record tracks is removed by the reclaim, and a VM a record tracks is left to the records.
+    func testTheReclaimRemovesLeftoverVMsButNotTrackedOnes() async throws {
+        let tart = FakeTart()
+        tart.vms["kinhin-1700000000-aaaa0199"] = TartVM(
+            name: "kinhin-1700000000-aaaa0199", source: "tahoe-base", status: "stopped")
+        let engine = makeEngine(tart: tart)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        let detail = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(detail.contains("kinhin-1700000000-aaaa0199"), detail)
+        XCTAssertNil(tart.vms["kinhin-1700000000-aaaa0199"])
+    }
+
     func testAStaleOrFailedQueueReadIsNeverIdle() async {
         let engine = makeEngine()
         var warm = warmRecord("kinhin-1700000000-aaaa0103")

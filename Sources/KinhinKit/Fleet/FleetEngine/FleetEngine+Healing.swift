@@ -54,6 +54,7 @@ extension FleetEngine: HealingActions {
         signals += await spawnFailureSignals(now: now)
         signals += imageUpdateSignals()
         signals += hostPressureSignals(now: now)
+        if let idle = await fleetIdleSignal(now: now) { signals.append(idle) }
         // The setup checklist spawns processes and reads the Keychain: run it once, then again only while it
         // reported problems (to see them fixed) or runners keep failing (to learn why), at most once a probeTTL.
         let cached = healing.cachedProbe("setup")
@@ -123,16 +124,53 @@ extension FleetEngine: HealingActions {
         }
     }
 
-    /// The idle reclaim: deletes every ready and warm instance, but only while the fleet is idle. Ready instances
-    /// all get the scale-down forge re-check first, and any busy or unconfirmed one stops the whole reclaim before
-    /// anything is deleted. Each instance is reserved, its forge registrations are removed, and only then is its VM
-    /// torn down, with the fleet re-checked before each one. A fleet that is busy is deferred, not an attempt.
+    /// The fleet has stayed idle for `healing.idle_grace` seconds and has idle instances or leftover VMs to reclaim.
+    /// Raised only while the fleet stays idle: the idle clock restarts the moment work returns, and the signal's
+    /// budget clears with it (the healing agent forgets a pair whose problem is no longer live).
+    func fleetIdleSignal(now: Date) async -> HealingSignal? {
+        let grace = config.healing.idleGrace
+        guard config.healing.idleReclaim != .off, await fleetIsIdle() else {
+            idleSince.withLock { $0 = nil }
+            return nil
+        }
+        let since = idleSince.withLock { state -> Date in
+            if let state { return state }
+            state = now
+            return now
+        }
+        guard now.timeIntervalSince(since) >= TimeInterval(grace) else { return nil }
+        let reclaimable = store.all.contains { $0.phase == .ready || $0.phase == .warm }
+        if !reclaimable {
+            guard await !leftoverVMs().isEmpty else { return nil }
+        }
+        return HealingSignal(
+            kind: .fleetIdle,
+            detail: "the fleet has been idle for \(grace / 60) minute(s); idle instances can be reclaimed")
+    }
+
+    /// Tart VMs kinhin made that no record tracks: scratch VMs from a killed image bake, or runners a previous
+    /// daemon left behind. Base and named images are never included.
+    func leftoverVMs() async -> [String] {
+        let tracked = Set(store.all.map(\.id))
+        // A listing that fails means no leftovers this pass, which is the safe answer.
+        let plan = try? await CleanupPlan.plan(
+            targets: CleanupPlan.Targets(vms: true), tart: tart, baseImage: config.image,
+            namedImages: config.images.map(\.name), cacheRoot: URL(fileURLWithPath: "/"))
+        return ((plan?.vms ?? []) + (plan?.scratchVMs ?? [])).filter { !tracked.contains($0) }
+    }
+
+    /// The idle reclaim: deletes every ready and warm instance, plus any leftover VM no record tracks, but only while
+    /// the fleet is idle. Ready instances all get the scale-down forge re-check first, and any busy or unconfirmed one
+    /// stops the whole reclaim before anything is deleted. Each instance is reserved, its forge registrations are
+    /// removed, and only then is its VM torn down, with the fleet re-checked before each one. A fleet that is busy is
+    /// deferred, not an attempt.
     func reclaimIdleInstances() async throws -> String {
         guard await fleetIsIdle() else {
             throw EngineError.healingDeferred("the fleet is busy; nothing reclaimed (retried after the cooldown)")
         }
         let candidates = store.all.filter { $0.phase == .ready || $0.phase == .warm }
-        guard !candidates.isEmpty else { return "no idle instances to reclaim" }
+        let leftovers = await leftoverVMs()
+        guard !candidates.isEmpty || !leftovers.isEmpty else { return "no idle instances to reclaim" }
         for record in candidates where record.phase == .ready {
             guard await confirmIdleForScaleDown(record.id) else {
                 throw EngineError.healingDeferred("a runner took a job during the reclaim; nothing reclaimed")
@@ -163,6 +201,19 @@ extension FleetEngine: HealingActions {
                 retained.append(record.id)
             } else {
                 removed.append(record.id)
+            }
+        }
+        // Leftover VMs have no record, so nothing else can be using them: stop and delete them like any VM.
+        for vm in leftovers where !busy {
+            guard await fleetIsIdle() else { break }
+            do {
+                // Not running (or already stopped) is what the delete wants, so a failed stop is ignored.
+                try? await tart.stop(name: vm)
+                try await tart.delete(name: vm)
+                removed.append(vm)
+            } catch {
+                Log.warn(vm, "could not remove leftover VM (\(error.localizedDescription))")
+                retained.append(vm)
             }
         }
         if !removed.isEmpty { pollSoon() }
@@ -282,7 +333,9 @@ extension FleetEngine: HealingActions {
     }
 
     var healingPlaybookContext: HealingPlaybook.Context {
-        HealingPlaybook.Context(cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune)
+        HealingPlaybook.Context(
+            cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune,
+            idleReclaim: config.healing.idleReclaim)
     }
 
     // MARK: Fixes

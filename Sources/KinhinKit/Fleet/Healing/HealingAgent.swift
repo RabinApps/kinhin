@@ -239,7 +239,9 @@ final class HealingAgent: Sendable {
         _ fix: Remediation, for signal: HealingSignal, source: HealingEvent.Source, explanation: String?,
         actions: some HealingActions, now: Date, forceApproval: Bool = false
     ) async throws {
-        let queued = policy.auto == .none || forceApproval
+        // `healing.idle_reclaim: approval` queues the reclaim whatever `auto` says.
+        let reclaimNeedsApproval = fix.kind == .reclaimIdleInstances && policy.idleReclaim == .approval
+        let queued = policy.auto == .none || forceApproval || reclaimNeedsApproval
         let tier: Remediation.Tier = fix.tier == .automatic && queued ? .approval : fix.tier
         switch tier {
         case .automatic:
