@@ -65,6 +65,11 @@ final class FakeGitea: Forge, Sendable {
 
     var projectFileCalls: [String] { state.withLock { $0.projectFileCalls } }
 
+    var runnerList: [ForgeRunner] {
+        get { state.withLock { $0.runnerList } }
+        set { state.withLock { $0.runnerList = newValue } }
+    }
+
     func registrationURL() -> String { "https://gitea.example.com" }
 
     func mintRegistrationToken() async throws -> String { state.withLock { $0.registrationToken } }
