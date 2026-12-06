@@ -59,6 +59,14 @@ struct HealingBudget: Sendable, Equatable {
         entries[key] = entry
     }
 
+    /// Gives back one try that never ran (a deferred fix), so waiting for a quiet moment does not use up its attempts.
+    mutating func refund(_ signal: HealingSignal, _ fix: Remediation) {
+        let key = Self.key(signal, fix)
+        guard var entry = entries[key], entry.attempts > 0 else { return }
+        entry.attempts -= 1
+        entries[key] = entry
+    }
+
     /// Drops every pair whose problem is not in `live` (signal keys).
     mutating func forget(keepingOnly live: Set<String>) {
         entries = entries.filter { entry in

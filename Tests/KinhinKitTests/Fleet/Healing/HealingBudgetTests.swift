@@ -7,6 +7,16 @@ final class HealingBudgetTests: XCTestCase {
     private let fix = Remediation(.pruneToolchainCache)
     private let start = Date(timeIntervalSince1970: 1_000_000)
 
+    func testARefundedTryIsNotCounted() {
+        var budget = HealingBudget(maxAttempts: 1, cooldown: 0)
+        budget.record(signal, fix, now: start)
+        XCTAssertTrue(budget.exhausted(signal, fix))
+        budget.refund(signal, fix)
+        XCTAssertFalse(budget.exhausted(signal, fix))
+        budget.refund(signal, fix)
+        XCTAssertEqual(budget.entries[HealingBudget.key(signal, fix)]?.attempts, 0)
+    }
+
     func testTriesAreSpacedByTheCooldownAndCapped() {
         var budget = HealingBudget(maxAttempts: 2, cooldown: 60)
         XCTAssertTrue(budget.allows(signal, fix, now: start))

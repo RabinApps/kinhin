@@ -78,24 +78,68 @@ extension FleetEngine: HealingActions {
         }
     }
 
-    /// The idle reclaim: deletes every ready and warm instance, but only while the fleet has no job, no
-    /// queued work and no spawn in flight. Each ready instance gets the same forge re-check as scale-down
-    /// before it goes, so a job picked up mid-pass is never killed. Returns what it did, for the journal.
-    func reclaimIdleInstances() async -> String {
-        let queued = await statusBox.get().queuedJobs?.count
-        guard FleetIdleness.isIdle(phases: store.all.map(\.phase), queuedJobs: queued) else {
-            return "the fleet is busy; nothing reclaimed"
+    /// A queue read older than this is not trusted as "empty" (the idle poll runs about once a minute).
+    static let queueFreshness: TimeInterval = TimeInterval(PollCadence.idleInterval * 3)
+
+    /// Whether the fleet has no job, no queued work it can see, and no spawn in flight. A forge whose queue read
+    /// failed, or a queue read older than `queueFreshness`, counts as unknown, so it is never idle.
+    func fleetIsIdle() async -> Bool {
+        let status = await statusBox.get()
+        let queueFailed = (status.alerts ?? []).contains { $0.source.hasPrefix("queue:") }
+        let fresh = status.queuePolledAt.map { Date().timeIntervalSince($0) < Self.queueFreshness } ?? false
+        let queued: Int? = queueFailed || !fresh ? nil : status.queuedJobs?.count
+        return FleetIdleness.isIdle(phases: store.all.map(\.phase), queuedJobs: queued)
+    }
+
+    /// Whether host CPU or RAM is sustained over the threshold right now (warm top-up pauses while it is).
+    var hostUnderPressure: Bool { hostPressure.withLock { !$0.sustained.isEmpty } }
+
+    /// Takes one instance out of the pool for deletion, atomically: only a `.warm` or `.ready` record is moved to
+    /// `.deleting`, so a concurrent `claimWarm` (which needs `.warm`) cannot claim it afterwards.
+    func reserveForReclaim(_ id: String) -> Bool {
+        var reserved = false
+        _ = store.update(id: id) { record in
+            guard record.phase == .warm || record.phase == .ready else { return }
+            record.phase = .deleting
+            reserved = true
+        }
+        return reserved
+    }
+
+    /// The idle reclaim: deletes every ready and warm instance, but only while the fleet is idle. Ready instances
+    /// all get the scale-down forge re-check first, and any busy or unconfirmed one stops the whole reclaim before
+    /// anything is deleted. Each deletion reserves its record atomically and the fleet is re-checked before each
+    /// one. Returns what was removed; a fleet that is busy is deferred, not an attempt.
+    func reclaimIdleInstances() async throws -> String {
+        guard await fleetIsIdle() else {
+            throw HealingDeferred("the fleet is busy; nothing reclaimed (retried after the cooldown)")
+        }
+        let candidates = store.all.filter { $0.phase == .ready || $0.phase == .warm }
+        guard !candidates.isEmpty else { return "no idle instances to reclaim" }
+        for record in candidates where record.phase == .ready {
+            guard await confirmIdleForScaleDown(record.id) else {
+                throw HealingDeferred("a runner took a job during the reclaim; nothing reclaimed")
+            }
         }
         var removed: [String] = []
-        for record in store.all where record.phase == .ready || record.phase == .warm {
-            if record.phase == .ready {
-                guard await confirmIdleForScaleDown(record.id) else { continue }
-            }
+        var retained: [String] = []
+        for record in candidates {
+            guard await fleetIsIdle() else { break }
+            guard reserveForReclaim(record.id) else { continue }
             await deleteVMRecord(id: record.id, reason: "healing: host pressure while the fleet is idle")
-            removed.append(record.id)
+            // A record still in the store after the teardown is one that could not be removed, not a reclaim.
+            if store.all.contains(where: { $0.id == record.id }) {
+                retained.append(record.id)
+            } else {
+                removed.append(record.id)
+            }
+        }
+        if !removed.isEmpty { pollSoon() }
+        if !retained.isEmpty {
+            throw EngineError.healingFailed(
+                "could not remove \(retained.joined(separator: ", ")); removed \(removed.count) idle instance(s)")
         }
         guard !removed.isEmpty else { return "no idle instances to reclaim" }
-        pollSoon()
         return "reclaimed \(removed.count) idle instance(s): \(removed.joined(separator: ", "))"
     }
 
@@ -246,7 +290,7 @@ extension FleetEngine: HealingActions {
             guard let image = fix.subject else { throw EngineError.healingFailed("no image named for the update") }
             return try await updateImage(image)
         case .reclaimIdleInstances:
-            return await reclaimIdleInstances()
+            return try await reclaimIdleInstances()
         case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
             throw EngineError.healingFailed("\(fix.summary) is yours to do; kinhin never does it on its own")
         }

@@ -46,4 +46,14 @@ final class HostPressureWindowTests: XCTestCase {
         XCTAssertEqual(window.record(nil, now: start.addingTimeInterval(30)), [])
         XCTAssertEqual(window.record(usage(cpu: 95, memory: 10), now: start.addingTimeInterval(60)), [.cpu])
     }
+
+    func testSustainedNamesWhatIsUnderPressureAtTheLastSample() {
+        var window = HostPressureWindow(threshold: 90, window: 60)
+        _ = window.record(usage(cpu: 95, memory: 10), now: start)
+        XCTAssertEqual(window.sustained, [])
+        _ = window.record(usage(cpu: 95, memory: 10), now: start.addingTimeInterval(60))
+        XCTAssertEqual(window.sustained, [.cpu])
+        _ = window.record(usage(cpu: 10, memory: 10), now: start.addingTimeInterval(61))
+        XCTAssertEqual(window.sustained, [])
+    }
 }

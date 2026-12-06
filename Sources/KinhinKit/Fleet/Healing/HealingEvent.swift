@@ -14,6 +14,8 @@ public struct HealingEvent: Codable, Sendable, Equatable, Identifiable {
         case surfaced
         /// The user dismissed it.
         case dismissed
+        /// Could not run yet (the fleet was busy); not an attempt, and it is retried after its cooldown.
+        case deferred
         /// The problem went away before anyone acted.
         case resolved
         /// Left pending when the engine stopped; re-raised if the problem persists.
