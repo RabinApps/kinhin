@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Changed**
+
+- A guest that runs several runners now gives each runner its own Unix user (`kinhin-r1`, `kinhin-r2`, …) by default, so one runner cannot read another's registration credentials or work directory. Agent directories move to `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`). Registration tokens and JIT configs reach each runner through owner-only files, not command-line arguments. Each runner user gets its own copy of the mise, rustup and cargo state in its home directory: a clone on APFS that costs little until written, a reflink or full copy on Linux, so budget disk for one copy per runner. Single-runner guests and host-mode runners keep the shared layout. See [Known limits](docs/security.md#known-limits).
+
 **Fixed**
 
 - With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).

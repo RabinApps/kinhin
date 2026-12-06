@@ -105,6 +105,10 @@ Recommendations:
 - **60 GB free** runs the minimum fleet — the base image and one small VM. Fine for trying kinhin.
 - **120–250 GB free** for a standing two-VM macOS fleet with Xcode work: two 50 GB footprints,
   the base image, and room for the cache to breathe.
+- **Per runner user, a toolchain copy.** A VM with `runners_per_vm` above 1 gives each runner its own Unix user, and each
+  user gets its own copy of the mise, rustup and cargo state (see [Runner users](runner-images.md#runner-users-in-shared-vms)).
+  On APFS the copy is a clone that costs little until it is written to; on Linux guests it is a reflink where the
+  filesystem supports one, otherwise a full copy. Budget for the toolchain size once per runner.
 - **300 GB+** if you keep several prepared images (macOS + Linux, Xcode variants) and a fat cache
   (Flutter, Android, Playwright browsers). Reclaim anything stale with
   `kinhin cleanup [--image] [--cache]`.
