@@ -37,7 +37,9 @@ enum HealingPlaybook {
         case .imageStale:
             return [Remediation(.updateImage, subject: signal.subject)]
         case .hostPressure, .fleetIdle:
-            return context.idleReclaim == .off ? [] : [Remediation(.reclaimIdleInstances)]
+            // The pressured resource rides along as the subject, so the reclaim records what triggered it.
+            let resource = signal.kind == .hostPressure ? signal.subject : nil
+            return context.idleReclaim == .off ? [] : [Remediation(.reclaimIdleInstances, subject: resource)]
         }
     }
 

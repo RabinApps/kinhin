@@ -13,7 +13,8 @@ final class HealingPlaybookTests: XCTestCase {
 
     func testHostPressureReclaimsIdleInstancesAutomatically() {
         let signal = HealingSignal(kind: .hostPressure, subject: "memory", detail: "over 90%")
-        XCTAssertEqual(fixes(signal), [Remediation(.reclaimIdleInstances)])
+        // The pressured resource is the subject, so the reclaim can record what triggered it.
+        XCTAssertEqual(fixes(signal), [Remediation(.reclaimIdleInstances, subject: "memory")])
         XCTAssertEqual(fixes(signal).first?.tier, .automatic)
         XCTAssertEqual(HealingPlaybook.candidates(for: signal, context: pruning), [])
     }

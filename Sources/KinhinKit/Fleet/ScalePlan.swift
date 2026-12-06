@@ -418,8 +418,8 @@ struct ScalePlan: Equatable {
 
     /// Idle (ready) instances beyond `desired`, oldest first, never one whose
     /// removal would leave its pool short of its queued jobs or its pool or
-    /// image short of its `min_idle` floor.
-    private static func scaleDown(active: [VMRecord], surplus: Int, input: Input) -> [String] {
+    /// image short of its `min_idle` floor. The idle reclaim uses it too (`idleReclaimable`).
+    static func scaleDown(active: [VMRecord], surplus: Int, input: Input) -> [String] {
         var remaining = active
         var surplus = surplus
         var doomed: [String] = []

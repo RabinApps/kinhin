@@ -29,6 +29,21 @@ final class FleetEngineHealingTests: XCTestCase {
         return record
     }
 
+    /// A registered, idle Tart instance of the base image, `age` seconds old, bound to `account` (nil: none).
+    private func readyRecord(_ id: String, account: String? = nil, age: TimeInterval = 60) -> VMRecord {
+        var record = VMRecord(id: id, phase: .ready, createdAt: Date().addingTimeInterval(-age))
+        record.runtime = RuntimeID.tart.rawValue
+        record.platform = account
+        return record
+    }
+
+    private func markQueueEmpty(_ engine: FleetEngine) async {
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+    }
+
     // MARK: - Host pressure and the idle reclaim
 
     private struct FixedSampler: HostUsageSampling {
@@ -36,9 +51,141 @@ final class FleetEngineHealingTests: XCTestCase {
         func sample() -> HostUsage? { usage }
     }
 
+    /// `min_runners` instances are the plan's floor: the reclaim keeps them (deleting them only had the next pass
+    /// clone them again, every grace period), and removes the ready instance above the floor and the warm pool.
+    func testTheReclaimKeepsTheMinRunnersFloor() async throws {
+        var config = makeTestConfig()
+        config.minRunners = 1
+        config.healing.idleGrace = 60
+        let engine = makeEngine(config: config)
+        await markQueueEmpty(engine)
+        let surplus = "kinhin-1700000000-aaaa0140"
+        let floor = "kinhin-1700000000-aaaa0141"
+        let warm = "kinhin-1700000000-aaaa0142"
+        engine.store.upsert(readyRecord(surplus, age: 120))
+        engine.store.upsert(readyRecord(floor, age: 60))
+        engine.store.upsert(warmRecord(warm))
+
+        let detail = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(detail.contains(surplus) && detail.contains(warm), detail)
+        XCTAssertEqual(engine.store.all.map(\.id), [floor], "the min_runners floor is not reclaimed")
+
+        // With only the floor left there is nothing to reclaim: no signal, so no delete-and-reclone loop.
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        _ = await engine.fleetIdleSignal(now: start)
+        let later = await engine.fleetIdleSignal(now: start.addingTimeInterval(60))
+        XCTAssertNil(later)
+    }
+
+    /// A `min_idle` floor is kept the same way; a ready instance of an image with no floor is reclaimed.
+    func testTheReclaimKeepsTheMinIdleFloor() async throws {
+        var config = makeTestConfig()
+        config.imageMinIdle = 1
+        let engine = makeEngine(config: config)
+        await markQueueEmpty(engine)
+        let floor = "kinhin-1700000000-aaaa0143"
+        let surplus = "kinhin-1700000000-aaaa0144"
+        engine.store.upsert(readyRecord(floor))
+        var other = readyRecord(surplus, age: 120)
+        other.runtime = RuntimeID.docker.rawValue
+        engine.store.upsert(other)
+
+        let detail = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(detail.contains(surplus), detail)
+        XCTAssertEqual(engine.store.all.map(\.id), [floor], "the min_idle floor is not reclaimed")
+    }
+
+    /// A busy fleet, or an idle one with nothing above its floors, raises no host-pressure signal: the reclaim
+    /// could only defer, and a deferral journaled every cooldown pushed history out of the journal.
+    func testHostPressureIsNotRaisedWhenTheReclaimHasNothingToDo() async {
+        let hot = HostUsage(cpuPercent: 95, memoryUsedGB: 10, memoryTotalGB: 100)
+        var config = makeTestConfig()
+        config.minRunners = 1
+        let engine = makeEngine(config: config, sampler: FixedSampler(usage: hot))
+        await markQueueEmpty(engine)
+        let id = "kinhin-1700000000-aaaa0145"
+        var busy = readyRecord(id)
+        busy.phase = .busy
+        engine.store.upsert(busy)
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0146"))
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        await engine.healing.pass(actions: engine, now: start)
+        await engine.healing.pass(actions: engine, now: start.addingTimeInterval(HostPressureWindow.defaultWindow))
+        XCTAssertTrue(engine.hostUnderPressure)
+        let busySignals = await engine.healingSignals(now: start.addingTimeInterval(HostPressureWindow.defaultWindow))
+        XCTAssertFalse(busySignals.contains { $0.kind == .hostPressure }, "a busy fleet cannot reclaim")
+        let journal = await engine.healingStatus().events
+        XCTAssertFalse(journal.contains { $0.outcome == .deferred }, "\(journal.map(\.detail))")
+
+        // Idle, but only the min_runners floor is left: still nothing to reclaim.
+        engine.store.remove(id: "kinhin-1700000000-aaaa0146")
+        busy.phase = .ready
+        engine.store.upsert(busy)
+        let floorOnly = await engine.healingSignals(now: start.addingTimeInterval(HostPressureWindow.defaultWindow + 1))
+        XCTAssertFalse(floorOnly.contains { $0.kind == .hostPressure }, "the floor is not reclaimable")
+    }
+
+    /// A long `poll_interval` does not make every queue read stale: the freshness allows three polls at the slower of
+    /// `poll_interval` and the idle cadence.
+    func testALongPollIntervalStillReadsTheQueueAsFresh() async {
+        XCTAssertEqual(FleetEngine.queueFreshness(pollInterval: 5), TimeInterval(PollCadence.idleInterval * 3))
+        XCTAssertEqual(FleetEngine.queueFreshness(pollInterval: 300), 900)
+        var config = makeTestConfig()
+        config.pollInterval = 300
+        let engine = makeEngine(config: config)
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date().addingTimeInterval(-400)
+        }
+        let idle = await engine.fleetIsIdle()
+        XCTAssertTrue(idle, "a read one poll old is fresh")
+    }
+
+    /// The reclaim records what triggered it as the delete reason.
+    func testTheReclaimReasonNamesItsTrigger() {
+        XCTAssertTrue(FleetEngine.idleReclaimReason("cpu").contains("CPU"))
+        XCTAssertTrue(FleetEngine.idleReclaimReason("memory").contains("memory"))
+        XCTAssertTrue(FleetEngine.idleReclaimReason(nil).contains("idle_grace"))
+    }
+
+    /// Once one of an instance's registrations is gone, a failure removing the next does not put it back as ready
+    /// (it would count as ready with a runner missing): it is torn down like the rest.
+    func testAPartlyClearedInstanceIsRemovedNotRestored() async throws {
+        let github = FakeGitHub()
+        var config = makeTestConfig()
+        config.runnersPerVM = 2
+        let engine = makeEngine(config: config, github: github)
+        await markQueueEmpty(engine)
+        let id = "kinhin-1700000000-aaaa0147"
+        engine.store.upsert(readyRecord(id, account: "github"))
+        github.register(name: "\(id)-r1")
+        github.register(name: "\(id)-r2")
+        github.failDeletesAfter = 1
+
+        let detail = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(detail.contains(id), detail)
+        XCTAssertNil(engine.store.all.first { $0.id == id }, "a partly cleared instance is not restored")
+        XCTAssertEqual(github.deletedRunnerIDs.count, 1)
+    }
+
+    /// A warm instance is never registered, so the reclaim asks no forge about it.
+    func testAWarmInstanceNeedsNoRegistrationClearance() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(github: github)
+        let id = "kinhin-1700000000-aaaa0148"
+        github.register(name: id, busy: true)
+        try await engine.clearRegistrations(of: warmRecord(id))
+        XCTAssertTrue(github.deletedRunnerIDs.isEmpty)
+    }
+
     func testHostPressureIsRaisedOnlyAfterTheWindow() async {
         let hot = HostUsage(cpuPercent: 95, memoryUsedGB: 10, memoryTotalGB: 100)
         let engine = makeEngine(sampler: FixedSampler(usage: hot))
+        await engine.statusBox.modify {
+            $0.queuedJobs = []
+            $0.queuePolledAt = Date()
+        }
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0100"))
         let start = Date(timeIntervalSince1970: 1_000_000)
         let early = await engine.healingSignals(now: start)
         XCTAssertFalse(early.contains { $0.kind == .hostPressure })
@@ -74,8 +221,8 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertNil(engine.store.all.first { $0.id == "kinhin-1700000000-aaaa0102" })
     }
 
-    /// A warm instance whose runner registration is busy on the forge is not torn down: the reclaim stops, the
-    /// record goes back to `.busy`, and the attempt is deferred.
+    /// A ready instance whose runner registration is busy on the forge is not torn down: the reclaim stops, the
+    /// record goes to `.busy`, and the attempt is deferred.
     func testABusyRegistrationStopsTheReclaimBeforeTeardown() async throws {
         let github = FakeGitHub()
         let engine = makeEngine(github: github)
@@ -84,7 +231,7 @@ final class FleetEngineHealingTests: XCTestCase {
             $0.queuePolledAt = Date()
         }
         let id = "kinhin-1700000000-aaaa0105"
-        engine.store.upsert(warmRecord(id))
+        engine.store.upsert(readyRecord(id, account: "github"))
         github.register(name: id, busy: true)
 
         do {
@@ -140,6 +287,26 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertNotNil(tart.vms[tracked], "a VM a record tracks is not a leftover")
         XCTAssertNotNil(tart.vms[scratch], "a bake's scratch VM is not the reclaim's to delete")
         XCTAssertFalse(tart.deleteCalls.contains(tracked))
+    }
+
+    /// Only generated instance names are leftovers: a benchmark VM (a benchmark in another process may be using it)
+    /// and a VM named by hand under the `kinhin-` prefix are kept.
+    func testTheReclaimKeepsBenchmarkAndHandNamedVMs() async throws {
+        let tart = FakeTart()
+        let bench = BenchmarkNaming.instanceName(runShort: "1a2b3c4d", index: 0)
+        let handNamed = InstanceNaming.prefix + "my-runner"
+        let leftover = "kinhin-1700000000-aaaa0196"
+        for name in [bench, handNamed, leftover] {
+            tart.vms[name] = TartVM(name: name, source: "tahoe-base", status: "stopped")
+        }
+        let engine = makeEngine(tart: tart)
+        await markQueueEmpty(engine)
+
+        let detail = try await engine.reclaimIdleInstances()
+        XCTAssertTrue(detail.contains(leftover), detail)
+        XCTAssertNotNil(tart.vms[bench], "a benchmark VM is not a leftover")
+        XCTAssertNotNil(tart.vms[handNamed], "a hand-named VM is not a leftover")
+        XCTAssertFalse(tart.deleteCalls.contains(bench))
     }
 
     /// A cancelled stop of a leftover VM ends the reclaim: the delete after it does not run.
@@ -267,21 +434,17 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .ready)
     }
 
-    /// A warm instance the reclaim found a busy registration for goes back to `.warm`, not `.ready`, once it is idle.
-    func testAWarmRecordLeftBusyByTheReclaimReturnsToWarm() async throws {
+    /// A pooled instance left `.busy` goes back to `.warm`, not `.ready`, once no runner of it is busy.
+    func testAPooledRecordLeftBusyReturnsToWarm() async throws {
         let github = FakeGitHub()
         let engine = makeEngine(github: github)
-        await engine.statusBox.modify {
-            $0.queuedJobs = []
-            $0.queuePolledAt = Date()
-        }
         let id = "kinhin-1700000000-aaaa0134"
         var warm = warmRecord(id)
         warm.pooled = true
+        warm.phase = .busy
         engine.store.upsert(warm)
         github.register(name: id, busy: true)
-        // Deferred (it throws): the registration is busy, which is the state under test.
-        _ = try? await engine.reclaimIdleInstances()
+        await engine.recoverIdleBusyRecords()
         XCTAssertEqual(engine.store.all.first { $0.id == id }?.phase, .busy)
 
         github.deregister(name: id)
