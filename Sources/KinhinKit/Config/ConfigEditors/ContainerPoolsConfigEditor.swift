@@ -36,17 +36,20 @@ public enum ContainerPoolsConfigEditor {
                 "pool name '\(pool.name)' must be lowercase letters, digits and inner '-', at most 32 characters "
                     + "(it becomes the label kinhin-container-<name>)")
         }
+        var edited = pool
         var updated = container
         if let original {
-            guard updated.pools.contains(where: { $0.name == original }) else {
+            guard let existing = updated.pools.first(where: { $0.name == original }) else {
                 throw ConfigEditError.unsupported("no container pool named '\(original)' in config.yaml")
             }
             updated.pools.removeAll { $0.name == original }
+            // The pool sheet has no field for `default:`, so a pool saved without the key keeps the mark it had.
+            if edited.isDefault == nil { edited.isDefault = existing.isDefault }
         }
-        guard !updated.pools.contains(where: { $0.name == pool.name }) else {
-            throw ConfigEditError.validation("a container pool named '\(pool.name)' already exists")
+        guard !updated.pools.contains(where: { $0.name == edited.name }) else {
+            throw ConfigEditError.validation("a container pool named '\(edited.name)' already exists")
         }
-        updated.pools.append(pool)
+        updated.pools.append(edited)
         updated.pools.sort { $0.name < $1.name }
         return updated
     }

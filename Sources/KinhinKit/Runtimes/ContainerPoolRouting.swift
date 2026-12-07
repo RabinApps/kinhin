@@ -8,8 +8,9 @@ import Foundation
 /// 2. Else, among the pools of the architecture the job asks for (`x64` or `arm64` in its labels; every pool when it
 ///    names neither), the most specific one whose labels the job carries all of (case-insensitive, as the forges
 ///    compare them): the most labels wins, then the first by name.
-/// 3. Else the default pool (`ContainerConfig.defaultPool`: the fewest labels, then the first by name), or, when that
-///    one runs the other architecture, the same choice among the pools of the job's.
+/// 3. Else the default pool (`ContainerConfig.defaultPool`: the pool marked `default: true`, else the fewest labels,
+///    then the first by name), or, when that one runs the other architecture, the same choice among the pools of the
+///    job's.
 ///
 /// Empty for a section without `pools:`: its one pool keeps exactly the labels and routing it had before pools.
 struct ContainerPoolRouting: Sendable, Equatable {
@@ -31,7 +32,8 @@ struct ContainerPoolRouting: Sendable, Equatable {
 
     /// The named pools, sorted by name; empty without `pools:`.
     let entries: [Entry]
-    /// The default pool's name ("" when `entries` is empty).
+    /// The default pool's name ("" when `entries` is empty): the pool marked `default: true`, else the one with the
+    /// fewest labels, then the first by name.
     let defaultName: String
 
     static let none = ContainerPoolRouting(entries: [], defaultName: "")

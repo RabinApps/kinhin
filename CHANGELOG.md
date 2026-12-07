@@ -9,6 +9,10 @@
 - On phones the docs navigation opens as a drawer over the page from the left — from the right in right-to-left locales — with a scrim and a close button in its top corner, instead of opening above the article (where it was out of sight once you had scrolled down). While it is open the page behind it neither scrolls nor takes the keyboard: Tab stays within the drawer, Escape, the close button and the scrim close it, and the keyboard goes back to the ☰ bar. That bar and the site header stay visible over the drawer, and the main menu opens above them both.
 - The website is rebuilt: a new design on Next.js, served from Cloudflare Workers. Every page is also available as markdown (`<page>.md`, `Accept: text/markdown`, `llms.txt`), release docs stay under `/<tag>/`, and the old `.html` URLs redirect to the clean ones. See [contributing](CONTRIBUTING.md#website-tests).
 
+**Added**
+
+- A `container.pools` entry takes `default: true`, so you can name the pool that takes the container jobs no pool's labels claim and the instances whose pool is unknown, instead of leaving that to the pool with the fewest labels (which could be a small Android or Rosetta pool and catch generic Linux jobs). Pools with no mark behave exactly as before; two marked pools, a marked pool that is `enabled: false`, and a `default_pool:` key are rejected with the fix. See [Several container pools](docs/runtimes.md#several-container-pools) ([#170](https://github.com/RabinApps/kinhin/issues/170)).
+
 ## v0.0.1-beta-7
 
 **Changed**

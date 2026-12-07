@@ -274,7 +274,9 @@ extension ConfigLoader {
         #   flags: ["--shm-size", "2g"]  # extra `container run` arguments, one list element each
         #   platform: "linux/arm64"      # default; "linux/amd64" runs x86_64 under Rosetta (label x64, not arm64)
         #   pools:                       # optional: several named pools; the keys above are their defaults
-        #     linux: { labels: [linux], min_idle: 1 }
+        #                                # default: true on one pool marks it as the pool that takes the jobs no
+        #                                # pool's labels claim (without it, the pool with the fewest labels does)
+        #     linux: { labels: [linux], min_idle: 1, default: true }
         #     big: { labels: [linux, big], cpus: 8, memory_gb: 16, max: 2 }   # runs-on: [..., linux, big]
         #     linux-x64: { image: kinhin-ci-linux-x64, labels: [linux], platform: linux/amd64, min_idle: 0 }   # [self-hosted, x64, linux]
 

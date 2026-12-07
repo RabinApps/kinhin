@@ -54,6 +54,20 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
     }
 
+    /// A pool marked `default: true` is the default even when another pool carries fewer labels (#170).
+    func testTheMarkedDefaultPoolTakesUnclaimedJobs() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "android", image: "kinhin-ci-android", labels: ["linux"], platform: .amd64),
+            .init(name: "linux", image: "kinhin-ci-linux", labels: ["linux", "big"], isDefault: true),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+        XCTAssertEqual(table.defaultName, "linux", "the mark beats the android pool's one label")
+        XCTAssertEqual(table.entry(named: nil)?.name, "linux", "an instance without a pool runs as the marked default")
+        XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
+        XCTAssertEqual(table.entry(named: "android")?.name, "android", "a named pool still resolves to itself")
+    }
+
     func testFleetLabelsFalseOnAPoolReplacesTheFleetLabelsInAMixedFleet() {
         var cfg = Self.pooledConfig(runtimes: .init(defaultRuntime: .tart, budget: [:], routes: []))
         cfg.container?.pools[0].fleetLabels = false

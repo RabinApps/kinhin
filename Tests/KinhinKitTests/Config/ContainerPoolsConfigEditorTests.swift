@@ -112,6 +112,20 @@ final class ContainerPoolsConfigEditorTests: XCTestCase {
         XCTAssertEqual(container.pool(named: "large").fleetLabels, false, "keys the form does not show are kept")
     }
 
+    /// The pool sheet has no field for `default:`: a pool saved without the key keeps the mark it had (#170).
+    func testAPoolSavedWithoutTheMarkKeepsItsDefaultMark() throws {
+        let url = try file(
+            Self.head + "container:\n  cpus: 2\n  pools:\n    linux: { image: i, labels: [linux], default: true }\n"
+                + "    gpu: { image: g, labels: [gpu] }\n")
+        var linux = try XCTUnwrap(ConfigStore.snapshot(at: url)?.container?.pools.first { $0.name == "linux" })
+        linux.cpus = 6
+        linux.isDefault = nil  // what the sheet passes: it has no field for the mark
+        try ContainerPoolsConfigEditor.save(linux, replacing: "linux", at: url)
+        let container = try container(at: url)
+        XCTAssertEqual(container.pool(named: "linux").cpus, 6)
+        XCTAssertEqual(container.defaultPool.name, "linux", "the mark the form does not show is kept")
+    }
+
     func testEditingAPoolThatIsGoneIsRefused() throws {
         let url = try file(Self.head + "container:\n  image: i\n  pools:\n    linux: { labels: [linux] }\n")
         XCTAssertThrowsError(

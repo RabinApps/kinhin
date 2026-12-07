@@ -26,14 +26,17 @@ extension GeneralConfigEditor.Snapshot {
         public var platform: String?
         /// `enabled:` as written (nil = not set, so on); only `false` is ever written back.
         public var enabled: Bool?
+        /// `default: true` as written (nil = not set): marks the pool that takes the jobs no pool's labels claim.
+        public var isDefault: Bool?
 
         public init(
             name: String, image: String? = nil, baseImage: String? = nil, cpus: Int? = nil, memoryGB: Int? = nil,
             labels: [String]? = nil, fleetLabels: Bool? = nil, minIdle: Int? = nil, docker: Bool? = nil,
             dockerCache: Bool? = nil, flags: [String]? = nil, max: Int? = nil, platform: String? = nil,
-            enabled: Bool? = nil, dockerBuildCache: Bool? = nil
+            enabled: Bool? = nil, dockerBuildCache: Bool? = nil, isDefault: Bool? = nil
         ) {
             self.enabled = enabled
+            self.isDefault = isDefault
             self.dockerBuildCache = dockerBuildCache
             self.name = name
             self.image = image
@@ -60,7 +63,8 @@ extension GeneralConfigEditor.Snapshot {
                     // `{ cache: true }` is the default spelled out: kept as nil, so a rewrite writes `docker: true`.
                     dockerCache: entry.docker?.cache == false ? false : nil, flags: entry.flags, max: entry.max,
                     platform: entry.platform, enabled: entry.enabled,
-                    dockerBuildCache: entry.docker?.buildCache == true ? true : nil)
+                    dockerBuildCache: entry.docker?.buildCache == true ? true : nil,
+                    isDefault: entry.isDefault)
             }
         }
 
@@ -71,6 +75,7 @@ extension GeneralConfigEditor.Snapshot {
             func list(_ values: [String]) -> String { "[\(values.map(YAMLText.quoted).joined(separator: ", "))]" }
             var body: [String] = []
             if enabled == false { body.append("\(key)enabled: false") }
+            if let isDefault { body.append("\(key)default: \(isDefault)") }
             if let image { body.append("\(key)image: \(YAMLText.quoted(image))") }
             if let baseImage { body.append("\(key)base_image: \(YAMLText.quoted(baseImage))") }
             if let cpus { body.append("\(key)cpus: \(cpus)") }

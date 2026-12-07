@@ -42,6 +42,20 @@ extension ConfigLoader {
             guard let entry = entries[name] else { continue }
             pools.append(try parsedPool(name: name, entry, defaults: defaults, defaultImage: defaultImage))
         }
+        // One default (`default: true`): a second one would make which pool takes unclaimed jobs depend on pool order.
+        let marked = pools.filter(\.isDefault)
+        if marked.count > 1 {
+            throw ConfigError.invalid(
+                "container.pools \(marked.map(\.name).joined(separator: " and ")) are marked default: true — one pool "
+                    + "takes the jobs no pool's labels claim; keep default: true on one of them (or on none, to use the "
+                    + "pool with the fewest labels)")
+        }
+        // The default serves the instances whose pool is unknown, so it cannot be the one pool that takes no jobs.
+        if let pool = marked.first, !pool.enabled {
+            throw ConfigError.invalid(
+                "container.pools.\(pool.name) is default: true but enabled: false — the default pool cannot be turned "
+                    + "off (remove default: true, or turn the pool back on)")
+        }
         struct LabelSet: Hashable {
             let labels: Set<String>
             let platform: LinuxPlatform
@@ -116,6 +130,6 @@ extension ConfigLoader {
             fleetLabels: entry.fleetLabels ?? defaults.fleetLabels, minIdle: minIdle,
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
-            enabled: (entry.enabled ?? true) && defaults.enabled)
+            enabled: (entry.enabled ?? true) && defaults.enabled, isDefault: entry.isDefault ?? false)
     }
 }
