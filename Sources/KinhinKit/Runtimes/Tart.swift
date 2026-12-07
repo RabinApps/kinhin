@@ -50,6 +50,9 @@ public protocol TartControlling: Sendable {
     /// Configure a cloned VM before its first boot. Tart's memory value is MB.
     /// The default is a no-op for stand-ins that do not model VM resources.
     func set(name: String, cpu: Int, memoryMB: Int) async throws
+    /// Grows the VM's virtual disk to `diskGB` (`tart set --disk-size`). Tart cannot shrink a disk, so callers
+    /// grow only. The default is a no-op for stand-ins that do not model disks.
+    func grow(name: String, diskGB: Int) async throws
     /// Boots the VM, optionally sharing host directories into the guest
     /// (`--dir name:hostpath` specs; macOS guests auto-mount under "/Volumes/My Shared Files").
     func run(name: String, mounts: [String]) async throws
@@ -96,6 +99,7 @@ public protocol TartControlling: Sendable {
 public extension TartControlling {
     func set(name: String, cpu: Int, memoryMB: Int) async throws {}
 
+    func grow(name: String, diskGB: Int) async throws {}
     /// Stand-ins and fakes keep their caches; only the real controller prunes them.
     func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {}
 
@@ -204,6 +208,14 @@ public struct TartController: TartControlling {
         let res = try await exec(["set", name, "--cpu", "\(cpu)", "--memory", "\(memoryMB)"])
         guard res.succeeded else {
             throw TartError.commandFailed(what: "set \(name)", stderr: res.stderr)
+        }
+    }
+
+    public func grow(name: String, diskGB: Int) async throws {
+        defer { listCache?.invalidate() }
+        let res = try await exec(["set", name, "--disk-size", "\(diskGB)"])
+        guard res.succeeded else {
+            throw TartError.commandFailed(what: "set \(name) --disk-size \(diskGB)", stderr: res.stderr)
         }
     }
 

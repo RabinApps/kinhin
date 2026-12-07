@@ -49,7 +49,8 @@ extension HostRuntime {
             labels: request.labels ?? forge.labels,
             ephemeral: true,  // host runners are always ephemeral processes
             name: name,
-            runnerCount: runnerCount
+            runnerCount: runnerCount,
+            isolatedUsers: false  // the Mac's own user runs every runner: the shared layout
         )
         // Run inside the agent dir with the per-instance work dir; the
         // classic script's `cd ~/actions-runner` is overridden up front.
