@@ -84,24 +84,41 @@ filter=""
 website=1
 if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
     files_tmp="$(mktemp)"
+    run_all=0
     if [[ $use_stdin -eq 1 ]]; then
         cat > "$files_tmp"
     else
         if [[ -z $base_ref ]]; then
             if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-                base_ref="$(git merge-base HEAD origin/develop 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD~1 2>/dev/null || true)"
+                base_ref="$(git merge-base HEAD origin/develop 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || true)"
             fi
         fi
-        {
-            if [[ -n $base_ref ]]; then
-                git diff --name-only --no-renames "$base_ref"...HEAD 2>/dev/null || true
+        # No supported merge-base: run every gate (do not substitute HEAD~1).
+        run_all=0
+        if [[ -z $base_ref ]]; then
+            run_all=1
+        fi
+        committed_tmp="$(mktemp)"
+        if [[ $run_all -eq 0 ]]; then
+            if ! git diff --name-only --no-renames "$base_ref"...HEAD >"$committed_tmp" 2>/dev/null; then
+                run_all=1
             fi
-            git diff --name-only --no-renames 2>/dev/null || true
-            git diff --cached --name-only --no-renames 2>/dev/null || true
-        } | sort -u > "$files_tmp"
+        fi
+        if [[ $run_all -eq 1 ]]; then
+            # Failed or unavailable committed diff: run everything, ignore partial output.
+            : > "$files_tmp"
+        else
+            {
+                cat "$committed_tmp"
+                git diff --name-only --no-renames 2>/dev/null || true
+                git diff --cached --name-only --no-renames 2>/dev/null || true
+                git ls-files --others --exclude-standard 2>/dev/null || true
+            } | sort -u > "$files_tmp"
+        fi
+        rm -f "$committed_tmp"
     fi
     # Empty change set (clean tree, no input): run everything instead of skipping.
-    if ! grep -q '[^[:space:]]' "$files_tmp" 2>/dev/null; then
+    if [[ $run_all -eq 1 ]] || ! grep -q '[^[:space:]]' "$files_tmp" 2>/dev/null; then
         swift=1
         filter=""
         website=1
@@ -121,7 +138,7 @@ if [[ $swift == 1 ]]; then
         # A clean build is what makes the warnings scan complete; keep the warm
         # scratch (.build/warnings) so --fast keeps working afterwards. Only our
         # build products go; dependency checkouts/repositories stay.
-        rm -rf .build/out .build/debug .build/.buildSystem_debug
+        rm -rf .build/out .build/debug .build/.buildSystem_debug .build/*-apple-*
     fi
 
     stage "swift build"
