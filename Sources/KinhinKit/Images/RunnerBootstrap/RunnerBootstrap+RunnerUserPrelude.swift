@@ -71,9 +71,18 @@ extension RunnerBootstrap {
     ///   in the partial copy whose target is under FROM to the same place under TO (`privateCopyRelinkScript`), so DST
     ///   never appears with links into FROM;
     /// - `kinhin_cache_dirs USER`, which gives USER its own subdirectory of each forwarded shared-cache directory
-    ///   (`KINHIN_CACHE_MOUNT`, see `cacheEnvExports`): the parent is made world-writable and sticky, so each runner
-    ///   user creates its own and cannot remove another's. A cache written by one runner user is not writable by the
-    ///   next (its files are 0644), so runners do not share one directory;
+    ///   (`KINHIN_CACHE_MOUNT`, see `cacheEnvExports`): the parent is made world-writable and sticky, so no runner
+    ///   user can remove another's. A cache written by one runner user is not writable by the next (its files are
+    ///   0644), so runners do not share one directory. The subdirectory is made by root and handed to USER; an entry
+    ///   already there that is a symlink, not a directory, or owned by anyone but USER fails the function, since an
+    ///   earlier runner's job could have made it (a JIT runner serves jobs before a later runner's block runs). It
+    ///   then calls `kinhin_fvm_cache USER`;
+    /// - `kinhin_owner_of PATH`, the name of the user owning PATH (not following a symlink);
+    /// - `kinhin_fvm_cache USER`, which, when `FVM_CACHE_PATH` is on the shared cache (where the bake installs fvm's
+    ///   SDKs and global version), copies its `versions` into USER's subdirectory with `kinhin_copy_private` and
+    ///   links USER's `default` to the same version there, so the runner's `FVM_CACHE_PATH` (which `kinhin_as` points
+    ///   at that subdirectory) has the baked SDK, in a copy Flutter can write. Each is copied only when it is owned by
+    ///   the owner of `FVM_CACHE_PATH`, so an entry a runner user planted in the sticky directory is never copied;
     /// - `kinhin_as USER CMD…`, which runs a command as a runner user with that user's HOME and PATH, plus each
     ///   variable named in `KINHIN_FORWARD_ENV` that is set (the shared-cache exports and
     ///   `runnerForwardedSessionEnv`). Variables travel as `env` assignments because `sudo` resets the environment;
@@ -147,9 +156,43 @@ extension RunnerBootstrap {
             case "$kinhin_cval" in "$KINHIN_CACHE_MOUNT"/*) ;; *) continue ;; esac
             $kinhin_sudo chmod 1777 "$kinhin_cval" 2>/dev/null \\
               || echo "kinhin: warning: could not share $kinhin_cval between runner users" >&2
-            kinhin_as "$1" mkdir -p "$kinhin_cval/$1" 2>/dev/null \\
-              || echo "kinhin: warning: $1 has no $kinhin_cvar cache directory" >&2
+            kinhin_cdir="$kinhin_cval/$1"
+            if ! $kinhin_sudo test -e "$kinhin_cdir" && ! $kinhin_sudo test -L "$kinhin_cdir"; then
+              if $kinhin_sudo mkdir "$kinhin_cdir" 2>/dev/null && ! $kinhin_sudo chown "$1" "$kinhin_cdir" 2>/dev/null; then
+                $kinhin_sudo rmdir "$kinhin_cdir" 2>/dev/null || true
+              fi
+            fi
+            if ! $kinhin_sudo test -e "$kinhin_cdir" && ! $kinhin_sudo test -L "$kinhin_cdir"; then
+              echo "kinhin: warning: $1 has no $kinhin_cvar cache directory" >&2
+            elif $kinhin_sudo test -L "$kinhin_cdir" || ! $kinhin_sudo test -d "$kinhin_cdir" \\
+              || [ "$(kinhin_owner_of "$kinhin_cdir")" != "$1" ]; then
+              echo "kinhin: $kinhin_cdir is not a directory owned by $1; refusing it as its $kinhin_cvar cache" >&2
+              return 1
+            fi
           done
+          kinhin_fvm_cache "$1"
+        }
+        kinhin_owner_of() {
+          if [ "$(uname -s)" = Linux ]; then $kinhin_sudo stat -c %U "$1"; else $kinhin_sudo stat -f %Su "$1"; fi
+        }
+        kinhin_fvm_cache() {
+          case "${FVM_CACHE_PATH:-}" in "${KINHIN_CACHE_MOUNT:-/nonexistent-kinhin}"/*) ;; *) return 0 ;; esac
+          kinhin_fdir="$FVM_CACHE_PATH/$1"
+          $kinhin_sudo test -d "$kinhin_fdir" || return 0
+          kinhin_fowner="$(kinhin_owner_of "$FVM_CACHE_PATH")"
+          if [ -d "$FVM_CACHE_PATH/versions" ] && [ "$(kinhin_owner_of "$FVM_CACHE_PATH/versions")" = "$kinhin_fowner" ] \\
+            && ! $kinhin_sudo test -e "$kinhin_fdir/versions" && ! $kinhin_sudo test -L "$kinhin_fdir/versions"; then
+            kinhin_copy_private "$FVM_CACHE_PATH/versions" "$kinhin_fdir/versions" "$1" "$FVM_CACHE_PATH" "$kinhin_fdir" \\
+              || return 1
+          fi
+          if [ -L "$FVM_CACHE_PATH/default" ] && [ "$(kinhin_owner_of "$FVM_CACHE_PATH/default")" = "$kinhin_fowner" ] \\
+            && ! $kinhin_sudo test -e "$kinhin_fdir/default" && ! $kinhin_sudo test -L "$kinhin_fdir/default"; then
+            kinhin_ftarget="$(readlink "$FVM_CACHE_PATH/default")"
+            case "$kinhin_ftarget" in
+              "$FVM_CACHE_PATH"/*) kinhin_ftarget="$kinhin_fdir/${kinhin_ftarget#"$FVM_CACHE_PATH"/}" ;;
+            esac
+            kinhin_as "$1" ln -s "$kinhin_ftarget" "$kinhin_fdir/default" || return 1
+          fi
         }
         kinhin_rehome() {
           kinhin_r="$1"

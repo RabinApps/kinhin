@@ -52,9 +52,11 @@ and credential files belong to that user only. The image is still baked once, so
 - Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
   state and config, `~/.rustup`, `~/.cargo/bin` and `~/.cargo/env`, RubyGems' user directories (`~/.gem`,
   `~/.local/share/gem`, whose `gem install --user-install` executables, fastlane among them, go on the runner's
-  `PATH`), `~/fvm`, and the `kinhin` buildx builder and context (`~/.docker/buildx/instances`,
-  `~/.docker/contexts`; registry credentials are never copied). On Linux, `/opt/flutter` is copied to `~/.kinhin-flutter`
-  for each runner. Mise's cache and cargo's registry are not copied;
+  `PATH`), `~/fvm`, and the `kinhin` buildx builder and context (`~/.docker/buildx/instances/kinhin` and the `kinhin`
+  context's entries in `~/.docker/contexts`; other contexts, their TLS keys and registry credentials are never copied).
+  On Linux, `/opt/flutter` is copied to `~/.kinhin-flutter` for each runner. With the shared cache mounted, fvm's SDKs
+  and global version are copied from the cache into each runner's own subdirectory of it. Mise's cache and cargo's
+  registry are not copied;
   each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
   ([Storage](hardware.md#storage)).
 - Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner. Runner users

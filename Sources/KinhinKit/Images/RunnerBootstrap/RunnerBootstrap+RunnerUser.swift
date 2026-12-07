@@ -159,7 +159,8 @@ extension RunnerBootstrap {
             if [ "$(uname -s)" = Linux ]; then runner_group="$(id -gn)"; else runner_group=\(user.name); fi
             """,
             toolchainHomeCopyScript(user: user),
-            "kinhin_cache_dirs \(user.name)",
+            // Not every caller runs under `set -e`: a cache directory another user made must stop the script.
+            "kinhin_cache_dirs \(user.name) || exit 1",
         ]
         if let template {
             let copy = "$kinhin_sudo cp -a \(guestPathWord(template + "/.")) \(dir)/"

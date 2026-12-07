@@ -128,21 +128,33 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         XCTAssertTrue(exports.hasSuffix("KINHIN_CACHE_MOUNT=\"/mnt/cache\""), exports)
         let setup = RunnerBootstrap.runnerDirectorySetupScript(
             user: .init(index: 2), directory: "/opt/actions-runner-2", template: nil)
-        XCTAssertTrue(setup.contains("kinhin_cache_dirs kinhin-r2"), setup)
+        XCTAssertTrue(setup.contains("kinhin_cache_dirs kinhin-r2 || exit 1"), setup)
+        let dir = try scratch()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let gradle = dir.appendingPathComponent("cache/gradle")
+        try FileManager.default.createDirectory(at: gradle, withIntermediateDirectories: true)
+        // The directories are real and owned by the user running the test, which stands in for the runner user;
+        // `sudo` (and so `kinhin_as`) only prints its arguments.
         let script = """
-            \(prelude(os: "Linux", home: "/root"))
-            kinhin_sudo=sudo
-            KINHIN_CACHE_MOUNT=/mnt/cache
-            GRADLE_USER_HOME=/mnt/cache/gradle
+            \(prelude(os: "Darwin", home: dir.path))
+            KINHIN_CACHE_MOUNT=\(RunnerBootstrap.shellQuote(dir.appendingPathComponent("cache").path))
+            GRADLE_USER_HOME=\(RunnerBootstrap.shellQuote(gradle.path))
             KINHIN_FORWARD_ENV="$KINHIN_FORWARD_ENV GRADLE_USER_HOME"
-            kinhin_cache_dirs kinhin-r2
+            kinhin_cache_dirs "$(id -un)"
+            kinhin_as "$(id -un)" true
             """
         let result = try await bash(script)
         XCTAssertTrue(result.succeeded, result.stderr)
         let lines = result.stdout.split(separator: "\n").map(String.init)
-        XCTAssertTrue(lines.contains("chmod") && lines.contains("1777"), "\(lines)")
-        XCTAssertTrue(lines.contains("GRADLE_USER_HOME=/mnt/cache/gradle/kinhin-r2"), "\(lines)")
-        XCTAssertTrue(lines.contains("/mnt/cache/gradle/kinhin-r2"), "the user's own directory: \(lines)")
+        let own = gradle.appendingPathComponent(NSUserName()).path
+        XCTAssertTrue(lines.contains("GRADLE_USER_HOME=\(own)"), "\(lines)")
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: own, isDirectory: &isDirectory) && isDirectory.boolValue)
+        let mode = try FileManager.default.attributesOfItem(atPath: gradle.path)[.posixPermissions] as? Int
+        XCTAssertEqual(mode, 0o1777, "the shared parent is world-writable and sticky")
     }
 
     // MARK: R5: sudoers stage
