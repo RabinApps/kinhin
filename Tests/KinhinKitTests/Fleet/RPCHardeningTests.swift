@@ -59,4 +59,16 @@ final class RPCHardeningTests: XCTestCase {
         XCTAssertNil(vm("kinhin-9-zzzz-r1"), "unknown VM")
         XCTAssertNil(vm("someone-elses-runner"))
     }
+
+    /// Container pool instances use the same `kinhin-<ts>-<hex>` ids and the same runner naming as Tart VMs, so their
+    /// runners (including the `-rN` form of a multi-runner container) attribute to the record that owns them.
+    func testContainerPoolRunnerNamesMapToTheirInstance() {
+        let ids: Set<String> = ["kinhin-1796571261-b7a56709", "kinhin-1796571113-152e4218"]
+        XCTAssertEqual(
+            FleetEngine.vmID(forRunnerName: "kinhin-1796571261-b7a56709", among: ids), "kinhin-1796571261-b7a56709")
+        XCTAssertEqual(
+            FleetEngine.vmID(forRunnerName: "kinhin-1796571261-b7a56709-r1", among: ids), "kinhin-1796571261-b7a56709")
+        XCTAssertEqual(FleetEngine.runnerIndex("kinhin-1796571261-b7a56709-r10"), 10)
+        XCTAssertEqual(FleetEngine.runnerIndex("kinhin-1796571261-b7a56709"), 0)
+    }
 }

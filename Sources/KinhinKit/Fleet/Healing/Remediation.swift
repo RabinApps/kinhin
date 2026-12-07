@@ -32,10 +32,14 @@ public struct Remediation: Codable, Sendable, Hashable {
         case reviewSetup = "review_setup"
         /// Rebuild an image from its registry source as it is now (`kinhin image update --apply`).
         case updateImage = "update_image"
+        /// Delete the ready and warm instances while the fleet has no job and nothing is starting. Refuses (and
+        /// deletes nothing) whenever the fleet is busy, so it is safe to run automatically under host pressure.
+        case reclaimIdleInstances = "reclaim_idle_instances"
 
         public var tier: Tier {
             switch self {
-            case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .pruneTartCache, .startContainerSystem:
+            case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .pruneTartCache, .startContainerSystem,
+                .reclaimIdleInstances:
                 return .automatic
             case .pruneImages, .repairRuntime, .repairTart, .updateImage:
                 return .approval
@@ -83,6 +87,7 @@ public struct Remediation: Codable, Sendable, Hashable {
         case .inspectInstance: return "remove instance\(target) by hand"
         case .reviewSetup: return "fix setup step\(target)"
         case .updateImage: return "update image\(target) to the latest version"
+        case .reclaimIdleInstances: return "reclaim idle instances (only if the fleet is idle)"
         }
     }
 }

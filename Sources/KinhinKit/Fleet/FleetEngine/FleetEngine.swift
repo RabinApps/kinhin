@@ -158,6 +158,14 @@ public final class FleetEngine: Sendable {
     let router: Router
     /// Runtimes whose instances keep failing to register are held back (see `SpawnBackoff`).
     let spawnBackoff = Mutex(SpawnBackoff())
+    /// Host CPU and RAM over the healing window (`hostPressureSignals`), and the sampler feeding it.
+    let hostPressure = Mutex(HostPressureWindow())
+    /// When the fleet last became idle (nil while it is not), for the `healing.idle_grace` period.
+    let idleSince = Mutex<Date?>(nil)
+    /// Whether the idle reclaim removed instances in the current idle episode. While it holds, the warm pool is not
+    /// refilled (that would undo the reclaim); it clears the moment work returns.
+    let idleReclaimed = Mutex(false)
+    let hostUsage: any HostUsageSampling
     /// The last `tart list`, so a reconcile pass does not list again, and the named images whose warm
     /// pool was skipped for being unprepared, so the skip is logged once rather than every pass.
     let tartListing = Mutex(TartListing())
@@ -273,6 +281,7 @@ public final class FleetEngine: Sendable {
         self.capacity = Capacity.plan(for: config, host: host)
         self.router = Router(Router.Snapshot.make(config: config, host: host))
         self.healingHost = dependencies.healingHost
+        self.hostUsage = dependencies.hostUsageSampler
         self.imageUpdates = dependencies.imageUpdates.map(ImageUpdateRuntime.init)
         self.telemetry = dependencies.telemetry
         self.healing = HealingAgent(
@@ -338,6 +347,8 @@ extension FleetEngine {
         var projectBake: ProjectImageBuilder.Bake?
         /// Healing fixes outside the engine; `.inert` unless production wiring says otherwise.
         public var healingHost: HealingHostActions = .inert
+        /// The host CPU and RAM the pressure signal reads; the live probe unless a test replaces it.
+        public var hostUsageSampler: any HostUsageSampling = HostUsageProbe()
         /// Registry access for image updates; nil → the engine never checks (tests).
         var imageUpdates: ImageUpdateDependencies?
         /// Healing cadences (tests shorten them).

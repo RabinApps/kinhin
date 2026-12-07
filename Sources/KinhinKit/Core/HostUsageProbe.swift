@@ -8,6 +8,11 @@ struct CPUTicks: Sendable, Equatable {
     var total: UInt64
 }
 
+/// Anything that can read the host's CPU and RAM (`HostUsageProbe` in production, a fake in tests).
+public protocol HostUsageSampling: Sendable {
+    func sample() -> HostUsage?
+}
+
 /// Samples live host CPU and RAM use. CPU is a delta between two samples, so
 /// the first `sample()` reports a nil `cpuPercent`.
 public final class HostUsageProbe: Sendable {
@@ -98,3 +103,5 @@ public final class HostUsageProbe: Sendable {
         return (pages * UInt64(pageSize), total)
     }
 }
+
+extension HostUsageProbe: HostUsageSampling {}

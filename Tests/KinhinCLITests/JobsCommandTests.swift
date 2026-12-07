@@ -57,6 +57,18 @@ final class JobsCommandTests: XCTestCase {
         XCTAssertTrue(text.contains("queued (2)"))
     }
 
+    func testQueueShowsTheImageAndWhyAPinIsUnservable() {
+        var lost = FleetJobsReport.Entry(name: "build", forge: "github", position: 1, id: "github#9", pool: "tart")
+        lost.image = "golden-gate-base"
+        lost.pinned = true
+        lost.unservable = "no image provides kinhin-xcode"
+        let report = FleetJobsReport(queued: [lost], queueDepth: 1, queueByForge: ["github": 1], polled: true)
+        let text = JobsCommand.render(report, options: JobsCommand.Options(view: .queued), now: now)
+        XCTAssertTrue(text.contains("IMAGE"), text)
+        XCTAssertTrue(text.contains("golden-gate-base"), text)
+        XCTAssertTrue(text.contains("unservable: build (github#9): no image provides kinhin-xcode"), text)
+    }
+
     func testEmptySectionsSayNone() {
         let text = JobsCommand.render(FleetJobsReport(polled: true), options: JobsCommand.Options(), now: now)
         XCTAssertEqual(text, "running (0)\n  none\n\nqueued (0)\n  none")
