@@ -10,6 +10,8 @@ enum HealingPlaybook {
         var cacheAutoPrune: Bool
         /// `healing.idle_reclaim`: `off` takes the reclaim out of the rules.
         var idleReclaim: KinhinConfig.HealingConfig.IdleReclaim = .auto
+        /// `tart_cache:` bounds Tart's OCI pull cache (`TartCacheConfig.isBounded`). Independent of `cacheAutoPrune`.
+        var tartCacheBounded: Bool = false
     }
 
     /// The fixes to try for `signal`, first to last. Empty: no rule covers it
@@ -21,8 +23,7 @@ enum HealingPlaybook {
         case .teardownStuck:
             return [Remediation(.inspectInstance, subject: signal.subject)]
         case .diskPressure:
-            let images = Remediation(.pruneImages)
-            return context.cacheAutoPrune ? [Remediation(.pruneToolchainCache), images] : [images]
+            return diskPressureFixes(context)
         case .spawnFailures:
             return spawnFailureFixes(signal)
         case .accountDetached:
@@ -74,15 +75,25 @@ enum HealingPlaybook {
         case .accountDetached, .queueUnreadable:
             return [Remediation(.retryForgeAttach, subject: signal.subject)]
         case .diskPressure, .reconcileFailing:
-            return context.cacheAutoPrune
-                ? [Remediation(.pruneToolchainCache), Remediation(.pruneImages)] : [Remediation(.pruneImages)]
+            return diskPressureFixes(context)
         case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure, .fleetIdle:
-            // Tokens, setup, a stuck teardown, an image update and host pressure each have one answer: nothing for a model to pick.
+            // Tokens, setup, a stuck teardown, an image update, host pressure and an idle fleet each have one answer:
+            // nothing for a model to pick.
             return []
         }
     }
 
     // MARK: - Per-kind rules
+
+    /// Disk pressure: the toolchain cache (when the user lets kinhin prune it), then Tart's OCI cache (when
+    /// `tart_cache:` bounds it), then surplus images. Neither cache rule depends on the other.
+    private static func diskPressureFixes(_ context: Context) -> [Remediation] {
+        var fixes: [Remediation] = []
+        if context.cacheAutoPrune { fixes.append(Remediation(.pruneToolchainCache)) }
+        if context.tartCacheBounded { fixes.append(Remediation(.pruneTartCache)) }
+        fixes.append(Remediation(.pruneImages))
+        return fixes
+    }
 
     private static func spawnFailureFixes(_ signal: HealingSignal) -> [Remediation] {
         switch signal.evidence {

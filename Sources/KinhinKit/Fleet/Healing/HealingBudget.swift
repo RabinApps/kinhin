@@ -51,19 +51,20 @@ struct HealingBudget: Sendable, Equatable {
         entries[key] = entry
     }
 
+    /// Gives back the last recorded try of this pair (the fix was deferred and did nothing). Its time stays, so the
+    /// cooldown still spaces the next try.
+    mutating func refund(_ signal: HealingSignal, _ fix: Remediation) {
+        let key = Self.key(signal, fix)
+        guard var entry = entries[key] else { return }
+        entry.attempts = max(0, entry.attempts - 1)
+        entries[key] = entry
+    }
+
     /// Spends every remaining try of this pair (the fix ran but did not help).
     mutating func exhaust(_ signal: HealingSignal, _ fix: Remediation) {
         let key = Self.key(signal, fix)
         var entry = entries[key] ?? Entry()
         entry.attempts = max(entry.attempts, maxAttempts)
-        entries[key] = entry
-    }
-
-    /// Gives back one try that never ran (a deferred fix), so waiting for a quiet moment does not use up its attempts.
-    mutating func refund(_ signal: HealingSignal, _ fix: Remediation) {
-        let key = Self.key(signal, fix)
-        guard var entry = entries[key], entry.attempts > 0 else { return }
-        entry.attempts -= 1
         entries[key] = entry
     }
 

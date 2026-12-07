@@ -34,6 +34,15 @@ final class HealingBudgetTests: XCTestCase {
         XCTAssertTrue(budget.exhausted(signal, fix))
     }
 
+    func testARefundGivesTheTryBackButKeepsTheCooldown() {
+        var budget = HealingBudget(maxAttempts: 1, cooldown: 60)
+        budget.record(signal, fix, now: start)
+        budget.refund(signal, fix)
+        XCTAssertFalse(budget.exhausted(signal, fix))
+        XCTAssertFalse(budget.allows(signal, fix, now: start.addingTimeInterval(30)), "inside the cooldown")
+        XCTAssertTrue(budget.allows(signal, fix, now: start.addingTimeInterval(60)))
+    }
+
     func testPairsAreIndependent() {
         var budget = HealingBudget(maxAttempts: 1, cooldown: 0)
         budget.record(signal, fix, now: start)

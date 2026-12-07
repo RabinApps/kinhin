@@ -179,7 +179,8 @@ extension FleetEngine: HealingActions {
     var healingPlaybookContext: HealingPlaybook.Context {
         HealingPlaybook.Context(
             cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune,
-            idleReclaim: config.healing.idleReclaim)
+            idleReclaim: config.healing.idleReclaim,
+            tartCacheBounded: config.tartCache?.isBounded ?? false)
     }
 
     // MARK: Fixes
@@ -207,6 +208,8 @@ extension FleetEngine: HealingActions {
             let detail = try await healingHost.pruneToolchainCache(config)
             await pruneProjectImages()
             return detail
+        case .pruneTartCache:
+            return try await healingHost.pruneTartCache(config)
         case .startContainerSystem:
             return try await healingHost.startContainerSystem()
         case .pruneImages:

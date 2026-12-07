@@ -15,6 +15,7 @@ final class CacheSweepLaunchTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // A scratch directory that is already gone is nothing to clean up.
         try? FileManager.default.removeItem(at: scratch)
     }
 
@@ -46,6 +47,39 @@ final class CacheSweepLaunchTests: XCTestCase {
         let second = try writeOld("npm/second.tar", in: root)
         await makeEngine().runCacheSweep(pruner: pruner)  // a rebuilt engine, the same day
         XCTAssertTrue(FileManager.default.fileExists(atPath: second.path), "the marker spares the repeat walk")
+    }
+
+    /// A config whose only reason to sweep is `tart_cache:` (toolchain auto-prune off, no projects, no telemetry).
+    private func tartCacheOnlyConfig() -> KinhinConfig {
+        var cfg = makeTestConfig()
+        cfg.toolchainCache = KinhinConfig.ToolchainCacheConfig(autoPrune: false)
+        cfg.tartCache = KinhinConfig.TartCacheConfig(maxGB: 80, maxAgeDays: nil)
+        return cfg
+    }
+
+    func testABoundedTartCacheAloneStartsTheSweep() {
+        var cfg = tartCacheOnlyConfig()
+        XCTAssertTrue(FleetEngine.needsCacheSweep(config: cfg, telemetryEnabled: false))
+        cfg.tartCache = nil
+        XCTAssertFalse(FleetEngine.needsCacheSweep(config: cfg, telemetryEnabled: false), "nothing left to sweep")
+    }
+
+    func testTheSweepPrunesTartsCacheWhenOnlyTartCacheIsSet() async throws {
+        let tart = FakeTart()
+        let engine = FleetEngine(
+            config: tartCacheOnlyConfig(), github: FakeGitHub(), tart: tart, store: makeTestStore(),
+            ssh: FakeSSH(), host: testHost)
+        let clear = TartPullGuard(
+            pullInProgress: { false }, markerURL: scratch.appendingPathComponent("tart-last-pull"))
+        let pruner = ToolchainCachePruner(cacheRoot: scratch.appendingPathComponent("cache", isDirectory: true))
+
+        await engine.runCacheSweep(pruner: pruner) { config in
+            try await TartCachePrune.run(config: config, pullGuard: clear, tart: tart)
+        }
+
+        XCTAssertEqual(tart.pruneCalls.count, 1)
+        XCTAssertEqual(tart.pruneCalls.first?.spaceBudgetGB, 80)
+        XCTAssertNil(tart.pruneCalls.first?.olderThanDays)
     }
 
     func testSweepDueFollowsTheMarkerAge() throws {
