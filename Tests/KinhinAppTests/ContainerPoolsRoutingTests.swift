@@ -135,6 +135,30 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         XCTAssertFalse(linux.detail.contains("takes unmatched jobs"), linux.detail)
     }
 
+    /// A marked pool that is off keeps its tick but claims nothing: the pool that takes jobs takes the unclaimed ones.
+    func testAMarkedPoolThatIsOffClaimsNoJobs() async throws {
+        try write(
+            Self.head + """
+                container:
+                  cpus: 2
+                  memory_gb: 7
+                  pools:
+                    big: { image: kinhin-ci-big, labels: [linux, big], default: true, enabled: false }
+                    linux: { image: kinhin-ci-linux, labels: [linux] }
+
+                """)
+        let model = await loadedModel()
+        let big = try XCTUnwrap(model.containerPoolRows.first { $0.id == "big" })
+        XCTAssertTrue(big.isMarked, "the mark is kept for when the pool comes back")
+        XCTAssertFalse(big.isDefault)
+        XCTAssertFalse(big.detail.contains("takes unmatched jobs"), big.detail)
+
+        let linux = try XCTUnwrap(model.containerPoolRows.first { $0.id == "linux" })
+        XCTAssertTrue(linux.isDefault, "the pool that takes jobs takes them by the rule")
+        XCTAssertFalse(linux.isMarked)
+        XCTAssertTrue(linux.detail.contains("takes unmatched jobs (fewest labels)"), linux.detail)
+    }
+
     // MARK: - The card's Default checkbox
 
     func testTheCardsDefaultCheckboxSetsAndClearsTheMark() async throws {

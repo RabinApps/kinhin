@@ -451,8 +451,10 @@ container:
   [named Tart images](#choosing-the-image-per-job): `runs-on: [self-hosted, arm64, linux, big]` goes to `big`, `[...,
   linux]` to `linux`. A job no pool's labels claim goes to the **default pool**: the pool marked `default: true`, else
   the one with the fewest labels (a pool without labels catches everything else), then the first by name — mark the pool
-  you mean when the fewest-labels choice is the wrong one. Each pool's runners also register with
-  `kinhin-container-<name>`, which targets that pool alone and routes the job to Apple container even without a route;
+  you mean when the fewest-labels choice is the wrong one. A pool that is `enabled: false` never takes them, by the mark
+  or by the rule: the choice runs among the pools that take jobs, and the mark of an off pool waits until it is back on.
+  Each pool's runners also register with `kinhin-container-<name>`, which targets that pool alone and routes the job to
+  Apple container even without a route;
   `kinhin workflow route FILE appleContainer --pool NAME` adds it for you. A job that asks for `x64` or `arm64` only
   lands in a pool of that architecture (`[self-hosted, x64, linux]` goes to `linux-x64` above, `[self-hosted, arm64,
   linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. On a
@@ -487,9 +489,8 @@ container:
   **Advanced → Containers** show the pool each container runner belongs to.
 
 Pool names are lowercase letters, digits and inner `-`, up to 32 characters (they end up in a label). The loader also
-rejects two pools with the same labels and platform, two pools marked `default: true` (and a marked pool that is
-`enabled: false`), a `max:` below the pool's `min_idle`, a `platform` other than `linux/arm64` or `linux/amd64`, and each
-pool's `flags` by the rules above. There is no `container.default_pool:` key: the mark sits on the pool, so it cannot
+rejects two pools with the same labels and platform, two pools marked `default: true`, a `max:` below the pool's
+`min_idle`, a `platform` other than `linux/arm64` or `linux/amd64`, and each pool's `flags` by the rules above. There is no `container.default_pool:` key: the mark sits on the pool, so it cannot
 dangle, and the loader refuses the key as unknown. Without `pools:`, the `container:` section is one pool and behaves
 exactly as before.
 

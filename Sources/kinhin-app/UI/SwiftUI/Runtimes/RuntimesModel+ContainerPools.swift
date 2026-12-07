@@ -64,19 +64,19 @@ extension RuntimesModel {
         // An amd64 pool says so (it runs under Rosetta); arm64, the native default, adds nothing.
         if pool.platform != .arm64 { shape.append(pool.platform.rawValue) }
         // A pool marked `default: true` takes them by choice; without a mark the fewest-labels rule does, and the
-        // card says which, so the two are not confused.
-        if pool.isDefault {
+        // card says which, so the two are not confused. A disabled pool takes none, whatever its mark.
+        if isDefault {
             shape.append(
-                String(
-                    localized: "takes unmatched jobs", bundle: .l10n,
-                    comment: "Container pool card: this pool is marked default: true, for jobs no pool's labels claim"))
-        } else if isDefault {
-            shape.append(
-                String(
-                    localized: "takes unmatched jobs (fewest labels)", bundle: .l10n,
-                    comment:
-                        "Container pool card: no pool is marked default: true, so this pool takes the jobs no pool's labels claim by having the fewest labels"
-                ))
+                pool.isDefault
+                    ? String(
+                        localized: "takes unmatched jobs", bundle: .l10n,
+                        comment:
+                            "Container pool card: this pool is marked default: true, for jobs no pool's labels claim")
+                    : String(
+                        localized: "takes unmatched jobs (fewest labels)", bundle: .l10n,
+                        comment:
+                            "Container pool card: no pool is marked default: true, so this pool takes the jobs no pool's labels claim by having the fewest labels"
+                    ))
         }
         var lines = [
             String(

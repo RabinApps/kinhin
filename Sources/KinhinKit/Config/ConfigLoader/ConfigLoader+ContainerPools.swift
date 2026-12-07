@@ -50,12 +50,6 @@ extension ConfigLoader {
                     + "takes the jobs no pool's labels claim; keep default: true on one of them (or on none, to use the "
                     + "pool with the fewest labels)")
         }
-        // The default serves the instances whose pool is unknown, so it cannot be the one pool that takes no jobs.
-        if let pool = marked.first, !pool.enabled {
-            throw ConfigError.invalid(
-                "container.pools.\(pool.name) is default: true but enabled: false — the default pool cannot be turned "
-                    + "off (remove default: true, or turn the pool back on)")
-        }
         struct LabelSet: Hashable {
             let labels: Set<String>
             let platform: LinuxPlatform

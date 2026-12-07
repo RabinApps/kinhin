@@ -98,12 +98,35 @@ final class ContainerPoolDefaultConfigTests: XCTestCase {
         XCTAssertTrue(why.contains("fewest labels"), "the message names the fallback too: \(why)")
     }
 
-    func testAMarkedPoolCannotBeDisabled() {
-        let why = invalidMessage(
-            "container:\n  image: i\n  pools:\n    a: { labels: [a], default: true, enabled: false }\n"
-                + "    b: { labels: [b] }\n")
-        XCTAssertTrue(why.contains("container.pools.a is default: true but enabled: false"), why)
-        XCTAssertTrue(why.contains("cannot be turned off"), why)
+    /// A disabled pool takes no jobs, so its mark does not apply while it is off: the enabled pool takes them (#170).
+    func testAMarkedPoolThatIsOffDoesNotTakeThem() throws {
+        let container = try XCTUnwrap(
+            try parse(
+                "container:\n  image: i\n  pools:\n    a: { labels: [a], default: true, enabled: false }\n"
+                    + "    b: { labels: [b, c] }\n"
+            ).container)
+        XCTAssertTrue(container.pool(named: "a").isDefault, "the mark is kept for when the pool comes back")
+        XCTAssertEqual(container.defaultPool.name, "b", "an off pool takes none, whatever its mark")
+    }
+
+    /// The fewest-labels rule skips a disabled pool too, so the mark and the rule agree (#170).
+    func testTheFewestLabelsRuleSkipsADisabledPool() throws {
+        let container = try XCTUnwrap(
+            try parse(
+                "container:\n  image: i\n  pools:\n    off: { labels: [linux], enabled: false }\n"
+                    + "    linux: { labels: [linux, big] }\n"
+            ).container)
+        XCTAssertEqual(container.defaultPool.name, "linux", "the off pool has fewer labels but takes no jobs")
+    }
+
+    /// With every pool off (the section off), the pools still resolve as they are, so its settings come back as written.
+    func testWithEveryPoolOffThePoolsResolveAsTheyAre() throws {
+        let container = try XCTUnwrap(
+            try parse(
+                "container:\n  image: i\n  enabled: false\n  pools:\n    a: { labels: [linux] }\n"
+                    + "    b: { labels: [linux, big], default: true }\n"
+            ).container)
+        XCTAssertEqual(container.defaultPool.name, "b", "every pool is off with its section: the mark still names one")
     }
 
     /// There is no `container.default_pool:` key: the mark sits on the pool, so the key is unknown and refused as such.
