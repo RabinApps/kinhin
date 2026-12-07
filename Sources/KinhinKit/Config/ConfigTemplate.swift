@@ -69,6 +69,7 @@ extension ConfigLoader {
         vm:
           cpu: 4          # vCPUs per runner VM
           memory_gb: 8    # RAM per runner VM
+          # disk_gb: 120  # Tart: grow each VM's virtual disk to this size (grow only)
           ephemeral: true # fresh VM per job (recommended)
 
         # Tart image to clone. Prepare it first with: kinhin image prepare

@@ -8,7 +8,7 @@ The capacity cap, the scaling loop, job density, and how kinhin recovers from re
 
 The effective concurrency cap is
 `min(max_runners, (cores − reserve.cpu) / vm.cpu, (RAM − reserve.memory_gb) / vm.memory_gb, free_disk / disk_per_vm)` —
-`disk_per_vm` is your `disk_gb` when set, else a runtime default (50 GB for Tart VMs, 8 GB for
+`disk_per_vm` is your `disk_gb` when set, else `vm.disk_gb`, else a runtime default (50 GB for Tart VMs, 8 GB for
 Linux container slots). The scaler re-checks free disk before every spawn and holds new VMs when
 the disk would dip below `reserve.disk_gb` plus one instance's footprint — a queue burst can
 never fill your disk. `kinhin doctor` prints the cap and the binding constraint, and warns under
@@ -188,8 +188,8 @@ placement:
 any runner carrying its labels. A job that needs `apt-get`, `services:` or `xcodebuild` should use a narrower name.
 
 - A target takes a sized name only if its configured CPUs, memory and disk meet every number. A Linux or macOS VM's
-  disk is known only when `disk_gb:` is set, except that a named image counts the disk `tart list` reports for it. A
-  full target means the job waits; it never gets a smaller one.
+  disk is known when `disk_gb:` or `vm.disk_gb:` is set, except that a named image counts the disk `tart list` reports
+  for it. A full target means the job waits; it never gets a smaller one.
 - A named image or container pool that is not prepared yet takes no job until it is.
 - A named image takes general jobs only if it has `labels:` that send a job to it.
 - kinhin tries Apple containers first, then Docker, Linux VMs and macOS VMs, smallest first within each.
