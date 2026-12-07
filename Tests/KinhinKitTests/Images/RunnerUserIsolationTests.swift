@@ -235,6 +235,22 @@ final class RunnerUserIsolationTests: XCTestCase {
             "gem executables are not on the runner's PATH: \(result.stdout)")
     }
 
+    /// The agent template can carry a registration identity when a base image was baked after one was configured. An
+    /// isolated runner must drop it right after copying the template, before its `config.sh remove` could use it.
+    func testIsolatedTemplateCopyDropsAnInheritedIdentity() throws {
+        let script = isolatedMacScript()
+        let copy = try XCTUnwrap(
+            script.range(of: "$kinhin_sudo cp -a \"$HOME\"/'actions-runner/.' '/opt/actions-runner-2'/"), script)
+        let strip = try XCTUnwrap(
+            script.range(
+                of: "rm -f '/opt/actions-runner-2'/.runner '/opt/actions-runner-2'/.runner_migrated",
+                range: copy.upperBound..<script.endIndex),
+            "slot 2 keeps the identity the template copy brought")
+        let registration = try XCTUnwrap(
+            script.range(of: "Runner 2 of 3,", range: strip.upperBound..<script.endIndex), script)
+        XCTAssertLessThan(strip.upperBound, registration.lowerBound, "strip before slot 2 registers")
+    }
+
     /// The host runtime's scripts carry no users, no prelude and no toolchain copy.
     func testSharedLayoutScriptHasNoToolchainCopy() {
         let shared = RunnerBootstrap.registrationScript(

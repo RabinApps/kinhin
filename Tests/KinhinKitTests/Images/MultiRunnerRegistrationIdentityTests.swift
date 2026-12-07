@@ -4,9 +4,9 @@ import XCTest
 
 /// Slots 2..N copy a configured template, so they must drop slot 1's identity before the cleanup remove runs.
 final class MultiRunnerRegistrationIdentityTests: XCTestCase {
-    /// The shared layout (`isolatedUsers: false`): slots 2..N copy slot 1's template, which is the path the copy
-    /// and its identity strip live in. Guests with several runners default to one Unix user per runner
-    /// (`isolatedUsers: true`, see `RunnerUserIsolationTests`), which never copies a configured template.
+    /// The shared layout (the default one per-runner users replaced) is the path that copies one configured agent
+    /// directory for every slot, so it is the one this identity strip belongs to. Isolated users copy the template
+    /// into a directory of their own and strip there too (`RunnerUserIsolationTests`).
     private func registrationScript(runnerCount: Int) -> String {
         RunnerBootstrap.registrationScript(
             configureURL: "https://github.com/acme/widgets", token: "TOKEN", labels: ["x"], ephemeral: true,
