@@ -27,7 +27,7 @@ final class ToolchainTargetsTests: XCTestCase {
             images:
               - name: e2e
                 toolchains:
-                  specs: ["trimtest@v1.2.3"]
+                  specs: ["trimtest@v0.1.6"]
                   releases:
                     trimtest: {checksum: "\(checksum)"}
             container:
@@ -41,7 +41,7 @@ final class ToolchainTargetsTests: XCTestCase {
               toolchains: {specs: ["node@22"]}
             """)
         XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4"])
-        XCTAssertEqual(cfg.images.first?.advertisedLabels, ["trimtest", "trimtest-v1-2-3"])
+        XCTAssertEqual(cfg.images.first?.advertisedLabels, ["trimtest", "trimtest-v0-1-6"])
         XCTAssertEqual(cfg.images.first?.toolchains?.releases?["trimtest"]?.checksum, checksum)
         XCTAssertEqual(cfg.docker?.toolchains?.specs, ["node@22"])
         XCTAssertEqual(cfg.container?.pools.first { $0.name == "plain" }?.toolchains?.specs, ["uv"])
@@ -79,7 +79,7 @@ final class ToolchainTargetsTests: XCTestCase {
 
     func testReleaseRules() {
         func why(_ block: String) -> String { message("docker:\n  image: ci\n  toolchains: \(block)\n") }
-        XCTAssertTrue(why("{specs: [\"trimtest@v1.2.3\"]}").contains("checksum is required"))
+        XCTAssertTrue(why("{specs: [\"trimtest@v0.1.6\"]}").contains("checksum is required"))
         XCTAssertTrue(
             why("{specs: [trimtest], releases: {trimtest: {checksum: \"\(checksum)\"}}}").contains("cannot be set"))
         XCTAssertTrue(why("{specs: [\"trimtest@v1\"]}").contains("is not a release tag"))
@@ -91,8 +91,8 @@ final class ToolchainTargetsTests: XCTestCase {
     }
 
     func testARepoFileMayPinAReleaseButNotRedirectIt() throws {
-        let pinned = try ProjectFileLoader.parse(Data("toolchains:\n  specs: [\"trimtest@v1.2.3\"]\n".utf8))
-        XCTAssertEqual(pinned?.specs, ["trimtest@v1.2.3"])
+        let pinned = try ProjectFileLoader.parse(Data("toolchains:\n  specs: [\"trimtest@v0.1.6\"]\n".utf8))
+        XCTAssertEqual(pinned?.specs, ["trimtest@v0.1.6"])
         XCTAssertThrowsError(
             try ProjectFileLoader.parse(
                 Data("toolchains:\n  specs: [trimtest]\n  releases: {trimtest: {repository: evil/fork}}\n".utf8)))
@@ -198,13 +198,13 @@ final class ToolchainTargetsTests: XCTestCase {
               - name: e2e
                 labels: [linux]
                 toolchains:
-                  specs: ["trimtest@v1.2.3"]
+                  specs: ["trimtest@v0.1.6"]
                   releases:
                     trimtest: {checksum: "\(checksum)", base_url: "https://mirror.example/releases"}
             """
         let before = try ConfigLoader.parse(yaml)
         let rewritten = try ImagesConfigEditor.replaceSection(in: yaml, with: before.images)
-        XCTAssertFalse(rewritten.contains("trimtest-v1-2-3"), rewritten)
+        XCTAssertFalse(rewritten.contains("trimtest-v0-1-6"), rewritten)
         XCTAssertEqual(try ConfigLoader.parse(rewritten).images, before.images)
     }
 
@@ -227,7 +227,7 @@ final class ToolchainTargetsTests: XCTestCase {
     func testOnlyReleaseSettingsChangeADerivedImageKeyAndOldRecordsDecode() throws {
         func key(_ releases: [String: KinhinConfig.ToolchainsConfig.ReleaseSettings]?) -> String {
             ToolchainImageKey.make(
-                toolchains: .init(specs: ["trimtest@v1.2.3"], releases: releases), base: "b", platform: .macOS)
+                toolchains: .init(specs: ["trimtest@v0.1.6"], releases: releases), base: "b", platform: .macOS)
         }
         XCTAssertEqual(key(nil), key([:]))
         XCTAssertNotEqual(key(nil), key(["trimtest": .init(checksum: checksum)]))
