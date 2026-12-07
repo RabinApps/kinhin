@@ -242,8 +242,9 @@ extension RunnerBootstrap {
 
     /// Hands one secret to runner N's user through a file, so no argv carries it: `sudo` and `runuser` log their
     /// command lines, and `kinhin_as` must only ever see a path. `printf` is a shell builtin, so it runs no process.
-    /// It writes under umask 077 into a staging file in the SSH user's own home, which no runner user can write.
-    /// The runner user then creates `path` itself, under umask 077 (mode 0600), from the staging file on its standard
+    /// It writes under umask 077 into a staging file in the SSH user's own home, which no runner user can write; a
+    /// staging file an interrupted run left (one an older build handed to the runner user, which `>` cannot truncate)
+    /// is removed first. The runner user then creates `path` itself, under umask 077 (mode 0600), from the staging file on its standard
     /// input, and the staging file is removed. Nothing privileged touches `path`: it lies in a directory the runner
     /// user owns, where a root `mv`, `chown` or `chmod` could be sent through a symlink to any file in the guest.
     /// The runner command reads the file and removes it (see the `sh -c` bodies). Expects `runnerUserPrelude`.
@@ -251,6 +252,7 @@ extension RunnerBootstrap {
         let stage = "\"$kinhin_template_home/.kinhin-stage-\(user.index)\""
         let write = "umask 077; rm -f \"$1\" && cat > \"$1\""
         return """
+            rm -f \(stage)
             (umask 077; printf '%s' \(shellQuote(value)) > \(stage))
             if ! kinhin_as \(user.name) sh -c \(shellQuote(write)) sh \(path) < \(stage); then rm -f \(stage); exit 1; fi
             rm -f \(stage)

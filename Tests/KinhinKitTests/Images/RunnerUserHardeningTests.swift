@@ -199,6 +199,10 @@ final class RunnerUserHardeningTests: XCTestCase {
         try FileManager.default.createDirectory(
             atPath: dir.appendingPathComponent("agent").path, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: target, withDestinationPath: victim)
+        // An interrupted run's staging file that `>` cannot truncate must not block the next one.
+        let stale = dir.appendingPathComponent(".kinhin-stage-2").path
+        try "stale".write(toFile: stale, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: stale)
         let secret = "s3cr'et$(id)"
         let script = """
             set -euo pipefail
