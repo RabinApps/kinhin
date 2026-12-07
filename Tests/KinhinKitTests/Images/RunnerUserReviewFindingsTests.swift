@@ -73,10 +73,50 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
     // MARK: R2: buildx builder per runner user
 
     func testBuildxInstancesAndContextsAreCopiedButNotDockerCredentials() {
-        XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains(".docker/buildx/instances"))
-        XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains(".docker/contexts"))
-        XCTAssertFalse(RunnerBootstrap.toolchainHomePaths.contains(".docker"), "config.json holds credentials")
-        XCTAssertFalse(RunnerBootstrap.toolchainHomePaths.contains(".docker/config.json"))
+        let paths = RunnerBootstrap.toolchainHomePaths
+        // `printf kinhin | shasum -a 256`: Docker names a context's directories by the SHA-256 of its name.
+        let kinhinContext = "8dd62385d58987c973e20f07afc7d84500728e3d75bbf83ea5500387733088e3"
+        XCTAssertEqual(RunnerBootstrap.dockerContextDirectory, kinhinContext)
+        XCTAssertTrue(paths.contains(".docker/buildx/instances/kinhin"), "\(paths)")
+        XCTAssertTrue(paths.contains(".docker/contexts/meta/\(kinhinContext)"), "\(paths)")
+        XCTAssertTrue(paths.contains(".docker/contexts/tls/\(kinhinContext)"), "\(paths)")
+        for whole in [".docker", ".docker/config.json", ".docker/contexts", ".docker/contexts/tls", ".docker/buildx"] {
+            XCTAssertFalse(paths.contains(whole), "\(whole) holds other contexts' keys or registry credentials")
+        }
+    }
+
+    /// Only the `kinhin` context reaches the runner's home: another context's TLS client key stays in the template.
+    func testCopyLeavesOtherDockerContextsKeysInTheTemplate() async throws {
+        let dir = try scratch()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let template = dir.appendingPathComponent("template")
+        let contexts = template.appendingPathComponent(".docker/contexts")
+        let kinhin = RunnerBootstrap.dockerContextDirectory
+        let fileManager = FileManager.default
+        for sub in ["meta/\(kinhin)", "meta/other", "tls/other/docker"] {
+            try fileManager.createDirectory(
+                at: contexts.appendingPathComponent(sub), withIntermediateDirectories: true)
+        }
+        try Data("{}".utf8).write(to: contexts.appendingPathComponent("meta/\(kinhin)/meta.json"))
+        try Data("secret".utf8).write(to: contexts.appendingPathComponent("tls/other/docker/key.pem"))
+        let runnerHome = dir.appendingPathComponent("runner")
+        try fileManager.createDirectory(at: runnerHome, withIntermediateDirectories: true)
+        let script = """
+            \(prelude(os: "Darwin", home: template.path))
+            kinhin_home_of() { printf '%s' \(RunnerBootstrap.shellQuote(runnerHome.path)); }
+            kinhin_as() { shift; "$@"; }
+            runner_group="$(id -gn)"
+            \(RunnerBootstrap.toolchainHomeCopyScript(user: .init(index: 2)))
+            """.replacingOccurrences(of: "kinhin-r2:", with: "$(id -un):")
+        let result = try await bash(script)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        let copied = runnerHome.appendingPathComponent(".docker/contexts")
+        XCTAssertTrue(fileManager.fileExists(atPath: copied.appendingPathComponent("meta/\(kinhin)/meta.json").path))
+        XCTAssertFalse(fileManager.fileExists(atPath: copied.appendingPathComponent("meta/other").path))
+        XCTAssertFalse(fileManager.fileExists(atPath: copied.appendingPathComponent("tls/other").path))
     }
 
     // MARK: R3: shared caches

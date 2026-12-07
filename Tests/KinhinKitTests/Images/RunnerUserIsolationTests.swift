@@ -145,7 +145,9 @@ final class RunnerUserIsolationTests: XCTestCase {
         XCTAssertTrue(
             script.contains(
                 "for kinhin_rel in .local/share/mise .local/state/mise .config/mise .rustup .cargo/bin .cargo/env"
-                    + " .gem .local/share/gem fvm .docker/buildx/instances .docker/contexts; do"),
+                    + " .gem .local/share/gem fvm .docker/buildx/instances/kinhin"
+                    + " .docker/contexts/meta/\(RunnerBootstrap.dockerContextDirectory)"
+                    + " .docker/contexts/tls/\(RunnerBootstrap.dockerContextDirectory); do"),
             script)
         for index in 1...3 {
             XCTAssertTrue(

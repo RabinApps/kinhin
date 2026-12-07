@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // MARK: - Shell prelude and toolchain copies for per-runner Unix users
@@ -13,17 +14,25 @@ extension RunnerBootstrap {
     ///   their executables in `Gem.user_dir`, that is `~/.gem/ruby/<api>` or, where `~/.gem` does not exist,
     ///   `~/.local/share/gem/ruby/<api>`;
     /// - fvm's default cache (`~/fvm`, the macOS `flutter` stack's SDKs) when the shared cache does not hold it;
-    /// - Docker's buildx instances and contexts (`~/.docker/buildx/instances`, `~/.docker/contexts`): an amd64
-    ///   container's `linuxDockerBuilderScript` makes the `kinhin` builder and context as root before registration,
-    ///   and `BUILDX_BUILDER=kinhin` in each agent's `.env` must name a builder the runner user knows. The builder's
-    ///   BuildKit container itself is shared through dockerd, as the socket already is. Docker's `config.json`
-    ///   (registry credentials) is never copied.
+    /// - Docker's `kinhin` buildx instance and context (`~/.docker/buildx/instances/kinhin`, and the context's
+    ///   `meta` and `tls` entries under `~/.docker/contexts`): an amd64 container's `linuxDockerBuilderScript` makes
+    ///   the `kinhin` builder and context as root before registration, and `BUILDX_BUILDER=kinhin` in each agent's
+    ///   `.env` must name a builder the runner user knows. The builder's BuildKit container itself is shared through
+    ///   dockerd, as the socket already is. Only the `kinhin` entries are copied (a context's directory is named by
+    ///   `dockerContextDirectory`), so another context's TLS client key never reaches a runner user. Docker's
+    ///   `config.json` (registry credentials) is never copied.
     /// `kinhin_as` rewrites each template-home PATH entry to the runner's home, so a bin directory on PATH points at
     /// the copy.
     static let toolchainHomePaths = [
         ".local/share/mise", ".local/state/mise", ".config/mise", ".rustup", ".cargo/bin", ".cargo/env", ".gem",
-        ".local/share/gem", "fvm", ".docker/buildx/instances", ".docker/contexts",
+        ".local/share/gem", "fvm", ".docker/buildx/instances/\(rosettaBuilderName)",
+        ".docker/contexts/meta/\(dockerContextDirectory)", ".docker/contexts/tls/\(dockerContextDirectory)",
     ]
+
+    /// The directory Docker keeps the `kinhin` context in, under both `~/.docker/contexts/meta` and
+    /// `~/.docker/contexts/tls`: the hex SHA-256 of the context's name.
+    static let dockerContextDirectory = SHA256.hash(data: Data(rosettaBuilderName.utf8))
+        .map { String(format: "%02x", $0) }.joined()
 
     /// The Flutter SDK the Linux bake clones (`ToolchainCatalog`'s `flutter` stack). It is owned by the SSH user (or
     /// root), and Flutter writes into its own SDK on every run (`bin/cache/lockfile`, even for `flutter --version`),
