@@ -171,4 +171,90 @@ final class WatchdogTests: XCTestCase {
         await engine.sweepOrphans(now: start.addingTimeInterval(710))
         XCTAssertEqual(tart.deleteCalls, [name], "the first-seen time survived the failed pass")
     }
+
+    /// A switched-off Docker pool keeps its runtime, so records left from when it was on
+    /// still resolve to Docker for resume and teardown, while new work never routes there.
+    func testSwitchedOffDockerPoolKeepsItsRuntimeForExistingRecords() throws {
+        var config = makeTestConfig()
+        config.docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", enabled: true)
+        let store = makeTestStore()
+        var record = VMRecord(id: "kinhin-docker-1", phase: .ready)
+        record.runtimeID = .docker
+        store.upsert(record)
+
+        // Switching the pool off rebuilds the engine over the same state directory.
+        config.docker?.enabled = false
+        XCTAssertNil(config.activeDocker)
+        let engine = FleetEngine(
+            config: config, github: FakeGitHub(), tart: FakeTart(), store: FleetStore(directory: store.directory),
+            ssh: FakeSSH(), host: testHost, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+        let survivor = try XCTUnwrap(
+            engine.store.all.first { $0.id == "kinhin-docker-1" }, "the Docker record survives the rebuild")
+        XCTAssertTrue(engine.runtimesByRuntime[.docker] is DockerRuntime)
+        XCTAssertTrue(
+            engine.runtime(for: survivor) is DockerRuntime,
+            "resume and teardown of the record go through Docker, not the primary Tart runtime")
+        XCTAssertTrue(engine.runtime is TartRuntime, "new work still uses the primary runtime")
+    }
+
+    /// The sweep's log lines about Docker that carry `marker` (the fake CLI's failure text).
+    private func dockerSweepEntries(_ marker: String) -> [Log.Entry] {
+        Log.snapshot(limit: 5000).filter { $0.component == "engine" && $0.message.contains(marker) }
+    }
+
+    /// Runs one orphan sweep over a switched-off Docker pool whose CLI cannot list, beside a Tart orphan.
+    private func sweepSwitchedOffDocker(withDockerRecord: Bool, marker: String) async -> FakeTart {
+        let tart = FakeTart()
+        let orphan = "kinhin-1717000000-a1b2c3d4"
+        tart.vms[orphan] = TartVM(name: orphan, source: "", status: "running")
+        let shell = FakeShell()
+        shell.failAll = marker
+        var config = makeTestConfig()
+        config.docker = KinhinConfig.DockerForgeConfig(image: "kinhin-ci", enabled: false)
+        let store = makeTestStore()
+        if withDockerRecord {
+            var record = VMRecord(id: "kinhin-1717000000-d0c0e0f0", phase: .ready)
+            record.runtimeID = .docker
+            store.upsert(record)
+        }
+        let engine = FleetEngine(
+            config: config, github: FakeGitHub(), tart: tart, store: store, ssh: FakeSSH(), host: testHost,
+            containerShell: shell,
+            dependencies: .init(
+                tokenLoader: { _, _ in "test-token" },
+                watchdog: Watchdog(
+                    livenessInterval: .seconds(60), livenessMisses: 2, orphanSweepInterval: .zero, orphanGrace: .zero)))
+        await engine.sweepOrphans(now: Date().addingTimeInterval(10))
+        return tart
+    }
+
+    func testSwitchedOffEmptyDockerPoolLogsItsListingFailureAtDebug() async {
+        let saved = Log.minLevel
+        Log.minLevel = .debug
+        defer { Log.minLevel = saved }
+        let marker = "no-daemon-\(UUID().uuidString)"
+
+        let tart = await sweepSwitchedOffDocker(withDockerRecord: false, marker: marker)
+
+        let entries = dockerSweepEntries(marker)
+        XCTAssertFalse(entries.isEmpty, "the listing failure is still logged")
+        XCTAssertTrue(entries.allSatisfy { $0.level == "debug" }, "a pool with nothing in it is not worth a warning")
+        XCTAssertEqual(tart.deleteCalls, ["kinhin-1717000000-a1b2c3d4"], "the Tart orphan is still removed")
+    }
+
+    func testSwitchedOffDockerPoolWithRecordsWarnsWhenItCannotList() async {
+        let saved = Log.minLevel
+        Log.minLevel = .debug
+        defer { Log.minLevel = saved }
+        let marker = "no-daemon-\(UUID().uuidString)"
+
+        let tart = await sweepSwitchedOffDocker(withDockerRecord: true, marker: marker)
+
+        let entries = dockerSweepEntries(marker)
+        XCTAssertTrue(
+            entries.contains { $0.level == "warn" && $0.message.contains("could not list docker") },
+            "its records' containers go unswept, so the failure is a warning")
+        XCTAssertFalse(entries.contains { $0.level == "debug" })
+        XCTAssertEqual(tart.deleteCalls, ["kinhin-1717000000-a1b2c3d4"], "the Tart orphan is still removed")
+    }
 }

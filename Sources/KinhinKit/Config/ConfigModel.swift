@@ -9,11 +9,15 @@ public struct KinhinConfig: Sendable, Equatable {
         public var memoryGB: Int
         /// Delete each VM as soon as its job finishes (ephemeral mode).
         public var ephemeral: Bool
+        /// Virtual disk (GB) each Tart VM is grown to (`vm.disk_gb`). Grow only: a clone never shrinks below the
+        /// size it inherits from its image. nil keeps the image's size.
+        public var diskGB: Int?
 
         enum CodingKeys: String, CodingKey {
             case cpuCount = "cpu"
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
 
         public static let `default` = VM(cpuCount: 4, memoryGB: 8, ephemeral: true)
@@ -71,9 +75,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var images: [ImageConfig] = []
     /// How long a freshly booted VM may take to join as a registered runner (seconds).
     var vmBootTimeout: Int
-    /// Extra scratch disk (GB) attached to each VM. 0 disables the extra
-    /// disk; nil means "not configured" (the scaler then assumes a default
-    /// per-VM disk footprint — see `effectiveDiskPerVMGB`).
+    /// Disk (GB) each new instance is expected to use, for the disk-pressure guard and `placement:` size matching.
+    /// It attaches and resizes nothing. nil means "not configured" (see `effectiveDiskPerVMGB`).
     public var diskGB: Int?
     /// Optional tart binary path override.
     public var tartPath: String?
@@ -82,6 +85,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// `softnet` binary (see docs/runtimes.md). Nil/false = Tart's default
     /// shared network, where VMs can reach each other.
     public var tartSoftnet: Bool?
+    /// Give each runner user of a multi-runner guest (`kinhin-rN`) passwordless sudo through a sudoers drop-in.
+    /// Nil/false = job users get no sudo (see docs/security.md). Single-runner guests and host mode are unaffected:
+    /// their jobs run as the guest's or the Mac's own user.
+    public var runnerUserSudo: Bool?
     /// Reserve headroom on the host so your Mac stays responsive.
     public var reserve: Reserve
     /// Apple-container runtime settings (nil → feature off; VMs always used).
@@ -96,6 +103,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
+    /// Bound on Tart's OCI and IPSW pull cache (`tart_cache:`), applied by `tart prune`. Nil = no bound (Tart's
+    /// cache is left alone, as before).
+    public var tartCache: TartCacheConfig? = nil
     /// Most derived per-project images kept (`max_project_images:`, nil = 8);
     /// the least recently used are deleted beyond it.
     public var maxProjectImages: Int? = nil
@@ -119,6 +129,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var alerts: AlertsConfig = .default
     /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
     public var imageUpdates: ImageUpdatesConfig = .default
+    /// General `runs-on:` names (`placement:`): off unless `enabled: true`.
+    public var placement: PlacementConfig = .off
     /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
     public var toolchains: ToolchainsConfig? = nil
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
@@ -239,6 +251,21 @@ public struct KinhinConfig: Sendable, Equatable {
     }
 
     /// Host toolchain-cache auto-expiry policy.
+    public struct TartCacheConfig: Sendable, Equatable {
+        /// LRU eviction beyond this total size in GB (nil or 0 = no size limit).
+        public var maxGB: Int? = nil
+        /// Entries not used for this many days are deleted (nil or 0 = no age limit).
+        public var maxAgeDays: Int? = nil
+
+        public init(maxGB: Int? = nil, maxAgeDays: Int? = nil) {
+            self.maxGB = maxGB
+            self.maxAgeDays = maxAgeDays
+        }
+
+        /// True when at least one bound is set, so a prune would remove something.
+        public var isBounded: Bool { (maxGB ?? 0) > 0 || (maxAgeDays ?? 0) > 0 }
+    }
+
     public struct ToolchainCacheConfig: Sendable, Equatable {
         /// Daily prune while the fleet engine runs, and a sweep after
         /// each successful image prepare.
@@ -372,6 +399,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
         case reserve
         case container
         case docker
@@ -385,6 +413,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case placement
         case toolchains
     }
 

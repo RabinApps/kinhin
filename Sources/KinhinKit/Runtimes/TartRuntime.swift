@@ -19,6 +19,8 @@ struct TartRuntime: Runtime {
     let bootTimeout: @Sendable () -> Int
     let cpuCount: @Sendable () -> Int
     let memoryMB: @Sendable () -> Int
+    /// The configured virtual disk size (`vm.disk_gb`), or nil to keep the image's size.
+    let diskGB: @Sendable () -> Int?
     /// How long registration keeps retrying while the guest's sshd is still
     /// coming up, and the pause between attempts. `tart ip` answers as soon
     /// as the VM has a lease — often 20+ seconds before SSH listens (seen
@@ -48,6 +50,7 @@ struct TartRuntime: Runtime {
         ssh: SSHExecuting = SSHExecutor(),
         cpuCount: @escaping @Sendable () -> Int = { KinhinConfig.VM.default.cpuCount },
         memoryMB: @escaping @Sendable () -> Int = { KinhinConfig.VM.default.memoryGB * 1024 },
+        diskGB: @escaping @Sendable () -> Int? = { nil },
         sshReadyWindow: TimeInterval = 120,
         sshRetryInterval: Duration = .seconds(1), sshProbeInterval: Duration = .milliseconds(500),
         sshProbeGrace: TimeInterval = TartRuntime.defaultSSHProbeGrace,
@@ -60,6 +63,7 @@ struct TartRuntime: Runtime {
         self.ssh = ssh
         self.cpuCount = cpuCount
         self.memoryMB = memoryMB
+        self.diskGB = diskGB
         self.sshReadyWindow = sshReadyWindow
         self.sshRetryInterval = sshRetryInterval
         self.sshProbeInterval = sshProbeInterval
@@ -97,6 +101,7 @@ struct TartRuntime: Runtime {
             // sizing (a stopped clone may predate `vm.cpu`/`vm.memory_gb` or a
             // failed `tart set`) and start it, like a fresh clone would have.
             try await tart.set(name: id, cpu: cpuCount(), memoryMB: memoryMB())
+            try await growDiskIfNeeded(id: id)
             // Teardown only cancels this task without waiting for it, so a VM
             // whose stop lands in this window must not be started again.
             try Task.checkCancellation()
@@ -109,12 +114,23 @@ struct TartRuntime: Runtime {
         Log.info(id, "cloning from \(route.image)")
         try await tart.clone(source: route.image, to: id)
         try await tart.set(name: id, cpu: cpuCount(), memoryMB: memoryMB())
+        try await growDiskIfNeeded(id: id)
         // Same window as the recovery path: cancelled between `tart.set` and
         // `tart.run`, the fresh clone stays a stopped VM for teardown's stop
         // instead of outliving it.
         try Task.checkCancellation()
         let mounts = route.cacheMount ? [ToolchainCacheMount.tartDirectorySpec(scope: route.cacheScope)] : []
         try await tart.run(name: id, mounts: mounts)
+    }
+
+    /// Grows a stopped VM's disk to `vm.disk_gb` when it is smaller. Tart cannot shrink, so a larger disk
+    /// (from a bigger image or an earlier setting) is left alone.
+    func growDiskIfNeeded(id: String) async throws {
+        guard let target = diskGB() else { return }
+        guard let current = try await tart.list().first(where: { $0.name == id })?.diskGB, target > current else {
+            return
+        }
+        try await tart.grow(name: id, diskGB: target)
     }
 
     func awaitReady(id: String, timeout: TimeInterval) async throws -> String? {

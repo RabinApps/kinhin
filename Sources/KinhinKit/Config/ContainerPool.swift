@@ -23,6 +23,8 @@ extension KinhinConfig.ContainerConfig {
         public var dockerCache: Bool
         /// See `ContainerConfig.dockerBuildCache`.
         public var dockerBuildCache: Bool
+        /// See `ContainerConfig.dockerBuildCacheGB`.
+        public var dockerBuildCacheGB: Int?
         public var flags: [String]
         /// At most this many of the pool's runners at once (`max:`); nil = only the shared budget and
         /// `max_runners` limit it. Only named pools have one.
@@ -54,8 +56,9 @@ extension KinhinConfig.ContainerConfig {
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil,
-            toolchains: KinhinConfig.ToolchainsConfig? = nil
+            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
         ) {
+            self.dockerBuildCacheGB = dockerBuildCacheGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
             self.enabled = enabled
@@ -83,7 +86,8 @@ extension KinhinConfig.ContainerConfig {
                 minIdle: section.minIdle, docker: section.docker, dockerCache: section.dockerCache,
                 dockerBuildCache: section.dockerBuildCache, flags: section.flags,
                 platform: section.platform, enabled: section.enabled,
-                provisionScript: section.provisionScript, toolchains: section.toolchains)
+                provisionScript: section.provisionScript, toolchains: section.toolchains,
+                dockerBuildCacheGB: section.dockerBuildCacheGB)
         }
 
         /// Whether the pool's runners pull through the Docker Hub cache: Docker on, and the cache not turned off.

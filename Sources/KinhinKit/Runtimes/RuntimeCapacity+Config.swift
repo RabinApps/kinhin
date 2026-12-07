@@ -47,6 +47,21 @@ extension RuntimeCapacity {
             defaultRuntime: routing.defaultRuntime)[.appleContainer] ?? Budget(cpu: 0, memoryGB: 0)
     }
 
+    /// What `runtimes.borrow_idle` gives the scale plan; nil when off or the fleet is not partitioned.
+    static func borrow(for config: KinhinConfig, host: HostResources) -> ScalePlan.Borrow? {
+        guard isPartitioned(config), config.runtimes?.borrowIdle == true else { return nil }
+        var shapes: [RuntimeID: Budget] = [:]
+        for runtime in [RuntimeID.tart, .appleContainer, .docker] {
+            let size = shape(of: runtime, in: config)
+            shapes[runtime] = Budget(cpu: size.cpu, memoryGB: size.memoryGB)
+        }
+        return ScalePlan.Borrow(
+            usable: Budget(
+                cpu: max(0, host.logicalCores - config.reserve.cpu),
+                memoryGB: max(0, host.memoryGB - config.reserve.memoryGB)),
+            shapes: shapes, dockerMaxSlots: config.activeDocker?.maxSlots ?? .max)
+    }
+
     /// Per-runtime instance caps for `config` on `host`; empty for a
     /// single-pool fleet.
     static func caps(for config: KinhinConfig, host: HostResources) -> [RuntimeID: Int] {

@@ -131,7 +131,7 @@
             "azuredevops",
             "bitbucket"
           ],
-          "caption": "Coming soon: Buildkite, Azure DevOps and Bitbucket."
+          "caption": "Experimental: Buildkite, Azure DevOps and Bitbucket."
         }
       },
       "minLength": 6,
@@ -143,7 +143,7 @@
           "text": "kinhin works with GitHub, GitLab, Gitea and Forgejo."
         },
         {
-          "text": "Buildkite, Azure DevOps and Bitbucket are coming soon."
+          "text": "Buildkite, Azure DevOps and Bitbucket are experimental."
         }
       ]
     },

@@ -174,6 +174,12 @@ extension FleetEngine {
         account: AccountConfig, token: String, client: GitHubServing, scaleSet: AccountConfig.ScaleSetConfig
     ) async -> [ScaleSetTarget] {
         let plan = scaleSetPlan(account: account, baseName: scaleSet.name)
+        if router.snapshot.placement.enabled {
+            Log.warn(
+                "scaleset",
+                "account '\(account.name)' uses scale sets, which `placement:` does not cover yet: its jobs run "
+                    + "where their set name says")
+        }
         var targets: [ScaleSetTarget] = []
         for entry in plan {
             let listener = await makeGitHubScaleSetListener(

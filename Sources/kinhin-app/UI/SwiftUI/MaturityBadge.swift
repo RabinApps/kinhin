@@ -40,7 +40,7 @@ struct MaturityBadge: View {
                     .foregroundStyle(StatusStyle.warn.color)
                     Text(
                         maturity.isExperimental
-                            ? "Has run real jobs for a user, but not yet in kinhin's own end-to-end tests. Please report errors on GitHub to help us improve support for this forge."
+                            ? "Experimental: not tested by the project and may not work. Please report results on GitHub."
                             : "Implemented and unit-tested, but not yet run against the real service. Please report errors on GitHub to help us improve support for this forge."
                     )
                     .font(.system(size: 12))
@@ -69,7 +69,7 @@ extension Maturity {
             return String(
                 localized: " (experimental)", bundle: .l10n,
                 comment:
-                    "Suffix appended to a forge/runtime name in a menu picker when it has run real jobs for a user but is not in kinhin's own end-to-end tests"
+                    "Suffix appended to a forge/runtime name in a menu picker when it is on hold and not tested by the project"
             )
         }
     }

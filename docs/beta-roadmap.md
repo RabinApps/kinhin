@@ -5,11 +5,11 @@ What is supported today, and the milestones between the current beta and the **v
 [← Back to README](../README.md) · [Forge support](forges.md#what-has-been-tested)
 
 <!-- docs-sync:begin release-line -->
-kinhin is in beta (`v0.0.1-beta-8`).
+kinhin is in beta (`v0.0.1-beta-9`).
 <!-- docs-sync:end release-line -->
 
-The beta supports **GitHub, Gitea, Forgejo and GitLab CE**; Buildkite, Azure Pipelines and Bitbucket Pipelines follow in
-later betas (planned for beta 9). Milestones are ordered by what has to be true, not by date.
+The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pipelines and Bitbucket Pipelines are
+[experimental](forges.md#experimental-forges) with no release date. Milestones are ordered by what has to be true, not by date.
 
 ## Where we are
 
@@ -18,7 +18,7 @@ later betas (planned for beta 9). Milestones are ordered by what has to be true,
 | GitHub Actions | Supported; live-tested on Tart macOS VMs and apple/container |
 | Gitea, Forgejo, GitLab CE | Supported; live-tested on every runtime by the [end-to-end suite](e2e-testing.md) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
-| Buildkite, Azure Pipelines, Bitbucket Pipelines | Planned (implemented and unit-tested, not supported yet) |
+| Buildkite, Azure Pipelines, Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
 | ThreadSanitizer | Clean on the beta 4 release; not yet re-run on beta 5 or 6 (`scripts/tsan.sh`) |
 | Long-running soak test | Not done |
 | In-app updater | Ships in beta-3; not yet exercised by a published release updating itself (needs the next release) |
@@ -58,8 +58,6 @@ later betas (planned for beta 9). Milestones are ordered by what has to be true,
   every running job shown on multi-runner VMs.
 - Linux runners (Apple container and Docker) no longer carry the `macos` label.
 
-The Buildkite, Azure Pipelines and Bitbucket Pipelines work promised for this beta did not make it, or beta 5, and is now planned for beta 9.
-
 ### beta-5: Apple container pools, Docker and amd64
 
 - `container.pools:` splits Apple container into named pools with their own image, size, labels and idle floors, shown and edited in the app.
@@ -68,16 +66,12 @@ The Buildkite, Azure Pipelines and Bitbucket Pipelines work promised for this be
 - `min_idle` keeps idle registered runners per pool and per Tart image.
 - `kinhin image prepare --container` bakes as layers on the base image, so it needs far less disk.
 
-The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this beta either and moves to beta 9.
-
 ### beta-6: alerts and reliability
 
 - Opt-in outbound alerts: a webhook (generic JSON, Slack, Discord or ntfy) when a fleet problem is raised or clears.
 - Tart hosts share one `tart list` for 10 seconds, which fixes a kernel panic on a Mac with eight VMs on macOS 27.2.
 - One fleet engine per host, and a replaced engine stops its old listeners.
 - GitHub jobs queued inside an in-progress run count as demand.
-
-The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this beta either and moves to beta 9.
 
 ### beta-7: the redesigned app and storage control
 
@@ -86,9 +80,7 @@ The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this be
 - `tart_home`, `container_app_root` and the cache paths move storage to another volume, with a mount and ownership check.
 - Opt-in Docker build cache for container runners, a configurable Docker Hub cache TTL and repair of broken entries.
 
-The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this beta either and moves to beta 9.
-
-### beta-8: image updates and a live queue (current)
+### beta-8: image updates and a live queue
 
 - Images follow their registry: `image_updates:` warns (`notify`, the default), queues the rebuild for approval (`approve`) or
   rebuilds when the queue is quiet (`auto`), `kinhin image update` and `kinhin image rollback` do it by hand, and the Linux images follow too.
@@ -96,16 +88,24 @@ The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this be
 - A running job's output streams from inside its VM or container into the pipeline pane and `kinhin pipeline --log --follow`.
 - `container.provision_script` and `docker.provision_script` bake your own script into the Linux images.
 
-The Buildkite, Azure Pipelines and Bitbucket Pipelines work did not make this beta either and moves to beta 9.
+### beta-9: runner sizing, placement and toolchains in images (current)
 
-### beta-9: more forges
+- `kinhin runtimes size` changes the CPUs and memory of VMs and containers, and `build_cache_gb` sizes the Docker build cache.
+- Opt-in `placement:` general `runs-on:` names and `runtimes.borrow_idle`.
+- `toolchains:` bakes into images, with a `provision_script` per container pool and runner image recipes.
+- Live step output in every runner mode, and **View job** on the Current jobs card.
 
-- Buildkite, Azure Pipelines and Bitbucket Pipelines run against real accounts in the end-to-end suite, and become
-  supported one by one as they pass.
+### beta-10: mixed fleets and nightly tests
+
 - Multi-account and mixed-forge fleets on one shared pool.
 - Register the dedicated `kinhin-e2e` Mac, run the GitHub lane, and turn on the nightly end-to-end run.
 
-**Exit:** every forge the docs call supported is live-tested; the rest are clearly labeled planned.
+**Exit:** every forge the docs call supported is live-tested; the rest are clearly labeled experimental.
+
+### On hold: Azure Pipelines, Buildkite, Bitbucket Pipelines
+
+Not part of any milestone, and v0.1.0 does not depend on them. They stay
+[experimental](forges.md#experimental-forges) until further notice and more people show interest.
 
 ### rc: hardening
 

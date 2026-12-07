@@ -134,6 +134,10 @@ extension ConfigLoader {
         let docker =
             entry.docker.map { ($0.enabled, $0.cache ?? true, $0.buildCache ?? false) }
             ?? (defaults.docker, defaults.dockerCache, defaults.dockerBuildCache)
+        let buildCacheGB =
+            entry.docker == nil
+            ? defaults.dockerBuildCacheGB
+            : try Self.validatedBuildCacheGB(entry.docker?.buildCacheGB, key: "\(key).docker.build_cache_gb")
         let toolchains =
             try Self.parseTargetToolchains(entry.toolchains, key: "\(key).toolchains", platform: .linux)
             ?? defaults.toolchains
@@ -155,6 +159,11 @@ extension ConfigLoader {
                 try validatedProvisionScript($0, key: "\(key).provision_script")
             }
                 ?? defaults.provisionScript,
-            toolchains: toolchains)
+            toolchains: toolchains, dockerBuildCacheGB: buildCacheGB)
+    }
+
+    static func validatedBuildCacheGB(_ value: Int?, key: String) throws -> Int? {
+        if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
+        return value
     }
 }

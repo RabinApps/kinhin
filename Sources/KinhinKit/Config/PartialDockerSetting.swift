@@ -11,13 +11,17 @@ extension PartialConfig {
         var cache: Bool?
         /// A persistent Docker volume per runner (`DockerBuildCacheVolumes`); nil = the default, off.
         var buildCache: Bool?
+        /// The size new build cache volumes are created with; nil = `DockerBuildCacheVolumes.defaultSizeGB`.
+        var buildCacheGB: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case cache
             case buildCache = "build_cache"
+            case buildCacheGB = "build_cache_gb"
         }
 
-        init(enabled: Bool, cache: Bool? = nil, buildCache: Bool? = nil) {
+        init(enabled: Bool, cache: Bool? = nil, buildCache: Bool? = nil, buildCacheGB: Int? = nil) {
+            self.buildCacheGB = buildCacheGB
             self.enabled = enabled
             self.cache = cache
             self.buildCache = buildCache
@@ -36,7 +40,8 @@ extension PartialConfig {
             }
             self.init(
                 enabled: true, cache: try options.decodeIfPresent(Bool.self, forKey: .cache),
-                buildCache: try options.decodeIfPresent(Bool.self, forKey: .buildCache))
+                buildCache: try options.decodeIfPresent(Bool.self, forKey: .buildCache),
+                buildCacheGB: try options.decodeIfPresent(Int.self, forKey: .buildCacheGB))
         }
     }
 }

@@ -33,6 +33,7 @@ public struct PartialConfig: Decodable {
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
+    var runnerUserSudo: Bool?
     var reserve: PartialReserve?
     var container: PartialContainer?
     var docker: PartialDocker?
@@ -41,6 +42,8 @@ public struct PartialConfig: Decodable {
     /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
+    /// Bound on Tart's own OCI pull cache (`tart_cache:`); nil keeps Tart's cache as it is.
+    var tartCache: PartialTartCache?
     var maxProjectImages: Int?
     var projects: [PartialProject]?
     var accounts: [PartialAccount]?
@@ -48,6 +51,7 @@ public struct PartialConfig: Decodable {
     var telemetry: PartialTelemetry?
     var alerts: PartialAlerts?
     var imageUpdates: PartialImageUpdates?
+    var placement: PartialPlacement?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
@@ -81,11 +85,13 @@ public struct PartialConfig: Decodable {
         var cpu: Int?
         var memoryGB: Int?
         var ephemeral: Bool?
+        var diskGB: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case cpu
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
     }
 
@@ -210,9 +216,11 @@ public struct PartialConfig: Decodable {
         var budget: [String: Double]?
         var routes: [PartialRoute]?
         var tart: PartialRuntimeTart?
+        var borrowIdle: Bool?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case `default`, budget, routes, tart
+            case borrowIdle = "borrow_idle"
         }
     }
 
@@ -354,6 +362,16 @@ public struct PartialConfig: Decodable {
         }
     }
 
+    public struct PartialTartCache: Decodable {
+        public var maxGB: Int?
+        public var maxAgeDays: Int?
+
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case maxGB = "max_gb"
+            case maxAgeDays = "max_age_days"
+        }
+    }
+
     public struct PartialCachePolicy: Decodable {
         public var autoPrune: Bool?
         public var maxAgeDays: Int?
@@ -394,6 +412,7 @@ public struct PartialConfig: Decodable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
         case reserve
         case gitea
         case forgejo
@@ -403,6 +422,7 @@ public struct PartialConfig: Decodable {
         case provisionScript = "provision_script"
         case toolchains
         case toolchainCache = "toolchain_cache"
+        case tartCache = "tart_cache"
         case maxProjectImages = "max_project_images"
         case projects
         case accounts
@@ -410,6 +430,7 @@ public struct PartialConfig: Decodable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case placement
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"

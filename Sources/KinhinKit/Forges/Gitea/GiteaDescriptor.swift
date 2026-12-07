@@ -24,11 +24,12 @@ struct GiteaDescriptor: ForgeDescriptor {
         case .tartVM:
             return RunnerBootstrap.linuxGiteaRegistrationScript(
                 instance: forge.registrationURL(), token: request.token, labels: labels, name: request.name,
-                runnerCount: request.runnerCount, agentDirectory: "$HOME/gitea-runner")
+                runnerCount: request.runnerCount, agentDirectory: "$HOME/gitea-runner", isolatedUsers: true,
+                runnerUserSudo: request.route.runnerUserSudo)
         case .linuxContainer:
             return RunnerBootstrap.linuxGiteaRegistrationScript(
                 instance: forge.registrationURL(), token: request.token, labels: labels, name: request.name,
-                runnerCount: request.runnerCount)
+                runnerCount: request.runnerCount, isolatedUsers: true, runnerUserSudo: request.route.runnerUserSudo)
         case .host(let host):
             return host.giteaRegistrationScript(
                 instance: forge.registrationURL(), token: request.token, labels: labels, name: request.name,

@@ -4,8 +4,37 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Changed**
+
+- A guest that runs several runners now gives each runner its own Unix user (`kinhin-r1`, `kinhin-r2`, …) by default, so one runner cannot read another's registration credentials or work directory. Agent directories move to `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`). Registration tokens and JIT configs reach each runner through owner-only files instead of arguments that `ps` shows while jobs run (`gitea-runner register` still takes its token in argv, before any daemon starts). Each runner user gets its own copy of the mise, rustup and cargo state in its home directory: a clone on APFS that costs little until written, a reflink or full copy on Linux, so budget disk for one copy per runner. Single-runner guests and host-mode runners keep the shared layout. See [Known limits](docs/security.md#known-limits).
+
 **Added**
 
+- `vm.disk_gb` grows each Tart VM's virtual disk to that size (`tart set --disk-size`) when a clone is created and when a stopped VM is recovered. It never shrinks a disk. Without it, Tart VMs keep the disk size of their image.
+- `tart_cache:` (`max_gb`, `max_age_days`) bounds Tart's own OCI pull cache, which grew without limit (a host reached 144 GB). kinhin runs `tart prune` with those limits on the daily cache sweep and when disk pressure triggers healing, skipping while a `tart pull` or `tart clone` runs or a pull finished under an hour ago. Unset, nothing changes. See [Expiry and pruning](docs/toolchains.md#expiry-and-pruning) ([#175](https://github.com/RabinApps/kinhin/issues/175)).
+- The healing agent's `prune_tart_cache` fix runs on disk pressure whenever `tart_cache:` is set, even with toolchain `auto_prune` off.
+
+**Fixed**
+
+- With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).
+- Known limitation: when a named pool or image has no queued jobs, an idle top-up can register on another account. If that runner fills the account's cap, a later job on the intended account can stay queued until a runner frees up. The fix above covers jobs that are already queued, not this top-up case.
+- `runners_per_vm: 2` or more on Tart macOS images: runner 1 no longer loses its registration a few seconds after it registers. Runners 2..N are made by copying runner 1's agent directory, and now drop the `.runner` and credential files that came with the copy before their `config.sh remove`, which was deleting runner 1's registration from the forge and leaving the whole VM to be torn down as "runners never registered" ([#183](https://github.com/RabinApps/kinhin/issues/183)).
+- Switching the Docker pool off (`docker.enabled: false`) no longer leaves its records without a runtime: containers
+  left from when it was on still resume, recover and tear down through Docker, while new work never routes there. The
+  orphan sweep stops warning about a switched-off pool that has no records left, and still warns while records remain.
+
+## v0.0.1-beta-9
+
+**Changed**
+
+- Azure Pipelines, Buildkite and Bitbucket Pipelines are experimental until further notice: not tested by the project, with no release date. They stay usable; the app badges them and `kinhin auth add` warns. See [Experimental forges](docs/forges.md#experimental-forges).
+
+**Added**
+
+- `container.docker.build_cache_gb` (also per pool) sets the size of new Docker build cache volumes, which was fixed at 64 GB. See [Build cache size](docs/runtimes.md#build-cache-size).
+- `kinhin runtimes size` shows and changes the CPUs and memory of Tart VMs, Apple containers (including a named pool) and Docker containers. Running instances keep the size they started with, and an idle warm VM of the old size is replaced. See [Instance size](docs/runtimes.md#instance-size).
+- Opt-in `runtimes.borrow_idle` lets Apple container and Docker runners use the share of the Mac that other runtimes are not using, so more of one image can run side by side. `max_runners` and the per-pool limits still apply. See [Borrow idle share](docs/runtimes.md#borrow-idle-share).
+- Opt-in `placement:` adds general `runs-on:` names (`kinhin`, `kinhin-linux`, `kinhin-macos`, and sized ones such as `kinhin-large`) that any container or VM with room may serve. It covers GitHub classic runners, Gitea, Forgejo and GitLab; GitHub scale sets, Azure, Buildkite and Bitbucket are not covered yet. See [General names](docs/scaling.md#general-names-run-a-job-wherever-there-is-room).
 - `toolchains:` now works on images as well as projects: the top level (the default `image:`), `images:`, `docker:`, `container:` and `container.pools:`. `kinhin image prepare` bakes the tools in, `image list` and `doctor` show what was baked, and every `tool@version` gives Tart images and container pools runner labels (`go`, `go-1-23-4`) that a job can ask for to pick a version, without having to. The catalog gains release-downloaded tools, starting with `trimtest`; in `config.yaml` a pinned release needs its `sha256` under `toolchains.releases`. See [Toolchains in images](docs/toolchains.md#toolchains-in-images). A top-level `toolchains:` left over from an old config no longer errors: it now bakes into the default image.
 - A `container.pools:` entry can set its own `provision_script`, so it bakes into that pool's image only; a pool that leaves it out takes `container.provision_script`. `examples/linux-android/provision-android.sh` uses it to bake a JDK, the Android SDK and the NDK into a `linux/amd64` pool. See [Android SDK on Linux](docs/toolchains.md#android-sdk-on-linux).
 - The Fleet tab's **Current jobs** card has a **View job** button on each row that opens that job's pipeline, as the **Pipeline** button on the instance row does.
@@ -16,6 +45,9 @@
 **Fixed**
 
 - Editing the container section in the app no longer drops `container.provision_script` from `config.yaml`.
+- Editing a container pool in the app no longer drops its `provision_script` or turns a disabled pool back on.
+- Editing the Docker section in the app no longer drops `docker.provision_script` from `config.yaml`.
+- A `container:` or `docker:` line with a trailing comment no longer gets a second section appended when the app edits it.
 - Live step output now works for every runner mode. Classic non-ephemeral runners and VMs with `runners_per_vm` above 1 used to show "GitHub has no output for this step (yet)" until the job ended, because the in-instance stream only ran for one ephemeral runner per VM. The stream now runs for every instance, tells the runners of a VM apart, and starts afresh for each job of a non-ephemeral runner. `kinhin logs` reports when a runtime can't stream. See [the app](docs/app.md).
 - `kinhin image update` reports a Linux image whose name is not a public registry image (one you built locally, or a private one) as `not tracked` instead of `could not check: ... unusable payload`. A registry answering HTTP 401 or 403 to the anonymous read means there is nothing to follow, so no baseline is recorded, no warning is raised and an update never rebuilds it. A 404 and an unreachable registry are still reported as a failed check.
 

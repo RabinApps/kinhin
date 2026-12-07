@@ -4,7 +4,7 @@ How kinhin talks to Azure Pipelines agent pools, and how that compares with Micr
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Experimental.** One user has run kinhin against Azure DevOps Services (beta 2, 2026-10): smoke jobs, two concurrent VMs, scale from zero and automatic cleanup worked. Real application builds, several Macs and Azure DevOps Server are unverified, and the project's own live test lane has not run (see the [roadmap](../beta-roadmap.md)). Read [Empty pools](#empty-pools) before relying on scale-to-zero.
+> **Experimental.** One user has run kinhin against Azure DevOps Services (beta 2, 2026-10): smoke jobs, two concurrent VMs, scale from zero and automatic cleanup worked. Real application builds, several Macs and Azure DevOps Server are unverified, and the project's own live test lane has not run (see [Experimental forges](../forges.md#experimental-forges)). Read [Empty pools](#empty-pools) before relying on scale-to-zero.
 
 ## Overview
 

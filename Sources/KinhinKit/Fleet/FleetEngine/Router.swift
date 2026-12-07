@@ -31,12 +31,17 @@ final class Router: Sendable {
         /// The CPU and memory the named container pools share
         /// (`RuntimeCapacity.containerBudget`); nil without named pools.
         var containerBudget: RuntimeCapacity.Budget? = nil
+        /// `runtimes.borrow_idle` (`ScalePlan.Borrow`); nil when off.
+        var borrow: ScalePlan.Borrow? = nil
         /// The default Tart image's `image_min_idle` floor (the named images' floors ride in `images`).
         var imageMinIdle: Int = 0
         /// Each enabled Apple container pool's `min_idle` floor (a disabled pool keeps none), keyed by pool name ("" for the unnamed section pool).
         var containerMinIdle: [String: Int] = [:]
         /// `docker.min_idle`; 0 without an enabled `docker:` section.
         var dockerMinIdle: Int = 0
+        /// `placement:` and the targets its general names may use (none while it is off).
+        var placement: KinhinConfig.PlacementConfig = .off
+        var placementTargets: [Placement.Target] = []
 
         /// The union of the labels every pool (every named container pool and
         /// every named image included) registers runners with, de-duplicated
@@ -46,7 +51,11 @@ final class Router: Sendable {
             var union: [String] = []
             let pools = model.pools.values.sorted { $0.runtime.rawValue < $1.runtime.rawValue }
             let containerPools = model.containerPools.entries.flatMap(\.labels)
+            // Every name, not only those today's targets meet: a listed disk can meet more, and a job no target
+            // meets must still be seen to be reported.
+            let general = placement.enabled ? Placement.allNames(sizes: placement.sizes).sorted() : []
             for label in pools.flatMap(\.labels) + containerPools + images.flatMap({ $0.advertisedLabels ?? [] })
+                + general
             where seen.insert(label.lowercased()).inserted {
                 union.append(label)
             }
@@ -55,7 +64,7 @@ final class Router: Sendable {
 
         /// The routing state `config` describes, on `host`.
         static func make(config: KinhinConfig, host: HostResources) -> Snapshot {
-            Snapshot(
+            var snapshot = Snapshot(
                 model: RuntimeConfigModel(config: config),
                 // Mixed fleets partition the usable host budget between
                 // runtimes; single-pool fleets keep the fleet cap.
@@ -70,6 +79,10 @@ final class Router: Sendable {
                     (config.container?.enabledPools ?? []).map { ($0.name, $0.minIdle) },
                     uniquingKeysWith: { first, _ in first }),
                 dockerMinIdle: config.activeDocker?.minIdle ?? 0)
+            snapshot.borrow = RuntimeCapacity.borrow(for: config, host: host)
+            snapshot.placement = config.placement
+            snapshot.placementTargets = placementTargets(for: config, snapshot: snapshot)
+            return snapshot
         }
 
         /// Job slots the pool of `runtime` offers: its instance cap (the

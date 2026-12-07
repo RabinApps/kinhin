@@ -3,6 +3,7 @@
 // the project's adapter (adapters/<name>/claims.json) and, optionally, a "claims" object in the project file:
 //   planned          names that are on the roadmap but not shipped: allowed only in a sentence that says so
 //   plannedMarkers   the words that make mentioning a planned name honest ("planned", "roadmap", ...)
+//   experimental     the planned names that exist but are experimental: for these only, saying "experimental" is honest too
 //   forbidden        tone words a video should not use ("fastest", "enterprise-grade", ...)
 // Every string a viewer can hear or read is checked: narration, cues, and every string in a scene's props.
 //
@@ -43,9 +44,11 @@ export function lintProject(project, claims = {}) {
   const planned = claims.planned ?? [];
   const markers = (claims.plannedMarkers ?? ['planned', 'roadmap']).map((m) => m.toLowerCase());
   const word = (term) => new RegExp(`(^|[^\\w])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w])`, 'i');
+  const experimental = new Set(claims.experimental ?? []);
   for (const {where, text} of textsOf(project)) {
     for (const name of planned) {
-      if (word(name).test(text) && !markers.some((m) => text.toLowerCase().includes(m))) {
+      const accepted = experimental.has(name) ? [...markers, 'experimental'] : markers;
+      if (word(name).test(text) && !accepted.some((m) => text.toLowerCase().includes(m))) {
         problems.push(`${where}: "${name}" is planned, not shipped; say so ("planned") or remove it: ${JSON.stringify(text)}`);
       }
     }
@@ -64,7 +67,7 @@ export function claimsFor(loaded) {
     if (existsSync(file)) claims = JSON.parse(readFileSync(file, 'utf8'));
   }
   const own = loaded.project.claims ?? {};
-  return {planned: [...(claims.planned ?? []), ...(own.planned ?? [])], plannedMarkers: claims.plannedMarkers ?? own.plannedMarkers, forbidden: [...(claims.forbidden ?? []), ...(own.forbidden ?? [])]};
+  return {planned: [...(claims.planned ?? []), ...(own.planned ?? [])], plannedMarkers: claims.plannedMarkers ?? own.plannedMarkers, experimental: [...(claims.experimental ?? []), ...(own.experimental ?? [])], forbidden: [...(claims.forbidden ?? []), ...(own.forbidden ?? [])]};
 }
 
 function allProjects(dir = join(root, 'script'), prefix = '') {

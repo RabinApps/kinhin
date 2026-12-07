@@ -104,6 +104,9 @@ How it decides:
 - Every bake records the digest it was made from in `baked-images.json`, and clones from exactly that digest. A check asks
   the registry what the tag serves now and compares it with the record. It is one anonymous registry request per image
   per `check_interval_hours`, and nothing else leaves your Mac.
+- A bake from a tag (`ghcr.io/cirruslabs/macos-tahoe-base:latest`) pulls and clones the digest-only reference
+  (`ghcr.io/cirruslabs/macos-tahoe-base@sha256:…`). The tag is dropped before the digest is added, because Tart rejects
+  `repo:tag@sha256:…`. The record still names the tag you configured.
 - An image baked before digests were recorded has no record. Its first check takes the registry's current digest as the
   baseline and flags nothing. kinhin does not guess what is on disk.
 - **A `base_image` pinned to a digest is never checked or touched.** A pin is how you opt an image out.
