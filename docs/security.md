@@ -19,7 +19,7 @@ requests off kinhin matters more than any setting below.
 | `projects[].share_cache: false` (default)   | The shared cache is writable and holds code other jobs execute ([why](toolchains.md)).                                                                    |
 | Re-run `kinhin image prepare`              | Images baked by older builds still accept the default `admin` SSH password; a fresh prepare turns password login off.                                     |
 | No `runtime: host` for those repositories  | Host mode runs jobs directly on your Mac.                                                                                                                 |
-| `runner_user_sudo: false` (default)        | With `runners_per_vm` above 1, job users get no sudo, so a job cannot become root that way; on Linux their Docker group is root-equivalent, and `runner_user_sudo: true` gives root outright ([runner users](#runner-users-in-shared-guests)). |
+| `runner_user_sudo: false` (default)        | With `runners_per_vm` above 1 on GitHub, Gitea or Forgejo, job users get no sudo, so a job cannot use sudo to become root and read a sibling's credentials. On a Linux guest with Docker, job users join the `docker` group (and the socket's group) and can use the Docker socket, which gives root without sudo; use `runners_per_vm: 1` there ([runner users](#runner-users-in-shared-guests)). |
 
 ## Check your settings with doctor
 
@@ -89,8 +89,8 @@ A runtime install you approve in
 ## Known limits
 
 - **Tart guest SSH host-key verification has an unverified fallback.** Before registration, kinhin tries to rotate each guest's SSH host keys through Tart's guest-agent channel, then pins the resulting key and requires strict verification. If the guest agent cannot rotate/read the key before the timeout, or the runtime cannot use the guest-agent channel, kinhin records a warning and continues with host-key checking disabled for that instance. On Tart's default shared network a hostile job in another VM could answer on a booting VM's address and receive its registration material. `tart_softnet: true` isolates runner VMs from each other and the LAN, reducing this risk; enable it when serving untrusted code and investigate any host-key fallback warning. For the warning text kinhin emits and how to separate it from the scale-set registration failures that can follow it, see [Troubleshooting scale sets](forges/github.md#scale-set-troubleshooting-kinhin-side).
-- **Registration tokens can be seen by job code in some paths.** With `runners_per_vm > 1` every runner is registered before any starts, and the registration token (or a scale set's JIT config) reaches each runner through an owner-only file, so it is not in `ps` while a job runs; Gitea's `register` still takes the token in argv, though only before any daemon starts. Single-runner Gitea and host-mode registrations pass the token as an argument, the Buildkite agent token stays in the agent's environment, Bitbucket starts its runner with `--OAuthClientSecret` in argv, and the GitLab runner token file stays on disk until the runner exits. The Azure DevOps PAT is in the guest only while `config.sh` registers the agent. Scope those tokens narrowly.
-- **Runners that share an instance can read each other's credentials unless they run as separate users.** In a guest with `runners_per_vm > 1`, each runner runs as its own Unix user (`kinhin-rN`), and its agent directory, work directory and credential files (`.credentials`, `.runner`) are readable only by that user, so a job cannot read a sibling runner's registration or take over its later jobs. The user boundary does not cover everything: jobs still share the guest's network and can see each other's processes, `runner_user_sudo: true` or access to the guest's Docker socket lets a job become root and read anything, and a single-runner guest or a host-mode runner runs every job as one user. Separate users are started by the GitHub (classic and scale-set) and Gitea/Forgejo paths only: GitLab, Buildkite, Azure DevOps and Bitbucket runners in a shared guest still run as the SSH user, so a job there can read a sibling's token. Use `runners_per_vm: 1` for repositories whose code you do not trust. See [Runner users in shared guests](#runner-users-in-shared-guests).
+- **Registration tokens can be seen by job code in some paths.** In a GitHub, Gitea or Forgejo guest with `runners_per_vm > 1`, every runner is registered before any starts, and the registration token (or a scale set's JIT config) reaches each runner through an owner-only file. GitHub runners read it into an environment variable, so it is in no process's arguments. Gitea and Forgejo's `register` still takes it as `--token`, so `ps` shows it while that runner registers, before any job runs. Single-runner guests and host-mode registrations pass the token as an argument while they register, and a single-runner scale-set runner keeps its JIT config in `run.sh`'s arguments while it runs. The Buildkite agent token and the GitLab runner token are not on disk or in arguments, but stay in the agent's environment for its whole life, and a GitLab job inherits it. Bitbucket starts each runner with its OAuth client secret in the arguments (`--OAuthClientSecret`), so a job can read it with `ps`; with `runners_per_vm > 1` that includes every sibling runner's secret. The Azure DevOps PAT is in the guest only while `config.sh` registers the agent. Scope those tokens narrowly.
+- **Runners that share an instance can read each other's credentials unless they run as separate users.** In a GitHub, Gitea or Forgejo guest with `runners_per_vm > 1`, each runner runs as its own Unix user (`kinhin-rN`), and its agent directory, work directory and credential files (`.credentials`, `.runner`) are readable only by that user, so a job cannot read a sibling runner's registration or take over its later jobs. GitLab, Buildkite, Azure DevOps and Bitbucket guests get no runner users: every runner runs as the guest's SSH user (`admin` with passwordless sudo in a Tart VM, `root` in a container), so a job can read a sibling runner's credentials and work directory. The user boundary does not cover everything either: jobs still share the guest's network and can see each other's processes, `runner_user_sudo: true` or access to the guest's Docker socket lets a job become root and read anything, and a single-runner guest or a host-mode runner runs every job as one user. Use `runners_per_vm: 1` for repositories whose code you do not trust. See [Runner users in shared guests](#runner-users-in-shared-guests).
 - **Docker runners keep Docker's default capabilities** (jobs commonly `apt-get` and `sudo`). kinhin adds a pids limit; for stronger isolation prefer Tart VMs.
 - **The toolchain cache is shared, writable and trusted by later jobs** when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
@@ -101,17 +101,22 @@ A runtime install you approve in
 - Token scopes: give each forge token only what [Forge support](forges.md) says it needs.
 - `kinhin auth set` hides the token as you type it. Passing `--token` works but warns, because the value lands in shell history and the process list.
 - Base images: the curated defaults are `:latest` tags a registry can republish. Pin one with `kinhin image digest` for reproducible bakes.
-- A job runs as the guest's `admin` user with passwordless `sudo`, or, in a guest with several runners, as its runner's own user (`kinhin-rN`), with no sudo unless `runner_user_sudo: true`. Isolation comes from the VM boundary, not from restricting the job inside it.
+- A job runs as the guest's `admin` user with passwordless `sudo` (`root` in a container), or, in a GitHub, Gitea or Forgejo guest with several runners, as its runner's own user (`kinhin-rN`), with no sudo unless `runner_user_sudo: true`. Isolation comes from the VM boundary, not from restricting the job inside it.
 
 ## Runner users in shared guests
 
-On GitHub (classic and scale-set) and Gitea/Forgejo guests with `runners_per_vm` above 1 (on Tart VMs and Linux
-containers), each runner runs as its own Unix user, `kinhin-r1`, `kinhin-r2`, and so on. This is on by default. GitLab,
-Buildkite, Azure DevOps and Bitbucket still start every runner of a shared guest as the SSH user, so a job there can
-read a sibling runner's token; use `runners_per_vm: 1` for those. Each user has its own primary group and a home directory only it can
-read; its agent and work directories are mode 0750 and no other runner user is in their group. The guest's SSH user
-keeps read access to them (on macOS through an ACL entry), so kinhin can still stream logs. See
+With `runners_per_vm` above 1 (on Tart VMs and Linux containers), each GitHub, Gitea or Forgejo runner runs as its own
+Unix user, `kinhin-r1`, `kinhin-r2`, and so on. This is on by default. Each user has its own primary group and a home
+directory only it can read; its agent and work directories are mode 0750 and no other runner user is in their group.
+The guest's SSH user keeps read access to them (on macOS through an ACL entry), so kinhin can still stream logs. See
 [Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms) for the directory layout.
+
+**GitLab, Buildkite, Azure DevOps and Bitbucket are not covered.** Their runners in a shared guest all run as the SSH
+user (`admin`, with passwordless sudo, in a Tart VM; `root` in a container), and `runner_user_sudo` does not apply to
+them. A job can read a sibling runner's credentials: the GitLab and Buildkite tokens are in the sibling agent's
+environment, the Bitbucket OAuth client secret is in its arguments, and an Azure DevOps agent's credential files are in
+a directory the same user owns. Use `runners_per_vm: 1` for those forges on repositories
+whose code you do not trust.
 
 **Breaking change for jobs in shared guests.** Before, every runner in a guest ran as the SSH user (`admin`), with
 passwordless sudo and write access to Homebrew. Runner users have neither by default:
@@ -121,11 +126,15 @@ passwordless sudo and write access to Homebrew. Runner users have neither by def
 - On macOS, `/opt/homebrew` belongs to `admin`, so `brew install`, `brew upgrade` and `brew link` in a job fail. Tools
   already baked into the image still run. Install what jobs need in the image's provision script instead.
 - On Linux, runner users join the `docker` group, and the group that owns `/var/run/docker.sock` when it is not root's,
-  so jobs keep using the guest's Docker daemon. Docker access is root-equivalent inside the guest.
+  so jobs keep using the guest's Docker daemon. Docker access is root-equivalent inside the guest: a job that can use
+  the socket can start a privileged container, become root and read every sibling runner's credentials, with
+  `runner_user_sudo: false`. On a Linux guest with Docker, the user boundary protects runners from each other's
+  mistakes, not from a hostile job; use `runners_per_vm: 1` for code you do not trust.
 
 To give job users sudo back, set `runner_user_sudo: true` (top level of `config.yaml`; default `false`). Each runner user
 then gets a passwordless sudoers entry in `/etc/sudoers.d/kinhin-rN` (owned by root, mode 0440, checked with
-`visudo -c` before it is installed; a guest without sudo, or with sudo but no `visudo`, gets a warning and no entry). With sudo, a job can become
+`visudo -c` before it is installed). A guest without `visudo` gets a warning and no sudoers entry, so its runner users
+stay without sudo; that covers a guest with no sudo installed and one that has `sudo` but no `visudo`. With sudo, a job can become
 root and read every sibling runner's credentials, so the user boundary no longer protects runners from each other's
 jobs. Single-runner guests and host-mode runners are not affected by either setting.
 
