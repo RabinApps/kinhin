@@ -404,10 +404,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
             store: makeTestStore(), ssh: ssh, host: testHost
         )
         try await engine.reconcileOnce()
-        try await waitUntil(timeout: 10) {
-            let status = await engine.status()
-            return status.records.first?.phase == .registering || status.records.first?.phase == .ready
-        }
+        // The phase flips to .registering before registration's SSH exec is issued, so wait for that call.
+        try await waitUntil(timeout: 10) { !ssh.scripts.isEmpty }
         let status = await engine.status()
         XCTAssertEqual(status.runtimeID, .tart)
         XCTAssertEqual(status.records.first?.runtimeID, .tart)
