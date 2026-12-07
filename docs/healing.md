@@ -119,10 +119,10 @@ Printed with sorted keys and ISO 8601 dates. The MCP `heal_status` tool returns 
 Each entry has an `id`, the `signal` (its `kind`, `subject` and `detail`, plus `evidence` or `setupAction` when the
 engine probed), the `remediation` (`kind` and `subject`; absent when nothing fits and the problem is only shown), the
 `source` (`playbook` or `advisor`), the `outcome`, a token-free `detail`, the advisor's `explanation` when it picked
-the fix, and `createdAt` / `updatedAt`. Outcomes: `pending`, `running`, `succeeded`, `failed`, `deferred` (the fix
-did not run because the moment was wrong, such as a reclaim on a fleet that became busy; it does not count as an
-attempt and is asked again after the cooldown), `surfaced`, `dismissed`, `resolved` (the problem went away first) and
-`expired` (left open when the fleet stopped).
+the fix, and `createdAt` / `updatedAt`. Outcomes: `pending`, `running`, `succeeded`, `failed`, `surfaced`,
+`dismissed`, `resolved` (the problem went away first) and `expired` (left open when the fleet stopped, or a fix that
+did not run because the moment was wrong, such as a reclaim on a fleet that became busy; its `detail` starts with
+`deferred:`, it does not count as an attempt and is asked again after the cooldown).
 
 ```json
 {
