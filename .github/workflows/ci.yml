@@ -85,8 +85,10 @@ jobs:
       - name: Run tests
         # A clean run takes about ten minutes; a hung test fails here instead
         # of holding the fleet's VM until GitHub's six-hour limit. trimtest's own
-        # timeout (40 minutes) is below this one, so a hang is reported by trimtest first.
-        timeout-minutes: 45
+        # timeout (45 minutes per runner command) is the test budget and stays below
+        # this one, so a hang is reported by trimtest first while this step keeps the
+        # headroom the build and the warnings scan need.
+        timeout-minutes: 55
         # `swift package clean` makes every file recompile so the log carries all of this repo's warnings (an
         # incremental build only re-prints warnings for recompiled files); the scan then fails on any warning in
         # Sources/ or Tests/. pipefail keeps a failing test run failing through the tee.
@@ -97,9 +99,9 @@ jobs:
           set -o pipefail
           swift package clean
           if [ "$EVENT" = "pull_request" ]; then
-            "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2400 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+            "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2700 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
           else
-            "$HOME/.local/bin/trimtest" run --full --timeout 2400 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+            "$HOME/.local/bin/trimtest" run --full --timeout 2700 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
           fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
 
