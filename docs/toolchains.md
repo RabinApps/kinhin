@@ -409,3 +409,19 @@ max_project_images: 8
 
 Sweep by hand with `kinhin toolchains prune [--dry-run]`. `kinhin doctor` reports the cache size and each project's
 share state.
+
+### Tart's pull cache
+
+Tart keeps every pulled OCI layer in its own cache (`$TART_HOME/cache/OCIs`, default `~/.tart/cache/OCIs`), which
+`toolchain_cache:` does not cover. It grows without bound unless you bound it. `tart_cache:` runs `tart prune` with
+your limits, in the same daily sweep and in its own `prune_tart_cache` healing fix on disk pressure:
+
+```yaml
+# config.yaml
+tart_cache:
+  max_gb: 100        # least-recently-used entries beyond this size are removed (unset or 0 = no size limit)
+  max_age_days: 30   # entries unused for this many days are removed (unset or 0 = no age limit)
+```
+
+With neither bound set, kinhin leaves Tart's cache alone. The prune removes cache entries only: local VMs and running
+clones are never touched, and an image whose layers were pruned is downloaded again on its next pull.

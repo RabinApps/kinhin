@@ -262,6 +262,8 @@ extension RunnerBootstrap {
                 if [ ! -x \(guestPathWord(directory + "/config.sh")) ]; then
                 $kinhin_sudo mkdir -p \(dir)
                 \(copyLine)
+                $kinhin_sudo rm -f \(dir)/.runner \(dir)/.runner_migrated \(dir)/.credentials \
+                \(dir)/.credentials_migrated \(dir)/.credentials_rsaparams
                 fi
                 """
             lines.append(copyTemplate)
