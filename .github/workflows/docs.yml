@@ -176,7 +176,18 @@ jobs:
       - name: Install Chromium for the end-to-end tests
         if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
         working-directory: website
-        run: npx playwright install --with-deps chromium
+        # The fleet's Linux runners are a non-root user with no password for
+        # switching user, so Playwright's `--with-deps` — which switches to root
+        # to install the browser's system libraries — dies before installing
+        # anything ("Password: authentication failure"). The kinhin-large image
+        # already carries those libraries, so only root installs deps; everyone
+        # else installs the browser alone.
+        run: |
+          if [ "$(id -u)" = 0 ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
 
       - name: End-to-end tests (Playwright)
         if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
@@ -276,7 +287,18 @@ jobs:
 
       - name: Install Chromium
         working-directory: website
-        run: npx playwright install --with-deps chromium
+        # The fleet's Linux runners are a non-root user with no password for
+        # switching user, so Playwright's `--with-deps` — which switches to root
+        # to install the browser's system libraries — dies before installing
+        # anything ("Password: authentication failure"). The kinhin-large image
+        # already carries those libraries, so only root installs deps; everyone
+        # else installs the browser alone.
+        run: |
+          if [ "$(id -u)" = 0 ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
 
       - name: Build the site
         working-directory: website
