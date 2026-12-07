@@ -14,6 +14,9 @@ Before saying any change is done, run:
 scripts/check.sh          # build + test (--parallel) + format lint + docs lint + docs sync + skills lint
 scripts/check.sh --fast   # same, skips the ~5 min test run (iterate with this, finish with the full run)
 scripts/check.sh --serial # tests serially (rules out a parallel-only failure)
+scripts/check.sh --changed # path-aware: skip Swift gates for doc/website/skills/video/design-only changes;
+                          # narrow the test filter for CLI-only or app-only changes (uses scripts/ci-changes.sh)
+scripts/check.sh --stdin  # read changed paths (one per line) from stdin and gate on those
 ```
 
 It runs exactly what CI runs (`.github/workflows/ci.yml`), failing fast with
