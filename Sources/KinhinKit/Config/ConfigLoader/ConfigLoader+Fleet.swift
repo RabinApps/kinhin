@@ -253,12 +253,6 @@ extension ConfigLoader {
                 "gitea:/forgejo: are gone — declare each forge as an accounts: entry "
                     + "(accounts: [{name: gitea, forge: gitea, scope: ..., instance: ...}]). \(ConfigMigrator.hint)")
         }
-        if let name = partial.container?.defaultPool {
-            throw ConfigError.invalid(
-                "container.default_pool is not a key — mark the pool instead: `default: true` on the container.pools "
-                    + "entry that should take the jobs no pool's labels claim (one pool is the default, so there is no "
-                    + "name to write). Remove default_pool: \(name)")
-        }
     }
 }
 

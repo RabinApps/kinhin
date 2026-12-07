@@ -5,7 +5,7 @@ import Foundation
 extension GeneralConfigEditor.Snapshot {
     /// One `container.pools:` entry exactly as written: only the keys the file sets, so a rewrite of the `container:`
     /// section (a base image change, the section toggle) writes each pool back unchanged instead of baking the
-    /// section's defaults into it. The app has no pools editor; it only carries them.
+    /// section's defaults into it. `ContainerPoolsConfigEditor` builds these, and a rewrite carries every pool back.
     public struct ContainerPool: Equatable, Sendable {
         public var name: String
         public var image: String?

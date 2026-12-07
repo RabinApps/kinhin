@@ -98,6 +98,17 @@ final class ContainerPoolDraftTests: XCTestCase {
         XCTAssertNil(draft.problem)
     }
 
+    func testTheDefaultMarkIsWrittenWhenTickedAndLeftOutWhenCleared() {
+        var marked = full
+        marked.isDefault = true
+        var draft = ContainerPoolDraft(pool: marked)
+        XCTAssertTrue(draft.isDefault, "the sheet opens on the pool's mark")
+        XCTAssertEqual(draft.pool(keeping: marked).isDefault, true, "ticked: default: true is written")
+        draft.isDefault = false
+        XCTAssertNil(draft.pool(keeping: marked).isDefault, "cleared: the key is left out, not written as false")
+        XCTAssertFalse(ContainerPoolDraft(pool: full).isDefault, "an unmarked pool starts unticked")
+    }
+
     func testPlaceholdersShowWhatABlankFieldInherits() {
         XCTAssertEqual(ContainerPoolSheet.inherited("4"), "inherits 4")
         XCTAssertEqual(ContainerPoolSheet.labelsPlaceholder(["linux"]), "inherits linux")

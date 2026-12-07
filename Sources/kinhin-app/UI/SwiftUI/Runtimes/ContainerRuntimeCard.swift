@@ -87,6 +87,16 @@ struct ContainerRuntimeCard: View {
                     Chip(verbatim: chip.text, style: chip.style)
                 }
                 Spacer(minLength: Spacing.sm)
+                Toggle(
+                    "Default",
+                    isOn: Binding(
+                        get: { row.isMarked },
+                        set: { runtimes.setContainerPoolDefault(name: row.id, on: $0) })
+                )
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help("Takes the container jobs no pool's labels claim, and the instances whose pool is unknown")
+                .accessibilityLabel("Default pool \(row.id)")
                 Button("Edit…") { runtimes.editContainerPoolClicked(name: row.id) }
                     .controlSize(.small)
                     .accessibilityLabel("Edit container pool \(row.id)")

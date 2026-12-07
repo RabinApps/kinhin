@@ -101,9 +101,6 @@ public struct PartialConfig: Decodable {
         var flags: [String]?
         /// `linux/arm64` (default) or `linux/amd64`, the architecture of the runner containers.
         var platform: String?
-        /// `default_pool:` is not a key: `default: true` on a pool picks the default. Decoded only so the loader can
-        /// reject it with that pointer (see `ConfigLoader.rejectRemovedKeys`).
-        var defaultPool: String?
         /// Named pools, keyed by name; the keys above are their defaults.
         var pools: [String: PartialContainerPool]?
         /// `false` turns the Apple-container pool(s) off without dropping the section (default true).
@@ -124,7 +121,6 @@ public struct PartialConfig: Decodable {
             case flags
             case platform
             case pools
-            case defaultPool = "default_pool"
             case registryCacheTTLHours = "registry_cache_ttl_hours"
         }
     }

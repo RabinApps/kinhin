@@ -41,6 +41,18 @@ final class ContainerPoolsRoutingTests: XCTestCase {
 
             """
 
+    /// `big` carries the mark (#170): it takes the jobs no pool's labels claim, ahead of `linux`'s one label.
+    private static let markedDefault =
+        head + """
+            container:
+              cpus: 2
+              memory_gb: 7
+              pools:
+                linux: { image: kinhin-ci-linux, labels: [linux], min_idle: 1 }
+                big: { image: kinhin-ci-big, labels: [linux, big], default: true }
+
+            """
+
     override func setUp() async throws {
         try await super.setUp()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -87,6 +99,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let big = try XCTUnwrap(rows.first { $0.id == "big" })
         XCTAssertEqual(big.built, false)
         XCTAssertFalse(big.isDefault)
+        XCTAssertFalse(big.isMarked, "no pool carries default: true")
         for fact in [
             "labels: linux, big, kinhin-container-big", "4 vCPU · 12 GB", "at most 2 at once", "Docker on",
             "image: kinhin-ci-big", "kinhin image prepare --container --pool big",
@@ -98,11 +111,62 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let linux = try XCTUnwrap(rows.first { $0.id == "linux" })
         XCTAssertEqual(linux.built, true, "kinhin-ci-linux matches kinhin-ci-linux:latest")
         XCTAssertTrue(linux.isDefault, "the pool with the fewest labels takes unmatched jobs")
-        for fact in ["2 vCPU · 7 GB", "min idle 1", "Docker off", "takes unmatched jobs"] {
+        XCTAssertFalse(linux.isMarked, "it takes them by the rule, not by a mark")
+        for fact in ["2 vCPU · 7 GB", "min idle 1", "Docker off", "takes unmatched jobs (fewest labels)"] {
             XCTAssertTrue(linux.detail.contains(fact), "\(fact) missing from:\n\(linux.detail)")
         }
         XCTAssertFalse(linux.detail.contains("at most"), "no max: no limit shown")
         XCTAssertEqual(RuntimesModel.builtChip(linux.built)?.style, .ok)
+    }
+
+    /// The card says a mark is a mark: the marked pool takes the jobs by choice, not by having the fewest labels.
+    func testTheMarkedPoolCardShowsTheMarkNotTheRule() async throws {
+        try write(Self.markedDefault)
+        let model = await loadedModel()
+        let big = try XCTUnwrap(model.containerPoolRows.first { $0.id == "big" })
+        XCTAssertTrue(big.isMarked, "the pool's own default: true")
+        XCTAssertTrue(big.isDefault, "and where the unclaimed jobs go")
+        XCTAssertTrue(big.detail.contains("takes unmatched jobs"), big.detail)
+        XCTAssertFalse(big.detail.contains("fewest labels"), "a mark is not the fallback rule:\n\(big.detail)")
+
+        let linux = try XCTUnwrap(model.containerPoolRows.first { $0.id == "linux" })
+        XCTAssertFalse(linux.isMarked)
+        XCTAssertFalse(linux.isDefault, "the one-label pool no longer catches them")
+        XCTAssertFalse(linux.detail.contains("takes unmatched jobs"), linux.detail)
+    }
+
+    // MARK: - The card's Default checkbox
+
+    func testTheCardsDefaultCheckboxSetsAndClearsTheMark() async throws {
+        try write(Self.twoPools)
+        let model = await loadedModel()
+        var edits = 0
+        model.onChanged = { edits += 1 }
+
+        model.setContainerPoolDefault(name: "big", on: true)
+        var container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        XCTAssertTrue(container.pool(named: "big").isDefault, "the card writes default: true")
+        XCTAssertEqual(container.defaultPool.name, "big", "the mark beats linux's one label")
+        XCTAssertEqual(edits, 1)
+        await model.reloadWithHealth()
+        XCTAssertEqual(model.containerPoolRows.first { $0.id == "big" }?.isMarked, true, "the card follows the file")
+
+        model.setContainerPoolDefault(name: "big", on: false)
+        container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        XCTAssertFalse(container.pool(named: "big").isDefault, "cleared")
+        XCTAssertFalse(try text().contains("default:"), "the key is left out, not written as default: false")
+        XCTAssertEqual(container.defaultPool.name, "linux", "no mark: the fewest-labels rule decides again")
+        XCTAssertEqual(edits, 2)
+    }
+
+    func testMarkingAnotherPoolMovesTheMark() async throws {
+        try write(Self.markedDefault)
+        let model = await loadedModel()
+        model.setContainerPoolDefault(name: "linux", on: true)
+        let container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        XCTAssertTrue(container.pool(named: "linux").isDefault)
+        XCTAssertFalse(container.pool(named: "big").isDefault, "one pool is the default: the mark moves")
+        XCTAssertEqual(container.defaultPool.name, "linux")
     }
 
     func testAPoolWhoseImageTheLastListingDidNotCheckShowsNoChip() async throws {

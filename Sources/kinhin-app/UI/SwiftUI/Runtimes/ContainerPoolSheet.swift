@@ -27,7 +27,7 @@ struct ContainerPoolSheet: View {
             VStack(alignment: .leading, spacing: Spacing.md) {
                 if offer.isFirstPool {
                     HintText(
-                        "Named pools replace the single container pool: the keys under container: become each pool's defaults, and a job no pool's labels claim goes to the pool with the fewest labels among those of the architecture it asks for (x64 or arm64)."
+                        "Named pools replace the single container pool: the keys under container: become each pool's defaults, and a job no pool's labels claim goes to the default pool — the one marked Default here, else the pool with the fewest labels among those of the architecture it asks for (x64 or arm64)."
                     )
                 }
                 HStack(alignment: .top, spacing: Spacing.md) {
@@ -63,6 +63,15 @@ struct ContainerPoolSheet: View {
                     .pickerStyle(.segmented)
                     .fixedSize()
                 }
+                LabeledControl("Default") {
+                    Toggle("Takes the jobs no pool's labels claim", isOn: $draft.isDefault)
+                        .toggleStyle(.checkbox)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Default pool")
+                }
+                HintText(
+                    "One pool is the default: it takes the container jobs no pool's labels claim, and the instances whose pool is unknown. Marking this pool clears another pool's mark; with no mark, the pool with the fewest labels takes them."
+                )
                 poolField(
                     "Image", prompt: Text(verbatim: Self.imagePlaceholder(defaults.image)), text: $draft.image,
                     label: Text("Pool image"))

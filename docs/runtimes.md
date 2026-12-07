@@ -475,19 +475,23 @@ container:
   as the default pool (`default: true`, else the fewest labels).
 - **In the app.** **Advanced → Routing** has a **Container pools** group with a card per pool: its labels (with
   `kinhin-container-<name>`), CPUs and memory, `max:`, `min_idle`, Docker, image, whether that image is built (with
-  the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs.
-  **Add Container Pool…**, **Edit…** and **Remove** write `container.pools:`; in the sheet, a blank field leaves the
-  key out so the pool inherits the `container:` value its placeholder shows, **Run flags** takes one argument per
-  line, and a pool's `default:` mark stays as it is (the sheet neither shows nor changes it). The edit is validated like any config edit and rewrites only the `container:` section (comments inside it are
+  the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs —
+  the marked one, or with no mark the one with the fewest labels, and the card says which of the two.
+  **Default** on a card, and the checkbox in the pool sheet, sets the pool's `default:` mark and clears it again;
+  marking one pool clears the mark on any other. **Add Container Pool…**, **Edit…** and **Remove** write
+  `container.pools:`; in the sheet, a blank field leaves the key out so the pool inherits the `container:` value its
+  placeholder shows, and **Run flags** takes one argument per line. The edit is validated like any config edit and
+  rewrites only the `container:` section (comments inside it are
   not kept); a change to a pool's `min_idle` applies on reload, and any other change restarts the engine, which keeps the
   runners it has. The Fleet tab's instance rows and
   **Advanced → Containers** show the pool each container runner belongs to.
 
 Pool names are lowercase letters, digits and inner `-`, up to 32 characters (they end up in a label). The loader also
 rejects two pools with the same labels and platform, two pools marked `default: true` (and a marked pool that is
-`enabled: false`), a `default_pool:` key under `container:` (mark the pool with `default: true` instead — a marked pool
-cannot dangle), a `max:` below the pool's `min_idle`, a `platform` other than `linux/arm64` or `linux/amd64`, and each
-pool's `flags` by the rules above. Without `pools:`, the `container:` section is one pool and behaves exactly as before.
+`enabled: false`), a `max:` below the pool's `min_idle`, a `platform` other than `linux/arm64` or `linux/amd64`, and each
+pool's `flags` by the rules above. There is no `container.default_pool:` key: the mark sits on the pool, so it cannot
+dangle, and the loader refuses the key as unknown. Without `pools:`, the `container:` section is one pool and behaves
+exactly as before.
 
 ### Docker
 

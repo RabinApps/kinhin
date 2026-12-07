@@ -106,11 +106,11 @@ final class ContainerPoolDefaultConfigTests: XCTestCase {
         XCTAssertTrue(why.contains("cannot be turned off"), why)
     }
 
-    func testTheDefaultPoolKeyIsRejectedWithTheFix() {
+    /// There is no `container.default_pool:` key: the mark sits on the pool, so the key is unknown and refused as such.
+    func testTheDefaultPoolKeyIsUnknown() {
         let why = invalidMessage(
             "container:\n  image: i\n  default_pool: a\n  pools:\n    a: { labels: [a] }\n    b: { labels: [b] }\n")
-        XCTAssertTrue(why.contains("container.default_pool is not a key"), why)
-        XCTAssertTrue(why.contains("default: true"), "the message names the fix: \(why)")
+        XCTAssertTrue(why.contains("unknown key 'container.default_pool'"), why)
     }
 
     // MARK: - Editors keep the mark
