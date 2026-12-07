@@ -123,12 +123,20 @@ while kill -0 "$runner_pid" 2>/dev/null; do
   stalled=$(( SECONDS - last_change ))
   [[ "$stalled" -lt "$stall" ]] && continue
   report_stall "$stalled"
-  kill -s TERM -- "-$runner_pid" 2>/dev/null || kill -s TERM "$runner_pid" 2>/dev/null
+  # The process group catches tee and trimtest, but swift-package puts its test runners in their own groups (the
+  # observed freeze left xctest processes behind), so name the descendants too and take them down by pid.
+  pids=$(descendants "$runner_pid")
+  # shellcheck disable=SC2086
+  kill -s TERM -- "-$runner_pid" ${pids:-} 2>/dev/null || kill -s TERM "$runner_pid" 2>/dev/null
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    kill -0 "$runner_pid" 2>/dev/null || break
+    alive=0
+    for pid in $pids; do kill -0 "$pid" 2>/dev/null && alive=1 && break; done
+    kill -0 "$runner_pid" 2>/dev/null && alive=1
+    [[ "$alive" -eq 0 ]] && break
     sleep 1
   done
-  kill -s KILL -- "-$runner_pid" 2>/dev/null || kill -s KILL "$runner_pid" 2>/dev/null
+  # shellcheck disable=SC2086
+  kill -s KILL -- "-$runner_pid" ${pids:-} 2>/dev/null || kill -s KILL "$runner_pid" 2>/dev/null
   wait "$runner_pid" 2>/dev/null
   echo "::error::killed the stalled run after ${stalled}s without output"
   exit 124
