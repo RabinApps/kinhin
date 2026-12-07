@@ -144,6 +144,8 @@ public enum FleetStatusFormatter {
                     line += "  jobs=\(stamps.map { "\($0.runner):\($0.job)" }.joined(separator: ","))"
                 } else if let job = stamps.first?.job {
                     line += "  job=\(job)"
+                } else if let reason = record.unattributedReason {
+                    line += "  job unknown: \(reason)"
                 }
                 if let repos = record.repos, !repos.isEmpty { line += "  repos=\(repos.joined(separator: ","))" }
                 if let usage = usage(of: record) { line += "  \(usage)" }

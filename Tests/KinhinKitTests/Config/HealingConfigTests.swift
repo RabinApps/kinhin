@@ -33,6 +33,24 @@ final class HealingConfigTests: XCTestCase {
             config.healing, KinhinConfig.HealingConfig(enabled: false, auto: .none, ai: .off, maxAttempts: 5))
     }
 
+    func testIdleReclaimKeysParse() throws {
+        let config = try ConfigLoader.parse(
+            accounts + "healing:\n  idle_reclaim: approval\n  idle_grace: 300\n")
+        XCTAssertEqual(config.healing.idleReclaim, .approval)
+        XCTAssertEqual(config.healing.idleGrace, 300)
+        XCTAssertEqual(KinhinConfig.HealingConfig.default.idleReclaim, .auto)
+        XCTAssertEqual(KinhinConfig.HealingConfig.default.idleGrace, 600)
+    }
+
+    func testBadIdleReclaimValuesAreRejectedByName() {
+        XCTAssertThrowsError(try ConfigLoader.parse(accounts + "healing:\n  idle_reclaim: now\n")) { error in
+            XCTAssertTrue("\(error.localizedDescription)".contains("healing.idle_reclaim"))
+        }
+        XCTAssertThrowsError(try ConfigLoader.parse(accounts + "healing:\n  idle_grace: 5\n")) { error in
+            XCTAssertTrue("\(error.localizedDescription)".contains("healing.idle_grace"))
+        }
+    }
+
     func testBadValuesAreRejectedByName() {
         XCTAssertThrowsError(try ConfigLoader.parse(accounts + "healing:\n  auto: sometimes\n")) { error in
             XCTAssertTrue("\(error.localizedDescription)".contains("healing.auto"))

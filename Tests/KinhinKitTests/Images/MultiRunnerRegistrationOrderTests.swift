@@ -12,9 +12,9 @@ final class MultiRunnerRegistrationOrderTests: XCTestCase {
             name: "kinhin-1", runnerCount: 3)
         let lines = script.split(separator: "\n").map(String.init)
         let lastConfigure = try XCTUnwrap(lines.lastIndex { $0.contains("./config.sh --url") })
-        let firstStart = try XCTUnwrap(lines.firstIndex { $0.contains("nohup ./run.sh") })
+        let firstStart = try XCTUnwrap(lines.firstIndex { $0.contains("HUP; ./run.sh") })
         XCTAssertLessThan(lastConfigure, firstStart, "no runner may start before the last one is registered")
-        XCTAssertEqual(lines.filter { $0.contains("nohup ./run.sh") }.count, 3)
+        XCTAssertEqual(lines.filter { $0.contains("HUP; ./run.sh") }.count, 3)
         XCTAssertEqual(lines.filter { $0.contains("./config.sh --url") }.count, 3)
     }
 

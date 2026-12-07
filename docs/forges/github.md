@@ -156,12 +156,17 @@ and label edits are the ones that apply live; everything else waits for a rebuil
 
 #### `cd: /Users/admin/actions-runner-N: No such file or directory`
 
-`bash: line …: cd: /Users/admin/actions-runner-N: No such file or directory` in the in-VM registration script. A VM
-with several runners no longer uses the numbered `~/actions-runner-N` directories: each slot copies the baked
-`~/actions-runner` into `/opt/actions-runner-N`, owned by that runner's user, and the numbering is created as part of
-registration. So this error comes from a build older than per-runner users, not from a bake/fleet density mismatch. A
-current multi-runner failure names `/opt/actions-runner-N` instead: check that the bake has `~/actions-runner`, then
-re-run `kinhin image prepare` for the density you run (scale-set mode uses the same baked image as classic mode).
+`bash: line …: cd: …` in the in-VM registration script. On a VM, only older builds print this. They registered several runners
+in `~/actions-runner-N` and could `cd` there before the directory existed. The current build has no fallback to that
+layout: a VM with several runners always registers each one in `/opt/actions-runner-N`, which the registration script
+creates by copying the baked `~/actions-runner` and hands to that runner's user. Update kinhin.
+
+On the current build, a missing or unreadable template shows up instead as a `cp: …actions-runner/.: No such file or
+directory` error, or as a failure from `config.sh` or `run.sh` in `/opt/actions-runner-N`. A scale-set runner on a Tart
+VM with several runners downloads the runner when the template is missing. A single-runner scale-set VM, a classic
+runner and a scale-set runner in a container do not: a missing template stops registration. Check
+that the base image has the runner in `~/actions-runner` (`/opt/actions-runner` in a container image), and re-run
+`kinhin image prepare` if it does not.
 
 #### `could not pin the guest's SSH host key … connecting without host key verification`
 
@@ -236,7 +241,8 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 - Registration mode `sharedShortLived`, exit semantics `deregisters` (`GitHubForge.swift`).
 - Token lifetime: about one hour, cached per account by `RegistrationTokenCache` (`Fleet/FleetEngine+Accounts.swift`, `token_ttl` in config).
-- The runner starts with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:187,203`). In a guest with several runners the isolated path passes the same arguments but supplies the token through `ACTIONS_RUNNER_INPUT_TOKEN`, so `--token` never appears in the registration's argv (`RunnerBootstrap+RunnerUserRegistration.swift`).
+- A single-runner guest (and host mode) starts the runner with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:191,207`); the token is in `config.sh`'s arguments while it registers.
+- A guest with several runners registers each as its own user (`isolatedGitHubRegistrationBody` in `RunnerBootstrap+RunnerUserRegistration.swift`). The token goes to an owner-only file in the runner's directory; the runner user's shell reads it into `ACTIONS_RUNNER_INPUT_TOKEN`, runs `config.sh --url --labels --name --unattended --replace --ephemeral --work` with no `--token`, and deletes the file. Every runner registers before any `run.sh` starts.
 - The classic path does **not** use JIT runner configuration; [scale-set mode](#scale-set-mode-in-kinhin) does. GitHub also documents `POST /{orgs|repos}/.../actions/runners/generate-jitconfig` (body: `name`, `runner_group_id`, `labels`), present in every API version and in GHES; using it on the classic path would remove the shared token from the VM.
 
 ## Demand and label matching

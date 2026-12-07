@@ -14,6 +14,17 @@ final class QueuePinTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(FleetJobsReport.Entry.self, from: data), entry)
     }
 
+    func testEntryRoundTripsTheImageAndUnservableReason() throws {
+        let entry = FleetJobsReport.Entry(
+            name: "build", forge: "github", position: 1, id: "github#7", pool: "tart", pinned: true,
+            image: "xcode", unservable: nil)
+        let data = try JSONEncoder().encode(entry)
+        XCTAssertEqual(try JSONDecoder().decode(FleetJobsReport.Entry.self, from: data), entry)
+        let json = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertTrue(json.contains(#""image":"xcode""#), json)
+        XCTAssertFalse(json.contains("unservable"), "a servable job omits the reason, as older readers expect")
+    }
+
     func testEntryFromADaemonWithoutThePinFieldsStillDecodes() throws {
         let json = #"{"name":"build","forge":"github","position":1}"#
         let entry = try JSONDecoder().decode(FleetJobsReport.Entry.self, from: Data(json.utf8))
@@ -79,6 +90,89 @@ final class QueuePinTests: XCTestCase {
             ScalePlan.selectRuntime(
                 unmet: [:], active: [:], caps: [:], fallback: .docker, poolExists: exists, priority: [.tart]),
             .docker)
+    }
+
+    // MARK: - Pinned image (Tart)
+
+    /// Three queued Tart jobs: two on the base image, one for `xcode`. Without a pin the base image has more unmet
+    /// demand and wins. A pinned `xcode` job must clone `xcode` anyway: the runtime priority alone is not enough.
+    func testAPinnedImageClonesBeforeTheBiggerBaseImage() {
+        var input = ScalePlan.Input(
+            records: [], demand: ["github": [.tart: 3]], attached: ["github"], maxRunners: 4, capacityCap: 4,
+            existingPools: [.tart], defaultRuntime: .tart)
+        input.imageDemand = ["xcode": 1]
+        input.priorityPools = [.tart]
+        input.priorityImages = ["xcode"]
+        let plan = ScalePlan.make(input)
+        XCTAssertEqual(plan.slots.first?.runtime, .tart)
+        XCTAssertEqual(plan.slots.first?.image, "xcode", "the pinned job's image, not the one with more demand")
+    }
+
+    func testAPinnedBaseImageBeatsALargerNamedImage() {
+        var input = ScalePlan.Input(
+            records: [], demand: ["github": [.tart: 3]], attached: ["github"], maxRunners: 4, capacityCap: 4,
+            existingPools: [.tart], defaultRuntime: .tart)
+        input.imageDemand = ["xcode": 2]
+        input.priorityPools = [.tart]
+        input.priorityImages = [""]
+        let plan = ScalePlan.make(input)
+        XCTAssertNil(plan.slots.first?.image, "the pinned job runs on the base image")
+    }
+
+    func testAPinnedImageWithNoUnmetDemandChangesNothing() {
+        var input = ScalePlan.Input(
+            records: [], demand: ["github": [.tart: 3]], attached: ["github"], maxRunners: 4, capacityCap: 4,
+            existingPools: [.tart], defaultRuntime: .tart)
+        input.imageDemand = ["xcode": 1]
+        input.priorityPools = [.tart]
+        input.priorityImages = ["macos-27"]  // no queued job on it
+        let plan = ScalePlan.make(input)
+        XCTAssertEqual(plan.slots.first?.image, nil, "the base image still has the most unmet demand")
+    }
+
+    /// A pinned job no configured image serves (and the base pool does not carry its labels) must start no VM and
+    /// must not make its runtime the priority; it stays listed, marked unservable with the reason.
+    func testAnUnservablePinDoesNotPrioritiseItsRuntimeAndIsReported() {
+        let job = ForgeJob(
+            name: "build", runnerName: nil, repository: "acme/web", labels: ["kinhin-xcode"],
+            correlation: JobCorrelation(jobID: "7", enqueuedAt: Date(timeIntervalSince1970: 1)))
+        var snapshot = FleetEngine.queueSnapshot(
+            [(account: "github", jobs: [job])], runtime: { _ in .tart },
+            image: { _, _ in "golden-gate-base" }, unservable: { _, _ in "no image provides kinhin-xcode" })
+        let engine = FleetEngine(
+            config: makeTestConfig(), github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            host: testHost)
+        engine.queuePins.withLock { $0 = ["github#7"] }
+        let pools = engine.applyPins(to: &snapshot, failedForges: [])
+        XCTAssertEqual(pools, [], "an unservable pin must not steer the scale plan to its runtime")
+        XCTAssertEqual(snapshot.entries.first?.unservable, "no image provides kinhin-xcode")
+        XCTAssertEqual(snapshot.entries.first?.image, "golden-gate-base")
+        XCTAssertEqual(snapshot.entries.first?.pinned, true)
+    }
+
+    /// The image each servable pinned Tart job needs, in pin order: "" for the base image.
+    func testPinnedImagesFollowThePinOrderAndSkipUnservableJobs() {
+        let xcode = ForgeJob(
+            name: "xcode", runnerName: nil, repository: "acme/web", labels: ["kinhin-xcode"],
+            correlation: JobCorrelation(jobID: "1", enqueuedAt: Date(timeIntervalSince1970: 1)))
+        let generic = ForgeJob(
+            name: "generic", runnerName: nil, repository: "acme/web", labels: ["self-hosted"],
+            correlation: JobCorrelation(jobID: "2", enqueuedAt: Date(timeIntervalSince1970: 2)))
+        let lost = ForgeJob(
+            name: "lost", runnerName: nil, repository: "acme/web", labels: ["kinhin-nope"],
+            correlation: JobCorrelation(jobID: "3", enqueuedAt: Date(timeIntervalSince1970: 3)))
+        var snapshot = FleetEngine.queueSnapshot(
+            [(account: "github", jobs: [xcode, generic, lost])], runtime: { _ in .tart },
+            image: { _, job in job.labels?.contains("kinhin-xcode") == true ? "xcode" : "golden-gate-base" },
+            unservable: { _, job in job.labels?.contains("kinhin-nope") == true ? "no image" : nil })
+        let engine = FleetEngine(
+            config: makeTestConfig(), github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            host: testHost)
+        engine.queuePins.withLock { $0 = ["github#3", "github#2", "github#1"] }
+        _ = engine.applyPins(to: &snapshot, failedForges: [])
+        XCTAssertEqual(
+            engine.pinnedImages(of: snapshot, baseImage: "golden-gate-base"), ["", "xcode"],
+            "the base image is spelled as the empty key the scale plan uses")
     }
 
     // MARK: - Engine

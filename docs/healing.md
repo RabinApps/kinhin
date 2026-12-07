@@ -22,6 +22,8 @@ it; kinhin says how). The rules, the advisor and the config can lower what runs 
 | A warm VM (or any instance nothing is driving) was stopped or deleted outside kinhin | Remove its record and leftovers; a replacement starts if work is waiting (the engine's own sweep, every 2 minutes, with healing on or off; journaled when healing is on) | Automatic |
 | Spawns are held on disk pressure | Prune the toolchain cache by its `toolchain_cache:` policy, and surplus per-project images (only when `auto_prune` is on) | Automatic |
 | ...and the disk is still full after that (or `auto_prune` is off) | Prune unused images, as `kinhin image prune --yes` does | Approval |
+| The host's CPU or RAM has stayed above 90% for 5 minutes, while the fleet has no job, no queued work and no spawn in flight and has something to reclaim | Reclaim the warm instances and the ready instances above `min_runners` and `min_idle`; a busy fleet raises nothing | Automatic |
+| The fleet has had no busy runner and no queued job for `idle_grace` (10 minutes by default), and has idle or leftover VMs | Reclaim them: the warm instances, the ready instances above `min_runners` and `min_idle`, and any Tart VM with a generated instance name (`kinhin-<time>-<hex>`) that no record tracks. Benchmark, image, image-bake scratch and hand-named VMs are never touched. Automatic, or Approval with `idle_reclaim: approval`; nothing with `idle_reclaim: off` | Automatic |
 | An account dropped off (timeout, unreachable server) for a minute | Re-attach it now instead of waiting out its backoff | Automatic |
 | An account was refused (401/403, bad token) | `kinhin auth set --account NAME` | Yours |
 | A token is missing or the Keychain cannot be read | `kinhin auth set` | Yours |
@@ -118,7 +120,9 @@ Each entry has an `id`, the `signal` (its `kind`, `subject` and `detail`, plus `
 engine probed), the `remediation` (`kind` and `subject`; absent when nothing fits and the problem is only shown), the
 `source` (`playbook` or `advisor`), the `outcome`, a token-free `detail`, the advisor's `explanation` when it picked
 the fix, and `createdAt` / `updatedAt`. Outcomes: `pending`, `running`, `succeeded`, `failed`, `surfaced`,
-`dismissed`, `resolved` (the problem went away first) and `expired` (left open when the fleet stopped).
+`dismissed`, `resolved` (the problem went away first) and `expired` (left open when the fleet stopped, or a fix that
+did not run because the moment was wrong, such as a reclaim on a fleet that became busy; its `detail` starts with
+`deferred:`, it does not count as an attempt and is asked again after the cooldown).
 
 ```json
 {
@@ -186,6 +190,7 @@ kind is what `remediation.kind` says in the journal.
 | `retry_forge_attach` | Automatic | Every detached account is re-attached now, skipping its backoff; fails if the account stays detached |
 | `prune_toolchain_cache` | Automatic | The cache prune `kinhin toolchains prune` runs, with your `toolchain_cache:` policy, then derived per-project images beyond `max_project_images` or older than `max_age_days` (images in use stay). |
 | `prune_tart_cache` | Automatic | The bounded prune `tart_cache:` sets on Tart's OCI pull cache (`tart prune --entries caches`); it runs whenever `tart_cache:` is bounded, even with toolchain `auto_prune` off, and is deferred (no attempt charged) while a `tart pull` or `tart clone` runs or a pull finished under an hour ago |
+| `reclaim_idle_instances` | Automatic (Approval with `idle_reclaim: approval`; not run with `idle_reclaim: off`) | Deletes every warm instance and the ready instances above `min_runners` and `min_idle` (the floors are kept, as scale-down keeps them), plus any leftover Tart VM with a generated instance name that no record tracks (never benchmark, image, image-bake scratch or hand-named VMs), only while the fleet has no busy runner, no queued job and no spawn in flight. A queue read counts as current for three polls at the slower of `poll_interval` and once a minute. Ready instances get the scale-down forge re-check first, and a busy one stops the whole reclaim before anything is deleted. Each ready instance's runner registrations on its own account are removed before its VM is torn down, so it cannot take a job during teardown; a busy runner, or a failed first removal, keeps that instance, while a failure after one of its registrations is gone still removes it. A busy fleet ends as `expired` (deferred), not counted as an attempt |
 | `start_container_system` | Automatic | `container system start` |
 | `prune_images` | Approval | The plan `kinhin image prune --yes` runs: stale records and unused local images across Tart, Apple container and Docker; images the fleet uses stay |
 | `repair_runtime` | Approval | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
@@ -204,6 +209,8 @@ healing:
   auto: safe         # safe = automatic-tier fixes run on their own; none = every fix waits for approval
   ai: auto           # auto = Apple Intelligence advises on problems no rule covers; off = rules only; ollama = see below
   max_attempts: 3    # tries of one fix for one problem before it escalates (1-10)
+  idle_reclaim: auto # auto = delete idle and warm instances once the fleet is idle for idle_grace; approval = ask first; off = never
+  idle_grace: 600    # seconds the fleet must stay idle (no busy runner, no queued job, no spawn in flight) before that (60-86400)
   ollama:            # only with ai: ollama
     model: my-llm                  # the LLM: any model you pulled, or built with `ollama create`
     fast_model: clef-flash         # optional System 1 decision model, asked first
@@ -278,7 +285,9 @@ fleet's logs.
 - It does not fix failed CI jobs in your repositories, only the fleet that runs them.
 - It does not act on setup checks outside runtimes and images (config, Command Line Tools, architecture): those stop a
   fleet before there is anything to heal.
-- It does not touch instances kinhin has no record of; the orphan sweep handles those.
+- It does not touch instances kinhin has no record of, except that the idle reclaim removes Tart VMs with a generated
+  instance name (runners a previous daemon left), as the orphan sweep does; benchmark, image, image-bake scratch and
+  hand-named VMs are never touched.
 - It does not coordinate between Macs. Each Mac heals its own fleet.
 
 ## Where things live

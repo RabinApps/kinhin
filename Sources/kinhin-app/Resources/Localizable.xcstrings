@@ -9667,6 +9667,12 @@
     "Couldn't pin %@ — it is no longer queued." : {
       "comment" : "Queued work: the job left the queue before it could be pinned",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تثبيت %@ — لم يعد في الطابور."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9685,6 +9691,12 @@
             "value" : "Impossible d’épingler %@ : il n’est plus en file."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להצמיד את %@ — הוא כבר לא בתור."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9695,18 +9707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ を固定できませんでした — すでにキューにありません。"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן להצמיד את %@ — הוא כבר לא בתור."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر تثبيت %@ — لم يعد في الطابور."
           }
         }
       }
@@ -12279,6 +12279,12 @@
     "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes." : {
       "comment" : "StatusText in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب المهام المثبّتة لتحديد أي بيئة تشغيل لها الأولوية على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12297,6 +12303,12 @@
             "value" : "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גררו משימות מוצמדות כדי לקבוע לאיזו סביבת הרצה תהיה עדיפות על מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12307,18 +12319,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定したジョブをドラッグして、次の空き VM 枠でどのランタイムを優先するかを決めます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "גררו משימות מוצמדות כדי לקבוע לאיזו סביבת הרצה תהיה עדיפות על מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اسحب المهام المثبّتة لتحديد أي بيئة تشغيل لها الأولوية على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
           }
         }
       }
@@ -13525,53 +13525,6 @@
         }
       }
     },
-    "Experimental. Click for details." : {
-      "comment" : ".help in MaturityBadge",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تجريبي. انقر للتفاصيل."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimentell. Klicke für Details."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental. Haz clic para ver los detalles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expérimental. Cliquez pour plus de détails."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ניסיוני. לחצו לפרטים."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sperimentale. Fare clic per i dettagli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実験的です。クリックして詳細を表示。"
-          }
-        }
-      }
-    },
     "Experimental: not tested by the project and may not work. Please report results on GitHub." : {
       "comment" : "Text in MaturityBadge popover for an experimental forge",
       "localizations" : {
@@ -13615,6 +13568,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実験的機能: プロジェクトではテストされておらず、動作しない可能性があります。結果を GitHub で報告してください。"
+          }
+        }
+      }
+    },
+    "Experimental. Click for details." : {
+      "comment" : ".help in MaturityBadge",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجريبي. انقر للتفاصيل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentell. Klicke für Details."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental. Haz clic para ver los detalles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expérimental. Cliquez pour plus de détails."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניסיוני. לחצו לפרטים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperimentale. Fare clic per i dettagli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実験的です。クリックして詳細を表示。"
           }
         }
       }
@@ -26587,6 +26587,12 @@
     "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes." : {
       "comment" : "StatusText in FleetView",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحصل المهام المثبّتة على الأولوية في خانة الـVM الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26605,6 +26611,12 @@
             "value" : "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות מוצמדות מקבלות עדיפות על מקום ה־VM הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26615,18 +26627,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定したジョブは、そのランタイムが受け入れられる場合に、次の空き VM 枠で優先されます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "משימות מוצמדות מקבלות עדיפות על מקום ה־VM הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تحصل المهام المثبّتة على الأولوية في خانة الـVM الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل."
           }
         }
       }
@@ -39169,6 +39169,100 @@
         }
       }
     },
+    "View job" : {
+      "comment" : "Button in FleetView's Current jobs card: opens the pipeline of the job on that row",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض المهمة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job ansehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir le job"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצג משימה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra job"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブを表示"
+          }
+        }
+      }
+    },
+    "View job %@" : {
+      "comment" : ".accessibilityLabel in FleetView's Current jobs card; %@ is the job's title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض المهمة %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job %@ ansehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver trabajo %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir le job %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצג משימה %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra job %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブ %@ を表示"
+          }
+        }
+      }
+    },
     "VM" : {
       "comment" : "Parameter in DeleteVMIntent",
       "localizations" : {
@@ -40661,100 +40755,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。"
-          }
-        }
-      }
-    },
-    "View job" : {
-      "comment" : "Button in FleetView's Current jobs card: opens the pipeline of the job on that row",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض المهمة"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Job ansehen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver trabajo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voir le job"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הצג משימה"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra job"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ジョブを表示"
-          }
-        }
-      }
-    },
-    "View job %@" : {
-      "comment" : ".accessibilityLabel in FleetView's Current jobs card; %@ is the job's title",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض المهمة %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Job %@ ansehen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver trabajo %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voir le job %@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הצג משימה %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra job %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ジョブ %@ を表示"
           }
         }
       }

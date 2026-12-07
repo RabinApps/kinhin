@@ -17,7 +17,9 @@ extension RunnerBootstrap {
     /// left at its default — caching is best-effort and never fails a
     /// prepare or a runner boot. The variable names are also appended to
     /// `KINHIN_FORWARD_ENV`, so `kinhin_as` hands them to a runner user in a
-    /// shared guest (sudo's `env_reset` would drop them on macOS).
+    /// shared guest (sudo's `env_reset` would drop them on macOS). `KINHIN_CACHE_MOUNT` names the share, so
+    /// `kinhin_as` and `kinhin_cache_dirs` give each runner user its own subdirectory of each cache: the
+    /// directories here are made by the SSH user (or root) with mode 0755, which another user cannot write.
     static func cacheEnvExports(cacheEnvs: [ToolchainCacheEnv], mountPath: String) -> String {
         guard !cacheEnvs.isEmpty else { return "" }
         let lines = cacheEnvs.map { env -> String in
@@ -32,6 +34,7 @@ extension RunnerBootstrap {
         return "# Shared toolchain cache (skipped gracefully when the host share is absent)\n"
             + lines.joined(separator: "\n")
             + "\nKINHIN_FORWARD_ENV=\"${KINHIN_FORWARD_ENV:-} \(names)\""
+            + "\nKINHIN_CACHE_MOUNT=\"\(mountPath)\""
     }
 
     /// How the managed-toolchains script reaches its guest, which decides

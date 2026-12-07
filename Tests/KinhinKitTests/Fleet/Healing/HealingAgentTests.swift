@@ -221,6 +221,44 @@ final class HealingAgentTests: XCTestCase {
         XCTAssertEqual(events(agent).first?.outcome, .pending, "a new episode asks again")
     }
 
+    /// The idle reclaim's success in one idle episode must not exhaust the reclaim in the next one: the new episode
+    /// reclaims again, and only a live episode that stays past the cooldown is exhausted.
+    func testAReclaimThatSucceededInAnEarlierIdleEpisodeRunsAgainInTheNextOne() async {
+        let idle = HealingSignal(kind: .fleetIdle, detail: "idle")
+        let actions = ScriptedActions([idle])
+        let agent = agent()
+        await agent.pass(actions: actions, now: start)
+        XCTAssertEqual(actions.performed.map(\.kind), [.reclaimIdleInstances])
+        XCTAssertEqual(events(agent).first?.outcome, .succeeded)
+
+        actions.signals = []
+        await agent.pass(actions: actions, now: start.addingTimeInterval(1))
+
+        actions.signals = [idle]
+        await agent.pass(actions: actions, now: start.addingTimeInterval(2))
+        XCTAssertEqual(
+            actions.performed.map(\.kind), [.reclaimIdleInstances, .reclaimIdleInstances],
+            "the new idle episode reclaims again")
+        XCTAssertTrue(events(agent).allSatisfy { $0.outcome != .surfaced }, "the new episode does not escalate")
+    }
+
+    /// A success from an earlier episode says nothing about a new one: the fix is tried again instead of the new
+    /// episode starting out exhausted and escalating at once.
+    func testAFixThatSucceededInAnEarlierEpisodeIsTriedAgain() async {
+        let actions = ScriptedActions([disk])
+        let agent = agent()
+        await agent.pass(actions: actions, now: start)
+        XCTAssertEqual(actions.performed.map(\.kind), [.pruneToolchainCache])
+
+        actions.signals = []
+        await agent.pass(actions: actions, now: start.addingTimeInterval(1))
+
+        actions.signals = [disk]
+        await agent.pass(actions: actions, now: start.addingTimeInterval(2))
+        XCTAssertEqual(actions.performed.map(\.kind), [.pruneToolchainCache, .pruneToolchainCache])
+        XCTAssertTrue(events(agent).allSatisfy { $0.outcome != .surfaced }, "a new episode starts over")
+    }
+
     func testSlowProblemsWaitTheirMinimumAge() async {
         let actions = ScriptedActions([queue])
         let agent = HealingAgent(

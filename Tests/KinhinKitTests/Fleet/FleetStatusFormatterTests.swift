@@ -139,6 +139,18 @@ final class FleetStatusFormatterTests: XCTestCase {
         XCTAssertTrue(line.contains("up="), "uptime should always render: \(line)")
     }
 
+    /// A busy VM with no job name must say why, naming its runner, rather than rendering with no job at all.
+    func testBusyVMWithoutAJobShowsTheReason() {
+        var record = makeRecord(phase: .busy)
+        record.unattributedReason = "no in-progress job for runner \(record.id) in the polled repos"
+
+        let text = FleetStatusFormatter.report(FleetStatus(records: [record]))
+        let line = try! XCTUnwrap(text.components(separatedBy: "\n").first { $0.contains(record.id) })
+
+        XCTAssertTrue(line.contains("job unknown: no in-progress job for runner \(record.id)"), line)
+        XCTAssertFalse(line.contains("job="), line)
+    }
+
     func testGithubPlatformOmitsBracket() {
         var record = makeRecord(phase: .ready)
         record.platform = "github"

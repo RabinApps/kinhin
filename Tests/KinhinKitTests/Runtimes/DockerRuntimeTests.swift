@@ -127,7 +127,7 @@ final class DockerRuntimeTests: XCTestCase {
         // Multi-runner guests use one Unix user per runner (`isolatedUsers`, the default): the indexed name reaches
         // `config.sh` as a quoted positional argument of `sh -c`, not as a literal `--name` in the script.
         XCTAssertTrue(script.contains("'kinhin-1-r1'"), "runner 1 registers under its indexed name")
-        XCTAssertTrue(script.contains("kinhin_as kinhin-r1 sh -c 'nohup ./run.sh > run-1.log"))
+        XCTAssertTrue(script.contains("kinhin_as kinhin-r1 sh -c 'trap \"\" HUP; ./run.sh > run-1.log"))
 
         let gitea = GiteaForge(
             credentials: .gitea(token: "t", scope: "acme/widgets", instance: "https://gitea.example.com"),

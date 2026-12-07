@@ -37,14 +37,18 @@ extension RunnerBootstrap {
     /// `arguments` as its leading arguments, and fails the script if one survives five seconds. Nothing else is
     /// matched: text in another process's arguments, or in this script's own `bash -c` command line, never is. It
     /// reads `/proc` instead of calling `pkill`, which minimal images lack, and does nothing where there is no
-    /// `/proc` (a macOS guest is a fresh clone).
+    /// `/proc` (a macOS guest is a fresh clone). `stop_signal` sends the signal itself first, then, when the script
+    /// is not root, through `sudo -n`: in a guest with per-runner Unix users each agent runs as its own `kinhin-rN`,
+    /// which a plain `kill` from the SSH user (`admin` in a Tart Linux guest) cannot signal.
     static func stopLeftoverAgentScript(executable: String, arguments: [String] = []) -> String {
         """
+        stop_signal() {
+          kill "$1" 2>/dev/null && return 0
+          [ "$(id -u)" -ne 0 ] || return 1
+          sudo -n kill "$1" 2>/dev/null
+        }
         stop_agent() {
           [ -d /proc/self ] || return 0
-          # In a shared guest the agent may run as another user (kinhin-rN): signalling it needs root.
-          kinhin_stop_signal=""
-          if [ "$(id -u)" -ne 0 ]; then kinhin_stop_signal="sudo"; fi
           wanted="$1"
           shift
           wanted_args="$*"
@@ -64,7 +68,7 @@ extension RunnerBootstrap {
                 esac
               fi
               found=1
-              $kinhin_stop_signal kill "$pid" 2>/dev/null || true
+              stop_signal "$pid" || true
             done
             [ -n "$found" ] || return 0
             # The sixth pass is a last scan after the fifth wait, so an agent that exits in it is not reported.

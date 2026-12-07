@@ -269,10 +269,14 @@ public struct PartialConfig: Decodable {
         var ai: String?
         var maxAttempts: Int?
         var ollama: PartialOllama?
+        var idleReclaim: String?
+        var idleGrace: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled, auto, ai, ollama
             case maxAttempts = "max_attempts"
+            case idleReclaim = "idle_reclaim"
+            case idleGrace = "idle_grace"
         }
 
         struct PartialOllama: Decodable {

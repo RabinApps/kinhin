@@ -183,6 +183,8 @@ extension ConfigLoader {
         #   ai: auto                 # auto = on-device Apple Intelligence advises (macOS 26+); off = rules only
         #                            # ollama = a local Ollama decision model, then your LLM (see docs/healing.md)
         #   max_attempts: 3          # tries of one fix for one problem before it escalates
+        #   idle_reclaim: auto       # auto = delete idle and warm instances once the fleet is idle; approval = ask first; off = never
+        #   idle_grace: 600          # seconds the fleet must stay idle (no busy runner, no queued job) before that
         #   ollama:                  # only with ai: ollama
         #     host: http://127.0.0.1:11434   # https required for any host other than this Mac
         #     model: my-llm          # the LLM, asked when the fast model is unsure or picks nothing

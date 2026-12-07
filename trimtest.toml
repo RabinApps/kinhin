@@ -1,0 +1,9 @@
+# trimtest (https://trimtest.dev) selects the Swift tests a change can reach. CI runs only the root SwiftPM package:
+# the repo's other ecosystems (website, video, examples, templates, the separate E2E package) are not searched.
+max_depth = 1
+# A changed file no test is known to reach runs everything, so CI never reports "uncertain" and stops.
+on_unobserved = "full"
+
+# The Swift runner is the one CI and check.sh use: the swiftbuild backend, parallel.
+[runner]
+swift = "swift test --build-system swiftbuild --parallel"
