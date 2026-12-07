@@ -91,7 +91,10 @@ jobs:
         timeout-minutes: 55
         # `swift package clean` makes every file recompile so the log carries all of this repo's warnings (an
         # incremental build only re-prints warnings for recompiled files); the scan then fails on any warning in
-        # Sources/ or Tests/. pipefail keeps a failing test run failing through the tee.
+        # Sources/ or Tests/. pipefail keeps a failing test run failing through the watchdog.
+        # The fleet sometimes freezes mid-suite with a log that simply stops: scripts/stall-watchdog.sh fails the
+        # step after ten silent minutes and prints the process list plus `sample` stacks, so the job names the
+        # blocked test and frame instead of dying at the timeout with no diagnosis.
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -99,9 +102,11 @@ jobs:
           set -o pipefail
           swift package clean
           if [ "$EVENT" = "pull_request" ]; then
-            "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2700 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+            bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
+              "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2700
           else
-            "$HOME/.local/bin/trimtest" run --full --timeout 2700 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+            bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
+              "$HOME/.local/bin/trimtest" run --full --timeout 2700
           fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
 
