@@ -133,7 +133,7 @@ final class ConfigMigratorTests: XCTestCase {
         let yaml = """
             repo: acme/widgets
             toolchains:
-              specs: ["go@1.23.4", "node@22", "trimtest@v1.2.3"]
+              specs: ["go@1.23.4", "node@22", "trimtest@v0.1.6"]
               brew: [wget]
               stacks: [flutter]
               releases:
@@ -148,7 +148,7 @@ final class ConfigMigratorTests: XCTestCase {
         let migration = try ConfigMigrator.migrate(yaml)
         let cfg = try parsed(migration)
         XCTAssertEqual(cfg.projects, [])
-        XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4", "node@22", "trimtest@v1.2.3"])
+        XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4", "node@22", "trimtest@v0.1.6"])
         XCTAssertEqual(cfg.toolchains?.brew, ["wget"])
         XCTAssertEqual(cfg.toolchains?.stacks, ["flutter"])
         XCTAssertEqual(cfg.toolchains?.releases?["trimtest"]?.checksum?.hasPrefix("sha256:"), true)
