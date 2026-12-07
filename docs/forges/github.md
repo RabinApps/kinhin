@@ -163,7 +163,8 @@ creates by copying the baked `~/actions-runner` and hands to that runner's user.
 
 On the current build, a missing or unreadable template shows up instead as a `cp: …actions-runner/.: No such file or
 directory` error, or as a failure from `config.sh` or `run.sh` in `/opt/actions-runner-N`. A scale-set runner on a Tart
-VM downloads the runner when the template is missing; a classic runner, and a scale-set runner in a container, stop. Check
+VM with several runners downloads the runner when the template is missing. A single-runner scale-set VM, a classic
+runner and a scale-set runner in a container do not: a missing template stops registration. Check
 that the base image has the runner in `~/actions-runner` (`/opt/actions-runner` in a container image), and re-run
 `kinhin image prepare` if it does not.
 
