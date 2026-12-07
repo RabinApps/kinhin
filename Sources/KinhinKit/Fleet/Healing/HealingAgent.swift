@@ -212,9 +212,11 @@ final class HealingAgent: Sendable {
                 return .wait
             }
             // A fix that succeeded while the problem is still here after its
-            // cooldown did not help: move on to the next one.
+            // cooldown did not help: move on to the next one. Only this
+            // episode's success counts: one from an earlier episode says
+            // nothing about this one, which starts its budget from scratch.
             if let last = state.journal.events.last(where: { $0.signal.key == signal.key }),
-                last.outcome == .succeeded, let fix = last.remediation,
+                last.createdAt >= first, last.outcome == .succeeded, let fix = last.remediation,
                 state.budget.cooledDown(signal, fix, now: now)
             {
                 state.budget.exhaust(signal, fix)
