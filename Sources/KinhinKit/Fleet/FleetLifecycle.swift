@@ -372,6 +372,8 @@ extension FleetEngine {
         // guard reads `expected`, so a busy late runner keeps its instance alive.
         @discardableResult
         func admitOnline(_ runners: [ForgeRunner]) -> Bool {
+            // A slot a fresh read restores counts as listed, so when its job ends and it disappears it is finished, not failed.
+            for runner in runners { appeared.insert(runner.name) }
             for runner in runners where runner.online { seen.insert(runner.name) }
             for runner in runners where runner.busy { serving.insert(runner.name) }
             let before = expected.count
@@ -507,6 +509,8 @@ extension FleetEngine {
                     // A busy runner in heartbeat loss is still serving its job: only neither online nor busy is dead.
                     if confirmed.contains(where: { ($0.online || $0.busy) && expected.contains($0.name) }) {
                         expected.removeAll { missing.contains($0) }
+                        // A dropped slot stays out of `serving` until a later fresh read shows it busy again.
+                        serving.subtract(missing)
                         // Telemetry only: the instance is serving its other slots, so the spawn backoff stays clear,
                         // but a half-registered VM must not be invisible next to a torn-down one.
                         if !reportedPartialRegistration {

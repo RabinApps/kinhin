@@ -22,10 +22,13 @@ final class DeregisteredSlotWatchTests: XCTestCase {
 
         let script = Mutex(Script())
 
-        func set(cached: [ForgeRunner], fresh: [ForgeRunner]) {
+        /// Changes the script and returns the fresh-read count from the same step, so no confirmation can slip between.
+        @discardableResult
+        func set(cached: [ForgeRunner], fresh: [ForgeRunner]) -> Int {
             script.withLock {
                 $0.cached = cached
                 $0.fresh = fresh
+                return $0.freshReads
             }
         }
 
@@ -119,12 +122,8 @@ final class DeregisteredSlotWatchTests: XCTestCase {
             }
         }
         // Slot 1 is deregistered. The cached list is empty, and the next fresh confirmation shows slot 2 busy.
-        let reads = forge.freshReads
-        forge.set(cached: [], fresh: [busy(slot2, id: "2")])
-        try await waitUntil(timeout: 5) { forge.freshReads > reads }
-        // The confirmation is processed before the watch's next regular poll: wait for that poll.
-        let polls = forge.cachedReads
-        try await waitUntil(timeout: 5) { forge.cachedReads > polls }
+        let reads = forge.set(cached: [], fresh: [busy(slot2, id: "2")])
+        try await awaitDecision(after: reads, forge)
 
         XCTAssertFalse(isGone(engine), "the VM was deleted under a busy late runner")
         XCTAssertEqual(tart.deleteCalls, [])
@@ -174,8 +173,7 @@ final class DeregisteredSlotWatchTests: XCTestCase {
         XCTAssertFalse(isGone(engine), "deleted at the registration deadline while slot 1 was busy")
 
         // Slot 2 finishes and is deregistered; slot 1 is still busy but offline.
-        let reads = forge.freshReads
-        forge.set(cached: [offlineBusy], fresh: [offlineBusy])
+        let reads = forge.set(cached: [offlineBusy], fresh: [offlineBusy])
         try await awaitDecision(after: reads, forge)
 
         XCTAssertFalse(isGone(engine), "the VM was deleted under a busy offline runner")
@@ -202,11 +200,41 @@ final class DeregisteredSlotWatchTests: XCTestCase {
             }
         }
         // Slot 1 is deregistered. The cached list is empty; the fresh read shows slot 2 busy but offline.
-        let reads = forge.freshReads
-        forge.set(cached: [], fresh: [ForgeRunner(id: "2", name: slot2, busy: true, online: false)])
+        let reads = forge.set(cached: [], fresh: [ForgeRunner(id: "2", name: slot2, busy: true, online: false)])
         try await awaitDecision(after: reads, forge)
 
         XCTAssertFalse(isGone(engine), "the VM was deleted under a dropped slot that is busy")
         XCTAssertEqual(tart.deleteCalls, [])
+    }
+
+    /// The dropped slot is restored busy on a fresh read only, then its job ends and it disappears from both lists.
+    /// It was listed, so it finished: the VM is deleted as completed, not kept forever or failed as unregistered.
+    func testRestoredSlotThatFinishesAndDisappearsCountsAsFinished() async throws {
+        let forge = ScriptedForge()
+        forge.set(cached: [busy(slot1, id: "1")], fresh: [busy(slot1, id: "1")])
+        let tart = FakeTart()
+        let recorder = RecordingTelemetryBackend()
+        let engine = makeEngine(tart: tart, telemetry: recorder)
+        addInstance(to: engine, tart: tart)
+        let id = instance
+        let task = Task { try await engine.awaitRunnerExit(id: id, forge: forge) }
+        defer { task.cancel() }
+
+        try await waitUntil(timeout: 5) {
+            recorder.counters.contains {
+                $0.attributes[Metric.Attr.errorType] == TelemetryErrorType.runnerNotRegistered.rawValue
+            }
+        }
+        let reads = forge.set(cached: [], fresh: [ForgeRunner(id: "2", name: slot2, busy: true, online: false)])
+        try await awaitDecision(after: reads, forge)
+        // Slot 1 and slot 2 both finish: neither is listed any more.
+        forge.set(cached: [], fresh: [])
+        try await waitUntil(timeout: 5) { isGone(engine) }
+        XCTAssertEqual(tart.deleteCalls, [id])
+        // Only the deadline's drop is counted: a finished slot must not be reported again as a registration timeout.
+        let unregistered = recorder.counters.filter {
+            $0.attributes[Metric.Attr.errorType] == TelemetryErrorType.runnerNotRegistered.rawValue
+        }
+        XCTAssertEqual(unregistered.count, 1, "the restored slot was counted as a failed registration")
     }
 }
