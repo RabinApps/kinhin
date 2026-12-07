@@ -16,7 +16,7 @@ public struct HealingEvent: Codable, Sendable, Equatable, Identifiable {
         case dismissed
         /// The problem went away before anyone acted.
         case resolved
-        /// Left pending when the engine stopped; re-raised if the problem persists.
+        /// Left pending when the engine stopped, or deferred before it did anything; re-raised if the problem persists.
         case expired
     }
 

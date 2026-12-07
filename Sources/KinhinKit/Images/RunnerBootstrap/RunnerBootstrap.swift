@@ -273,6 +273,8 @@ enum RunnerBootstrap {
                 if [ ! -x \(dir)/config.sh ]; then
                   mkdir -p \(dir)
                   cp -a ~/actions-runner/. \(dir)/ 2>/dev/null || true
+                  # Copied after runner 1 configured; left in place, the remove below deletes runner 1's registration.
+                  rm -f \(dir)/.runner \(dir)/.runner_migrated \(dir)/.credentials \(dir)/.credentials_migrated \(dir)/.credentials_rsaparams
                 fi
                 """
             registrations += """

@@ -12,6 +12,8 @@ public struct Remediation: Codable, Sendable, Hashable {
         case retryForgeAttach = "retry_forge_attach"
         /// Prune the host toolchain cache by its policy, plus surplus derived images.
         case pruneToolchainCache = "prune_toolchain_cache"
+        /// Prune Tart's own OCI pull cache by `tart_cache:` (`TartCachePrune`), when that bound is set.
+        case pruneTartCache = "prune_tart_cache"
         /// `container system start`.
         case startContainerSystem = "start_container_system"
         /// Delete unused local images (`kinhin image prune --yes`).
@@ -33,7 +35,7 @@ public struct Remediation: Codable, Sendable, Hashable {
 
         public var tier: Tier {
             switch self {
-            case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .startContainerSystem:
+            case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .pruneTartCache, .startContainerSystem:
                 return .automatic
             case .pruneImages, .repairRuntime, .repairTart, .updateImage:
                 return .approval
@@ -71,6 +73,7 @@ public struct Remediation: Codable, Sendable, Hashable {
         case .recycleInstance: return "recycle instance\(target)"
         case .retryForgeAttach: return "re-attach account\(target)"
         case .pruneToolchainCache: return "prune the toolchain cache"
+        case .pruneTartCache: return "prune Tart's OCI cache"
         case .startContainerSystem: return "start the container system"
         case .pruneImages: return "prune unused images"
         case .repairRuntime: return "install\(target.isEmpty ? " the runtime" : target)"

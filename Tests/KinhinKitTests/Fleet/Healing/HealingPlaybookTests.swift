@@ -33,6 +33,34 @@ final class HealingPlaybookTests: XCTestCase {
         XCTAssertEqual(fixes(signal, noPruning).map(\.kind), [.pruneImages])
     }
 
+    func testDiskPressurePrunesTartsCacheWhenItIsBoundedEvenWithoutToolchainAutoPrune() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let bounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: true)
+        XCTAssertEqual(fixes(signal, bounded).map(\.kind), [.pruneTartCache, .pruneImages])
+        XCTAssertEqual(fixes(signal, bounded).map(\.tier), [.automatic, .approval])
+    }
+
+    func testDiskPressureOrdersBothCachesBeforeImages() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let both = HealingPlaybook.Context(cacheAutoPrune: true, tartCacheBounded: true)
+        XCTAssertEqual(fixes(signal, both).map(\.kind), [.pruneToolchainCache, .pruneTartCache, .pruneImages])
+    }
+
+    func testDiskPressureOffersNoTartPruneWhenTartsCacheIsUnbounded() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let unbounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: false)
+        XCTAssertEqual(fixes(signal, unbounded).map(\.kind), [.pruneImages])
+    }
+
+    func testTheAdvisorMayChooseTartsCacheWhenItIsBounded() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let bounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: true)
+        XCTAssertEqual(
+            HealingPlaybook.candidates(for: signal, context: bounded).map(\.kind), [.pruneTartCache, .pruneImages])
+        let unbounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: false)
+        XCTAssertEqual(HealingPlaybook.candidates(for: signal, context: unbounded).map(\.kind), [.pruneImages])
+    }
+
     func testSpawnFailuresFollowTheHealthProbe() {
         func kinds(_ runtime: RuntimeID, _ evidence: HealingSignal.Evidence?) -> [Remediation.Kind] {
             fixes(HealingSignal(kind: .spawnFailures, subject: runtime.rawValue, detail: "x", evidence: evidence))
