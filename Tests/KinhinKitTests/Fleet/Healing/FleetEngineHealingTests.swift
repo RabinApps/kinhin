@@ -78,6 +78,28 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertEqual(snapshot.events.first?.detail, "freed 10 MB")
     }
 
+    func testDiskPressurePrunesTartsCacheThroughTheHostWithoutToolchainAutoPrune() async throws {
+        let pruned = Mutex(0)
+        var host = HealingHostActions.inert
+        host.pruneTartCache = { config in
+            pruned.withLock { $0 += 1 }
+            return "pruned Tart's OCI cache (budget 10 GB)"
+        }
+        var config = makeTestConfig()
+        // auto_prune defaults to on when unset: turn the toolchain prune off so only Tart's cache is offered.
+        config.toolchainCache = KinhinConfig.ToolchainCacheConfig(autoPrune: false)
+        config.tartCache = KinhinConfig.TartCacheConfig(maxGB: 10)
+        let engine = makeEngine(config: config, host: host)
+        await engine.statusBox.modify { $0.setAlert("disk", "disk pressure: 3 GB free") }
+
+        await engine.healing.pass(actions: engine)
+
+        XCTAssertEqual(pruned.withLock { $0 }, 1)
+        let snapshot = await engine.healingStatus()
+        XCTAssertEqual(snapshot.events.first?.remediation?.kind, .pruneTartCache)
+        XCTAssertEqual(snapshot.events.first?.detail, "pruned Tart's OCI cache (budget 10 GB)")
+    }
+
     // MARK: - Spawn failures
 
     func testSpawnFailuresCarryTheTartHealthProbe() async throws {
