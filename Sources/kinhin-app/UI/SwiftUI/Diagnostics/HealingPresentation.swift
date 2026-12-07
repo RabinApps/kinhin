@@ -90,10 +90,6 @@ struct HealingPresentation: Equatable {
                 localized: "Needs you", bundle: .l10n, comment: "Healing event outcome: only the user can fix it")
         case .dismissed:
             return String(localized: "Dismissed", bundle: .l10n, comment: "Healing event outcome")
-        case .deferred:
-            return String(
-                localized: "Deferred", bundle: .l10n,
-                comment: "Healing event outcome: the fix was held back while the fleet was busy, and will be retried")
         case .resolved:
             return String(
                 localized: "Went away", bundle: .l10n,

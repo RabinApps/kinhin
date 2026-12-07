@@ -115,7 +115,7 @@ final class FleetEngineHealingTests: XCTestCase {
         let busySignals = await engine.healingSignals(now: start.addingTimeInterval(HostPressureWindow.defaultWindow))
         XCTAssertFalse(busySignals.contains { $0.kind == .hostPressure }, "a busy fleet cannot reclaim")
         let journal = await engine.healingStatus().events
-        XCTAssertFalse(journal.contains { $0.outcome == .deferred }, "\(journal.map(\.detail))")
+        XCTAssertFalse(journal.contains { $0.outcome == .expired }, "\(journal.map(\.detail))")
 
         // Idle, but only the min_runners floor is left: still nothing to reclaim.
         engine.store.remove(id: "kinhin-1700000000-aaaa0146")

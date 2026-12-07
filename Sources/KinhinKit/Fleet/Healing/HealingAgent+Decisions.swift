@@ -7,7 +7,7 @@ extension HealingAgent {
     /// (a repair can take far longer than an RPC may wait). Throws for an
     /// unknown id or one that is not pending.
     func approve(_ id: String, actions: some HealingActions) async throws {
-        let (signal, fix) = try state.withLock { state -> (HealingSignal, Remediation) in
+        let fix = try state.withLock { state -> Remediation in
             guard !state.stopped else { throw EngineError.healingStopped }
             guard let event = state.journal.event(id) else { throw EngineError.unknownHealingEvent(id) }
             guard event.outcome == .pending, let fix = event.remediation else {
@@ -18,7 +18,7 @@ extension HealingAgent {
                 $0.outcome = .running
                 $0.detail = "approved: \(fix.summary)"
             }
-            return (event.signal, fix)
+            return fix
         }
         persist()
         Log.info("healing", "approved \(id): \(fix.summary)")
@@ -28,7 +28,7 @@ extension HealingAgent {
             state.fixes[id] = Task { [weak self] in
                 guard let self else { return }
                 do {
-                    try await self.run(id, signal, fix, actions: actions)
+                    try await self.run(id, fix, actions: actions)
                 } catch {
                     // Cancelled by stopLoop: the interruption is recorded; a stopped agent publishes nothing.
                     self.state.withLock { _ = $0.fixes.removeValue(forKey: id) }

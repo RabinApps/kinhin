@@ -179,8 +179,8 @@ extension FleetEngine: HealingActions {
     var healingPlaybookContext: HealingPlaybook.Context {
         HealingPlaybook.Context(
             cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune,
-            tartCacheBounded: config.tartCache?.isBounded ?? false,
-            idleReclaim: config.healing.idleReclaim)
+            idleReclaim: config.healing.idleReclaim,
+            tartCacheBounded: config.tartCache?.isBounded ?? false)
     }
 
     // MARK: Fixes

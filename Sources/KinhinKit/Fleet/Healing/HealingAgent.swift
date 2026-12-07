@@ -255,7 +255,7 @@ final class HealingAgent: Sendable {
                 state.journal.append(event)
             }
             Log.info("healing", "\(fix.summary) — \(signal.detail)")
-            try await run(event.id, signal, fix, actions: actions)
+            try await run(event.id, fix, actions: actions)
         case .approval:
             record(
                 HealingEvent(
@@ -272,20 +272,21 @@ final class HealingAgent: Sendable {
 
     /// Carries out an automatic or approved fix and records the outcome. A
     /// cancelled fix is recorded as interrupted and the cancellation rethrown. A deferred fix
-    /// (`EngineError.healingDeferred`) did nothing: it is recorded as deferred and its try given back.
-    func run(_ id: String, _ signal: HealingSignal, _ fix: Remediation, actions: some HealingActions) async throws {
+    /// (`EngineError.healingDeferred`) did nothing: it is recorded as expired and its try given back.
+    func run(_ id: String, _ fix: Remediation, actions: some HealingActions) async throws {
         do {
             let detail = try await actions.perform(fix)
             Log.info("healing", "\(fix.summary): \(detail)")
             finish(id, outcome: .succeeded, detail: detail)
+        } catch EngineError.healingDeferred(let reason) {
+            Log.info("healing", "\(fix.summary) deferred: \(reason)")
+            state.withLock { state in
+                if let event = state.journal.event(id) { state.budget.refund(event.signal, fix) }
+            }
+            finish(id, outcome: .expired, detail: "deferred: \(reason)")
         } catch is CancellationError {
             finish(id, outcome: .failed, detail: "interrupted (the engine stopped)")
             throw CancellationError()
-        } catch EngineError.healingDeferred(let reason) {
-            // Not an attempt: give the try back, and let the cooldown decide when it is asked again.
-            state.withLock { $0.budget.refund(signal, fix) }
-            Log.info("healing", "\(fix.summary) deferred: \(reason)")
-            finish(id, outcome: .deferred, detail: reason)
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             Log.warn("healing", "\(fix.summary) failed: \(message)")

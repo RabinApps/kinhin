@@ -8,10 +8,10 @@ enum HealingPlaybook {
     struct Context: Sendable, Equatable {
         /// `toolchain_cache.auto_prune`: the user lets kinhin prune the cache.
         var cacheAutoPrune: Bool
-        /// `tart_cache:` bounds Tart's OCI pull cache (`TartCacheConfig.isBounded`). Independent of `cacheAutoPrune`.
-        var tartCacheBounded: Bool = false
         /// `healing.idle_reclaim`: `off` takes the reclaim out of the rules.
         var idleReclaim: KinhinConfig.HealingConfig.IdleReclaim = .auto
+        /// `tart_cache:` bounds Tart's OCI pull cache (`TartCacheConfig.isBounded`). Independent of `cacheAutoPrune`.
+        var tartCacheBounded: Bool = false
     }
 
     /// The fixes to try for `signal`, first to last. Empty: no rule covers it
@@ -77,8 +77,8 @@ enum HealingPlaybook {
         case .diskPressure, .reconcileFailing:
             return diskPressureFixes(context)
         case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure, .fleetIdle:
-            // Tokens, setup, a stuck teardown, an image update, host pressure and an idle fleet each have one
-            // answer, so there is nothing for a model to pick.
+            // Tokens, setup, a stuck teardown, an image update, host pressure and an idle fleet each have one answer:
+            // nothing for a model to pick.
             return []
         }
     }

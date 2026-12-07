@@ -189,8 +189,8 @@ final class HealingAgentTests: XCTestCase {
 
         await agent.pass(actions: actions, now: start)
         XCTAssertEqual(actions.performed.map(\.kind), [.pruneTartCache])
-        XCTAssertEqual(events(agent).first?.outcome, .deferred, "a deferral is not a success")
-        XCTAssertEqual(events(agent).first?.detail, "a tart pull or clone is in progress")
+        XCTAssertEqual(events(agent).first?.outcome, .expired, "a deferral is not a success")
+        XCTAssertEqual(events(agent).first?.detail, "deferred: a tart pull or clone is in progress")
 
         await agent.pass(actions: actions, now: start.addingTimeInterval(10))  // the cooldown still spaces tries
         XCTAssertEqual(actions.performed.count, 1)
