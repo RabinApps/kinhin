@@ -52,8 +52,9 @@ still run every runner of a shared guest as the SSH user
 and credential files belong to that user only. The image is still baked once, so the provision script does not change:
 
 - Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
-  state and config, `~/.rustup`, and `~/.cargo/bin` and `~/.cargo/env`. Mise's cache and cargo's registry are not copied;
-  each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
+  state and config, `~/.rustup`, `~/.cargo/bin` and `~/.cargo/env`, and `~/.gem` (the gems the bake installs with
+  `gem install --user-install`, fastlane among them, with their executables on the runner's `PATH`). Mise's cache and
+  cargo's registry are not copied; each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
   ([Storage](hardware.md#storage)).
 - Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner. Runner users
   can run them but not change them, and have no sudo unless `runner_user_sudo: true`

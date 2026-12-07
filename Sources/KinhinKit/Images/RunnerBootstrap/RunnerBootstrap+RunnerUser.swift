@@ -35,11 +35,12 @@ import Foundation
 /// the system log sees only paths.
 extension RunnerBootstrap {
     /// Toolchain state the bake keeps under the template home, relative to that home (the SSH user's `$HOME` in a Tart
-    /// guest, root's in a container). Mise's data, state and config directories and rustup's and cargo's homes, which
-    /// the bake leaves at their defaults. Mise's cache (`~/.cache/mise`) and cargo's registry (`~/.cargo/registry`)
-    /// are not copied: they are caches, rebuilt per user. This is the one list both the copy and the PATH rewrite use.
+    /// guest, root's in a container). Mise's data, state and config directories, rustup's and cargo's homes, which the
+    /// bake leaves at their defaults, and `~/.gem`, where `gem install --user-install` puts the gems (fastlane among
+    /// them) and their executables. Mise's cache (`~/.cache/mise`) and cargo's registry (`~/.cargo/registry`) are not
+    /// copied: they are caches, rebuilt per user. This is the one list both the copy and the PATH rewrite use.
     static let toolchainHomePaths = [
-        ".local/share/mise", ".local/state/mise", ".config/mise", ".rustup", ".cargo/bin", ".cargo/env",
+        ".local/share/mise", ".local/state/mise", ".config/mise", ".rustup", ".cargo/bin", ".cargo/env", ".gem",
     ]
 
     /// Shell prelude for the isolated scripts. Defines:
@@ -83,6 +84,10 @@ extension RunnerBootstrap {
           if [ -n "$kinhin_template_home" ] && [ "$kinhin_template_home" != / ]; then
             kinhin_path="$(printf '%s' "$PATH" | sed "s|$kinhin_template_home/|$kinhin_home/|g")"
           fi
+          # `gem install --user-install` executables live in the runner's own copy and no login profile adds them.
+          for kinhin_gem_bin in "$kinhin_home"/.gem/ruby/*/bin; do
+            [ -d "$kinhin_gem_bin" ] && kinhin_path="$kinhin_gem_bin:$kinhin_path"
+          done
           for kinhin_var in ${KINHIN_FORWARD_ENV:-}; do
             eval "kinhin_isset=\\${$kinhin_var+x}"
             if [ -n "$kinhin_isset" ]; then

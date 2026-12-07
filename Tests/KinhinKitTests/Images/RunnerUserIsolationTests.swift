@@ -137,7 +137,8 @@ final class RunnerUserIsolationTests: XCTestCase {
         let script = isolatedMacScript()
         XCTAssertTrue(
             script.contains(
-                "for kinhin_rel in .local/share/mise .local/state/mise .config/mise .rustup .cargo/bin .cargo/env; do"),
+                "for kinhin_rel in .local/share/mise .local/state/mise .config/mise .rustup .cargo/bin .cargo/env .gem; do"
+            ),
             script)
         for index in 1...3 {
             XCTAssertTrue(
@@ -172,6 +173,8 @@ final class RunnerUserIsolationTests: XCTestCase {
         }
         XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains(".local/share/mise"))
         XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains(".rustup"))
+        XCTAssertTrue(
+            RunnerBootstrap.toolchainHomePaths.contains(".gem"), "gems the bake installs for the template user")
     }
 
     /// `kinhin_as` takes the template home out of PATH and gives the runner user its own HOME and mise and rust
@@ -205,6 +208,31 @@ final class RunnerUserIsolationTests: XCTestCase {
             XCTAssertTrue(lines.contains("CARGO_HOME=\(home)/.cargo"), "\(os): \(lines)")
             XCTAssertFalse(result.stdout.contains("/Users/admin"), "\(os): the SSH user's home reached the runner")
         }
+    }
+
+    /// `gem install --user-install` puts executables in the runner's own gem directory, which no login profile adds to
+    /// PATH: `kinhin_as` puts it there, so a baked gem (fastlane among them) still runs as the runner user.
+    func testKinhinAsPutsTheRunnerUsersGemBinOnPath() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-gem-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".gem/ruby/3.3.0/bin"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let script = """
+            set -euo pipefail
+            HOME=/Users/admin
+            PATH=/usr/bin:/bin
+            export HOME PATH
+            \(RunnerBootstrap.runnerUserPrelude)
+            uname() { echo Darwin; }
+            kinhin_home_of() { printf '%s' \(root.path); }
+            sudo() { printf '%s\\n' "$@"; }
+            kinhin_as kinhin-r1 printenv PATH
+            """
+        let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 10)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        XCTAssertTrue(
+            result.stdout.contains("PATH=\(root.path)/.gem/ruby/3.3.0/bin:"),
+            "gem executables are not on the runner's PATH: \(result.stdout)")
     }
 
     /// The host runtime's scripts carry no users, no prelude and no toolchain copy.
