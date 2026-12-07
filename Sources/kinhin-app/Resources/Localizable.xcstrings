@@ -24680,6 +24680,12 @@
         }
       }
     },
+    "Off: this pool takes no jobs, and its runners drain." : {
+      "comment" : "Container pool card: the pool is enabled: false"
+    },
+    "Off: this pool takes no jobs, so its default: mark waits until it is back on." : {
+      "comment" : "Container pool card: the pool is enabled: false and marked default: true; `default:` is a config key and stays verbatim"
+    },
     "OK" : {
       "comment" : "Dismiss button of an informational alert",
       "localizations" : {
@@ -36483,6 +36489,9 @@
           }
         }
       }
+    },
+    "This pool is turned off: it takes no jobs, and its runners drain." : {
+      "comment" : ".help in ContainerRuntimeCard"
     },
     "This removes its account and token." : {
       "comment" : "Text in ConnectView",

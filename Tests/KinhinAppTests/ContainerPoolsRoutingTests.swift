@@ -99,6 +99,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let big = try XCTUnwrap(rows.first { $0.id == "big" })
         XCTAssertEqual(big.built, false)
         XCTAssertFalse(big.isDefault)
+        XCTAssertTrue(rows.allSatisfy(\.isEnabled), "both pools are on: no Off on their cards")
         XCTAssertFalse(big.isMarked, "no pool carries default: true")
         for fact in [
             "labels: linux, big, kinhin-container-big", "4 vCPU · 12 GB", "at most 2 at once", "Docker on",
@@ -135,7 +136,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         XCTAssertFalse(linux.detail.contains("takes unmatched jobs"), linux.detail)
     }
 
-    /// A marked pool that is off keeps its tick but claims nothing: the pool that takes jobs takes the unclaimed ones.
+    /// A marked pool that is off keeps its tick but claims nothing, and its card says it is off (#170).
     func testAMarkedPoolThatIsOffClaimsNoJobs() async throws {
         try write(
             Self.head + """
@@ -144,19 +145,33 @@ final class ContainerPoolsRoutingTests: XCTestCase {
                   memory_gb: 7
                   pools:
                     big: { image: kinhin-ci-big, labels: [linux, big], default: true, enabled: false }
+                    idle: { image: kinhin-ci-idle, labels: [linux, idle], enabled: false }
                     linux: { image: kinhin-ci-linux, labels: [linux] }
 
                 """)
         let model = await loadedModel()
-        let big = try XCTUnwrap(model.containerPoolRows.first { $0.id == "big" })
+        let rows = model.containerPoolRows
+
+        let big = try XCTUnwrap(rows.first { $0.id == "big" })
         XCTAssertTrue(big.isMarked, "the mark is kept for when the pool comes back")
+        XCTAssertFalse(big.isEnabled)
         XCTAssertFalse(big.isDefault)
         XCTAssertFalse(big.detail.contains("takes unmatched jobs"), big.detail)
+        XCTAssertTrue(
+            big.detail.contains("Off: this pool takes no jobs, so its default: mark waits until it is back on."),
+            big.detail)
 
-        let linux = try XCTUnwrap(model.containerPoolRows.first { $0.id == "linux" })
+        let idle = try XCTUnwrap(rows.first { $0.id == "idle" })
+        XCTAssertFalse(idle.isEnabled)
+        XCTAssertTrue(idle.detail.contains("Off: this pool takes no jobs, and its runners drain."), idle.detail)
+        XCTAssertFalse(idle.detail.contains("Not built yet"), "an off pool's jobs do not wait for it")
+
+        let linux = try XCTUnwrap(rows.first { $0.id == "linux" })
+        XCTAssertTrue(linux.isEnabled)
         XCTAssertTrue(linux.isDefault, "the pool that takes jobs takes them by the rule")
         XCTAssertFalse(linux.isMarked)
         XCTAssertTrue(linux.detail.contains("takes unmatched jobs (fewest labels)"), linux.detail)
+        XCTAssertFalse(linux.detail.contains("Off"), linux.detail)
     }
 
     // MARK: - The card's Default checkbox

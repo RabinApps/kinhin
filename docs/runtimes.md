@@ -480,7 +480,8 @@ container:
   the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs —
   the marked one, or with no mark the one with the fewest labels, and the card says which of the two.
   **Default** on a card, and the checkbox in the pool sheet, sets the pool's `default:` mark and clears it again;
-  marking one pool clears the mark on any other. **Add Container Pool…**, **Edit…** and **Remove** write
+  marking one pool clears the mark on any other. A card whose pool is `enabled: false` shows **Off** and says that it
+  takes no jobs (its `default:` mark, if it has one, waits until the pool is back on). **Add Container Pool…**, **Edit…** and **Remove** write
   `container.pools:`; in the sheet, a blank field leaves the key out so the pool inherits the `container:` value its
   placeholder shows, and **Run flags** takes one argument per line. The edit is validated like any config edit and
   rewrites only the `container:` section (comments inside it are
@@ -663,9 +664,10 @@ part of `config.yaml`, must pass full validation, and reach a running fleet with
 
 ## Turning a pool off
 
-Every pool has an on/off switch, so you can keep its settings without it taking jobs. In **Advanced → Routing** each
-pool card has a switch; in `config.yaml` it is `enabled: false` on `container:` (or on one entry of
-`container.pools`), on `docker:`, and `runtimes.tart.enabled: false` for Tart VMs:
+Every pool can be turned off, so you can keep its settings without it taking jobs. In **Advanced → Routing** each
+runtime card has a switch; a container pool is turned off in `config.yaml` with `enabled: false` on `container:` (or on
+one entry of `container.pools`), and its card says **Off** until it is back on. The same key sits on `docker:`, and
+`runtimes.tart.enabled: false` turns Tart off:
 
 ```yaml
 docker:

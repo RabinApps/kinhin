@@ -20,6 +20,9 @@ extension RuntimesModel {
         let isDefault: Bool
         /// The pool's own `default: true` mark: what the card's checkbox sets and clears. False when no pool is marked.
         let isMarked: Bool
+        /// Whether the pool takes jobs (`enabled:`). A pool that is off keeps its settings, its mark and its card, but
+        /// takes none; the card says so, since the jobs then go to another pool.
+        let isEnabled: Bool
     }
 
     /// The Container pools section shows only when Apple container is configured.
@@ -87,7 +90,21 @@ extension RuntimesModel {
                 localized: "image: \(pool.image)", bundle: .l10n,
                 comment: "Container pool card: the pool's image; %@ is an image name"),
         ]
-        if built == false {
+        if !pool.enabled {
+            // Off: its jobs do not wait for it (they go to another pool), so this replaces the unbuilt sentence.
+            lines.append(
+                pool.isDefault
+                    ? String(
+                        localized:
+                            "Off: this pool takes no jobs, so its default: mark waits until it is back on.",
+                        bundle: .l10n,
+                        comment:
+                            "Container pool card: the pool is enabled: false and marked default: true; `default:` is a config key and stays verbatim"
+                    )
+                    : String(
+                        localized: "Off: this pool takes no jobs, and its runners drain.", bundle: .l10n,
+                        comment: "Container pool card: the pool is enabled: false"))
+        } else if built == false {
             lines.append(
                 String(
                     localized:
@@ -97,7 +114,7 @@ extension RuntimesModel {
         }
         return ContainerPoolRow(
             id: pool.name, detail: lines.joined(separator: "\n"), built: built, isDefault: isDefault,
-            isMarked: pool.isDefault)
+            isMarked: pool.isDefault, isEnabled: pool.enabled)
     }
 
     /// The card's chip: built (green) or not built (orange); nothing while unknown.
