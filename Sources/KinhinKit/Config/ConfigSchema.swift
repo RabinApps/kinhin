@@ -74,6 +74,7 @@ struct ConfigSchema {
             "docker": .object(
                 .init(PartialConfig.PartialDocker.CodingKeys.self, ["toolchains": toolchains])),
             "toolchain_cache": .object(.init(PartialConfig.PartialCachePolicy.CodingKeys.self)),
+            "tart_cache": .object(.init(PartialConfig.PartialTartCache.CodingKeys.self)),
             "runtimes": .object(
                 .init(
                     PartialConfig.PartialRuntimes.CodingKeys.self,

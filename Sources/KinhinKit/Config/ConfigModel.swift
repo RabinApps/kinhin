@@ -95,6 +95,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
+    /// Bound on Tart's OCI and IPSW pull cache (`tart_cache:`), applied by `tart prune`. Nil = no bound (Tart's
+    /// cache is left alone, as before).
+    public var tartCache: TartCacheConfig? = nil
     /// Most derived per-project images kept (`max_project_images:`, nil = 8);
     /// the least recently used are deleted beyond it.
     public var maxProjectImages: Int? = nil
@@ -240,6 +243,21 @@ public struct KinhinConfig: Sendable, Equatable {
     }
 
     /// Host toolchain-cache auto-expiry policy.
+    public struct TartCacheConfig: Sendable, Equatable {
+        /// LRU eviction beyond this total size in GB (nil or 0 = no size limit).
+        public var maxGB: Int? = nil
+        /// Entries not used for this many days are deleted (nil or 0 = no age limit).
+        public var maxAgeDays: Int? = nil
+
+        public init(maxGB: Int? = nil, maxAgeDays: Int? = nil) {
+            self.maxGB = maxGB
+            self.maxAgeDays = maxAgeDays
+        }
+
+        /// True when at least one bound is set, so a prune would remove something.
+        public var isBounded: Bool { (maxGB ?? 0) > 0 || (maxAgeDays ?? 0) > 0 }
+    }
+
     public struct ToolchainCacheConfig: Sendable, Equatable {
         /// Daily prune while the fleet engine runs, and a sweep after
         /// each successful image prepare.
