@@ -38,10 +38,13 @@ else
     if ! build; then
         # A scratch build left by another branch holds objects or a file list that no longer match the sources.
         # --warm rebuilds it once from scratch instead of failing; a real compile error still fails on the retry.
-        if [[ "${1:-}" != "--warm" ]]; then failed; fi
-        echo "warnings check: the reused build in $scratch failed; rebuilding it from scratch" >&2
-        rm -rf "$scratch"
-        build || failed
+        if [[ "${1:-}" == "--warm" ]]; then
+            echo "warnings check: the reused build in $scratch failed; rebuilding it from scratch" >&2
+            rm -rf "$scratch"
+            build || failed
+        else
+            failed
+        fi
     fi
 fi
 

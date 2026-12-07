@@ -65,12 +65,9 @@ stage() {
 
 if [[ $run_test -eq 1 ]]; then
     # A clean build is what makes the warnings scan complete; keep the warm
-    # scratch (.build/warnings) so --fast keeps working afterwards.
-    if [[ -d .build ]]; then
-        # Clean only our build products, keeping dependency checkouts/repositories
-        # and the warm warnings scratch (.build/warnings) for --fast.
-        rm -rf .build/out .build/debug .build/.buildSystem_debug
-    fi
+    # scratch (.build/warnings) so --fast keeps working afterwards. Only our
+    # build products go; dependency checkouts/repositories stay.
+    rm -rf .build/out .build/debug .build/.buildSystem_debug
 fi
 
 stage "swift build"

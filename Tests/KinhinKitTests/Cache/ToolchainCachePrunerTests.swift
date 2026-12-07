@@ -35,9 +35,9 @@ final class ToolchainCachePrunerTests: XCTestCase {
         if bytes > 0 {
             FileManager.default.createFile(atPath: url.path, contents: nil)
             let handle = try FileHandle(forWritingTo: url)
+            defer { try? handle.close() }
             try handle.seek(toOffset: UInt64(bytes - 1))
             try handle.write(contentsOf: Data([0x41]))
-            try handle.close()
         } else {
             FileManager.default.createFile(atPath: url.path, contents: Data())
         }
