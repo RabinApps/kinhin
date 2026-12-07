@@ -110,6 +110,7 @@ final class RunnerUserPrivilegeTests: XCTestCase {
             ), script)
         XCTAssertTrue(script.contains("$kinhin_sudo chmod -N '/opt/actions-runner-2'"), script)
         XCTAssertTrue(script.contains("dscl . -search /Groups PrimaryGroupID 602"), "GID collisions must be caught")
+        XCTAssertTrue(script.contains("dscl . -search /Users UniqueID 602"), "UID collisions must be caught too")
     }
 
     // MARK: runner_user_sudo

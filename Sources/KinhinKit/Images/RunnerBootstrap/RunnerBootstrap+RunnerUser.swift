@@ -64,9 +64,15 @@ extension RunnerBootstrap {
         }
         kinhin_copy_tree() {
           if [ "$(uname -s)" = Linux ]; then
-            $kinhin_sudo cp -a --reflink=auto "$1" "$2" 2>/dev/null || { $kinhin_sudo rm -rf "$2"; $kinhin_sudo cp -a "$1" "$2"; }
+            $kinhin_sudo cp -a --reflink=auto "$1" "$2" 2>/dev/null || {
+              $kinhin_sudo rm -rf "$2"
+              $kinhin_sudo cp -a "$1" "$2" || { $kinhin_sudo rm -rf "$2"; return 1; }
+            }
           else
-            $kinhin_sudo cp -c -R "$1" "$2" 2>/dev/null || { $kinhin_sudo rm -rf "$2"; $kinhin_sudo cp -R "$1" "$2"; }
+            $kinhin_sudo cp -c -R "$1" "$2" 2>/dev/null || {
+              $kinhin_sudo rm -rf "$2"
+              $kinhin_sudo cp -R "$1" "$2" || { $kinhin_sudo rm -rf "$2"; return 1; }
+            }
           fi
         }
         kinhin_as() {
@@ -123,6 +129,10 @@ extension RunnerBootstrap {
                   $kinhin_sudo dscl . -create /Groups/\(name)
                   $kinhin_sudo dscl . -create /Groups/\(name) PrimaryGroupID \(id)
                   $kinhin_sudo dscl . -create /Groups/\(name) RealName \(shellQuote("kinhin runner \(user.index)"))
+                fi
+                if [ -n "$(dscl . -search /Users UniqueID \(id))" ]; then
+                  echo "kinhin: user id \(id) is already taken; cannot create the \(name) user" >&2
+                  exit 1
                 fi
                 $kinhin_sudo dscl . -create /Users/\(name)
                 $kinhin_sudo dscl . -create /Users/\(name) UserShell /bin/bash
@@ -309,17 +319,18 @@ extension RunnerBootstrap {
     /// Hands one secret to runner N's user through a file, so no argv carries it: `sudo` and `runuser` log their
     /// command lines, and `kinhin_as` must only ever see a path. `printf` is a shell builtin, so it runs no process.
     /// It writes under umask 077 into a staging file in the SSH user's own home, because the agent directory already
-    /// belongs to the runner user and the SSH user cannot create files there. `sudo mv` then moves the file to `path`,
-    /// and it is chowned to the runner user and made 0600. The runner command reads it and removes it (see the
-    /// `sh -c` bodies below). Expects `runnerUserPrelude` (for `kinhin_template_home`) and `runner_group`, which
+    /// belongs to the runner user and the SSH user cannot create files there. The file is chowned to the runner user
+    /// and made 0600 while it is still in that staging spot, which no runner user can write, and only then moved to
+    /// `path`: a process running as the runner cannot swap a symlink in between and have root change the owner of
+    /// something else. The runner command reads it and removes it (see the `sh -c` bodies below). Expects `runnerUserPrelude` (for `kinhin_template_home`) and `runner_group`, which
     /// `runnerDirectorySetupScript` sets.
     static func secretFileScript(value: String, path: String, user: RunnerUser) -> String {
         let stage = "\"$kinhin_template_home/.kinhin-stage-\(user.index)\""
         return """
             (umask 077; printf '%s' \(shellQuote(value)) > \(stage))
-            $kinhin_sudo mv -f \(stage) \(path) || { rm -f \(stage); exit 1; }
-            $kinhin_sudo chown \(user.name):"$runner_group" \(path)
-            $kinhin_sudo chmod 0600 \(path)
+            $kinhin_sudo chown \(user.name):"$runner_group" \(stage)
+            $kinhin_sudo chmod 0600 \(stage)
+            $kinhin_sudo mv -f \(stage) \(path) || { $kinhin_sudo rm -f \(stage); exit 1; }
             """
     }
 

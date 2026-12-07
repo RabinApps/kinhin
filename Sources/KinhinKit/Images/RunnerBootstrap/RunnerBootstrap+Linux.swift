@@ -42,6 +42,9 @@ extension RunnerBootstrap {
         """
         stop_agent() {
           [ -d /proc/self ] || return 0
+          # In a shared guest the agent may run as another user (kinhin-rN): signalling it needs root.
+          kinhin_stop_signal=""
+          if [ "$(id -u)" -ne 0 ]; then kinhin_stop_signal="sudo"; fi
           wanted="$1"
           shift
           wanted_args="$*"
@@ -61,7 +64,7 @@ extension RunnerBootstrap {
                 esac
               fi
               found=1
-              kill "$pid" 2>/dev/null || true
+              $kinhin_stop_signal kill "$pid" 2>/dev/null || true
             done
             [ -n "$found" ] || return 0
             # The sixth pass is a last scan after the fifth wait, so an agent that exits in it is not reported.

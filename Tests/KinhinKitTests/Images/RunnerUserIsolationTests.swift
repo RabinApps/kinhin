@@ -275,10 +275,16 @@ final class RunnerUserIsolationTests: XCTestCase {
         XCTAssertFalse(block.contains("--jitconfig abc'def"), "config reached the script unquoted")
         XCTAssertTrue(
             block.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote("abc'def")) > "), block)
+        // Owner and mode are set while the config is still in the SSH user's staging spot, then it is moved in.
         XCTAssertTrue(
-            block.contains("$kinhin_sudo chown kinhin-r2:\"$runner_group\" '/opt/actions-runner-2/.kinhin-jitconfig'"),
+            block.contains(
+                "$kinhin_sudo chown kinhin-r2:\"$runner_group\" \"$kinhin_template_home/.kinhin-stage-2\""), block)
+        XCTAssertTrue(block.contains("$kinhin_sudo chmod 0600 \"$kinhin_template_home/.kinhin-stage-2\""), block)
+        XCTAssertTrue(
+            block.contains(
+                "$kinhin_sudo mv -f \"$kinhin_template_home/.kinhin-stage-2\" '/opt/actions-runner-2/.kinhin-jitconfig'"
+            ),
             block)
-        XCTAssertTrue(block.contains("$kinhin_sudo chmod 0600 '/opt/actions-runner-2/.kinhin-jitconfig'"), block)
         XCTAssertTrue(block.contains("echo $! > '/var/run/kinhin-x-r2.pid'"), block)
         XCTAssertTrue(block.contains("kill -0 \"$runner_pid\""), block)
     }
@@ -342,11 +348,11 @@ final class RunnerUserIsolationTests: XCTestCase {
         for index in 1...3 {
             XCTAssertTrue(
                 script.contains(
-                    "$kinhin_sudo chown kinhin-r\(index):\"$runner_group\" '/opt/actions-runner-\(index)/.kinhin-token'"
+                    "$kinhin_sudo chown kinhin-r\(index):\"$runner_group\" \"$kinhin_template_home/.kinhin-stage-\(index)\""
                 ),
                 "token file not handed to runner \(index)")
             XCTAssertTrue(
-                script.contains("$kinhin_sudo chmod 0600 '/opt/actions-runner-\(index)/.kinhin-token'"),
+                script.contains("$kinhin_sudo chmod 0600 \"$kinhin_template_home/.kinhin-stage-\(index)\""),
                 "token file not 0600 for runner \(index)")
         }
         // The staging file in the SSH user's home is moved into place by sudo (paths only in argv).
