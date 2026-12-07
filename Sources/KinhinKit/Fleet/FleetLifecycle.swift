@@ -339,6 +339,11 @@ extension FleetEngine {
         let registrationDeadline = Date().addingTimeInterval(
             max(TimeInterval(config.vmBootTimeout), watchdog.registrationGrace.timeInterval))
         var seen: Set<String> = []
+        // Slots a fresh read showed busy, online or not: a busy slot is serving a job, so it stays in `expected` even
+        // after the deadline dropped it and it never showed online.
+        var serving: Set<String> = []
+        // The partial-registration counter and warning are per watch: one instance reports its dropped slots once.
+        var reportedPartialRegistration = false
         // Runners that were ever listed, online or not. A runner that appeared
         // and then vanished completed its lifecycle even when no poll caught it
         // online (a short job finishes between two reads of the shared list).
@@ -368,8 +373,9 @@ extension FleetEngine {
         @discardableResult
         func admitOnline(_ runners: [ForgeRunner]) -> Bool {
             for runner in runners where runner.online { seen.insert(runner.name) }
+            for runner in runners where runner.busy { serving.insert(runner.name) }
             let before = expected.count
-            expected = allRunners.filter { expected.contains($0) || seen.contains($0) }
+            expected = allRunners.filter { expected.contains($0) || seen.contains($0) || serving.contains($0) }
             // A slot taken back starts its own idle grace; the instance's idle timer must not count it as idle already.
             if expected.count != before { idleSince = nil }
             return expected.count != before
@@ -389,7 +395,7 @@ extension FleetEngine {
             for runner in mine where runner.online { seen.insert(runner.name) }
             for runner in mine { appeared.insert(runner.name) }
             let expectedBefore = expected.count
-            expected = allRunners.filter { expected.contains($0) || seen.contains($0) }
+            expected = allRunners.filter { expected.contains($0) || seen.contains($0) || serving.contains($0) }
             if expected.count != expectedBefore { idleSince = nil }
             let live = mine.filter { expected.contains($0.name) }
             if idleGrace == nil, !expected.allSatisfy({ appeared.contains($0) }) {
@@ -503,11 +509,14 @@ extension FleetEngine {
                         expected.removeAll { missing.contains($0) }
                         // Telemetry only: the instance is serving its other slots, so the spawn backoff stays clear,
                         // but a half-registered VM must not be invisible next to a torn-down one.
-                        countError(.runnerNotRegistered, component: .lifecycle)
-                        Log.warn(
-                            id,
-                            "\(missing.count) of \(allRunners.count) runners did not register on \(forgeName); keeping the VM for the remaining \(expected.count)"
-                        )
+                        if !reportedPartialRegistration {
+                            reportedPartialRegistration = true
+                            countError(.runnerNotRegistered, component: .lifecycle)
+                            Log.warn(
+                                id,
+                                "\(missing.count) of \(allRunners.count) runners did not register on \(forgeName); keeping the VM for the remaining \(expected.count)"
+                            )
+                        }
                         continue
                     }
                     Log.warn(id, "runners never registered on \(forgeName); deleting VM")

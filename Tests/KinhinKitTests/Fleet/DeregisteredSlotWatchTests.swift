@@ -84,6 +84,12 @@ final class DeregisteredSlotWatchTests: XCTestCase {
         tart.vms[instance] = TartVM(name: instance, source: "base", status: "running")
     }
 
+    /// Waits until the watch has finished the decision that followed the first fresh confirmation after `reads`. The
+    /// watch is one sequential loop, so a second confirmation after `reads` cannot start before that decision ends.
+    private func awaitDecision(after reads: Int, _ forge: ScriptedForge) async throws {
+        try await waitUntil(timeout: 5) { forge.freshReads >= reads + 2 }
+    }
+
     private func isGone(_ engine: FleetEngine) -> Bool {
         !engine.store.all.contains { $0.id == instance }
     }
@@ -138,10 +144,10 @@ final class DeregisteredSlotWatchTests: XCTestCase {
         let task = Task { try await engine.awaitRunnerExit(id: id, forge: forge) }
         defer { task.cancel() }
 
-        // Slot 2 is deregistered before the deadline; slot 1 keeps running.
-        try await Task.sleep(for: .milliseconds(300))
+        // Slot 2 is deregistered before the deadline; slot 1 keeps running. The first confirmation is the deadline's.
+        try await waitUntil(timeout: 5) { forge.cachedReads > 0 }
         forge.set(cached: [busy(slot1, id: "1")], fresh: [busy(slot1, id: "1")])
-        try await Task.sleep(for: .milliseconds(1200))
+        try await awaitDecision(after: 0, forge)
 
         XCTAssertFalse(isGone(engine), "a finished slot was treated as a failed registration")
         XCTAssertEqual(tart.deleteCalls, [])
@@ -164,15 +170,43 @@ final class DeregisteredSlotWatchTests: XCTestCase {
         defer { task.cancel() }
 
         // Past the deadline; slot 1 is kept because its confirmed read shows it busy.
-        try await waitUntil(timeout: 5) { forge.freshReads > 0 }
-        try await Task.sleep(for: .milliseconds(1300))
+        try await awaitDecision(after: 0, forge)
         XCTAssertFalse(isGone(engine), "deleted at the registration deadline while slot 1 was busy")
 
         // Slot 2 finishes and is deregistered; slot 1 is still busy but offline.
+        let reads = forge.freshReads
         forge.set(cached: [offlineBusy], fresh: [offlineBusy])
-        try await Task.sleep(for: .milliseconds(800))
+        try await awaitDecision(after: reads, forge)
 
         XCTAssertFalse(isGone(engine), "the VM was deleted under a busy offline runner")
+        XCTAssertEqual(tart.deleteCalls, [])
+    }
+
+    /// Slot 2 is dropped at the deadline, then starts a job and loses its heartbeat: the fresh read shows it busy
+    /// but offline. Slot 1 has finished, so slot 2 is the only runner left, and the VM must be kept.
+    func testDroppedSlotThatReturnsBusyOfflineKeepsTheVM() async throws {
+        let forge = ScriptedForge()
+        forge.set(cached: [busy(slot1, id: "1")], fresh: [busy(slot1, id: "1")])
+        let tart = FakeTart()
+        let recorder = RecordingTelemetryBackend()
+        let engine = makeEngine(tart: tart, telemetry: recorder)
+        addInstance(to: engine, tart: tart)
+        let id = instance
+        let task = Task { try await engine.awaitRunnerExit(id: id, forge: forge) }
+        defer { task.cancel() }
+
+        // The deadline drops slot 2 (it never registered); the watch reports it.
+        try await waitUntil(timeout: 5) {
+            recorder.counters.contains {
+                $0.attributes[Metric.Attr.errorType] == TelemetryErrorType.runnerNotRegistered.rawValue
+            }
+        }
+        // Slot 1 is deregistered. The cached list is empty; the fresh read shows slot 2 busy but offline.
+        let reads = forge.freshReads
+        forge.set(cached: [], fresh: [ForgeRunner(id: "2", name: slot2, busy: true, online: false)])
+        try await awaitDecision(after: reads, forge)
+
+        XCTAssertFalse(isGone(engine), "the VM was deleted under a dropped slot that is busy")
         XCTAssertEqual(tart.deleteCalls, [])
     }
 }
