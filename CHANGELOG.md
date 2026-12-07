@@ -4,8 +4,13 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Changed**
+
+- A guest that runs several runners now gives each runner its own Unix user (`kinhin-r1`, `kinhin-r2`, …) by default, so one runner cannot read another's registration credentials or work directory. Agent directories move to `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`). Registration tokens and JIT configs reach each runner through owner-only files instead of arguments that `ps` shows while jobs run (`gitea-runner register` still takes its token in argv, before any daemon starts). Each runner user gets its own copy of the mise, rustup and cargo state in its home directory: a clone on APFS that costs little until written, a reflink or full copy on Linux, so budget disk for one copy per runner. Single-runner guests and host-mode runners keep the shared layout. See [Known limits](docs/security.md#known-limits).
+
 **Added**
 
+- `vm.disk_gb` grows each Tart VM's virtual disk to that size (`tart set --disk-size`) when a clone is created and when a stopped VM is recovered. It never shrinks a disk. Without it, Tart VMs keep the disk size of their image.
 - `tart_cache:` (`max_gb`, `max_age_days`) bounds Tart's own OCI pull cache, which grew without limit (a host reached 144 GB). kinhin runs `tart prune` with those limits on the daily cache sweep and when disk pressure triggers healing, skipping while a `tart pull` or `tart clone` runs or a pull finished under an hour ago. Unset, nothing changes. See [Expiry and pruning](docs/toolchains.md#expiry-and-pruning) ([#175](https://github.com/RabinApps/kinhin/issues/175)).
 - The healing agent's `prune_tart_cache` fix runs on disk pressure whenever `tart_cache:` is set, even with toolchain `auto_prune` off.
 - `disk_gb` on `container:` and on each `container.pools:` entry sets the disk a Linux container runner is planned with, so pools with large toolchains can be planned at their real size. It is planning only: a container's root filesystem is not capped, and the top-level `disk_gb` still overrides every pool.
@@ -15,6 +20,9 @@
 - With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).
 - Known limitation: when a named pool or image has no queued jobs, an idle top-up can register on another account. If that runner fills the account's cap, a later job on the intended account can stay queued until a runner frees up. The fix above covers jobs that are already queued, not this top-up case.
 - `runners_per_vm: 2` or more on Tart macOS images: runner 1 no longer loses its registration a few seconds after it registers. Runners 2..N are made by copying runner 1's agent directory, and now drop the `.runner` and credential files that came with the copy before their `config.sh remove`, which was deleting runner 1's registration from the forge and leaving the whole VM to be torn down as "runners never registered" ([#183](https://github.com/RabinApps/kinhin/issues/183)).
+- Switching the Docker pool off (`docker.enabled: false`) no longer leaves its records without a runtime: containers
+  left from when it was on still resume, recover and tear down through Docker, while new work never routes there. The
+  orphan sweep stops warning about a switched-off pool that has no records left, and still warns while records remain.
 
 ## v0.0.1-beta-9
 
