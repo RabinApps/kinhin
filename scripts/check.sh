@@ -20,11 +20,17 @@
 # it is a compile check CI can afford that a local iteration loop cannot.
 #
 #   scripts/check.sh            run every gate below, failing fast; tests run with --parallel
-#   scripts/check.sh --fast     skip the test run (iterate; finish with a full run)
+#   scripts/check.sh --fast     skip the test run and reuse the warnings scratch build (iterate; finish with a full run)
 #   scripts/check.sh --serial   run the tests serially (to rule out a parallel-only failure)
 #
 # --parallel runs each test in its own worker process: about 5.5 minutes instead of 8.5 here. Never combine it
 # with ThreadSanitizer; scripts/tsan.sh stays serial on purpose.
+#
+# The full run's warnings scan wipes .build/warnings first: only a clean build re-reports every warning. --fast keeps
+# that scratch build (`warnings-check.sh --warm`, about 8 s instead of 137 s here), so it only re-reports warnings for
+# the files it recompiles. That is the point of --fast; finish with a full run before pushing. A scratch build left by
+# another branch can fail (it still holds objects or a file list from the old sources); --warm rebuilds it once from
+# scratch instead of failing the run.
 #
 # Not included, because they only apply to some changes:
 #   scripts/tsan.sh                        shared state / actors / nonisolated(unsafe)
@@ -67,8 +73,13 @@ else
     stage "swift test (skipped: --fast)"
 fi
 
-stage "compiler warnings (clean build of Sources and Tests)"
-bash scripts/warnings-check.sh
+if [[ $run_test -eq 1 ]]; then
+    stage "compiler warnings (clean build of Sources and Tests)"
+    bash scripts/warnings-check.sh
+else
+    stage "compiler warnings (incremental; only recompiled files re-report)"
+    bash scripts/warnings-check.sh --warm
+fi
 
 stage "swift format lint --strict"
 swift format lint --strict -r Sources Tests

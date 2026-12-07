@@ -7,7 +7,8 @@
 # Sources/ or Tests/ count.
 #
 #   scripts/warnings-check.sh                clean build in .build/warnings, then scan
-#   scripts/warnings-check.sh --warm         keep the previous scratch build (fast, but only recompiled files re-report)
+#   scripts/warnings-check.sh --warm         keep the previous scratch build (fast, but only recompiled files re-report);
+#                                            rebuilds it once from scratch when that build no longer succeeds
 #   scripts/warnings-check.sh --scan <log>   only scan a build/test log you already have (CI: the `swift test` output,
 #                                            run after `swift package clean` so every file recompiles and reports)
 set -euo pipefail
@@ -25,10 +26,22 @@ else
     log="$(mktemp)"
     trap 'rm -f "$log"' EXIT
 
-    if ! swift build --build-system swiftbuild --build-tests --scratch-path "$scratch" >"$log" 2>&1; then
+    failed() {
         sed 's/\x1b\[[0-9;]*m//g' "$log" | tail -40
         echo "warnings check: build failed" >&2
         exit 1
+    }
+    build() {
+        swift build --build-system swiftbuild --build-tests --scratch-path "$scratch" >"$log" 2>&1
+    }
+
+    if ! build; then
+        # A scratch build left by another branch holds objects or a file list that no longer match the sources.
+        # --warm rebuilds it once from scratch instead of failing; a real compile error still fails on the retry.
+        if [[ "${1:-}" != "--warm" ]]; then failed; fi
+        echo "warnings check: the reused build in $scratch failed; rebuilding it from scratch" >&2
+        rm -rf "$scratch"
+        build || failed
     fi
 fi
 
