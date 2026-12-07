@@ -51,6 +51,10 @@ jobs:
     runs-on: kinhin-xcode
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # trimtest diffs against the PR's base branch, so the history must be there.
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Check toolchain
         # `swift test` needs XCTest, which ships with full Xcode (not the
@@ -70,20 +74,40 @@ jobs:
       - name: Lint (swift-format)
         run: swift format lint --strict -r Sources Tests
 
+      - name: Install trimtest
+        # Pinned to a release, and install.sh checks the binary's checksum. trimtest selects the Swift tests a pull
+        # request can reach (`[runner] swift` in trimtest.toml gives it the swiftbuild flags), so a change that touches
+        # one target runs only what it can affect. Pushes, the nightly run and manual dispatches run the whole package.
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/RabinApps/trimtest/v0.1.6/install.sh | TRIMTEST_VERSION=v0.1.6 sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Run tests
         # A clean run takes about ten minutes; a hung test fails here instead
-        # of holding the fleet's VM until GitHub's six-hour limit.
-        timeout-minutes: 30
+        # of holding the fleet's VM until GitHub's six-hour limit. trimtest's own
+        # timeout (45 minutes per runner command) is the test budget and stays below
+        # this one, so a hang is reported by trimtest first while this step keeps the
+        # headroom the build and the warnings scan need.
+        timeout-minutes: 55
         # `swift package clean` makes every file recompile so the log carries all of this repo's warnings (an
         # incremental build only re-prints warnings for recompiled files); the scan then fails on any warning in
-        # Sources/ or Tests/. pipefail keeps a failing `swift test` failing through the tee.
-        # TEST_FILTER is empty for the full suite; on a CLI-only or app-only PR it names those test targets.
+        # Sources/ or Tests/. pipefail keeps a failing test run failing through the watchdog.
+        # The fleet sometimes freezes mid-suite with a log that simply stops: scripts/stall-watchdog.sh fails the
+        # step after ten silent minutes and prints the process list plus `sample` stacks, so the job names the
+        # blocked test and frame instead of dying at the timeout with no diagnosis.
         env:
-          TEST_FILTER: ${{ needs.changes.outputs.filter }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -o pipefail
           swift package clean
-          swift test --build-system swiftbuild --parallel ${TEST_FILTER:+--filter "$TEST_FILTER"} 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+          if [ "$EVENT" = "pull_request" ]; then
+            bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
+              "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2700
+          else
+            bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
+              "$HOME/.local/bin/trimtest" run --full --timeout 2700
+          fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
 
       - name: Build release products
