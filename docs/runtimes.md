@@ -238,7 +238,7 @@ Linux jobs can run three ways:
 | One instance is       | A container in its own microVM      | A container in your provider's shared VM | A full Linux VM (linked clone)                     |
 | Isolation             | Own kernel per container            | Shared kernel with every other slot      | Own kernel, disk and network                       |
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
-| Disk per instance     | 8 GB                                | 8 GB                                     | 50 GB planning default (`disk_gb`)                 |
+| Disk per instance     | 8 GB (`disk_gb` on `container:` or a pool) | 8 GB                              | 50 GB planning default (`disk_gb`)                 |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
 | Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
@@ -634,6 +634,18 @@ These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `cont
 the pool's own keys. With named pools, `appleContainer` needs `--pool`. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
 is replaced (one started before beta 9 has no recorded size, so it stays until it expires).
 Disk size is not set here: `disk_gb` is only the disk kinhin expects a new instance to use.
+
+### Container disk planning
+
+An Apple container's root filesystem is not capped: it reports a large sparse disk, and the real limit is the host volume holding `container_app_root`. So `disk_gb` on `container:` or on a pool sizes nothing. It changes how many containers the scaler plans to start. Precedence: the top-level `disk_gb` wins; otherwise a pool's own `disk_gb` (or, with no pool named, the largest enabled pool's); otherwise 8 GB.
+
+```yaml
+container:
+  image: kinhin-ci-linux
+  pools:
+    linux: { labels: [linux] }                 # plans 8 GB per runner
+    big: { labels: [linux, big], disk_gb: 40 } # plans 40 GB per runner
+```
 
 ### Build cache size
 

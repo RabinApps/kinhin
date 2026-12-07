@@ -8,6 +8,7 @@
 
 - `tart_cache:` (`max_gb`, `max_age_days`) bounds Tart's own OCI pull cache, which grew without limit (a host reached 144 GB). kinhin runs `tart prune` with those limits on the daily cache sweep and when disk pressure triggers healing, skipping while a `tart pull` or `tart clone` runs or a pull finished under an hour ago. Unset, nothing changes. See [Expiry and pruning](docs/toolchains.md#expiry-and-pruning) ([#175](https://github.com/RabinApps/kinhin/issues/175)).
 - The healing agent's `prune_tart_cache` fix runs on disk pressure whenever `tart_cache:` is set, even with toolchain `auto_prune` off.
+- `disk_gb` on `container:` and on each `container.pools:` entry sets the disk a Linux container runner is planned with, so pools with large toolchains can be planned at their real size. It is planning only: a container's root filesystem is not capped, and the top-level `disk_gb` still overrides every pool.
 
 **Fixed**
 
