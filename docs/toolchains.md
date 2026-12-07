@@ -71,7 +71,7 @@ container:
       image: kinhin-ci-linux-e2e
       labels: [linux]
       toolchains:
-        specs: ["trimtest@v1.2.3", "node@22"]
+        specs: ["trimtest@v0.1.6", "node@22"]
         releases:
           trimtest:
             checksum: "sha256:…"  # the SHA-256 of the asset this image downloads
@@ -80,7 +80,7 @@ container:
 ### Tools installed from their releases
 
 Some catalog tools, such as [trimtest](https://trimtest.dev), are downloaded as an archive from their GitHub releases,
-and the binary installed in `/usr/local/bin`. In `config.yaml`, a pinned version (`trimtest@v1.2.3`) needs a `checksum` under
+and the binary installed in `/usr/local/bin`. In `config.yaml`, a pinned version (`trimtest@v0.1.6`) needs a `checksum` under
 `releases:`; `latest`, or no version, follows new releases, is downloaded unverified and refuses a checksum. The
 asset is `<tool>-<aarch64|x86_64>-<apple-darwin|unknown-linux-gnu>.tar.gz`, so a checksum matches one platform (a
 release's `.sha256` file holds it).
@@ -92,7 +92,7 @@ release's `.sha256` file holds it).
 ### Labels for what an image bakes
 
 Every catalog tool or stack written with `@version` gives a Tart image or container pool two runner labels: its name,
-and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v1-2-3`). Bare names, `brew` and
+and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v0-1-6`). Bare names, `brew` and
 pass-through specs give none, and neither do Docker or per-project images. Of two versions of one tool, only the first
 listed gets the version label, since it is the one the bare command runs. An image refuses a version its installer
 would ignore on that platform (`dotnet@8.0.100`, or `awscli@2.15.0` on macOS): write the bare name. Don't write a derived label by hand: the
@@ -105,7 +105,7 @@ side by side:
 ```yaml
 jobs:
   e2e:
-    runs-on: [self-hosted, linux, trimtest-v1-2-3]
+    runs-on: [self-hosted, linux, trimtest-v0-1-6]
 ```
 
 GitHub scale sets keep only the set name, so there a job chooses a version by choosing the pool.

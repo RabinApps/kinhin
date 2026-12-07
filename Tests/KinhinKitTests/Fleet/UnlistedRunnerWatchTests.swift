@@ -232,13 +232,10 @@ final class UnlistedRunnerWatchTests: XCTestCase {
         let task = watch("kinhin-fj5", engine: engine, forge: forge)
         defer { task.cancel() }
 
-        // Wait for at least two polls instead of a fixed sleep, so a loaded run cannot starve the watcher.
-        let deadline = ContinuousClock.now + .seconds(10)
-        while server.state.withLock({ $0.taskRequests }) < 2, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        // Wait for the polls to happen rather than for a fixed time: under full-suite load the first
+        // HTTP round trips can outlast any fixed sleep, which made this test flake.
+        try await waitUntil(timeout: 10) { self.server.state.withLock { $0.taskRequests } > 1 }
         XCTAssertEqual(server.state.withLock { $0.runnerRequests }, 1)
-        XCTAssertGreaterThan(server.state.withLock { $0.taskRequests }, 1)
         // Running-job attribution does not fail on the missing list either.
         let running = try await forge.runningJobs()
         XCTAssertEqual(running, [])
