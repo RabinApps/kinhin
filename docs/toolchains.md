@@ -346,6 +346,74 @@ kinhin image prune [--yes]                          # one pass: stale records + 
 The app's **Advanced → Toolchains** tab shows the same information read-only: your `projects:` rules with their
 images (size, last used, delete, rebuild), the catalog, and copyable `.kinhin/config.yml` examples.
 
+## Which install path fits your runner
+
+Where a tool can be installed depends on who the job runs as. On Linux container runtimes that is the runner's user,
+and it decides whether a job can install anything itself:
+
+| Runner's user | Bake with `image prepare` (root) | Per-job `kinhin-toolchain` |
+| --- | --- | --- |
+| **root** (the default container image) | Yes | Yes: apt, mise and the prerequisites all install |
+| **Non-root with passwordless `sudo`** (Tart Linux `admin`) | Yes | Yes: apt and `/usr/local/bin` go through `sudo` |
+| **Non-root, no `sudo`** | Yes: the only path that works | **No.** Fails on the first `apt-get` (see below) |
+| **macOS** (Tart `admin` or host) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+
+**The rule for a runner without root or sudo: bake everything it needs into the image.** A bake runs as root in the
+Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
+work for that runner.
+
+### What a no-sudo Linux runner must have baked
+
+A job on a non-root Linux container cannot run `apt-get`, `mise` writes to `/usr/local/bin`, and kinhin writes
+`/etc/profile.d/kinhin-mise.sh` whenever a mise tool is installed. Put these in the image's `provision_script` (or
+`container.provision_script`), run as root:
+
+```bash
+#!/bin/bash
+# ~/kinhin/provision-linux.sh — runs as root during `kinhin image prepare --container`
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+# Packages kinhin's install steps and common actions need. Missing `unzip` breaks supabase/setup-cli;
+# libatomic1 breaks pnpm/action-setup (its pnpm binary won't load without it).
+apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip libatomic1
+# mise, in the system path, so non-root jobs can use it without writing anything
+curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
+```
+
+Put the toolchains themselves in `toolchains:` on the container section (or its pool), not in the script. That is the
+supported way to bake them, and it runs as root in the same bake. Then `kinhin image prepare --container`. Jobs on that
+image use the baked tools directly and do not need `kinhin-toolchain install`.
+
+```yaml
+container:
+  toolchains:
+    specs: ["node@22", "pnpm@9"]
+```
+
+Whether `mise` tools baked this way are visible to a non-root runner user was not verified on this host (the bake
+itself was not run here). Check it with a `kinhin image prepare` and a job that runs `node --version` as the runner
+user before relying on it.
+
+### What we tried on a host (Apple container, `ubuntu:24.04`)
+
+Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the table above:
+
+- As root: `apt-get update` works, and `sudo` and `unzip` are absent from the base image.
+- As uid 1001 with no sudo: `E: List directory /var/lib/apt/lists/partial is missing. - Acquire (13: Permission denied)`.
+  This is the failure in the runner-image regression, and it comes from `apt-get` being run by the job.
+- `kinhin toolchains helper --linux` run as uid 1001 in `kinhin-ci-linux`: `kinhin-toolchain install jq` fails with
+  `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
+- The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
+  Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
+- `kinhin-ci-linux` already has `curl`, `git` and `xz`, but not `unzip`, so a no-sudo job that needs `unzip` fails
+  until it is baked.
+
+The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
+its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
+the runner has neither root nor sudo and names the bake as the fix. The helper's guard only checks that `sudo` exists,
+so a runner whose `sudo` needs a password still runs the install and fails there.
+
 ## Per-job toolchains
 
 Every prepared image carries `kinhin-toolchain`, a helper that installs catalog tools from a workflow step. It is the
