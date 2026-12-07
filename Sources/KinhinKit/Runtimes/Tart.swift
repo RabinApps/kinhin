@@ -62,6 +62,9 @@ public protocol TartControlling: Sendable {
     func stop(name: String) async throws
     func delete(name: String) async throws
     func pull(image: String) async throws
+    /// Prunes Tart's OCI and IPSW caches (`tart prune --entries caches`): least recently used entries beyond
+    /// `spaceBudgetGB`, and entries unused for `olderThanDays`. Local VMs are never touched. The default is a no-op.
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws
     /// Trusts kinhin's guest SSH key for `user` in the booted VM, through the
     /// guest agent (`tart exec`), so the first SSH call can authenticate. The
     /// default does nothing (fakes, stand-ins).
@@ -97,6 +100,8 @@ public extension TartControlling {
     func set(name: String, cpu: Int, memoryMB: Int) async throws {}
 
     func grow(name: String, diskGB: Int) async throws {}
+    /// Stand-ins and fakes keep their caches; only the real controller prunes them.
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {}
 
     func run(name: String) async throws {
         try await run(name: name, mounts: [])
@@ -323,6 +328,8 @@ public struct TartController: TartControlling {
         // A configured TART_HOME on a volume that is away: stop before tart writes anywhere else.
         try StoragePreflight.live.requireReady(.tartHome)
         defer { listCache?.invalidate() }
+        // Recorded after success and failure alike, so a cache prune waits out its grace window after any pull.
+        defer { TartPullGuard.recordPullFinished() }
         let res = try await exec(["pull", image], timeout: 3600)
         guard res.succeeded else { throw TartError.commandFailed(what: "pull \(image)", stderr: res.stderr) }
     }
@@ -393,6 +400,7 @@ struct UnavailableTart: TartControlling {
     func stop(name: String) async throws { throw missing }
     func delete(name: String) async throws { throw missing }
     func pull(image: String) async throws { throw missing }
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws { throw missing }
     func createLinux(name: String) async throws { throw missing }
     func runWithDisk(name: String, isoPath: String) async throws { throw missing }
 }

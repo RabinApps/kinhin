@@ -184,7 +184,8 @@ kind is what `remediation.kind` says in the journal.
 | ---- | ---- | --------- |
 | `recycle_instance` | Automatic | The engine's normal removal of one instance (record and leftovers), then the scaler is woken |
 | `retry_forge_attach` | Automatic | Every detached account is re-attached now, skipping its backoff; fails if the account stays detached |
-| `prune_toolchain_cache` | Automatic | The cache prune `kinhin toolchains prune` runs, with your `toolchain_cache:` policy, then derived per-project images beyond `max_project_images` or older than `max_age_days` (images in use stay) |
+| `prune_toolchain_cache` | Automatic | The cache prune `kinhin toolchains prune` runs, with your `toolchain_cache:` policy, then derived per-project images beyond `max_project_images` or older than `max_age_days` (images in use stay). |
+| `prune_tart_cache` | Automatic | The bounded prune `tart_cache:` sets on Tart's OCI pull cache (`tart prune --entries caches`); it runs whenever `tart_cache:` is bounded, even with toolchain `auto_prune` off, and is deferred (no attempt charged) while a `tart pull` or `tart clone` runs or a pull finished under an hour ago |
 | `start_container_system` | Automatic | `container system start` |
 | `prune_images` | Approval | The plan `kinhin image prune --yes` runs: stale records and unused local images across Tart, Apple container and Docker; images the fleet uses stay |
 | `repair_runtime` | Approval | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |

@@ -16,6 +16,7 @@ final class FakeTart: TartControlling, Sendable {
         /// How many times `list()` was asked (sweeps must list once, not per record).
         var listCalls = 0
         var pullCalls: [String] = []
+        var pruneCalls: [(spaceBudgetGB: Int?, olderThanDays: Int?)] = []
         var runCalls: [String] = []
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
@@ -86,6 +87,7 @@ final class FakeTart: TartControlling, Sendable {
     func setCloneDiskGB(_ gb: Int?) { state.withLock { $0.cloneDiskGB = gb } }
     var listCallCount: Int { state.withLock { $0.listCalls } }
     var pullCalls: [String] { state.withLock { $0.pullCalls } }
+    var pruneCalls: [(spaceBudgetGB: Int?, olderThanDays: Int?)] { state.withLock { $0.pruneCalls } }
     var runCalls: [String] { state.withLock { $0.runCalls } }
     var installKeyCalls: [(vm: String, user: String)] { state.withLock { $0.installKeyCalls } }
     /// Host directories shared into each booted VM, per run call.
@@ -421,6 +423,10 @@ final class FakeTart: TartControlling, Sendable {
             }
             state.pullCalls.append(image)
         }
+    }
+
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {
+        state.withLock { $0.pruneCalls.append((spaceBudgetGB, olderThanDays)) }
     }
 
     func createLinux(name: String) async throws {

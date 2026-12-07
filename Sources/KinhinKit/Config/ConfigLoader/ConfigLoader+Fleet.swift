@@ -138,6 +138,15 @@ extension ConfigLoader {
         if let cache = partial.toolchainCache {
             cfg.toolchainCache = try Self.parseToolchainCache(cache)
         }
+        if let tart = partial.tartCache {
+            if let gb = tart.maxGB, gb < 0 {
+                throw ConfigError.invalid("tart_cache.max_gb must be >= 0 (0 = no size limit)")
+            }
+            if let days = tart.maxAgeDays, days < 0 {
+                throw ConfigError.invalid("tart_cache.max_age_days must be >= 0 (0 = no age limit)")
+            }
+            cfg.tartCache = KinhinConfig.TartCacheConfig(maxGB: tart.maxGB, maxAgeDays: tart.maxAgeDays)
+        }
         if let maxImages = partial.maxProjectImages {
             guard maxImages >= 1 else { throw ConfigError.invalid("max_project_images must be >= 1") }
             cfg.maxProjectImages = maxImages

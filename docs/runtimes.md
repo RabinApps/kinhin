@@ -238,7 +238,7 @@ Linux jobs can run three ways:
 | One instance is       | A container in its own microVM      | A container in your provider's shared VM | A full Linux VM (linked clone)                     |
 | Isolation             | Own kernel per container            | Shared kernel with every other slot      | Own kernel, disk and network                       |
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
-| Disk per instance     | 8 GB                                | 8 GB                                     | 50 GB planning default (`disk_gb`)                 |
+| Disk per instance     | 8 GB                                | 8 GB                                     | 50 GB planning default (`disk_gb`); `vm.disk_gb` grows the real disk |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
 | Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
