@@ -27,16 +27,17 @@ extension GitHubDescriptor {
         let runnerCount = request.runnerCount
         if case .jitConfig = forge.registration, runnerCount > 1 {
             // Isolated: runner N is user kinhin-rN in /opt/actions-runner-N (see RunnerBootstrap+RunnerUser.swift).
-            return try orderedJitConfigs(request).enumerated().map { index, config in
-                let number = index + 1
-                return RunnerBootstrap.isolatedJitRunnerBlock(
-                    user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
-                    directory: "/opt/actions-runner-\(number)", templateDirectory: "~/actions-runner",
-                    workFolder: "_work-\(number)", pidFile: nil,
-                    // Scale-set bases may not bake the template: download the runner instead of aborting.
-                    runnerVersion: RunnerVersionResolver.fallback.github,
-                    runnerUserSudo: request.route.runnerUserSudo)
-            }.joined(separator: "\n")
+            return RunnerBootstrap.isolatedJitRunnersBlock(
+                try orderedJitConfigs(request).enumerated().map { index, config in
+                    let number = index + 1
+                    return RunnerBootstrap.IsolatedJitRunner(
+                        user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
+                        directory: "/opt/actions-runner-\(number)", templateDirectory: "~/actions-runner",
+                        workFolder: "_work-\(number)", pidFile: nil,
+                        // Scale-set bases may not bake the template: download the runner instead of aborting.
+                        runnerVersion: RunnerVersionResolver.fallback.github,
+                        runnerUserSudo: request.route.runnerUserSudo)
+                })
         }
         if case .jitConfig = forge.registration {
             let scripts = try orderedJitConfigs(request).enumerated().map { index, config in
@@ -93,13 +94,14 @@ extension GitHubDescriptor {
             // The JIT config fixes the work folder at generate time (`_work`, inside the agent directory, see
             // GitHubScaleSetForge), so no separate work directory is made, and no pid file is written: nothing reads
             // one.
-            return try orderedJitConfigs(request).enumerated().map { index, config in
-                let number = index + 1
-                return RunnerBootstrap.isolatedJitRunnerBlock(
-                    user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
-                    directory: "/opt/actions-runner-\(number)", templateDirectory: "/opt/actions-runner",
-                    workFolder: nil, pidFile: nil, runnerUserSudo: request.route.runnerUserSudo)
-            }.joined(separator: "\n")
+            return RunnerBootstrap.isolatedJitRunnersBlock(
+                try orderedJitConfigs(request).enumerated().map { index, config in
+                    let number = index + 1
+                    return RunnerBootstrap.IsolatedJitRunner(
+                        user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
+                        directory: "/opt/actions-runner-\(number)", templateDirectory: "/opt/actions-runner",
+                        workFolder: nil, pidFile: nil, runnerUserSudo: request.route.runnerUserSudo)
+                })
         }
         if case .jitConfig = forge.registration {
             let configs = try orderedJitConfigs(request)

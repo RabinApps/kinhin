@@ -102,6 +102,16 @@ extension RunnerBootstrap {
         kinhin_template_home="$HOME"
         kinhin_flutter_sdk=\(linuxFlutterSDK)
         KINHIN_FORWARD_ENV="${KINHIN_FORWARD_ENV:-} \(runnerForwardedSessionEnv.joined(separator: " "))"
+        # fvm reads its SDK cache from FVM_CACHE_PATH. The bake installs it on the shared cache at $KINHIN_CACHE_MOUNT/fvm,
+        # so when the variable is not exported here, point it there and forward it, so kinhin_as gives each runner its
+        # own copy of that cache (kinhin_fvm_cache) instead of an empty directory.
+        if [ -z "${FVM_CACHE_PATH:-}" ] && [ -n "${KINHIN_CACHE_MOUNT:-}" ] && [ -d "$KINHIN_CACHE_MOUNT/fvm" ]; then
+          FVM_CACHE_PATH="$KINHIN_CACHE_MOUNT/fvm"
+          export FVM_CACHE_PATH
+        fi
+        if [ -n "${FVM_CACHE_PATH:-}" ]; then
+          case " ${KINHIN_FORWARD_ENV:-} " in *" FVM_CACHE_PATH "*) ;; *) KINHIN_FORWARD_ENV="${KINHIN_FORWARD_ENV:-} FVM_CACHE_PATH" ;; esac
+        fi
         kinhin_home_of() {
           kinhin_h="$(eval "printf '%s' ~$1")"
           case "$kinhin_h" in

@@ -220,4 +220,25 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         XCTAssertTrue(copy.contains("\"$kinhin_template_home\" \"$kinhin_user_home\""), copy)
         XCTAssertTrue(RunnerBootstrap.runnerUserPrelude.contains("sh -c 'find \"$1\" -type l"))
     }
+
+    /// Every isolated runner's directory, cache directories included, is prepared before any runner starts, so a
+    /// running runner cannot pre-create another runner's cache directory during that runner's setup.
+    func testEveryRunnerDirectoryIsPreparedBeforeAnyRunnerStarts() throws {
+        let runners = (1...2).map { index in
+            RunnerBootstrap.IsolatedJitRunner(
+                user: .init(index: index), encodedJitConfig: "cfg\(index)", directory: "/opt/actions-runner-\(index)",
+                templateDirectory: "/opt/actions-runner", workFolder: nil, pidFile: nil)
+        }
+        let script = RunnerBootstrap.isolatedJitRunnersBlock(runners)
+        let lastSetup = try XCTUnwrap(script.range(of: "kinhin_cache_dirs kinhin-r2", options: .backwards))
+        let firstStart = try XCTUnwrap(script.range(of: "runner_pid=$!"))
+        XCTAssertLessThan(lastSetup.upperBound, firstStart.lowerBound, script)
+    }
+
+    /// fvm's cache is on the shared cache by default, so a runner's copy of the baked SDK is made from it.
+    func testFvmCacheDefaultsToTheSharedCacheAndIsForwarded() {
+        let prelude = RunnerBootstrap.runnerUserPrelude
+        XCTAssertTrue(prelude.contains("FVM_CACHE_PATH=\"$KINHIN_CACHE_MOUNT/fvm\""), prelude)
+        XCTAssertTrue(prelude.contains("KINHIN_FORWARD_ENV:-} FVM_CACHE_PATH"), prelude)
+    }
 }
