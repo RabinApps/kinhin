@@ -41,6 +41,8 @@ public struct PartialConfig: Decodable {
     /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
+    /// Bound on Tart's own OCI pull cache (`tart_cache:`); nil keeps Tart's cache as it is.
+    var tartCache: PartialTartCache?
     var maxProjectImages: Int?
     var projects: [PartialProject]?
     var accounts: [PartialAccount]?
@@ -361,6 +363,16 @@ public struct PartialConfig: Decodable {
         }
     }
 
+    public struct PartialTartCache: Decodable {
+        public var maxGB: Int?
+        public var maxAgeDays: Int?
+
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case maxGB = "max_gb"
+            case maxAgeDays = "max_age_days"
+        }
+    }
+
     public struct PartialCachePolicy: Decodable {
         public var autoPrune: Bool?
         public var maxAgeDays: Int?
@@ -410,6 +422,7 @@ public struct PartialConfig: Decodable {
         case provisionScript = "provision_script"
         case toolchains
         case toolchainCache = "toolchain_cache"
+        case tartCache = "tart_cache"
         case maxProjectImages = "max_project_images"
         case projects
         case accounts

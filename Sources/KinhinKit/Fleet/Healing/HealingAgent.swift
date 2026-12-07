@@ -271,7 +271,8 @@ final class HealingAgent: Sendable {
     }
 
     /// Carries out an automatic or approved fix and records the outcome. A
-    /// cancelled fix is recorded as interrupted and the cancellation rethrown.
+    /// cancelled fix is recorded as interrupted and the cancellation rethrown. A deferred fix
+    /// (`EngineError.healingDeferred`) did nothing: it is recorded as deferred and its try given back.
     func run(_ id: String, _ signal: HealingSignal, _ fix: Remediation, actions: some HealingActions) async throws {
         do {
             let detail = try await actions.perform(fix)

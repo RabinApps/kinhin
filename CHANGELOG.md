@@ -4,10 +4,18 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Added**
+
+- `tart_cache:` (`max_gb`, `max_age_days`) bounds Tart's own OCI pull cache, which grew without limit (a host reached 144 GB). kinhin runs `tart prune` with those limits on the daily cache sweep and when disk pressure triggers healing, skipping while a `tart pull` or `tart clone` runs or a pull finished under an hour ago. Unset, nothing changes. See [Expiry and pruning](docs/toolchains.md#expiry-and-pruning) ([#175](https://github.com/RabinApps/kinhin/issues/175)).
+- The healing agent's `prune_tart_cache` fix runs on disk pressure whenever `tart_cache:` is set, even with toolchain `auto_prune` off.
+- `healing.idle_reclaim` (`auto`, `approval`, `off`) and `healing.idle_grace` (seconds, 600 by default): once the fleet has had no busy runner and no queued job for `idle_grace`, the new `reclaim_idle_instances` fix deletes the warm instances and the ready instances above `min_runners` and `min_idle`, plus any Tart VM with a generated instance name that no record tracks. Benchmark, image, image-bake scratch and hand-named VMs are never touched, and a fleet that turns busy defers the fix without spending an attempt. See [Healing](docs/healing.md) ([#176](https://github.com/RabinApps/kinhin/issues/176)).
+- Host CPU and RAM pressure is a healing signal: sustained pressure (over 90% for 5 minutes) pauses warm top-ups and new spawns while work runs, and triggers the idle reclaim as soon as the fleet is idle instead of waiting out `idle_grace`. `host_pressure` signals show in `kinhin heal` ([#176](https://github.com/RabinApps/kinhin/issues/176)).
+
 **Fixed**
 
 - With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).
 - Known limitation: when a named pool or image has no queued jobs, an idle top-up can register on another account. If that runner fills the account's cap, a later job on the intended account can stay queued until a runner frees up. The fix above covers jobs that are already queued, not this top-up case.
+- `runners_per_vm: 2` or more on Tart macOS images: runner 1 no longer loses its registration a few seconds after it registers. Runners 2..N are made by copying runner 1's agent directory, and now drop the `.runner` and credential files that came with the copy before their `config.sh remove`, which was deleting runner 1's registration from the forge and leaving the whole VM to be torn down as "runners never registered" ([#183](https://github.com/RabinApps/kinhin/issues/183)).
 
 ## v0.0.1-beta-9
 
