@@ -365,9 +365,14 @@ extension FleetEngine {
         }
         // A slot dropped at the registration deadline that comes online on a fresh read is taken back before any
         // guard reads `expected`, so a busy late runner keeps its instance alive.
-        func admitOnline(_ runners: [ForgeRunner]) {
+        @discardableResult
+        func admitOnline(_ runners: [ForgeRunner]) -> Bool {
             for runner in runners where runner.online { seen.insert(runner.name) }
+            let before = expected.count
             expected = allRunners.filter { expected.contains($0) || seen.contains($0) }
+            // A slot taken back starts its own idle grace; the instance's idle timer must not count it as idle already.
+            if expected.count != before { idleSince = nil }
+            return expected.count != before
         }
         while Date() < deadline {
             try Task.checkCancellation()
@@ -383,7 +388,9 @@ extension FleetEngine {
             try Task.checkCancellation()
             for runner in mine where runner.online { seen.insert(runner.name) }
             for runner in mine { appeared.insert(runner.name) }
+            let expectedBefore = expected.count
             expected = allRunners.filter { expected.contains($0) || seen.contains($0) }
+            if expected.count != expectedBefore { idleSince = nil }
             let live = mine.filter { expected.contains($0.name) }
             if idleGrace == nil, !expected.allSatisfy({ appeared.contains($0) }) {
                 let finished = await forge.runnersReportedFinished(expected)
@@ -450,7 +457,11 @@ extension FleetEngine {
                                 try await Task.sleep(for: exitWatchInterval)
                                 continue
                             }
-                            admitOnline(confirmed)
+                            // A slot taken back here starts its own grace: nothing is deleted on this read.
+                            if admitOnline(confirmed) {
+                                try await Task.sleep(for: exitWatchInterval)
+                                continue
+                            }
                             guard !confirmed.contains(where: { $0.busy && expected.contains($0.name) }) else {
                                 idleSince = nil
                                 try await Task.sleep(for: exitWatchInterval)
@@ -474,7 +485,8 @@ extension FleetEngine {
                 guard !expected.allSatisfy({ seen.contains($0) }) else { continue }
                 // A slot that never came online is the failed one: gone from the list it finished instead, and an
                 // idle-grace forge keeps its records, so there a listed but offline slot counts too.
-                let listed = Set(mine.map(\.name))
+                // Judged on the fresh read: a slot listed offline in the cached poll may already be gone.
+                let listed = Set(confirmed.map(\.name))
                 let missing = expected.filter {
                     !seen.contains($0) && (idleGrace != nil || !appeared.contains($0) || listed.contains($0))
                 }
@@ -483,7 +495,8 @@ extension FleetEngine {
                 if !missing.isEmpty {
                     // A slot that fails to register on its own must not cost the slots that did: while one runner of
                     // the instance is up, keep it and stop answering for the slots that never came online.
-                    if confirmed.contains(where: { $0.online && expected.contains($0.name) }) {
+                    // A busy runner in heartbeat loss is still serving its job: only neither online nor busy is dead.
+                    if confirmed.contains(where: { ($0.online || $0.busy) && expected.contains($0.name) }) {
                         expected.removeAll { missing.contains($0) }
                         // Telemetry only: the instance is serving its other slots, so the spawn backoff stays clear,
                         // but a half-registered VM must not be invisible next to a torn-down one.
