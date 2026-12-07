@@ -34,8 +34,9 @@ public enum EngineError: LocalizedError, Sendable {
     case healingEventNotPending(id: String, outcome: String)
     /// A healing fix ran and did not work.
     case healingFailed(String)
-    /// A healing fix could not run yet (for example a Tart cache prune while a pull runs). The agent records it as
-    /// deferred and gives the attempt back, so a later pass may try it again.
+    /// A healing fix could not run yet for a reason expected to pass (the fleet is busy, or a Tart cache prune while
+    /// a pull runs). The agent records it as deferred and gives the attempt back, so the fix is tried again after
+    /// its cooldown.
     case healingDeferred(String)
     /// The healing agent is stopped with the fleet; nothing can be approved until it starts.
     case healingStopped

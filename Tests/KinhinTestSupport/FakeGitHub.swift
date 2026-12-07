@@ -14,6 +14,8 @@ final class FakeGitHub: GitHubServing, Sendable {
         var listRunnersCallCount = 0
         /// Makes `listRunners` throw, like an API outage.
         var failRunnerList = false
+        /// Makes `deleteRunner` throw once this many runners have been deleted.
+        var failDeletesAfter: Int?
         var registrationTokenCalls = 0
         var deletedRunnerIDs: [Int] = []
         var failQueue = false
@@ -86,6 +88,12 @@ final class FakeGitHub: GitHubServing, Sendable {
     var failRunnerList: Bool {
         get { state.withLock { $0.failRunnerList } }
         set { state.withLock { $0.failRunnerList = newValue } }
+    }
+
+    /// Makes `deleteRunner` throw once this many runners have been deleted (nil: never).
+    var failDeletesAfter: Int? {
+        get { state.withLock { $0.failDeletesAfter } }
+        set { state.withLock { $0.failDeletesAfter = newValue } }
     }
 
     var runningJobsCallCount: Int { state.withLock { $0.runningJobsCallCount } }
@@ -250,7 +258,10 @@ final class FakeGitHub: GitHubServing, Sendable {
     }
 
     func deleteRunner(id: Int) async throws {
-        state.withLock { state in
+        try state.withLock { state in
+            if let limit = state.failDeletesAfter, state.deletedRunnerIDs.count >= limit {
+                throw URLError(.notConnectedToInternet)
+            }
             state.deletedRunnerIDs.append(id)
             state.runnersByID.removeValue(forKey: id)
         }

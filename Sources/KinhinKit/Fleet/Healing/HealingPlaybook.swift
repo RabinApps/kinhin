@@ -8,6 +8,8 @@ enum HealingPlaybook {
     struct Context: Sendable, Equatable {
         /// `toolchain_cache.auto_prune`: the user lets kinhin prune the cache.
         var cacheAutoPrune: Bool
+        /// `healing.idle_reclaim`: `off` takes the reclaim out of the rules.
+        var idleReclaim: KinhinConfig.HealingConfig.IdleReclaim = .auto
         /// `tart_cache:` bounds Tart's OCI pull cache (`TartCacheConfig.isBounded`). Independent of `cacheAutoPrune`.
         var tartCacheBounded: Bool = false
     }
@@ -35,6 +37,10 @@ enum HealingPlaybook {
             return setupFixes(signal)
         case .imageStale:
             return [Remediation(.updateImage, subject: signal.subject)]
+        case .hostPressure, .fleetIdle:
+            // The pressured resource rides along as the subject, so the reclaim records what triggered it.
+            let resource = signal.kind == .hostPressure ? signal.subject : nil
+            return context.idleReclaim == .off ? [] : [Remediation(.reclaimIdleInstances, subject: resource)]
         }
     }
 
@@ -43,6 +49,10 @@ enum HealingPlaybook {
     static func minimumAge(of kind: HealingSignal.Kind) -> TimeInterval {
         switch kind {
         case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck, .imageStale: return 0
+        // The grace period (`healing.idle_grace`) is already spent when the signal is raised.
+        case .fleetIdle: return 0
+        // The window (`HostPressureWindow`) already holds the signal back until pressure is sustained.
+        case .hostPressure: return 0
         case .accountDetached: return 60
         case .queueUnreadable, .reconcileFailing: return 120
         case .teardownStuck: return 600
@@ -66,8 +76,9 @@ enum HealingPlaybook {
             return [Remediation(.retryForgeAttach, subject: signal.subject)]
         case .diskPressure, .reconcileFailing:
             return diskPressureFixes(context)
-        case .credentials, .setupCheck, .teardownStuck, .imageStale:
-            // Tokens, setup, a stuck teardown and an image update each have one answer: nothing for a model to pick.
+        case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure, .fleetIdle:
+            // Tokens, setup, a stuck teardown, an image update, host pressure and an idle fleet each have one answer:
+            // nothing for a model to pick.
             return []
         }
     }

@@ -203,6 +203,8 @@ extension FleetEngine {
         // 2. Ask each attached forge for demand and running-work attribution.
         let attached = forgeState.withLock { Array($0.byPlatform.values) }
         let demand = try await pollDemand(attached, paused: state.paused)
+        // An unwatched `.busy` record whose runner went idle is counted as idle again before the plan reads it.
+        await recoverIdleBusyRecords()
 
         // 3. Decide the whole pass once (spawns, scale-down) and publish it.
         let unprepared = await unpreparedIdleImages(images: router.snapshot.images)
@@ -507,10 +509,19 @@ extension FleetEngine {
     func spawn(plan: ScalePlan, demand: Demand) async {
         defer { publishSpawnBackoff() }
         var slots = await admitIdleTopUps(plan.slots)
+        // Under sustained host CPU or RAM pressure while a job is running, new instances wait until it clears.
+        // Claims of warm instances are already on disk, so they still go ahead; running jobs are not touched. Only
+        // running work holds them: demand that is merely queued still gets its runners.
+        func holdUnderPressure() {
+            if hostUnderPressure, workIsRunning { slots = slots.filter { $0.claim != nil } }
+        }
+        holdUnderPressure()
         var diskPressureMessage: String?
         diskHold.withLock { $0 = false }
         if slots.contains(where: { $0.runtime != .host && $0.claim == nil }) {
             let listed = slots.contains { $0.image != nil } ? await listedTartVMs() : []
+            // The listing above suspends: pressure that started during it must still hold the spawns.
+            holdUnderPressure()
             let admission = ScalePlan.admitByDisk(
                 slots, freeDiskGB: hostProbe().freeDiskGB, reserveGB: config.reserve.diskGB,
                 diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) })
@@ -616,7 +627,10 @@ extension FleetEngine {
     /// Starts the warm instances planned per image (cloned and booted, never registered) unless the
     /// disk is short. A named image that is not prepared yet has nothing to clone, so it is skipped.
     func topUpWarmPool(_ spawns: [String: Int], diskBlocked: Bool) async {
-        guard !spawns.isEmpty, !diskBlocked else { return }
+        // Warm instances are what the idle reclaim deletes: while host pressure asks for that, none are refilled.
+        guard !spawns.isEmpty, !diskBlocked, !hostUnderPressure else { return }
+        // Nor right after an idle reclaim removed them: refilling would undo it. Work returning ends the hold.
+        guard await !idleReclaimHolds() else { return }
         var wanted = spawns
         var listed: [TartVM] = []
         let named = spawns.keys.filter { !$0.isEmpty }
@@ -636,6 +650,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
+        // The listing above suspends: pressure, or a reclaim, that started during it must still stop the refill.
+        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }) else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)

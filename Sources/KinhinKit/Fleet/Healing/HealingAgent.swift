@@ -212,9 +212,11 @@ final class HealingAgent: Sendable {
                 return .wait
             }
             // A fix that succeeded while the problem is still here after its
-            // cooldown did not help: move on to the next one.
+            // cooldown did not help: move on to the next one. Only this
+            // episode's success counts: one from an earlier episode says
+            // nothing about this one, which starts its budget from scratch.
             if let last = state.journal.events.last(where: { $0.signal.key == signal.key }),
-                last.outcome == .succeeded, let fix = last.remediation,
+                last.createdAt >= first, last.outcome == .succeeded, let fix = last.remediation,
                 state.budget.cooledDown(signal, fix, now: now)
             {
                 state.budget.exhaust(signal, fix)
@@ -239,7 +241,9 @@ final class HealingAgent: Sendable {
         _ fix: Remediation, for signal: HealingSignal, source: HealingEvent.Source, explanation: String?,
         actions: some HealingActions, now: Date, forceApproval: Bool = false
     ) async throws {
-        let queued = policy.auto == .none || forceApproval
+        // `healing.idle_reclaim: approval` queues the reclaim whatever `auto` says.
+        let reclaimNeedsApproval = fix.kind == .reclaimIdleInstances && policy.idleReclaim == .approval
+        let queued = policy.auto == .none || forceApproval || reclaimNeedsApproval
         let tier: Remediation.Tier = fix.tier == .automatic && queued ? .approval : fix.tier
         switch tier {
         case .automatic:
