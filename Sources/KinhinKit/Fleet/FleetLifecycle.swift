@@ -487,8 +487,11 @@ extension FleetEngine {
                 // idle-grace forge keeps its records, so there a listed but offline slot counts too.
                 // Judged on the fresh read: a slot listed offline in the cached poll may already be gone.
                 let listed = Set(confirmed.map(\.name))
+                // A slot confirmed busy is serving a job even when it never showed online: it is not missing.
+                let busyNames = Set(confirmed.filter(\.busy).map(\.name))
                 let missing = expected.filter {
-                    !seen.contains($0) && (idleGrace != nil || !appeared.contains($0) || listed.contains($0))
+                    !seen.contains($0) && !busyNames.contains($0)
+                        && (idleGrace != nil || !appeared.contains($0) || listed.contains($0))
                 }
                 // With nothing missing, every unseen slot finished: there is no failed registration to act on, so the
                 // VM stays and the liveness check below still runs.
