@@ -47,6 +47,14 @@ extension RunnerBootstrap {
     /// because sudo's `env_reset` drops them. A value under the template home is rewritten to the runner's home.
     static let runnerForwardedSessionEnv = ["LANG", "LC_ALL", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT"]
 
+    /// `sh -c` body that re-points the symlinks in tree `$1`: a target under `$2` moves to the same place under `$3`.
+    /// A target already under `$3` is left alone, so it also works when `$3` lies inside `$2`. Fails when a link
+    /// cannot be replaced. Run as the tree's owner (see `kinhin_copy_private`).
+    static let privateCopyRelinkScript = """
+        find "$1" -type l | while IFS= read -r l; do t="$(readlink "$l")"; \
+        case "$t" in "$3"|"$3"/*) ;; "$2"/*) ln -sfn "$3/${t#"$2"/}" "$l" || exit 1 ;; esac; done
+        """
+
     /// Shell prelude for the isolated scripts. Sets `HOME` from the user database when the session left it unset
     /// (the scripts run under `set -u`), then defines:
     /// - `kinhin_sudo` (empty for root, `sudo` otherwise);
@@ -59,7 +67,9 @@ extension RunnerBootstrap {
     /// - `kinhin_copy_private SRC DST OWNER`, which copies SRC to `DST.kinhin-partial`, hands that to OWNER and only
     ///   then renames it to DST, so a failed copy never leaves a DST that a later run's existence check would skip
     ///   (on failure the partial copy is removed and the function fails). On Linux `mv -T` never moves into a DST
-    ///   that is a directory or a symlink to one;
+    ///   that is a directory or a symlink to one. With `FROM TO` after OWNER, the owner first re-points each symlink
+    ///   in the partial copy whose target is under FROM to the same place under TO (`privateCopyRelinkScript`), so DST
+    ///   never appears with links into FROM;
     /// - `kinhin_cache_dirs USER`, which gives USER its own subdirectory of each forwarded shared-cache directory
     ///   (`KINHIN_CACHE_MOUNT`, see `cacheEnvExports`): the parent is made world-writable and sticky, so each runner
     ///   user creates its own and cannot remove another's. A cache written by one runner user is not writable by the
@@ -118,7 +128,8 @@ extension RunnerBootstrap {
         kinhin_copy_private() {
           kinhin_stage="$2.kinhin-partial"
           $kinhin_sudo rm -rf "$kinhin_stage"
-          if kinhin_copy_tree "$1" "$kinhin_stage" && $kinhin_sudo chown -R "$3" "$kinhin_stage"; then
+          if kinhin_copy_tree "$1" "$kinhin_stage" && $kinhin_sudo chown -R "$3" "$kinhin_stage" \\
+            && { [ -z "${4:-}" ] || kinhin_as "${3%%:*}" sh -c \(shellQuote(privateCopyRelinkScript)) sh "$kinhin_stage" "$4" "$5"; }; then
             if [ "$(uname -s)" = Linux ]; then
               $kinhin_sudo mv -T "$kinhin_stage" "$2" && return 0
             else
@@ -207,15 +218,12 @@ extension RunnerBootstrap {
     /// SSH user cannot look inside it. Each copy goes through `kinhin_copy_private`, so it appears only once
     /// complete. On Linux the baked Flutter SDK (`linuxFlutterSDK`) is copied the same way to
     /// `linuxFlutterRunnerCopy` in the user's home. A symlink in a copy that points into the template home (fvm's
-    /// `~/fvm/default`) is re-pointed at the runner's home by the runner user. Expects `runnerUserPrelude` and
+    /// `~/fvm/default`) is re-pointed at the runner's home by the runner user before the copy is published, so an
+    /// interrupted run never leaves a copy whose links still point into the template home. Expects `runnerUserPrelude` and
     /// `runner_group` to be set.
     static func toolchainHomeCopyScript(user: RunnerUser) -> String {
         let owner = "\(user.name):\"$runner_group\""
         let flutterCopy = "\"$kinhin_user_home/\(linuxFlutterRunnerCopy)\""
-        let relinkScript = """
-            find "$1" -type l | while IFS= read -r l; do t="$(readlink "$l")"; \
-            case "$t" in "$2"/*) ln -sfn "$3/${t#"$2"/}" "$l" ;; esac; done
-            """
         return """
             kinhin_user_home="$(kinhin_home_of \(user.name))"
             for kinhin_rel in \(toolchainHomePaths.joined(separator: " ")); do
@@ -223,8 +231,8 @@ extension RunnerBootstrap {
                 kinhin_no_symlink "$kinhin_user_home" "$kinhin_rel"
                 kinhin_as \(user.name) mkdir -p "$(dirname "$kinhin_user_home/$kinhin_rel")"
                 kinhin_no_symlink "$kinhin_user_home" "$kinhin_rel"
-                kinhin_copy_private "$kinhin_template_home/$kinhin_rel" "$kinhin_user_home/$kinhin_rel" \(owner)
-                kinhin_as \(user.name) sh -c \(shellQuote(relinkScript)) sh "$kinhin_user_home/$kinhin_rel" "$kinhin_template_home" "$kinhin_user_home"
+                kinhin_copy_private "$kinhin_template_home/$kinhin_rel" "$kinhin_user_home/$kinhin_rel" \(owner) \\
+                  "$kinhin_template_home" "$kinhin_user_home"
               fi
             done
             if [ "$(uname -s)" = Linux ] && [ -x "$kinhin_flutter_sdk/bin/flutter" ] && ! $kinhin_sudo test -e \(flutterCopy); then

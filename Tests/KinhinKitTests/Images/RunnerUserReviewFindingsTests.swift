@@ -205,6 +205,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
     func testFvmCacheIsCopiedAndItsLinksRepointed() {
         XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains("fvm"))
         let copy = RunnerBootstrap.toolchainHomeCopyScript(user: .init(index: 2))
-        XCTAssertTrue(copy.contains("kinhin_as kinhin-r2 sh -c 'find \"$1\" -type l"), copy)
+        XCTAssertTrue(copy.contains("\"$kinhin_template_home\" \"$kinhin_user_home\""), copy)
+        XCTAssertTrue(RunnerBootstrap.runnerUserPrelude.contains("sh -c 'find \"$1\" -type l"))
     }
 }
