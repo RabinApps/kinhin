@@ -293,7 +293,9 @@ snapshot never looks fresh during an outage. `kinhin status --json` exposes `pau
 ## Job density
 
 `runners_per_vm` is the density knob: with the default `1`, each job gets its own VM (most
-isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. Small
+isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. On GitHub and Gitea/Forgejo
+guests each of those runners runs as its own Unix user, with its own copy of the toolchain state
+([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)). Small
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`
 cover the _sum_ of the jobs you expect on one VM.
 

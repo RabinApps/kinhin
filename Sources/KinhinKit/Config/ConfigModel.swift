@@ -85,6 +85,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// `softnet` binary (see docs/runtimes.md). Nil/false = Tart's default
     /// shared network, where VMs can reach each other.
     public var tartSoftnet: Bool?
+    /// Give each runner user of a multi-runner guest (`kinhin-rN`) passwordless sudo through a sudoers drop-in.
+    /// Nil/false = job users get no sudo (see docs/security.md). Single-runner guests and host mode are unaffected:
+    /// their jobs run as the guest's or the Mac's own user.
+    public var runnerUserSudo: Bool?
     /// Reserve headroom on the host so your Mac stays responsive.
     public var reserve: Reserve
     /// Apple-container runtime settings (nil → feature off; VMs always used).
@@ -395,6 +399,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
         case reserve
         case container
         case docker

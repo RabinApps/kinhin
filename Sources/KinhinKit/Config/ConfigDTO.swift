@@ -33,6 +33,7 @@ public struct PartialConfig: Decodable {
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
+    var runnerUserSudo: Bool?
     var reserve: PartialReserve?
     var container: PartialContainer?
     var docker: PartialDocker?
@@ -411,6 +412,7 @@ public struct PartialConfig: Decodable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
         case reserve
         case gitea
         case forgejo

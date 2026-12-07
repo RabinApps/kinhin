@@ -4,6 +4,10 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Changed**
+
+- A guest that runs several runners now gives each runner its own Unix user (`kinhin-r1`, `kinhin-r2`, …) by default, so one runner cannot read another's registration credentials or work directory. Agent directories move to `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`). Registration tokens and JIT configs reach each runner through owner-only files instead of arguments that `ps` shows while jobs run (`gitea-runner register` still takes its token in argv, before any daemon starts). Each runner user gets its own copy of the mise, rustup and cargo state in its home directory: a clone on APFS that costs little until written, a reflink or full copy on Linux, so budget disk for one copy per runner. Single-runner guests and host-mode runners keep the shared layout. See [Known limits](docs/security.md#known-limits).
+
 **Added**
 
 - `vm.disk_gb` grows each Tart VM's virtual disk to that size (`tart set --disk-size`) when a clone is created and when a stopped VM is recovered. It never shrinks a disk. Without it, Tart VMs keep the disk size of their image.
