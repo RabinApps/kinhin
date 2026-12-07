@@ -45,9 +45,12 @@ final class RunnerUserIsolationTests: XCTestCase {
         let script = isolatedMacScript()
         for index in 1...3 {
             XCTAssertTrue(
-                script.contains("kinhin_as kinhin-r\(index) sh -c 'nohup ./run.sh > run-\(index).log 2>&1 </dev/null'"),
+                script.contains(
+                    "kinhin_as kinhin-r\(index) sh -c 'trap \"\" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null'"),
                 "run.sh not started as runner \(index)")
         }
+        // `nohup` fails under sudo on macOS ("can't detach from console", exit 127) and the runner never starts.
+        XCTAssertFalse(script.contains("kinhin_as kinhin-r1 sh -c 'nohup"), "nohup under sudo never starts run.sh")
         // No unprefixed run.sh or config.sh call survives: those would run as the SSH user.
         for line in script.split(separator: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
