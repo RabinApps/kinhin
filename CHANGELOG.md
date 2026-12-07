@@ -18,6 +18,7 @@
 
 **Fixed**
 
+- Runners in a Tart VM with several runners (`runners_per_vm`) registered but never started: `nohup` fails under `sudo` on macOS ("can't detach from console"), so each runner's `run.sh` exited at once. The per-runner start now ignores SIGHUP instead, and the Gitea daemon start does the same.
 - With several accounts, a new runner of a named container pool or Tart image now registers on an account that has jobs queued for it, and an idle runner of one account no longer counts as covering another account's job. Before, a runner could start in one account's pool and register on the other, leaving both jobs queued ([#159](https://github.com/RabinApps/kinhin/issues/159)).
 - Known limitation: when a named pool or image has no queued jobs, an idle top-up can register on another account. If that runner fills the account's cap, a later job on the intended account can stay queued until a runner frees up. The fix above covers jobs that are already queued, not this top-up case.
 - `runners_per_vm: 2` or more on Tart macOS images: runner 1 no longer loses its registration a few seconds after it registers. Runners 2..N are made by copying runner 1's agent directory, and now drop the `.runner` and credential files that came with the copy before their `config.sh remove`, which was deleting runner 1's registration from the forge and leaving the whole VM to be torn down as "runners never registered" ([#183](https://github.com/RabinApps/kinhin/issues/183)).

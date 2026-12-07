@@ -61,7 +61,7 @@ extension RunnerBootstrap {
                 """
             starts += """
                 cd \(guestPathWord(dir))
-                kinhin_as \(user.name) sh -c 'nohup ./run.sh > run-\(index).log 2>&1 </dev/null' \\
+                kinhin_as \(user.name) sh -c 'trap "" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null' \\
                   >/dev/null 2>&1 </dev/null &
 
                 """
@@ -183,7 +183,7 @@ extension RunnerBootstrap {
             starts += """
                 cd \(shellQuote(dir))
                 # Keep a copy of each task's log in joblogs/ as the job runs (the Gitea API has no log).
-                kinhin_as \(user.name) sh -c \(shellQuote("nohup \(binary) daemon --config config.yaml > daemon.log 2>&1 </dev/null")) \\
+                kinhin_as \(user.name) sh -c \(shellQuote("trap '' HUP; \(binary) daemon --config config.yaml > daemon.log 2>&1 </dev/null")) \\
                     >/dev/null 2>&1 </dev/null &
 
                 """

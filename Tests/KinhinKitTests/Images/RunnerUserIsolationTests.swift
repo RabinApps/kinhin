@@ -45,8 +45,14 @@ final class RunnerUserIsolationTests: XCTestCase {
         let script = isolatedMacScript()
         for index in 1...3 {
             XCTAssertTrue(
-                script.contains("kinhin_as kinhin-r\(index) sh -c 'nohup ./run.sh > run-\(index).log 2>&1 </dev/null'"),
+                script.contains(
+                    "kinhin_as kinhin-r\(index) sh -c 'trap \"\" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null'"),
                 "run.sh not started as runner \(index)")
+        }
+        // `nohup` fails under sudo on macOS ("can't detach from console", exit 127) and the runner never starts.
+        for index in 1...3 {
+            XCTAssertFalse(
+                script.contains("kinhin_as kinhin-r\(index) sh -c 'nohup"), "nohup under sudo never starts run.sh")
         }
         // No unprefixed run.sh or config.sh call survives: those would run as the SSH user.
         for line in script.split(separator: "\n") {
@@ -341,6 +347,11 @@ final class RunnerUserIsolationTests: XCTestCase {
             script.contains("cp \"$HOME/gitea-runner/gitea-runner\" '/opt/gitea-runner/gitea-runner'"), script)
         XCTAssertTrue(script.contains("chmod 0755 '/opt/gitea-runner/gitea-runner'"), script)
         XCTAssertTrue(script.contains("'/opt/gitea-runner/run-2'"), script)
+        // The daemon starts with HUP ignored, not under nohup (which fails under sudo on macOS).
+        XCTAssertEqual(
+            script.components(separatedBy: "HUP; /opt/gitea-runner/gitea-runner daemon --config config.yaml").count - 1,
+            2, "each runner's daemon must ignore HUP: \(script)")
+        XCTAssertFalse(script.contains("nohup /opt/gitea-runner/gitea-runner"), script)
         XCTAssertTrue(script.contains("'/opt/gitea-runner/run-2/joblogs'"), "job logs must be created for the streamer")
         XCTAssertTrue(script.contains("kinhin_as kinhin-r2 sh -c '\"$1\" register"), script)
         XCTAssertTrue(script.contains("daemon --config config.yaml"), script)
