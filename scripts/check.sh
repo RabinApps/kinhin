@@ -99,10 +99,16 @@ if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
             git diff --cached --name-only --no-renames 2>/dev/null || true
         } | sort -u > "$files_tmp"
     fi
-    ci_out="$(bash scripts/ci-changes.sh --stdin < "$files_tmp")"
-    swift="$(printf '%s\n' "$ci_out" | sed -n 's/^swift=//p')"
-    filter="$(printf '%s\n' "$ci_out" | sed -n 's/^filter=//p')"
-    if [[ $swift == "true" ]]; then swift=1; else swift=0; fi
+    # Empty change set (clean tree, no input): run everything instead of skipping.
+    if [[ ! -s "$files_tmp" ]] || ! grep -q '[^[:space:]]' "$files_tmp"; then
+        swift=1
+        filter=""
+    else
+        ci_out="$(bash scripts/ci-changes.sh --stdin < "$files_tmp")"
+        swift="$(printf '%s\n' "$ci_out" | sed -n 's/^swift=//p')"
+        filter="$(printf '%s\n' "$ci_out" | sed -n 's/^filter=//p')"
+        if [[ $swift == "true" ]]; then swift=1; else swift=0; fi
+    fi
     echo "path-aware: swift=$swift filter=${filter:-<all>}"
 fi
 
