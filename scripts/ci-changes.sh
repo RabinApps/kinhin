@@ -7,18 +7,13 @@
 # Prints key=value lines (append them to $GITHUB_OUTPUT):
 #   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
+#   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
 #
-# The test targets are independent (Package.swift): KinhinCLITests depends on `kinhin`, KinhinAppTests on `kinhin-app`,
-# KinhinKitTests on KinhinKit, and all three on KinhinTestSupport. So the suite narrows only when every Swift change is
-# confined to the CLI or the app. Anything shared, unrecognized or build-affecting (Package.swift, scripts, workflows,
-# KinhinKit, KinhinTestSupport, templates, fixtures) runs everything: an unknown path must never skip tests.
+# The test targets are independent (Package.swift): KinhinCLITests depends on `kinhin`, KinhinAppTests on `kinhin-app`,\n# KinhinKitTests on KinhinKit, and all three on KinhinTestSupport. So the suite narrows only when every Swift change is\n# confined to the CLI or the app. Anything shared, unrecognized or build-affecting (Package.swift, scripts, workflows,\n# KinhinKit, KinhinTestSupport, templates, fixtures) runs everything: an unknown path must never skip tests.
 #
-# Some tests read files outside Sources/ and Tests/ through #filePath (video/themes, video/music, the demo example,
-# docs/telemetry; scripts/ and templates/ already run everything). Those paths are listed explicitly below and run the
-# whole suite. When a test starts reading another directory, add it here and to scripts/ci-changes-test.sh.
+# Some tests read files outside Sources/ and Tests/ through #filePath (video/themes, video/music, the demo example,\n# docs/telemetry; scripts/ and templates/ already run everything). Those paths are listed explicitly below and run the\n# whole suite. When a test starts reading another directory, add it here and to scripts/ci-changes-test.sh.
 #
-# This is the PR-only fast path. Pushes to main/develop, the nightly run and manual dispatches always run everything
-# (see ci.yml). Bash 3.2 compatible.
+# This is the PR-only fast path. Pushes to main/develop, the nightly run and manual dispatches always run everything\n# (see ci.yml). Bash 3.2 compatible.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -36,6 +31,7 @@ swift=false
 cli=false
 app=false
 full=false
+website=false
 
 while IFS= read -r path; do
     [[ -z $path ]] && continue
@@ -46,12 +42,25 @@ while IFS= read -r path; do
     fi
     case "$path" in
         # Files tests read straight from the repository (see the header): the whole suite.
-        video/themes/* | video/music/* | video/adapters/kinhin/demos/* | docs/telemetry/*)
+        video/themes/* | video/music/* | video/adapters/kinhin/demos/*)
             swift=true
             full=true
             ;;
+        docs/telemetry/*)
+            swift=true
+            full=true
+            website=true
+            ;;
+        # Docs/website content: outside Swift's reach, but drives website-check.sh.
+        docs/* | website/*)
+            website=true
+            ;;
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
-        docs/* | website/* | skills/* | video/* | design/* | Tests/E2E/* | LICENSE* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
+        skills/* | video/* | design/* | Tests/E2E/* | LICENSE* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
+        # The website-check script itself.
+        scripts/website-check.sh)
+            website=true
+            ;;
         Sources/kinhin/* | Tests/KinhinCLITests/*)
             swift=true
             cli=true
@@ -80,3 +89,4 @@ fi
 
 echo "swift=$swift"
 echo "filter=$filter"
+echo "website=$website"
