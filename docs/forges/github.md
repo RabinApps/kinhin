@@ -156,12 +156,12 @@ and label edits are the ones that apply live; everything else waits for a rebuil
 
 #### `cd: /Users/admin/actions-runner-N: No such file or directory`
 
-`bash: line …: cd: …` in the in-VM registration script. The `~/actions-runner-N` path is the shared layout, which
-a VM with several runners no longer registers with: it copies the baked `~/actions-runner` into
-`/opt/actions-runner-N`, owned by that runner's user. So if this appears on a VM, the registration fell back to
-the shared layout, and it points at a `runners_per_vm` bake/fleet mismatch. Scale-set mode
-uses the same baked image as classic mode, so bake with the density you run (or run the density
-you baked with) and re-run `kinhin image prepare`.
+`bash: line …: cd: /Users/admin/actions-runner-N: No such file or directory` in the in-VM registration script. A VM
+with several runners no longer uses the numbered `~/actions-runner-N` directories: each slot copies the baked
+`~/actions-runner` into `/opt/actions-runner-N`, owned by that runner's user, and the numbering is created as part of
+registration. So this error comes from a build older than per-runner users, not from a bake/fleet density mismatch. A
+current multi-runner failure names `/opt/actions-runner-N` instead: check that the bake has `~/actions-runner`, then
+re-run `kinhin image prepare` for the density you run (scale-set mode uses the same baked image as classic mode).
 
 #### `could not pin the guest's SSH host key … connecting without host key verification`
 
@@ -236,7 +236,7 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 - Registration mode `sharedShortLived`, exit semantics `deregisters` (`GitHubForge.swift`).
 - Token lifetime: about one hour, cached per account by `RegistrationTokenCache` (`Fleet/FleetEngine+Accounts.swift`, `token_ttl` in config).
-- The runner starts with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:184,200`).
+- The runner starts with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:187,203`). In a guest with several runners the isolated path passes the same arguments but supplies the token through `ACTIONS_RUNNER_INPUT_TOKEN`, so `--token` never appears in the registration's argv (`RunnerBootstrap+RunnerUserRegistration.swift`).
 - The classic path does **not** use JIT runner configuration; [scale-set mode](#scale-set-mode-in-kinhin) does. GitHub also documents `POST /{orgs|repos}/.../actions/runners/generate-jitconfig` (body: `name`, `runner_group_id`, `labels`), present in every API version and in GHES; using it on the classic path would remove the shared token from the VM.
 
 ## Demand and label matching
