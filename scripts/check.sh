@@ -100,7 +100,7 @@ if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
         } | sort -u > "$files_tmp"
     fi
     # Empty change set (clean tree, no input): run everything instead of skipping.
-    if [[ ! -s "$files_tmp" ]] || ! grep -q '[^[:space:]]' "$files_tmp"; then
+    if ! grep -q '[^[:space:]]' "$files_tmp" 2>/dev/null; then
         swift=1
         filter=""
     else
@@ -124,21 +124,15 @@ if [[ $swift == 1 ]]; then
     swift build --build-system swiftbuild 2>&1 | tee "$build_log"
 
     if [[ $run_test -eq 1 ]]; then
+        test_args=(--build-system swiftbuild)
+        if [[ $parallel -eq 1 ]]; then test_args+=(--parallel); fi
+        if [[ -n $filter ]]; then test_args+=(--filter "$filter"); fi
         if [[ $parallel -eq 1 ]]; then
             stage "swift test --parallel"
-            if [[ -n $filter ]]; then
-                swift test --build-system swiftbuild --parallel --filter "$filter" 2>&1 | tee "$test_log"
-            else
-                swift test --build-system swiftbuild --parallel 2>&1 | tee "$test_log"
-            fi
         else
             stage "swift test (serial)"
-            if [[ -n $filter ]]; then
-                swift test --build-system swiftbuild --filter "$filter" 2>&1 | tee "$test_log"
-            else
-                swift test --build-system swiftbuild 2>&1 | tee "$test_log"
-            fi
         fi
+        swift test "${test_args[@]}" 2>&1 | tee "$test_log"
     else
         stage "swift test (skipped: --fast)"
     fi
