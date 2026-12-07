@@ -55,10 +55,13 @@ public struct RepoRoute: Sendable, Equatable {
     let toolchains: KinhinConfig.ToolchainsConfig?
     /// The project image key scoping the cache share (nil = the whole cache).
     let cacheScope: String?
+    /// `runner_user_sudo`: in a guest with several runners, each runner user (`kinhin-rN`) gets passwordless sudo.
+    /// Off by default: job users in shared guests have no sudo.
+    let runnerUserSudo: Bool
 
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,
-        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil
+        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil, runnerUserSudo: Bool = false
     ) {
         self.repo = repo
         self.image = image
@@ -67,6 +70,7 @@ public struct RepoRoute: Sendable, Equatable {
         self.cacheMount = cacheMount
         self.toolchains = toolchains
         self.cacheScope = cacheScope
+        self.runnerUserSudo = runnerUserSudo
     }
 
     /// The route for a runner: the fleet's base image, or the derived
@@ -82,7 +86,8 @@ public struct RepoRoute: Sendable, Equatable {
             bootTimeout: config.vmBootTimeout,
             cacheMount: cacheMount,
             toolchains: toolchains,
-            cacheScope: cacheScope
+            cacheScope: cacheScope,
+            runnerUserSudo: config.runnerUserSudo == true
         )
     }
 }

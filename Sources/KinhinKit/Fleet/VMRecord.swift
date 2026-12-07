@@ -86,6 +86,10 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// a daemon restart drives the instance as the pool it was started in; an instance adopted without a record, or
     /// whose pool was removed, runs as the default pool (`ContainerConfig.defaultPool`).
     public var pool: String?
+    /// The CPUs and memory this instance was started with, so a later size change still accounts for it as it is.
+    /// Nil on older records and adopted instances, which count at the current configured size.
+    public var cpus: Int?
+    public var memoryGB: Int?
     /// Repositories with a job currently executing on this VM (org scope
     /// attribution, stamped by the reconcile loop from in-progress jobs;
     /// nil when nothing is running or the scope is a single repo).

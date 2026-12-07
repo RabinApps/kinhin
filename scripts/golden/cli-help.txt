@@ -1,6 +1,6 @@
 kinhin — autoscaling CI runners on your Mac.
 Tart VMs run macOS jobs; apple/container, Docker or Tart Linux VMs run Linux jobs.
-Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo (Buildkite, Azure, Bitbucket planned).
+Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo (Buildkite, Azure, Bitbucket experimental).
 
 USAGE:
     kinhin                                  Setup status and the next step
@@ -29,6 +29,7 @@ SETUP:
     runtimes                                Pools, capacity, budget, health and routes
     runtimes route add <pattern> <runtime>  Route a repo or workflow to a runtime
     runtimes route remove <pattern>         Delete a route
+    runtimes size [<runtime>]               Show or change the CPUs and memory of instances
 
 IMAGES AND TOOLCHAINS:
     image prepare                           Build the runner base image (slow, once)

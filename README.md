@@ -8,10 +8,10 @@ Ephemeral, autoscaling runners for GitHub Actions, Gitea and Forgejo Actions and
 narrated launch videos built from files in your repo. No cloud bill, no watermark.
 
 **[kinhin.dev](https://kinhin.dev)** · [Quick start](https://kinhin.dev/guide/quick-start) ·
-[Beta 8](https://kinhin.dev/blog/beta-8)
+[Beta 9](https://kinhin.dev/blog/beta-9)
 
 <!-- docs-sync:begin release-banner -->
-> **Beta (`v0.0.1-beta-8`).** Supported: GitHub, Gitea, Forgejo and GitLab CE. See
+> **Beta (`v0.0.1-beta-9`).** Supported: GitHub, Gitea, Forgejo and GitLab CE. See
 > [what has been tested](docs/forges.md#what-has-been-tested) and the [roadmap](docs/beta-roadmap.md), and
 > [report what you find](https://github.com/RabinApps/kinhin/issues/new/choose). Telemetry is off unless you turn it on.
 <!-- docs-sync:end release-banner -->
@@ -66,7 +66,7 @@ Prefer a GUI? Launch **kinhin** from Applications. Full walkthrough: [Quick star
 | | |
 | --- | --- |
 | **Get started** | [Why kinhin](docs/why.md) · [Install](docs/install.md) · [Configuration](website/guide/config.md) · [The app](docs/app.md) |
-| **Run your fleet** | [Runtimes](docs/runtimes.md) · [Scaling](docs/scaling.md) · [Toolchains](docs/toolchains.md) · [Runner image recipes](docs/runner-images.md) · [Healing](docs/healing.md) · [Telemetry](docs/telemetry.md) · [Hardware](docs/hardware.md) |
+| **Run your fleet** | [Runtimes](docs/runtimes.md) · [Scaling](docs/scaling.md) · [Toolchains](docs/toolchains.md) · [Runner image recipes](docs/runner-images.md) · [Healing](docs/healing.md) · [Telemetry](docs/telemetry.md) · [Monitoring](docs/monitoring.md) · [Hardware](docs/hardware.md) |
 | **Mobile releases** | [fastlane](docs/mobile-fastlane.md) · [Store screenshots](docs/mobile-screenshots.md) · [Credentials](docs/mobile-credentials.md) |
 | **Product videos** | [Add videos to your project](docs/videos-for-your-project.md) · [Video config](docs/video-config.md) · [Gallery](docs/video-gallery.md) |
 | **Reference** | [CLI commands](https://kinhin.dev/cli/commands) · [Forges](docs/forges.md) · [Agents & MCP](docs/agents.md) · [Architecture](docs/architecture.md) |

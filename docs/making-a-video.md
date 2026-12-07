@@ -218,7 +218,7 @@ can use `<project>.srt` for captions.
 ## Keep it honest
 
 Only claim what the repo supports. The numbers in [Benchmarks](benchmarks.md) come from one machine and are a sample;
-say so. Forges and runtimes that are only planned (see [Forges](forges.md)) do not belong on screen: the kinhin adapter's
+say so. Forges and runtimes that are experimental or only planned (see [Forges](forges.md)) appear on screen only when labelled so: the kinhin adapter's
 `claims.json` makes `scripts/video-claims-lint.mjs` fail a build that mentions them.
 
 ## Not yet covered

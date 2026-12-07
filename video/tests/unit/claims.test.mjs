@@ -17,6 +17,12 @@ test('a planned name is flagged unless the same sentence says it is planned', ()
   assert.deepEqual(lintProject(project('Windows is on the roadmap.'), claims), []);
 });
 
+test('"experimental" excuses only the names listed as experimental', () => {
+  const k = claimsFor(loadProject('launch'));
+  assert.deepEqual(lintProject(project('Buildkite, Azure DevOps and Bitbucket are experimental.'), k), []);
+  assert.equal(lintProject(project('Windows VM support is experimental.'), k).length, 1);
+});
+
 test('names match as words, not as parts of other words', () => {
   assert.deepEqual(lintProject(project('Windowsill gardening.'), claims), []);
   assert.equal(lintProject(project('Runs on Windows 11.'), claims).length, 1);

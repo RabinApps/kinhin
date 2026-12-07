@@ -17,9 +17,9 @@ its job finishes.
 | Gitea Actions       | ✅ supported | gitea-runner   | `owner/name` repo or org, any instance                 |
 | Forgejo Actions     | ✅ supported | gitea-runner   | `owner/name` repo or org, any instance                 |
 | GitLab CE           | ✅ supported | gitlab-runner  | project or group path (`group/sub/proj`)               |
-| Buildkite           | 🔜 planned   | —              | —                                                      |
+| Buildkite           | 🧪 experimental | buildkite-agent | `org/cluster`                                       |
 | Azure Pipelines     | 🧪 experimental | azure agent  | agent pool name, `instance` is the organization URL    |
-| Bitbucket Pipelines | 🔜 planned   | —              | —                                                      |
+| Bitbucket Pipelines | 🧪 experimental | bitbucket runner | workspace or `workspace/repo`                      |
 
 ## What has been tested
 
@@ -100,17 +100,21 @@ runs one job, and deletes it. A pending job counts as demand when every tag it a
 deletes itself after one job. Only the tagged jobs of projects the token can read count; a single project the token
 cannot read is an error, not an empty queue.
 
-### Experimental: Azure Pipelines
+### Experimental forges
 
-One user has run real jobs against Azure DevOps Services: smoke jobs, two concurrent VMs, scale from zero and
-automatic cleanup. Real application builds, several Macs and Azure DevOps Server are unverified. A pool with no
-agents makes Azure reject labelled jobs instead of queueing them, so scale-to-zero needs a permanently offline
-placeholder agent; see [Azure DevOps](forges/azuredevops.md#empty-pools).
+Azure Pipelines, Buildkite and Bitbucket Pipelines are **experimental until further notice**. They are implemented and
+unit-tested, but the project does not test them against the real services, they have no release date and they may not
+work. You can still set them up: the app badges them and `kinhin auth add` warns you.
 
-### Planned: Buildkite, Bitbucket Pipelines
+- **Azure Pipelines:** one user has run smoke jobs against Azure DevOps Services: two concurrent VMs, scale from zero
+  and automatic cleanup. Real application builds, several Macs and Azure DevOps Server are unverified. A pool with no
+  agents makes Azure reject labelled jobs instead of queueing them, so scale-to-zero needs a permanently offline
+  placeholder agent; see [Azure DevOps](forges/azuredevops.md#empty-pools).
+- **Buildkite and Bitbucket Pipelines:** never run against the real service.
 
-Support for these is planned for a later release and is not part of the beta. Follow the
-[roadmap](beta-roadmap.md) for progress.
+Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
+or add a 👍 to an existing one. With enough interest, a forge becomes supported once its
+[end-to-end lane](e2e-testing.md) passes against a real account.
 
 ## Multiple accounts
 

@@ -19,8 +19,9 @@ actor DockerBuildCacheVolumes {
     static let label = "kinhin.docker-build-cache"
     /// Where the volume is mounted in the runner: dockerd's data root.
     static let guestPath = "/var/lib/docker"
-    /// The size each volume is created with. The disk image is sparse, so it takes only what dockerd writes.
-    static let size = "64G"
+    /// The size a volume is created with unless `build_cache_gb` says otherwise. The disk image is sparse, so it takes
+    /// only what dockerd writes. An existing volume keeps the size it was created with.
+    static let defaultSizeGB = 64
     /// Volumes start with this prefix. Like the Docker Hub cache, the name does not start with `kinhin`, so nothing
     /// that sweeps runner leftovers by name ever counts it.
     static let prefix = "docker-cache-kinhin-"
@@ -51,7 +52,7 @@ actor DockerBuildCacheVolumes {
 
     /// The volume runner `id` of `pool` should start with, created when it is new; nil (logged) when there is none
     /// to give. Call `provisioned(_:)` once the runner's container has been created or failed to be.
-    func lease(for id: String, pool: String) async -> String? {
+    func lease(for id: String, pool: String, sizeGB: Int? = nil) async -> String? {
         let held: Set<String>
         do {
             held = try await heldVolumes()
@@ -64,7 +65,7 @@ actor DockerBuildCacheVolumes {
         while taken.contains(Self.volumeName(pool: pool, slot: slot)) { slot += 1 }
         let volume = Self.volumeName(pool: pool, slot: slot)
         do {
-            try await ensureVolume(volume, pool: pool)
+            try await ensureVolume(volume, pool: pool, sizeGB: sizeGB ?? Self.defaultSizeGB)
         } catch {
             Log.warn(id, "no Docker build cache this time: \(error.localizedDescription)")
             return nil
@@ -105,12 +106,13 @@ actor DockerBuildCacheVolumes {
     }
 
     /// Creates `volume` unless it exists.
-    private func ensureVolume(_ volume: String, pool: String) async throws {
+    private func ensureVolume(_ volume: String, pool: String, sizeGB: Int) async throws {
         if try await shell.run([bin, "volume", "inspect", volume], cwd: nil, timeout: 30).succeeded { return }
-        Log.info("container", "creating the Docker build cache volume \(volume) (\(Self.size), sparse)")
+        Log.info("container", "creating the Docker build cache volume \(volume) (\(sizeGB)G, sparse)")
         let result = try await shell.run(
             [
-                bin, "volume", "create", "-s", Self.size, "--label", "\(Self.label)=\(pool.isEmpty ? "default" : pool)",
+                bin, "volume", "create", "-s", "\(sizeGB)G", "--label",
+                "\(Self.label)=\(pool.isEmpty ? "default" : pool)",
                 volume,
             ],
             cwd: nil, timeout: 120)

@@ -7,8 +7,8 @@ public enum Maturity: String, Sendable, Equatable {
     /// Implemented and covered by unit and contract tests, but not yet run
     /// against the real service or runtime.
     case untested
-    /// Has run real jobs against the real service, but not in the maintainer's
-    /// own end-to-end lane: reported by a user, so less settled than `liveTested`.
+    /// On hold until more people ask for it: implemented and unit-tested, not
+    /// tested by the project, no release date. It may not work.
     case experimental
 
     public var isUntested: Bool { self == .untested }
@@ -23,8 +23,8 @@ public enum Maturity: String, Sendable, Equatable {
 public enum MaturityTable {
     /// Forges run against the real service.
     public static let liveTestedForges: [ForgeID] = [.github, .gitea, .forgejo, .gitlab]
-    /// Forges that have run real jobs for a user but have not passed the project's own live lane.
-    public static let experimentalForges: [ForgeID] = [.azuredevops]
+    /// Forges on hold until there is more interest (docs/forges.md, Experimental forges).
+    public static let experimentalForges: [ForgeID] = [.azuredevops, .buildkite, .bitbucket]
     /// Runtimes run for real. `tart` here means macOS VMs; Tart serving Linux VMs is `tartLinux`.
     public static let liveTestedRuntimes: [RuntimeID] = [.tart, .appleContainer, .docker, .host]
     /// Tart serving Linux VMs (a Linux base image), run for real by the end-to-end suite.

@@ -4,19 +4,17 @@ import XCTest
 
 final class MaturityTableTests: XCTestCase {
     /// The launch forges ran real jobs in the end-to-end suite (docs/e2e-testing.md); Buildkite, Azure DevOps and
-    /// Bitbucket are not supported yet.
-    func testTheLaunchForgesAreLiveTestedAndTheRestAreNot() {
+    /// Bitbucket are experimental until there is more interest.
+    func testTheLaunchForgesAreLiveTestedAndTheRestAreExperimental() {
         let launch: [ForgeID] = [.github, .gitea, .forgejo, .gitlab]
         XCTAssertEqual(Set(ForgeID.allCases.filter { MaturityTable.maturity(of: $0) == .liveTested }), Set(launch))
         for forge in ForgeID.allCases where !launch.contains(forge) {
-            let expected: Maturity = forge == .azuredevops ? .experimental : .untested
-            XCTAssertEqual(MaturityTable.maturity(of: forge), expected, forge.rawValue)
+            XCTAssertEqual(MaturityTable.maturity(of: forge), .experimental, forge.rawValue)
         }
     }
 
-    /// Azure has run real jobs for a user but not in the project's own lane: experimental, never also live-tested.
     func testExperimentalForgesAreNotAlsoLiveTested() {
-        XCTAssertEqual(MaturityTable.experimentalForges, [.azuredevops])
+        XCTAssertEqual(MaturityTable.experimentalForges, [.azuredevops, .buildkite, .bitbucket])
         XCTAssertTrue(Set(MaturityTable.experimentalForges).isDisjoint(with: MaturityTable.liveTestedForges))
     }
 

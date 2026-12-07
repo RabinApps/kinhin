@@ -217,7 +217,8 @@ public final class FleetEngine: Sendable {
         let shell = containerShell ?? Shell()
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
-            cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 })
+            cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },
+            diskGB: { [config] in config.vm.diskGB })
         var runtimes: [RuntimeID: any Runtime] = [.tart: tartRuntime]
         var containerPoolRuntimes: [String: any Runtime] = [:]
         if let container = config.container {
@@ -241,6 +242,8 @@ public final class FleetEngine: Sendable {
                     shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
             }
         }
+        // A switched-off Docker pool keeps its runtime: its records still need one to resume and tear down
+        // their containers. New work never routes there (see `activeDocker`).
         if let docker = config.docker {
             runtimes[.docker] = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,

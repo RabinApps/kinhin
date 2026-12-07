@@ -25,6 +25,19 @@ extension GitHubDescriptor {
     private func tartScript(_ request: RegistrationRequest) throws -> String {
         let forge = request.forge
         let runnerCount = request.runnerCount
+        if case .jitConfig = forge.registration, runnerCount > 1 {
+            // Isolated: runner N is user kinhin-rN in /opt/actions-runner-N (see RunnerBootstrap+RunnerUser.swift).
+            return try orderedJitConfigs(request).enumerated().map { index, config in
+                let number = index + 1
+                return RunnerBootstrap.isolatedJitRunnerBlock(
+                    user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
+                    directory: "/opt/actions-runner-\(number)", templateDirectory: "~/actions-runner",
+                    workFolder: "_work-\(number)", pidFile: nil,
+                    // Scale-set bases may not bake the template: download the runner instead of aborting.
+                    runnerVersion: RunnerVersionResolver.fallback.github,
+                    runnerUserSudo: request.route.runnerUserSudo)
+            }.joined(separator: "\n")
+        }
         if case .jitConfig = forge.registration {
             let scripts = try orderedJitConfigs(request).enumerated().map { index, config in
                 // Match the layout `kinhin image prepare` bakes: runner 1 lives in
@@ -65,7 +78,9 @@ extension GitHubDescriptor {
             labels: request.labels ?? forge.labels,
             ephemeral: request.route.ephemeral,
             name: request.name,
-            runnerCount: runnerCount
+            runnerCount: runnerCount,
+            isolatedUsers: true,
+            runnerUserSudo: request.route.runnerUserSudo
         )
     }
 
@@ -73,6 +88,17 @@ extension GitHubDescriptor {
         let forge = request.forge
         let name = request.name
         let runnerCount = request.runnerCount
+        if case .jitConfig = forge.registration, runnerCount > 1 {
+            // Isolated: runner N is user kinhin-rN in /opt/actions-runner-N (see RunnerBootstrap+RunnerUser.swift).
+            return try orderedJitConfigs(request).enumerated().map { index, config in
+                let number = index + 1
+                return RunnerBootstrap.isolatedJitRunnerBlock(
+                    user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
+                    directory: "/opt/actions-runner-\(number)", templateDirectory: "/opt/actions-runner",
+                    workFolder: "/opt/work-\(number)", pidFile: "/var/run/kinhin-\(name)-r\(number).pid",
+                    runnerUserSudo: request.route.runnerUserSudo)
+            }.joined(separator: "\n")
+        }
         if case .jitConfig = forge.registration {
             let configs = try orderedJitConfigs(request)
             let scripts = configs.enumerated().map { index, config in
@@ -106,6 +132,7 @@ extension GitHubDescriptor {
         }
         return RunnerBootstrap.linuxGitHubRegistrationScript(
             configureURL: forge.registrationURL(), token: request.token, labels: request.labels ?? forge.labels,
-            ephemeral: request.route.ephemeral, name: name, runnerCount: runnerCount)
+            ephemeral: request.route.ephemeral, name: name, runnerCount: runnerCount, isolatedUsers: true,
+            runnerUserSudo: request.route.runnerUserSudo)
     }
 }

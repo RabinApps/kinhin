@@ -48,6 +48,11 @@ final class AuthAccountsCommandTests: XCTestCase {
         XCTAssertEqual(recorder.notifiedAccounts.first?.account, "work")
     }
 
+    func testOnlyExperimentalForgesAreWarnedAbout() {
+        let warned = ForgeID.allCases.filter { AuthCommand.maturityWarning(for: $0) != nil }
+        XCTAssertEqual(Set(warned), [.azuredevops, .buildkite, .bitbucket])
+    }
+
     func testAddRequiresExactlyOneForgeAndAScope() async throws {
         let recorder = AuthRecorder()
         for args in [

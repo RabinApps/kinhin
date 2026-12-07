@@ -34,8 +34,8 @@ extension ScalePlan {
         var used = RuntimeCapacity.Budget(cpu: 0, memoryGB: 0)
         for record in records where pool(of: record, input: input) == .appleContainer {
             guard let shape = input.containerPools[containerPool(of: record, input: input)] else { continue }
-            used.cpu += shape.cpus
-            used.memoryGB += shape.memoryGB
+            used.cpu += record.cpus ?? shape.cpus
+            used.memoryGB += record.memoryGB ?? shape.memoryGB
         }
         return used
     }
@@ -54,6 +54,10 @@ extension ScalePlan {
             }
             if running >= max { return false }
         }
+        if input.borrow != nil {
+            let free = freeRoom(for: .appleContainer, records: records, input: input)
+            return shape.cpus <= free.cpu && shape.memoryGB <= free.memoryGB
+        }
         guard let budget = input.containerBudget else { return true }
         let used = containerUsage(records: records, input: input)
         return used.cpu + shape.cpus <= budget.cpu && used.memoryGB + shape.memoryGB <= budget.memoryGB
@@ -70,10 +74,12 @@ extension ScalePlan {
         }
     }
 
-    /// The named pool `name`'s queued need minus its free instances (negative when it has spare ones).
+    /// The instances the named pool `name` still needs: per account when known (`accountUnmet`), else its queued need
+    /// minus its free instances (negative when it has spare ones).
     static func containerPoolUnmet(_ name: String, records: [VMRecord], input: Input) -> Int {
         let key = IdleKey(runtime: .appleContainer, pool: name)
-        return queuedNeed(key, input: input) - freeInstances(key, records: records, input: input)
+        return accountUnmet(key, records: records, input: input)
+            ?? queuedNeed(key, input: input) - freeInstances(key, records: records, input: input)
     }
 
     /// The named pool a new Apple container instance starts in: the one with the most unmet jobs that fits (ties: the
@@ -109,6 +115,7 @@ extension ScalePlan.Input {
         guard !names.isEmpty else { return }
         unavailableContainerPools.formUnion(names)
         for name in names { containerPoolDemand[name] = nil }
+        perAccount.containerPools = perAccount.containerPools.mapValues { $0.filter { !names.contains($0.key) } }
         for (account, pools) in demandByAccount {
             let dropped = names.reduce(0) { $0 + (pools[$1] ?? 0) }
             guard dropped > 0, let jobs = demand[account]?[.appleContainer] else { continue }
