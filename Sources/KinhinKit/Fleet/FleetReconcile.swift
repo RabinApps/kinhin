@@ -258,6 +258,8 @@ extension FleetEngine {
         var queueDatesByForge: [String: [RuntimeID: [Date]]] = [:]
         /// Runtimes holding a pinned ("run next") job, in pin order: the scale plan serves them first, in this order.
         var pinnedPools: [RuntimeID] = []
+        /// The Tart images the servable pinned jobs need, in pin order ("" = base): see `pinnedImages(of:baseImage:)`.
+        var pinnedImages: [String] = []
     }
 
     /// Polls every attached forge's queue (and running work) into `Demand`
@@ -286,6 +288,8 @@ extension FleetEngine {
         }
         // One routing snapshot for the whole pass: a reload landing mid-pass applies from the next one.
         let routerState = router.snapshot
+        // The pinned jobs as the queue stood before this pass: a pinned job no image can run counts for no demand.
+        let pinned = Set(queuePins.withLock { $0 })
         let ordered = attached.sorted { $0.account < $1.account }
         // `try`, not `try?`: cancellation must propagate, not read as "no answers".
         let answers =
@@ -296,7 +300,10 @@ extension FleetEngine {
                     let images =
                         routerState.placement.enabled
                         ? ProjectImageDemand()
-                        : await self.resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
+                        : await self.resolveProjectImages(
+                            for: Self.countedJobs(
+                                jobs, account: forge.account, routerState: routerState, pinned: pinned),
+                            forge: forge, routerState: routerState)
                     return .answered(jobs: jobs, images: images)
                 } catch is CancellationError {
                     // A cancelled pass is not a failed forge: no queue alert.
@@ -318,7 +325,9 @@ extension FleetEngine {
             for (index, forge) in ordered.enumerated() {
                 guard case .answered = answers[index] else { continue }
                 let jobs = placed.jobs[index]
-                let images = await resolveProjectImages(for: jobs, forge: forge, routerState: routerState)
+                let images = await resolveProjectImages(
+                    for: Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned),
+                    forge: forge, routerState: routerState)
                 resolved[index] = .answered(jobs: jobs, images: images)
             }
         }
@@ -338,7 +347,8 @@ extension FleetEngine {
                 if let oldest = jobs.compactMap({ $0.correlation?.enqueuedAt }).min() {
                     demand.oldestEnqueuedAt = min(demand.oldestEnqueuedAt ?? oldest, oldest)
                 }
-                let pools = routerState.model.demandByPool(for: jobs, forgeID: forge.id)
+                let counted = Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned)
+                let pools = routerState.model.demandByPool(for: counted, forgeID: forge.id)
                 demand.byForgePool[forge.account] = pools
                 if forge.queueIncludesRunning { demand.includesRunning.insert(forge.account) }
                 for (poolID, count) in pools {
@@ -349,7 +359,7 @@ extension FleetEngine {
                     demand.byForgeImage[forge.account] = projectDemand.byImage
                 }
                 imageOfJob.merge(projectDemand.imageOfJob) { first, _ in first }
-                let containerPools = routerState.model.demandByContainerPool(for: jobs)
+                let containerPools = routerState.model.demandByContainerPool(for: counted)
                 if !containerPools.isEmpty { demand.byForgeContainerPool[forge.account] = containerPools }
                 for (pool, count) in containerPools {
                     demand.byContainerPool[pool, default: 0] += count
@@ -362,12 +372,25 @@ extension FleetEngine {
                 await statusBox.modify { $0.setAlert("queue:\(forge.account)", message) }
             }
         }
+        // A Tart job's image: the one its toolchains or named entry chose, else the base image. None for an
+        // unservable job (no image can run it).
         var queue = Self.queueSnapshot(
             queueOrder, runtime: { routerState.model.runtime(for: $0) },
-            member: { Self.queueMember($1, account: $0, model: routerState.model, imageOfJob: imageOfJob) })
+            member: { Self.queueMember($1, account: $0, model: routerState.model, imageOfJob: imageOfJob) },
+            image: { account, job in
+                guard routerState.model.runtime(for: job) == .tart,
+                    Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned) == nil
+                else { return nil }
+                let name = imageOfJob[job.queueKey(account: account)] ?? ""
+                return name.isEmpty ? routerState.baseImage : name
+            },
+            unservable: { account, job in
+                Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned)
+            })
         demand.queueDatesByForge = queue.datesByForge
         demand.queueDatesByMember = queue.datesByMember
         demand.pinnedPools = applyPins(to: &queue, failedForges: demand.failedForges)
+        demand.pinnedImages = pinnedImages(of: queue, baseImage: routerState.baseImage)
         publishQueueTelemetry(
             byForge: demand.byForge, byPool: demand.byPool, byContainerPool: demand.byContainerPool,
             oldestEnqueuedAt: demand.oldestEnqueuedAt)
@@ -456,6 +479,7 @@ extension FleetEngine {
             warmShape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB), imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
         input.priorityPools = demand.pinnedPools
+        input.priorityImages = demand.pinnedImages
         input.perAccount = .init(
             containerPools: demand.byForgeContainerPool, images: demand.byForgeImage, dates: demand.queueDatesByMember)
         input.borrow = routerState.borrow

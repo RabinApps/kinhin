@@ -84,6 +84,9 @@ struct ScalePlan: Equatable {
         /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
         /// demand it gets the next instance ahead of the runtime with the most unmet demand, the first listed first.
         var priorityPools: [RuntimeID] = []
+        /// The Tart images the pinned jobs need, in pin order ("" = the base image). A new Tart instance clones the
+        /// first one that still has unmet demand, so a pinned job's image is not outbid by a larger image's queue.
+        var priorityImages: [String] = []
         var now = Date()
     }
 
@@ -231,28 +234,6 @@ struct ScalePlan: Equatable {
                 room -= spawn
             }
         }
-    }
-
-    /// The image a new Tart instance clones: the named or derived image with the most unmet queued
-    /// jobs, else the base image (nil). Ties go to a derived image. `active` counts the instances
-    /// that serve demand per image ("" = the base image).
-    /// The empty key is never a candidate image — the synthesized default entry (from `image_labels:`
-    /// or a Linux base) is base demand, not a cloneable name; its records already count under "",
-    /// and a "" clone source would break `tart clone` and queue the job forever.
-    static func chooseImage(queuedTart: Int, byImage: [String: Int], active: [String: Int]) -> String? {
-        guard !byImage.isEmpty else { return nil }
-        let derived = byImage.filter { !$0.key.isEmpty }
-        let derivedTotal = derived.values.reduce(0, +)
-        // Base demand: jobs on tart not matched to a named image, but never
-        // fewer than what the synthesized default entry counted (it is a
-        // subset of the same jobs, so the larger value is the honest one).
-        let baseDemand = max(queuedTart - derivedTotal, byImage[""] ?? 0)
-        var best: (image: String?, unmet: Int) = (nil, baseDemand - (active[""] ?? 0))
-        for (image, count) in derived.sorted(by: { $0.key < $1.key }) {
-            let unmet = count - (active[image] ?? 0)
-            if unmet > 0, unmet >= best.unmet { best = (image, unmet) }
-        }
-        return best.unmet > 0 ? best.image : nil
     }
 
     // MARK: - Coverage
