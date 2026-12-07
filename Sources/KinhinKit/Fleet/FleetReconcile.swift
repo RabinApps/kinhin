@@ -642,7 +642,7 @@ extension FleetEngine {
     /// configured VM disk.
     func diskPerInstanceGB(_ slot: ScalePlan.Slot, listed: [TartVM]) -> Int {
         guard slot.runtime == .tart else {
-            return ResourceProbe.effectiveDiskPerVMGB(diskGB: config.diskGB, runtime: slot.runtime)
+            return Capacity.diskPerVMGB(of: config, runtime: slot.runtime, pool: slot.pool)
         }
         let size = slot.image.flatMap { name in listed.first { $0.name == name }?.diskGB }
         return ResourceProbe.effectiveDiskPerVMGB(diskGB: size ?? config.diskGB, runtime: .tart)

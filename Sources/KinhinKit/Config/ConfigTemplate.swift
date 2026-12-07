@@ -284,6 +284,7 @@ extension ConfigLoader {
         #   labels: [docker, small]      # extra pool labels (optional)
         #   fleet_labels: false          # replace-not-add: drop the fleet labels entirely
         #   min_idle: 1                  # idle registered runners kept for this pool
+        #   disk_gb: 40                  # disk each runner is expected to use, for planning only (sizes nothing; default 8)
         #   docker: true                 # Docker inside each runner (dockerd starts before it registers),
         #                                # pulling through kinhin's Docker Hub cache; docker: { cache: false } skips it;
         #                                # docker: { build_cache: true } keeps each runner's images and build cache
