@@ -30,7 +30,17 @@ final class ToolchainCachePrunerTests: XCTestCase {
     private func writeCacheFile(root: URL, relative: String, bytes: Int, ageDays: Double) throws {
         let url = root.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(repeating: 0x41, count: bytes).write(to: url)
+        // Sparse file: size (and thus the pruner's byte accounting) is `bytes`,
+        // but it costs a few bytes on disk instead of gigabytes of writes.
+        if bytes > 0 {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            let handle = try FileHandle(forWritingTo: url)
+            defer { try? handle.close() }
+            try handle.seek(toOffset: UInt64(bytes - 1))
+            try handle.write(contentsOf: Data([0x41]))
+        } else {
+            FileManager.default.createFile(atPath: url.path, contents: Data())
+        }
         let past = Date().addingTimeInterval(-ageDays * 86_400)
         try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: url.path)
     }
