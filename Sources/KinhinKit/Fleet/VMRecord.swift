@@ -97,6 +97,10 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Every job currently executing on this VM, one per busy runner, ordered by runner name. `job` is the first
     /// one's name, kept for surfaces and daemons that predate this field. Nil when nothing is running.
     public var runningJobs: [RunningJobStamp]?
+    /// Why a busy VM has no job name: its runners report busy, but the forge's in-progress runs in the polled set
+    /// carry none of their jobs (the job's repository may be outside the polled set, or the forge has not listed it
+    /// yet). Names the runner(s). Nil when the VM is attributed, or not busy.
+    public var unattributedReason: String?
     /// Live CPU/RAM, stamped onto status reads only (never persisted). Nil
     /// when not measurable or from a daemon predating the field.
     public var usage: ResourceUsage?
