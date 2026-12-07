@@ -50,6 +50,37 @@ extension ScalePlan {
         return max(0, unmet - unknown)
     }
 
+    /// The image a new Tart instance clones: the named or derived image with the most unmet queued
+    /// jobs, else the base image (nil). Ties go to a derived image. `active` counts the instances
+    /// that serve demand per image ("" = the base image).
+    /// The empty key is never a candidate image — the synthesized default entry (from `image_labels:`
+    /// or a Linux base) is base demand, not a cloneable name; its records already count under "",
+    /// and a "" clone source would break `tart clone` and queue the job forever.
+    ///
+    /// `priority` (the pinned jobs' images, in pin order) comes first: the first of them with unmet demand is chosen.
+    static func chooseImage(
+        queuedTart: Int, byImage: [String: Int], active: [String: Int], priority: [String] = []
+    ) -> String? {
+        guard !byImage.isEmpty else { return nil }
+        let derived = byImage.filter { !$0.key.isEmpty }
+        let derivedTotal = derived.values.reduce(0, +)
+        // Base demand: jobs on tart not matched to a named image, but never
+        // fewer than what the synthesized default entry counted (it is a
+        // subset of the same jobs, so the larger value is the honest one).
+        let baseDemand = max(queuedTart - derivedTotal, byImage[""] ?? 0)
+        let baseUnmet = baseDemand - (active[""] ?? 0)
+        for image in priority {
+            let unmet = image.isEmpty ? baseUnmet : (byImage[image] ?? 0) - (active[image] ?? 0)
+            if unmet > 0 { return image.isEmpty ? nil : image }
+        }
+        var best: (image: String?, unmet: Int) = (nil, baseUnmet)
+        for (image, count) in derived.sorted(by: { $0.key < $1.key }) {
+            let unmet = count - (active[image] ?? 0)
+            if unmet > 0, unmet >= best.unmet { best = (image, unmet) }
+        }
+        return best.unmet > 0 ? best.image : nil
+    }
+
     /// The image a new Tart slot clones (`chooseImage`), by each account's own unmet jobs when they are known.
     static func slotImage(records: [VMRecord], queuedTart: Int, input: Input) -> String? {
         if imageAware(input), !input.perAccount.images.isEmpty {
@@ -57,13 +88,15 @@ extension ScalePlan {
             for image in Set(input.imageDemand.keys).union([""]) {
                 unmet[image] = accountUnmet(IdleKey(runtime: .tart, image: image), records: records, input: input)
             }
-            return chooseImage(queuedTart: unmet.values.reduce(0, +), byImage: unmet, active: [:])
+            return chooseImage(
+                queuedTart: unmet.values.reduce(0, +), byImage: unmet, active: [:], priority: input.priorityImages)
         }
         var served: [String: Int] = [:]
         for record in records where pool(of: record, input: input) == .tart && servesImageDemand(record, input: input) {
             served[record.image ?? "", default: 0] += 1
         }
-        return chooseImage(queuedTart: queuedTart, byImage: input.imageDemand, active: served)
+        return chooseImage(
+            queuedTart: queuedTart, byImage: input.imageDemand, active: served, priority: input.priorityImages)
     }
 
     /// The member a slot belongs to; nil on a runtime without members.

@@ -24,6 +24,26 @@ final class NamedImageRoutingTests: XCTestCase {
         XCTAssertEqual(ImageRouting.image(for: ["xcode"], in: [plain, pinned])?.name, "a")
     }
 
+    // MARK: - Unservable labels
+
+    func testAJobNoImageOrBasePoolCanRunIsUnservable() {
+        let fleet = ["self-hosted", "macos", "arm64"]
+        let reason = ImageRouting.unservableReason(
+            labels: ["self-hosted", "kinhin-xcode"], images: [], poolLabels: fleet)
+        XCTAssertEqual(reason?.contains("kinhin-xcode"), true, reason ?? "nil")
+        XCTAssertNotNil(
+            ImageRouting.unservableReason(labels: ["kinhin-xcode"], images: [xcode], poolLabels: fleet),
+            "the xcode image's labels do not include kinhin-xcode")
+    }
+
+    func testAJobAnImageOrTheBasePoolCanRunIsServable() {
+        let fleet = ["self-hosted", "macos", "arm64"]
+        let kinhinXcode = KinhinConfig.ImageConfig(name: "xcode", labels: ["kinhin-xcode"])
+        XCTAssertNil(ImageRouting.unservableReason(labels: ["kinhin-xcode"], images: [kinhinXcode], poolLabels: fleet))
+        XCTAssertNil(ImageRouting.unservableReason(labels: ["self-hosted", "macOS"], images: [], poolLabels: fleet))
+        XCTAssertNil(ImageRouting.unservableReason(labels: nil, images: [], poolLabels: fleet))
+    }
+
     // MARK: - Config validation
 
     func testImageLabelsMustAddSomethingBeyondTheFleetLabels() {
