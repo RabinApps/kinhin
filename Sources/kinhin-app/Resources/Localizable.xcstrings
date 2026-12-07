@@ -36490,9 +36490,6 @@
         }
       }
     },
-    "This pool is turned off: it takes no jobs, and its runners drain." : {
-      "comment" : ".help in ContainerRuntimeCard"
-    },
     "This removes its account and token." : {
       "comment" : "Text in ConnectView",
       "localizations" : {

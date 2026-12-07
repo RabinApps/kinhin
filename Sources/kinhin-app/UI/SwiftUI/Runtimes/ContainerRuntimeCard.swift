@@ -83,10 +83,7 @@ struct ContainerRuntimeCard: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.sm) {
                 Text(verbatim: row.id).typeStyle(.emphasis).monospaced()
-                if !row.isEnabled {
-                    Chip("Off", tone: .neutral)
-                        .help("This pool is turned off: it takes no jobs, and its runners drain.")
-                }
+                if !row.isEnabled { Chip("Off", tone: .neutral) }
                 if let chip = RuntimesModel.builtChip(row.built) {
                     Chip(verbatim: chip.text, style: chip.style)
                 }
