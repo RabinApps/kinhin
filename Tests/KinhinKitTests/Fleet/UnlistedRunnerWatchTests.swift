@@ -74,13 +74,14 @@ final class UnlistedRunnerWatchTests: XCTestCase {
             registrationToken: "rt", activityTTL: .milliseconds(10))
     }
 
-    private func makeEngine(tart: FakeTart, idleGrace: Duration) -> FleetEngine {
+    private func makeEngine(tart: FakeTart, idleGrace: Duration, runnerCacheTTL: Duration? = nil) -> FleetEngine {
         FleetEngine(
             config: makeTestConfig(), github: FakeGitHub(), tart: tart, store: makeTestStore(), ssh: FakeSSH(),
             host: testHost,
             dependencies: .init(
                 tokenLoader: { _, _ in "t" }, exitWatchInterval: .milliseconds(20),
-                watchdog: Watchdog(livenessInterval: .seconds(3600), idleGrace: idleGrace)))
+                watchdog: Watchdog(livenessInterval: .seconds(3600), idleGrace: idleGrace),
+                runnerCacheTTL: runnerCacheTTL))
     }
 
     private func addInstance(_ id: String, to engine: FleetEngine, tart: FakeTart) {
@@ -223,7 +224,9 @@ final class UnlistedRunnerWatchTests: XCTestCase {
     func testAbsentRunnerListIsRememberedAcrossPolls() async throws {
         server.state.withLock { $0.tasks = ["running"] }
         let tart = FakeTart()
-        let engine = makeEngine(tart: tart, idleGrace: .seconds(30))
+        // No shared runner list between polls: every poll reaches `runners()`, so only the remembered 404 keeps the
+        // endpoint from being asked again.
+        let engine = makeEngine(tart: tart, idleGrace: .seconds(30), runnerCacheTTL: .zero)
         addInstance("kinhin-fj5", to: engine, tart: tart)
         let forge = makeForge()
         let task = watch("kinhin-fj5", engine: engine, forge: forge)

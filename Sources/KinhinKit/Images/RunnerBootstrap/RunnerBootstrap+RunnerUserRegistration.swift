@@ -56,7 +56,7 @@ extension RunnerBootstrap {
                 fi
                 kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
                   \(shellQuote(labelList)) \(shellQuote("\(name)-r\(index)")) \(shellQuote(work)) >/dev/null
-                \(credentialLockdownScript)
+                \(credentialLockdownScript(user: user))
 
                 """
             starts += """
@@ -76,12 +76,42 @@ extension RunnerBootstrap {
             """
     }
 
-    /// The JIT block for one isolated runner: the agent directory is prepared for its user, the encoded config is
-    /// written to `<agentdir>/.kinhin-jitconfig` (`secretFileScript`), then `run.sh` starts as that user. The `sh -c`
-    /// reads the file into `ACTIONS_RUNNER_INPUT_JITCONFIG` and removes it before `exec`, so the file is gone before
-    /// the job starts and the config is in no argv: the runner reads that variable in place of `--jitconfig` and
-    /// removes it from its own environment before any job runs. `runnerVersion`, when set, downloads the runner if
-    /// the template is missing (`runnerDownloadFallbackScript`); without it a missing template stops the block.
+    /// One isolated JIT runner: its Unix user, the directory it runs from and the config it starts with.
+    struct IsolatedJitRunner {
+        let user: RunnerUser
+        let encodedJitConfig: String
+        let directory: String
+        let templateDirectory: String
+        let workFolder: String?
+        let pidFile: String?
+        var runnerVersion: String? = nil
+        var runnerUserSudo: Bool = false
+    }
+
+    /// The JIT blocks for isolated runners, in one script. Every runner's directory is prepared before any runner
+    /// starts, so a runner that already serves jobs cannot pre-create or change another runner's cache directory
+    /// while that runner's setup is still pending. Each runner then starts with its encoded config in its own user.
+    static func isolatedJitRunnersBlock(_ runners: [IsolatedJitRunner]) -> String {
+        let setups = runners.map { runner in
+            runnerDirectorySetupScript(
+                user: runner.user, directory: runner.directory, template: runner.templateDirectory,
+                workDirectory: runner.workFolder?.hasPrefix("/") == true ? runner.workFolder : nil,
+                templateFallback: runner.runnerVersion.map {
+                    runnerDownloadFallbackScript(version: $0, directory: runner.directory, index: runner.user.index)
+                },
+                sudo: runner.runnerUserSudo)
+        }
+        let starts = runners.map(isolatedJitStartScript)
+        return """
+            set -euo pipefail
+            \(runnerUserPrelude)
+            # Prepare every runner's directory before any runner starts.
+            \(setups.joined(separator: "\n"))
+            \(starts.joined(separator: "\n"))
+            """
+    }
+
+    /// The JIT block for one isolated runner (see `isolatedJitRunnersBlock`).
     static func isolatedJitRunnerBlock(
         user: RunnerUser,
         encodedJitConfig: String,
@@ -92,35 +122,38 @@ extension RunnerBootstrap {
         runnerVersion: String? = nil,
         runnerUserSudo: Bool = false
     ) -> String {
-        let configFile = guestPathWord(directory + "/.kinhin-jitconfig")
+        isolatedJitRunnersBlock([
+            IsolatedJitRunner(
+                user: user, encodedJitConfig: encodedJitConfig, directory: directory,
+                templateDirectory: templateDirectory, workFolder: workFolder, pidFile: pidFile,
+                runnerVersion: runnerVersion, runnerUserSudo: runnerUserSudo)
+        ])
+    }
+
+    /// Starts one isolated JIT runner as its user. The encoded config is written to `<agentdir>/.kinhin-jitconfig`
+    /// (`secretFileScript`), then `run.sh` starts as that user. The `sh -c` reads the file into
+    /// `ACTIONS_RUNNER_INPUT_JITCONFIG` and removes it before `exec`, so the file is gone before the job starts and the
+    /// config is in no argv.
+    private static func isolatedJitStartScript(_ runner: IsolatedJitRunner) -> String {
+        let configFile = guestPathWord(runner.directory + "/.kinhin-jitconfig")
         let inner =
             "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
             + "exec ./run.sh > run.log 2>&1 </dev/null"
         let pidSetup =
-            pidFile.map {
+            runner.pidFile.map {
                 "mkdir -p \(shellQuote(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(shellQuote($0))"
             } ?? ""
-        let setup = runnerDirectorySetupScript(
-            user: user, directory: directory, template: templateDirectory,
-            workDirectory: workFolder?.hasPrefix("/") == true ? workFolder : nil,
-            templateFallback: runnerVersion.map {
-                runnerDownloadFallbackScript(version: $0, directory: directory, index: user.index)
-            },
-            sudo: runnerUserSudo)
         return """
-            set -euo pipefail
-            \(runnerUserPrelude)
-            \(setup)
-            cd \(guestPathWord(directory))
-            \(secretFileScript(value: encodedJitConfig, path: configFile, user: user))
+            cd \(guestPathWord(runner.directory))
+            \(secretFileScript(value: runner.encodedJitConfig, path: configFile, user: runner.user))
             # JIT runners are already registered by the scale-set API; config.sh does not take a JIT config.
-            kinhin_as \(user.name) sh -c \(shellQuote(inner)) sh \(configFile) >/dev/null 2>&1 </dev/null &
+            kinhin_as \(runner.user.name) sh -c \(shellQuote(inner)) sh \(configFile) >/dev/null 2>&1 </dev/null &
             runner_pid=$!
             \(pidSetup)
             sleep 2
             if ! kill -0 "$runner_pid" 2>/dev/null; then
               echo "runner exited immediately:"
-              $kinhin_sudo tail -n 20 run.log
+              kinhin_as \(runner.user.name) tail -n 20 run.log
               exit 1
             fi
             echo "runner started"
@@ -129,8 +162,9 @@ extension RunnerBootstrap {
 
     /// The isolated Gitea/Forgejo runner set. The binary is copied to `/opt/gitea-runner` when it was baked elsewhere
     /// (a tart VM's `$HOME/gitea-runner`), so runner users can execute it. Each runner's `run-N` directory lives
-    /// under `/opt/gitea-runner` and is handed to its user, with `config.yaml` and `joblogs` written first, as
-    /// root, so the daemon's log directory is the one kinhin streams. Every runner registers before any daemon
+    /// under `/opt/gitea-runner` and is handed to its user, with `config.yaml` (kinhin's content) and `joblogs`
+    /// written first by that user, so the daemon's log directory is the one kinhin streams and no root write lands
+    /// in a directory the runner user controls. Every runner registers before any daemon
     /// starts, as the GitHub body does: a started daemon already runs job code, and `register` takes its token
     /// through `--token` here, which `ps` shows while it runs.
     static func isolatedGiteaRegistrationBody(
@@ -145,6 +179,8 @@ extension RunnerBootstrap {
         let base = "/opt/gitea-runner"
         let binary = "\(base)/gitea-runner"
         let labelList = labels.joined(separator: ",")
+        // Written by the runner user into its own directory: a root `tee` there would follow a symlink it left.
+        let writeStdin = "rm -f \"$1\" && cat > \"$1\""
         var copyBinary = ""
         if agentDirectory != base {
             copyBinary = """
@@ -169,15 +205,14 @@ extension RunnerBootstrap {
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(runnerCount), as \(user.name).
                 \(setup)
-                $kinhin_sudo mkdir -p \(shellQuote(dir + "/joblogs"))
-                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' \(shellQuote(dir)) | $kinhin_sudo tee \(shellQuote(dir + "/config.yaml")) >/dev/null
-                $kinhin_sudo chown -R \(user.name):"$runner_group" \(shellQuote(dir))
+                kinhin_as \(user.name) mkdir -p \(shellQuote(dir + "/joblogs"))
+                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' \(shellQuote(dir)) | kinhin_as \(user.name) sh -c \(shellQuote(writeStdin)) sh \(shellQuote(dir + "/config.yaml"))
                 cd \(shellQuote(dir))
                 \(secretFileScript(value: token, path: tokenFile, user: user))
                 $kinhin_sudo rm -f .runner
                 kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(binary)) \(shellQuote(instance)) \\
                     \(tokenFile) \(shellQuote(labelList)) \(shellQuote(runnerName)) >/dev/null
-                \(credentialLockdownScript)
+                \(credentialLockdownScript(user: user))
 
                 """
             starts += """

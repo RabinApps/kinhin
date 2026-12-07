@@ -52,14 +52,23 @@ still run every runner of a shared guest as the SSH user
 and credential files belong to that user only. The image is still baked once, so the provision script does not change:
 
 - Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
-  state and config, `~/.rustup`, `~/.cargo/bin` and `~/.cargo/env`, and `~/.gem` (the gems the bake installs with
-  `gem install --user-install`, fastlane among them, with their executables on the runner's `PATH`). Mise's cache and
-  cargo's registry are not copied; each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
+  state and config, `~/.rustup`, `~/.cargo/bin` and `~/.cargo/env`, RubyGems' user directories (`~/.gem`,
+  `~/.local/share/gem`, whose `gem install --user-install` executables, fastlane among them, go on the runner's
+  `PATH`), `~/fvm`, and the `kinhin` buildx builder and context (`~/.docker/buildx/instances/kinhin` and the `kinhin`
+  context's entries in `~/.docker/contexts`; other contexts, their TLS keys and registry credentials are never copied).
+  On Linux, `/opt/flutter` is copied to `~/.kinhin-flutter` for each runner. With the shared cache mounted, fvm's SDKs
+  and global version are copied from the cache into each runner's own subdirectory of it. Mise's cache and cargo's
+  registry are not copied;
+  each user rebuilds them. Each copy is a clone on APFS and a reflink or full copy on Linux, so budget disk per runner
   ([Storage](hardware.md#storage)).
 - Homebrew (`/opt/homebrew`), `/usr/local/bin` and other system-wide installs are shared by every runner. Runner users
-  can run them but not change them, and have no sudo unless `runner_user_sudo: true`
-  ([Runner users in shared guests](security.md#runner-users-in-shared-guests)), so install what jobs need at bake time.
+  can run them but not change them, and have no sudo unless `runner_user_sudo: true`, so install what jobs need at
+  bake time. On a Linux guest with Docker, runner users can use the Docker socket, which gives root without sudo, so a
+  job there can change shared installs and read sibling runners' credentials even with `runner_user_sudo: false`
+  ([Runner users in shared guests](security.md#runner-users-in-shared-guests)).
 - A single-runner guest and a host-mode runner have no runner user and keep the shared layout.
+- GitLab, Buildkite, Azure DevOps and Bitbucket guests have no runner users either: every runner runs as the guest's
+  SSH user, in that forge's own directories.
 
 ## macOS with iOS simulators and an Android emulator
 
