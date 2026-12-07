@@ -121,6 +121,56 @@ final class ToolchainHelperScriptTests: XCTestCase {
         XCTAssertTrue(run.result.stderr.contains("kinhin-toolchain install node pnpm"), run.result.stderr)
     }
 
+    func testLinuxHelperRefusesToInstallWithoutRootOrSudo() {
+        let script = RunnerBootstrap.toolchainHelperScript(platform: .linux, mountPath: "/var/kinhin-cache")
+        XCTAssertTrue(script.contains("kt_require_privilege() {"), "the guard is defined")
+        XCTAssertTrue(script.contains(#"if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then"#), script)
+        XCTAssertTrue(script.contains("neither root nor sudo"), "the message names the cause")
+        XCTAssertTrue(script.contains("kinhin image prepare"), "the message names the fix")
+        XCTAssertTrue(
+            script.contains("docs/toolchains.md#which-install-path-fits-your-runner"), "the message links the docs")
+        XCTAssertNotNil(script.range(of: "install)\n  kt_require_privilege"), "the guard runs before any install")
+    }
+
+    func testMacOSHelperHasNoLinuxGuard() {
+        let script = RunnerBootstrap.toolchainHelperScript(platform: .macOS, mountPath: "/mnt/cache")
+        XCTAssertFalse(script.contains("kt_require_privilege"))
+        XCTAssertFalse(script.contains("neither root nor sudo"))
+    }
+
+    func testLinuxHelperStopsBeforeInstallingWithoutRootOrSudo() async throws {
+        let fm = FileManager.default
+        let stubDir = workDir.appendingPathComponent("stub")
+        let home = workDir.appendingPathComponent("home")
+        let log = workDir.appendingPathComponent("calls.log")
+        try fm.createDirectory(at: stubDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        // A non-root uid, and installers that would log if the helper reached them. No sudo on this PATH.
+        let stubs: [(String, String)] = [
+            ("id", "echo 1000\n"),
+            ("apt-get", "echo \"apt-get $*\" >> '\(log.path)'\n"),
+            ("mise", "echo \"mise $*\" >> '\(log.path)'\n"),
+        ]
+        for (name, body) in stubs {
+            let path = stubDir.appendingPathComponent(name)
+            try ("#!/bin/bash\n" + body).write(to: path, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path.path)
+        }
+        let script = workDir.appendingPathComponent("kinhin-toolchain")
+        try ToolchainCatalog.helperScript(for: .linux).write(to: script, atomically: true, encoding: .utf8)
+
+        let result = try await Shell().run(
+            [
+                "/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=\(stubDir.path):/bin", "/bin/bash", script.path,
+                "install", "jq",
+            ])
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(result.stderr.contains("neither root nor sudo"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("kinhin image prepare"), result.stderr)
+        XCTAssertFalse(result.stderr.contains("installing"), "no install step started: \(result.stderr)")
+        XCTAssertFalse(fm.fileExists(atPath: log.path), "no installer ran")
+    }
+
     // MARK: - Baking
 
     func testInstallSnippetRoundTripsThroughGzip() async throws {

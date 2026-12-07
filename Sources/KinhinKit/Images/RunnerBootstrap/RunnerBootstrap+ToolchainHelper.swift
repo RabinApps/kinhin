@@ -122,6 +122,8 @@ extension RunnerBootstrap {
             "  '\($0.id)') echo \($0.cacheVariables.joined(separator: " ")) ;;"
         }
         let providers = ToolchainRequirement.allCases.map(\.toolID).joined(separator: " ")
+        let guardFunction = privilegeGuardFunction(platform: platform)
+        let guardCall = platform == .linux ? "\n  kt_require_privilege" : ""
 
         return """
             #!/bin/bash
@@ -139,7 +141,7 @@ extension RunnerBootstrap {
             kt_die() {
               echo "kinhin-toolchain: $*" >&2
               exit 1
-            }
+            }\(guardFunction)
 
             kt_usage() {
               cat <<'KT_USAGE'
@@ -276,7 +278,7 @@ extension RunnerBootstrap {
             }
 
             case "${1:-}" in
-            install)
+            install)\(guardCall)
               shift
               kt_install "$@"
               ;;
@@ -289,6 +291,25 @@ extension RunnerBootstrap {
             esac
 
             """
+    }
+
+    /// The Linux helper's first check: a runner with neither root nor sudo cannot install anything per job (apt and
+    /// /usr/local/bin both need root), so it fails here with the fix instead of partway through an install. Empty
+    /// for macOS, whose helper is unchanged.
+    private static func privilegeGuardFunction(platform: ToolchainPlatform) -> String {
+        guard platform == .linux else { return "" }
+        let lines = [
+            "kt_require_privilege() {",
+            "  if [ \"$(id -u)\" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then",
+            "    echo \"kinhin-toolchain: this runner has neither root nor sudo, so per-job installs cannot run here.\" >&2",
+            "    echo \"  The tools must be baked into the image: set toolchains: on the container section or pool,\" >&2",
+            "    echo \"  then run 'kinhin image prepare' (it runs as root).\" >&2",
+            "    echo \"  See docs/toolchains.md#which-install-path-fits-your-runner\" >&2",
+            "    exit 1",
+            "  fi",
+            "}",
+        ]
+        return "\n\n" + lines.joined(separator: "\n")
     }
 
     /// One `kt_body` case arm embedding `body` in a quoted heredoc (no expansion).
