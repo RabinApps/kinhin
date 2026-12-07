@@ -81,6 +81,7 @@ stage() {
 # Path-aware gating: ask ci-changes.sh which Swift work this change needs.
 swift=1
 filter=""
+website=1
 if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
     files_tmp="$(mktemp)"
     if [[ $use_stdin -eq 1 ]]; then
@@ -103,11 +104,14 @@ if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
     if ! grep -q '[^[:space:]]' "$files_tmp" 2>/dev/null; then
         swift=1
         filter=""
+        website=1
     else
         ci_out="$(bash scripts/ci-changes.sh --stdin < "$files_tmp")"
         swift="$(printf '%s\n' "$ci_out" | sed -n 's/^swift=//p')"
         filter="$(printf '%s\n' "$ci_out" | sed -n 's/^filter=//p')"
+        website="$(printf '%s\n' "$ci_out" | sed -n 's/^website=//p')"
         if [[ $swift == "true" ]]; then swift=1; else swift=0; fi
+        if [[ $website == "true" ]]; then website=1; else website=0; fi
     fi
     echo "path-aware: swift=$swift filter=${filter:-<all>}"
 fi
@@ -167,8 +171,12 @@ bash scripts/docs-lint.sh
 stage "docs sync (code-derived blocks)"
 bash scripts/docs-sync.sh --check
 
-stage "website (content pipeline + dead links, typecheck, tests, next build)"
-bash scripts/website-check.sh
+if [[ $website -eq 1 ]]; then
+    stage "website (content pipeline + dead links, typecheck, tests, next build)"
+    bash scripts/website-check.sh
+else
+    stage "website (skipped: no docs/website changes)"
+fi
 
 stage "skills lint"
 bash scripts/skills-lint.sh
