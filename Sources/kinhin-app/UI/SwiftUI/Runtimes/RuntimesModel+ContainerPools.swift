@@ -91,19 +91,19 @@ extension RuntimesModel {
                 comment: "Container pool card: the pool's image; %@ is an image name"),
         ]
         if !pool.enabled {
-            // Off: its jobs do not wait for it (they go to another pool), so this replaces the unbuilt sentence.
+            // The Off chip names the state, so the line says what the pool does and what its mark does; its jobs do
+            // not wait for it (they go to another pool), so this replaces the unbuilt sentence.
             lines.append(
                 pool.isDefault
                     ? String(
-                        localized:
-                            "Off: this pool takes no jobs, so its default: mark waits until it is back on.",
+                        localized: "takes no jobs, and the Default mark applies again when it is back on.",
                         bundle: .l10n,
                         comment:
-                            "Container pool card: the pool is enabled: false and marked default: true; `default:` is a config key and stays verbatim"
+                            "Container pool card: the pool is turned off and marked Default; the Default mark is the card's checkbox"
                     )
                     : String(
-                        localized: "Off: this pool takes no jobs, and its runners drain.", bundle: .l10n,
-                        comment: "Container pool card: the pool is enabled: false"))
+                        localized: "takes no jobs, and its runners drain.", bundle: .l10n,
+                        comment: "Container pool card: the pool is turned off"))
         } else if built == false {
             lines.append(
                 String(

@@ -158,12 +158,12 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         XCTAssertFalse(big.isDefault)
         XCTAssertFalse(big.detail.contains("takes unmatched jobs"), big.detail)
         XCTAssertTrue(
-            big.detail.contains("Off: this pool takes no jobs, so its default: mark waits until it is back on."),
-            big.detail)
+            big.detail.contains("takes no jobs, and the Default mark applies again when it is back on."), big.detail)
+        XCTAssertFalse(big.detail.contains("Off:"), "the chip says Off; the detail line does not repeat it")
 
         let idle = try XCTUnwrap(rows.first { $0.id == "idle" })
         XCTAssertFalse(idle.isEnabled)
-        XCTAssertTrue(idle.detail.contains("Off: this pool takes no jobs, and its runners drain."), idle.detail)
+        XCTAssertTrue(idle.detail.contains("takes no jobs, and its runners drain."), idle.detail)
         XCTAssertFalse(idle.detail.contains("Not built yet"), "an off pool's jobs do not wait for it")
 
         let linux = try XCTUnwrap(rows.first { $0.id == "linux" })
@@ -171,7 +171,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         XCTAssertTrue(linux.isDefault, "the pool that takes jobs takes them by the rule")
         XCTAssertFalse(linux.isMarked)
         XCTAssertTrue(linux.detail.contains("takes unmatched jobs (fewest labels)"), linux.detail)
-        XCTAssertFalse(linux.detail.contains("Off"), linux.detail)
+        XCTAssertFalse(linux.detail.contains("takes no jobs"), linux.detail)
     }
 
     // MARK: - The card's Default checkbox

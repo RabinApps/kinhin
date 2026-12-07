@@ -24680,12 +24680,6 @@
         }
       }
     },
-    "Off: this pool takes no jobs, and its runners drain." : {
-      "comment" : "Container pool card: the pool is enabled: false"
-    },
-    "Off: this pool takes no jobs, so its default: mark waits until it is back on." : {
-      "comment" : "Container pool card: the pool is enabled: false and marked default: true; `default:` is a config key and stays verbatim"
-    },
     "OK" : {
       "comment" : "Dismiss button of an informational alert",
       "localizations" : {
@@ -33994,6 +33988,12 @@
           }
         }
       }
+    },
+    "takes no jobs, and its runners drain." : {
+      "comment" : "Container pool card: the pool is turned off"
+    },
+    "takes no jobs, and the Default mark applies again when it is back on." : {
+      "comment" : "Container pool card: the pool is turned off and marked Default; the Default mark is the card's checkbox"
     },
     "Takes the container jobs no pool's labels claim, and the instances whose pool is unknown" : {
       "comment" : ".help in ContainerRuntimeCard"
