@@ -31,9 +31,10 @@ extension KinhinConfig {
             dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             platform: LinuxPlatform = .arm64, pools: [Pool] = [], enabled: Bool = true,
             registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
-            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
+            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
         ) {
             self.dockerBuildCacheGB = dockerBuildCacheGB
+            self.diskGB = diskGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
             self.enabled = enabled
@@ -88,6 +89,9 @@ extension KinhinConfig {
         public var dockerBuildCache: Bool
         /// `docker: { build_cache_gb: N }`; nil = the default size.
         public var dockerBuildCacheGB: Int?
+        /// Disk (GB) each runner container is expected to use (`container.disk_gb`), for the planning footprint and
+        /// the disk guard. It sizes nothing: a container's root filesystem is not capped (see `docs/runtimes.md`).
+        public var diskGB: Int?
 
         /// The Docker Hub cache's proxy TTL in hours (`container.registry_cache_ttl_hours`): how long a cached layer
         /// or manifest is kept before Docker Hub is asked again. nil = `defaultRegistryCacheTTLHours`; 0 = never

@@ -40,6 +40,8 @@ extension KinhinConfig.ContainerConfig {
         /// What is baked into this pool's image: the pool's own `toolchains`, else the section's; nil = none.
         /// Each `tool@version` adds runner labels (see `ToolchainsConfig.runnerLabels`).
         public var toolchains: KinhinConfig.ToolchainsConfig?
+        /// Disk (GB) each of this pool's runners is expected to use (`disk_gb`); nil = the default estimate. Planning only.
+        public var diskGB: Int?
 
         /// The labels its runners register with: `labels` plus the baked toolchains' derived ones. `labels` stays as the
         /// file spells it, so a section or pool rewrite cannot write a derived label back (see
@@ -56,8 +58,9 @@ extension KinhinConfig.ContainerConfig {
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
             max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil,
-            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
+            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
         ) {
+            self.diskGB = diskGB
             self.dockerBuildCacheGB = dockerBuildCacheGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
@@ -87,7 +90,7 @@ extension KinhinConfig.ContainerConfig {
                 dockerBuildCache: section.dockerBuildCache, flags: section.flags,
                 platform: section.platform, enabled: section.enabled,
                 provisionScript: section.provisionScript, toolchains: section.toolchains,
-                dockerBuildCacheGB: section.dockerBuildCacheGB)
+                dockerBuildCacheGB: section.dockerBuildCacheGB, diskGB: section.diskGB)
         }
 
         /// Whether the pool's runners pull through the Docker Hub cache: Docker on, and the cache not turned off.

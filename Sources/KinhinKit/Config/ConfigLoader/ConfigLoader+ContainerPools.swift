@@ -114,6 +114,7 @@ extension ConfigLoader {
         }
         try requireSafeImageReference(image, key: "\(key).image")
         if let cpus = entry.cpus, cpus < 1 { throw ConfigError.invalid("\(key).cpus must be >= 1") }
+        let diskGB = try Self.validatedContainerDiskGB(entry.diskGB ?? defaults.diskGB, key: "\(key).disk_gb")
         if let mem = entry.memoryGB, mem < 2 { throw ConfigError.invalid("\(key).memory_gb must be >= 2") }
         let platform = try parsedContainerPlatform(entry.platform, key: "\(key).platform") ?? defaults.platform
         if let labels = entry.labels, labels.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
@@ -159,7 +160,13 @@ extension ConfigLoader {
                 try validatedProvisionScript($0, key: "\(key).provision_script")
             }
                 ?? defaults.provisionScript,
-            toolchains: toolchains, dockerBuildCacheGB: buildCacheGB)
+            toolchains: toolchains, dockerBuildCacheGB: buildCacheGB, diskGB: diskGB)
+    }
+
+    /// `disk_gb` on a container section or pool: at least 1 GB when set; nil keeps the default estimate.
+    static func validatedContainerDiskGB(_ value: Int?, key: String) throws -> Int? {
+        if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
+        return value
     }
 
     static func validatedBuildCacheGB(_ value: Int?, key: String) throws -> Int? {

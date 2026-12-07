@@ -100,6 +100,8 @@ public struct PartialConfig: Decodable {
         var baseImage: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) each runner in this pool is expected to use, for planning and the disk guard (`disk_gb`).
+        var diskGB: Int?
         /// `true` / `false`, or `{ cache: false }` (see `PartialDockerSetting`).
         var docker: PartialDockerSetting?
         var flags: [String]?
@@ -126,6 +128,7 @@ public struct PartialConfig: Decodable {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case docker
             case flags
             case platform
@@ -146,6 +149,8 @@ public struct PartialConfig: Decodable {
         var baseImage: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) each runner in this pool is expected to use, for planning and the disk guard (`disk_gb`).
+        var diskGB: Int?
         var docker: PartialDockerSetting?
         var flags: [String]?
         var max: Int?
@@ -168,6 +173,7 @@ public struct PartialConfig: Decodable {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case docker
             case flags
             case max
