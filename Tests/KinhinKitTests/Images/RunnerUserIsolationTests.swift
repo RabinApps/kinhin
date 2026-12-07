@@ -63,6 +63,13 @@ final class RunnerUserIsolationTests: XCTestCase {
         let lockdown =
             script.components(separatedBy: "chmod 0600 .credentials .credentials_rsaparams .runner").count - 1
         XCTAssertEqual(lockdown, 3, "one credential lockdown per runner")
+        // The runner user owns those files, so it changes their mode: a root chmod would follow a symlink it left.
+        for index in 1...3 {
+            XCTAssertTrue(
+                script.contains("kinhin_as kinhin-r\(index) chmod 0600 .credentials .credentials_rsaparams .runner"),
+                "lockdown not run as runner \(index)")
+        }
+        XCTAssertFalse(script.contains("$kinhin_sudo chmod 0600 .credentials"), script)
     }
 
     func testTokenReachesEachRunnerThroughAShellQuotedFileAndSingleRunnerScriptIsUnchanged() {
@@ -137,8 +144,8 @@ final class RunnerUserIsolationTests: XCTestCase {
         let script = isolatedMacScript()
         XCTAssertTrue(
             script.contains(
-                "for kinhin_rel in .local/share/mise .local/state/mise .config/mise .rustup .cargo/bin .cargo/env .gem; do"
-            ),
+                "for kinhin_rel in .local/share/mise .local/state/mise .config/mise .rustup .cargo/bin .cargo/env"
+                    + " .gem .local/share/gem fvm .docker/buildx/instances .docker/contexts; do"),
             script)
         for index in 1...3 {
             XCTAssertTrue(
@@ -156,9 +163,12 @@ final class RunnerUserIsolationTests: XCTestCase {
         // Idempotent, and checked through sudo: the runner's home is 0700, so the SSH user cannot look inside it.
         XCTAssertTrue(
             script.contains("! $kinhin_sudo test -e \"$kinhin_user_home/$kinhin_rel\""), "copy must be idempotent")
-        XCTAssertTrue(script.contains("chown -R kinhin-r2:\"$runner_group\" \"$kinhin_user_home/$kinhin_rel\""), script)
+        XCTAssertTrue(
+            script.contains(
+                "kinhin_copy_private \"$kinhin_template_home/$kinhin_rel\" \"$kinhin_user_home/$kinhin_rel\""
+                    + " kinhin-r2:\"$runner_group\""), script)
 
-        let copy = try XCTUnwrap(script.range(of: "kinhin_copy_tree \"$kinhin_template_home/$kinhin_rel\""))
+        let copy = try XCTUnwrap(script.range(of: "kinhin_copy_private \"$kinhin_template_home/$kinhin_rel\""))
         let firstRegistration = try XCTUnwrap(
             script.range(of: "kinhin_as kinhin-r1 sh -c 'ACTIONS_RUNNER_INPUT_TOKEN=\"$(cat \"$2\")\""))
         XCTAssertLessThan(copy.lowerBound, firstRegistration.lowerBound, "toolchains are copied before registration")
@@ -187,6 +197,7 @@ final class RunnerUserIsolationTests: XCTestCase {
                 PATH=/Users/admin/.local/share/mise/shims:/opt/homebrew/bin:/usr/bin:/bin
                 export HOME PATH
                 \(RunnerBootstrap.runnerUserPrelude)
+                kinhin_flutter_sdk=/nonexistent-kinhin-flutter
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
                 if [ "\(os)" = Darwin ]; then kinhin_home_of() { printf '%s' "/Users/$1"; }; fi
@@ -210,29 +221,35 @@ final class RunnerUserIsolationTests: XCTestCase {
         }
     }
 
-    /// `gem install --user-install` puts executables in the runner's own gem directory, which no login profile adds to
-    /// PATH: `kinhin_as` puts it there, so a baked gem (fastlane among them) still runs as the runner user.
+    /// `gem install --user-install` puts executables in a gem bin directory that no login profile adds to PATH:
+    /// `kinhin_as` puts the runner's copy of each one the template home has first, so a baked gem (fastlane among
+    /// them) still runs as the runner user. The template home is listed, since the runner's own home is 0700.
     func testKinhinAsPutsTheRunnerUsersGemBinOnPath() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-gem-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent(".gem/ruby/3.3.0/bin"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        let template = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-gem-\(UUID().uuidString)")
+        for dir in [".gem/ruby/3.3.0/bin", ".local/share/gem/ruby/3.4.0/bin"] {
+            try FileManager.default.createDirectory(
+                at: template.appendingPathComponent(dir), withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(at: template) }
         let script = """
             set -euo pipefail
-            HOME=/Users/admin
+            HOME=\(RunnerBootstrap.shellQuote(template.path))
             PATH=/usr/bin:/bin
             export HOME PATH
             \(RunnerBootstrap.runnerUserPrelude)
             uname() { echo Darwin; }
-            kinhin_home_of() { printf '%s' \(root.path); }
+            kinhin_home_of() { printf '%s' "/Users/$1"; }
             sudo() { printf '%s\\n' "$@"; }
             kinhin_as kinhin-r1 printenv PATH
             """
         let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 10)
         XCTAssertTrue(result.succeeded, result.stderr)
         XCTAssertTrue(
-            result.stdout.contains("PATH=\(root.path)/.gem/ruby/3.3.0/bin:"),
+            result.stdout.contains(
+                "PATH=/Users/kinhin-r1/.local/share/gem/ruby/3.4.0/bin"
+                    + ":/Users/kinhin-r1/.gem/ruby/3.3.0/bin:/usr/bin:/bin"),
             "gem executables are not on the runner's PATH: \(result.stdout)")
+        XCTAssertFalse(result.stdout.contains(template.path), "the template home reached the runner's PATH")
     }
 
     /// The agent template can carry a registration identity when a base image was baked after one was configured. An
@@ -319,15 +336,11 @@ final class RunnerUserIsolationTests: XCTestCase {
         XCTAssertFalse(block.contains("--jitconfig abc'def"), "config reached the script unquoted")
         XCTAssertTrue(
             block.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote("abc'def")) > "), block)
-        // Owner and mode are set while the config is still in the SSH user's staging spot, then it is moved in.
+        // The runner user writes the config itself from the SSH user's staging file: nothing privileged touches it.
         XCTAssertTrue(
             block.contains(
-                "$kinhin_sudo chown kinhin-r2:\"$runner_group\" \"$kinhin_template_home/.kinhin-stage-2\""), block)
-        XCTAssertTrue(block.contains("$kinhin_sudo chmod 0600 \"$kinhin_template_home/.kinhin-stage-2\""), block)
-        XCTAssertTrue(
-            block.contains(
-                "$kinhin_sudo mv -f \"$kinhin_template_home/.kinhin-stage-2\" '/opt/actions-runner-2/.kinhin-jitconfig'"
-            ),
+                "if ! kinhin_as kinhin-r2 sh -c 'umask 077; rm -f \"$1\" && cat > \"$1\"' sh"
+                    + " '/opt/actions-runner-2/.kinhin-jitconfig' < \"$kinhin_template_home/.kinhin-stage-2\"; then"),
             block)
         XCTAssertTrue(block.contains("echo $! > '/var/run/kinhin-x-r2.pid'"), block)
         XCTAssertTrue(block.contains("kill -0 \"$runner_pid\""), block)
@@ -389,21 +402,21 @@ final class RunnerUserIsolationTests: XCTestCase {
     /// Each secret is written by printf under umask 077, handed to its runner user, mode 0600, and removed after use.
     func testSecretFilesAreWrittenPrivatelyAndRemovedAfterUse() {
         let script = isolatedMacScript(runners: 3)
+        // The runner user writes its own token file (umask 077) from the staging file in the SSH user's home, on
+        // standard input: no argv carries the token and nothing privileged touches the runner's directory.
         for index in 1...3 {
             XCTAssertTrue(
                 script.contains(
-                    "$kinhin_sudo chown kinhin-r\(index):\"$runner_group\" \"$kinhin_template_home/.kinhin-stage-\(index)\""
-                ),
-                "token file not handed to runner \(index)")
-            XCTAssertTrue(
-                script.contains("$kinhin_sudo chmod 0600 \"$kinhin_template_home/.kinhin-stage-\(index)\""),
-                "token file not 0600 for runner \(index)")
+                    "if ! kinhin_as kinhin-r\(index) sh -c 'umask 077; rm -f \"$1\" && cat > \"$1\"' sh"
+                        + " '/opt/actions-runner-\(index)/.kinhin-token'"
+                        + " < \"$kinhin_template_home/.kinhin-stage-\(index)\"; then"),
+                "token file not written by runner \(index)")
+            XCTAssertTrue(script.contains("rm -f \"$kinhin_template_home/.kinhin-stage-\(index)\""), script)
         }
-        // The staging file in the SSH user's home is moved into place by sudo (paths only in argv).
-        XCTAssertTrue(
-            script.contains(
-                "$kinhin_sudo mv -f \"$kinhin_template_home/.kinhin-stage-2\" '/opt/actions-runner-2/.kinhin-token'"),
-            "token file not moved into the runner's directory")
+        XCTAssertFalse(script.contains("/.kinhin-token' || {"), script)
+        XCTAssertFalse(script.contains("$kinhin_sudo mv -f \"$kinhin_template_home/.kinhin-stage"), script)
+        XCTAssertFalse(script.contains("$kinhin_sudo chown kinhin-r2:\"$runner_group\" '/opt/actions-runner-2/.kinhin"))
+        XCTAssertFalse(script.contains("$kinhin_sudo chmod 0600 '/opt/actions-runner-2/.kinhin"), script)
         // `remove` reads the token but keeps the file; `register` reads it and removes it.
         XCTAssertTrue(
             script.contains(

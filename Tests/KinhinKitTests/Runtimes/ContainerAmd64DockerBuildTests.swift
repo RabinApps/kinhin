@@ -37,7 +37,8 @@ final class ContainerAmd64DockerBuildTests: XCTestCase {
             try await registrationScript(docker: true, platform: .arm64),
             try await registrationScript(docker: false, platform: .amd64),
         ] {
-            XCTAssertFalse(script.contains("buildx"), script)
+            // No builder step. (An isolated script still names `.docker/buildx/instances` in its toolchain copy.)
+            XCTAssertFalse(script.contains("docker buildx"), script)
             XCTAssertFalse(script.contains("BUILDX_BUILDER"), script)
         }
     }

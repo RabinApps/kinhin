@@ -56,7 +56,7 @@ extension RunnerBootstrap {
                 fi
                 kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
                   \(shellQuote(labelList)) \(shellQuote("\(name)-r\(index)")) \(shellQuote(work)) >/dev/null
-                \(credentialLockdownScript)
+                \(credentialLockdownScript(user: user))
 
                 """
             starts += """
@@ -120,7 +120,7 @@ extension RunnerBootstrap {
             sleep 2
             if ! kill -0 "$runner_pid" 2>/dev/null; then
               echo "runner exited immediately:"
-              $kinhin_sudo tail -n 20 run.log
+              kinhin_as \(user.name) tail -n 20 run.log
               exit 1
             fi
             echo "runner started"
@@ -129,8 +129,9 @@ extension RunnerBootstrap {
 
     /// The isolated Gitea/Forgejo runner set. The binary is copied to `/opt/gitea-runner` when it was baked elsewhere
     /// (a tart VM's `$HOME/gitea-runner`), so runner users can execute it. Each runner's `run-N` directory lives
-    /// under `/opt/gitea-runner` and is handed to its user, with `config.yaml` and `joblogs` written first, as
-    /// root, so the daemon's log directory is the one kinhin streams. Every runner registers before any daemon
+    /// under `/opt/gitea-runner` and is handed to its user, with `config.yaml` (kinhin's content) and `joblogs`
+    /// written first by that user, so the daemon's log directory is the one kinhin streams and no root write lands
+    /// in a directory the runner user controls. Every runner registers before any daemon
     /// starts, as the GitHub body does: a started daemon already runs job code, and `register` takes its token
     /// through `--token` here, which `ps` shows while it runs.
     static func isolatedGiteaRegistrationBody(
@@ -145,6 +146,8 @@ extension RunnerBootstrap {
         let base = "/opt/gitea-runner"
         let binary = "\(base)/gitea-runner"
         let labelList = labels.joined(separator: ",")
+        // Written by the runner user into its own directory: a root `tee` there would follow a symlink it left.
+        let writeStdin = "rm -f \"$1\" && cat > \"$1\""
         var copyBinary = ""
         if agentDirectory != base {
             copyBinary = """
@@ -169,15 +172,14 @@ extension RunnerBootstrap {
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(runnerCount), as \(user.name).
                 \(setup)
-                $kinhin_sudo mkdir -p \(shellQuote(dir + "/joblogs"))
-                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' \(shellQuote(dir)) | $kinhin_sudo tee \(shellQuote(dir + "/config.yaml")) >/dev/null
-                $kinhin_sudo chown -R \(user.name):"$runner_group" \(shellQuote(dir))
+                kinhin_as \(user.name) mkdir -p \(shellQuote(dir + "/joblogs"))
+                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' \(shellQuote(dir)) | kinhin_as \(user.name) sh -c \(shellQuote(writeStdin)) sh \(shellQuote(dir + "/config.yaml"))
                 cd \(shellQuote(dir))
                 \(secretFileScript(value: token, path: tokenFile, user: user))
                 $kinhin_sudo rm -f .runner
                 kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(binary)) \(shellQuote(instance)) \\
                     \(tokenFile) \(shellQuote(labelList)) \(shellQuote(runnerName)) >/dev/null
-                \(credentialLockdownScript)
+                \(credentialLockdownScript(user: user))
 
                 """
             starts += """

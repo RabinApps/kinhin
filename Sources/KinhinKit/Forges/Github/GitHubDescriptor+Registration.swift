@@ -90,13 +90,15 @@ extension GitHubDescriptor {
         let runnerCount = request.runnerCount
         if case .jitConfig = forge.registration, runnerCount > 1 {
             // Isolated: runner N is user kinhin-rN in /opt/actions-runner-N (see RunnerBootstrap+RunnerUser.swift).
+            // The JIT config fixes the work folder at generate time (`_work`, inside the agent directory, see
+            // GitHubScaleSetForge), so no separate work directory is made, and no pid file is written: nothing reads
+            // one.
             return try orderedJitConfigs(request).enumerated().map { index, config in
                 let number = index + 1
                 return RunnerBootstrap.isolatedJitRunnerBlock(
                     user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
                     directory: "/opt/actions-runner-\(number)", templateDirectory: "/opt/actions-runner",
-                    workFolder: "/opt/work-\(number)", pidFile: "/var/run/kinhin-\(name)-r\(number).pid",
-                    runnerUserSudo: request.route.runnerUserSudo)
+                    workFolder: nil, pidFile: nil, runnerUserSudo: request.route.runnerUserSudo)
             }.joined(separator: "\n")
         }
         if case .jitConfig = forge.registration {

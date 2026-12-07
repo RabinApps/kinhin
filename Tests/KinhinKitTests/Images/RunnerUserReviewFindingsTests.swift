@@ -1,0 +1,170 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+/// Reviewer findings on per-runner Unix users: no root write through a runner-controlled symlink, a buildx builder
+/// and shared-cache directories each runner user can use, a sudoers stage an interrupted run cannot wedge, entry-wise
+/// PATH rewriting, the session variables a job expects, and an unset HOME.
+final class RunnerUserReviewFindingsTests: XCTestCase {
+    private func bash(_ script: String) async throws -> ShellResult {
+        try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 20)
+    }
+
+    private func scratch() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-review-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// The prelude with `uname`, `sudo` and the home lookup stubbed, as the user running the test.
+    private func prelude(os: String, home: String) -> String {
+        """
+        set -euo pipefail
+        HOME=\(RunnerBootstrap.shellQuote(home))
+        \(RunnerBootstrap.runnerUserPrelude)
+        kinhin_sudo=""
+        kinhin_flutter_sdk=/nonexistent-kinhin-flutter
+        uname() { echo \(os); }
+        kinhin_home_of() { printf '%s' "/home/$1"; }
+        sudo() { printf '%s\\n' "$@"; }
+        """
+    }
+
+    // MARK: R1: symlinks in the runner's home
+
+    /// A symlink anywhere on a target path in the runner's home stops the copy before root writes through it.
+    func testNoSymlinkRefusesALinkOnTheTargetPath() async throws {
+        let dir = try scratch()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let home = dir.appendingPathComponent("home")
+        try FileManager.default.createDirectory(
+            at: home.appendingPathComponent(".local"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: home.appendingPathComponent(".local/share").path, withDestinationPath: "/etc")
+        let script = """
+            \(prelude(os: "Darwin", home: dir.path))
+            kinhin_no_symlink \(RunnerBootstrap.shellQuote(home.path)) .config/mise
+            if kinhin_no_symlink \(RunnerBootstrap.shellQuote(home.path)) .local/share/mise 2>/dev/null; then
+              echo "a symlinked parent was accepted" >&2; exit 1
+            fi
+            """
+        let result = try await bash(script)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        let copy = RunnerBootstrap.toolchainHomeCopyScript(user: .init(index: 2))
+        let check = try XCTUnwrap(copy.range(of: "kinhin_no_symlink \"$kinhin_user_home\" \"$kinhin_rel\""))
+        let write = try XCTUnwrap(copy.range(of: "kinhin_copy_private \"$kinhin_template_home/$kinhin_rel\""))
+        XCTAssertLessThan(check.lowerBound, write.lowerBound)
+        XCTAssertTrue(copy.contains("kinhin_no_symlink \"$kinhin_user_home\" .kinhin-flutter"), copy)
+    }
+
+    /// A template copy over a runner-owned directory with no `config.sh` starts from an empty directory.
+    func testTemplateCopyRemovesTheOldDirectoryFirst() throws {
+        let setup = RunnerBootstrap.runnerDirectorySetupScript(
+            user: .init(index: 2), directory: "/opt/actions-runner-2", template: "/opt/actions-runner")
+        let remove = try XCTUnwrap(setup.range(of: "$kinhin_sudo rm -rf '/opt/actions-runner-2'\n"))
+        let copy = try XCTUnwrap(setup.range(of: "$kinhin_sudo cp -a '/opt/actions-runner/.' '/opt/actions-runner-2'/"))
+        XCTAssertLessThan(remove.lowerBound, copy.lowerBound)
+    }
+
+    // MARK: R2: buildx builder per runner user
+
+    func testBuildxInstancesAndContextsAreCopiedButNotDockerCredentials() {
+        XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains(".docker/buildx/instances"))
+        XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains(".docker/contexts"))
+        XCTAssertFalse(RunnerBootstrap.toolchainHomePaths.contains(".docker"), "config.json holds credentials")
+        XCTAssertFalse(RunnerBootstrap.toolchainHomePaths.contains(".docker/config.json"))
+    }
+
+    // MARK: R3: shared caches
+
+    func testEachRunnerUserGetsItsOwnSharedCacheDirectory() async throws {
+        let exports = RunnerBootstrap.cacheEnvExports(
+            cacheEnvs: [ToolchainCacheEnv(variable: "GRADLE_USER_HOME", subdirectory: "gradle")],
+            mountPath: "/mnt/cache")
+        XCTAssertTrue(exports.hasSuffix("KINHIN_CACHE_MOUNT=\"/mnt/cache\""), exports)
+        let setup = RunnerBootstrap.runnerDirectorySetupScript(
+            user: .init(index: 2), directory: "/opt/actions-runner-2", template: nil)
+        XCTAssertTrue(setup.contains("kinhin_cache_dirs kinhin-r2"), setup)
+        let script = """
+            \(prelude(os: "Linux", home: "/root"))
+            kinhin_sudo=sudo
+            KINHIN_CACHE_MOUNT=/mnt/cache
+            GRADLE_USER_HOME=/mnt/cache/gradle
+            KINHIN_FORWARD_ENV="$KINHIN_FORWARD_ENV GRADLE_USER_HOME"
+            kinhin_cache_dirs kinhin-r2
+            """
+        let result = try await bash(script)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        let lines = result.stdout.split(separator: "\n").map(String.init)
+        XCTAssertTrue(lines.contains("chmod") && lines.contains("1777"), "\(lines)")
+        XCTAssertTrue(lines.contains("GRADLE_USER_HOME=/mnt/cache/gradle/kinhin-r2"), "\(lines)")
+        XCTAssertTrue(lines.contains("/mnt/cache/gradle/kinhin-r2"), "the user's own directory: \(lines)")
+    }
+
+    // MARK: R5: sudoers stage
+
+    func testSudoersStageLeftByAnInterruptedRunIsRemovedFirst() throws {
+        let script = RunnerBootstrap.runnerUserSudoersScript(.init(index: 2), sudo: true)
+        let stage = "\"$kinhin_template_home/.kinhin-sudoers-2\""
+        let remove = try XCTUnwrap(script.range(of: "$kinhin_sudo rm -f \(stage)\n"))
+        let write = try XCTUnwrap(script.range(of: "(umask 077; printf"))
+        XCTAssertLessThan(remove.lowerBound, write.lowerBound)
+    }
+
+    // MARK: R6, R8, R9: environment
+
+    /// PATH is rewritten entry by entry: only entries under the template home move, not one that merely contains
+    /// it; session variables are forwarded and moved to the runner's home.
+    func testPathAndSessionVariablesAreRewrittenEntryByEntry() async throws {
+        let script = """
+            \(prelude(os: "Linux", home: "/home/admin"))
+            kinhin_sudo=sudo
+            PATH=/home/admin/bin:/x/home/admin/bin:/home/admin2/bin:/usr/bin
+            JAVA_HOME=/home/admin/.local/share/mise/installs/java/21
+            LANG=C.UTF-8
+            export JAVA_HOME LANG
+            unset ANDROID_HOME
+            kinhin_as kinhin-r1 true
+            """
+        let result = try await bash(script)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        let lines = result.stdout.split(separator: "\n").map(String.init)
+        let expectedPath = "PATH=/home/kinhin-r1/bin:/x/home/admin/bin:/home/admin2/bin:/usr/bin"
+        XCTAssertTrue(lines.contains(expectedPath), "\(lines)")
+        XCTAssertTrue(lines.contains("JAVA_HOME=/home/kinhin-r1/.local/share/mise/installs/java/21"), "\(lines)")
+        XCTAssertTrue(lines.contains("LANG=C.UTF-8"), "\(lines)")
+        XCTAssertFalse(lines.contains { $0.hasPrefix("ANDROID_HOME=") }, "unset variables are not invented")
+    }
+
+    func testUnsetHomeIsTakenFromTheUserDatabase() async throws {
+        let script = """
+            set -euo pipefail
+            unset HOME
+            \(RunnerBootstrap.runnerUserPrelude)
+            printf '%s' "$kinhin_template_home"
+            """
+        let result = try await bash(script)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        XCTAssertEqual(result.stdout, NSHomeDirectoryForUser(NSUserName()))
+    }
+
+    // MARK: R7, R11
+
+    func testIsolatedContainerJitMakesNoWorkDirectoryOrPidFile() throws {
+        let block = RunnerBootstrap.isolatedJitRunnerBlock(
+            user: .init(index: 2), encodedJitConfig: "abc", directory: "/opt/actions-runner-2",
+            templateDirectory: "/opt/actions-runner", workFolder: nil, pidFile: nil)
+        XCTAssertFalse(block.contains("/opt/work-2"), block)
+        XCTAssertFalse(block.contains(".pid"), block)
+    }
+
+    func testFvmCacheIsCopiedAndItsLinksRepointed() {
+        XCTAssertTrue(RunnerBootstrap.toolchainHomePaths.contains("fvm"))
+        let copy = RunnerBootstrap.toolchainHomeCopyScript(user: .init(index: 2))
+        XCTAssertTrue(copy.contains("kinhin_as kinhin-r2 sh -c 'find \"$1\" -type l"), copy)
+    }
+}

@@ -79,7 +79,8 @@ final class RunnerUserPrivilegeTests: XCTestCase {
             let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 10)
             XCTAssertTrue(result.succeeded, "\(os): \(result.stderr)")
             let lines = result.stdout.split(separator: "\n").map(String.init)
-            XCTAssertTrue(lines.contains("NPM_CONFIG_CACHE=\(cache.path)/npm"), "\(os): \(lines)")
+            // Each runner user gets its own subdirectory of the shared cache (a sibling's files are not writable).
+            XCTAssertTrue(lines.contains("NPM_CONFIG_CACHE=\(cache.path)/npm/kinhin-r1"), "\(os): \(lines)")
             XCTAssertFalse(lines.contains { $0.hasPrefix("GRADLE_USER_HOME=") }, "\(os): unset variable forwarded")
             XCTAssertEqual(lines.last, "true", "\(os): the command must stay last: \(lines)")
         }
