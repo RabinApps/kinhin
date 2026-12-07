@@ -69,6 +69,7 @@ extension ConfigLoader {
         vm:
           cpu: 4          # vCPUs per runner VM
           memory_gb: 8    # RAM per runner VM
+          # disk_gb: 120  # Tart: grow each VM's virtual disk to this size (grow only)
           ephemeral: true # fresh VM per job (recommended)
 
         # Tart image to clone. Prepare it first with: kinhin image prepare
@@ -124,6 +125,7 @@ extension ConfigLoader {
         # tart_path: /opt/homebrew/bin/tart
         # tart_softnet: true   # isolate runner VMs from each other and the LAN (needs softnet; see docs/runtimes.md)
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).
+        # runner_user_sudo: true  # give kinhin-rN users in shared guests passwordless sudo (default off; docs/security.md)
         # token_ttl: 3000      # seconds to cache the runner registration token
 
         # Optional: keep the large trees on another volume (an external disk).

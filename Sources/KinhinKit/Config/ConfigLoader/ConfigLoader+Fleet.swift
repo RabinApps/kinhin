@@ -66,10 +66,17 @@ extension ConfigLoader {
         if let e = vm.ephemeral { cfg.vm.ephemeral = e }
         if let cpu = vm.cpu { cfg.vm.cpuCount = cpu }
         if let mem = vm.memoryGB { cfg.vm.memoryGB = mem }
+        if let disk = vm.diskGB {
+            guard disk >= 1 else { throw ConfigError.invalid("vm.disk_gb must be >= 1") }
+            cfg.vm.diskGB = disk
+            // The planning footprint follows the real disk unless `disk_gb` says otherwise.
+            if cfg.diskGB == nil { cfg.diskGB = disk }
+        }
     }
 
     /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
-    /// `tart_path`, `tart_softnet`, `provision_script`: everything about the Tart VM images.
+    /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `provision_script`: everything about the Tart VM images, plus
+    /// whether a shared guest's runner users get sudo.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
         if let image = partial.image {
             guard !image.isEmpty else { throw ConfigError.invalid("image must not be empty") }
@@ -118,6 +125,7 @@ extension ConfigLoader {
         }
         if let tartPath = partial.tartPath { cfg.tartPath = tartPath }
         if let softnet = partial.tartSoftnet { cfg.tartSoftnet = softnet }
+        if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
         if let provision = partial.provisionScript {
             guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ConfigError.invalid(

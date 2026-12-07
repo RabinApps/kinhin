@@ -214,8 +214,10 @@ final class FleetEngineTests: XCTestCase {
         // One registration script per VM; each mentions both indexed runners.
         XCTAssertEqual(ssh.scripts.count, 2)
         for script in ssh.scripts {
-            XCTAssertTrue(script.contains("--name '") && script.contains("-r1"))
-            XCTAssertTrue(script.contains("-r2"))
+            // Isolated per-runner users (the multi-runner default): each indexed name is a quoted argument to
+            // `config.sh` (`'<vm>-rN'`), and each runner starts as its own user (`kinhin_as <vm>-rN`).
+            XCTAssertTrue(script.contains("-r1'") && script.contains("kinhin_as kinhin-r1 "))
+            XCTAssertTrue(script.contains("-r2'") && script.contains("kinhin_as kinhin-r2 "))
         }
 
         // r1 goes busy while r2 sits idle-registered; r1 finishing and
