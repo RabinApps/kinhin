@@ -98,12 +98,12 @@ public enum KeychainTokenStore {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
             var add = query
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let status = SecItemAdd(add as CFDictionary, nil)
+            let status = secItemAdd(add as CFDictionary)
             guard status == errSecSuccess else { throw TokenError.unhandled(status) }
         } else if update != errSecSuccess {
             throw TokenError.unhandled(update)
@@ -377,9 +377,9 @@ extension KeychainTokenStore {
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
-            let status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+            let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
             guard status == errSecSuccess else { throw TokenError.unhandled(status) }
         } else if update != errSecSuccess {
             throw TokenError.unhandled(update)
@@ -430,9 +430,9 @@ extension KeychainTokenStore {
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
-            let status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+            let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
             guard status == errSecSuccess else { throw TokenError.unhandled(status) }
         } else if update != errSecSuccess {
             throw TokenError.unhandled(update)

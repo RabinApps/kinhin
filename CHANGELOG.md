@@ -26,6 +26,7 @@
 - Switching the Docker pool off (`docker.enabled: false`) no longer leaves its records without a runtime: containers
   left from when it was on still resume, recover and tear down through Docker, while new work never routes there. The
   orphan sweep stops warning about a switched-off pool that has no records left, and still warns while records remain.
+- Saving a token (or an alert or telemetry token) no longer blocks forever when the login keychain is locked and nobody can answer its unlock prompt — on a headless machine the write now fails after a few seconds as `errSecInteractionNotAllowed` (“keychain not writable”), which callers already report, instead of hanging. This also unhangs CI on headless runners, whose locked keychain stalled the test suite in `SecItemAdd`.
 
 ## v0.0.1-beta-9
 
