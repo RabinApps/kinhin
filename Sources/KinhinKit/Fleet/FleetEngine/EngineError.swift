@@ -34,11 +34,19 @@ public enum EngineError: LocalizedError, Sendable {
     case healingEventNotPending(id: String, outcome: String)
     /// A healing fix ran and did not work.
     case healingFailed(String)
+    /// A healing fix could not run yet for a reason expected to pass (the fleet is busy, or a Tart cache prune while
+    /// a pull runs). The agent records it as deferred and gives the attempt back, so the fix is tried again after
+    /// its cooldown.
+    case healingDeferred(String)
     /// The healing agent is stopped with the fleet; nothing can be approved until it starts.
     case healingStopped
+    /// A queued job id that is not in the queue (it may have started since the list was read).
+    case unknownQueuedJob(String)
 
     public var errorDescription: String? {
         switch self {
+        case .unknownQueuedJob(let id):
+            return "no queued job '\(id)': it may have already started (run `kinhin queue` for the current list)"
         case .forgeNotFound(let forge): return "no queue implementation for \(forge.displayName)"
         case .queueOperationUnavailable:
             return "the logged forge does not support requeue or skip"
@@ -66,6 +74,8 @@ public enum EngineError: LocalizedError, Sendable {
             return "healing event \(id) is \(outcome), not waiting on you"
         case .healingFailed(let reason):
             return reason
+        case .healingDeferred(let reason):
+            return "deferred: \(reason)"
         case .healingStopped:
             return "the fleet is stopped; start it before approving a fix"
         }

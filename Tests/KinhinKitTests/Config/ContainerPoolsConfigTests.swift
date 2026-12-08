@@ -195,6 +195,51 @@ final class ContainerPoolsConfigTests: XCTestCase {
             "two catch-all pools cannot be told apart either")
     }
 
+    func testAPoolTakesItsOwnProvisionScriptOrTheSections() throws {
+        let cfg = try parse(
+            """
+            container:
+              provision_script: /tmp/all.sh
+              pools:
+                plain: { image: plain, labels: [plain] }
+                android: { image: android, labels: [android], provision_script: /tmp/android.sh }
+            """)
+        let container = try XCTUnwrap(cfg.container)
+        XCTAssertEqual(container.provisionScript(forImage: "plain"), "/tmp/all.sh")
+        XCTAssertEqual(container.provisionScript(forImage: "android"), "/tmp/android.sh")
+        XCTAssertEqual(
+            ImageBuildService.containerOptions(container, target: "android", base: "ubuntu:24.04")
+                .provisionScriptPath, "/tmp/android.sh")
+        XCTAssertEqual(container.provisionScripts.map(\.path), ["/tmp/all.sh", "/tmp/android.sh"])
+        XCTAssertEqual(container.provisionScripts.map(\.pool), [nil, "android"])
+    }
+
+    func testAPoolsBlankProvisionScriptIsRejected() {
+        let why = invalidMessage(
+            "container:\n  pools:\n    a: { image: a, labels: [a], provision_script: \"  \" }\n")
+        XCTAssertTrue(why.contains("container.pools.a.provision_script must not be empty"), why)
+    }
+
+    func testOneImageCannotBeBakedWithTwoProvisionScripts() {
+        let why = invalidMessage(
+            "container:\n  image: i\n  pools:\n    a: { labels: [a], provision_script: /tmp/a.sh }\n"
+                + "    b: { labels: [b] }\n")
+        XCTAssertTrue(why.contains("both run image i but resolve to different provision_script values"), why)
+    }
+
+    func testEditingTheContainerSectionKeepsEveryProvisionScript() throws {
+        let yaml =
+            Self.head
+            + "container:\n  provision_script: /tmp/all.sh\n  pools:\n    a: { image: a, labels: [a] }\n"
+            + "    b: { image: b, labels: [b], provision_script: /tmp/b.sh }\n"
+        var edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
+        edited.cpus = 6
+        let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
+        let section = try XCTUnwrap(ConfigLoader.parse(rewritten).container)
+        XCTAssertEqual(section.provisionScript(forImage: "a"), "/tmp/all.sh", rewritten)
+        XCTAssertEqual(section.provisionScript(forImage: "b"), "/tmp/b.sh", rewritten)
+    }
+
     func testOneImageCannotBeBakedFromTwoBases() {
         let why = invalidMessage(
             "container:\n  image: i\n  pools:\n    a: { labels: [a], base_image: \"ubuntu:24.04\" }\n"

@@ -40,7 +40,8 @@ public enum RuntimesConfigEditor {
                 return KinhinConfig.RuntimeConfig.Route(
                     pattern: pattern, runtime: try resolve(name), consent: route.consent)
             },
-            tartEnabled: rt.tart?.enabled ?? true
+            tartEnabled: rt.tart?.enabled ?? true,
+            borrowIdle: rt.borrowIdle ?? false
         )
     }
 
@@ -53,6 +54,9 @@ public enum RuntimesConfigEditor {
         if !rc.tartEnabled {
             lines.append("  tart:")
             lines.append("    enabled: false")
+        }
+        if rc.borrowIdle {
+            lines.append("  borrow_idle: true")
         }
         if !rc.budget.isEmpty {
             lines.append("  budget:")

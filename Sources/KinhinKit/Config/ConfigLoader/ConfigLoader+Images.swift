@@ -25,7 +25,9 @@ extension ConfigLoader {
     ) throws -> [KinhinConfig.ImageConfig] {
         // Each name taken so far, and where: nil for `image:`, the index for an `images:` entry.
         var seen: [String: Int?] = [primary: nil]
-        var seenLabelSets: Set<Set<String>> = []
+        // The labels the runners actually advertise, derived ones included: entries may share written labels when
+        // their toolchains tell them apart, and may not when the advertised sets are equal.
+        var seenEffectiveLabelSets: Set<Set<String>> = []
         let fleet = Set(fleetLabels.map { $0.lowercased() })
         var result: [KinhinConfig.ImageConfig] = []
         for (index, entry) in entries.enumerated() {
@@ -62,26 +64,43 @@ extension ConfigLoader {
                     "\(position).labels must not include 'macos' on a Linux base_image: its "
                         + "runners cannot advertise macOS-only labels, so a job asking for them could never land on it")
             }
-            if let labels = entry.labels, !labels.isEmpty {
-                let own = Set(labels.map { $0.lowercased() })
-                guard !own.isSubset(of: fleet) else {
-                    throw ConfigError.invalid(
-                        "\(position).labels must include a label that is not already in the fleet labels:, or every job would match this image"
-                    )
-                }
-                guard seenLabelSets.insert(own).inserted else {
+            let toolchains = try parseTargetToolchains(
+                entry.toolchains, key: "\(position).toolchains",
+                platform: entry.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS)
+            // The model keeps the labels as written: its runners' advertised ones are derived from `toolchains`.
+            let image = KinhinConfig.ImageConfig(
+                name: name, baseImage: entry.baseImage, labels: entry.labels, toolchains: toolchains)
+            try validateToolLabels(entry.labels, derived: image.toolLabels, key: "\(position).labels")
+            let effective = image.advertisedLabels ?? []
+            if !effective.isEmpty {
+                guard seenEffectiveLabelSets.insert(Set(effective.map { $0.lowercased() })).inserted else {
                     throw ConfigError.invalid(
                         "\(position).labels duplicate another image's labels, so jobs could not tell them apart")
                 }
+            }
+            if capturesFleetJobs(written: entry.labels ?? [], derived: image.toolLabels, fleet: fleet) {
+                throw ConfigError.invalid(
+                    "\(position).labels must include a label that is not already in the fleet labels: (and, with no "
+                        + "labels, its toolchains must derive none of them), or every job would match this image")
             }
             let warm = entry.warmPool ?? 0
             if warm < 0 { throw ConfigError.invalid("\(position).warm_pool must be >= 0") }
             let minIdle = entry.minIdle ?? 0
             if minIdle < 0 { throw ConfigError.invalid("\(position).min_idle must be >= 0") }
+            let update = try entry.update.map { try parseImageUpdateMode($0, key: "\(position).update") }
             result.append(
-                .init(name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: warm, minIdle: minIdle))
+                .init(
+                    name: name, baseImage: entry.baseImage, labels: entry.labels, warmPool: warm, minIdle: minIdle,
+                    update: update, toolchains: toolchains))
         }
         return result
+    }
+
+    /// Whether a job naming only fleet labels could select this target. Routing (`LabelMatch`) requires every written
+    /// label, so with some written they must reach past the fleet's. With none, any one derived label selects it.
+    static func capturesFleetJobs(written: [String], derived: [String], fleet: Set<String>) -> Bool {
+        if written.isEmpty { return derived.contains { fleet.contains($0.lowercased()) } }
+        return written.allSatisfy { fleet.contains($0.lowercased()) }
     }
 
     /// The error for `images[index].name` reusing a name: which key already has it, and how to fix it. `earlier` is
@@ -118,20 +137,32 @@ extension ConfigLoader {
                 "image_labels must not include 'macos' when base_image is a Linux image: its runners "
                     + "cannot advertise macOS-only labels, so a job asking for them could never land on it")
         }
-        let own = Set(labels.map { $0.lowercased() })
+        return labels
+    }
+
+    /// The default image's advertised labels must stay usable: not wholly inside the fleet labels (every job would
+    /// match it) and different from every named image's (a job could not tell the two apart). Both sides include the
+    /// labels of what they bake, so a `toolchains:` alone gives the default image a voice even when the file
+    /// writes no `image_labels:`.
+    static func validateDefaultImageLabelsDistinct(
+        _ advertised: [String]?, written: [String], images: [KinhinConfig.ImageConfig], fleetLabels: [String]
+    ) throws {
+        guard let defaultLabels = advertised else { return }
+        let own = Set(defaultLabels.map { $0.lowercased() })
+        guard !own.isEmpty else { return }
+        // With nothing written, everything advertised is derived.
         let fleet = Set(fleetLabels.map { $0.lowercased() })
-        guard !own.isSubset(of: fleet) else {
+        guard !capturesFleetJobs(written: written, derived: written.isEmpty ? defaultLabels : [], fleet: fleet) else {
             throw ConfigError.invalid(
                 "image_labels must include a label that is not already in the fleet labels:, or every job would match the default image"
             )
         }
         for image in images {
-            guard let imageLabels = image.labels, !imageLabels.isEmpty else { continue }
+            guard let imageLabels = image.advertisedLabels, !imageLabels.isEmpty else { continue }
             if Set(imageLabels.map { $0.lowercased() }) == own {
                 throw ConfigError.invalid(
                     "image_labels duplicate the labels of images: \(image.name), so jobs could not tell them apart")
             }
         }
-        return labels
     }
 }

@@ -30,17 +30,33 @@ public struct ContainerImagePreparer {
     private static let logTag = "container-image"
     /// Directory of the build context holding the scripts, bind-mounted into the `RUN` steps so they leave no layer.
     private static let scriptsDir = "bake"
+    /// The toolchains script has a directory of its own: BuildKit keys a step on everything it bind-mounts, so its
+    /// per-bake marker would otherwise rerun the agent install too.
+    private static let toolchainsDir = "bake-toolchains"
     private static let installScript = "install.sh"
     private static let toolchainsScript = "toolchains.sh"
+    private static let provisionScript = "provision.sh"
     private static let guestScriptsDir = "/kinhin-bake"
     /// Printed by the base-image check; how a failed build is told apart from a failed install.
     private static let notDebianMarker = "kinhin: base image has no apt-get"
 
+    /// The toolchains script the build runs. The step is cacheable and the builder cache is kept, so a set with an
+    /// entry that follows upstream carries a per-bake marker: without it the cached step would be reused and the image
+    /// would keep the version it downloaded last time. A fully pinned set stays byte-for-byte identical.
+    static func toolchainsBuildScript(_ toolchains: KinhinConfig.ToolchainsConfig, tag: String) -> String {
+        let script = LinuxImageBaker.managedToolchainsScript(toolchains, tag: tag)
+        guard toolchains.hasUnpinnedEntry else { return script }
+        return script + "\n# kinhin: unpinned versions resolve per bake \(UUID().uuidString)\n"
+    }
+
     /// The Dockerfile for one bake. `RUN` steps use exec form so the scripts run
     /// under `bash -l`, the login shell the scratch-container bake used.
-    static func dockerfile(image: String, hasToolchains: Bool) -> String {
+    static func dockerfile(
+        image: String, hasToolchains: Bool, hasProvisionScript: Bool = false
+    ) -> String {
         func run(_ script: String) -> String {
-            "RUN --mount=type=bind,source=\(scriptsDir),target=\(guestScriptsDir) "
+            let source = script == toolchainsScript ? toolchainsDir : scriptsDir
+            return "RUN --mount=type=bind,source=\(source),target=\(guestScriptsDir) "
                 + "[\"/bin/bash\", \"-l\", \"\(guestScriptsDir)/\(script)\"]"
         }
         var lines = [
@@ -56,6 +72,7 @@ public struct ContainerImagePreparer {
             run(installScript),
         ]
         if hasToolchains { lines.append(run(toolchainsScript)) }
+        if hasProvisionScript { lines.append(run(provisionScript)) }
         return lines.joined(separator: "\n") + "\n"
     }
 
@@ -73,7 +90,9 @@ public struct ContainerImagePreparer {
         // Token-gated provisioning: identical policy to the VM path.
         let selection = try AgentSelection(override: options.storedTokens)
         let install = try LinuxImageBaker.installScript(options, selection: selection, versions: versions, tag: tag)
-        let toolchains = options.toolchains.map { LinuxImageBaker.managedToolchainsScript($0, tag: tag) }
+        let toolchains = options.toolchains.map { Self.toolchainsBuildScript($0, tag: tag) }
+        // Validated before the context is written or anything is pulled.
+        let provision = try LinuxImageBaker.resolveProvisionScript(options.provisionScriptPath, tag: tag)
 
         // `/var` is a symlink to `/private/var`, and `container build` before 1.5.0 silently drops
         // context files under a symlinked path.
@@ -84,13 +103,23 @@ public struct ContainerImagePreparer {
         defer {
             bestEffort(tag, "removing build context") { try FileManager.default.removeItem(at: context) }
         }
-        try Self.dockerfile(image: options.image, hasToolchains: toolchains != nil).write(
+        try Self.dockerfile(
+            image: options.image, hasToolchains: toolchains != nil, hasProvisionScript: provision != nil
+        ).write(
             to: context.appendingPathComponent("Dockerfile"), atomically: true, encoding: .utf8)
         try install.write(
             to: scripts.appendingPathComponent(Self.installScript), atomically: true, encoding: .utf8)
         if let toolchains {
+            let directory = context.appendingPathComponent(Self.toolchainsDir)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try toolchains.write(
-                to: scripts.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
+                to: directory.appendingPathComponent(Self.toolchainsScript), atomically: true, encoding: .utf8)
+        }
+
+        if let provision {
+            // Written verbatim (a bind-mounted file, so no escaping); the wrapper's temp file is not needed here.
+            try provision.content.write(
+                to: scripts.appendingPathComponent(Self.provisionScript), atomically: true, encoding: .utf8)
         }
 
         let binary = Paths.findExecutable(named: "container") ?? "/usr/local/bin/container"
@@ -98,7 +127,9 @@ public struct ContainerImagePreparer {
         var argv = [binary, "build", "--tag", options.target]
         if options.platform != .arm64 { Log.warn(tag, LinuxPlatform.containerEmulationNotice) }
         argv += AppleContainerRuntime.platformRunFlags(options.platform) + [context.path]
-        let timeout: TimeInterval = 1800 + (toolchains == nil ? 0 : options.toolchainTimeout)
+        let timeout: TimeInterval =
+            1800 + (toolchains == nil ? 0 : options.toolchainTimeout)
+            + (provision == nil ? 0 : options.provisionTimeout)
 
         Log.info(tag, "building \(options.target) as layers on \(options.image)")
         var build = try await shell.run(argv, cwd: nil, timeout: timeout)
@@ -118,6 +149,12 @@ public struct ContainerImagePreparer {
                     "'\(options.image)' isn't Debian/Ubuntu-based — kinhin's install scripts need apt-get. Pick a Debian or Ubuntu base image."
                 )
             }
+            // The provision step is checked first: the earlier steps' lines are in the log when it fails, but a
+            // failed toolchains step never reaches it.
+            if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.provisionScript)") {
+                throw ImageError.containerProvisioningFailed(
+                    "user provision script failed: \(build.failureExcerpt)")
+            }
             if output(of: build, contains: "\(Self.guestScriptsDir)/\(Self.toolchainsScript)") {
                 throw ImageError.containerProvisioningFailed(
                     "managed toolchain install failed: \(build.failureExcerpt)")
@@ -125,6 +162,9 @@ public struct ContainerImagePreparer {
             throw ImageError.containerProvisioningFailed("container build failed: \(build.failureExcerpt)")
         }
         // The previous image is only replaced by a successful build, so a failed or cancelled bake leaves it intact.
+        options.bakedImages?.recordToolchains(
+            image: ImageUpdateKey.container(options.target), source: options.image,
+            toolchains: options.toolchains?.entries)
         Log.info(tag, "prepared container image '\(options.target)' is ready")
         return options.target
     }

@@ -13,7 +13,7 @@ jobs:
   # overwritten here: skip the build when the tag already has a release.
   existing:
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: kinhin
     permissions:
       contents: read
     outputs:
@@ -23,7 +23,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # curl, which Linux and macOS runners both have. Anything but "found" or "not found" fails the job:
+          # guessing "not published" would rebuild over a release.
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME")
+          case "$status" in 200 | 404) ;; *) echo "::error::release lookup returned HTTP $status"; exit 1 ;; esac
+          if [ "$status" = 200 ]; then
             echo "::notice::release $GITHUB_REF_NAME already exists; not rebuilding it"
             echo "published=true" >> "$GITHUB_OUTPUT"
           else
@@ -179,7 +185,7 @@ jobs:
       # install URL and install.sh resolve, never returns a prerelease. Revisit
       # once a stable line exists.
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             dist/kinhin-*.dmg

@@ -23,7 +23,7 @@ Scripts can branch on them: `0` success, `1` general, `2` usage (bad command lin
 | `kinhin status [--json]` | Fleet state. JSON includes `daemonRunning`, `paused`, `autoResume`, `pollInterval`, `queueAgeSeconds`. |
 | `kinhin watch` | Live stream (prose only, no JSON) |
 | `kinhin logs [-n N]` | Recent log lines. The log file is `~/Library/Application Support/Kinhin/logs/kinhin.log`. |
-| `kinhin jobs [--running\|--queued] [--forge NAME] [--json]` | Running and queued jobs and the forge each came from; the queue is oldest-created first. Needs the daemon. |
+| `kinhin jobs [--running\|--queued] [--forge NAME] [--json]` | Running and queued jobs and the forge each came from; the queue is oldest-created first. Needs the daemon. `kinhin queue next ID` pins a queued job so the next VM starts for its runtime (the forge still picks which job a runner takes); `queue clear ID` unpins. |
 | `kinhin pipeline [VM] [--job NAME\|ID] [--watch] [--json]` | Job and step view. Add `--step N\|NAME` or `--log [--follow]`. Needs the daemon. |
 | `kinhin runtimes [--json] [--no-health]` | Runtime availability and health |
 | `kinhin heal [--json]` | What the healing agent fixed on its own, fixes waiting for approval, problems only the user can fix. Exits 1 while something waits on the user. Needs the daemon. |
@@ -34,8 +34,10 @@ carries only command output, so JSON stays parseable.
 
 ## Scaling
 
-- Tune `max_runners`, `runners_per_vm`, `vm.cpu`, `vm.memory_gb` and `reserve` in the config, then `kinhin config validate`
-  and `kinhin doctor`. Doctor prints the capacity cap, the binding constraint and each runtime's image disk usage
+- `kinhin runtimes size [<tart|appleContainer|docker> [--pool NAME] [--cpu N] [--memory GB]]` shows or changes the
+  CPUs and memory of new instances; running ones keep theirs. With named Apple container pools, `appleContainer`
+  needs `--pool`.
+- Tune `max_runners`, `runners_per_vm` and `reserve` in the config, then `kinhin config validate` and `kinhin doctor`. Doctor prints the capacity cap, the binding constraint and each runtime's image disk usage
   (`imageTotalGB`; `imagePrune` names the reclaimable space and the command when unused images are wasting disk).
 - macOS allows two concurrent macOS VMs per Mac. Beyond that, raise `runners_per_vm` (1 to 8) or add Macs.
 - For several Macs, give each its own label (for example `mac-a`, `mac-b`). Nothing coordinates between Macs.

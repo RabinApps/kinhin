@@ -511,8 +511,8 @@ final class ForgeTests: XCTestCase {
     func testGiteaRegistrationScriptMultipleRunners() {
         // One working directory (and so one `.runner` file) and one daemon per runner.
         let script = RunnerBootstrap.giteaRegistrationScript(
-            instance: "https://g.example.com", token: "T", labels: ["macos:host"], name: "vm", runnerCount: 3
-        )
+            instance: "https://g.example.com", token: "T", labels: ["macos:host"], name: "vm", runnerCount: 3,
+            isolatedUsers: false)
         XCTAssertTrue(script.contains("--name 'vm-r1'"))
         XCTAssertTrue(script.contains("--name 'vm-r3'"))
         XCTAssertEqual(script.components(separatedBy: "gitea-runner\" daemon").count - 1, 3)

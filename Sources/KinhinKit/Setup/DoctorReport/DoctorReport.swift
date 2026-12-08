@@ -388,6 +388,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     /// A runtime whose sizes could not be read has no key; nil when nothing
     /// was measured (the config did not parse, so no listing ran).
     public let imageTotalGB: [String: Int]?
+    /// What each local image was baked with from `toolchains:`, keyed `<runtime>/<image>`; nil when none records any.
+    public let imageToolchains: [String: [String]]?
     /// The prune suggestion — nil when nothing is wasting disk.
     public let imagePrune: ImagePruneSection?
     /// The disk-pressure advisory — nil when free disk covers the next
@@ -413,8 +415,9 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         tartBaseImage: TartBaseImageSection? = nil, security: SecuritySection? = nil,
         imageTotalGB: [String: Int]? = nil, imagePrune: ImagePruneSection? = nil,
         diskPressure: DiskPressureSection? = nil, tokenChecks: [TokenCheck]? = nil, alerts: AlertsSection? = nil,
-        storage: StorageSection? = nil
+        storage: StorageSection? = nil, imageToolchains: [String: [String]]? = nil
     ) {
+        self.imageToolchains = imageToolchains
         self.storage = storage
         self.alerts = alerts
         self.tokenChecks = tokenChecks

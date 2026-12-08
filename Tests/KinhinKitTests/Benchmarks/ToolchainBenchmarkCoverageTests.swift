@@ -42,6 +42,7 @@ final class ToolchainBenchmarkCoverageTests: XCTestCase {
                     !plan.selection.miseSpecs.isEmpty || !plan.selection.npmPackages.isEmpty
                     || !plan.selection.aptPackages.isEmpty || !plan.selection.brewFormulas.isEmpty
                     || !plan.selection.gems.isEmpty || !plan.selection.stackSteps.isEmpty
+                    || !plan.selection.releases.isEmpty
                 XCTAssertTrue(installs, "\(label): resolves to nothing to install")
                 XCTAssertTrue(
                     plan.selection.verifications.contains(plan.verify), "\(label): verify not in the selection")

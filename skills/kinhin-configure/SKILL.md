@@ -6,7 +6,7 @@ description: Edit or write a kinhin config.yaml safely - accounts per forge, lab
 # Configure kinhin
 
 **Beta status:** GitHub, Gitea, Forgejo and GitLab CE are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure DevOps and Bitbucket are planned.
+every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure DevOps and Bitbucket are experimental (not tested by the project).
 
 ## Rules
 
@@ -36,7 +36,7 @@ accounts:
   - {name: gitlab, forge: gitlab, instance: "https://gitlab.example.com", scope: "group/project", labels: ["macos"]}
 ```
 
-Buildkite, Azure DevOps and Bitbucket are planned and not supported yet; do not configure them.
+Buildkite, Azure DevOps and Bitbucket are experimental: configure one only if the user asks, and warn them it may not work.
 
 Self-hosted Gitea, Forgejo and GitLab must use `https://` unless the host is loopback or the account sets
 `allow_insecure_http: true`.

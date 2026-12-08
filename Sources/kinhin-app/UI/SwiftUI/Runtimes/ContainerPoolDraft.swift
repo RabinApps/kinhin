@@ -122,7 +122,9 @@ struct ContainerPoolDraft: Equatable {
             fleetLabels: original?.fleetLabels, minIdle: number(minIdle), docker: dockerValue,
             dockerCache: docker == .on ? original?.dockerCache : nil,
             flags: flagList.isEmpty ? nil : flagList, max: number(max), platform: original?.platform,
-            dockerBuildCache: docker == .on ? original?.dockerBuildCache : nil,
-            isDefault: isDefault ? true : nil)
+            enabled: original?.enabled, dockerBuildCache: docker == .on ? original?.dockerBuildCache : nil,
+            isDefault: isDefault ? true : nil,
+            provisionScript: original?.provisionScript, toolchains: original?.toolchains,
+            dockerBuildCacheGB: docker == .on ? original?.dockerBuildCacheGB : nil)
     }
 }

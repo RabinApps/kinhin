@@ -19,43 +19,11 @@ extension FleetEngine {
 
     /// The labels of the pool a record's runtime serves, so its runners join
     /// the right `runs-on` pool (nil for records without a runtime → the
-    /// forge's fleet labels).
+    /// forge's fleet labels), with the general names its target serves.
     func poolLabels(for record: VMRecord) -> [String]? {
         guard let runtimeID = record.runtimeID else { return nil }
-        let routerState = router.snapshot
-        // A named container pool's runners carry that pool's labels (its own and `kinhin-container-<name>`).
-        if runtimeID == .appleContainer, let entry = routerState.model.containerPools.entry(named: record.pool) {
-            return entry.labels
-        }
-        let pool = routerState.model.pools[runtimeID]?.labels
-        // A tart instance cloned from a named image also advertises that image's labels, so
-        // the jobs that ask for them (`runs-on: [..., xcode]`) can land on it. The default
-        // image's `image_labels:` (and its Linux-base macOS strip) ride the snapshot's
-        // synthesized default entry — an unlabeled clone resolves to `image:`'s name.
-        guard runtimeID == .tart, let pool,
-            let entry = routerState.images.first(where: { $0.name == (record.image ?? config.image) })
-        else { return pool }
-        // A Linux Tart VM must not advertise macOS-only fleet labels — otherwise
-        // it would attract macOS jobs it cannot run. Strip them when the image's
-        // base is a curated Linux image; custom/local names can't be reliably
-        // identified, so they keep the fleet labels as-is.
-        let labels: [String]
-        var extra = entry.labels ?? []
-        if TartBaseImage.isLinux(entry.baseImage) {
-            // The image's own labels are user config: they must not reintroduce
-            // the macOS-specific fleet labels the Linux base took off the pool.
-            labels = pool.filter { !macosOnlyLabel($0) }
-            extra = extra.filter { !macosOnlyLabel($0) }
-        } else {
-            labels = pool
-        }
-        return labels + extra.filter { label in !labels.contains { $0.caseInsensitiveCompare(label) == .orderedSame } }
-    }
-
-    /// Labels in the fleet's default set that are macOS-specific and must not
-    /// be advertised by a Linux Tart runner.
-    private func macosOnlyLabel(_ label: String) -> Bool {
-        label.lowercased() == "macos"
+        return router.snapshot.registeredLabels(
+            runtime: runtimeID, image: record.image, pool: record.pool, listedDiskGB: cachedTartDiskGB())
     }
 
     // MARK: - Running-job attribution
@@ -116,11 +84,20 @@ extension FleetEngine {
                 return repos.isEmpty ? nil : repos.sorted()
             }
             let job = stamps?.first?.job
-            if record.repos != repos || record.job != job || record.runningJobs != stamps {
+            // A busy runner with no job in the polled runs: say so, naming the runner, instead of leaving the VM
+            // busy with no name and no explanation.
+            let reason: String? =
+                stamps == nil && record.phase == .busy
+                ? "no in-progress job for runner \(runnerNames(of: record).joined(separator: ", ")) in the polled repos"
+                : nil
+            if record.repos != repos || record.job != job || record.runningJobs != stamps
+                || record.unattributedReason != reason
+            {
                 updateRecord(record.id) {
                     $0.repos = repos
                     $0.job = job
                     $0.runningJobs = stamps
+                    $0.unattributedReason = reason
                 }
             }
         }
@@ -148,11 +125,13 @@ extension FleetEngine {
     /// Drop the attribution stamp from every record (pause path).
     func clearRunningAttribution() async {
         for record in store.all {
-            if record.repos != nil || record.job != nil || record.runningJobs != nil {
+            if record.repos != nil || record.job != nil || record.runningJobs != nil || record.unattributedReason != nil
+            {
                 updateRecord(record.id) {
                     $0.repos = nil
                     $0.job = nil
                     $0.runningJobs = nil
+                    $0.unattributedReason = nil
                 }
             }
         }

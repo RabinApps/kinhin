@@ -21,6 +21,15 @@ extension ToolchainCatalog {
     ) -> ManagedToolchainSelection {
         var out = ManagedToolchainSelection()
 
+        func addRelease(_ id: String, _ repository: String, version: String?) {
+            guard !out.releases.contains(where: { $0.id == id }) else { return }
+            let settings = config.releases?[id]
+            out.releases.append(
+                ResolvedRelease(
+                    id: id, version: version ?? ResolvedRelease.latest, checksum: settings?.checksum,
+                    repository: settings?.repository ?? repository, baseURL: settings?.baseURL))
+        }
+
         func collect(_ entry: ToolchainEntry, version: String?) {
             guard entry.platforms.contains(platform) else {
                 if !out.skippedEntries.contains(entry.id) { out.skippedEntries.append(entry.id) }
@@ -46,6 +55,8 @@ extension ToolchainCatalog {
                 for package in packages where !out.aptPackages.contains(package) {
                     out.aptPackages.append(package)
                 }
+            case .release(let repository):
+                addRelease(entry.id, repository, version: version)
             }
             // Shared libraries the tool links against, whichever installer serves it.
             if platform == .linux {
@@ -91,6 +102,8 @@ extension ToolchainCatalog {
                     }
                 } else if case .mise = tool.installer(for: platform) {
                     out.miseSpecs.append(tool.miseSpec(version: nil))
+                } else if case .release(let repository) = tool.installer(for: platform) {
+                    addRelease(tool.id, repository, version: nil)
                 }
                 for env in tool.cacheEnvs where !out.cacheEnvs.contains(env) {
                     out.cacheEnvs.append(env)

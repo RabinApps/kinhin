@@ -4,7 +4,7 @@
 # The base image's Playwright version must match playwright-core in package.json (a unit test checks it), and the image is
 # pinned by digest (the multi-arch index, so arm64 and amd64 both resolve) so a build today is the build tomorrow. Dependabot
 # does NOT bump this line (.github/dependabot.yml ignores it, because it cannot also bump playwright-core); update both by hand, see docs/making-a-video.md.
-FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
 # The Playwright image points apt at Azure's Ubuntu mirror over plain HTTP, which the CI runners cannot reach (update
 # succeeds, then every package download fails). Use Canonical's HTTPS mirrors, and retry transient mirror failures.

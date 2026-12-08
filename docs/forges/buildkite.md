@@ -4,7 +4,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Planned.** Buildkite support is not part of the beta. This page records the implementation for the work ahead; see the [roadmap](../beta-roadmap.md).
+> **Experimental.** Buildkite support has never run against the real service and has no release date. See [Experimental forges](../forges.md#experimental-forges).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 | Hosting | Buildkite SaaS only. The base is fixed at `https://api.buildkite.com`; `instance` is unused. |
 | Scope | `org/cluster` (organization slug and cluster name or UUID). |
 | Source | `Sources/KinhinKit/Forges/Buildkit/BuildkiteClient.swift`, `BuildkiteForge.swift`, `BuildkiteModels.swift`; agent start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Buildkite.swift` |
-| Status | **Planned, not supported yet.** Implemented and unit-tested; not yet run against the real service. |
+| Status | **Experimental.** Implemented and unit-tested; not yet run against the real service. |
 
 ## Auth
 

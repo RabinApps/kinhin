@@ -48,7 +48,7 @@ jobs:
     # Enforced here, not only in video-ci.mjs: a fork PR controls that script (it runs from the PR's checkout), and
     # mobile-capture below runs on the self-hosted Mac that shares the fleet and its Keychain.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       enabled: ${{ steps.plan.outputs.enabled }}
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -83,7 +83,7 @@ jobs:
   claims:
     needs: plan
     if: needs.plan.outputs.enabled == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -181,7 +181,7 @@ jobs:
       ${{ always() && needs.plan.outputs.enabled == 'true' && needs.claims.result == 'success' &&
       (needs.mobile-capture.result == 'success' || needs.mobile-capture.result == 'skipped') }}
     # Rendering and encoding are CPU-bound; 4 vCPU also gives Docker's image build 16 GB of RAM.
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-4vcpu-ubuntu-2404' || 'kinhin-linux-large' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -251,7 +251,7 @@ jobs:
   publish-release:
     needs: [plan, build]
     if: needs.plan.outputs.publish_release == 'true' && github.event_name == 'workflow_run'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: kinhin
     environment: marketing
     permissions:
       contents: write
@@ -275,7 +275,7 @@ jobs:
   publish-site:
     needs: [plan, build]
     if: needs.plan.outputs.publish_site == 'true' && github.event_name == 'workflow_run'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: kinhin
     environment: marketing
     permissions:
       contents: write

@@ -86,6 +86,10 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// a daemon restart drives the instance as the pool it was started in; an instance adopted without a record, or
     /// whose pool was removed, runs as the default pool (`ContainerConfig.defaultPool`).
     public var pool: String?
+    /// The CPUs and memory this instance was started with, so a later size change still accounts for it as it is.
+    /// Nil on older records and adopted instances, which count at the current configured size.
+    public var cpus: Int?
+    public var memoryGB: Int?
     /// Repositories with a job currently executing on this VM (org scope
     /// attribution, stamped by the reconcile loop from in-progress jobs;
     /// nil when nothing is running or the scope is a single repo).
@@ -93,6 +97,10 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Every job currently executing on this VM, one per busy runner, ordered by runner name. `job` is the first
     /// one's name, kept for surfaces and daemons that predate this field. Nil when nothing is running.
     public var runningJobs: [RunningJobStamp]?
+    /// Why a busy VM has no job name: its runners report busy, but the forge's in-progress runs in the polled set
+    /// carry none of their jobs (the job's repository may be outside the polled set, or the forge has not listed it
+    /// yet). Names the runner(s). Nil when the VM is attributed, or not busy.
+    public var unattributedReason: String?
     /// Live CPU/RAM, stamped onto status reads only (never persisted). Nil
     /// when not measurable or from a daemon predating the field.
     public var usage: ResourceUsage?

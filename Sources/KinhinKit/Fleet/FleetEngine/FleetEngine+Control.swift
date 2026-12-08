@@ -104,6 +104,7 @@ extension FleetEngine {
         await recoverIfNeeded()
         await startAttachedListeners()
         startCachePruneSweepIfNeeded()
+        startImageUpdateChecksIfNeeded()
         let task = Task { [weak self] () -> Void in
             guard let self else { return }
             await self.reconcileLoop()
@@ -122,6 +123,7 @@ extension FleetEngine {
         reconcileTask = nil
         cachePruneTask?.cancel()
         cachePruneTask = nil
+        stopImageUpdateChecks()
         // A token replaced while stopped must not survive into the next run
         // via the cache (minted under the old PAT's authority).
         invalidateRegistrationTokens()
@@ -143,11 +145,7 @@ extension FleetEngine {
     /// disturb scaling. The pruner's grace window keeps it from racing any
     /// in-flight download or install.
     func startCachePruneSweepIfNeeded() {
-        // Telemetry measures the cache too (`kinhin.cache.size`), so it counts as a reason to sweep.
-        guard
-            ToolchainCachePolicy(from: config.toolchainCache).autoPrune || !config.projects.isEmpty
-                || telemetry.isEnabled
-        else { return }
+        guard Self.needsCacheSweep(config: config, telemetryEnabled: telemetry.isEnabled) else { return }
         cachePruneTask = Task { [weak self] () -> Void in
             while !Task.isCancelled {
                 guard let self else { return }
@@ -169,10 +167,21 @@ extension FleetEngine {
         }
     }
 
+    /// Whether the daily sweep has anything to do: the toolchain cache to prune, project images to prune, Tart's
+    /// pull cache bounded by `tart_cache:`, or telemetry, which measures the cache too (`kinhin.cache.size`).
+    static func needsCacheSweep(config: KinhinConfig, telemetryEnabled: Bool) -> Bool {
+        ToolchainCachePolicy(from: config.toolchainCache).autoPrune || !config.projects.isEmpty
+            || (config.tartCache?.isBounded ?? false) || telemetryEnabled
+    }
+
     /// One sweep, skipped when the marker says the last one was recent. The
     /// tree walk is synchronous file I/O, so it runs detached at utility
-    /// priority instead of holding a cooperative-pool thread.
-    func runCacheSweep(pruner: ToolchainCachePruner = ToolchainCachePruner()) async {
+    /// priority instead of holding a cooperative-pool thread. `tartPrune`
+    /// applies `tart_cache:` (tests pass one with a fake tart and pull guard).
+    func runCacheSweep(
+        pruner: ToolchainCachePruner = ToolchainCachePruner(),
+        tartPrune: @Sendable (KinhinConfig) async throws -> String? = { try await TartCachePrune.run(config: $0) }
+    ) async {
         guard pruner.isSweepDue(minInterval: Self.cacheSweepInterval) else { return }
         await pruneProjectImages()
         let policy = ToolchainCachePolicy(from: config.toolchainCache)
@@ -186,6 +195,14 @@ extension FleetEngine {
             return (report, report.remainingBytes)
         }.value
         noteCacheSweep(report: report, totalBytes: size)
+        // Tart's own pull cache, on the same daily cadence: bounded by `tart_cache:` only, never by default.
+        do {
+            if let detail = try await tartPrune(config) { Log.info("engine", detail) }
+        } catch let deferred as TartCachePrune.Deferred {
+            Log.info("engine", "Tart's OCI cache prune \(deferred.localizedDescription)")
+        } catch {
+            Log.warn("engine", "could not prune Tart's OCI cache: \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Pause and status
@@ -262,5 +279,81 @@ extension FleetEngine {
             throw EngineError.forgeNotFound(forge)
         }
         try await target.userSkipQueuedJobs()
+    }
+
+    /// "Run next": make the scale plan start the next instance for this queued job's runtime first. The forge
+    /// still decides which job a runner takes, so this biases VM allocation and does not reorder the queue.
+    /// `id` is a queued job's id (`FleetJobsReport.Entry.id`), or any unambiguous prefix of one.
+    ///
+    /// Pins are ordered: the first pinned job's runtime gets the next instance, then the second's. A new pin goes
+    /// last unless `index` (0-based among the pins) places it; pinning an already pinned job moves it there, which
+    /// is how the Fleet tab's drag and drop reorders them.
+    public func pinQueuedJob(id: String, at index: Int? = nil) async throws {
+        let job = try await resolveQueuedJob(id)
+        guard let jobID = job.id else { throw EngineError.unknownQueuedJob(id) }
+        queuePins.withLock { pins in
+            pins.removeAll { $0 == jobID }
+            pins.insert(jobID, at: min(max(index ?? pins.count, 0), pins.count))
+        }
+        await republishPins()
+        Log.info("engine", "pinned queued job \(jobID) (\(job.name)) to run next on \(job.pool ?? "?")")
+        pollSoon()
+    }
+
+    /// Clear a "run next" pin: the exact id of a queued job clears only that job's pin; any other id clears the one
+    /// pin it is a prefix of. Unpinning a job that is not pinned (or has left the queue) is not an error; an empty or
+    /// ambiguous id is.
+    public func unpinQueuedJob(id: String) async throws {
+        let queued = Set(await statusBox.get().queuedJobs?.compactMap(\.id) ?? [])
+        try queuePins.withLock { pins in pins = try Self.pins(pins, clearing: id, queuedIDs: queued) }
+        await republishPins()
+        pollSoon()
+    }
+
+    /// Shows a pin change in the status at once, before the next poll.
+    private func republishPins() async {
+        let pins = queuePins.withLock { $0 }
+        await statusBox.modify { status in
+            guard let list = status.queuedJobs else { return }
+            status.queuedJobs = Self.reordered(list, pinned: pins)
+        }
+    }
+
+    /// `pins` without the one `id` names. An id that is exactly a pin or exactly a queued job (`queuedIDs`) is taken
+    /// as that job and never as a prefix, so clearing `github#7` leaves `github#77` pinned whether or not `github#7`
+    /// is. Any other id clears the single pin it is a prefix of. No match changes nothing; an empty id or a prefix
+    /// of several pins throws.
+    static func pins(_ pins: [String], clearing id: String, queuedIDs: Set<String> = []) throws -> [String] {
+        guard !id.isEmpty else { throw EngineError.unknownQueuedJob(id) }
+        if pins.contains(id) || queuedIDs.contains(id) { return pins.filter { $0 != id } }
+        let matches = pins.filter { $0.hasPrefix(id) }
+        guard matches.count <= 1 else { throw EngineError.unknownQueuedJob(id) }
+        return pins.filter { !matches.contains($0) }
+    }
+
+    /// The queued job `id` names, by exact id or unambiguous prefix, from the last queue read.
+    func resolveQueuedJob(_ id: String) async throws -> FleetJobsReport.Entry {
+        guard !id.isEmpty else { throw EngineError.unknownQueuedJob(id) }
+        let jobs = await statusBox.get().queuedJobs ?? []
+        if let exact = jobs.first(where: { $0.id == id }) { return exact }
+        let partial = jobs.filter { $0.id?.hasPrefix(id) == true }
+        guard partial.count == 1, let job = partial.first else { throw EngineError.unknownQueuedJob(id) }
+        return job
+    }
+
+    /// The queue with the `pinned` jobs marked and listed first, in pin order; the others return to first-in,
+    /// first-out order by `position` (an earlier pin or unpin may have left them shuffled), and every job keeps its
+    /// `position`.
+    static func reordered(_ list: [FleetJobsReport.Entry], pinned: [String]) -> [FleetJobsReport.Entry] {
+        var marked = list
+        for index in marked.indices {
+            marked[index].pinned = marked[index].id.map(pinned.contains) == true ? true : nil
+        }
+        let byID = Dictionary(
+            marked.compactMap { entry in entry.id.map { ($0, entry) } }, uniquingKeysWith: { first, _ in first })
+        let rest = marked.enumerated().filter { $0.element.pinned != true }
+            .sorted { ($0.element.position ?? .max, $0.offset) < ($1.element.position ?? .max, $1.offset) }
+            .map(\.element)
+        return pinned.compactMap { byID[$0] } + rest
     }
 }

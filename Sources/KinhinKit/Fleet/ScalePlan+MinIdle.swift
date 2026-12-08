@@ -37,12 +37,12 @@ extension ScalePlan {
             pool: runtime == .appleContainer ? containerPool(of: record, input: input) : "")
     }
 
-    /// True when some Tart image keeps a floor. Idle runners of one image must then not count as supply for another
+    /// True when some Tart image keeps a floor, or several accounts have Tart jobs. Idle runners of one image must then not count as supply for another
     /// image's queued jobs (their labels differ, so the forge cannot hand them over), so the Tart pool's unmet demand
     /// and the image a new slot clones are worked out per image. Off, the plan is exactly what it was before
     /// `min_idle`.
     static func imageAware(_ input: Input) -> Bool {
-        input.minIdle.contains { $0.key.runtime == .tart && $0.value > 0 }
+        input.perAccount.images.count > 1 || input.minIdle.contains { $0.key.runtime == .tart && $0.value > 0 }
     }
 
     // MARK: - Demand per key
@@ -83,14 +83,17 @@ extension ScalePlan {
         return max(0, queuedNeed(key, input: input) + floor - freeInstances(key, records: records, input: input))
     }
 
-    /// The Tart pool's unmet demand summed per image, or nil when no Tart image keeps a floor (see `imageAware`).
+    /// The Tart pool's unmet demand summed per image, or nil when images are not told apart (see `imageAware`).
     /// `unmetByPool` takes the larger of this and its pool-wide figure.
     static func tartUnmetByImage(records: [VMRecord], input: Input) -> Int? {
         guard imageAware(input) else { return nil }
         let images = Set(input.imageDemand.keys.filter { !$0.isEmpty }).union([""])
         return images.reduce(0) { total, image in
             let key = IdleKey(runtime: .tart, image: image)
-            return total + max(0, queuedNeed(key, input: input) - freeInstances(key, records: records, input: input))
+            let unmet =
+                accountUnmet(key, records: records, input: input)
+                ?? queuedNeed(key, input: input) - freeInstances(key, records: records, input: input)
+            return total + max(0, unmet)
         }
     }
 
@@ -139,7 +142,8 @@ extension ScalePlan {
                     headroom(key.runtime, records: sim, input: input, reserved: reservedHere) > 0,
                     key.pool.isEmpty || containerPoolFits(key.pool, records: sim, input: input)
                 else { continue }
-                let account = account(for: key.runtime, totals: totals, records: sim, input: input)
+                let member = key.runtime == .tart || !key.pool.isEmpty ? key : nil
+                let account = account(for: key.runtime, member: member, totals: totals, records: sim, input: input)
                 let slot = Slot(
                     account: account, runtime: key.runtime, image: key.image.isEmpty ? nil : key.image,
                     pool: key.pool.isEmpty ? nil : key.pool, idle: true)
@@ -160,5 +164,24 @@ extension ScalePlan {
         record.image = slot.image
         record.pool = slot.pool
         return record
+    }
+
+    // MARK: - Idle reclaim
+
+    /// The instances the idle reclaim may remove: every warm instance (the warm pool is emptied), then the ready
+    /// instances the plan's own scale-down would remove, so the fleet keeps `min_runners` and every pool or image
+    /// keeps its `min_idle` floor. Without this the reclaim deleted the floor and the next pass cloned it again.
+    static func idleReclaimable(_ input: Input) -> [String] {
+        let all = input.records.filter { $0.phase.isActive }
+        let warm = all.filter { $0.phase == .warm }.sorted { $0.createdAt < $1.createdAt }
+        // Counted like `make` counts them: pooled clones still in flight belong to the warm pool, not the fleet.
+        let active = all.filter { $0.phase != .warm && $0.pooled != true }
+        let queueDepth = input.demand.values.reduce(0) { $0 + $1.values.reduce(0, +) }
+        let desired = Autoscaler.desiredCount(
+            queueDepth: queueDepth, minRunners: input.minRunners, maxRunners: input.maxRunners,
+            capacityCap: input.capacityCap, runnersPerVM: max(1, input.runnersPerVM))
+        let ready =
+            active.count > desired ? scaleDown(active: active, surplus: active.count - desired, input: input) : []
+        return warm.map(\.id) + ready
     }
 }

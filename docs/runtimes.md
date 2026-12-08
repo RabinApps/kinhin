@@ -40,7 +40,8 @@ exists. By hand, the first two steps are `tart clone ghcr.io/cirruslabs/macos-ta
 ### Multiple macOS images
 
 Besides the main `image:`, you can keep extra named images, each baked on its own base, for example one on a Cirrus
-`-xcode` image for jobs that need full Xcode:
+`-xcode` image for jobs that need full Xcode (ready-made examples, including iOS simulators and an Android emulator,
+are in [Runner image recipes](runner-images.md)):
 
 ```yaml
 image: "tahoe-base"
@@ -77,6 +78,9 @@ jobs:
   build:
     runs-on: [self-hosted, macos, arm64, xcode] # runs on the xcode image
 ```
+
+An entry can also say how it follows its registry with `update:` (`off`, `notify`, `approve` or `auto`), overriding the
+global `image_updates.mode`. See [Upgrading Xcode or macOS images](upgrading-xcode-macos-images.md#let-kinhin-follow-the-registry).
 
 Jobs that ask for none of the extra labels run on `image:`. A runner cloned from an extra image registers with the fleet
 labels plus the image's labels. Notes:
@@ -234,7 +238,7 @@ Linux jobs can run three ways:
 | One instance is       | A container in its own microVM      | A container in your provider's shared VM | A full Linux VM (linked clone)                     |
 | Isolation             | Own kernel per container            | Shared kernel with every other slot      | Own kernel, disk and network                       |
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
-| Disk per instance     | 8 GB                                | 8 GB                                     | 50 GB planning default (`disk_gb`)                 |
+| Disk per instance     | 8 GB (`disk_gb` on `container:` or a pool) | 8 GB                                | 50 GB planning default (`disk_gb`); `vm.disk_gb` grows the real disk |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
 | Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
@@ -259,7 +263,11 @@ container:
   docker: true # optional: Docker inside each runner container (see below)
   flags: ["--shm-size", "2g"] # optional: extra `container run` arguments
   platform: "linux/arm64" # default; "linux/amd64" runs x86_64 under Rosetta (see below)
+  provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in each pool's image after the agents install
 ```
+
+Need to build Android apps on a Linux pool? Bake the SDK and NDK into its image with a provision script; see
+[Android SDK on Linux](toolchains.md#android-sdk-on-linux).
 
 Install it with `kinhin setup repair container`, or by hand with `brew install container` and
 `container system start --enable-kernel-install` (the flag installs the default Linux kernel; without it `container run`
@@ -369,7 +377,7 @@ container:
 - **Volumes.** Each runner gets an Apple container volume of its own mounted at `/var/lib/docker` (dockerd's image
   store and BuildKit's cache), named `docker-cache-kinhin-<pool>-<n>` (`default` for a section without `pools:`). A
   runner takes the lowest-numbered volume of its pool that no container holds, so a pool has as many volumes as it has
-  had runners at once. Volumes are created on first use as sparse 64 GB ext4 disk images (dockerd's overlay2 needs a
+  had runners at once. Volumes are created on first use as sparse ext4 disk images, 64 GB unless `build_cache_gb` says otherwise (dockerd's overlay2 needs a
   real file system, which a bind-mounted host directory is not) and take only the space dockerd writes. `container
   volume list` shows them; `container volume delete <name>` empties one while no runner holds it.
 - **One writer per cache.** A volume belongs to one runner at a time (recorded as the container label
@@ -469,7 +477,7 @@ container:
 - **Images.** `kinhin image prepare --container --pool NAME` bakes one pool's image on its `base_image`;
   `--container --all` bakes every pool's image, each shared image once. A shared image gets Docker when any pool that
   runs it has `docker: true` (dockerd only starts in the pools that ask for it), and two pools sharing an image must
-  name the same `base_image` and `platform`. `kinhin image prune` keeps every pool's image. A pool whose image is not built yet is
+  name the same `base_image`, `platform` and `provision_script`. `kinhin image prune` keeps every pool's image. A pool whose image is not built yet is
   left out (logged once, and `kinhin doctor` says so): its jobs wait and its `min_idle` is skipped, instead of failed
   starts holding every pool back. kinhin rechecks the local images every minute, so a pool starts within a minute of
   its bake.
@@ -505,6 +513,7 @@ docker:
   memory_gb: 4
   max_slots: 8 # hard cap on concurrent container slots
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
+  provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
 ```
 
 Install a provider with `kinhin setup repair docker` (Docker Desktop by default; `--method orbstack` or `--method colima`
@@ -619,6 +628,54 @@ jobs stay on macOS runners. `image_labels:` follows the same rules as a named en
 outside the fleet `labels:`, and no label set shared with a named entry); the top-level `warm_pool:` keeps covering
 these runners.
 
+## Instance size
+
+Show or change the CPUs and memory each instance gets:
+
+```bash
+kinhin runtimes size
+kinhin runtimes size tart --cpu 6 --memory 12
+kinhin runtimes size docker --cpu 4 --memory 8
+kinhin runtimes size appleContainer --pool big --cpu 8 --memory 16
+```
+
+These write `vm.cpu` / `vm.memory_gb`, `docker.cpus` / `docker.memory_gb`, `container.cpus` / `container.memory_gb` or
+the pool's own keys. With named pools, `appleContainer` needs `--pool`. Running instances keep their size; new ones use the new one, and an idle warm VM of the old size
+is replaced (one started before beta 9 has no recorded size, so it stays until it expires).
+Tart VM disks are set with `vm.disk_gb`. It grows each VM's virtual disk with `tart set --disk-size` when a clone is created and when a stopped VM is recovered. Tart cannot shrink a disk, so a larger disk is left alone. Running and warm VMs keep their size until they are recycled.
+
+```yaml
+vm:
+  disk_gb: 120
+```
+
+Top-level `disk_gb` is only the disk kinhin expects a new instance to use. It resizes nothing. When `disk_gb` is unset, `vm.disk_gb` sets that planning footprint too.
+
+### Container disk planning
+
+An Apple container's root filesystem is not capped: it reports a large sparse disk, and the real limit is the host volume holding `container_app_root`. So `disk_gb` on `container:` or on a pool sizes nothing. It changes how many containers the scaler plans to start. Precedence: the top-level `disk_gb` wins; otherwise a pool's own `disk_gb` (or, with no pool named, the largest enabled pool's); otherwise 8 GB.
+
+```yaml
+container:
+  image: kinhin-ci-linux
+  pools:
+    linux: { labels: [linux] }                 # plans 8 GB per runner
+    big: { labels: [linux, big], disk_gb: 40 } # plans 40 GB per runner
+```
+
+### Build cache size
+
+Each Docker build cache volume is 64 GB (sparse) unless `build_cache_gb` says otherwise:
+
+```yaml
+container:
+  docker: { build_cache: true, build_cache_gb: 128 }
+```
+
+The size applies to volumes created afterwards. To resize one, delete it (`container volume delete <name>`) while no
+runner holds it. It is created again, empty and at the new size, when a runner next needs it; a runner takes the
+lowest-numbered free volume of its pool, which may be another one.
+
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see
@@ -661,6 +718,28 @@ Manage routes in **Advanced → Routing** (pools with a live health chip, the na
 `kinhin runtimes route add|remove`. The capacity split lives in **Advanced → Capacity**: a budget slider per runtime —
 drag it or type a percent, and lock a pool to keep its share fixed while the others rebalance. `kinhin runtimes` prints the same summary. Changes edit only the relevant
 part of `config.yaml`, must pass full validation, and reach a running fleet without a restart.
+
+### Borrow idle share
+
+kinhin starts as many containers of one image as there are queued jobs and room for. In a mixed fleet the room is
+each runtime's share, even while another share sits idle. `borrow_idle` lets Apple container and Docker use it:
+
+```yaml
+max_runners: 8 # counts VMs and containers; the default of 2 would leave nothing to borrow
+runtimes:
+  default: tart
+  budget: { appleContainer: 0.4 }
+  borrow_idle: true # default false
+```
+
+- A runtime keeps its running and warm instances and, up to its share, room for its queued jobs and `min_idle`
+  floors. Only what is left over is borrowed. Tart never borrows.
+- Nothing is stopped to give room back. A job that arrives after its room was borrowed waits for a runner to finish.
+- Every start, Tart included, must fit in what the Mac has left after the reserve. A warm VM no job claims is removed
+  when its room is needed.
+- `max_runners`, the capacity cap, a container pool's `max:`, `docker.max_slots` and free disk still apply.
+- `kinhin status` keeps showing the shares, so more containers than the share is expected.
+- A fleet with one runtime has no shares, so the setting does nothing there.
 
 ## Turning a pool off
 

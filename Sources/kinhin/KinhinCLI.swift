@@ -125,6 +125,12 @@ struct KinhinCLI {
         case .imageDigest:
             try await ImageCommand.runDigest(rest)
 
+        case .imageUpdate:
+            try await ImageUpdateCommand.runUpdate(rest)
+
+        case .imageRollback:
+            try await ImageUpdateCommand.runRollback(rest)
+
         case .toolchains:
             switch invocation.subcommand {
             case "prune": await ToolchainsCommand.prune(rest)
@@ -168,7 +174,11 @@ struct KinhinCLI {
             try await JobsCommand.run(args)
 
         case .queue:
-            try await JobsCommand.run(args, defaultView: .queued)
+            switch invocation.subcommand {
+            case "next": try await QueuePinCommand.run(args, set: true)
+            case "clear": try await QueuePinCommand.run(args, set: false)
+            default: try await JobsCommand.run(args, defaultView: .queued)
+            }
 
         case .logs:
             RunCommands.logs(args)

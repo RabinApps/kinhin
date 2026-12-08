@@ -26,6 +26,9 @@ struct ForgeState: Sendable {
 struct DeleteState: Sendable {
     /// Instances a `deleteVMRecord` is tearing down right now (from any caller).
     var inFlight: Set<String> = []
+    /// Instances the idle reclaim holds while it clears their runner registrations. A reconcile pass sees them as
+    /// `.deleting` but must not tear them down: only the reclaim decides.
+    var reclaiming: Set<String> = []
     /// The background task of each delete the reconcile pass started, by instance id.
     var tasks: [String: Task<Void, Never>] = [:]
 }

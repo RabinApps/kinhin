@@ -12,6 +12,8 @@ public struct Remediation: Codable, Sendable, Hashable {
         case retryForgeAttach = "retry_forge_attach"
         /// Prune the host toolchain cache by its policy, plus surplus derived images.
         case pruneToolchainCache = "prune_toolchain_cache"
+        /// Prune Tart's own OCI pull cache by `tart_cache:` (`TartCachePrune`), when that bound is set.
+        case pruneTartCache = "prune_tart_cache"
         /// `container system start`.
         case startContainerSystem = "start_container_system"
         /// Delete unused local images (`kinhin image prune --yes`).
@@ -28,12 +30,18 @@ public struct Remediation: Codable, Sendable, Hashable {
         case inspectInstance = "inspect_instance"
         /// Any other setup fix, by its setup action.
         case reviewSetup = "review_setup"
+        /// Rebuild an image from its registry source as it is now (`kinhin image update --apply`).
+        case updateImage = "update_image"
+        /// Delete the ready and warm instances while the fleet has no job and nothing is starting. Refuses (and
+        /// deletes nothing) whenever the fleet is busy, so it is safe to run automatically under host pressure.
+        case reclaimIdleInstances = "reclaim_idle_instances"
 
         public var tier: Tier {
             switch self {
-            case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .startContainerSystem:
+            case .recycleInstance, .retryForgeAttach, .pruneToolchainCache, .pruneTartCache, .startContainerSystem,
+                .reclaimIdleInstances:
                 return .automatic
-            case .pruneImages, .repairRuntime, .repairTart:
+            case .pruneImages, .repairRuntime, .repairTart, .updateImage:
                 return .approval
             case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
                 return .manual
@@ -69,6 +77,7 @@ public struct Remediation: Codable, Sendable, Hashable {
         case .recycleInstance: return "recycle instance\(target)"
         case .retryForgeAttach: return "re-attach account\(target)"
         case .pruneToolchainCache: return "prune the toolchain cache"
+        case .pruneTartCache: return "prune Tart's OCI cache"
         case .startContainerSystem: return "start the container system"
         case .pruneImages: return "prune unused images"
         case .repairRuntime: return "install\(target.isEmpty ? " the runtime" : target)"
@@ -77,6 +86,8 @@ public struct Remediation: Codable, Sendable, Hashable {
         case .prepareImage: return "prepare the runner image"
         case .inspectInstance: return "remove instance\(target) by hand"
         case .reviewSetup: return "fix setup step\(target)"
+        case .updateImage: return "update image\(target) to the latest version"
+        case .reclaimIdleInstances: return "reclaim idle instances (only if the fleet is idle)"
         }
     }
 }

@@ -151,11 +151,15 @@ struct FleetView: View {
                             Text(verbatim: model.jobLocation(for: row))
                                 .typeStyle(.caption)
                                 .foregroundStyle(.secondary)
+                            // Every row is a busy VM, and a busy VM always opens its pipeline.
+                            Button("View job") { model.pipelineClicked(row.vmID) }
+                                .controlSize(.small)
+                                .accessibilityLabel("View job \(model.jobTitle(for: row))")
                         }
                         .padding(.horizontal, Spacing.md - 2)
                         .padding(.vertical, Spacing.sm)
                         .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
-                        .accessibilityElement(children: .combine)
+                        .accessibilityElement(children: .contain)
                     }
                 }
             }
@@ -166,13 +170,10 @@ struct FleetView: View {
     // MARK: - Queued work
 
     private var queuedWork: some View {
-        Card(
-            title: "Queued work", subtitle: "Counts per forge; actions apply to every queued job on that forge",
-            layout: .fill
-        ) {
+        Card(title: Text("Queued work"), subtitle: Text(verbatim: model.queueSubtitle), layout: .fill) {
             if model.isDaemonMode {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(verbatim: model.queueSummary).typeStyle(.emphasis)
+                    queueSummaryLine
                     queueList
                     StatusText(
                         text:
@@ -184,13 +185,13 @@ struct FleetView: View {
                     StatusText(text: "No forges attached — queue will always be empty.")
                 } else {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text(verbatim: model.queueSummary).typeStyle(.emphasis)
+                        queueSummaryLine
                         queueList
                     }
                 }
             } else {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
-                    Text(verbatim: model.queueSummary).typeStyle(.emphasis)
+                    queueSummaryLine
                     queueList
                     ForEach(model.forgeRows) { forgeRow($0) }
                 }
@@ -199,21 +200,30 @@ struct FleetView: View {
         .accessibilityIdentifier("fleet-queued-work")
     }
 
+    /// The count line, only when there is no list (a daemon that predates the job list); the subtitle carries it
+    /// otherwise.
+    @ViewBuilder private var queueSummaryLine: some View {
+        if model.queueRows.isEmpty { Text(verbatim: model.queueSummary).typeStyle(.emphasis) }
+    }
+
     /// The waiting jobs, oldest first (first in, first out).
     @ViewBuilder
     private var queueList: some View {
-        ForEach(model.queueRows) { row in
-            HStack(spacing: Spacing.sm) {
-                Text(verbatim: "#\(row.position)").typeStyle(.caption).foregroundStyle(.secondary)
-                    .frame(minWidth: 28, alignment: .leading)
-                Text(verbatim: row.title).typeStyle(.body)
-                Spacer(minLength: Spacing.md)
-                Text(verbatim: row.detail).typeStyle(.caption).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-        }
+        ForEach(model.queueRows) { FleetQueueRow(model: model, row: $0) }
         if model.queueOverflow > 0 {
             Text("… and \(model.queueOverflow) more").typeStyle(.caption).foregroundStyle(.secondary)
+        }
+        if let note = model.queueNote { StatusText(verbatim: note, style: .warn) }
+        if model.pinCount > 1 {
+            StatusText(
+                text:
+                    "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes."
+            )
+        } else if model.hasPinnedJob {
+            StatusText(
+                text:
+                    "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes."
+            )
         }
     }
 

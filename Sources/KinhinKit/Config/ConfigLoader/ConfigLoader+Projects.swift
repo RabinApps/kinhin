@@ -24,7 +24,7 @@ extension ConfigLoader {
             guard seen.insert(pattern.lowercased()).inserted else {
                 throw ConfigError.invalid("duplicate projects pattern '\(pattern)'")
             }
-            let toolchains = try partial.toolchains.map(Self.parseToolchains)
+            let toolchains = try partial.toolchains.map { try Self.parseToolchains($0) }
             projects.append(
                 KinhinConfig.ProjectConfig(
                     pattern: pattern, repoFile: partial.repoFile ?? false, toolchains: toolchains,
@@ -96,7 +96,7 @@ public enum ProjectFileLoader {
         } catch {
             throw ConfigError.invalid("\(label): toolchains is malformed: \(error.localizedDescription)")
         }
-        let toolchains = try ConfigLoader.parseToolchains(partial)
+        let toolchains = try ConfigLoader.parseToolchains(partial, requireChecksums: false)
         // Repo files may only name tools kinhin curates: free-form mise
         // backends (`ubi:`, `npm:`, `cargo:` …) would let a repo pull
         // arbitrary code into an image built on this Mac.

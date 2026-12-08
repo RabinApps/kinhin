@@ -14,6 +14,8 @@ final class HealingAgentTests: XCTestCase {
             var signals: [HealingSignal] = []
             var performed: [Remediation] = []
             var failing: Set<Remediation.Kind> = []
+            /// Kinds whose fix is held back (`EngineError.healingDeferred`) and does nothing.
+            var deferring: Set<Remediation.Kind> = []
             /// Kinds whose fix takes 10 s (until cancelled).
             var slow: Set<Remediation.Kind> = []
             var published: [(HealingSnapshot, String?)] = []
@@ -21,9 +23,9 @@ final class HealingAgentTests: XCTestCase {
         let state = Mutex(State())
         let context: HealingPlaybook.Context
 
-        init(_ signals: [HealingSignal] = [], cacheAutoPrune: Bool = true) {
+        init(_ signals: [HealingSignal] = [], cacheAutoPrune: Bool = true, tartCacheBounded: Bool = false) {
             state.withLock { $0.signals = signals }
-            context = HealingPlaybook.Context(cacheAutoPrune: cacheAutoPrune)
+            context = HealingPlaybook.Context(cacheAutoPrune: cacheAutoPrune, tartCacheBounded: tartCacheBounded)
         }
 
         var signals: [HealingSignal] {
@@ -36,11 +38,14 @@ final class HealingAgentTests: XCTestCase {
 
         func healingSignals(now: Date) async -> [HealingSignal] { signals }
         func perform(_ fix: Remediation) async throws -> String {
-            let (fails, slow) = state.withLock { state -> (Bool, Bool) in
+            let (fails, slow, defers) = state.withLock { state -> (Bool, Bool, Bool) in
                 state.performed.append(fix)
-                return (state.failing.contains(fix.kind), state.slow.contains(fix.kind))
+                return (
+                    state.failing.contains(fix.kind), state.slow.contains(fix.kind), state.deferring.contains(fix.kind)
+                )
             }
             if slow { try await Task.sleep(for: .seconds(10)) }
+            if defers { throw EngineError.healingDeferred("a tart pull or clone is in progress") }
             if fails { throw EngineError.healingFailed("scripted failure") }
             return "done: \(fix.summary)"
         }
@@ -177,6 +182,30 @@ final class HealingAgentTests: XCTestCase {
         XCTAssertEqual(events(agent).first?.outcome, .pending)
     }
 
+    func testADeferredFixIsNotChargedAndIsTriedAgainAfterItsCooldown() async {
+        let actions = ScriptedActions([disk], cacheAutoPrune: false, tartCacheBounded: true)
+        actions.state.withLock { $0.deferring = [.pruneTartCache] }
+        let agent = agent(KinhinConfig.HealingConfig(maxAttempts: 1))
+
+        await agent.pass(actions: actions, now: start)
+        XCTAssertEqual(actions.performed.map(\.kind), [.pruneTartCache])
+        XCTAssertEqual(events(agent).first?.outcome, .expired, "a deferral is not a success")
+        XCTAssertEqual(events(agent).first?.detail, "deferred: a tart pull or clone is in progress")
+
+        await agent.pass(actions: actions, now: start.addingTimeInterval(10))  // the cooldown still spaces tries
+        XCTAssertEqual(actions.performed.count, 1)
+
+        actions.state.withLock { $0.deferring = [] }
+        await agent.pass(actions: actions, now: start.addingTimeInterval(61))
+        XCTAssertEqual(
+            actions.performed.map(\.kind), [.pruneTartCache, .pruneTartCache], "the deferral spent no try")
+        XCTAssertEqual(events(agent).first?.outcome, .succeeded)
+
+        await agent.pass(actions: actions, now: start.addingTimeInterval(122))  // disk still full
+        XCTAssertEqual(actions.performed.count, 2, "the real run spent the one try")
+        XCTAssertEqual(events(agent).first?.remediation?.kind, .pruneImages)
+    }
+
     func testAProblemThatGoesAwayResolvesItsOpenEventsAndStartsOver() async {
         let actions = ScriptedActions([disk], cacheAutoPrune: false)
         let agent = agent()
@@ -190,6 +219,44 @@ final class HealingAgentTests: XCTestCase {
         actions.signals = [disk]
         await agent.pass(actions: actions, now: start.addingTimeInterval(2))
         XCTAssertEqual(events(agent).first?.outcome, .pending, "a new episode asks again")
+    }
+
+    /// The idle reclaim's success in one idle episode must not exhaust the reclaim in the next one: the new episode
+    /// reclaims again, and only a live episode that stays past the cooldown is exhausted.
+    func testAReclaimThatSucceededInAnEarlierIdleEpisodeRunsAgainInTheNextOne() async {
+        let idle = HealingSignal(kind: .fleetIdle, detail: "idle")
+        let actions = ScriptedActions([idle])
+        let agent = agent()
+        await agent.pass(actions: actions, now: start)
+        XCTAssertEqual(actions.performed.map(\.kind), [.reclaimIdleInstances])
+        XCTAssertEqual(events(agent).first?.outcome, .succeeded)
+
+        actions.signals = []
+        await agent.pass(actions: actions, now: start.addingTimeInterval(1))
+
+        actions.signals = [idle]
+        await agent.pass(actions: actions, now: start.addingTimeInterval(2))
+        XCTAssertEqual(
+            actions.performed.map(\.kind), [.reclaimIdleInstances, .reclaimIdleInstances],
+            "the new idle episode reclaims again")
+        XCTAssertTrue(events(agent).allSatisfy { $0.outcome != .surfaced }, "the new episode does not escalate")
+    }
+
+    /// A success from an earlier episode says nothing about a new one: the fix is tried again instead of the new
+    /// episode starting out exhausted and escalating at once.
+    func testAFixThatSucceededInAnEarlierEpisodeIsTriedAgain() async {
+        let actions = ScriptedActions([disk])
+        let agent = agent()
+        await agent.pass(actions: actions, now: start)
+        XCTAssertEqual(actions.performed.map(\.kind), [.pruneToolchainCache])
+
+        actions.signals = []
+        await agent.pass(actions: actions, now: start.addingTimeInterval(1))
+
+        actions.signals = [disk]
+        await agent.pass(actions: actions, now: start.addingTimeInterval(2))
+        XCTAssertEqual(actions.performed.map(\.kind), [.pruneToolchainCache, .pruneToolchainCache])
+        XCTAssertTrue(events(agent).allSatisfy { $0.outcome != .surfaced }, "a new episode starts over")
     }
 
     func testSlowProblemsWaitTheirMinimumAge() async {

@@ -92,7 +92,8 @@ extension ConfigLoader {
             defaultRuntime: defaultRuntime,
             budget: budget,
             routes: routes,
-            tartEnabled: tartEnabled
+            tartEnabled: tartEnabled,
+            borrowIdle: runtimes.borrowIdle ?? false
         )
     }
 

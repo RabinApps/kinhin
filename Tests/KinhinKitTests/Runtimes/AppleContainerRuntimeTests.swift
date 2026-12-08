@@ -122,9 +122,15 @@ final class AppleContainerRuntimeTests: XCTestCase {
         )
         XCTAssertTrue(script.contains("/opt/actions-runner"))
         XCTAssertTrue(script.contains("/opt/actions-runner-2"))
-        XCTAssertTrue(script.contains("--name 'kinhin-1-r1'"))
-        XCTAssertTrue(script.contains("nohup ./run.sh > run-1.log"))
-        XCTAssertTrue(script.contains("nohup ./run.sh > run-2.log"))
+        // Multi-runner guests use one Unix user per runner (`isolatedUsers`, the default). The name and work
+        // directory reach `config.sh` as quoted positional arguments of `sh -c`, and each runner starts as its own
+        // user through `kinhin_as`, so assert those facts rather than the shared layout's literal command text.
+        XCTAssertTrue(script.contains("'kinhin-1-r1'"), "runner 1 registers under its indexed name")
+        XCTAssertTrue(script.contains("'kinhin-1-r2'"), "runner 2 registers under its indexed name")
+        XCTAssertTrue(script.contains("'/opt/work-1'"), "runner 1 gets its own work directory")
+        XCTAssertTrue(script.contains("'/opt/work-2'"), "runner 2 gets its own work directory")
+        XCTAssertTrue(script.contains("kinhin_as kinhin-r1 sh -c 'trap \"\" HUP; ./run.sh > run-1.log"))
+        XCTAssertTrue(script.contains("kinhin_as kinhin-r2 sh -c 'trap \"\" HUP; ./run.sh > run-2.log"))
 
         let gitea = GiteaForge(
             credentials: .gitea(token: "t", scope: "acme/widgets", instance: "https://gitea.example.com"),
@@ -398,10 +404,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
             store: makeTestStore(), ssh: ssh, host: testHost
         )
         try await engine.reconcileOnce()
-        try await waitUntil(timeout: 10) {
-            let status = await engine.status()
-            return status.records.first?.phase == .registering || status.records.first?.phase == .ready
-        }
+        // The phase flips to .registering before registration's SSH exec is issued, so wait for that call.
+        try await waitUntil(timeout: 10) { !ssh.scripts.isEmpty }
         let status = await engine.status()
         XCTAssertEqual(status.runtimeID, .tart)
         XCTAssertEqual(status.records.first?.runtimeID, .tart)

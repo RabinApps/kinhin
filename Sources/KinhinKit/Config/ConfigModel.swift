@@ -9,11 +9,15 @@ public struct KinhinConfig: Sendable, Equatable {
         public var memoryGB: Int
         /// Delete each VM as soon as its job finishes (ephemeral mode).
         public var ephemeral: Bool
+        /// Virtual disk (GB) each Tart VM is grown to (`vm.disk_gb`). Grow only: a clone never shrinks below the
+        /// size it inherits from its image. nil keeps the image's size.
+        public var diskGB: Int?
 
         enum CodingKeys: String, CodingKey {
             case cpuCount = "cpu"
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
 
         public static let `default` = VM(cpuCount: 4, memoryGB: 8, ephemeral: true)
@@ -71,9 +75,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var images: [ImageConfig] = []
     /// How long a freshly booted VM may take to join as a registered runner (seconds).
     var vmBootTimeout: Int
-    /// Extra scratch disk (GB) attached to each VM. 0 disables the extra
-    /// disk; nil means "not configured" (the scaler then assumes a default
-    /// per-VM disk footprint — see `effectiveDiskPerVMGB`).
+    /// Disk (GB) each new instance is expected to use, for the disk-pressure guard and `placement:` size matching.
+    /// It attaches and resizes nothing. nil means "not configured" (see `effectiveDiskPerVMGB`).
     public var diskGB: Int?
     /// Optional tart binary path override.
     public var tartPath: String?
@@ -82,6 +85,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// `softnet` binary (see docs/runtimes.md). Nil/false = Tart's default
     /// shared network, where VMs can reach each other.
     public var tartSoftnet: Bool?
+    /// Give each runner user of a multi-runner guest (`kinhin-rN`) passwordless sudo through a sudoers drop-in.
+    /// Nil/false = job users get no sudo (see docs/security.md). Single-runner guests and host mode are unaffected:
+    /// their jobs run as the guest's or the Mac's own user.
+    public var runnerUserSudo: Bool?
     /// Reserve headroom on the host so your Mac stays responsive.
     public var reserve: Reserve
     /// Apple-container runtime settings (nil → feature off; VMs always used).
@@ -96,6 +103,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Host download-cache auto-expiry policy (`toolchain_cache:`). Baked
     /// images are never touched, only the regenerable cache on the host.
     public var toolchainCache: ToolchainCacheConfig? = nil
+    /// Bound on Tart's OCI and IPSW pull cache (`tart_cache:`), applied by `tart prune`. Nil = no bound (Tart's
+    /// cache is left alone, as before).
+    public var tartCache: TartCacheConfig? = nil
     /// Most derived per-project images kept (`max_project_images:`, nil = 8);
     /// the least recently used are deleted beyond it.
     public var maxProjectImages: Int? = nil
@@ -117,6 +127,12 @@ public struct KinhinConfig: Sendable, Equatable {
     public var telemetry: TelemetryConfig = .default
     /// Outbound alerts (`alerts:`): off unless `enabled: true`.
     public var alerts: AlertsConfig = .default
+    /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
+    public var imageUpdates: ImageUpdatesConfig = .default
+    /// General `runs-on:` names (`placement:`): off unless `enabled: true`.
+    public var placement: PlacementConfig = .off
+    /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
+    public var toolchains: ToolchainsConfig? = nil
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
@@ -132,8 +148,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// top-level `warm_pool:` and `image_min_idle:`, which stay keyed separately (see `ScalePlan.warmPool`).
     public func effectiveImages() -> [ImageConfig] {
         let linuxDefault = baseImage.map { TartBaseImage.isLinux($0) } ?? false
-        guard imageLabels != nil || linuxDefault else { return images }
-        let synthesized = ImageConfig(name: image, baseImage: baseImage, labels: imageLabels, warmPool: 0)
+        let synthesized = ImageConfig(
+            name: image, baseImage: baseImage, labels: imageLabels, warmPool: 0, toolchains: toolchains)
+        guard imageLabels != nil || linuxDefault || !synthesized.toolLabels.isEmpty else { return images }
         return images + [synthesized]
     }
 
@@ -194,19 +211,61 @@ public struct KinhinConfig: Sendable, Equatable {
         /// "flutter@3.24.0" (SDK version), "expo", "react-native", "vercel",
         /// "cloudflare".
         public var stacks: [String]? = nil
+        /// Download settings for the release-installed tools in `specs` (`trimtest`), keyed by tool id.
+        public var releases: [String: ReleaseSettings]? = nil
 
-        public init(specs: [String]? = nil, brew: [String]? = nil, stacks: [String]? = nil) {
+        public init(
+            specs: [String]? = nil, brew: [String]? = nil, stacks: [String]? = nil,
+            releases: [String: ReleaseSettings]? = nil
+        ) {
             self.specs = specs
             self.brew = brew
             self.stacks = stacks
+            self.releases = releases
         }
 
         enum CodingKeys: String, CodingKey {
-            case specs, brew, stacks
+            case specs, brew, stacks, releases
+        }
+
+        /// How one release-installed tool is downloaded; its version is the one its spec names.
+        public struct ReleaseSettings: Codable, Sendable, Equatable {
+            /// `sha256:` plus 64 hex characters of the asset the bake downloads.
+            public var checksum: String?
+            /// A repository other than the catalog's (`owner/name` on GitHub).
+            public var repository: String?
+            /// A mirror's release prefix, through `/releases`.
+            public var baseURL: String?
+
+            public init(checksum: String? = nil, repository: String? = nil, baseURL: String? = nil) {
+                self.checksum = checksum
+                self.repository = repository
+                self.baseURL = baseURL
+            }
+
+            enum CodingKeys: String, CodingKey {
+                case checksum, repository
+                case baseURL = "base_url"
+            }
         }
     }
 
     /// Host toolchain-cache auto-expiry policy.
+    public struct TartCacheConfig: Sendable, Equatable {
+        /// LRU eviction beyond this total size in GB (nil or 0 = no size limit).
+        public var maxGB: Int? = nil
+        /// Entries not used for this many days are deleted (nil or 0 = no age limit).
+        public var maxAgeDays: Int? = nil
+
+        public init(maxGB: Int? = nil, maxAgeDays: Int? = nil) {
+            self.maxGB = maxGB
+            self.maxAgeDays = maxAgeDays
+        }
+
+        /// True when at least one bound is set, so a prune would remove something.
+        public var isBounded: Bool { (maxGB ?? 0) > 0 || (maxAgeDays ?? 0) > 0 }
+    }
+
     public struct ToolchainCacheConfig: Sendable, Equatable {
         /// Daily prune while the fleet engine runs, and a sweep after
         /// each successful image prepare.
@@ -244,19 +303,38 @@ public struct KinhinConfig: Sendable, Equatable {
         /// Registered, idle runners of this image kept at all times, so the forge always lists one for its
         /// labels; a busy runner does not count. 0 = off.
         public var minIdle: Int
+        /// What to do when the registry serves a newer version of this image's base; nil inherits
+        /// `image_updates.mode`.
+        public var update: ImageUpdateMode?
+        /// What `image prepare` bakes into this image. Each `tool@version` adds runner labels. nil = none.
+        public var toolchains: ToolchainsConfig?
+
+        /// The labels its runners register with: `labels` plus the baked toolchains' derived ones. `labels` itself stays
+        /// exactly as the file spells it — the app writes the model back through `ImagesConfigEditor`, and a derived
+        /// label there would be refused by the loader on the next read — so routing and registration read this.
+        public var advertisedLabels: [String]? {
+            KinhinConfig.ToolchainsConfig.advertising(toolchains, on: toolPlatform, labels)
+        }
+        /// The labels its baked toolchains derive.
+        var toolLabels: [String] { toolchains?.runnerLabels(platform: toolPlatform) ?? [] }
+        /// The guest its toolchains install on, as far as the config tells: a Linux `base_image:`, else macOS.
+        var toolPlatform: ToolchainPlatform { baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS }
 
         public init(
-            name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0
+            name: String, baseImage: String? = nil, labels: [String]? = nil, warmPool: Int = 0, minIdle: Int = 0,
+            update: ImageUpdateMode? = nil, toolchains: ToolchainsConfig? = nil
         ) {
             self.name = name
             self.baseImage = baseImage
             self.labels = labels
             self.warmPool = warmPool
             self.minIdle = minIdle
+            self.update = update
+            self.toolchains = toolchains
         }
 
         enum CodingKeys: String, CodingKey {
-            case name, labels
+            case name, labels, update, toolchains
             case baseImage = "base_image"
             case warmPool = "warm_pool"
             case minIdle = "min_idle"
@@ -321,6 +399,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
         case reserve
         case container
         case docker
@@ -333,6 +412,9 @@ public struct KinhinConfig: Sendable, Equatable {
         case healing
         case telemetry
         case alerts
+        case imageUpdates = "image_updates"
+        case placement
+        case toolchains
     }
 
     public static let `default` = KinhinConfig(

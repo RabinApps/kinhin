@@ -8,7 +8,7 @@ The capacity cap, the scaling loop, job density, and how kinhin recovers from re
 
 The effective concurrency cap is
 `min(max_runners, (cores − reserve.cpu) / vm.cpu, (RAM − reserve.memory_gb) / vm.memory_gb, free_disk / disk_per_vm)` —
-`disk_per_vm` is your `disk_gb` when set, else a runtime default (50 GB for Tart VMs, 8 GB for
+`disk_per_vm` is your `disk_gb` when set, else `vm.disk_gb`, else a runtime default (50 GB for Tart VMs, 8 GB for
 Linux container slots). The scaler re-checks free disk before every spawn and holds new VMs when
 the disk would dip below `reserve.disk_gb` plus one instance's footprint — a queue burst can
 never fill your disk. `kinhin doctor` prints the cap and the binding constraint, and warns under
@@ -20,7 +20,8 @@ Not sure how big a Mac you need? See [Hardware requirements & sizing](hardware.m
 When several runtimes are configured, this budget is partitioned across their pools by the
 `runtimes.budget` weights — for CPU cores and for RAM separately, so a light-on-cores yet fat-in-memory runtime is
 bounded by its RAM share too (see [Runtimes](runtimes.md#per-repo-and-per-workflow-routing)). The default pool gets
-whatever share the others leave.
+whatever share the others leave. With
+[`runtimes.borrow_idle`](runtimes.md#borrow-idle-share), container runtimes may also use the share others leave idle.
 
 With [named container pools](runtimes.md#several-container-pools) of different sizes, the Apple container cap above is
 counted with the smallest pool's CPU and memory, an upper bound, and each runner is admitted by its own pool's
@@ -162,6 +163,43 @@ taken by idle runners:
 With `min_idle` on any Tart image, Tart's queued demand is counted per image: an idle runner of one image is not
 counted as serving another image's queued job, since its labels differ and the forge cannot hand the job to it.
 
+## General names: run a job wherever there is room
+
+By default a job runs where its `runs-on:` labels point. With `placement:` turned on, a job can instead ask for a
+general name and run on any container or VM that has room.
+
+```yaml
+placement:
+  enabled: true # default false: nothing below applies
+  sizes:
+    large: { cpus: 8, memory_gb: 16 } # also disk_gb
+  exclude: [xcode] # an images: or container.pools: name, or tart, container, docker
+```
+
+| `runs-on:`                           | Runs on                                          |
+| ------------------------------------ | ------------------------------------------------ |
+| `kinhin`                             | Apple container, Docker, Linux VM or macOS VM    |
+| `kinhin-linux`                       | any Linux target                                 |
+| `kinhin-macos`                       | any macOS VM                                     |
+| `kinhin-large`, `kinhin-linux-large` | the same, only targets at least that size        |
+| a pool or image label                | exactly that one, as without `placement:`        |
+
+**Writing `kinhin` says the job runs anywhere.** kinhin does not read the workflow to check, and a forge hands a job to
+any runner carrying its labels. A job that needs `apt-get`, `services:` or `xcodebuild` should use a narrower name.
+
+- A target takes a sized name only if its configured CPUs, memory and disk meet every number. A Linux or macOS VM's
+  disk is known when `disk_gb:` or `vm.disk_gb:` is set, except that a named image counts the disk `tart list` reports
+  for it. A full target means the job waits; it never gets a smaller one.
+- A named image or container pool that is not prepared yet takes no job until it is.
+- A named image takes general jobs only if it has `labels:` that send a job to it.
+- kinhin tries Apple containers first, then Docker, Linux VMs and macOS VMs, smallest first within each.
+- Any other label in `runs-on:` (`self-hosted`, `x64`, a tool) must also be on the target. `kinhin status` reports a
+  job that no target can serve.
+- Host mode never takes a general name.
+
+Supported for GitHub (without `scale_set:`), Gitea, Forgejo and GitLab. GitHub scale sets, Azure Pipelines, Buildkite
+and Bitbucket are not covered yet.
+
 ## Warm pool
 
 `warm_pool: N` keeps `N` Tart VMs cloned, booted and SSH-ready but **not registered** with any forge. When a job
@@ -255,7 +293,8 @@ snapshot never looks fresh during an outage. `kinhin status --json` exposes `pau
 ## Job density
 
 `runners_per_vm` is the density knob: with the default `1`, each job gets its own VM (most
-isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. Small
+isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. On GitHub, Gitea and Forgejo, each of those runners
+runs as its own Unix user, with its own copy of the toolchain state ([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)); GitLab, Buildkite, Azure DevOps and Bitbucket runners share one user, so their jobs can read each other's credentials. Small
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`
 cover the _sum_ of the jobs you expect on one VM.
 

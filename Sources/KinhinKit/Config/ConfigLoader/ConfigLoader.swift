@@ -88,7 +88,23 @@ public struct ConfigLoader {
         cfg.labels = try parseLabels(partial.labels)
         try parseScaling(partial, into: &cfg)
         try parseVM(partial.vm, into: &cfg)
+        // The top-level `toolchains:` feeds the default image's advertised labels, so it is read before the image
+        // settings. The model keeps `imageLabels` as written; the derived ones are added where runners register.
+        cfg.toolchains = try parseTargetToolchains(
+            partial.toolchains, key: "toolchains",
+            platform: partial.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS)
         try parseImageSettings(partial, into: &cfg)
+        let defaultTools =
+            cfg.toolchains?.runnerLabels(
+                platform: cfg.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS) ?? []
+        try validateToolLabels(cfg.imageLabels, derived: defaultTools, key: "image_labels")
+        // Compared on what the targets advertise, derived labels included: a default that writes no `image_labels:`
+        // still advertises its toolchains' labels, which a named image may already have claimed.
+        try validateDefaultImageLabelsDistinct(
+            KinhinConfig.ToolchainsConfig.advertising(
+                cfg.toolchains, on: cfg.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS,
+                cfg.imageLabels),
+            written: cfg.imageLabels ?? [], images: cfg.images, fleetLabels: cfg.labels)
         try parseToolchainSettings(partial, into: &cfg)
         cfg.container = try partial.container.map(parseContainer)
         cfg.docker = try partial.docker.map(parseDocker)
@@ -99,6 +115,8 @@ public struct ConfigLoader {
         if let healing = partial.healing { cfg.healing = try parseHealing(healing) }
         if let telemetry = partial.telemetry { cfg.telemetry = try parseTelemetry(telemetry) }
         if let alerts = partial.alerts { cfg.alerts = try parseAlerts(alerts) }
+        if let imageUpdates = partial.imageUpdates { cfg.imageUpdates = try parseImageUpdates(imageUpdates) }
+        if let placement = partial.placement { cfg.placement = try parsePlacement(placement) }
         cfg.storage = try parseStorage(partial)
         try validateHostScopes(cfg)
         try validateEphemeralForges(cfg)

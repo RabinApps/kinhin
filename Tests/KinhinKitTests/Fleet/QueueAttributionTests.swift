@@ -410,6 +410,38 @@ final class QueueAttributionTests: XCTestCase {
         XCTAssertEqual(status.records.first?.job, "build", "job name is useful regardless of scope")
     }
 
+    /// A busy runner whose job the runs API does not show (its repo is outside the polled set, or GitHub has not
+    /// listed it yet) must say so, naming the runner, instead of showing a busy VM with no job and no reason.
+    func testBusyRunnerWithNoVisibleJobCarriesAnExplicitReason() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(scope: "acme", github: github)
+        github.queueDepth = 1
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) {
+            let status = await engine.status()
+            return status.records.first?.phase == .ready
+        }
+        let vmID = await engine.status().records.first!.id
+
+        // The runner reports busy, but no in-progress run in the polled repos carries its job.
+        engine.updateRecord(vmID) { $0.phase = .busy }
+        github.running = []
+        try await engine.reconcileOnce()
+
+        let record = await engine.status().records.first
+        XCTAssertNil(record?.job)
+        let reason = try XCTUnwrap(record?.unattributedReason, "a busy VM with no job must say why")
+        XCTAssertTrue(reason.contains(vmID), "the reason names the runner: \(reason)")
+        XCTAssertTrue(reason.contains("no in-progress job"), reason)
+
+        // Once the job is visible the reason goes away.
+        github.running = [RunningJob(name: "build", runnerName: vmID, repository: "acme/ios-app")]
+        try await engine.reconcileOnce()
+        let attributed = await engine.status().records.first
+        XCTAssertEqual(attributed?.job, "build")
+        XCTAssertNil(attributed?.unattributedReason)
+    }
+
     func testRunningByRepoSurvivesStatusJSONRoundTrip() throws {
         var status = FleetStatus()
         status.runningByRepo = ["acme/ios-app": 2, "acme/api": 1]

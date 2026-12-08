@@ -24,6 +24,7 @@ import Synchronization
 /// | `orphanState`     | first-seen times of instances without a record                   |
 /// | `pendingAdoptions` | recovered instances held until their forge answers, and since when |
 /// | `_reconcileTask`, `_cachePruneTask` | the two loop task handles                      |
+/// | `imageUpdates` (`ImageUpdateRuntime`) | its own leaf locks: loop task, stale images, rebuilds in flight, failures, last activity |
 ///
 /// plus `FleetStore`'s own record lock, `statusBox` (an actor), and the
 /// healing agent's own leaf lock (`HealingAgent.state`, which also holds its
@@ -48,6 +49,8 @@ public final class FleetEngine: Sendable {
     /// Briefly caches pipeline lookups so open pipeline views (polling every
     /// couple of seconds) cost the forge one call per few seconds per VM.
     let pipelineCache = PipelineDetailCache()
+    /// Live step output streamed from inside running instances, shown while the forge has no log yet.
+    let guestLogs = GuestLogBuffers()
 
     // MARK: - Collaborators (fixed for the engine's lifetime)
 
@@ -80,6 +83,8 @@ public final class FleetEngine: Sendable {
     let healing: HealingAgent
     /// The healing fixes that reach outside the engine (Homebrew, pruning).
     let healingHost: HealingHostActions
+    /// Image update state; nil when no registry access was injected (tests), so nothing is ever checked.
+    let imageUpdates: ImageUpdateRuntime?
     /// Where metrics, traces and log records go (a no-op unless the host process started telemetry).
     let telemetry: Telemetry
     /// One trace per instance with a lifecycle running (`runLifecycle`), keyed by instance id.
@@ -119,6 +124,10 @@ public final class FleetEngine: Sendable {
     /// sweep for stuck `.deleting` records never races one) and the background task of each
     /// delete the reconcile pass started (see `scheduleDelete`).
     let deletes = Mutex(DeleteState())
+    /// Queued jobs the user pinned ("run next"), by `FleetJobsReport.Entry.id`, in priority order: the first one's
+    /// runtime gets the next instance. In memory only: a pin lasts until the job leaves the queue (it started,
+    /// finished or was skipped) or the engine restarts.
+    let queuePins = Mutex<[String]>([])
     /// Spaces out the starts of new instances (see `SpawnPacer`).
     let spawnPacer: SpawnPacer
 
@@ -149,6 +158,14 @@ public final class FleetEngine: Sendable {
     let router: Router
     /// Runtimes whose instances keep failing to register are held back (see `SpawnBackoff`).
     let spawnBackoff = Mutex(SpawnBackoff())
+    /// Host CPU and RAM over the healing window (`hostPressureSignals`), and the sampler feeding it.
+    let hostPressure = Mutex(HostPressureWindow())
+    /// When the fleet last became idle (nil while it is not), for the `healing.idle_grace` period.
+    let idleSince = Mutex<Date?>(nil)
+    /// Whether the idle reclaim removed instances in the current idle episode. While it holds, the warm pool is not
+    /// refilled (that would undo the reclaim); it clears the moment work returns.
+    let idleReclaimed = Mutex(false)
+    let hostUsage: any HostUsageSampling
     /// The last `tart list`, so a reconcile pass does not list again, and the named images whose warm
     /// pool was skipped for being unprepared, so the skip is logged once rather than every pass.
     let tartListing = Mutex(TartListing())
@@ -208,7 +225,8 @@ public final class FleetEngine: Sendable {
         let shell = containerShell ?? Shell()
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
-            cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 })
+            cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },
+            diskGB: { [config] in config.vm.diskGB })
         var runtimes: [RuntimeID: any Runtime] = [.tart: tartRuntime]
         var containerPoolRuntimes: [String: any Runtime] = [:]
         if let container = config.container {
@@ -232,6 +250,8 @@ public final class FleetEngine: Sendable {
                     shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
             }
         }
+        // A switched-off Docker pool keeps its runtime: its records still need one to resume and tear down
+        // their containers. New work never routes there (see `activeDocker`).
         if let docker = config.docker {
             runtimes[.docker] = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
@@ -261,6 +281,8 @@ public final class FleetEngine: Sendable {
         self.capacity = Capacity.plan(for: config, host: host)
         self.router = Router(Router.Snapshot.make(config: config, host: host))
         self.healingHost = dependencies.healingHost
+        self.hostUsage = dependencies.hostUsageSampler
+        self.imageUpdates = dependencies.imageUpdates.map(ImageUpdateRuntime.init)
         self.telemetry = dependencies.telemetry
         self.healing = HealingAgent(
             policy: config.healing, timings: dependencies.healingTimings,
@@ -325,6 +347,10 @@ extension FleetEngine {
         var projectBake: ProjectImageBuilder.Bake?
         /// Healing fixes outside the engine; `.inert` unless production wiring says otherwise.
         public var healingHost: HealingHostActions = .inert
+        /// The host CPU and RAM the pressure signal reads; the live probe unless a test replaces it.
+        public var hostUsageSampler: any HostUsageSampling = HostUsageProbe()
+        /// Registry access for image updates; nil → the engine never checks (tests).
+        var imageUpdates: ImageUpdateDependencies?
         /// Healing cadences (tests shorten them).
         var healingTimings = HealingAgent.Timings()
         /// The advisor for problems no rule covers; nil → none.
@@ -366,6 +392,7 @@ extension FleetEngine {
         public static func live(healing: KinhinConfig.HealingConfig = .default) -> Dependencies {
             var live = Dependencies(hostProbe: { ResourceProbe().snapshot() })
             live.healingHost = .live
+            live.imageUpdates = .live()
             live.claimHost = { try DaemonLock.holdForProcess() }
             live.telemetry = TelemetryService.shared.telemetry
             live.healingAdvisor = HealingAdvisors.production(config: healing)

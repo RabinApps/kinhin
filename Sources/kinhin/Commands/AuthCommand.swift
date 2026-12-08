@@ -66,6 +66,9 @@ enum AuthCommand {
             try environment.fail(error.localizedDescription)
         }
         print("account '\(name)' added to config (\(forge.rawValue): \(scope))")
+        if let warning = maturityWarning(for: forge) {
+            warn(warning)
+        }
         if let token = supplied {
             try environment.saveAccount(token, forge, name)
             environment.notifyDaemonAccount(name, token)
@@ -73,6 +76,12 @@ enum AuthCommand {
         } else {
             print("next: kinhin auth set --account \(name)")
         }
+    }
+
+    /// What `auth add` warns about a forge that is on hold, or nil for a live-tested one.
+    static func maturityWarning(for forge: ForgeID) -> String? {
+        guard MaturityTable.maturity(of: forge).isExperimental else { return nil }
+        return "\(forge.rawValue) is experimental: not tested by the project and may not work."
     }
 
     /// One `auth list --json` row. Field names are a stable API: add, never rename.

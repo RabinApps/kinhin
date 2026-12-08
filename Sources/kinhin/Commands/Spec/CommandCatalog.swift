@@ -241,7 +241,22 @@ enum CommandCatalog {
                             positionals: "<pattern>"),
                     ],
                     details: ["A running daemon reloads route changes live."],
-                    requiresSubcommand: true)
+                    requiresSubcommand: true),
+                CommandSpec(
+                    name: "size",
+                    command: .runtimes,
+                    summary: "Show or change the CPUs and memory of instances",
+                    positionals: "[<runtime>]",
+                    flags: [
+                        .value("--pool", "<name>", "An Apple container pool"),
+                        .value("--cpu", "<n>", "CPUs per instance"),
+                        .value("--memory", "<GB>", "Memory per instance"),
+                        jsonFlag,
+                    ],
+                    details: [
+                        "<runtime> is tart, appleContainer or docker; without it, every size is listed.",
+                        "Running instances keep their size; a running daemon applies it to new ones.",
+                    ]),
             ],
             docs: "docs/runtimes.md"),
 
@@ -257,7 +272,9 @@ enum CommandCatalog {
                     command: .imagePrepare,
                     summary: "Build the runner base image (slow, once)",
                     flags: [
-                        .value("--provision-script", "FILE", "Run this script in the VM after the agents install"),
+                        .value(
+                            "--provision-script", "FILE",
+                            "Run this script in the image after the agents install (VM, docker, container)"),
                         .value("--image", "NAME", "Build one named image from the config's images: list"),
                         .bool("--all", "Build image: and every images: entry (--container: every pool)"),
                         .value("--project", "OWNER/NAME", "Bake that repo's toolchains into a derived image now"),
@@ -281,9 +298,9 @@ enum CommandCatalog {
                     ],
                     details: [
                         "Bakes the runner agents plus your provision script into the base image once, using the "
-                            + "shared host download cache. Toolchains are per project (see --project).",
-                        "--container and --docker bake agents only; jobs install toolchains with "
-                            + "`kinhin-toolchain install`.",
+                            + "shared host download cache.",
+                        "An image's `toolchains:` are baked in too; per-repo sets are separate (see --project). "
+                            + "Jobs can also install their own with `kinhin-toolchain install`.",
                     ],
                     docs: "docs/toolchains.md"),
                 CommandSpec(
@@ -316,6 +333,32 @@ enum CommandCatalog {
                     summary: "Print the digest a registry serves, to pin base_image",
                     positionals: "<registry>/<repo>:<tag>",
                     flags: [.value("--ref", "REF", "The image reference", hidden: true)]),
+                CommandSpec(
+                    name: "update",
+                    command: .imageUpdate,
+                    summary: "Check images for a newer version, or rebuild them",
+                    flags: [
+                        .bool("--check", "Only report (the default)"),
+                        .bool("--apply", "Rebuild each image that has a newer version"),
+                        .value("--image", "NAME", "Only this image (works whatever its update mode)"),
+                        .bool("--all", "Every image whose update mode is not off (the default)"),
+                    ],
+                    details: [
+                        "Asks the registry for the digest each image's base_image tag serves now and compares it with "
+                            + "the digest the image was baked from. An image baked before digests were recorded gets a "
+                            + "baseline first and is not called out of date. Images pinned to a digest are never touched."
+                    ]),
+                CommandSpec(
+                    name: "rollback",
+                    command: .imageRollback,
+                    summary: "Rebuild an image from its previous digest",
+                    flags: [
+                        .value("--image", "NAME", "The image to roll back (default: the primary image)")
+                    ],
+                    details: [
+                        "Needs the registry to still serve the earlier digest. The image is rebuilt, so this takes "
+                            + "as long as any bake."
+                    ]),
             ],
             defaultSubcommand: "prepare",
             docs: "docs/toolchains.md"),
@@ -490,9 +533,29 @@ enum CommandCatalog {
                 .bool("--watch", "Refresh every 2s"),
                 jsonFlag,
             ],
+            subcommands: [
+                CommandSpec(
+                    name: "next",
+                    command: .queue,
+                    summary: "Start the next VM for this job's runtime",
+                    positionals: "ID",
+                    flags: [.value("--at", "N", "Its place among the pinned jobs (1 = first); also moves a pinned job")]
+                ),
+                CommandSpec(
+                    name: "clear",
+                    command: .queue,
+                    summary: "Clear a run-next pin",
+                    positionals: "ID"),
+            ],
             hidden: true,
-            details: ["Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running."],
-            docs: "docs/requeue-skip.md"),
+            details: [
+                "Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running.",
+                "`next ID` pins a queued job (ID is the id the list prints, or a unique prefix): that job's "
+                    + "runtime gets priority for the next VM when it can take one, but the forge still decides which job a "
+                    + "free runner takes. A pin lasts until the job leaves the queue or the daemon restarts. Pinned jobs are "
+                    + "ordered: the first one's runtime gets priority, then the second's; `next ID --at N` places or moves a job.",
+            ],
+            docs: "docs/queue.md"),
         CommandSpec(
             name: "requeue",
             command: .requeue,

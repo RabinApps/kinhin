@@ -157,6 +157,10 @@ extension ToolchainCatalog {
             id: "sbt", summary: "sbt (Scala build tool)", installer: .mise, requires: [.java], verify: "sbt --version",
             defaultSpec: "sbt@latest", category: .build),
         ToolchainEntry(
+            id: "trimtest", summary: "trimtest, from its GitHub releases",
+            installer: .release(repository: "RabinApps/trimtest"), verify: "trimtest --version",
+            defaultSpec: "trimtest@latest", category: .build),
+        ToolchainEntry(
             id: "just", summary: "just command runner", installer: .mise, verify: "just --version",
             defaultSpec: "just@latest", category: .build),
         ToolchainEntry(

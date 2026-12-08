@@ -45,6 +45,10 @@ public struct DockerImagePreparer {
                 }
             }
         )
-        return try await LinuxImageBaker(shell: shell, backend: backend).prepare(options, versions: versions)
+        let target = try await LinuxImageBaker(shell: shell, backend: backend).prepare(options, versions: versions)
+        options.bakedImages?.recordToolchains(
+            image: ImageUpdateKey.docker(options.target), source: options.image,
+            toolchains: options.toolchains?.entries)
+        return target
     }
 }

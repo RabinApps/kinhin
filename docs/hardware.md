@@ -96,7 +96,7 @@ What kinhin puts on disk, and how much to plan for:
 | Item                                        | Planning number                                                                   |
 | ------------------------------------------- | --------------------------------------------------------------------------------- |
 | Prepared macOS base image                   | ~40–60 GB (Xcode-baked images: more)                                              |
-| Per-instance footprint (`disk_per_vm`)      | 50 GB default for Tart VMs (macOS or Linux) and 8 GB for container slots; override with `disk_gb` |
+| Per-instance footprint (`disk_per_vm`)      | 50 GB default for Tart VMs (macOS or Linux) and 8 GB for container slots (`disk_gb` on `container:` or a pool sets it; planning only); `vm.disk_gb` sets the real Tart disk (grow only) |
 | Download cache (`toolchain_cache.max_gb`)  | 50 GB default, LRU-pruned with 30-day expiry                                      |
 | Host reserve (`reserve.disk_gb`)            | 10 GB default; spawns hold below reserve + one instance's footprint               |
 
@@ -105,6 +105,10 @@ Recommendations:
 - **60 GB free** runs the minimum fleet — the base image and one small VM. Fine for trying kinhin.
 - **120–250 GB free** for a standing two-VM macOS fleet with Xcode work: two 50 GB footprints,
   the base image, and room for the cache to breathe.
+- **Per runner user, a toolchain copy.** A GitHub, Gitea or Forgejo VM with `runners_per_vm` above 1 gives each runner its own Unix user, and each
+  user gets its own copy of the mise, rustup and cargo state (see [Runner users](runner-images.md#runner-users-in-shared-vms)).
+  On APFS the copy is a clone that costs little until it is written to; on Linux guests it is a reflink where the
+  filesystem supports one, otherwise a full copy. Budget for the toolchain size once per runner.
 - **300 GB+** if you keep several prepared images (macOS + Linux, Xcode variants) and a fat cache
   (Flutter, Android, Playwright browsers). Reclaim anything stale with
   `kinhin cleanup [--image] [--cache]`.

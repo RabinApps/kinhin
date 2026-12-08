@@ -8,6 +8,10 @@ enum HealingPlaybook {
     struct Context: Sendable, Equatable {
         /// `toolchain_cache.auto_prune`: the user lets kinhin prune the cache.
         var cacheAutoPrune: Bool
+        /// `healing.idle_reclaim`: `off` takes the reclaim out of the rules.
+        var idleReclaim: KinhinConfig.HealingConfig.IdleReclaim = .auto
+        /// `tart_cache:` bounds Tart's OCI pull cache (`TartCacheConfig.isBounded`). Independent of `cacheAutoPrune`.
+        var tartCacheBounded: Bool = false
     }
 
     /// The fixes to try for `signal`, first to last. Empty: no rule covers it
@@ -19,8 +23,7 @@ enum HealingPlaybook {
         case .teardownStuck:
             return [Remediation(.inspectInstance, subject: signal.subject)]
         case .diskPressure:
-            let images = Remediation(.pruneImages)
-            return context.cacheAutoPrune ? [Remediation(.pruneToolchainCache), images] : [images]
+            return diskPressureFixes(context)
         case .spawnFailures:
             return spawnFailureFixes(signal)
         case .accountDetached:
@@ -32,6 +35,12 @@ enum HealingPlaybook {
             return []
         case .setupCheck:
             return setupFixes(signal)
+        case .imageStale:
+            return [Remediation(.updateImage, subject: signal.subject)]
+        case .hostPressure, .fleetIdle:
+            // The pressured resource rides along as the subject, so the reclaim records what triggered it.
+            let resource = signal.kind == .hostPressure ? signal.subject : nil
+            return context.idleReclaim == .off ? [] : [Remediation(.reclaimIdleInstances, subject: resource)]
         }
     }
 
@@ -39,7 +48,11 @@ enum HealingPlaybook {
     /// read that fails once, or a teardown that fails once, heals by itself.
     static func minimumAge(of kind: HealingSignal.Kind) -> TimeInterval {
         switch kind {
-        case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck: return 0
+        case .instanceGone, .diskPressure, .spawnFailures, .credentials, .setupCheck, .imageStale: return 0
+        // The grace period (`healing.idle_grace`) is already spent when the signal is raised.
+        case .fleetIdle: return 0
+        // The window (`HostPressureWindow`) already holds the signal back until pressure is sustained.
+        case .hostPressure: return 0
         case .accountDetached: return 60
         case .queueUnreadable, .reconcileFailing: return 120
         case .teardownStuck: return 600
@@ -62,15 +75,25 @@ enum HealingPlaybook {
         case .accountDetached, .queueUnreadable:
             return [Remediation(.retryForgeAttach, subject: signal.subject)]
         case .diskPressure, .reconcileFailing:
-            return context.cacheAutoPrune
-                ? [Remediation(.pruneToolchainCache), Remediation(.pruneImages)] : [Remediation(.pruneImages)]
-        case .credentials, .setupCheck, .teardownStuck:
-            // Tokens, setup and a stuck teardown are the user's: nothing for a model to pick.
+            return diskPressureFixes(context)
+        case .credentials, .setupCheck, .teardownStuck, .imageStale, .hostPressure, .fleetIdle:
+            // Tokens, setup, a stuck teardown, an image update, host pressure and an idle fleet each have one answer:
+            // nothing for a model to pick.
             return []
         }
     }
 
     // MARK: - Per-kind rules
+
+    /// Disk pressure: the toolchain cache (when the user lets kinhin prune it), then Tart's OCI cache (when
+    /// `tart_cache:` bounds it), then surplus images. Neither cache rule depends on the other.
+    private static func diskPressureFixes(_ context: Context) -> [Remediation] {
+        var fixes: [Remediation] = []
+        if context.cacheAutoPrune { fixes.append(Remediation(.pruneToolchainCache)) }
+        if context.tartCacheBounded { fixes.append(Remediation(.pruneTartCache)) }
+        fixes.append(Remediation(.pruneImages))
+        return fixes
+    }
 
     private static func spawnFailureFixes(_ signal: HealingSignal) -> [Remediation] {
         switch signal.evidence {

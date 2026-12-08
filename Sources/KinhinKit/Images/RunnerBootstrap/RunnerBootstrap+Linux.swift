@@ -37,9 +37,16 @@ extension RunnerBootstrap {
     /// `arguments` as its leading arguments, and fails the script if one survives five seconds. Nothing else is
     /// matched: text in another process's arguments, or in this script's own `bash -c` command line, never is. It
     /// reads `/proc` instead of calling `pkill`, which minimal images lack, and does nothing where there is no
-    /// `/proc` (a macOS guest is a fresh clone).
+    /// `/proc` (a macOS guest is a fresh clone). `stop_signal` sends the signal itself first, then, when the script
+    /// is not root, through `sudo -n`: in a guest with per-runner Unix users each agent runs as its own `kinhin-rN`,
+    /// which a plain `kill` from the SSH user (`admin` in a Tart Linux guest) cannot signal.
     static func stopLeftoverAgentScript(executable: String, arguments: [String] = []) -> String {
         """
+        stop_signal() {
+          kill "$1" 2>/dev/null && return 0
+          [ "$(id -u)" -ne 0 ] || return 1
+          sudo -n kill "$1" 2>/dev/null
+        }
         stop_agent() {
           [ -d /proc/self ] || return 0
           wanted="$1"
@@ -61,7 +68,7 @@ extension RunnerBootstrap {
                 esac
               fi
               found=1
-              kill "$pid" 2>/dev/null || true
+              stop_signal "$pid" || true
             done
             [ -n "$found" ] || return 0
             # The sixth pass is a last scan after the fifth wait, so an agent that exits in it is not reported.
@@ -155,8 +162,24 @@ extension RunnerBootstrap {
         labels: [String],
         ephemeral: Bool,
         name: String,
-        runnerCount: Int = 1
+        runnerCount: Int = 1,
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false
     ) -> String {
+        if isolatedUsers && runnerCount > 1 {
+            // Same cleanup as the shared layout; the runner users are created by the isolated body.
+            return """
+                set -euo pipefail
+                export RUNNER_ALLOW_RUNASROOT=1
+                \(stopLeftoverAgentScript(executable: "Runner.Listener"))
+
+                \(isolatedGitHubRegistrationBody(
+                    configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
+                    runnerCount: runnerCount, templateDirectory: "/opt/actions-runner",
+                    directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" },
+                    runnerUserSudo: runnerUserSudo))
+                """
+        }
         let labelList = labels.joined(separator: ",")
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
         var blocks = ""
@@ -208,8 +231,20 @@ extension RunnerBootstrap {
         labels: [String],
         name: String,
         runnerCount: Int = 1,
-        agentDirectory: String = "/opt/gitea-runner"
+        agentDirectory: String = "/opt/gitea-runner",
+        isolatedUsers: Bool = true,
+        runnerUserSudo: Bool = false
     ) -> String {
+        if isolatedUsers && runnerCount > 1 {
+            return """
+                set -euo pipefail
+                \(stopLeftoverAgentScript(executable: "gitea-runner", arguments: ["daemon"]))
+
+                \(isolatedGiteaRegistrationBody(
+                    instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
+                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo))
+                """
+        }
         let labelList = labels.joined(separator: ",")
         let count = max(1, runnerCount)
         var blocks = ""
@@ -225,7 +260,11 @@ extension RunnerBootstrap {
                     --token \(shellQuote(token)) \\
                     --labels \(shellQuote(labelList)) \\
                     --name \(shellQuote(runnerName)) >/dev/null
-                nohup "\(agentDirectory)/gitea-runner" daemon > daemon.log 2>&1 < /dev/null &
+                # Keep a copy of each task's log in joblogs/ as the job runs: the Gitea API has no log, and kinhin
+                # streams these files into the pipeline view.
+                mkdir -p joblogs
+                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' "$PWD" > config.yaml
+                nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 
                 """
         }

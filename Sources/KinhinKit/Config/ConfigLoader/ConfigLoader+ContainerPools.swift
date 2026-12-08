@@ -29,7 +29,7 @@ extension ConfigLoader {
     /// Every pool of `container.pools`, sorted by name: each key a pool leaves out comes from `defaults` (the
     /// section's top-level keys), and every value is checked as the same key on `container:` is, under the pool's own
     /// key path. Across pools: no two with the same labels and platform (a job could not tell them apart), and no image
-    /// baked from two different bases or for two platforms.
+    /// baked from two different bases, for two platforms or with two provision scripts.
     private static func parsedPools(
         _ container: PartialConfig.PartialContainer, defaults: KinhinConfig.ContainerConfig, defaultImage: String?
     ) throws -> [KinhinConfig.ContainerConfig.Pool] {
@@ -54,12 +54,21 @@ extension ConfigLoader {
             let labels: Set<String>
             let platform: LinuxPlatform
         }
+        struct Bake {
+            let pool: String
+            let base: String?
+            let platform: LinuxPlatform
+            let script: String?
+            let toolchains: KinhinConfig.ToolchainsConfig?
+        }
         var labelSets: [LabelSet: String] = [:]
-        var bakes: [String: (pool: String, base: String?, platform: LinuxPlatform)] = [:]
+        var bakes: [String: Bake] = [:]
         for pool in pools {
             // `runner` and `runner:latest` are one baked image, so they must agree on base and platform too.
             let bakeKey = ImageInventory.ociRunnableReference(pool.image)
-            let own = LabelSet(labels: Set((pool.labels ?? []).map { $0.lowercased() }), platform: pool.platform)
+            // Advertised, so two pools that pin different versions stay distinct even with the same `labels:`.
+            let own = LabelSet(
+                labels: Set((pool.advertisedLabels ?? []).map { $0.lowercased() }), platform: pool.platform)
             if let other = labelSets[own] {
                 throw ConfigError.invalid(
                     "container.pools \(other) and \(pool.name) have the same labels and platform, so jobs could not tell "
@@ -77,7 +86,22 @@ extension ConfigLoader {
                         + "platforms; one image is baked for one platform (give the \(pool.platform.rawValue) pool an "
                         + "image of its own)")
             }
-            bakes[bakeKey] = (pool.name, pool.baseImage, pool.platform)
+            if let other = bakes[bakeKey], other.script != pool.provisionScript {
+                throw ConfigError.invalid(
+                    "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but resolve to "
+                        + "different provision_script values; one image is baked with one script (give a pool an image of its own)"
+                )
+            }
+            // Nothing selected is the same bake whether the block is absent or empty.
+            let selected = pool.toolchains.flatMap { $0.entries.isEmpty ? nil : $0 }
+            if let other = bakes[bakeKey], other.toolchains != selected {
+                throw ConfigError.invalid(
+                    "container.pools \(other.pool) and \(pool.name) both run image \(pool.image) but resolve to "
+                        + "different toolchains; one image is baked with one set (give a pool an image of its own)")
+            }
+            bakes[bakeKey] = Bake(
+                pool: pool.name, base: pool.baseImage, platform: pool.platform, script: pool.provisionScript,
+                toolchains: selected)
         }
         return pools
     }
@@ -98,6 +122,7 @@ extension ConfigLoader {
         }
         try requireSafeImageReference(image, key: "\(key).image")
         if let cpus = entry.cpus, cpus < 1 { throw ConfigError.invalid("\(key).cpus must be >= 1") }
+        let diskGB = try Self.validatedContainerDiskGB(entry.diskGB ?? defaults.diskGB, key: "\(key).disk_gb")
         if let mem = entry.memoryGB, mem < 2 { throw ConfigError.invalid("\(key).memory_gb must be >= 2") }
         let platform = try parsedContainerPlatform(entry.platform, key: "\(key).platform") ?? defaults.platform
         if let labels = entry.labels, labels.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
@@ -118,12 +143,41 @@ extension ConfigLoader {
         let docker =
             entry.docker.map { ($0.enabled, $0.cache ?? true, $0.buildCache ?? false) }
             ?? (defaults.docker, defaults.dockerCache, defaults.dockerBuildCache)
+        let buildCacheGB =
+            entry.docker == nil
+            ? defaults.dockerBuildCacheGB
+            : try Self.validatedBuildCacheGB(entry.docker?.buildCacheGB, key: "\(key).docker.build_cache_gb")
+        let toolchains =
+            try Self.parseTargetToolchains(entry.toolchains, key: "\(key).toolchains", platform: .linux)
+            ?? defaults.toolchains
+        let labels = entry.labels ?? defaults.labels
+        try Self.validateToolLabels(
+            labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [],
+            key: entry.labels == nil ? "container.labels (inherited by \(key))" : "\(key).labels")
+        // Labels are carried as written (the section's when the pool names none); each pool advertises its own
+        // toolchains' labels on top, so one pinning another version never claims the section's (see
+        // `Pool.advertisedLabels`).
         return KinhinConfig.ContainerConfig.Pool(
             name: name, image: image, baseImage: base, cpus: entry.cpus ?? defaults.cpus,
-            memoryGB: entry.memoryGB ?? defaults.memoryGB, labels: entry.labels ?? defaults.labels,
+            memoryGB: entry.memoryGB ?? defaults.memoryGB, labels: labels,
             fleetLabels: entry.fleetLabels ?? defaults.fleetLabels, minIdle: minIdle,
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
-            enabled: (entry.enabled ?? true) && defaults.enabled, isDefault: entry.isDefault ?? false)
+            enabled: (entry.enabled ?? true) && defaults.enabled,
+            isDefault: entry.isDefault ?? false,
+            provisionScript: try entry.provisionScript.map {
+                try validatedProvisionScript($0, key: "\(key).provision_script")
+            } ?? defaults.provisionScript,
+            toolchains: toolchains, dockerBuildCacheGB: buildCacheGB, diskGB: diskGB)
+    }
+
+    /// `disk_gb` on a container section or pool: at least 1 GB when set; nil keeps the default estimate.
+    static func validatedContainerDiskGB(_ value: Int?, key: String) throws -> Int? {
+        if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
+        return value
+    }
+    static func validatedBuildCacheGB(_ value: Int?, key: String) throws -> Int? {
+        return nil
     }
 }
+

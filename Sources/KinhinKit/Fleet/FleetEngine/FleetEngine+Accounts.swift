@@ -132,7 +132,8 @@ extension FleetEngine {
         let routerState = router.snapshot
         let pools = routerState.model.pools
         var plan: [ScaleSetPlanEntry] = []
-        let images = routerState.images.filter { !($0.labels ?? []).isEmpty }
+        // `images:` are Tart images: without that pool they get no set, and must not rename the base one.
+        let images = pools[.tart] == nil ? [] : routerState.images.filter { !($0.advertisedLabels ?? []).isEmpty }
         let containerPools = routerState.model.containerPools
         let single = pools.count == 1 && images.isEmpty
         // "kinhin-container" etc. — the marker already names the pool.
@@ -159,7 +160,7 @@ extension FleetEngine {
         }
         if let tart = pools[.tart] {
             for image in images {
-                plan.append(("\(baseName)-\(image.name)", .tart, tart.labels + (image.labels ?? []), nil))
+                plan.append(("\(baseName)-\(image.name)", .tart, tart.labels + (image.advertisedLabels ?? []), nil))
             }
         }
         // The base-named set (primary) first.
@@ -173,6 +174,12 @@ extension FleetEngine {
         account: AccountConfig, token: String, client: GitHubServing, scaleSet: AccountConfig.ScaleSetConfig
     ) async -> [ScaleSetTarget] {
         let plan = scaleSetPlan(account: account, baseName: scaleSet.name)
+        if router.snapshot.placement.enabled {
+            Log.warn(
+                "scaleset",
+                "account '\(account.name)' uses scale sets, which `placement:` does not cover yet: its jobs run "
+                    + "where their set name says")
+        }
         var targets: [ScaleSetTarget] = []
         for entry in plan {
             let listener = await makeGitHubScaleSetListener(

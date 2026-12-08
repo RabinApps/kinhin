@@ -59,7 +59,8 @@ fails. Find the artifact on the workflow run's page. The artifact is visible to 
 accounts and fake data in the app's screens.
 
 The Android job runs on the same macOS `kinhin-xcode` runner as iOS. screengrab needs an Android emulator or a device on that
-runner, which the runner image has to provide. We have not verified that setup on a runner.
+runner, which the runner image has to provide ([Runner image recipes](runner-images.md#macos-with-ios-simulators-and-an-android-emulator)
+shows one). We have not verified that setup on a runner.
 
 ## iOS: set up the UI test target
 

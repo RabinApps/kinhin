@@ -30,17 +30,29 @@ struct ConfigSchema {
     /// `docker:` on `container:` and on each pool: a Bool has no keys to check, the mapping form takes `cache`.
     private static let dockerSetting = Child.object(.init(PartialConfig.PartialDockerSetting.CodingKeys.self))
 
+    /// `toolchains:` on the root, `container:`, a pool, `docker:`, each `images:` and each `projects:` entry.
+    private static let toolchains = Child.object(
+        .init(
+            PartialConfig.PartialToolchains.CodingKeys.self,
+            ["releases": .map(.init(PartialConfig.PartialRelease.CodingKeys.self))]))
+
     /// The whole `config.yaml` document.
     static let root = ConfigSchema(
         PartialConfig.CodingKeys.self,
         [
             "vm": .object(.init(PartialConfig.PartialVM.CodingKeys.self)),
+            "toolchains": toolchains,
             "reserve": .object(.init(PartialConfig.PartialReserve.CodingKeys.self)),
             "healing": .object(
                 .init(
                     PartialConfig.PartialHealing.CodingKeys.self,
                     ["ollama": .object(.init(PartialConfig.PartialHealing.PartialOllama.CodingKeys.self))])),
             "telemetry": .object(.init(PartialConfig.PartialTelemetry.CodingKeys.self)),
+            "image_updates": .object(.init(PartialConfig.PartialImageUpdates.CodingKeys.self)),
+            "placement": .object(
+                .init(
+                    PartialConfig.PartialPlacement.CodingKeys.self,
+                    ["sizes": .map(.init(PartialConfig.PartialPlacement.PartialSize.CodingKeys.self))])),
             "alerts": .object(
                 .init(
                     PartialConfig.PartialAlerts.CodingKeys.self,
@@ -53,11 +65,16 @@ struct ConfigSchema {
                     PartialConfig.PartialContainer.CodingKeys.self,
                     [
                         "docker": dockerSetting,
+                        "toolchains": toolchains,
                         "pools": .map(
-                            .init(PartialConfig.PartialContainerPool.CodingKeys.self, ["docker": dockerSetting])),
+                            .init(
+                                PartialConfig.PartialContainerPool.CodingKeys.self,
+                                ["docker": dockerSetting, "toolchains": toolchains])),
                     ])),
-            "docker": .object(.init(PartialConfig.PartialDocker.CodingKeys.self)),
+            "docker": .object(
+                .init(PartialConfig.PartialDocker.CodingKeys.self, ["toolchains": toolchains])),
             "toolchain_cache": .object(.init(PartialConfig.PartialCachePolicy.CodingKeys.self)),
+            "tart_cache": .object(.init(PartialConfig.PartialTartCache.CodingKeys.self)),
             "runtimes": .object(
                 .init(
                     PartialConfig.PartialRuntimes.CodingKeys.self,
@@ -66,7 +83,8 @@ struct ConfigSchema {
                         "routes": .list(.init(PartialConfig.PartialRoute.CodingKeys.self)),
                         "tart": .object(.init(PartialConfig.PartialRuntimeTart.CodingKeys.self)),
                     ])),
-            "images": .list(.init(PartialConfig.PartialImage.CodingKeys.self)),
+            "images": .list(
+                .init(PartialConfig.PartialImage.CodingKeys.self, ["toolchains": toolchains])),
             "accounts": .list(
                 .init(
                     PartialConfig.PartialAccount.CodingKeys.self,
@@ -74,7 +92,7 @@ struct ConfigSchema {
             "projects": .list(
                 .init(
                     PartialConfig.PartialProject.CodingKeys.self,
-                    ["toolchains": .object(.init(PartialConfig.PartialToolchains.CodingKeys.self))])),
+                    ["toolchains": toolchains])),
         ])
 
     /// One key the schema does not know.

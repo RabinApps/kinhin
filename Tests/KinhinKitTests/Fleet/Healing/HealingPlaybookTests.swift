@@ -11,6 +11,24 @@ final class HealingPlaybookTests: XCTestCase {
         HealingPlaybook.remediations(for: signal, context: context ?? pruning)
     }
 
+    func testHostPressureReclaimsIdleInstancesAutomatically() {
+        let signal = HealingSignal(kind: .hostPressure, subject: "memory", detail: "over 90%")
+        // The pressured resource is the subject, so the reclaim can record what triggered it.
+        XCTAssertEqual(fixes(signal), [Remediation(.reclaimIdleInstances, subject: "memory")])
+        XCTAssertEqual(fixes(signal).first?.tier, .automatic)
+        XCTAssertEqual(HealingPlaybook.candidates(for: signal, context: pruning), [])
+    }
+
+    func testAnIdleFleetReclaimsUnlessTheUserTurnedItOff() {
+        let signal = HealingSignal(kind: .fleetIdle, detail: "idle for 10 minutes")
+        XCTAssertEqual(fixes(signal), [Remediation(.reclaimIdleInstances)])
+        XCTAssertEqual(fixes(signal).first?.tier, .automatic)
+        var off = pruning
+        off.idleReclaim = .off
+        XCTAssertEqual(fixes(signal, off), [])
+        XCTAssertEqual(fixes(HealingSignal(kind: .hostPressure, subject: "cpu", detail: "x"), off), [])
+    }
+
     func testAVanishedInstanceIsRecycled() {
         let signal = HealingSignal(kind: .instanceGone, subject: "kinhin-1-a", detail: "gone")
         XCTAssertEqual(fixes(signal), [Remediation(.recycleInstance, subject: "kinhin-1-a")])
@@ -31,6 +49,34 @@ final class HealingPlaybookTests: XCTestCase {
     func testDiskPressureLeavesACacheTheUserOptedOutOfPruning() {
         let signal = HealingSignal(kind: .diskPressure, detail: "full")
         XCTAssertEqual(fixes(signal, noPruning).map(\.kind), [.pruneImages])
+    }
+
+    func testDiskPressurePrunesTartsCacheWhenItIsBoundedEvenWithoutToolchainAutoPrune() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let bounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: true)
+        XCTAssertEqual(fixes(signal, bounded).map(\.kind), [.pruneTartCache, .pruneImages])
+        XCTAssertEqual(fixes(signal, bounded).map(\.tier), [.automatic, .approval])
+    }
+
+    func testDiskPressureOrdersBothCachesBeforeImages() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let both = HealingPlaybook.Context(cacheAutoPrune: true, tartCacheBounded: true)
+        XCTAssertEqual(fixes(signal, both).map(\.kind), [.pruneToolchainCache, .pruneTartCache, .pruneImages])
+    }
+
+    func testDiskPressureOffersNoTartPruneWhenTartsCacheIsUnbounded() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let unbounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: false)
+        XCTAssertEqual(fixes(signal, unbounded).map(\.kind), [.pruneImages])
+    }
+
+    func testTheAdvisorMayChooseTartsCacheWhenItIsBounded() {
+        let signal = HealingSignal(kind: .diskPressure, detail: "full")
+        let bounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: true)
+        XCTAssertEqual(
+            HealingPlaybook.candidates(for: signal, context: bounded).map(\.kind), [.pruneTartCache, .pruneImages])
+        let unbounded = HealingPlaybook.Context(cacheAutoPrune: false, tartCacheBounded: false)
+        XCTAssertEqual(HealingPlaybook.candidates(for: signal, context: unbounded).map(\.kind), [.pruneImages])
     }
 
     func testSpawnFailuresFollowTheHealthProbe() {

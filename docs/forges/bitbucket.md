@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Planned.** Bitbucket Pipelines support is not part of the beta. This page records the implementation for the work ahead; see the [roadmap](../beta-roadmap.md).
+> **Experimental.** Bitbucket Pipelines support has never run against the real service and has no release date. See [Experimental forges](../forges.md#experimental-forges).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 | Hosting | Bitbucket Cloud only. The base is fixed at `https://api.bitbucket.org`; `instance` is unused. Bitbucket Data Center is not supported (not researched). |
 | Scope | A workspace, or `workspace/repo`. |
 | Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift` |
-| Status | **Planned, not supported yet.** Implemented and unit-tested; not yet run against the real service. |
+| Status | **Experimental.** Implemented and unit-tested; not yet run against the real service. |
 
 ## Auth
 

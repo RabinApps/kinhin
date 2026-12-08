@@ -28,6 +28,12 @@ extension ConfigLoader {
         }
         let containerBase = try Self.validatedBaseImage(container.baseImage, key: "container.base_image")
         let flags = try Self.validatedContainerRunFlags(container.flags, key: "container.flags")
+        let toolchains = try Self.parseTargetToolchains(
+            container.toolchains, key: "container.toolchains", platform: .linux)
+        try Self.validateToolLabels(
+            container.labels, derived: toolchains?.runnerLabels(platform: .linux) ?? [], key: "container.labels")
+        // The section's labels stay as written, here and in every pool that inherits them: the release's labels are
+        // derived where runners register (`ContainerConfig.advertisedLabels`, `Pool.advertisedLabels`).
         let section = KinhinConfig.ContainerConfig(
             image: containerImage,
             cpus: container.cpus ?? KinhinConfig.ContainerConfig.defaultCPUs,
@@ -42,8 +48,13 @@ extension ConfigLoader {
             flags: flags,
             platform: platform,
             enabled: container.enabled ?? true,
-            registryCacheTTLHours: container.registryCacheTTLHours
-        )
+            registryCacheTTLHours: container.registryCacheTTLHours,
+            provisionScript: try Self.validatedProvisionScript(
+                container.provisionScript, key: "container.provision_script"),
+            toolchains: toolchains,
+            dockerBuildCacheGB: try Self.validatedBuildCacheGB(
+                container.docker?.buildCacheGB, key: "container.docker.build_cache_gb"),
+            diskGB: try Self.validatedContainerDiskGB(container.diskGB, key: "container.disk_gb"))
         guard container.pools != nil else { return section }
         return try parseContainerPools(container, section: section)
     }
@@ -98,8 +109,19 @@ extension ConfigLoader {
             platform: dockerPlatform,
             fleetLabels: docker.fleetLabels,
             minIdle: docker.minIdle ?? 0,
-            enabled: docker.enabled ?? true
+            enabled: docker.enabled ?? true,
+            provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script"),
+            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains", platform: .linux)
         )
+    }
+
+    /// A `provision_script` value: nil when unset, an error when blank (the key is there to name a script).
+    static func validatedProvisionScript(_ raw: String?, key: String) throws -> String? {
+        guard let raw else { return nil }
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ConfigError.invalid("\(key) must not be empty (remove the key or point it at a script file)")
+        }
+        return raw
     }
 
     /// An OCI image reference is passed to `docker run` / `container run` as a

@@ -52,6 +52,16 @@ extension FleetEngine: HealingActions {
                 detail: "instance \(record.id) could not be removed: \(record.error ?? "unknown error")")
         }
         signals += await spawnFailureSignals(now: now)
+        signals += imageUpdateSignals()
+        // Sampled every pass (the window needs each reading), but raised only when the reclaim it leads to can act:
+        // on a busy fleet, or one with nothing to reclaim, it would only journal a deferral every cooldown. With the
+        // reclaim off it leads to no fix, and is raised as before (shown once per episode).
+        let pressure = hostPressureSignals(now: now)
+        if !pressure.isEmpty {
+            let canAct = config.healing.idleReclaim == .off ? true : await idleReclaimCanAct()
+            if canAct { signals += pressure }
+        }
+        if let idle = await fleetIdleSignal(now: now) { signals.append(idle) }
         // The setup checklist spawns processes and reads the Keychain: run it once, then again only while it
         // reported problems (to see them fixed) or runners keep failing (to learn why), at most once a probeTTL.
         let cached = healing.cachedProbe("setup")
@@ -138,11 +148,7 @@ extension FleetEngine: HealingActions {
     /// Whether any work can land on Tart: it is the default pool, a route
     /// names it, or named images or a warm pool need it. (Explicit routing
     /// always lists a tart pool; that alone does not make a Docker fleet need tart.)
-    var tartInUse: Bool {
-        let snapshot = router.snapshot
-        return snapshot.model.defaultRuntime == .tart || snapshot.model.routes.contains { $0.runtime == .tart }
-            || !snapshot.images.isEmpty || config.warmPool > 0
-    }
+    var tartInUse: Bool { router.snapshot.usesTart(warmPool: config.warmPool) }
 
     func setupSignals() async -> [HealingSignal] {
         let tart = tartInUse
@@ -171,7 +177,10 @@ extension FleetEngine: HealingActions {
     }
 
     var healingPlaybookContext: HealingPlaybook.Context {
-        HealingPlaybook.Context(cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune)
+        HealingPlaybook.Context(
+            cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune,
+            idleReclaim: config.healing.idleReclaim,
+            tartCacheBounded: config.tartCache?.isBounded ?? false)
     }
 
     // MARK: Fixes
@@ -199,6 +208,8 @@ extension FleetEngine: HealingActions {
             let detail = try await healingHost.pruneToolchainCache(config)
             await pruneProjectImages()
             return detail
+        case .pruneTartCache:
+            return try await healingHost.pruneTartCache(config)
         case .startContainerSystem:
             return try await healingHost.startContainerSystem()
         case .pruneImages:
@@ -210,6 +221,11 @@ extension FleetEngine: HealingActions {
             return try await healingHost.repairRuntime(runtime)
         case .repairTart:
             return try await healingHost.repairTart(config)
+        case .updateImage:
+            guard let image = fix.subject else { throw EngineError.healingFailed("no image named for the update") }
+            return try await updateImage(image)
+        case .reclaimIdleInstances:
+            return try await reclaimIdleInstances(reason: Self.idleReclaimReason(fix.subject))
         case .replaceToken, .prepareImage, .inspectInstance, .reviewSetup:
             throw EngineError.healingFailed("\(fix.summary) is yours to do; kinhin never does it on its own")
         }

@@ -9,7 +9,7 @@ ways to get tools onto a runner:
 
 | Approach | Best for | How |
 | --- | --- | --- |
-| [Base image](#bake-tools-into-the-base-image) | Tools every job on this Mac needs | A provision script run by `kinhin image prepare` |
+| [Base image](#bake-tools-into-the-base-image) | Tools every job on an image needs | [`toolchains:` on the image](#toolchains-in-images), or a provision script, applied by `kinhin image prepare` |
 | [Per project](#per-project-toolchains) | Different repos needing different versions | `.kinhin/config.yml` in the repo, or `projects:` in `config.yaml`. kinhin bakes an image per project. |
 | [Per job](#per-job-toolchains) | Tools only some workflows need, and all Linux container runtimes | `kinhin-toolchain install` in a workflow step |
 
@@ -20,9 +20,15 @@ downloading the toolchain in every job. The [shared cache](#the-shared-download-
 
 ## Bake tools into the base image
 
-`kinhin image prepare` can run **your provision script** inside the VM once, after the runner agents are installed.
-Every runner then boots with whatever the script installed. The script runs as the `admin` user, and a failure aborts
-the prepare and leaves the previous image intact.
+`kinhin image prepare` can run **your provision script** inside the image once, after the runner agents (and any
+managed toolchains) are installed. Every runner then starts with whatever the script installed. A failure aborts the
+prepare and leaves the previous image intact.
+
+- **Tart VM:** the top-level `provision_script` runs as the `admin` user on the guest's OS (macOS: `brew`, `mise`).
+- **Docker and Apple container:** `docker.provision_script` and `container.provision_script` run as `root` in a
+  Debian/Ubuntu image, so write them for `apt-get` (and `mise`), not `brew`. The container key applies to every pool's
+  image unless a `container.pools:` entry sets its own `provision_script`. The top-level key is never used for these, so a macOS script cannot break a Linux bake.
+- `--provision-script FILE` overrides the key for the runtime being prepared.
 
 ```bash
 #!/bin/bash
@@ -43,18 +49,75 @@ kinhin image prepare --provision-script ~/kinhin/provision.sh
 provision_script: "~/kinhin/provision.sh"
 ```
 
-- **The script is your version pin.** Every prepare rebuilds from the pristine upstream image, so edit the script and
-  re-run prepare to change toolchains. Homebrew and mise are both in the base image.
-- **Need full Xcode?** Don't install it from a script (tens of GB). Point `image:` (or `image prepare --source`) at
-  Cirrus Labs' `macos-tahoe-xcode:16`, `macos-golden-gate-xcode` or `macos-runner:tahoe` images instead.
-- The script has its own 30-minute budget. A configured script that is missing or empty fails the setup checklist
-  before a long prepare starts.
+## Toolchains in images
+
+`toolchains:` also works on an image itself, so every runner from it starts with those tools. It takes the same
+`specs`, `brew` and `stacks` as [per project](#per-project-toolchains), from the same [catalog](#the-catalog), on:
+
+- the top level, for the default `image:`
+- an `images:` entry
+- `docker:`
+- `container:` (every pool's default), or a single `container.pools:` entry
+
+A pool's block replaces the section's rather than adding to it, and pools that share an image must agree. The tools are
+installed by `kinhin image prepare`, after the runner agents and before your `provision_script`, which can use them.
+
+```yaml
+toolchains:                       # the default `image:`
+  specs: ["go@1.23.4"]
+container:
+  pools:
+    e2e:
+      image: kinhin-ci-linux-e2e
+      labels: [linux]
+      toolchains:
+        specs: ["trimtest@v0.1.6", "node@22"]
+        releases:
+          trimtest:
+            checksum: "sha256:…"  # the SHA-256 of the asset this image downloads
+```
+
+### Tools installed from their releases
+
+Some catalog tools, such as [trimtest](https://trimtest.dev), are downloaded as an archive from their GitHub releases,
+and the binary installed in `/usr/local/bin`. In `config.yaml`, a pinned version (`trimtest@v0.1.6`) needs a `checksum` under
+`releases:`; `latest`, or no version, follows new releases, is downloaded unverified and refuses a checksum. The
+asset is `<tool>-<aarch64|x86_64>-<apple-darwin|unknown-linux-gnu>.tar.gz`, so a checksum matches one platform (a
+release's `.sha256` file holds it).
+
+`releases:` also takes `repository` (`owner/name` on GitHub) and `base_url`, an https mirror laid out as
+`<base>/download/<tag>/<asset>` or `<base>/latest/download/<asset>`. A repo's `.kinhin/config.yml` cannot set
+`releases:`: it can name a version, which is downloaded from the catalog's repository without a checksum.
+
+### Labels for what an image bakes
+
+Every catalog tool or stack written with `@version` gives a Tart image or container pool two runner labels: its name,
+and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v0-1-6`). Bare names, `brew` and
+pass-through specs give none, and neither do Docker or per-project images. Of two versions of one tool, only the first
+listed gets the version label, since it is the one the bare command runs. An image refuses a version its installer
+would ignore on that platform (`dotnet@8.0.100`, or `awscli@2.15.0` on macOS): write the bare name. Don't write a derived label by hand: the
+config is rejected.
+
+A job never has to ask for these labels. Adding a tool to a pool leaves `runs-on: [self-hosted, linux]` jobs reaching
+it as before. A job that does ask for one is only sent to a target that bakes it, so pools can keep different versions
+side by side:
+
+```yaml
+jobs:
+  e2e:
+    runs-on: [self-hosted, linux, trimtest-v0-1-6]
+```
+
+GitHub scale sets keep only the set name, so there a job chooses a version by choosing the pool.
+
+`kinhin image list` and `kinhin doctor` show what each image's last bake was asked to install. For an unpinned entry
+that is the request (`trimtest@latest`), not the version it resolved to.
 
 ## Per-project toolchains
 
 Declare what a project needs and kinhin installs, pins and verifies it. Each distinct set is baked into its own
-**derived image** (Tart only), so repos with different versions never interfere. Toolchains are always per project;
-there is no global list.
+**derived image** (Tart only), so repos with different versions never interfere. To put tools in every runner of an
+image instead, see [Toolchains in images](#toolchains-in-images).
 
 You can declare them in two places:
 
@@ -208,17 +271,52 @@ Run `kinhin toolchains` for the full list. Everything installs on macOS and Linu
 - **JavaScript tools** (need node): pnpm, yarn, playwright, cypress, netlify-cli, firebase-tools, typescript, eslint,
   prettier, turbo, nx.
 - **Build & quality:** cmake, ninja, maven, gradle, sbt, just, task, jq, yq, direnv, shellcheck, hadolint, yamllint,
-  composer, fastlane.
+  composer, fastlane, trimtest.
 - **Cloud & DevOps:** terraform, opentofu, kubectl, helm, kustomize, k9s, pulumi, packer, vault, gh, awscli, gcloud,
   flyctl, supabase.
 
 **Stacks** bundle several pieces:
 
 - `flutter[@version]`: Flutter SDK (default `stable`), plus fvm and CocoaPods on macOS. On Linux it builds web and
-  Linux desktop out of the box; Android needs `java` and an Android SDK you provide, and iOS needs macOS.
+  Linux desktop out of the box; Android needs `java` and an Android SDK you provide (see [Android SDK on Linux](#android-sdk-on-linux)), and iOS needs
+  macOS.
 - `expo[@version]`: `eas-cli` (needs node).
 - `react-native`: watchman, CocoaPods and JDK 17 (macOS). Add node yourself if you build JS.
 - `vercel[@version]` and `cloudflare[@version]`: the `vercel` and `wrangler` CLIs (need node).
+
+### Android SDK on Linux
+
+Linux container images carry no Android SDK, and the catalog has no Android entry, so bake one with a provision script.
+[`examples/linux-android/provision-android.sh`](../examples/linux-android/provision-android.sh) installs JDK 17, the
+Android command-line tools, platform-tools, one platform, build-tools and an NDK, then writes
+`JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME` and `PATH` to `/etc/profile.d/kinhin-android.sh` for
+runner login shells. The pinned NDK (r26) ships only x86_64 Linux host tools, so the Android pool runs `linux/amd64`,
+under Rosetta on Apple silicon; the script stops early on an arm64 image rather than bake an NDK that cannot run. More
+images to copy are in [Runner image recipes](runner-images.md).
+
+```yaml
+container:
+  pools:
+    linux-large-android: # runs-on: kinhin-container-linux-large-android
+      platform: linux/amd64 # the NDK has no Linux arm64 host tools before r31
+      cpus: 4
+      memory_gb: 12
+      image: kinhin-ci-linux-android # its own image, so the script bakes here and nowhere else
+      provision_script: "~/kinhin/provision-android.sh" # a copy of the example, with your versions
+```
+
+```bash
+kinhin image prepare --container --pool linux-large-android
+```
+
+- **Versions are set in the script.** Edit the variables at its top and re-run prepare. kinhin runs the file verbatim, so
+  an environment variable set in your shell is not seen inside the image.
+- **A pool's `provision_script` bakes into its own image only.** A pool that leaves it out takes the section's
+  `container.provision_script`, if any. Pools that share an image must agree on the script (the config is rejected
+  otherwise), so give the Android pool an `image:` of its own.
+- **Builds, not emulators.** This covers `./gradlew assembleDebug`, lint and unit tests. A microVM has no nested
+  virtualization, so the Android emulator would run in software and is not worth it; run instrumented tests on a
+  macOS runner.
 
 ### Derived images
 
@@ -247,6 +345,74 @@ kinhin image prune [--yes]                          # one pass: stale records + 
 
 The app's **Advanced → Toolchains** tab shows the same information read-only: your `projects:` rules with their
 images (size, last used, delete, rebuild), the catalog, and copyable `.kinhin/config.yml` examples.
+
+## Which install path fits your runner
+
+Where a tool can be installed depends on who the job runs as. On Linux container runtimes that is the runner's user,
+and it decides whether a job can install anything itself:
+
+| Runner's user | Bake with `image prepare` (root) | Per-job `kinhin-toolchain` |
+| --- | --- | --- |
+| **root** (the default container image) | Yes | Yes: apt, mise and the prerequisites all install |
+| **Non-root with passwordless `sudo`** (Tart Linux `admin`) | Yes | Yes: apt and `/usr/local/bin` go through `sudo` |
+| **Non-root, no `sudo`** | Yes: the only path that works | **No.** Fails on the first `apt-get` (see below) |
+| **macOS** (Tart `admin` or host) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+
+**The rule for a runner without root or sudo: bake everything it needs into the image.** A bake runs as root in the
+Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
+work for that runner.
+
+### What a no-sudo Linux runner must have baked
+
+A job on a non-root Linux container cannot run `apt-get`, `mise` writes to `/usr/local/bin`, and kinhin writes
+`/etc/profile.d/kinhin-mise.sh` whenever a mise tool is installed. Put these in the image's `provision_script` (or
+`container.provision_script`), run as root:
+
+```bash
+#!/bin/bash
+# ~/kinhin/provision-linux.sh — runs as root during `kinhin image prepare --container`
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+# Packages kinhin's install steps and common actions need. Missing `unzip` breaks supabase/setup-cli;
+# libatomic1 breaks pnpm/action-setup (its pnpm binary won't load without it).
+apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip libatomic1
+# mise, in the system path, so non-root jobs can use it without writing anything
+curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
+```
+
+Put the toolchains themselves in `toolchains:` on the container section (or its pool), not in the script. That is the
+supported way to bake them, and it runs as root in the same bake. Then `kinhin image prepare --container`. Jobs on that
+image use the baked tools directly and do not need `kinhin-toolchain install`.
+
+```yaml
+container:
+  toolchains:
+    specs: ["node@22", "pnpm@9"]
+```
+
+Whether `mise` tools baked this way are visible to a non-root runner user was not verified on this host (the bake
+itself was not run here). Check it with a `kinhin image prepare` and a job that runs `node --version` as the runner
+user before relying on it.
+
+### What we tried on a host (Apple container, `ubuntu:24.04`)
+
+Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the table above:
+
+- As root: `apt-get update` works, and `sudo` and `unzip` are absent from the base image.
+- As uid 1001 with no sudo: `E: List directory /var/lib/apt/lists/partial is missing. - Acquire (13: Permission denied)`.
+  This is the failure in the runner-image regression, and it comes from `apt-get` being run by the job.
+- `kinhin toolchains helper --linux` run as uid 1001 in `kinhin-ci-linux`: `kinhin-toolchain install jq` fails with
+  `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
+- The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
+  Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
+- `kinhin-ci-linux` already has `curl`, `git` and `xz`, but not `unzip`, so a no-sudo job that needs `unzip` fails
+  until it is baked.
+
+The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
+its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
+the runner has neither root nor sudo and names the bake as the fix. The helper's guard only checks that `sudo` exists,
+so a runner whose `sudo` needs a password still runs the install and fails there.
 
 ## Per-job toolchains
 
@@ -311,3 +477,19 @@ max_project_images: 8
 
 Sweep by hand with `kinhin toolchains prune [--dry-run]`. `kinhin doctor` reports the cache size and each project's
 share state.
+
+### Tart's pull cache
+
+Tart keeps every pulled OCI layer in its own cache (`$TART_HOME/cache/OCIs`, default `~/.tart/cache/OCIs`), which
+`toolchain_cache:` does not cover. It grows without bound unless you bound it. `tart_cache:` runs `tart prune` with
+your limits, in the same daily sweep and in its own `prune_tart_cache` healing fix on disk pressure:
+
+```yaml
+# config.yaml
+tart_cache:
+  max_gb: 100        # least-recently-used entries beyond this size are removed (unset or 0 = no size limit)
+  max_age_days: 30   # entries unused for this many days are removed (unset or 0 = no age limit)
+```
+
+With neither bound set, kinhin leaves Tart's cache alone. The prune removes cache entries only: local VMs and running
+clones are never touched, and an image whose layers were pruned is downloaded again on its next pull.

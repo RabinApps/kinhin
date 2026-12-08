@@ -33,20 +33,25 @@ public struct PartialConfig: Decodable {
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
+    var runnerUserSudo: Bool?
     var reserve: PartialReserve?
     var container: PartialContainer?
     var docker: PartialDocker?
     var runtimes: PartialRuntimes?
     var provisionScript: String?
-    /// Removed key: decoded only so the loader can point at `projects:`.
+    /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
+    /// Bound on Tart's own OCI pull cache (`tart_cache:`); nil keeps Tart's cache as it is.
+    var tartCache: PartialTartCache?
     var maxProjectImages: Int?
     var projects: [PartialProject]?
     var accounts: [PartialAccount]?
     var healing: PartialHealing?
     var telemetry: PartialTelemetry?
     var alerts: PartialAlerts?
+    var imageUpdates: PartialImageUpdates?
+    var placement: PartialPlacement?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
@@ -80,11 +85,13 @@ public struct PartialConfig: Decodable {
         var cpu: Int?
         var memoryGB: Int?
         var ephemeral: Bool?
+        var diskGB: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case cpu
             case memoryGB = "memory_gb"
             case ephemeral
+            case diskGB = "disk_gb"
         }
     }
 
@@ -96,6 +103,8 @@ public struct PartialConfig: Decodable {
         var baseImage: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) each runner in this pool is expected to use, for planning and the disk guard (`disk_gb`).
+        var diskGB: Int?
         /// `true` / `false`, or `{ cache: false }` (see `PartialDockerSetting`).
         var docker: PartialDockerSetting?
         var flags: [String]?
@@ -107,6 +116,11 @@ public struct PartialConfig: Decodable {
         var enabled: Bool?
         /// The Docker Hub cache's proxy TTL in hours, shared by every pool (0 = nothing expires).
         var registryCacheTTLHours: Int?
+        /// Host path of a script run as root in each container image after the agents install (every pool's image
+        /// that does not name its own).
+        var provisionScript: String?
+        /// What the bake installs into the image.
+        var toolchains: PartialToolchains?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -117,11 +131,14 @@ public struct PartialConfig: Decodable {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case docker
             case flags
             case platform
             case pools
             case registryCacheTTLHours = "registry_cache_ttl_hours"
+            case provisionScript = "provision_script"
+            case toolchains
         }
     }
 
@@ -135,6 +152,8 @@ public struct PartialConfig: Decodable {
         var baseImage: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) each runner in this pool is expected to use, for planning and the disk guard (`disk_gb`).
+        var diskGB: Int?
         var docker: PartialDockerSetting?
         var flags: [String]?
         var max: Int?
@@ -144,6 +163,12 @@ public struct PartialConfig: Decodable {
         var enabled: Bool?
         /// `default: true` marks the pool that takes the jobs no pool's labels claim (at most one pool may set it).
         var isDefault: Bool?
+        /// Host path of a script run as root in this pool's image after the agents install; the section's own
+        /// `provision_script` when the pool leaves it out.
+        var provisionScript: String?
+        /// What the bake installs into the image.
+        var toolchains: PartialToolchains?
+
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -154,11 +179,15 @@ public struct PartialConfig: Decodable {
             case baseImage = "base_image"
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case docker
             case flags
             case max
             case platform
             case isDefault = "default"
+            case provisionScript = "provision_script"
+            case toolchains
+
         }
     }
 
@@ -173,6 +202,10 @@ public struct PartialConfig: Decodable {
         var minIdle: Int?
         /// `false` turns the Docker pool off without dropping the section (default true).
         var enabled: Bool?
+        /// Host path of a script run as root in the Docker image after the agents install.
+        var provisionScript: String?
+        /// What the bake installs into the image.
+        var toolchains: PartialToolchains?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
@@ -184,6 +217,8 @@ public struct PartialConfig: Decodable {
             case platform
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case provisionScript = "provision_script"
+            case toolchains
         }
     }
 
@@ -192,9 +227,11 @@ public struct PartialConfig: Decodable {
         var budget: [String: Double]?
         var routes: [PartialRoute]?
         var tart: PartialRuntimeTart?
+        var borrowIdle: Bool?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case `default`, budget, routes, tart
+            case borrowIdle = "borrow_idle"
         }
     }
 
@@ -221,21 +258,6 @@ public struct PartialConfig: Decodable {
         }
     }
 
-    struct PartialImage: Decodable {
-        var name: String?
-        var baseImage: String?
-        var labels: [String]?
-        var warmPool: Int?
-        var minIdle: Int?
-
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, labels
-            case baseImage = "base_image"
-            case warmPool = "warm_pool"
-            case minIdle = "min_idle"
-        }
-    }
-
     struct PartialRoute: Decodable {
         var pattern: String?
         var runtime: String?
@@ -252,10 +274,14 @@ public struct PartialConfig: Decodable {
         var ai: String?
         var maxAttempts: Int?
         var ollama: PartialOllama?
+        var idleReclaim: String?
+        var idleGrace: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled, auto, ai, ollama
             case maxAttempts = "max_attempts"
+            case idleReclaim = "idle_reclaim"
+            case idleGrace = "idle_grace"
         }
 
         struct PartialOllama: Decodable {
@@ -351,21 +377,13 @@ public struct PartialConfig: Decodable {
         }
     }
 
-    /// Public because `ConfigLoader.parseToolchains` (the shared validation
-    /// entry for project toolchains) exposes it.
-    public struct PartialToolchains: Decodable {
-        public var specs: [String]?
-        public var brew: [String]?
-        public var stacks: [String]?
-
-        public init(specs: [String]? = nil, brew: [String]? = nil, stacks: [String]? = nil) {
-            self.specs = specs
-            self.brew = brew
-            self.stacks = stacks
-        }
+    public struct PartialTartCache: Decodable {
+        public var maxGB: Int?
+        public var maxAgeDays: Int?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case specs, brew, stacks
+            case maxGB = "max_gb"
+            case maxAgeDays = "max_age_days"
         }
     }
 
@@ -409,6 +427,7 @@ public struct PartialConfig: Decodable {
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
+        case runnerUserSudo = "runner_user_sudo"
         case reserve
         case gitea
         case forgejo
@@ -418,12 +437,15 @@ public struct PartialConfig: Decodable {
         case provisionScript = "provision_script"
         case toolchains
         case toolchainCache = "toolchain_cache"
+        case tartCache = "tart_cache"
         case maxProjectImages = "max_project_images"
         case projects
         case accounts
         case healing
         case telemetry
         case alerts
+        case imageUpdates = "image_updates"
+        case placement
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"

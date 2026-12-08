@@ -112,6 +112,30 @@ final class RegistryDigestResolverTests: XCTestCase {
         }
     }
 
+    /// Docker Hub mints an anonymous token even for a repository that does not exist, then answers the manifest HEAD
+    /// with 401. That is "no public image by this name", not an unusable answer (a locally built image is one).
+    func testA401OrA403OnTheManifestMeansNoPublicImage() async {
+        for status in [401, 403] {
+            StubProtocol.handler = { request in
+                if request.url?.path == "/token" { return (200, Data(#"{"token":"anon"}"#.utf8), [:]) }
+                return (status, Data(), [:])
+            }
+            do {
+                _ = try await makeResolver().resolveDigest("custom-ubuntu-libatomic:latest")
+                XCTFail("expected HTTP \(status) to throw")
+            } catch let error as ImageError {
+                guard case .notOnRegistry(let reference, let host) = error else {
+                    return XCTFail("HTTP \(status): wrong error \(error)")
+                }
+                XCTAssertEqual(reference, "registry-1.docker.io/library/custom-ubuntu-libatomic:latest")
+                XCTAssertEqual(host, "registry-1.docker.io")
+                XCTAssertTrue(error.localizedDescription.contains("not a public image"), error.localizedDescription)
+            } catch {
+                XCTFail("wrong error type: \(error)")
+            }
+        }
+    }
+
     func testAMissingDigestHeaderIsAnErrorNotAGuess() async throws {
         // Token minting succeeds; the manifest HEAD answers without the header.
         StubProtocol.handler = { request in
@@ -142,9 +166,8 @@ final class RegistryDigestResolverTests: XCTestCase {
     }
 
     func testParsingRejectsUnusableReferences() {
-        // Digest-pinned references have nothing to resolve; short forms have
-        // no registry host.
-        for bad in ["ghcr.io/cirruslabs/ubuntu:latest@sha256:\(String(repeating: "0", count: 64))", "ubuntu"] {
+        // Digest-pinned references have nothing to resolve, and an empty one names nothing.
+        for bad in ["ghcr.io/cirruslabs/ubuntu:latest@sha256:\(String(repeating: "0", count: 64))", ""] {
             XCTAssertThrowsError(try RegistryDigestResolver.parse(bad)) { error in
                 guard case ImageError.malformedVersionFeed(_, let reason) = error else {
                     return XCTFail("wrong error: \(error)")
@@ -152,5 +175,58 @@ final class RegistryDigestResolverTests: XCTestCase {
                 XCTAssertFalse(reason.isEmpty)
             }
         }
+    }
+
+    // MARK: - Docker Hub
+
+    /// `ubuntu:24.04` is `library/ubuntu` on Docker Hub, which mints its token at auth.docker.io and serves
+    /// `/v2/` from registry-1.docker.io.
+    func testAShortNameResolvesAgainstDockerHub() async throws {
+        let tokenRequests = Locked<[URL]>([])
+        let manifestRequests = Locked<[URL]>([])
+        StubProtocol.handler = { request in
+            guard let url = request.url else { return (404, Data(), [:]) }
+            if url.path == "/token" {
+                tokenRequests.withLock { $0.append(url) }
+                return (200, Data(#"{"token":"anon"}"#.utf8), [:])
+            }
+            if url.path.hasPrefix("/v2/") {
+                manifestRequests.withLock { $0.append(url) }
+                return (200, Data(), ["Docker-Content-Digest": Self.digest])
+            }
+            return (404, Data(), [:])
+        }
+
+        let digest = try await makeResolver().resolveDigest("ubuntu:24.04")
+
+        XCTAssertEqual(digest, Self.digest)
+        let token = try XCTUnwrap(tokenRequests.withLock { $0 }.first)
+        XCTAssertEqual(token.host, "auth.docker.io")
+        let query = token.query ?? ""
+        XCTAssertTrue(query.contains("service=registry.docker.io"), query)
+        XCTAssertTrue(query.contains("scope=repository:library/ubuntu:pull"), query)
+        let manifest = try XCTUnwrap(manifestRequests.withLock { $0 }.first)
+        XCTAssertEqual(manifest.host, "registry-1.docker.io")
+        XCTAssertEqual(manifest.path, "/v2/library/ubuntu/manifests/24.04")
+    }
+
+    func testDockerHubReferenceParsing() throws {
+        let plain = try RegistryDigestResolver.parse("ubuntu")
+        XCTAssertEqual(plain.repository, "library/ubuntu")
+        XCTAssertEqual(plain.tag, "latest")
+        XCTAssertEqual(plain.host, "registry-1.docker.io")
+
+        let namespaced = try RegistryDigestResolver.parse("acme/app:2")
+        XCTAssertEqual(namespaced.repository, "acme/app", "a namespace is not a registry host")
+        XCTAssertEqual(namespaced.host, "registry-1.docker.io")
+
+        let explicit = try RegistryDigestResolver.parse("docker.io/library/debian:13")
+        XCTAssertEqual(explicit.repository, "library/debian")
+        XCTAssertEqual(explicit.host, "registry-1.docker.io")
+        XCTAssertEqual(explicit.service, "registry.docker.io")
+
+        let other = try RegistryDigestResolver.parse("ghcr.io/cirruslabs/ubuntu:24.04")
+        XCTAssertEqual(other.host, "ghcr.io")
+        XCTAssertEqual(other.service, "ghcr.io", "a registry that is not Docker Hub is its own token service")
     }
 }

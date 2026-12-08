@@ -255,7 +255,16 @@ extension FleetEngine {
             } catch is CancellationError {
                 return
             } catch {
-                Log.warn("engine", "orphan sweep could not list \(runtimeID.rawValue): \(error.localizedDescription)")
+                // A switched-off Docker pool with no records left may have no daemon to ask; that failure is
+                // expected, not a warning. While its records remain, their containers still need cleanup, so warn.
+                let reason = error.localizedDescription
+                if runtimeID == .docker, config.activeDocker == nil,
+                    !store.all.contains(where: { $0.runtimeID == .docker })
+                {
+                    Log.debug("engine", "orphan sweep skipped the switched-off docker pool: \(reason)")
+                } else {
+                    Log.warn("engine", "orphan sweep could not list \(runtimeID.rawValue): \(reason)")
+                }
                 unlisted.insert(runtimeID)
             }
         }

@@ -22,7 +22,7 @@ permissions:
 jobs:
   changes:
     name: Find changed languages
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       any: ${{ steps.detect.outputs.any }}
       matrix: ${{ steps.detect.outputs.matrix }}
@@ -37,7 +37,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          SCAN_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-macos' }}
           # The shared kinhin-xcode Mac never runs code from fork PRs (see ci.yml), so those use hosted macOS.
+          # Trying kinhin-xcode again: see the Swift build step for how the tracer is kept out of arm64e's way.
           SWIFT_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'kinhin-xcode' }}
         run: |
           # Scheduled and manual runs analyze everything. So does any diff git cannot compute (a new branch's
@@ -66,15 +68,16 @@ jobs:
               include+=("{\"language\":\"$1\",\"os\":\"$3\",\"build-mode\":\"$4\"}")
             fi
           }
-          # Linux analysis runs on Blacksmith; 2 vCPU covers CodeQL's none build modes.
-          add actions '^\.github/workflows/' blacksmith-2vcpu-ubuntu-2404 none
-          add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' blacksmith-2vcpu-ubuntu-2404 none
-          add python '\.py$' blacksmith-2vcpu-ubuntu-2404 none
-          add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' blacksmith-2vcpu-ubuntu-2404 none
+          # CodeQL has no arm64 Linux build, so on the fleet these run on a macOS VM; fork PRs stay on Blacksmith.
+          add actions '^\.github/workflows/' "$SCAN_RUNNER" none
+          add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' "$SCAN_RUNNER" none
+          add python '\.py$' "$SCAN_RUNNER" none
+          add ruby '(\.rb|(^|/)(Gemfile|Rakefile))$' "$SCAN_RUNNER" none
           # none analyzes Java only; Kotlin needs a build, which none does not run.
-          add java-kotlin '\.(java|kt|kts)$' blacksmith-2vcpu-ubuntu-2404 none
-          # Swift needs macOS, and its build mode is autobuild (none is not supported for Swift).
-          add swift '\.swift$' "$SWIFT_RUNNER" autobuild
+          add java-kotlin '\.(java|kt|kts)$' "$SCAN_RUNNER" none
+          # Swift needs macOS, and a traced build (none is not supported for Swift). Autobuild would also try every
+          # example project, so the build is a manual step in the analyze job.
+          add swift '\.swift$' "$SWIFT_RUNNER" manual
 
           matrix="{\"include\":[$(IFS=,; echo "${include[*]}")]}"
           if [[ ${#include[@]} -gt 0 ]]; then any=true; else any=false; fi
@@ -99,13 +102,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
+      - name: Build Swift package
+        if: matrix.language == 'swift'
+        # CodeQL's tracer is an x86_64 binary (Rosetta on Apple Silicon) with no arm64e slice, so it cannot follow arm64
+        # children: an arm64 build compiles untraced ("no source code seen"), while a plain build mixes x86_64 processes
+        # with SwiftPM's arm64 manifest helper ("Bad CPU type"). Run the whole build as x86_64. The x86_64 run then fails
+        # on SwiftPM's manifest sandbox, `/usr/bin/sandbox-exec`, which has no x86_64 slice ("Bad CPU type in
+        # executable"), so the sandbox is off; the runner is a throwaway build host for this repository's own code.
+        # If this still fails on kinhin-xcode, set SWIFT_RUNNER back to macos-latest and drop `arch -x86_64`.
+        run: arch -x86_64 swift build --disable-sandbox
+
       - name: Analyze
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           # The category default setup uses, so alerts keep their history after the switch.
           category: "/language:${{ matrix.language }}"

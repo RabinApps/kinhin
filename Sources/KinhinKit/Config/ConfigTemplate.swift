@@ -69,6 +69,7 @@ extension ConfigLoader {
         vm:
           cpu: 4          # vCPUs per runner VM
           memory_gb: 8    # RAM per runner VM
+          # disk_gb: 120  # Tart: grow each VM's virtual disk to this size (grow only)
           ephemeral: true # fresh VM per job (recommended)
 
         # Tart image to clone. Prepare it first with: kinhin image prepare
@@ -120,10 +121,11 @@ extension ConfigLoader {
           disk_gb: 10
 
         # Optional overrides:
-        # disk_gb: 0           # extra scratch disk per VM (0 = none)
+        # disk_gb: 50          # disk each new instance is expected to use (planning only; resizes nothing)
         # tart_path: /opt/homebrew/bin/tart
         # tart_softnet: true   # isolate runner VMs from each other and the LAN (needs softnet; see docs/runtimes.md)
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).
+        # runner_user_sudo: true  # give kinhin-rN users in shared guests passwordless sudo (default off; docs/security.md)
         # token_ttl: 3000      # seconds to cache the runner registration token
 
         # Optional: keep the large trees on another volume (an external disk).
@@ -150,7 +152,8 @@ extension ConfigLoader {
 
         # Optional: per-project toolchains. Each repo gets the toolchains it
         # declares, baked into its own image (`kinhin image prepare --project
-        # owner/name`); there is no global toolchain list. Either let the repo
+        # owner/name`). (A top-level or per-image `toolchains:` instead bakes
+        # into every runner of that image.) Either let the repo
         # declare them in a .kinhin.yml (repo_file: true), or declare them here.
         # Every entry installs exactly its own pieces; a stack that needs a
         # runtime (vercel needs node) is a validation error until you list it.
@@ -180,6 +183,8 @@ extension ConfigLoader {
         #   ai: auto                 # auto = on-device Apple Intelligence advises (macOS 26+); off = rules only
         #                            # ollama = a local Ollama decision model, then your LLM (see docs/healing.md)
         #   max_attempts: 3          # tries of one fix for one problem before it escalates
+        #   idle_reclaim: auto       # auto = delete idle and warm instances once the fleet is idle; approval = ask first; off = never
+        #   idle_grace: 600          # seconds the fleet must stay idle (no busy runner, no queued job) before that
         #   ollama:                  # only with ai: ollama
         #     host: http://127.0.0.1:11434   # https required for any host other than this Mac
         #     model: my-llm          # the LLM, asked when the fast model is unsure or picks nothing
@@ -209,6 +214,18 @@ extension ConfigLoader {
         #   ca_file: /etc/ssl/collector-ca.pem # PEM CA that signs the collector's https certificate
         #   persist: false                    # true = queue spans and logs on disk while the collector is down
 
+        # Image updates: how often kinhin asks the registry whether a prepared image has a newer version, and
+        # what it does about one. An image whose base_image is pinned to a digest is never touched. The check is one
+        # anonymous registry request per image per interval. See docs/upgrading-xcode-macos-images.md.
+        #   off      never check
+        #   notify   raise a warning alert when a newer version exists (default)
+        #   approve  queue the rebuild; apply it with `kinhin heal approve ID`
+        #   auto     rebuild once nothing has been queued or running for quiet_minutes
+        # image_updates:
+        #   mode: notify                      # off|notify|approve|auto; an images: entry can set update: itself
+        #   check_interval_hours: 24          # 1-168
+        #   quiet_minutes: 10                 # auto only, 1-1440
+
         # Optional: outbound alerts. The daemon POSTs each webhook when a problem is raised or clears, so you hear
         # about it with the menu bar app closed. Off by default. The token never goes in this file: name a Keychain
         # item (headers_keychain). Each webhook can pick the event types it wants. See docs/alerts.md.
@@ -220,7 +237,7 @@ extension ConfigLoader {
         #       format: slack                         # generic|slack|discord|ntfy
         #       headers_keychain: ops-slack           # Keychain item holding a bearer token
         #       min_severity: warning                 # warning|critical (default: the alerts-level value)
-        #       events: [disk, credentials, queue, spawn-backoff, orphans, startup]  # omitted = all
+        #       events: [disk, credentials, queue, spawn-backoff, orphans, startup, image-update]  # omitted = all
         #       notify_on_resolve: true               # default: the alerts-level value
         #   min_severity: warning                     # default for every webhook
         #   cooldown_seconds: 3600                    # how long a still-raised problem stays quiet before re-sending
@@ -267,6 +284,7 @@ extension ConfigLoader {
         #   labels: [docker, small]      # extra pool labels (optional)
         #   fleet_labels: false          # replace-not-add: drop the fleet labels entirely
         #   min_idle: 1                  # idle registered runners kept for this pool
+        #   disk_gb: 40                  # disk each runner is expected to use, for planning only (sizes nothing; default 8)
         #   docker: true                 # Docker inside each runner (dockerd starts before it registers),
         #                                # pulling through kinhin's Docker Hub cache; docker: { cache: false } skips it;
         #                                # docker: { build_cache: true } keeps each runner's images and build cache

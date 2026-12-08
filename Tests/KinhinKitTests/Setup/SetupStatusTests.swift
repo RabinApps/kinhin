@@ -264,6 +264,41 @@ final class SetupStatusTests: XCTestCase {
         XCTAssertTrue(status.ready)
     }
 
+    /// `docker.provision_script` / `container.provision_script` get their own rows, so a missing Linux script fails the
+    /// checklist instead of a long bake; the top-level row stays absent when only those keys are set.
+    func testLinuxProvisionScriptKeysGetTheirOwnRows() async throws {
+        var cfg = config()
+        cfg.docker = KinhinConfig.DockerForgeConfig(image: "ci", provisionScript: "/nonexistent/docker-\(UUID()).sh")
+        cfg.container = KinhinConfig.ContainerConfig(
+            image: "ci", provisionScript: try writeTempScript("apt-get install -y wget\n"))
+        let computer = SetupStatusComputer(
+            host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
+            config: .loaded(cfg), accountTokensStored: ["github": true])
+        let status = await computer.compute()
+        XCTAssertNil(status.checks.first { $0.id == "provision-script" })
+        let docker = status.checks.first { $0.id == "docker-provision-script" }
+        XCTAssertEqual(docker?.ok, false)
+        XCTAssertEqual(docker?.action, "repair_provision_script")
+        XCTAssertTrue(docker?.detail.contains("missing or unreadable") ?? false, docker?.detail ?? "")
+        let container = status.checks.first { $0.id == "container-provision-script" }
+        XCTAssertEqual(container?.ok, true)
+    }
+
+    func testAPoolsBrokenProvisionScriptNamesThePoolsKey() async throws {
+        var cfg = config()
+        cfg.container = KinhinConfig.ContainerConfig(
+            image: "ci",
+            pools: [.init(name: "android", image: "ci", provisionScript: "/nonexistent/pool-\(UUID()).sh")])
+        let computer = SetupStatusComputer(
+            host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
+            config: .loaded(cfg), accountTokensStored: ["github": true])
+        let status = await computer.compute()
+        XCTAssertNil(status.checks.first { $0.id == "container-provision-script" })
+        let row = status.checks.first { $0.id == "container-provision-script-android" }
+        XCTAssertEqual(row?.ok, false)
+        XCTAssertTrue(row?.detail.contains("container.pools.android.provision_script") ?? false, row?.detail ?? "")
+    }
+
     func testValidProvisionScriptProducesGreenRow() async throws {
         let path = try writeTempScript("#!/bin/bash\nmise install go@1.23.4\n")
         let computer = SetupStatusComputer(

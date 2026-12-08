@@ -22,6 +22,11 @@ public struct ImagePreparer: Sendable {
     /// bake connects without host key verification; tests shorten these.
     var hostKeyWindow: TimeInterval = 30
     var hostKeyInterval: Duration = .seconds(2)
+    /// Where a finished bake records the registry digest it was made from. nil (the default) records nothing and
+    /// makes no registry request; the app, CLI and engine set it so an update check has a baseline.
+    public var bakedImages: BakedImageStore?
+    /// Resolves the digest for `bakedImages`; nil uses `TartBaseImage.digestResolver`, then the registry. Tests inject one.
+    var digestResolver: (any DigestResolving)?
 
     public init(tart: TartControlling, ssh: SSHExecuting) {
         self.tart = tart
@@ -94,11 +99,14 @@ public struct ImagePreparer: Sendable {
         /// here so none of them drops a configured key.
         public init(config cfg: KinhinConfig) {
             self.init(config: cfg, target: cfg.image, baseImage: cfg.baseImage)
+            toolchains = cfg.toolchains
         }
 
-        /// The options for one named `images:` entry: its own target name and base.
+        /// The options for one named `images:` entry: its own target name, base and toolchains (`toolchains:` on
+        /// the entry; a named image does not inherit the top-level one, which is the default image's).
         public init(config cfg: KinhinConfig, image: KinhinConfig.ImageConfig) {
             self.init(config: cfg, target: image.name, baseImage: image.baseImage)
+            toolchains = image.toolchains
         }
 
         private init(config cfg: KinhinConfig, target: String, baseImage: String?) {
@@ -123,10 +131,11 @@ public struct ImagePreparer: Sendable {
     /// target image is left untouched, and `CancellationError` rethrows.
     public func run(_ options: Options) async throws {
         await sweepLeftoverScratchVMs()
+        let resolved = try await resolveSource(options)
         let tmp = Self.scratchPrefix + String(Int(Date().timeIntervalSince1970))
         let tart = self.tart
         do {
-            try await prepareScratchVM(options, scratch: tmp)
+            try await prepareScratchVM(resolved.options, scratch: tmp)
         } catch {
             // Clean up before the error reaches the caller — cancellation
             // included. The teardown runs in a fresh task: from a cancelled
@@ -152,6 +161,7 @@ public struct ImagePreparer: Sendable {
             await ssh.forgetHostKey(vm: tmp)
             await bestEffortAsync(tmp, "deleting scratch VM") { try await tart.delete(name: tmp) }
         }
+        recordBake(resolved, target: options.target, source: options.source, toolchains: options.toolchains)
     }
 
     // MARK: - Scratch sweep
@@ -321,7 +331,7 @@ public struct ImagePreparer: Sendable {
         """
         set -euo pipefail
         echo \(contentBase64) | base64 --decode > /tmp/kinhin-provision.sh
-        bash /tmp/kinhin-provision.sh
+        bash /tmp/kinhin-provision.sh </dev/null
         rm -f /tmp/kinhin-provision.sh
         """
     }

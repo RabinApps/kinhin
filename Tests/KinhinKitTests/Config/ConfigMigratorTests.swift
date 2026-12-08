@@ -129,13 +129,15 @@ final class ConfigMigratorTests: XCTestCase {
 
     // MARK: - toolchains:
 
-    func testGlobalToolchainsBecomeAProjectForTheMigratedOwner() throws {
+    func testTheOldCachePolicyMovesOutAndTheRestStaysForTheDefaultImage() throws {
         let yaml = """
             repo: acme/widgets
             toolchains:
-              specs: ["go@1.23.4", "node@22"]
+              specs: ["go@1.23.4", "node@22", "trimtest@v0.1.6"]
               brew: [wget]
               stacks: [flutter]
+              releases:
+                trimtest: {checksum: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
               share_cache: true
               cache:
                 auto_prune: true
@@ -145,48 +147,21 @@ final class ConfigMigratorTests: XCTestCase {
             """
         let migration = try ConfigMigrator.migrate(yaml)
         let cfg = try parsed(migration)
-        XCTAssertEqual(cfg.projects.count, 1)
-        let project = try XCTUnwrap(cfg.projects.first)
-        XCTAssertEqual(project.pattern, "acme/*")
-        XCTAssertEqual(project.toolchains?.specs, ["go@1.23.4", "node@22"])
-        XCTAssertEqual(project.toolchains?.brew, ["wget"])
-        XCTAssertEqual(project.toolchains?.stacks, ["flutter"])
-        XCTAssertEqual(project.shareCache, true)
+        XCTAssertEqual(cfg.projects, [])
+        XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4", "node@22", "trimtest@v0.1.6"])
+        XCTAssertEqual(cfg.toolchains?.brew, ["wget"])
+        XCTAssertEqual(cfg.toolchains?.stacks, ["flutter"])
+        XCTAssertEqual(cfg.toolchains?.releases?["trimtest"]?.checksum?.hasPrefix("sha256:"), true)
         XCTAssertEqual(
             cfg.toolchainCache, KinhinConfig.ToolchainCacheConfig(autoPrune: true, maxAgeDays: 30, maxGB: 20))
-        XCTAssertTrue(migration.warnings.contains { $0.contains("acme/*") })
+        XCTAssertTrue(migration.warnings.contains { $0.contains("share_cache") })
     }
 
-    func testToolchainsWithoutAnyForgeUseAPlaceholderPattern() throws {
-        let migration = try ConfigMigrator.migrate("toolchains:\n  specs: [\"go@1.23.4\"]\n")
-        XCTAssertTrue(migration.yaml.contains("OWNER/*"), migration.yaml)
-        XCTAssertTrue(migration.warnings.contains { $0.contains("OWNER/*") })
-    }
-
-    func testToolchainsAppendToExistingProjects() throws {
-        let yaml = """
-            repo: acme/widgets
-            toolchains:
-              specs: ["go@1.23.4"]
-            projects:
-              - pattern: other/repo
-                repo_file: true
-            """
-        let cfg = try parsed(try ConfigMigrator.migrate(yaml))
-        XCTAssertEqual(cfg.projects.map(\.pattern), ["other/repo", "acme/*"])
-    }
-
-    func testMultipleOwnersGetOneProjectEach() throws {
-        let yaml = """
-            repo: acme/widgets
-            gitea:
-              instance: https://g.example.com
-              scope: other/thing
-            toolchains:
-              specs: ["go@1.23.4"]
-            """
-        let cfg = try parsed(try ConfigMigrator.migrate(yaml))
-        XCTAssertEqual(cfg.projects.map(\.pattern), ["acme/*", "other/*"])
+    func testCurrentTopLevelToolchainsAreLeftAlone() throws {
+        let yaml = "toolchains:\n  specs: [\"go@1.23.4\"]\n"
+        let migration = try ConfigMigrator.migrate(yaml)
+        XCTAssertTrue(migration.isNoop)
+        XCTAssertEqual(migration.yaml, yaml)
     }
 
     // MARK: - Messages and files
@@ -194,7 +169,7 @@ final class ConfigMigratorTests: XCTestCase {
     func testRemovedKeyErrorsPointAtTheMigration() {
         for legacy in [
             "repo: acme/widgets", "gitea:\n  scope: a/b\n  instance: https://g.example.com",
-            "toolchains:\n  specs: [x]",
+            "toolchains:\n  cache:\n    max_gb: 5",
         ] {
             XCTAssertThrowsError(try ConfigLoader.parse(legacy)) { error in
                 XCTAssertTrue(error.localizedDescription.contains(ConfigMigrator.hint), error.localizedDescription)

@@ -5,7 +5,7 @@ import Foundation
 extension GeneralConfigEditor.Snapshot {
     /// One `container.pools:` entry exactly as written: only the keys the file sets, so a rewrite of the `container:`
     /// section (a base image change, the section toggle) writes each pool back unchanged instead of baking the
-    /// section's defaults into it. `ContainerPoolsConfigEditor` builds these, and a rewrite carries every pool back.
+    /// section's defaults into it. The app has no pools editor; it only carries them.
     public struct ContainerPool: Equatable, Sendable {
         public var name: String
         public var image: String?
@@ -21,6 +21,8 @@ extension GeneralConfigEditor.Snapshot {
         public var dockerCache: Bool?
         /// true for `docker: { build_cache: true }`; nil otherwise (the default, off). Written only with `docker` true.
         public var dockerBuildCache: Bool?
+        /// `docker: { build_cache_gb: N }` as written.
+        public var dockerBuildCacheGB: Int?
         public var flags: [String]?
         public var max: Int?
         public var platform: String?
@@ -29,12 +31,21 @@ extension GeneralConfigEditor.Snapshot {
         /// `default: true` as written (nil = not set): marks the pool that takes the jobs no pool's labels claim.
         public var isDefault: Bool?
 
+        /// `provision_script:` as written; carried so rewriting the pool keeps it.
+        public var provisionScript: String?
+        /// `toolchains:` as written; carried so rewriting the pool keeps what it bakes.
+        public var toolchains: KinhinConfig.ToolchainsConfig?
+
         public init(
             name: String, image: String? = nil, baseImage: String? = nil, cpus: Int? = nil, memoryGB: Int? = nil,
             labels: [String]? = nil, fleetLabels: Bool? = nil, minIdle: Int? = nil, docker: Bool? = nil,
             dockerCache: Bool? = nil, flags: [String]? = nil, max: Int? = nil, platform: String? = nil,
-            enabled: Bool? = nil, dockerBuildCache: Bool? = nil, isDefault: Bool? = nil
+            enabled: Bool? = nil, dockerBuildCache: Bool? = nil, isDefault: Bool? = nil, provisionScript: String? = nil,
+            toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
         ) {
+            self.dockerBuildCacheGB = dockerBuildCacheGB
+            self.provisionScript = provisionScript
+            self.toolchains = toolchains
             self.enabled = enabled
             self.isDefault = isDefault
             self.dockerBuildCache = dockerBuildCache
@@ -64,7 +75,10 @@ extension GeneralConfigEditor.Snapshot {
                     dockerCache: entry.docker?.cache == false ? false : nil, flags: entry.flags, max: entry.max,
                     platform: entry.platform, enabled: entry.enabled,
                     dockerBuildCache: entry.docker?.buildCache == true ? true : nil,
-                    isDefault: entry.isDefault)
+                    isDefault: entry.isDefault,
+                    provisionScript: entry.provisionScript,
+                    toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains),
+                    dockerBuildCacheGB: entry.docker?.buildCacheGB)
             }
         }
 
@@ -86,13 +100,17 @@ extension GeneralConfigEditor.Snapshot {
             if let docker {
                 let value =
                     docker
-                    ? GeneralConfigEditor.dockerValue(cache: dockerCache ?? true, buildCache: dockerBuildCache ?? false)
+                    ? GeneralConfigEditor.dockerValue(
+                        cache: dockerCache ?? true, buildCache: dockerBuildCache ?? false,
+                        buildCacheGB: dockerBuildCacheGB)
                     : "false"
                 body.append("\(key)docker: \(value)")
             }
             if let flags { body.append("\(key)flags: \(list(flags))") }
             if let max { body.append("\(key)max: \(max)") }
             if let platform { body.append("\(key)platform: \(YAMLText.quoted(platform))") }
+            if let provisionScript { body.append("\(key)provision_script: \(YAMLText.quoted(provisionScript))") }
+            if let toolchains { body += toolchains.yamlLines(indent: key) }
             return body.isEmpty ? ["\(indent)\(name): {}"] : ["\(indent)\(name):"] + body
         }
     }

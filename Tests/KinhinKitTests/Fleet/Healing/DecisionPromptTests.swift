@@ -21,6 +21,13 @@ final class DecisionPromptTests: XCTestCase {
         XCTAssertTrue(recycle.contains("missing from the list"))
     }
 
+    func testTheTartCacheOptionHasItsOwnPrecondition() throws {
+        let criteria = DecisionPrompt.criteria(for: [Remediation(.pruneTartCache)])
+        let tart = try XCTUnwrap(criteria["prune_tart_cache"])
+        XCTAssertTrue(tart.hasPrefix("Pick prune_tart_cache only when "))
+        XCTAssertTrue(tart.contains("tart_cache"))
+    }
+
     func testNoneNamesTheCasesThatRuleEveryOptionOut() throws {
         let none = try XCTUnwrap(DecisionPrompt.criteria(for: candidates)["none"])
         XCTAssertTrue(none.hasPrefix("Pick none when "))

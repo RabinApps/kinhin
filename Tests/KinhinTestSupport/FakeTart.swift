@@ -9,10 +9,14 @@ final class FakeTart: TartControlling, Sendable {
         var vms: [String: TartVM] = [:]
         var cloneCalls: [(source: String, name: String)] = []
         var setCalls: [(name: String, cpu: Int, memoryMB: Int)] = []
+        var growCalls: [(name: String, diskGB: Int)] = []
+        /// The virtual disk a clone inherits from its image (`tart list` Disk), nil = unknown.
+        var cloneDiskGB: Int?
         var deleteCalls: [String] = []
         /// How many times `list()` was asked (sweeps must list once, not per record).
         var listCalls = 0
         var pullCalls: [String] = []
+        var pruneCalls: [(spaceBudgetGB: Int?, olderThanDays: Int?)] = []
         var runCalls: [String] = []
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
@@ -76,8 +80,14 @@ final class FakeTart: TartControlling, Sendable {
 
     var deleteCalls: [String] { state.withLock { $0.deleteCalls } }
     var setCalls: [(name: String, cpu: Int, memoryMB: Int)] { state.withLock { $0.setCalls } }
+    var growCalls: [(name: String, diskGB: Int)] { state.withLock { $0.growCalls } }
+    /// Adds a VM as if it already existed (recovery tests), with its listed status and disk.
+    func seed(_ vm: TartVM) { state.withLock { $0.vms[vm.name] = vm } }
+    /// Sets the disk a clone inherits; clones created afterwards list it.
+    func setCloneDiskGB(_ gb: Int?) { state.withLock { $0.cloneDiskGB = gb } }
     var listCallCount: Int { state.withLock { $0.listCalls } }
     var pullCalls: [String] { state.withLock { $0.pullCalls } }
+    var pruneCalls: [(spaceBudgetGB: Int?, olderThanDays: Int?)] { state.withLock { $0.pruneCalls } }
     var runCalls: [String] { state.withLock { $0.runCalls } }
     var installKeyCalls: [(vm: String, user: String)] { state.withLock { $0.installKeyCalls } }
     /// Host directories shared into each booted VM, per run call.
@@ -250,7 +260,7 @@ final class FakeTart: TartControlling, Sendable {
             }
             state.cloneCalls.append((source, name))
             state.provisionEvents.append("clone:\(name)")
-            state.vms[name] = TartVM(name: name, source: source, status: "running")
+            state.vms[name] = TartVM(name: name, source: source, status: "running", diskGB: state.cloneDiskGB)
         }
         while state.withLock({ $0.parkClones }) {
             // Cancellation ends the clone here: a cancelled provision must not
@@ -260,8 +270,25 @@ final class FakeTart: TartControlling, Sendable {
         }
     }
 
+    func grow(name: String, diskGB: Int) async throws {
+        try state.withLock { state in
+            if let stderr = state.failNext.removeValue(forKey: "grow") {
+                throw TartError.commandFailed(what: "grow", stderr: stderr)
+            }
+            state.growCalls.append((name, diskGB))
+            state.events.append("grow:\(name)")
+            state.provisionEvents.append("grow:\(name)")
+            if let vm = state.vms[name] {
+                state.vms[name] = TartVM(
+                    name: vm.name, source: vm.source, status: vm.status, cpu: vm.cpu, memoryMB: vm.memoryMB,
+                    diskGB: diskGB)
+            }
+        }
+    }
+
     func set(name: String, cpu: Int, memoryMB: Int) async throws {
         try state.withLock { state in
+
             if let stderr = state.failNext.removeValue(forKey: "set") {
                 throw TartError.commandFailed(what: "set", stderr: stderr)
             }
@@ -396,6 +423,10 @@ final class FakeTart: TartControlling, Sendable {
             }
             state.pullCalls.append(image)
         }
+    }
+
+    func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {
+        state.withLock { $0.pruneCalls.append((spaceBudgetGB, olderThanDays)) }
     }
 
     func createLinux(name: String) async throws {

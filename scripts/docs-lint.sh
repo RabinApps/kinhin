@@ -36,7 +36,7 @@ patterns=(
     "[Oo]nly GitHub Actions with Tart|the beta supports GitHub, Gitea, Forgejo and GitLab CE; see docs/forges.md (What has been tested)"
     "[Oo]nly GitHub Actions has been tested|the beta supports GitHub, Gitea, Forgejo and GitLab CE; see docs/forges.md (What has been tested)"
     "[Oo]nly GitHub Actions has run|the beta supports GitHub, Gitea, Forgejo and GitLab CE; see docs/forges.md (What has been tested)"
-    "all seven forges|three forges are planned, not supported; the beta supports four"
+    "all seven forges|three forges are experimental; the beta supports four"
 )
 
 # macOS ships bash 3.2: no mapfile. A plain loop also survives spaces
