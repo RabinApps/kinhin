@@ -26,6 +26,10 @@ struct RelayService: Sendable {
     var updateSettings:
         @Sendable (AccountConfig, String, RelayMachineSettingsUpdate) async throws -> RelayMachineSettings
     var jobs: @Sendable (AccountConfig, String) async throws -> RelayJobList?
+    /// The Relay jobs' tool caches on this Mac.
+    var cacheUsage: @Sendable () -> RelayRepoCache.Usage
+    /// Clears every Relay cache on this Mac (tool caches and Docker cache volumes).
+    var clearCaches: @Sendable () async -> RelayRepoCache.ClearResult
 
     /// The account name the app signs in under, the same as `kinhin auth relay`'s default.
     static let accountName = "relay"
@@ -39,7 +43,11 @@ struct RelayService: Sendable {
         saveToken: @escaping @Sendable (String, String) throws -> Void = {
             try KeychainTokenStore.save($1, forge: .kinhinRelay, name: $0)
         },
-        deleteToken: @escaping @Sendable (String) -> Void = { KeychainTokenStore.delete(forge: .kinhinRelay, name: $0) }
+        deleteToken: @escaping @Sendable (String) -> Void = {
+            KeychainTokenStore.delete(forge: .kinhinRelay, name: $0)
+        },
+        cache: RelayRepoCache = RelayRepoCache(),
+        containerBinary: String = AppleContainerRuntime.resolvedBinaryPath
     ) -> RelayService {
         @Sendable func service(_ account: AccountConfig, _ token: String) throws -> RelayMachineService {
             try RelayMachineService(account: account, token: token)
@@ -71,6 +79,8 @@ struct RelayService: Sendable {
             setWorkspace: { try await service($0, $1).setWorkspace($2, member: $3) },
             settings: { try await service($0, $1).settings() },
             updateSettings: { try await service($0, $1).updateSettings($2) },
-            jobs: { try await service($0, $1).jobList() })
+            jobs: { try await service($0, $1).jobList() },
+            cacheUsage: { cache.usage() },
+            clearCaches: { await cache.clearAll(containerBinary: containerBinary) })
     }
 }

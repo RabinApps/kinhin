@@ -60,6 +60,14 @@ final class RelayAccountModel {
     private(set) var jobs: RelayJobList?
     private(set) var jobsError: String?
 
+    /// The Relay caches on this Mac, for Settings' Clear Caches… row.
+    private(set) var cacheUsage: RelayRepoCache.Usage?
+    private(set) var clearingCaches = false
+    /// What the last Clear Caches did.
+    private(set) var cacheStatus: String?
+    /// Clear Caches… asks first.
+    var confirmsClearCaches = false
+
     @ObservationIgnored private var signInTask: Task<Void, Never>?
     /// The server the last sign-in went to (nil: the hosted service), for Start again.
     @ObservationIgnored private var lastServer: String?
@@ -317,6 +325,47 @@ final class RelayAccountModel {
             self.settings = values
             self.draft?.sharing = values.sharing
         }
+    }
+
+    // MARK: - Caches on this Mac
+
+    func refreshCacheUsage() {
+        let service = service
+        Task {
+            let usage = await Task.detached { service.cacheUsage() }.value
+            cacheUsage = usage
+        }
+    }
+
+    /// Clears the Relay caches on this Mac (after `confirmsClearCaches`).
+    func clearCaches() {
+        guard !clearingCaches else { return }
+        clearingCaches = true
+        cacheStatus = nil
+        let service = service
+        Task {
+            let result = await service.clearCaches()
+            let size = ByteCountFormatter.string(fromByteCount: result.toolCacheBytes, countStyle: .file)
+            cacheStatus = String(
+                localized: "Cleared \(size) of tool caches and \(result.dockerVolumes) Docker caches.", bundle: .l10n,
+                comment: "Relay settings, after Clear Caches; %1$@ is a size; plural by the number of Docker caches")
+            clearingCaches = false
+            cacheUsage = await Task.detached { service.cacheUsage() }.value
+        }
+    }
+
+    /// "Caches on this Mac: 3 repos, 4.2 GB of tool caches."
+    var cacheSummary: String? {
+        guard let usage = cacheUsage else { return nil }
+        guard usage.repos > 0 else {
+            return String(
+                localized: "No repo has a tool cache on this Mac yet.", bundle: .l10n,
+                comment: "Relay settings, Clear Caches row with nothing cached")
+        }
+        let size = ByteCountFormatter.string(fromByteCount: usage.bytes, countStyle: .file)
+        return String(
+            localized: "Caches on this Mac: \(usage.repos) repos, \(size) of tool caches.", bundle: .l10n,
+            comment: "Relay settings, Clear Caches row; plural by the number of repos; %2$@ is a size")
     }
 
     func saveSettings() {

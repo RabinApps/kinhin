@@ -37,12 +37,23 @@ struct RelaySettingsCards: View {
             }
             .accessibilityIdentifier("settings-relay")
         }
-        .task { if model.settings == nil { await model.refresh() } }
+        .task {
+            model.refreshCacheUsage()
+            if model.settings == nil { await model.refresh() }
+        }
+        .alert("Clear the relay caches on this Mac?", isPresented: $model.confirmsClearCaches) {
+            Button("Clear Caches", role: .destructive) { model.clearCaches() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "This deletes every repo's tool cache and Docker cache. Jobs running now keep theirs, and the next jobs start without one."
+            )
+        }
     }
 
     @ViewBuilder private func form(_ draft: Binding<RelayMachineSettings>) -> some View {
         HStack(alignment: .top, spacing: Spacing.lg) {
-            StepperRow("Cache per repo (GB)", value: draft.cacheGb, in: 1...500)
+            StepperRow("Cache per repo (GB)", value: draft.cacheGb, in: 0...500)
             StepperRow(
                 "Total cache (GB)", value: draft.cacheTotalGb, in: 1...2000,
                 error: model.settingsError.map { Text(verbatim: $0) })
@@ -53,7 +64,9 @@ struct RelaySettingsCards: View {
             content: {
                 RowLabel(
                     "Let jobs reach the local network",
-                    detail: "Off keeps jobs away from devices and services on your network.")
+                    detail:
+                        "Off keeps jobs away from devices and services on your network. macOS VMs need softnet for that."
+                )
             },
             trailing: {
                 Toggle("Let jobs reach the local network", isOn: draft.localNetwork)
@@ -74,6 +87,19 @@ struct RelaySettingsCards: View {
             Button("Save") { model.saveSettings() }
                 .disabled(!model.hasSettingsChanges || model.settingsError != nil || model.saving)
                 .accessibilityIdentifier("settings-relay-save")
+        }
+        HStack(spacing: Spacing.sm) {
+            if model.clearingCaches {
+                StatusText(text: "Clearing the caches…")
+            } else if let status = model.cacheStatus {
+                StatusText(verbatim: status, style: .ok)
+            } else if let summary = model.cacheSummary {
+                StatusText(verbatim: summary)
+            }
+            Spacer()
+            Button("Clear Caches…") { model.confirmsClearCaches = true }
+                .disabled(model.clearingCaches || model.cacheUsage == nil)
+                .accessibilityIdentifier("settings-relay-clear-caches")
         }
     }
 }

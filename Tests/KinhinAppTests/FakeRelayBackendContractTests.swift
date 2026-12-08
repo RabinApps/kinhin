@@ -17,10 +17,14 @@ final class FakeRelayBackendContractTests: XCTestCase {
         // A config with no accounts: the live editor adds to an existing file.
         FileManager.default.createFile(atPath: config.path, contents: Data("labels: [a]\n".utf8))
         addTeardownBlock { try? FileManager.default.removeItem(at: config) }  // best-effort scratch cleanup
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "kinhin-relay-contract-cache-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: cache) }  // best-effort scratch cleanup
         return RelayService.live(
             configURL: config, loadToken: { name in tokens.withLock { $0[name] } },
             saveToken: { name, token in tokens.withLock { $0[name] = token } },
-            deleteToken: { name in _ = tokens.withLock { $0.removeValue(forKey: name) } })
+            deleteToken: { name in _ = tokens.withLock { $0.removeValue(forKey: name) } },
+            cache: RelayRepoCache(root: cache), containerBinary: "/nonexistent/container")
     }
 
     private func script(_ service: RelayService) async throws -> [String] {
@@ -40,6 +44,8 @@ final class FakeRelayBackendContractTests: XCTestCase {
         try service.remove(AccountConfig(name: "relay", forge: .kinhinRelay, scope: "m_2"))
         try snapshot("removed")
         seen.append("probe: \(await service.probe("not a url")) \(await service.probe("http://relay.example.com"))")
+        _ = await service.clearCaches()
+        seen.append("cleared: \(service.cacheUsage().repos) repos, \(service.cacheUsage().bytes) bytes")
         return seen
     }
 
@@ -50,6 +56,7 @@ final class FakeRelayBackendContractTests: XCTestCase {
             "signed in again: [\"relay=m_2@https://relay.example.com\"] [\"kmt_2\"]",
             "removed: [] []",
             "probe: false false",
+            "cleared: 0 repos, 0 bytes",
         ]
         let live = try await script(live())
         let fake = try await script(FakeRelayBackend().service)

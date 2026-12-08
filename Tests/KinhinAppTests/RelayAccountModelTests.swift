@@ -25,6 +25,8 @@ final class FakeRelayBackend: Sendable {
         /// The sign-in waits for approval until cancelled (to show the code).
         var holdsSignIn = false
         var opened: [URL] = []
+        var cache = RelayRepoCache.Usage(repos: 3, bytes: 4_200_000_000)
+        var clears = 0
     }
 
     let state = Mutex(State())
@@ -85,7 +87,16 @@ final class FakeRelayBackend: Sendable {
                     return state.settings
                 }
             },
-            jobs: { _, _ in nil })
+            jobs: { _, _ in nil },
+            cacheUsage: { self.state.withLock { $0.cache } },
+            clearCaches: {
+                self.state.withLock {
+                    let freed = $0.cache.bytes
+                    $0.cache = RelayRepoCache.Usage(repos: 0, bytes: 0)
+                    $0.clears += 1
+                    return RelayRepoCache.ClearResult(toolCacheBytes: freed, dockerVolumes: 0)
+                }
+            })
     }
 
     @MainActor
@@ -260,5 +271,18 @@ final class RelayAccountModelTests: XCTestCase {
         XCTAssertNil(model.settings)
         XCTAssertTrue(backend.state.withLock { $0.accounts.isEmpty && $0.tokens.isEmpty })
         XCTAssertEqual(changed, 1)
+    }
+
+    func testClearCachesEmptiesThemAndSaysWhatWent() async {
+        let (backend, model) = await signedIn()
+        model.refreshCacheUsage()
+        await waitUntil { model.cacheUsage != nil }
+        XCTAssertEqual(model.cacheSummary, "Caches on this Mac: 3 repos, 4.2 GB of tool caches.")
+        model.clearCaches()
+        await waitUntil { model.cacheStatus != nil }
+        XCTAssertEqual(backend.state.withLock { $0.clears }, 1)
+        XCTAssertEqual(model.cacheStatus, "Cleared 4.2 GB of tool caches and 0 Docker caches.")
+        await waitUntil { model.cacheUsage?.repos == 0 }
+        XCTAssertEqual(model.cacheSummary, "No repo has a tool cache on this Mac yet.")
     }
 }
