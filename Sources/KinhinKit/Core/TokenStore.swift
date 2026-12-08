@@ -5,6 +5,15 @@ import Synchronization
 /// Stores forge tokens (GitHub PAT, Gitea access token) in the login Keychain
 /// so neither the config file nor logs ever contain the secret.
 public enum KeychainTokenStore {
+    @_silgen_name("kSecUseAuthenticationUIFail")
+    nonisolated(unsafe) private static var _authenticationUIFailStorage: AnyObject?
+
+    private static var authenticationUIFailValue: AnyObject {
+        guard let value = _authenticationUIFailStorage else {
+            preconditionFailure("kSecUseAuthenticationUIFail is unavailable")
+        }
+        return value
+    }
     public static let account = "github-pat"
     /// Account name for a forge's token ("github-pat", "gitea-pat", …).
     public static func account(for forge: ForgeID) -> String {
@@ -80,6 +89,7 @@ public enum KeychainTokenStore {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account(for: forge, name: name),
+            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         // Re-stating the accessibility class on update moves items stored by
         // older builds (plain AfterFirstUnlock, included in backups) to the
@@ -145,6 +155,7 @@ public enum KeychainTokenStore {
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
@@ -174,6 +185,7 @@ public enum KeychainTokenStore {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
+            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         SecItemDelete(query as CFDictionary)
     }
@@ -191,6 +203,7 @@ public enum KeychainTokenStore {
             kSecAttrService as String: target,
             kSecMatchLimit as String: kSecMatchLimitAll,
             kSecReturnAttributes as String: true,
+            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         var items: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &items)
@@ -358,6 +371,7 @@ extension KeychainTokenStore {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: alertsAccount(name),
+            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: Data(token.utf8),
@@ -410,6 +424,7 @@ extension KeychainTokenStore {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: telemetryAccount(name),
+            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: Data(token.utf8),
