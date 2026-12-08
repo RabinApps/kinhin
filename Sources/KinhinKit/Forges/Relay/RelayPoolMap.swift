@@ -30,14 +30,16 @@ struct RelayFleetFacts: Sendable, Equatable {
 /// Each kinhin pool (one per runtime) is offered as one Relay pool whose id is
 /// the runtime's name (`tart`, `appleContainer`, `docker`, `host`), so a run's
 /// `poolId` names the runtime it goes to. Tart and the host run macOS; Apple
-/// containers and Docker run Linux. Relay routes to `pools[0]` as the
-/// machine's own place and to one pool with another OS as its VM place, so
-/// macOS pools go first; label routing over every pool comes later, which is
-/// why every pool is sent with real labels.
+/// containers and Docker run Linux. Relay routes jobs only to the first two
+/// pools for now: `pools[0]` as the machine's own place and `pools[1]` as its
+/// VM place, whatever their OS. So the pools go in the order kinhin most wants
+/// Relay jobs in: the Tart macOS VM, then a Linux VM (Apple container, else
+/// Docker), and the host last. Every pool is still sent, with real labels, for
+/// when Relay routes by label over all of them.
 enum RelayPoolMap {
     static let linuxRuntimes: Set<RuntimeID> = [.appleContainer, .docker]
-    /// The order pools are listed in Hello.
-    static let order: [RuntimeID] = [.tart, .host, .appleContainer, .docker]
+    /// The order pools are listed in Connect: most wanted first. Only the first two get jobs until label routing.
+    static let order: [RuntimeID] = [.tart, .appleContainer, .docker, .host]
 
     static func os(of runtime: RuntimeID) -> RelayOS {
         linuxRuntimes.contains(runtime) ? .linux : .macos

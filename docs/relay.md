@@ -16,9 +16,10 @@ kinhin keeps one socket open to Relay. When Relay sends this Mac a job, kinhin s
 starts GitHub's runner with the one-job config Relay sent, reports when the runner starts and ends, and deletes the
 instance. You don't need a GitHub token on this Mac for Relay jobs.
 
-- **Pools.** Each kinhin pool is offered to Relay as one Relay pool named after its runtime: `tart`, `host`,
-  `appleContainer` or `docker`. macOS pools are listed first, so Relay treats them as this Mac's own place and a Linux
-  pool as its VM place. Each pool says how many jobs it can take now and its instance size.
+- **Pools.** Each kinhin pool is offered to Relay as one Relay pool named after its runtime, most wanted first:
+  `tart`, `appleContainer`, `docker`, then `host`. For now Relay sends jobs only to the first two: the first as this
+  Mac's own place and the second as its VM place. A third pool or later gets no Relay jobs until Relay routes by
+  label. Each pool says how many jobs it can take now and its instance size.
 - **Busy or missing pools.** A job for a pool this Mac doesn't have, or that is already full, is handed back at once so
   Relay can send it to another machine. A job that waits ten minutes for an instance is handed back the same way.
 - **Pause.** `kinhin pause` also pauses this Mac on Relay, and `kinhin resume` resumes it. Relay can pause the machine

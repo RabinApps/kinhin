@@ -2,7 +2,7 @@
 
 `machine-contract.json` is kinhin-relay's machine API (OpenAPI 3.1), vendored
 from `packages/machine-protocol/machine-contract.json` at kinhin-relay commit
-`12b2203`. It covers the HTTP endpoints kinhin calls and, in
+`a37e10a`. It covers the HTTP endpoints kinhin calls and, in
 `components.schemas`, every machine-socket frame of protocol v2. The same file
 is served live at `/api/openapi.json`, whose `info.x-clients.kinhin` range
 kinhin checks at sign-in and before each connect.

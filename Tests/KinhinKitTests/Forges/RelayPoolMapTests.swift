@@ -11,6 +11,19 @@ final class RelayPoolMapTests: XCTestCase {
         ],
         runnerVersion: "2.330.0")
 
+    func testTheMostWantedPoolsComeFirstBecauseOnlyTwoAreRouted() {
+        func order(_ runtimes: [RuntimeID]) -> [String] {
+            let facts = RelayFleetFacts(
+                pools: Dictionary(
+                    uniqueKeysWithValues: runtimes.map { ($0, RelayPoolFacts(slots: 1, cpus: 1, memoryMB: 1024)) }),
+                runnerVersion: "x")
+            return RelayPoolMap.pools(facts).map(\.id)
+        }
+        XCTAssertEqual(order([.host, .docker, .appleContainer, .tart]), ["tart", "appleContainer", "docker", "host"])
+        XCTAssertEqual(order([.host, .tart]), ["tart", "host"], "the macOS VM first, the host as the second place")
+        XCTAssertEqual(order([.host, .docker]), ["docker", "host"], "a VM pool goes ahead of the host")
+    }
+
     func testMacOSPoolsComeFirstAsTheMachinesOwnPlace() {
         let pools = RelayPoolMap.pools(facts)
         XCTAssertEqual(pools.map(\.id), ["tart", "appleContainer", "docker"])

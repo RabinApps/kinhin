@@ -70,7 +70,10 @@ instance.
 
 ## Open notes
 
-- `labels` per pool are `self-hosted`, the OS, the architecture and `kinhin-<runtime>`. Relay routes by `pools[0]` and
-  one other-OS pool today; label routing comes later.
+- Only the first two pools in Connect get jobs for now: Relay routes to `pools[0]` as the machine's own place and to
+  `pools[1]` as its VM place, whatever their OS. kinhin lists them most wanted first: Tart, then Apple container,
+  then Docker, then the host. A third pool or later gets no Relay jobs until label routing lands.
+- `labels` per pool are `self-hosted`, the OS, the architecture and `kinhin-<runtime>`, sent for every pool so label
+  routing works once Relay has it.
 
-Verified against kinhin-relay `12b2203` on 2026-12-08.
+Verified against kinhin-relay `a37e10a` on 2026-12-08.
