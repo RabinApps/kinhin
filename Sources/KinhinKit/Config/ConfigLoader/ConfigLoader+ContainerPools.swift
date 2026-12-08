@@ -177,7 +177,7 @@ extension ConfigLoader {
         return value
     }
     static func validatedBuildCacheGB(_ value: Int?, key: String) throws -> Int? {
-        return nil
+        if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
+        return value
     }
 }
-

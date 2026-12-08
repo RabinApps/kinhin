@@ -66,10 +66,16 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.entry(named: nil)?.name, "linux", "an instance without a pool runs as the marked default")
         XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
         XCTAssertEqual(table.entry(named: "android")?.name, "android", "a named pool still resolves to itself")
+    }
+
     /// A version label alone reaches the pool that bakes it; a plain job is not turned away by baked toolchains.
     func testAToolVersionLabelSelectsThePoolThatBakesIt() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
             .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
             .init(name: "v2", image: "ci2", labels: ["linux"], toolchains: .init(specs: ["go@1.23.4"])),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
 
         XCTAssertEqual(table.entry(named: "v2")?.labels.contains("go-1-23-4"), true)
         XCTAssertEqual(table.pool(for: ["linux", "go-1-23-4"])?.name, "v2")
@@ -80,12 +86,16 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.pool(for: ["linux", "extra", "go-1-23-4"])?.name, "v2")
     }
     func testAToolBakedOnlyForAnotherArchitectureStillConstrains() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "v1", image: "ci", labels: ["linux"], toolchains: .init(specs: ["go@1.22.0"])),
             .init(
                 name: "v2", image: "ci2", labels: ["linux"], platform: .amd64,
                 toolchains: .init(specs: ["go@1.23.4"])),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
         XCTAssertNil(table.pool(for: ["linux", "arm64", "go-1-23-4"]))
         XCTAssertEqual(table.pool(for: ["linux", "arm64", "go-1-22-0"])?.name, "v1")
-
     }
 
     func testFleetLabelsFalseOnAPoolReplacesTheFleetLabelsInAMixedFleet() {

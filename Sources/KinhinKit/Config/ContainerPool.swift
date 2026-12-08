@@ -55,13 +55,13 @@ extension KinhinConfig.ContainerConfig {
         /// The labels its baked toolchains derive.
         var toolLabels: [String] { toolchains?.runnerLabels(platform: .linux) ?? [] }
 
-
         public init(
             name: String, image: String, baseImage: String? = nil, cpus: Int = KinhinConfig.ContainerConfig.defaultCPUs,
             memoryGB: Int = KinhinConfig.ContainerConfig.defaultMemoryGB, labels: [String]? = nil,
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, isDefault: Bool = false, provisionScript: String? = nil,
+            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, isDefault: Bool = false,
+            provisionScript: String? = nil,
             toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
 
         ) {

@@ -56,7 +56,6 @@ public struct PartialConfig: Decodable {
     var containerAppRoot: String?
     var registryCachePath: String?
     var toolchainCachePath: String?
-
     struct PartialAccount: Decodable {
         var name: String?
         var forge: String?
@@ -169,7 +168,6 @@ public struct PartialConfig: Decodable {
         /// What the bake installs into the image.
         var toolchains: PartialToolchains?
 
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
             case image
@@ -190,7 +188,6 @@ public struct PartialConfig: Decodable {
 
         }
     }
-
     struct PartialDocker: Decodable {
         var image: String?
         var cpus: Int?
@@ -206,7 +203,6 @@ public struct PartialConfig: Decodable {
         var provisionScript: String?
         /// What the bake installs into the image.
         var toolchains: PartialToolchains?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
             case image
@@ -238,7 +234,6 @@ public struct PartialConfig: Decodable {
     /// `runtimes.tart:` — the Tart VM pool's on/off switch.
     struct PartialRuntimeTart: Decodable {
         var enabled: Bool?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
         }
@@ -262,7 +257,6 @@ public struct PartialConfig: Decodable {
         var pattern: String?
         var runtime: String?
         var consent: Bool?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case pattern, runtime, consent
         }
@@ -283,7 +277,6 @@ public struct PartialConfig: Decodable {
             case idleReclaim = "idle_reclaim"
             case idleGrace = "idle_grace"
         }
-
         struct PartialOllama: Decodable {
             var host: String?
             var model: String?
