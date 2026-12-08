@@ -72,6 +72,8 @@ extension FleetEngine {
             }
         case .exited(let status):
             let succeeded = status == 0
+            // Before the job is reported over: the instance is deleted once it is, and the caches live in it.
+            await saveRelayCaches(id: id, record: record, runtime: runtime, succeeded: succeeded)
             await pushed.pushedRunnerEnded(
                 id, succeeded: succeeded,
                 message: succeeded ? nil : "The runner exited with status \(status.map(String.init) ?? "unknown").")

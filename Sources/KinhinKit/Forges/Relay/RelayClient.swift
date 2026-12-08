@@ -43,6 +43,8 @@ struct RelayClient: Sendable {
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        // A job waits on some of these calls (its settings are read when it is claimed): never for long.
+        request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(ForgeHTTP.userAgent, forHTTPHeaderField: "User-Agent")
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }

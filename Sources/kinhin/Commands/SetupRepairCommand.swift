@@ -8,7 +8,7 @@ import KinhinKit
 /// This Mac form uses.
 enum SetupRepairCommand {
     static let usage =
-        "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] | container | tart"
+        "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] | container | tart | softnet"
 
     static func run(_ args: [String]) async throws {
         guard args.dropFirst().first == "repair", let target = args.dropFirst(2).first else {
@@ -16,6 +16,14 @@ enum SetupRepairCommand {
         }
         if target == "host-agent" {
             try await installHostAgent()
+            return
+        }
+        if target == "softnet" {
+            do {
+                try await SoftnetInstaller().install { print($0) }
+            } catch {
+                fail(error.localizedDescription)
+            }
             return
         }
         guard let tool = tool(named: target) else { fail(usage, exit: .usage) }

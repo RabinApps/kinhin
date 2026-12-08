@@ -108,6 +108,22 @@ struct RelayForge: ForgeWithListeners, ForgeWithPushedRuns {
         await listener.runnerEnded(runnerName, succeeded: succeeded, message: message)
     }
 
+    // MARK: - Settings
+
+    /// The machine's settings for a run claimed now: read from Relay (so a change applies to the next job), else the
+    /// last ones read, else `RelayMachineSettings.fallback` (local network off, no caches).
+    func runSettings() async -> RelayMachineSettings {
+        do {
+            let settings = try await client.machine(token: await listener.token).settings()
+            await listener.rememberSettings(settings)
+            return settings
+        } catch {
+            Log.warn(
+                "relay", "couldn't read the machine's settings, using the last ones: \(error.localizedDescription)")
+            return await listener.lastSettings ?? .fallback
+        }
+    }
+
     // MARK: - Pause
 
     /// Pauses or resumes the machine on Relay, so its dashboard agrees with kinhin.

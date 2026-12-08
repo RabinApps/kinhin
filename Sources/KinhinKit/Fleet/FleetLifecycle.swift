@@ -171,6 +171,9 @@ extension FleetEngine {
                 // containers; idempotent for an existing id — recovery path).
                 updateRecord(id) { $0.phase = .cloning }
                 try await restampRecoveredVM(id: id)
+                // A Relay instance takes its run now: the run's repo and the machine's settings decide its network
+                // and caches before it boots.
+                try await planRelayRun(id: id, runtime: probe.runtimeID)
                 try await timed(.provision, id: id) {
                     try await recordRuntime.provision(id: id, route: route(forRecord: id))
                 }
@@ -679,6 +682,7 @@ extension FleetEngine {
         await finalize?.value
         endJobTrace(id: id, result: Self.traceResult(forDeleteReason: reason), error: nil)
         guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
+        relayRunEnded(id: id)
         store.remove(id: id)
         Log.info(id, "VM deleted")
     }

@@ -18,8 +18,12 @@ extension RunnerBootstrap {
     /// - Parameters:
     ///   - agentDirectory: where the runner runs; copied from `template` when it has no `run.sh` yet.
     ///   - allowRoot: containers run as root, which the runner refuses unless allowed.
+    ///   - cacheDirectory: the run's cache directory as the runner sees it (`RelayRepoCache`): its `tools.tar` is
+    ///     restored into the runner's tool cache before the job, and `relayToolCacheSaveScript` writes the tool cache
+    ///     back there. nil: no tool cache.
     static func relayRunnerScript(
-        encodedJitConfig: String, name: String, agentDirectory: String, template: String?, allowRoot: Bool
+        encodedJitConfig: String, name: String, agentDirectory: String, template: String?, allowRoot: Bool,
+        cacheDirectory: String? = nil
     ) -> String {
         let state = relayStateDirectory
         let copy =
@@ -41,7 +45,7 @@ extension RunnerBootstrap {
             rm -f "$state"/\(shellQuote(name)).exit "$state"/\(shellQuote(name)).pid
             config_file="$state"/\(shellQuote(name)).jit
             (umask 077; printf '%s' \(shellQuote(encodedJitConfig)) > "$config_file")
-            cd "$agent_dir"
+            \(cacheDirectory.map { relayToolCacheRestore(name: name, cacheDirectory: $0) } ?? "")cd "$agent_dir"
             \(allowRoot ? "export RUNNER_ALLOW_RUNASROOT=1\n" : "")# The runner reads its one-job JIT config once; the file is gone before the job's first step.
             nohup sh -c 'cfg=$(cat "$1"); rm -f "$1"; ./run.sh --jitconfig "$cfg"; echo $? > "$2"' \\
               kinhin-relay "$config_file" "$state"/\(shellQuote(name)).exit > run.log 2>&1 &
@@ -55,6 +59,42 @@ extension RunnerBootstrap {
               exit 1
             fi
             echo "runner started"
+            """
+    }
+
+    /// Points the runner's tool cache (`RUNNER_TOOL_CACHE`, where `actions/setup-*` install) at the agent's
+    /// `_work/_tool`, records that path for the save, and restores the repo's archive into it. A failed restore only
+    /// costs the job its warm start.
+    static func relayToolCacheRestore(name: String, cacheDirectory: String) -> String {
+        """
+        tool_cache="$agent_dir/_work/_tool"
+        mkdir -p "$tool_cache"
+        export RUNNER_TOOL_CACHE="$tool_cache"
+        printf '%s' "$tool_cache" > "$state"/\(shellQuote(name)).toolcache
+        cache_dir=\(guestPathWord(cacheDirectory))
+        if [ -f "$cache_dir/\(RelayRepoCache.archiveName)" ]; then
+          if tar -xf "$cache_dir/\(RelayRepoCache.archiveName)" -C "$tool_cache"; then
+            echo "restored the tool cache"
+          else
+            echo "the tool cache could not be restored; the job starts without it"
+          fi
+          rm -f "$cache_dir/\(RelayRepoCache.archiveName)"
+        fi
+
+        """
+    }
+
+    /// Writes the finished runner's tool cache to the run's cache directory as `save.tar` (through a partial file, so
+    /// an interrupted write is never taken for an archive). Run after the runner exited, for a run that saves.
+    static func relayToolCacheSaveScript(name: String, cacheDirectory: String) -> String {
+        let state = relayStateDirectory
+        return """
+            state="\(state)"
+            tool_cache="$(cat "$state"/\(shellQuote(name)).toolcache 2>/dev/null)" || exit 0
+            [ -d "$tool_cache" ] || exit 0
+            cache_dir=\(guestPathWord(cacheDirectory))
+            tar -cf "$cache_dir/\(RelayRepoCache.saveName).partial" -C "$tool_cache" . \\
+              && mv "$cache_dir/\(RelayRepoCache.saveName).partial" "$cache_dir/\(RelayRepoCache.saveName)"
             """
     }
 

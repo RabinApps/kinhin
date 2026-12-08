@@ -31,6 +31,8 @@ SETUP:
     setup repair docker                     Install Docker
     setup repair container                  Install Apple container and its service
     setup repair tart                       Install tart for macOS VMs
+    setup repair softnet                    Install softnet, which keeps runner VMs off your local
+                                            network
     runtimes                                Pools, capacity, budget, health and routes
     runtimes route add <pattern> <runtime>  Route a repo or workflow to a runtime
     runtimes route remove <pattern>         Delete a route
@@ -80,6 +82,7 @@ RUNNING:
                                             network…)
     relay jobs [ID]                         A week of this Mac's Relay jobs, or one job's steps
     relay feedback MESSAGE                  Send feedback or a crash report to Kinhin Relay
+    relay cache [clear]                     Show the Relay jobs' caches on this Mac, or clear them
     cleanup                                 Reclaim disk: leftover VMs, the base image, the cache
     bench [SUITE]…                          Benchmark runtimes, workloads and toolchains here
     reset                                   Reset config, the daemon install, or everything

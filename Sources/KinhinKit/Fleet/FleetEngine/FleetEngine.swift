@@ -185,6 +185,15 @@ public final class FleetEngine: Sendable {
     let projectImages: ProjectImageBuilder
     /// Daily host-cache sweep task (started/stopped with the engine).
     private let _cachePruneTask = Mutex<Task<Void, Never>?>(nil)
+    /// Kinhin Relay runs' plans (network and caches), by instance id, from the claim before provisioning until the
+    /// instance is deleted. See `FleetEngine+RelayRuns`.
+    let relayPlans = Mutex<[String: RelayRunPlan]>([:])
+    /// Kinhin Relay jobs' per-repo tool caches.
+    let relayCache: RelayRepoCache
+    /// The shell Relay's Docker cache volumes are swept with.
+    let relayShell: ShellRunning
+    /// The actor that leases Relay's Docker cache volumes (shared with the Apple container runtimes); nil without one.
+    let relayVolumes: DockerBuildCacheVolumes?
 
     var cachePruneTask: Task<Void, Never>? {
         get { _cachePruneTask.withLock { $0 } }
@@ -223,6 +232,9 @@ public final class FleetEngine: Sendable {
         }
         self.forgeState = Mutex(ForgeState(byPlatform: initial))
         let shell = containerShell ?? Shell()
+        self.relayCache = RelayRepoCache(root: dependencies.relayCacheDirectory ?? Paths.relayCache)
+        self.relayShell = shell
+        var relayVolumes: DockerBuildCacheVolumes?
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
             cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },
@@ -239,15 +251,20 @@ public final class FleetEngine: Sendable {
                     ttlHours: container.effectiveRegistryCacheTTLHours)
                 : nil
             // One set of build cache volumes too: it reads which runner holds which volume across every pool.
-            let buildCacheVolumes =
-                container.effectivePools.contains(where: \.usesDockerBuildCache)
-                ? DockerBuildCacheVolumes(shell: shell) : nil
-            runtimes[.appleContainer] = AppleContainerRuntime(
+            // Relay runs' per-repo Docker caches share the actor, so one lease never hands out a held volume.
+            let volumes = DockerBuildCacheVolumes(shell: shell)
+            relayVolumes = volumes
+            let buildCacheVolumes = container.effectivePools.contains(where: \.usesDockerBuildCache) ? volumes : nil
+            var defaultRuntime = AppleContainerRuntime(
                 shell: shell, pool: container.defaultPool, registryCache: registryCache,
                 buildCacheVolumes: buildCacheVolumes)
+            defaultRuntime.relayVolumes = volumes
+            runtimes[.appleContainer] = defaultRuntime
             for pool in container.pools {
-                containerPoolRuntimes[pool.name] = AppleContainerRuntime(
+                var runtime = AppleContainerRuntime(
                     shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
+                runtime.relayVolumes = volumes
+                containerPoolRuntimes[pool.name] = runtime
             }
         }
         // A switched-off Docker pool keeps its runtime: its records still need one to resume and tear down
@@ -262,6 +279,7 @@ public final class FleetEngine: Sendable {
         }
         self.runtimesByRuntime = runtimes
         self.containerPoolRuntimes = containerPoolRuntimes
+        self.relayVolumes = relayVolumes
         self.usageSampler = UsageSampler(
             tart: tart, shell: shell, tartMemoryMB: { [config] in config.vm.memoryGB * 1024 },
             tartCPUCount: { [config] in config.vm.cpuCount })
@@ -360,6 +378,8 @@ extension FleetEngine {
         /// Where the Docker Hub cache keeps its data; nil → `DockerRegistryCache.defaultDataDirectory` (tests point it
         /// at a temporary directory).
         var registryCacheDirectory: URL?
+        /// Where Kinhin Relay jobs' tool caches live; nil → `Paths.relayCache` (tests point it at a temporary directory).
+        var relayCacheDirectory: URL?
         /// Claims the host's single-engine lock before the engine starts; throws when another process owns the
         /// fleet. nil → no claim (tests, which build many engines).
         public var claimHost: (@Sendable () throws -> Void)?

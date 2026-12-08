@@ -192,7 +192,8 @@ include code you don't fully trust (fork PRs, outside contributors), turn on Sof
 tart_softnet: true # boots runner VMs with `tart run --net-softnet`
 ```
 
-Each VM can then reach the internet but not its neighbours or your local network. Softnet needs a one-time setup:
+Each VM can then reach the internet but not its neighbours or your local network. Softnet needs a one-time setup,
+which `kinhin setup repair softnet` does for you; by hand it is:
 
 ```bash
 brew install openai/tools/softnet

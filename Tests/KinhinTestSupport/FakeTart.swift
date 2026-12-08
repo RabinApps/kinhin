@@ -20,6 +20,8 @@ final class FakeTart: TartControlling, Sendable {
         var runCalls: [String] = []
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
+        /// The network a VM was booted with when its caller chose one (a Relay run), by name.
+        var runSoftnet: [String: Bool] = [:]
         var stopCalls: [String] = []
         var installKeyCalls: [(vm: String, user: String)] = []
         var createLinuxCalls: [String] = []
@@ -92,6 +94,7 @@ final class FakeTart: TartControlling, Sendable {
     var installKeyCalls: [(vm: String, user: String)] { state.withLock { $0.installKeyCalls } }
     /// Host directories shared into each booted VM, per run call.
     var runMounts: [[String]] { state.withLock { $0.runMounts } }
+    var runSoftnet: [String: Bool] { state.withLock { $0.runSoftnet } }
     var stopCalls: [String] { state.withLock { $0.stopCalls } }
     var createLinuxCalls: [String] { state.withLock { $0.createLinuxCalls } }
     var hardenCalls: [String] { state.withLock { $0.hardenCalls } }
@@ -316,6 +319,11 @@ final class FakeTart: TartControlling, Sendable {
 
     func run(name: String) async throws {
         try await run(name: name, mounts: [])
+    }
+
+    func run(name: String, mounts: [String], softnet: Bool) async throws {
+        state.withLock { $0.runSoftnet[name] = softnet }
+        try await run(name: name, mounts: mounts)
     }
 
     func run(name: String, mounts: [String]) async throws {

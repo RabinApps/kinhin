@@ -58,6 +58,8 @@ public struct RepoRoute: Sendable, Equatable {
     /// `runner_user_sudo`: in a guest with several runners, each runner user (`kinhin-rN`) gets passwordless sudo.
     /// Off by default: job users in shared guests have no sudo.
     let runnerUserSudo: Bool
+    /// A Kinhin Relay run's network isolation and caches (`RelayRunPlan`); nil for every other instance.
+    var relay: RelayRunPlan?
 
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,

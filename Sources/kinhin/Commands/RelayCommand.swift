@@ -8,7 +8,7 @@ enum RelayCommand {
     static let defaultAccount = "relay"
     static let usage =
         "usage: kinhin relay workspaces [add|remove NAME] | share [only-me|anyone] | settings [KEY VALUE] | "
-        + "jobs [ID] [--json] | feedback MESSAGE [--account NAME]"
+        + "jobs [ID] [--json] | cache [clear] | feedback MESSAGE [--account NAME]"
 
     // MARK: - auth relay
 
@@ -80,6 +80,11 @@ enum RelayCommand {
     // MARK: - relay …
 
     static func run(_ args: [String], subcommand: String?) async throws {
+        // The caches are on this Mac: no account or network needed.
+        if subcommand == "cache" {
+            await cache(args)
+            return
+        }
         let service = try machineService(args)
         do {
             switch subcommand {
@@ -239,6 +244,26 @@ enum RelayCommand {
             return
         }
         print(RelayJobsText.render(data))
+    }
+
+    /// `kinhin relay cache [clear]`: the Relay jobs' caches on this Mac, or clears them.
+    static func cache(
+        _ args: [String], cache: RelayRepoCache = RelayRepoCache(),
+        clear: (RelayRepoCache) async -> RelayRepoCache.ClearResult = {
+            await $0.clearAll()
+        }
+    ) async {
+        let size = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+        if positional(args, after: "cache").first == "clear" {
+            let result = await clear(cache)
+            print(
+                "Cleared \(size(result.toolCacheBytes)) of tool caches and \(result.dockerVolumes) Docker cache volume(s). "
+                    + "Jobs running now keep theirs.")
+            return
+        }
+        let usage = cache.usage()
+        print("Tool caches: \(usage.repos) repo(s), \(size(usage.bytes)) in \(cache.root.path)")
+        print("Limits come from the relay: kinhin relay settings. Clear them: kinhin relay cache clear")
     }
 
     private static func feedback(_ args: [String], service: RelayMachineService) async throws {

@@ -215,6 +215,14 @@ enum CommandCatalog {
                             name: "tart",
                             command: .setupRepair,
                             summary: "Install tart for macOS VMs"),
+                        CommandSpec(
+                            name: "softnet",
+                            command: .setupRepair,
+                            summary: "Install softnet, which keeps runner VMs off your local network",
+                            details: [
+                                "Installs it with Homebrew, then asks for your password to let it run as root, "
+                                    + "which Tart needs. Kinhin Relay jobs use it unless the local network is allowed."
+                            ]),
                     ],
                     requiresSubcommand: true),
             ],
@@ -695,7 +703,19 @@ enum CommandCatalog {
                     command: .relay,
                     summary: "Send feedback or a crash report to Kinhin Relay",
                     positionals: "MESSAGE",
-                    flags: [accountFlag, .value("--category", "NAME", "bug, idea or other (default: other)")]),
+                    flags: [
+                        accountFlag,
+                        .value("--category", "NAME", "bug, confusing, feature_request or other (default: other)"),
+                    ]),
+                CommandSpec(
+                    name: "cache",
+                    command: .relay,
+                    summary: "Show the Relay jobs' caches on this Mac, or clear them",
+                    positionals: "[clear]",
+                    details: [
+                        "Each repo keeps a tool cache and, on Docker pools, a Docker cache; only default-branch jobs "
+                            + "write them. Sizes and expiry are machine settings (kinhin relay settings)."
+                    ]),
             ],
             details: [
                 "Needs a Kinhin Relay account (kinhin auth relay). With several, pick one with --account."

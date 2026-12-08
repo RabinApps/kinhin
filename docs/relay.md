@@ -65,9 +65,39 @@ Remove it with `kinhin auth remove relay`.
 | `kinhin relay workspaces [add\|remove NAME]` | Lists, adds or removes the workspaces this Mac takes jobs from. |
 | `kinhin relay share [only-me\|anyone]` | Shows or sets who may send it jobs. |
 | `kinhin relay jobs [ID]` | A week of this Mac's Relay jobs, filtered with `--repo`, `--workflow`, `--result`, `--since`, `--before` and `--limit`; with an ID, that job's steps and failure log. `--json` prints Relay's JSON. |
-| `kinhin relay feedback MESSAGE` | Sends feedback or a crash report to Relay (`--category bug\|idea\|other`). |
+| `kinhin relay cache [clear]` | Shows the Relay jobs' tool caches on this Mac, or clears every tool cache and Docker cache volume. Jobs running now keep theirs. |
+| `kinhin relay feedback MESSAGE` | Sends feedback or a crash report to Relay (`--category bug\|confusing\|feature_request\|other`). |
 
 With several Relay accounts, pick one with `--account NAME`.
+
+## Caches
+
+Each repo has its own tool cache on this Mac: the runner's `RUNNER_TOOL_CACHE`, where `actions/setup-node`,
+`setup-python` and the like install their tools. On a pool that runs Docker, each repo also has its own Docker cache: a
+volume at `/var/lib/docker` that keeps pulled images and the BuildKit cache.
+
+- Every job of the repo starts with the saved tool cache, restored from a copy of its own. Only jobs Relay marks as
+  saving the cache (default-branch jobs) write it back, and only when they succeed, so a pull request can never
+  change what later jobs restore.
+- The Docker cache is mounted only for jobs that save the cache. Other jobs start with an empty Docker: dockerd writes
+  its data directory, so sharing it would let them change it.
+- The machine settings set the limits: `cache-gb` per repo (a larger tool cache isn't kept; `0` turns the tool cache
+  off), `cache-total-gb` for every repo together (the least recently used go first), `cache-days` unused before a
+  repo's caches expire, and `docker-cache-gb` per Docker cache volume (`0` turns it off). A change applies to the next
+  job.
+- `kinhin relay cache clear`, or **Clear Caches…** in the app's Settings, removes them all.
+
+The caches live in `~/Library/Application Support/Kinhin/relay-cache/` and, for Docker, in Apple container volumes
+named `docker-cache-kinhin-relay-…`.
+
+## The local network
+
+Relay jobs' macOS VMs boot with softnet (`tart run --net-softnet`) unless the machine setting `local-network` is on:
+they reach the internet but not your local network or other VMs. This applies to Relay jobs only; `tart_softnet` still
+decides for every other pool. softnet needs a one-time setup, which `kinhin setup repair softnet` does (it installs it
+with Homebrew and asks for your password to let it run as root). Until then a Relay job that needs softnet is handed
+back to Relay with the reason, and Relay sends it to another machine. Linux pools (Apple container and Docker) don't
+apply the setting yet.
 
 ## Versions
 
@@ -92,4 +122,5 @@ tells you when:
 - Each Relay job gets its own instance; `runners_per_vm` doesn't apply.
 - Runs waiting for an instance are not kept across a restart of kinhin. Relay sends them elsewhere once the socket
   drops.
-- The desktop app doesn't show Relay accounts yet. Use the CLI.
+- The Docker cache applies to Apple container pools that run Docker. Docker-runtime pools start each job with an
+  empty Docker.

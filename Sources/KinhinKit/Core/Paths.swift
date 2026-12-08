@@ -124,6 +124,9 @@ public enum Paths {
         appSupport.appendingPathComponent(ToolchainCacheMount.hostDirectoryName, isDirectory: true)
     }
 
+    /// Kinhin Relay jobs' per-repo tool caches and per-run cache directories (`RelayRepoCache`).
+    public static var relayCache: URL { appSupport.appendingPathComponent("relay-cache", isDirectory: true) }
+
     /// Directory where per-VM bootstrap scripts and state live.
     public static var stateDirectory: URL { appSupport.appendingPathComponent("state", isDirectory: true) }
 

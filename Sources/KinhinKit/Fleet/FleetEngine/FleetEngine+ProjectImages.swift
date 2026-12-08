@@ -78,6 +78,12 @@ extension FleetEngine {
     /// The route a record provisions and registers with: the fleet's base
     /// image, or the derived image it was bound to at spawn.
     func route(forRecord id: String) -> RepoRoute {
+        var route = baseRoute(forRecord: id)
+        route.relay = relayPlans.withLock { $0[id] }
+        return route
+    }
+
+    private func baseRoute(forRecord id: String) -> RepoRoute {
         guard let image = store.all.first(where: { $0.id == id })?.image else { return RepoRoute.from(config: config) }
         guard let record = projectStore.record(named: image) else {
             return RepoRoute.from(config: config, image: image)

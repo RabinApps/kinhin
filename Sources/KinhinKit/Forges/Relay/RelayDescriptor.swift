@@ -25,17 +25,29 @@ struct RelayDescriptor: ForgeDescriptor {
         guard request.runnerCount == 1, let config = request.runnerTokens[request.name] else {
             throw EngineError.registrationFailed(vm: request.name, stderr: "no Kinhin Relay job was claimed for it")
         }
+        let cache = Self.guestCacheDirectory(guest, run: request.route.relay?.cacheRun)
         switch guest {
         case .tartVM:
             return RunnerBootstrap.relayRunnerScript(
                 encodedJitConfig: config, name: request.name, agentDirectory: "~/actions-runner", template: nil,
-                allowRoot: false)
+                allowRoot: false, cacheDirectory: cache)
         case .linuxContainer:
             return RunnerBootstrap.relayRunnerScript(
                 encodedJitConfig: config, name: request.name, agentDirectory: "/opt/actions-runner", template: nil,
-                allowRoot: true)
+                allowRoot: true, cacheDirectory: cache)
         case .host(let host):
             return host.relayRegistrationScript(request, jitConfig: config)
+        }
+    }
+
+    /// Where a run's cache directory (`RelayRepoCache`) appears to the runner: the share in a Tart VM, the bind mount
+    /// in a container, the directory itself on the host.
+    static func guestCacheDirectory(_ guest: RegistrationGuest, run: URL?) -> String? {
+        guard let run else { return nil }
+        switch guest {
+        case .tartVM: return RelayCacheMount.macOSGuestPath
+        case .linuxContainer: return RelayCacheMount.linuxGuestPath
+        case .host: return run.path
         }
     }
 

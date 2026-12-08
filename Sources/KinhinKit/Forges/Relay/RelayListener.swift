@@ -76,6 +76,8 @@ actor RelayListener: ForgeListener {
     /// The runner version the gateway last heard on this socket.
     var saidRunnerVersion: String?
     var lastError: RelayError?
+    /// The machine's settings as last read from Relay (`RelayForge.runSettings`).
+    var lastSettings: RelayMachineSettings?
     /// The gateway's last refusal, for the close that follows it.
     var protocolError: RelayProtocolError?
     /// The minimum from an `upgrade_required` item, for the 4003 close that follows it.
@@ -195,13 +197,17 @@ actor RelayListener: ForgeListener {
     /// else `failed` with `message`. Idempotent: a runner already reported is ignored.
     func runnerEnded(_ runnerName: String, succeeded: Bool, message: String?) async {
         guard let binding = bindings.removeValue(forKey: runnerName) else { return }
+        // A run whose runner never started (its instance could not be made) is handed back, so Relay sends it
+        // elsewhere, rather than failed.
+        let state: RelayJobUpdate.State = succeeded ? .finished : binding.started ? .failed : .declined
         let update = RelayJobUpdate(
-            routeId: binding.run.routeId, state: succeeded ? .finished : .failed, message: message,
-            usage: binding.usage?.usage)
+            routeId: binding.run.routeId, state: state, message: message, usage: binding.usage?.usage)
         Log.info("relay", "job \(binding.run.routeId) on \(runnerName) \(update.state.rawValue)")
         await send(update)
         await sendStatus()
     }
+
+    func rememberSettings(_ settings: RelayMachineSettings) { lastSettings = settings }
 
     // MARK: - Status surface
 

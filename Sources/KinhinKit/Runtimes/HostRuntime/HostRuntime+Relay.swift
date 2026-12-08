@@ -13,7 +13,7 @@ extension HostRuntime {
         let agent = runnerDir.appendingPathComponent("runner", isDirectory: true)
         let base = RunnerBootstrap.relayRunnerScript(
             encodedJitConfig: jitConfig, name: request.name, agentDirectory: agent.path, template: agentDir.path,
-            allowRoot: false)
+            allowRoot: false, cacheDirectory: request.route.relay?.cacheRun?.path)
         let pidFile = runnerDir.appendingPathComponent("relay.pid").path
         return """
             mkdir -p \(RunnerBootstrap.shellQuote(runnerDir.path))
