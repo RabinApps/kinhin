@@ -13,7 +13,7 @@ from lib import *
 
 FIG = os.path.abspath(os.environ.get("KFILE", "../kinhin-app.fig"))
 PREFIXES = ["Setup · choose", "Setup · self-host", "Setup · relay sign-in", "Setup · step 1 (relay)",
-            "Accounts · relay", "Fleet · relay", "Settings · relay"]
+            "Accounts · relay", "Fleet · relay", "Settings · relay", "Relay · "]
 
 
 def remove_old():
@@ -220,10 +220,43 @@ def relay_settings(state="idle"):
                              hint="Couldn't save: the cache total must be at least the per-repo size." if err else ""),
                      stepper("Keep unused caches (days)", 7), stepper("Docker cache (GB)", 20), gap=16, items="start")
                 + row("Let jobs reach the local network", toggle(False),
-                      "Off keeps jobs away from devices and services on your network.")
-                + hrow(st, sp(), btn("Save"), gap=8))
+                      "Off keeps jobs away from devices and services on your network. macOS VMs need softnet for that.")
+                + hrow(st, sp(), btn("Save"), gap=8)
+                + hrow(T("Caches on this Mac: 3 repos, 4.2 GB of tool caches.", 12, 400, TX2), sp(),
+                       btn("Clear Caches…"), gap=8))
     caches = card("Kinhin Relay: caches and network", "Machine settings, kept on the relay for this Mac.", body)
     return notif + caches
+
+
+# ---- Quit When It's Done, the crash report offer and Clear Caches
+
+def quit_alert():
+    return alert("Relay · quit alert", "A relay job is running on this Mac",
+                 "If you quit now, the job fails and the relay runs it again on another machine. "
+                 "Quit When It's Done takes no new relay jobs and quits once this one ends.",
+                 [btn("Quit When It's Done", "p"), btn("Quit Now", "x"), btn("Cancel")], w=340)
+
+
+def quitting_menu():
+    sep_ = f'<Frame w="fill" h={{1}} bg="{BOR}"/>'
+    def mrow(t, c=None, k=""): return hrow(T(t, 13, 400, c), sp(), T(k, 12, 400, TX2), gap=8)
+    lines = T("Quitting when the relay job is done", 12, 400) + T("1 relay job is running. No new relay jobs start.", 12, 400, TX2)
+    return (f'<Frame name="Relay · quitting when done" flex="col" w={{360}} p={{8}} gap={{4}} rounded={{10}} bg="{SURF}" stroke="{BOR}">'
+            f'{T("kinhin", 13, 700, TX2)}{lines}{sep_}{mrow("Open kinhin")}{mrow("Settings…", k="⌘,")}{sep_}'
+            f'{mrow("Don’t Quit When It’s Done", ACC)}{mrow("Quit Now", k="⌘Q")}</Frame>')
+
+
+def crash_alert():
+    return alert("Relay · crash report offer", "kinhin quit unexpectedly last time",
+                 "Send a crash report to your relay so the problem can be fixed? It has the error and the last lines "
+                 "of kinhin's log, with tokens removed.",
+                 [btn("Send Report", "p"), btn("Don’t Send")], w=340)
+
+
+def clear_alert():
+    return alert("Relay · clear caches alert", "Clear the relay caches on this Mac?",
+                 "This deletes every repo's tool cache and Docker cache. Jobs running now keep theirs, and the next "
+                 "jobs start without one.", [btn("Clear Caches", "x"), btn("Cancel")], w=340)
 
 
 def back_on_step_one():
@@ -251,6 +284,9 @@ def main():
     render(signin("expired"), 560, 4000, "signin-exp")
     render(signin("update"), 1120, 4000, "signin-upd")
     render(wiz_relay(), 0, 4400, "wiz-relay")
+    render(quit_alert(), 0, 5200, "quit")
+    render(quitting_menu(), 400, 5200, "quitting")
+    render(crash_alert(), 800, 5200, "crash")
     page("Accounts")
     render(window(2, "Accounts · relay signed in", head("Accounts") + relay_card(), h=620), 0, 1700, "acct-relay")
     render(window(2, "Accounts · relay signed out", head("Accounts") + relay_card("signed-out"), h=360), 1100, 1700, "acct-out")
@@ -263,9 +299,10 @@ def main():
     render(window(0, "Fleet · relay paused", head("Fleet") + relay_fleet("paused") + relay_jobs("empty"), h=420), 1100, 8300, "fleet-paused")
     render(window(0, "Fleet · relay quiet, jobs error", head("Fleet") + relay_fleet("quiet") + relay_jobs("error"), h=420), 1100, 8820, "fleet-err")
     page("Settings")
-    render(window(5, "Settings · relay", head("Settings") + relay_settings(), h=600), 1100, 0, "settings-relay")
-    render(window(5, "Settings · relay save error", head("Settings") + relay_settings("error"), h=600), 1100, 700, "settings-err")
-    render(window(5, "Settings · relay loading", head("Settings") + relay_settings("loading"), h=420), 1100, 1400, "settings-load")
+    render(window(5, "Settings · relay", head("Settings") + relay_settings(), h=660), 1100, 0, "settings-relay")
+    render(window(5, "Settings · relay save error", head("Settings") + relay_settings("error"), h=680), 1100, 720, "settings-err")
+    render(window(5, "Settings · relay loading", head("Settings") + relay_settings("loading"), h=420), 1100, 1460, "settings-load")
+    render(clear_alert(), 2200, 0, "clear")
 
 
 if __name__ == "__main__":
