@@ -85,11 +85,11 @@ extension KeychainTokenStore {
         }
     }
 
-    /// `SecItemDelete` with the fail-fast timeout above (best-effort: the
-    /// caller ignores the status, but a blocked call would hang a test).
-    static func secItemDelete(_ query: CFDictionary) {
+    /// `SecItemDelete` with the fail-fast timeout above. Returns the status so
+    /// callers can surface a stuck/locked keychain instead of reporting success.
+    static func secItemDelete(_ query: CFDictionary) -> OSStatus {
         let query = ImmutableSecItemQuery(dictionary: query)
-        _ = timedSecItemCall { SecItemDelete(query.dictionary) }
+        return timedSecItemCall { SecItemDelete(query.dictionary) }
     }
 }
 

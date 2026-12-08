@@ -35263,49 +35263,49 @@
         }
       }
     },
-    "Takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown" : {
+    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead" : {
       "comment" : ".help in ContainerRuntimeCard",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها (بنية وتسميات أدوات متطابقة)، والنسخ التي لا يُعرف مجمّعها"
+            "value" : "عندما يكون هذا المجمّع مفعّلًا، يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها (بنية وتسميات أدوات متطابقة)، والنسخ التي لا يُعرف مجمّعها. عندما يكون متوقفًا، يتولاها المجمّع الاحتياطي المفعّل بدلًا منه"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Übernimmt die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann (übereinstimmende Architektur und Tool-Labels), sowie die Instanzen, deren Pool unbekannt ist"
+            "value" : "Wenn dieser Pool eingeschaltet ist, übernimmt er die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann (übereinstimmende Architektur und Tool-Labels), sowie die Instanzen, deren Pool unbekannt ist. Wenn er aus ist, übernimmt stattdessen der aktivierte Fallback-Pool"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar (arquitectura y etiquetas de herramientas coincidentes), y las instancias cuyo pool se desconoce"
+            "value" : "Cuando este pool está activado, toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar (arquitectura y etiquetas de herramientas coincidentes), y las instancias cuyo pool se desconoce. Cuando está desactivado, los toma en su lugar el pool de reserva activado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter (architecture et étiquettes d'outils correspondantes), ainsi que les instances dont le pool est inconnu"
+            "value" : "Lorsque ce pool est activé, il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter (architecture et étiquettes d'outils correspondantes), ainsi que les instances dont le pool est inconnu. Lorsqu'il est désactivé, le pool de secours activé les prend à la place"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ (ארכיטקטורה ותוויות כלים תואמות), ואת המופעים שהמאגר שלהם לא ידוע"
+            "value" : "כאשר המאגר הזה מופעל, הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ (ארכיטקטורה ותוויות כלים תואמות), ואת המופעים שהמאגר שלהם לא ידוע. כשהוא כבוי, מאגר הגיבוי המופעל מקבל אותם במקומו"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prende i job di container che nessun pool rivendica con le sue label e che può eseguire (architettura e label degli strumenti corrispondenti), e le istanze il cui pool è sconosciuto"
+            "value" : "Quando questo pool è attivo, prende i job di container che nessun pool rivendica con le sue label e che può eseguire (architettura e label degli strumenti corrispondenti), e le istanze il cui pool è sconosciuto. Quando è disattivato, li prende invece il pool di fallback attivo"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "どのプールのラベルにも要求されず、実行できる（アーキテクチャとツールラベルが一致する）コンテナジョブと、プールが不明なインスタンスを受け持ちます"
+            "value" : "このプールがオンの場合、どのプールのラベルにも要求されず実行できる（アーキテクチャとツールラベルが一致する）コンテナジョブと、プールが不明なインスタンスを受け持ちます。オフの場合は、代わりに有効なフォールバックプールが受け持ちます"
           }
         }
       }

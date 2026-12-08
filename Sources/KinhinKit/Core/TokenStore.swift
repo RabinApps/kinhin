@@ -181,14 +181,15 @@ public enum KeychainTokenStore {
         delete(from: service, account: account(for: forge, name: name))
     }
 
-    private static func delete(from service: String, account: String) {
+    @discardableResult
+    private static func delete(from service: String, account: String) -> OSStatus {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
-        secItemDelete(query as CFDictionary)
+        return secItemDelete(query as CFDictionary)
     }
 
     // MARK: - Reset (bulk delete)
@@ -219,12 +220,18 @@ public enum KeychainTokenStore {
 
     /// Deletes every item stored under one service. Returns the accounts that
     /// were removed (an enumeration-and-delete race just deletes nothing).
+    /// Throws when a deletion cannot be confirmed (e.g. a locked keychain that
+    /// never answered the prompt), so callers do not report a wipe that did not
+    /// happen.
     @discardableResult
     public static func deleteAll(service: String? = nil) throws -> [String] {
         let target = service ?? self.service
         let accounts = try accounts(service: target)
         for account in accounts {
-            delete(from: target, account: account)
+            let status = delete(from: target, account: account)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                throw TokenError.unhandled(status)
+            }
         }
         return accounts
     }

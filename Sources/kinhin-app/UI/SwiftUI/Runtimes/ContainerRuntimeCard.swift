@@ -97,7 +97,7 @@ struct ContainerRuntimeCard: View {
                 .toggleStyle(.checkbox)
                 .controlSize(.small)
                 .help(
-                    "Takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown"
+                    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead"
                 )
                 .accessibilityLabel("Default pool \(row.id)")
                 Button("Edit…") { runtimes.editContainerPoolClicked(name: row.id) }

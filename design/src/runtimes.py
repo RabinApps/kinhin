@@ -26,7 +26,7 @@ tart=rcard("macOS (Tart)",TART,[chip("ready",OK)],toggle(True),"labels: self-hos
  +chk(False,"Also serve Linux jobs with tart (Linux VM)")+status("Tart Linux serves jobs with the macos label removed.")
  +hrow(maturity("Untested"),fill=False))
 # --- apple container
-pool=lambda n,built,det,img,default=False,enabled=True: f'<Frame flex="col" w="fill" p={{12}} gap={{4}} rounded={{8}} bg="{BG}">{hrow(T(n,13,600),"" if enabled else chip("Off",TX2),chip("built" if built else "not built",OK if built else WARN),sp(),chk(default,"Default"),sbtn("Edit…"),sbtn("Remove"),gap=8)}{T(det,11,400,TX2)}{T(img,11,400,TX2)}{"" if built else status("Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool "+n,"warn")}</Frame>'
+pool=lambda n,built,det,img,default=False,enabled=True: f'<Frame flex="col" w="fill" p={{12}} gap={{4}} rounded={{8}} bg="{BG}">{hrow(T(n,13,600),"" if enabled else chip("Off",TX2),chip("built" if built else "not built",OK if built else WARN),sp(),chk(default,"Default"),sbtn("Edit…"),sbtn("Remove"),gap=8)}{T(det,11,400,TX2)}{T(img,11,400,TX2)}{(status("takes no jobs, and its runners drain.","warn") if not enabled else ("" if built else status("Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool "+n,"warn")))}</Frame>'
 cont=rcard("Linux (Apple container)",CONT,[chip("ready",OK),chip("default",ACC),maturity("Untested")],toggle(True,True),"labels: self-hosted, linux, arm64 · kinhin-container",
   row("Container service","installed ✓ · service running")
  +hrow(combo("Base image","kinhin-linux:latest",w=300),sbtn("Build image…"),status("Built ✓","ok"),gap=10,items="end")
