@@ -1,6 +1,6 @@
 ---
 name: kinhin-add-forge-account
-description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo or GitLab CE. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
+description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo or GitLab CE - or, opt-in, to Kinhin Relay. Use when the user wants kinhin to serve jobs from another repo, org, project, forge or Relay.
 ---
 
 # Add a forge account
@@ -30,6 +30,20 @@ kinhin auth add NAME --<github|gitlab|gitea|forgejo> --scope SCOPE [--instance U
 6. If the image was built before this account existed, re-run `kinhin image prepare`. Runner agents are baked in only for
    forges that have a token.
 7. Verify with `kinhin doctor`, then trigger a job and watch `kinhin watch`.
+
+## Kinhin Relay (opt-in, experimental)
+
+Only when the user asks for Kinhin Relay. Relay holds the GitHub App and routes jobs to this Mac, so no GitHub token is
+needed for them.
+
+1. `kinhin auth relay` (add `--server URL` for a self-hosted Relay, `--no-browser` to print the link). The user approves
+   the printed code in the browser; kinhin writes a `kinhin-relay` account named `relay` and keeps the machine token in
+   the Keychain.
+2. `kinhin relay settings` shows sharing, workspaces, caches and local network; `kinhin relay settings KEY VALUE`
+   changes one. `kinhin relay workspaces add NAME` picks where jobs come from.
+3. `kinhin status` shows a `relay:` line: connected, paused, running, waiting, or why it stopped (token revoked, another
+   program took the machine, or kinhin needs an update).
+4. `kinhin relay jobs` lists the last week's Relay jobs; `kinhin relay jobs ID` shows one job's steps and failure log.
 
 ## Caveats
 

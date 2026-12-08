@@ -24,6 +24,7 @@ SETUP:
     auth remove NAME                        Remove an account and delete its token
     auth status                             Check that stored tokens exist and work
     auth clear                              Remove a stored token
+    auth relay                              Sign this Mac in to Kinhin Relay as a machine
     doctor                                  Check prerequisites and the computed capacity
     setup status                            Show the first-run checklist
     setup repair host-agent                 Install the runner agents for host runs
@@ -73,6 +74,12 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
+    relay workspaces [add|remove NAME]      Which workspaces this Mac takes Relay jobs from
+    relay share [only-me|anyone]            Who may send it jobs: only-me or anyone
+    relay settings [KEY VALUE]              Show or change its Relay settings (caches, local
+                                            network…)
+    relay jobs [ID]                         A week of this Mac's Relay jobs, or one job's steps
+    relay feedback MESSAGE                  Send feedback or a crash report to Kinhin Relay
     cleanup                                 Reclaim disk: leftover VMs, the base image, the cache
     bench [SUITE]…                          Benchmark runtimes, workloads and toolchains here
     reset                                   Reset config, the daemon install, or everything

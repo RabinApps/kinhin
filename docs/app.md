@@ -30,7 +30,7 @@ The list comes from one table in the code (`MaturityTable`).
 
 <!-- docs-sync:begin maturity -->
 Live-tested forges (`MaturityTable`): `github`, `gitea`, `forgejo`, `gitlab`. Live-tested runtimes: `tart`, `appleContainer`, `docker`, `host` (`tart` means macOS VMs).
-Experimental forges (not tested by the project): `azuredevops`, `buildkite`, `bitbucket`, shown with an **experimental** badge.
+Experimental forges (not tested by the project): `azuredevops`, `buildkite`, `bitbucket`, `kinhinRelay`, shown with an **experimental** badge.
 Tart serving Linux VMs is live-tested too. Every other forge and runtime is shown with an **untested** badge.
 <!-- docs-sync:end maturity -->
 

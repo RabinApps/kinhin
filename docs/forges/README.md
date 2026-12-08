@@ -7,7 +7,7 @@ What kinhin assumes about each forge's API, checked against the forge's own docu
 [Forge support](../forges.md) tells you how to set a forge up. These pages record what kinhin sends, which endpoints it calls, and how that compares with each forge's current API docs or published spec. Each page ends with a "Verified" date. Re-check when a forge ships a new API version, and update the date.
 
 <!-- docs-sync:begin forges -->
-Forge IDs recognized by the config and the CLI (`ForgeID`): `github`, `gitlab`, `gitea`, `forgejo`, `buildkite`, `azuredevops`, `bitbucket`.
+Forge IDs recognized by the config and the CLI (`ForgeID`): `github`, `gitlab`, `gitea`, `forgejo`, `buildkite`, `azuredevops`, `bitbucket`, `kinhin-relay`.
 <!-- docs-sync:end forges -->
 
 | Forge | Page | API versioning | Self-hosted | Status |
@@ -19,6 +19,7 @@ Forge IDs recognized by the config and the CLI (`ForgeID`): `github`, `gitlab`, 
 | Buildkite | [buildkite.md](buildkite.md) | `/v2` | n/a (SaaS control plane) | Experimental |
 | Azure DevOps | [azuredevops.md](azuredevops.md) | `api-version` query parameter (kinhin sends `7.0`) | Yes (Server) | Experimental |
 | Bitbucket Cloud | [bitbucket.md](bitbucket.md) | `/2.0` | Cloud only | Experimental |
+| Kinhin Relay | [kinhin-relay.md](kinhin-relay.md) | Machine protocol v2; `x-clients` version range | Yes (`instance`) | Experimental, opt-in |
 
 Buildkite, Azure DevOps and Bitbucket are [experimental](../forges.md#experimental-forges): not tested by the project.
 
@@ -29,6 +30,7 @@ Buildkite, Azure DevOps and Bitbucket are [experimental](../forges.md#experiment
 | GitHub | Shared token, 1 h | Deregisters | Workflow runs, then jobs | `labels ⊆ job.labels` |
 | Gitea, Forgejo | Shared token, long-lived | Idle grace | `/actions/jobs?status=queued` (Gitea 1.25+), `/actions/runners/jobs?labels=` (Forgejo 11+), else `/actions/tasks` | `runs-on` against the pools' labels |
 | GitLab | One runner per VM | Deregisters | `/projects/{id}/jobs` per project | `job.tag_list ⊆ pool labels` |
+| Kinhin Relay | Pushed JIT config, one per run | Deregisters (one job) | `run` items on the machine socket | Relay picks the pool (`poolId`) |
 
 ## Where versions matter (input for a version setting)
 
