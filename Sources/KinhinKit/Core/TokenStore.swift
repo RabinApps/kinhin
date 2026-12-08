@@ -158,7 +158,8 @@ public enum KeychainTokenStore {
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let (status, matchedItem) = secItemCopyMatching(query as CFDictionary)
+        item = matchedItem
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else {
             let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
@@ -187,7 +188,7 @@ public enum KeychainTokenStore {
             kSecAttrAccount as String: account,
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
-        SecItemDelete(query as CFDictionary)
+        secItemDelete(query as CFDictionary)
     }
 
     // MARK: - Reset (bulk delete)
@@ -206,7 +207,8 @@ public enum KeychainTokenStore {
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         var items: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &items)
+        let (status, matchedItems) = secItemCopyMatching(query as CFDictionary)
+        items = matchedItems
         if status == errSecItemNotFound { return [] }
         guard status == errSecSuccess else {
             throw TokenError.unhandled(status)

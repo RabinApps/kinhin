@@ -59,6 +59,38 @@ extension KeychainTokenStore {
         let item = ImmutableSecItemQuery(dictionary: item)
         return timedSecItemCall { SecItemAdd(item.dictionary, nil) }
     }
+
+    /// `SecItemCopyMatching` with the fail-fast timeout above. A timed-out
+    /// call reports `errSecInteractionNotAllowed` and no item, like a locked
+    /// keychain that cannot answer a prompt.
+    static func secItemCopyMatching(_ query: CFDictionary) -> (OSStatus, CFTypeRef?) {
+        let query = ImmutableSecItemQuery(dictionary: query)
+        let result = Locked<ImmutableSecItemResult?>(nil)
+        let worker = Thread {
+            var item: CFTypeRef?
+            let status = SecItemCopyMatching(query.dictionary, &item)
+            let captured = item.map(ImmutableSecItemResult.ItemBox.init(value:))
+            result.withLock { $0 = ImmutableSecItemResult(status: status, item: captured) }
+        }
+        worker.start()
+        let deadline = Date().addingTimeInterval(5)
+        while true {
+            if let value = result.withLock({ $0 }) {
+                return (value.status, value.item?.value)
+            }
+            if Date() >= deadline {
+                return (errSecInteractionNotAllowed, nil)
+            }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+    }
+
+    /// `SecItemDelete` with the fail-fast timeout above (best-effort: the
+    /// caller ignores the status, but a blocked call would hang a test).
+    static func secItemDelete(_ query: CFDictionary) {
+        let query = ImmutableSecItemQuery(dictionary: query)
+        _ = timedSecItemCall { SecItemDelete(query.dictionary) }
+    }
 }
 
 /// A query dictionary that is safe to hand to the timed worker thread:
@@ -67,4 +99,16 @@ extension KeychainTokenStore {
 /// conformance of its own.
 private struct ImmutableSecItemQuery: @unchecked Sendable {
     let dictionary: CFDictionary
+}
+
+/// The result of a timed `SecItemCopyMatching`: the status and the returned
+/// item (when any). `CFTypeRef` has no `Sendable` conformance, but the
+/// worker produces the item and stops touching it before it publishes the box.
+private struct ImmutableSecItemResult: @unchecked Sendable {
+    struct ItemBox: @unchecked Sendable {
+        let value: CFTypeRef
+    }
+
+    let status: OSStatus
+    let item: ItemBox?
 }
