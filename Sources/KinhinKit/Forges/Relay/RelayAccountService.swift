@@ -139,6 +139,14 @@ public enum RelayOnboarding {
     public static let selfHostDeployURL = URL(string: "https://alchemy.new/?package=solzero/kinhin-relay")
     /// The hosted service, signed in to with the device flow.
     public static let hostedServer = RelayCredentials.defaultServer
+
+    /// Whether `address` is a Kinhin Relay: an https address whose OpenAPI document names the kinhin client range.
+    /// The self-host sheet checks the address with this before it starts a sign-in.
+    public static func isRelay(_ address: String) async -> Bool {
+        // Not an https address (or not a URL at all) is simply not a relay here.
+        guard let server = try? RelayCredentials.server(from: address, allowInsecureHTTP: false) else { return false }
+        return await RelayClient(server: server).clientRange() != nil
+    }
 }
 
 /// The machine as `/api/machines/me` describes it.
@@ -153,10 +161,11 @@ public struct RelayMachineInfo: Sendable, Equatable {
         id = machine["id"] as? String ?? ""
         name = machine["name"] as? String ?? ""
         let trial = (json["trial"] ?? machine["trial"]) as? [String: Any]
-        trialEndsAt = (trial?["endsAt"] as? String).flatMap(Self.date)
+        trialEndsAt = (trial?["endsAt"] as? String).flatMap(Self.parseDate)
     }
 
-    private static func date(_ text: String) -> Date? {
+    /// An ISO 8601 time, with or without fractional seconds.
+    static func parseDate(_ text: String) -> Date? {
         let plain = ISO8601DateFormatter()
         if let date = plain.date(from: text) { return date }
         let fractional = ISO8601DateFormatter()
@@ -174,4 +183,7 @@ public struct RelayMachineInfo: Sendable, Equatable {
 extension RelayMachineService {
     /// The machine, with its trial when the server reports one.
     public func info() async throws -> RelayMachineInfo { RelayMachineInfo(json: try await machine.me()) }
+
+    /// This week's jobs, typed; nil when the reply is not a job list.
+    public func jobList() async throws -> RelayJobList? { RelayJobList(data: try await jobs()) }
 }

@@ -583,6 +583,9 @@
     "%@ · %@ job slots" : {
       "comment" : "Fleet status headline; the base counters, then the concurrent job slots"
     },
+    "%@ · machine %@" : {
+      "comment" : "Relay account card subtitle; the server's host name, then this Mac's machine name on it"
+    },
     "%@ · on %@ ✓" : {
       "comment" : "Diagnostics storage row; first %@ is a folder path, second is the volume's mount point"
     },
@@ -921,6 +924,29 @@
         }
       }
     },
+    "%lld days left in your free trial." : {
+      "comment" : "Relay account card; plural by the days left in the hosted trial",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day left in your free trial."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days left in your free trial."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%@ has no output for this job (yet)." : {
       "comment" : "Pipeline output placeholder; %@ is a forge name",
       "localizations" : {
@@ -1058,6 +1084,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ がこの Mac にインストールされていません。Docker Desktop、OrbStack、colima、または Apple の container CLI をインストールしてください。"
+          }
+        }
+      }
+    },
+    "%lld jobs are waiting for a free slot on this Mac" : {
+      "comment" : "Fleet relay card row; plural by the number of waiting jobs",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job is waiting for a free slot on this Mac"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs are waiting for a free slot on this Mac"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld jobs went to another provider" : {
+      "comment" : "Fleet relay card row; plural by the number of jobs that went elsewhere",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job went to another provider"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs went to another provider"
+                }
+              }
+            }
           }
         }
       }
@@ -3082,6 +3154,9 @@
         }
       }
     },
+    "7-day free trial" : {
+      "comment" : "Text in RelayAccountCard"
+    },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
     },
@@ -3225,6 +3300,9 @@
           }
         }
       }
+    },
+    "A relay job failed on this Mac" : {
+      "comment" : "Notification title when a Kinhin Relay job that ran here failed"
     },
     "A route for '%@' already exists." : {
       "comment" : "Add Route sheet validation message; %@ is the pattern",
@@ -4292,6 +4370,12 @@
     },
     "Another change is still being saved — try again in a moment." : {
       "comment" : "Settings → App → Alerts status when an edit is refused because one is being written"
+    },
+    "Anyone in these workspaces" : {
+      "comment" : "Text in RelayAccountCard"
+    },
+    "Anyone in these workspaces may send this Mac jobs." : {
+      "comment" : "HintText in RelayAccountCard"
     },
     "Apple container" : {
       "comment" : "Linux runtime option name",
@@ -6893,6 +6977,9 @@
         }
       }
     },
+    "Cache per repo (GB)" : {
+      "comment" : "StepperRow in RelaySettingsCards"
+    },
     "Can't open config.yaml" : {
       "comment" : "Alert title",
       "localizations" : {
@@ -7701,6 +7788,9 @@
         }
       }
     },
+    "Checking the address…" : {
+      "comment" : "StatusText in RelaySignInSheets"
+    },
     "Checking the fleet…" : {
       "comment" : "Status line while the first poll is pending",
       "localizations" : {
@@ -8365,6 +8455,9 @@
         }
       }
     },
+    "Compare" : {
+      "comment" : "Text in RelayChoiceView"
+    },
     "Config change not applied" : {
       "comment" : "Alert title when a saved config edit couldn't be applied to the running fleet",
       "localizations" : {
@@ -8709,6 +8802,9 @@
         }
       }
     },
+    "Connect to your own relay" : {
+      "comment" : "SheetScaffold in RelaySignInSheets"
+    },
     "Connect your code" : {
       "comment" : "Setup wizard step title",
       "localizations" : {
@@ -8755,6 +8851,9 @@
           }
         }
       }
+    },
+    "Connect your relay" : {
+      "comment" : "Setup wizard step 1 title, relay path"
     },
     "Connected ✓ — %lld repositories visible. Pick one below." : {
       "comment" : "Forge card status; plural by the number of repositories the token can see",
@@ -8952,6 +9051,38 @@
           }
         }
       }
+    },
+    "Connected." : {
+      "comment" : "StatusText in RelayFleetCards"
+    },
+    "Connected. No jobs are waiting for this Mac." : {
+      "comment" : "StatusText in RelayFleetCards"
+    },
+    "Connected. This Mac takes jobs from %lld workspaces." : {
+      "comment" : "Relay account card status; plural by the number of workspaces",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected. This Mac takes jobs from %lld workspace."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Connected. This Mac takes jobs from %lld workspaces."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "comment" : "StatusText in RelayFleetCards"
     },
     "Container extra labels" : {
       "comment" : "LabeledControl in RoutesCard"
@@ -9241,6 +9372,9 @@
         }
       }
     },
+    "Copy code" : {
+      "comment" : "Button in RelaySignInSheets"
+    },
     "Copy Command" : {
       "comment" : "Button in InstallConfirmationSheet",
       "localizations" : {
@@ -9334,6 +9468,9 @@
           }
         }
       }
+    },
+    "Cost" : {
+      "comment" : "Setup Compare table row heading"
     },
     "Could not check for a running benchmark — %@" : {
       "comment" : "Benchmarks status line; %@ is the error's description",
@@ -9617,6 +9754,9 @@
         }
       }
     },
+    "Couldn't load jobs from the relay. Showing the last list." : {
+      "comment" : "Relay jobs card status when the list can't be fetched"
+    },
     "Couldn't pause the fleet" : {
       "comment" : "Alert title when pausing fails",
       "localizations" : {
@@ -9899,6 +10039,9 @@
         }
       }
     },
+    "Couldn't save that change: %@" : {
+      "comment" : "Relay account card error; %@ is the reason"
+    },
     "Couldn't save the token — %@" : {
       "comment" : "Forge card status; %@ is the reason",
       "localizations" : {
@@ -9945,6 +10088,9 @@
           }
         }
       }
+    },
+    "Couldn't save: the cache total must be at least the per-repo size." : {
+      "comment" : "Relay settings validation error"
     },
     "Couldn't skip the queued jobs" : {
       "comment" : "Alert title when skipping queued jobs fails",
@@ -11368,6 +11514,12 @@
         }
       }
     },
+    "Deploy the relay with alchemy.new, then paste the address it gives you." : {
+      "comment" : "HintText in RelaySignInSheets"
+    },
+    "Deploys your own relay with alchemy.new, then signs this Mac in to it." : {
+      "comment" : "HintText in RelayChoiceView"
+    },
     "Derived image: %@" : {
       "comment" : "Toolchains tab row; %@ is an image name, size and last use",
       "localizations" : {
@@ -11987,6 +12139,9 @@
           }
         }
       }
+    },
+    "Docker cache (GB)" : {
+      "comment" : "StepperRow in RelaySettingsCards"
     },
     "Docker Desktop, OrbStack or colima" : {
       "comment" : "Linux runtime prerequisite",
@@ -13084,6 +13239,9 @@
         }
       }
     },
+    "Enter this code on the page that opened in your browser, then approve this Mac." : {
+      "comment" : "HintText in RelaySignInSheets"
+    },
     "Enter your %@ server address first." : {
       "comment" : "Forge card status; %@ is a forge name",
       "localizations" : {
@@ -13854,6 +14012,9 @@
         }
       }
     },
+    "External providers such as Blacksmith" : {
+      "comment" : "Setup Compare table row heading"
+    },
     "Extra container run arguments, one per line" : {
       "comment" : "VoiceOver label of the container pool Run flags editor; keep container run",
       "localizations" : {
@@ -13995,6 +14156,9 @@
         }
       }
     },
+    "Failed" : {
+      "comment" : "Chip in RelayFleetCards"
+    },
     "Failed — %@" : {
       "comment" : "This Mac form: failure line; %@ is the reason",
       "localizations" : {
@@ -14041,6 +14205,9 @@
           }
         }
       }
+    },
+    "Failover when this Mac is off or offline" : {
+      "comment" : "Setup Compare table row heading"
     },
     "Fast preview" : {
       "comment" : "Toggle in VideosView",
@@ -14765,8 +14932,17 @@
         }
       }
     },
+    "Forge access token on this Mac" : {
+      "comment" : "Setup Compare table row heading"
+    },
     "Format" : {
       "comment" : "Picker in AlertsCard"
+    },
+    "Free" : {
+      "comment" : "Setup Compare table, Single host column"
+    },
+    "Free to self-host. The hosted service starts with a 7-day free trial." : {
+      "comment" : "Setup Compare table, Multi-host column"
     },
     "Fresh VM for every job (recommended)" : {
       "comment" : "Toggle in CapacityView",
@@ -15949,6 +16125,9 @@
         }
       }
     },
+    "How do you want to run jobs?" : {
+      "comment" : "Text in RelayChoiceView"
+    },
     "How images bake" : {
       "comment" : "Text in ToolchainsCatalogCards",
       "localizations" : {
@@ -16142,6 +16321,9 @@
     },
     "https://hooks.example.com/…" : {
       "comment" : "Text in AlertsCard"
+    },
+    "https://relay.example.com" : {
+      "comment" : "TextField in RelaySignInSheets"
     },
     "idle" : {
       "comment" : "VoiceOver state of an empty runtime lane",
@@ -17947,8 +18129,23 @@
         }
       }
     },
+    "Job %@ failed." : {
+      "comment" : "Notification body; the number is the GitHub job id"
+    },
     "Jobs" : {
       "comment" : "RowLabel in WorkflowTestView"
+    },
+    "Jobs already running here finish first." : {
+      "comment" : "HintText in RelayFleetCards"
+    },
+    "Jobs can go to them when you add one" : {
+      "comment" : "Setup Compare table, Multi-host column"
+    },
+    "Jobs come through the relay, so this step needs no forge token." : {
+      "comment" : "Setup wizard step 1 subtitle, relay path"
+    },
+    "Jobs move to another machine or provider" : {
+      "comment" : "Setup Compare table, Multi-host column"
     },
     "Jobs must request a subset of these via runs-on." : {
       "comment" : "HintText in RoutesCard"
@@ -17999,6 +18196,15 @@
           }
         }
       }
+    },
+    "Jobs reach this Mac through a relay, so several Macs and other providers can share the work." : {
+      "comment" : "HintText in RelayChoiceView"
+    },
+    "Jobs run on this Mac. You connect each forge with its own access token, the way kinhin has always worked." : {
+      "comment" : "HintText in RelayChoiceView"
+    },
+    "Jobs wait until this Mac is back" : {
+      "comment" : "Setup Compare table, Single host column"
     },
     "Jobs with no route run on" : {
       "comment" : "Picker in RoutesCard"
@@ -18055,6 +18261,9 @@
     },
     "Keep idle" : {
       "comment" : "StepperRow in DockerRuntimeCard"
+    },
+    "Keep unused caches (days)" : {
+      "comment" : "StepperRow in RelaySettingsCards"
     },
     "Keychain error — %@" : {
       "comment" : "Forge card status; %@ is the Keychain error",
@@ -18998,6 +19207,12 @@
           }
         }
       }
+    },
+    "Kinhin Relay" : {
+      "comment" : "Card in RelayAccountCard"
+    },
+    "Kinhin Relay: caches and network" : {
+      "comment" : "Card in RelaySettingsCards"
     },
     "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk." : {
       "comment" : "Confirmation body for removing a container pool; keep kinhin",
@@ -20298,6 +20513,9 @@
     "Leave empty to keep the stored URL" : {
       "comment" : "Text in AlertsCard"
     },
+    "Let jobs reach the local network" : {
+      "comment" : "RowLabel in RelaySettingsCards"
+    },
     "Lets a paused fleet resume on its own once the job queue is empty." : {
       "comment" : "IntentDescription in AutoResumeIntent",
       "localizations" : {
@@ -20777,6 +20995,12 @@
         }
       }
     },
+    "Loading the settings from the relay…" : {
+      "comment" : "StatusText in RelaySettingsCards"
+    },
+    "Loading workspaces and sharing…" : {
+      "comment" : "StatusText in RelayAccountCard"
+    },
     "Loading…" : {
       "comment" : "Pipeline sheet loading state",
       "localizations" : {
@@ -20973,6 +21197,12 @@
     },
     "Look for jobs every (s)" : {
       "comment" : "capacityStepper in FleetCapacityCard"
+    },
+    "Machine settings, kept on the relay for this Mac." : {
+      "comment" : "Card in RelaySettingsCards"
+    },
+    "Machines" : {
+      "comment" : "Setup Compare table row heading"
     },
     "macOS · Linux" : {
       "comment" : "Toolchain catalog: platforms an entry supports",
@@ -22173,6 +22403,9 @@
         }
       }
     },
+    "Multi-host" : {
+      "comment" : "Text in RelayChoiceView"
+    },
     "Music" : {
       "comment" : "fieldLabel in VideosView"
     },
@@ -22316,6 +22549,9 @@
           }
         }
       }
+    },
+    "Needed for every forge" : {
+      "comment" : "Setup Compare table, Single host column"
     },
     "needs %@ in specs (never installed implicitly)" : {
       "comment" : "Toolchain catalog: dependency note; %@ lists spec examples such as node@22",
@@ -23416,6 +23652,9 @@
         }
       }
     },
+    "No relay jobs have run on this Mac this week." : {
+      "comment" : "StatusText in RelayFleetCards"
+    },
     "No repo file needed. These versions apply to every matching repo." : {
       "comment" : "Toolchains guide example note",
       "localizations" : {
@@ -24083,6 +24322,9 @@
         }
       }
     },
+    "Not available" : {
+      "comment" : "Setup Compare table, Single host column"
+    },
     "not built" : {
       "comment" : "Container pool chip"
     },
@@ -24276,6 +24518,9 @@
           }
         }
       }
+    },
+    "Not needed: the relay holds the forge connection" : {
+      "comment" : "Setup Compare table, Multi-host column"
     },
     "not prepared yet" : {
       "comment" : "StatusText in MacToolsView",
@@ -24809,6 +25054,12 @@
         }
       }
     },
+    "Notifications" : {
+      "comment" : "Card in RelaySettingsCards"
+    },
+    "Notify me when a relay job fails" : {
+      "comment" : "RowLabel in RelaySettingsCards"
+    },
     "Now serving %@ ✓" : {
       "comment" : "Forge card status; %@ is the repository or org being served",
       "localizations" : {
@@ -25043,6 +25294,9 @@
           }
         }
       }
+    },
+    "Off keeps jobs away from devices and services on your network." : {
+      "comment" : "RowLabel in RelaySettingsCards"
     },
     "OK" : {
       "comment" : "Dismiss button of an informational alert",
@@ -25279,6 +25533,12 @@
         }
       }
     },
+    "On this Mac" : {
+      "comment" : "Setup Compare table, Single host column"
+    },
+    "On this Mac, your other Macs and any provider you add" : {
+      "comment" : "Setup Compare table, Multi-host column"
+    },
     "One row per project in config.yaml, then everything else." : {
       "comment" : "FormCard in ToolchainsView",
       "localizations" : {
@@ -25325,6 +25585,12 @@
           }
         }
       }
+    },
+    "Only me" : {
+      "comment" : "Text in RelayAccountCard"
+    },
+    "Only me keeps your jobs on your own machines." : {
+      "comment" : "HintText in RelayAccountCard"
     },
     "Only one runtime is enabled, so there's nothing to split. Enable another on the previous step (Docker, Apple container or tart) to divide this Mac's capacity." : {
       "comment" : "StatusText in WizardView",
@@ -25375,6 +25641,9 @@
     },
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
+    },
+    "Open alchemy.new" : {
+      "comment" : "Button in RelaySignInSheets"
     },
     "Open config" : {
       "comment" : ".action in AccountsSectionView"
@@ -25663,6 +25932,12 @@
           }
         }
       }
+    },
+    "Open Settings" : {
+      "comment" : "Button in RelaySignInSheets"
+    },
+    "Open the page again" : {
+      "comment" : "Button in RelaySignInSheets"
     },
     "Opens a fleet window and keeps the ○ in the menu bar." : {
       "comment" : "Hint under the launch-mode picker; ○ is the menu bar glyph",
@@ -26442,6 +26717,9 @@
     },
     "Pick how this Mac runs Linux jobs. You can change this later in Runtimes." : {
       "comment" : "Linux runtime chooser sheet intro; Runtimes is the sidebar section"
+    },
+    "Pick one to start. Both run jobs on this Mac." : {
+      "comment" : "HintText in RelayChoiceView"
     },
     "Pick the repository whose .kinhin/videos/ folder holds your videos." : {
       "comment" : "Text in VideosView",
@@ -27683,6 +27961,9 @@
         }
       }
     },
+    "Raise capacity…" : {
+      "comment" : "Button in RelayFleetCards"
+    },
     "Re-check" : {
       "comment" : "Button in DiagnosticsView"
     },
@@ -28538,6 +28819,12 @@
         }
       }
     },
+    "Relay address" : {
+      "comment" : "Text in RelaySignInSheets"
+    },
+    "Relay jobs" : {
+      "comment" : "Text in RelayFleetCards"
+    },
     "Remove" : {
       "comment" : "Text in MacToolsView",
       "localizations" : {
@@ -28772,6 +29059,9 @@
           }
         }
       }
+    },
+    "Remove the Kinhin Relay account" : {
+      "comment" : ".accessibilityLabel in RelayAccountCard"
     },
     "Removed '%@' from the config. Its prepared VM is still on disk (tart delete %@)." : {
       "comment" : "This Mac form status; %@ is an image name, used again in the tart command",
@@ -31253,6 +31543,9 @@
         }
       }
     },
+    "Saved on the relay. The changes apply to the next job." : {
+      "comment" : "StatusText in RelaySettingsCards"
+    },
     "Saved only if the whole file still passes the engine's config validation." : {
       "comment" : "HintText in EditYAMLSheet",
       "localizations" : {
@@ -31299,6 +31592,9 @@
           }
         }
       }
+    },
+    "Saving…" : {
+      "comment" : "StatusText in RelaySettingsCards"
     },
     "Search" : {
       "comment" : "Button in VideosView",
@@ -31581,6 +31877,9 @@
           }
         }
       }
+    },
+    "Self-host with one-click deploy" : {
+      "comment" : "Button in RelayChoiceView"
     },
     "Send a repository, or one workflow, to a runtime." : {
       "comment" : "Card in RoutesCard"
@@ -31926,6 +32225,9 @@
         }
       }
     },
+    "Set up this Mac" : {
+      "comment" : "Button in RelayChoiceView"
+    },
     "Set up…" : {
       "comment" : "Fleet button that opens first-run setup"
     },
@@ -32070,6 +32372,9 @@
         }
       }
     },
+    "Several Macs, all through one relay" : {
+      "comment" : "Setup Compare table, Multi-host column"
+    },
     "SHARE" : {
       "comment" : "Text in BudgetCard",
       "localizations" : {
@@ -32166,6 +32471,9 @@
     },
     "Shares always total 100%%. Drag or type a number; lock a pool to keep its share." : {
       "comment" : "Card in BudgetCard"
+    },
+    "Sharing" : {
+      "comment" : "Text in RelayAccountCard"
     },
     "Show All" : {
       "comment" : "App menu item",
@@ -32636,6 +32944,24 @@
           }
         }
       }
+    },
+    "Sign in" : {
+      "comment" : "Button in RelaySignInSheets"
+    },
+    "Sign in again" : {
+      "comment" : "Button in RelayAccountCard"
+    },
+    "Sign in once and this Mac takes jobs from the relay's workspaces. No forge token is needed for them." : {
+      "comment" : "HintText in RelayAccountCard"
+    },
+    "Sign in to your relay" : {
+      "comment" : "SheetScaffold in RelaySignInSheets"
+    },
+    "Sign this Mac in to a relay (step 1)." : {
+      "comment" : "Setup wizard blocker on the relay path"
+    },
+    "Single host" : {
+      "comment" : "Text in RelayChoiceView"
     },
     "Skip" : {
       "comment" : "Button in FleetView",
@@ -33204,6 +33530,9 @@
         }
       }
     },
+    "Start again" : {
+      "comment" : "Button in RelaySignInSheets"
+    },
     "Start container %@" : {
       "comment" : "VoiceOver label of a container row button; %@ is the container name",
       "localizations" : {
@@ -33535,6 +33864,9 @@
     },
     "Start the fleet when kinhin opens" : {
       "comment" : "toggleRow in AppSectionView"
+    },
+    "started %@ ago" : {
+      "comment" : "Relay jobs row; %@ is how long ago"
     },
     "Started. Queued jobs can begin." : {
       "comment" : "Spoken reply to a start request",
@@ -34491,6 +34823,9 @@
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
     },
+    "Succeeded" : {
+      "comment" : "Chip in RelayFleetCards"
+    },
     "Support kinhin" : {
       "comment" : "Text in SponsorSheet",
       "localizations" : {
@@ -34631,6 +34966,9 @@
           }
         }
       }
+    },
+    "Take jobs from a relay as well as from your forges." : {
+      "comment" : "Card in RelayAccountCard"
     },
     "takes unmatched jobs" : {
       "comment" : "Container pool card: this is the default pool, for jobs no pool's labels claim",
@@ -35402,6 +35740,9 @@
     "Test to %@ failed — %@" : {
       "comment" : "Settings → App → Alerts status; the webhook's name, then the reason"
     },
+    "That address didn't answer as a relay. Check it and try again." : {
+      "comment" : "Self-hosted relay address error"
+    },
     "That token didn't work — %@\nIt needs — %@" : {
       "comment" : "Forge card status; first is the forge's error, second what the token needs",
       "localizations" : {
@@ -35639,6 +35980,9 @@
           }
         }
       }
+    },
+    "The code expired before it was approved. Start again to get a new one." : {
+      "comment" : "StatusText in RelaySignInSheets"
     },
     "The collector address, signals and the rest are set in config.yaml. Put collector credentials in the OTEL_EXPORTER_OTLP_HEADERS environment variable, never in the file." : {
       "comment" : "Settings → App → Telemetry footnote; config.yaml and OTEL_EXPORTER_OTLP_HEADERS stay verbatim",
@@ -36739,6 +37083,21 @@
         }
       }
     },
+    "The notification names the job and the reason the relay gave." : {
+      "comment" : "RowLabel in RelaySettingsCards"
+    },
+    "The oldest has waited %@." : {
+      "comment" : "Fleet relay card; %@ is how long, like “4 minutes”"
+    },
+    "The relay keeps a week of jobs. Older ones are on its dashboard." : {
+      "comment" : "StatusText in RelayFleetCards"
+    },
+    "The relay paused jobs for this Mac: Paused by %@." : {
+      "comment" : "Fleet relay card when the relay paused this Mac; %@ is who paused it"
+    },
+    "The relay paused jobs for this Mac." : {
+      "comment" : "Fleet relay card when the relay paused this Mac"
+    },
     "The repo's .kinhin/config.yml is ignored (repo_file is off); these versions apply." : {
       "comment" : "Toolchains tab row explanation; keep .kinhin/config.yml and repo_file verbatim",
       "localizations" : {
@@ -37118,6 +37477,18 @@
         }
       }
     },
+    "This Mac only" : {
+      "comment" : "Setup Compare table, Single host column"
+    },
+    "This Mac takes jobs from the workspaces you tick." : {
+      "comment" : "HintText in RelayAccountCard"
+    },
+    "This Mac was full when they arrived." : {
+      "comment" : "HintText in RelayFleetCards"
+    },
+    "This relay needs a newer kinhin. Update kinhin from Settings, then sign in again." : {
+      "comment" : "Relay sign-in failure when kinhin is too old"
+    },
     "This removes its account and token." : {
       "comment" : "Text in ConnectView",
       "localizations" : {
@@ -37399,6 +37770,12 @@
           }
         }
       }
+    },
+    "This week" : {
+      "comment" : "Relay jobs card subtitle"
+    },
+    "This week · %@ running · %@ finished" : {
+      "comment" : "Relay jobs card subtitle; the counts of running and finished jobs"
     },
     "Thorough" : {
       "comment" : "Benchmark intensity",
@@ -37731,6 +38108,9 @@
           }
         }
       }
+    },
+    "Total cache (GB)" : {
+      "comment" : "StepperRow in RelaySettingsCards"
     },
     "TTL %@" : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is a duration such as 168h"
@@ -38837,6 +39217,9 @@
         }
       }
     },
+    "Use my own relay…" : {
+      "comment" : "Button in RelayAccountCard"
+    },
     "Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in your Keychain, never in a file. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com)." : {
       "comment" : "HintText in ForgeCard",
       "localizations" : {
@@ -38883,6 +39266,9 @@
           }
         }
       }
+    },
+    "Use the hosted service" : {
+      "comment" : "Button in RelayAccountCard"
     },
     "Used by the default pool" : {
       "comment" : "Text in ContainerRuntimeCard"
@@ -39874,6 +40260,12 @@
         }
       }
     },
+    "Waiting" : {
+      "comment" : "Chip in RelayFleetCards"
+    },
+    "Waiting for you to approve this Mac…" : {
+      "comment" : "StatusText in RelaySignInSheets"
+    },
     "Waiting for your approval" : {
       "comment" : "Diagnostics healing card section header: fixes waiting for approval",
       "localizations" : {
@@ -39920,6 +40312,9 @@
           }
         }
       }
+    },
+    "Want to serve a forge directly as well? Add it later in Accounts." : {
+      "comment" : "HintText in WizardView"
     },
     "Want your logo here?" : {
       "comment" : "HintText in SponsorSheet",
@@ -40271,6 +40666,9 @@
         }
       }
     },
+    "Where it runs" : {
+      "comment" : "Setup Compare table row heading"
+    },
     "Where jobs run, how many, and how they're routed." : {
       "comment" : "Text in RuntimesPage"
     },
@@ -40615,6 +41013,9 @@
         }
       }
     },
+    "Workspaces" : {
+      "comment" : "Text in RelayAccountCard"
+    },
     "Xcode" : {
       "comment" : "Benchmark suite name; the product name stays verbatim",
       "localizations" : {
@@ -40664,6 +41065,12 @@
     },
     "Yes" : {
       "comment" : "Text in DaemonCard"
+    },
+    "You can change this later in Accounts, or from Setup… in the menu bar." : {
+      "comment" : "HintText in RelayChoiceView"
+    },
+    "You have changes that aren't saved yet." : {
+      "comment" : "StatusText in RelaySettingsCards"
     },
     "Your config change was saved but couldn't be applied: %@. The fleet is still using the previous config." : {
       "comment" : "Alert and status line when a config edit can't reach the fleet; %@ is the reason",
@@ -40758,6 +41165,9 @@
           }
         }
       }
+    },
+    "Your relay account has no workspaces yet. Create one on the relay's dashboard." : {
+      "comment" : "HintText in RelayAccountCard"
     }
   },
   "version" : "1.0"

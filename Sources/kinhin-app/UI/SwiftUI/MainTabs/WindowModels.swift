@@ -48,6 +48,14 @@ final class WindowModels {
         return model
     }()
 
+    /// The Kinhin Relay account, shared by setup, Accounts, Fleet and Settings.
+    lazy var relayModel: RelayAccountModel = {
+        let model = RelayAccountModel(service: .live(configURL: fleet.environment.configURL))
+        model.onChanged = { [weak self] in self?.runtimesEdited?() }
+        model.reload()
+        return model
+    }()
+
     lazy var appModel: AppSectionModel = {
         let model = AppSectionModel(prefs: prefs, updates: updates)
         model.onLaunchModeChanged = { [weak self] in self?.delegate?.launchModeChanged($0) }
@@ -110,7 +118,7 @@ final class WindowModels {
 
     /// A fresh first-run wizard wired to the app's token handlers.
     func makeWizard(onFinished: @escaping () -> Void) -> WizardModel {
-        let model = WizardModel()
+        let model = WizardModel(relay: relayModel)
         model.connect.saveToken = { [weak self] forge, token in
             try await self?.tokenSaved?(forge, token)
         }

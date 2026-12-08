@@ -76,7 +76,13 @@ extension FleetEngine {
                     account: forge.account, connected: snapshot.connected, paused: snapshot.paused,
                     pausedBy: snapshot.pausedBy, queued: snapshot.queued, running: snapshot.running,
                     waiting: snapshot.waiting.jobs, spilledLastHour: snapshot.waiting.spilled.count,
-                    error: snapshot.lastError?.errorDescription))
+                    error: snapshot.lastError?.errorDescription,
+                    oldestWaitingSince: snapshot.waiting.queue.map(\.since).min().map {
+                        Date(timeIntervalSince1970: Double($0) / 1000)
+                    },
+                    failedJobs: snapshot.finished.filter { $0.conclusion == "failure" }.map {
+                        RelayFailedJob(jobID: $0.jobId, message: $0.message)
+                    }))
         }
         return out
     }
@@ -96,4 +102,36 @@ public struct RelayAccountStatus: Sendable, Equatable, Codable {
     /// Jobs in the last hour that went elsewhere because every slot here was busy.
     public let spilledLastHour: Int
     public let error: String?
+    /// When the longest-waiting job started to wait; nil when none waits (and from a daemon predating the field).
+    public var oldestWaitingSince: Date?
+    /// The recent jobs that ran here and failed, oldest first, for the app's failed-job notification.
+    public var failedJobs: [RelayFailedJob]?
+
+    public init(
+        account: String, connected: Bool, paused: Bool, pausedBy: String?, queued: Int, running: Int, waiting: Int,
+        spilledLastHour: Int, error: String?, oldestWaitingSince: Date? = nil, failedJobs: [RelayFailedJob]? = nil
+    ) {
+        self.account = account
+        self.connected = connected
+        self.paused = paused
+        self.pausedBy = pausedBy
+        self.queued = queued
+        self.running = running
+        self.waiting = waiting
+        self.spilledLastHour = spilledLastHour
+        self.error = error
+        self.oldestWaitingSince = oldestWaitingSince
+        self.failedJobs = failedJobs
+    }
+}
+
+/// A Relay job that ran on this Mac and failed: its GitHub job id and Relay's one-line reason.
+public struct RelayFailedJob: Sendable, Equatable, Codable {
+    public let jobID: Int
+    public let message: String
+
+    public init(jobID: Int, message: String) {
+        self.jobID = jobID
+        self.message = message
+    }
 }

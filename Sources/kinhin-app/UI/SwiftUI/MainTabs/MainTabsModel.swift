@@ -51,6 +51,8 @@ final class MainTabsModel {
         models.fleetModel.onShowWorkflowTest = { [weak self] in self?.present(.workflowTest) }
         models.fleetModel.onShowVideos = { [weak self] in self?.present(.videos) }
         models.fleetModel.onShowBenchmarks = { [weak self] in self?.showDiagnostics(.benchmarks) }
+        models.fleetModel.onRaiseCapacity = { [weak self] in self?.select(.runtimes) }
+        models.relayModel.onOpenSettings = { [weak self] in self?.select(.settings) }
     }
 
     /// Set while first-run onboarding is up (or no usable config exists): the

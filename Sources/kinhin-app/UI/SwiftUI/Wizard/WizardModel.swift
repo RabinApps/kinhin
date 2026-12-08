@@ -5,6 +5,11 @@ import Observation
 /// State behind the first-run wizard: the step, and the forms it
 /// reuses from the Setup tab so nothing is entered in two different places.
 ///
+/// It opens on a choice (`RelayChoiceView`): **Single host** runs the three
+/// steps below unchanged; **Multi-host** signs this Mac in to a Kinhin Relay
+/// (self-hosted or hosted) first, and step 1 then shows the Relay account in
+/// place of the forge tokens.
+///
 /// 1. **Connect** — paste a token for each forge to serve and pick the repo,
 ///    project or group.
 /// 2. **This Mac** — install tart and prepare the runner image; optionally
@@ -63,12 +68,23 @@ final class WizardModel {
     /// Open config.yaml from the Setup wizard's button row.
     @ObservationIgnored var openConfig: (() -> Void)?
 
+    /// Which setup the person picked on the first screen.
+    enum Path: Equatable {
+        case singleHost
+        case relay
+    }
+
     let connect = ConnectModel()
+    /// The Relay account, shared with Accounts so a sign-in here shows there.
+    let relay: RelayAccountModel
     let mac = MacToolsModel()
     /// The Budget card's model, shared with the Runtimes pane's editing code.
     let runtimes = RuntimesModel()
 
     private(set) var step: Step = .connect
+    /// The first screen (single host or multi-host) is up. Setup… from the menu bar opens on it too.
+    private(set) var choosing = true
+    private(set) var path: Path = .singleHost
     /// The "Tune it" disclosure on the review step (Capacity and Toolchains).
     var tuneItExpanded = false
     /// The "Ready to go" summary, refreshed each time that step is shown.
@@ -78,18 +94,57 @@ final class WizardModel {
     var autoStartFleet = true
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, relay: RelayAccountModel = RelayAccountModel()) {
         self.defaults = defaults
+        self.relay = relay
         // Setup with nothing to run jobs on switches on an installed Linux
         // runtime so the wizard can finish.
         mac.autoEnableLinuxRuntime = true
+        relay.onSignedIn = { [weak self] in
+            guard let self, self.choosing, self.path == .relay else { return }
+            self.show(.connect)
+        }
+    }
+
+    // MARK: - The first screen
+
+    func chooseSingleHost() {
+        path = .singleHost
+        show(.connect)
+    }
+
+    /// Signs in to the hosted service; step 1 follows once the sign-in finishes. An existing account goes straight on.
+    func chooseHostedRelay() {
+        path = .relay
+        relay.reload()
+        if relay.isSignedIn { show(.connect) } else { relay.signInHosted() }
+    }
+
+    /// Opens the alchemy.new deploy and asks for the deployed relay's address; step 1 follows the sign-in.
+    func chooseSelfHostedRelay() {
+        path = .relay
+        relay.openSelfHostDeploy()
+        relay.startSelfHost()
     }
 
     // MARK: - Derived
 
+    /// The step's title: step 1 on the relay path is "Connect your relay".
+    var title: String {
+        guard path == .relay, step == .connect else { return step.title }
+        return String(localized: "Connect your relay", bundle: .l10n, comment: "Setup wizard step 1 title, relay path")
+    }
+
+    var subtitle: String {
+        guard path == .relay, step == .connect else { return step.subtitle }
+        return String(
+            localized: "Jobs come through the relay, so this step needs no forge token.", bundle: .l10n,
+            comment: "Setup wizard step 1 subtitle, relay path")
+    }
+
     var header: String {
         String(
-            localized: "Step \(step.rawValue + 1) of \(Step.allCases.count) — \(step.title)", bundle: .l10n,
+            localized: "Step \(step.rawValue + 1) of \(Step.allCases.count) — \(title)", bundle: .l10n,
             comment: "Setup wizard header; the numbers are the current step and the step count, then the step title")
     }
     /// Steps before the last can be skipped; setup itself cannot be left early.
@@ -102,7 +157,8 @@ final class WizardModel {
             ? String(localized: "Start fleet", bundle: .l10n, comment: "Setup wizard final button")
             : String(localized: "Continue", bundle: .l10n, comment: "Setup wizard button")
     }
-    var canGoBack: Bool { step != .connect }
+    /// Back from step 1 returns to the first screen.
+    var canGoBack: Bool { true }
     /// Continue / Start fleet is enabled only when nothing blocks the current step.
     var canContinue: Bool { blockers(for: step).isEmpty }
 
@@ -122,7 +178,16 @@ final class WizardModel {
     }
 
     private var connectBlockers: [String] {
-        connect.isConnected
+        if path == .relay {
+            return relay.isSignedIn
+                ? []
+                : [
+                    String(
+                        localized: "Sign this Mac in to a relay (step 1).", bundle: .l10n,
+                        comment: "Setup wizard blocker on the relay path")
+                ]
+        }
+        return connect.isConnected
             ? []
             : [
                 String(
@@ -146,10 +211,11 @@ final class WizardModel {
     // MARK: - Navigation
 
     func show(_ newStep: Step) {
+        choosing = false
         step = newStep
         switch newStep {
         case .connect:
-            connect.reload()
+            if path == .relay { relay.reload() } else { connect.reload() }
         case .mac:
             mac.reload()
         case .review:
@@ -159,7 +225,10 @@ final class WizardModel {
     }
 
     func back() {
-        guard let previous = Step(rawValue: step.rawValue - 1) else { return }
+        guard let previous = Step(rawValue: step.rawValue - 1) else {
+            choosing = true
+            return
+        }
         show(previous)
     }
 

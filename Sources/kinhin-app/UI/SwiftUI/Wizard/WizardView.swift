@@ -6,13 +6,21 @@ struct WizardView: View {
     let model: WizardModel
 
     var body: some View {
+        if model.choosing {
+            RelayChoiceView(wizard: model)
+        } else {
+            steps
+        }
+    }
+
+    private var steps: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 progress
-                Text(verbatim: model.step.title)
+                Text(verbatim: model.title)
                     .typeStyle(.display)
                     .accessibilityAddTraits(.isHeader)
-                HintText(verbatim: model.step.subtitle)
+                HintText(verbatim: model.subtitle)
                     .lineLimit(3)
             }
             .padding(.top, Spacing.xl)
@@ -85,6 +93,14 @@ struct WizardView: View {
     @ViewBuilder
     private var content: some View {
         switch model.step {
+        case .connect where model.path == .relay:
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.md) {
+                    RelayAccountCard(model: model.relay)
+                    HintText("Want to serve a forge directly as well? Add it later in Accounts.")
+                }
+                .padding(.bottom, 8)
+            }
         case .connect:
             ScrollView { ConnectView(model: model.connect, showsMoreAccounts: false).padding(.bottom, 8) }
         case .mac:

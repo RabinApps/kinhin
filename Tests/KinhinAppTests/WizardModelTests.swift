@@ -39,6 +39,50 @@ final class WizardModelTests: XCTestCase {
             "Check the summary, then start. Change any of it later in Accounts and Runtimes.")
     }
 
+    // MARK: - The first screen
+
+    func testSetupOpensOnTheChoiceAndSingleHostRunsTheWizardUnchanged() {
+        let model = makeWizard()
+        XCTAssertTrue(model.choosing, "setup opens on Single host / Multi-host")
+        model.chooseSingleHost()
+        XCTAssertFalse(model.choosing)
+        XCTAssertEqual(model.path, .singleHost)
+        XCTAssertEqual(model.header, "Step 1 of 3 — Connect your code")
+        XCTAssertTrue(model.currentBlockers[0].contains("Connect"))
+        model.back()
+        XCTAssertTrue(model.choosing, "Back from step 1 returns to the choice")
+    }
+
+    func testTheHostedRelayPathSignsInThenStepOneIsTheRelayAccount() async {
+        let backend = FakeRelayBackend()
+        let model = WizardModel(
+            defaults: UserDefaults(suiteName: "kinhin-wizard-\(UUID().uuidString)") ?? .standard,
+            relay: backend.model())
+        model.mac.autoEnableLinuxRuntime = false
+        model.chooseHostedRelay()
+        XCTAssertTrue(model.choosing, "the choice stays up until the sign-in finishes")
+        await waitUntil { !model.choosing }
+        XCTAssertEqual(model.path, .relay)
+        XCTAssertEqual(model.step, .connect)
+        XCTAssertEqual(model.header, "Step 1 of 3 — Connect your relay")
+        XCTAssertEqual(model.subtitle, "Jobs come through the relay, so this step needs no forge token.")
+        XCTAssertTrue(model.currentBlockers.isEmpty, "a signed-in relay needs no forge token")
+    }
+
+    func testTheRelayPathBlocksStepOneUntilSignedIn() {
+        let backend = FakeRelayBackend()
+        let model = WizardModel(
+            defaults: UserDefaults(suiteName: "kinhin-wizard-\(UUID().uuidString)") ?? .standard,
+            relay: backend.model())
+        model.chooseSelfHostedRelay()
+        XCTAssertTrue(model.relay.showsSelfHostSheet)
+        XCTAssertEqual(
+            backend.state.withLock { $0.opened.map(\.absoluteString) },
+            ["https://alchemy.new/?package=solzero/kinhin-relay"])
+        model.show(.connect)
+        XCTAssertEqual(model.currentBlockers, ["Sign this Mac in to a relay (step 1)."])
+    }
+
     func testThreeStepsEndingInReviewAndStart() {
         XCTAssertEqual(WizardModel.Step.allCases, [.connect, .mac, .review])
         XCTAssertEqual(WizardModel.Step.review.title, "Review & Start")

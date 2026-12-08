@@ -8,6 +8,7 @@ struct AppSectionView: View {
     let model: AppSectionModel
     let telemetry: TelemetryModel
     let alerts: AlertsModel
+    let relay: RelayAccountModel
     /// Opens the Support kinhin sheet (the same one the sidebar star opens).
     let openSupport: () -> Void
 
@@ -19,6 +20,7 @@ struct AppSectionView: View {
                 filesCard
                 TelemetryCard(model: telemetry)
                 AlertsCard(model: alerts)
+                if relay.isSignedIn { RelaySettingsCards(model: relay) }
                 if let notice = model.daemonNotice { Banner(verbatim: notice, kind: .warn) }
                 DaemonCard(model: model)
                 resetCard

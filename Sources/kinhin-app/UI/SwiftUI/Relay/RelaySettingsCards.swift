@@ -1,0 +1,79 @@
+import KinhinKit
+import SwiftUI
+
+/// Settings for Kinhin Relay (design: Settings · relay, and its save-error variant): the failed-job notification,
+/// then the machine settings the relay keeps for this Mac (caches and local network). Shown only with a Relay account.
+struct RelaySettingsCards: View {
+    @Bindable var model: RelayAccountModel
+    @AppStorage(AppPreferences.notifyRelayFailuresKey) private var notifyFailures = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            Card(title: "Notifications", layout: .fill) {
+                InsetRow(
+                    content: {
+                        RowLabel(
+                            "Notify me when a relay job fails",
+                            detail: "The notification names the job and the reason the relay gave.")
+                    },
+                    trailing: {
+                        Toggle("Notify me when a relay job fails", isOn: $notifyFailures)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .accessibilityIdentifier("settings-relay-notify")
+                    })
+            }
+            Card(
+                title: "Kinhin Relay: caches and network",
+                subtitle: "Machine settings, kept on the relay for this Mac.", layout: .fill
+            ) {
+                if let draft = Binding($model.draft) {
+                    form(draft)
+                } else if case .failed(let why) = model.load {
+                    StatusText(verbatim: why, style: .error)
+                } else {
+                    StatusText(text: "Loading the settings from the relay…")
+                }
+            }
+            .accessibilityIdentifier("settings-relay")
+        }
+        .task { if model.settings == nil { await model.refresh() } }
+    }
+
+    @ViewBuilder private func form(_ draft: Binding<RelayMachineSettings>) -> some View {
+        HStack(alignment: .top, spacing: Spacing.lg) {
+            StepperRow("Cache per repo (GB)", value: draft.cacheGb, in: 1...500)
+            StepperRow(
+                "Total cache (GB)", value: draft.cacheTotalGb, in: 1...2000,
+                error: model.settingsError.map { Text(verbatim: $0) })
+            StepperRow("Keep unused caches (days)", value: draft.cacheDays, in: 1...90)
+            StepperRow("Docker cache (GB)", value: draft.dockerCacheGb, in: 0...500)
+        }
+        InsetRow(
+            content: {
+                RowLabel(
+                    "Let jobs reach the local network",
+                    detail: "Off keeps jobs away from devices and services on your network.")
+            },
+            trailing: {
+                Toggle("Let jobs reach the local network", isOn: draft.localNetwork)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            })
+        HStack(spacing: Spacing.sm) {
+            if model.saving {
+                StatusText(text: "Saving…")
+            } else if let error = model.saveError {
+                StatusText(verbatim: error, style: .error)
+            } else if model.hasSettingsChanges {
+                StatusText(text: "You have changes that aren't saved yet.", style: .warn)
+            } else {
+                StatusText(text: "Saved on the relay. The changes apply to the next job.")
+            }
+            Spacer()
+            Button("Save") { model.saveSettings() }
+                .disabled(!model.hasSettingsChanges || model.settingsError != nil || model.saving)
+                .accessibilityIdentifier("settings-relay-save")
+        }
+    }
+}
