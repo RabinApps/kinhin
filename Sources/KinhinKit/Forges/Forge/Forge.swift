@@ -20,6 +20,10 @@ public enum ForgeID: String, Codable, Sendable, CaseIterable {
     /// Bitbucket Cloud Pipelines self-hosted runners; the scope is a
     /// workspace, or `workspace/repo` to serve one repository.
     case bitbucket
+    /// Kinhin Relay (opt-in): this Mac connects to a Relay server as a
+    /// machine and runs the GitHub Actions jobs Relay routes to it. The
+    /// scope is the machine id, the instance the Relay server URL.
+    case kinhinRelay = "kinhin-relay"
 
 }
 
@@ -81,6 +85,20 @@ public enum ForgeRegistration: Sendable {
     /// runner and passed to the in-VM bootstrap; the listener owns the
     /// scale-set session, not this registration method.
     case jitConfig
+    /// The registration material arrives with the demand instead of being
+    /// minted (Kinhin Relay: each `run` message carries a GitHub JIT config
+    /// for exactly one job). The lifecycle claims one pushed config per
+    /// instance through `ForgeWithPushedRuns`; every instance hosts one runner.
+    case pushed
+
+    /// Whether the runner starts from a GitHub JIT config (`run.sh --jitconfig`),
+    /// minted (scale sets) or pushed (Relay): one-job ephemeral runners either way.
+    var carriesJITConfig: Bool {
+        switch self {
+        case .jitConfig, .pushed: return true
+        case .sharedShortLived, .sharedLongLived, .perRunner: return false
+        }
+    }
 }
 
 /// What tells the engine that an ephemeral instance's jobs are done.

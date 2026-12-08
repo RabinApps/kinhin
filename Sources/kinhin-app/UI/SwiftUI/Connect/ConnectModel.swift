@@ -14,7 +14,7 @@ import Observation
 @Observable
 final class ConnectModel: ConfigFormModel {
     /// The forges the selector offers, in `ForgeID`'s declaration order.
-    static let allForges = ForgeID.allCases
+    static let allForges = ForgeID.appCases
 
     let accounts = AccountsModel()
 
@@ -29,7 +29,7 @@ final class ConnectModel: ConfigFormModel {
     var configURL: URL = Paths.config {
         didSet {
             accounts.configURL = configURL
-            for forge in ForgeID.allCases { card(for: forge)?.configURL = configURL }
+            for forge in ForgeID.appCases { card(for: forge)?.configURL = configURL }
         }
     }
     /// Whether a token is stored for a forge (tests stub this out so they
@@ -195,7 +195,7 @@ final class ConnectModel: ConfigFormModel {
             guard let self else { return }
             let probe = self.hasStoredToken
             let tokens = await Task.detached {
-                ForgeID.allCases.map { forge in Result { try probe(forge) } }
+                ForgeID.appCases.map { forge in Result { try probe(forge) } }
             }.value
             self.render(tokens: tokens)
         }
@@ -203,7 +203,7 @@ final class ConnectModel: ConfigFormModel {
 
     private func render(tokens: [Result<Bool, Error>]) {
         func stored(_ forge: ForgeID) -> Bool {
-            guard let index = ForgeID.allCases.firstIndex(of: forge), index < tokens.count else { return false }
+            guard let index = ForgeID.appCases.firstIndex(of: forge), index < tokens.count else { return false }
             // A failed Keychain probe shows as "token missing" — the form is
             // still fully usable; a redaction-safe warning keeps it visible.
             do {
@@ -222,16 +222,16 @@ final class ConnectModel: ConfigFormModel {
             // An unreadable config only hides cards here; each card reloads and shows the error.
             ((try? AccountsConfigEditor.accounts(at: configURL)) ?? [])
                 .filter(ForgeConnectionModel.ownsAccount).map(\.forge))
-        for forge in ForgeID.allCases where stored(forge) || configuredForges.contains(forge) {
+        for forge in ForgeID.appCases where stored(forge) || configuredForges.contains(forge) {
             configured.insert(forge)
         }
 
         selected = configured
         pendingDeselect = nil
-        for forge in ForgeID.allCases where !configured.contains(forge) {
+        for forge in ForgeID.appCases where !configured.contains(forge) {
             cards[forge] = nil  // a deselected forge's card goes away
         }
-        for forge in ForgeID.allCases where configured.contains(forge) {
+        for forge in ForgeID.appCases where configured.contains(forge) {
             if let card = cards[forge] {
                 card.reload()
             } else {
@@ -244,7 +244,7 @@ final class ConnectModel: ConfigFormModel {
 
     /// Marks tokens stored without touching the Keychain (tests).
     func markTokensStoredForTesting(_ stored: Set<ForgeID>) {
-        for forge in ForgeID.allCases {
+        for forge in ForgeID.appCases {
             card(for: forge)?.markTokenStoredForTesting(stored.contains(forge))
         }
     }

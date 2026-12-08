@@ -141,6 +141,19 @@ enum CommandCatalog {
                     command: .auth,
                     summary: "Remove a stored token",
                     flags: forgeFlags() + [accountFlag]),
+                CommandSpec(
+                    name: "relay",
+                    command: .auth,
+                    summary: "Sign this Mac in to Kinhin Relay as a machine",
+                    flags: [
+                        .value("--server", "URL", "The Relay server (default: https://relay.kinhin.dev)"),
+                        .value("--account", "NAME", "Name of the account to add (default: relay)"),
+                        .bool("--no-browser", "Print the approval link without opening a browser"),
+                    ],
+                    details: [
+                        "Opt-in. Shows a code and opens the browser to approve it, then enrolls this Mac and saves "
+                            + "the account and its machine token. Run it again to sign in afresh."
+                    ]),
             ],
             defaultSubcommand: "set",
             docs: "docs/forges.md"),
@@ -635,6 +648,60 @@ enum CommandCatalog {
                     + "an endpoint does not accept the message."
             ],
             docs: "docs/alerts.md"),
+        CommandSpec(
+            name: "relay",
+            command: .relay,
+            group: .running,
+            summary: "Kinhin Relay machine settings (opt-in)",
+            subcommands: [
+                CommandSpec(
+                    name: "workspaces",
+                    command: .relay,
+                    summary: "Which workspaces this Mac takes Relay jobs from",
+                    positionals: "[add|remove NAME]",
+                    flags: [accountFlag, jsonFlag]),
+                CommandSpec(
+                    name: "share",
+                    command: .relay,
+                    summary: "Who may send it jobs: only-me or anyone",
+                    positionals: "[only-me|anyone]",
+                    flags: [accountFlag]),
+                CommandSpec(
+                    name: "settings",
+                    command: .relay,
+                    summary: "Show or change its Relay settings (caches, local network…)",
+                    positionals: "[KEY VALUE]",
+                    flags: [accountFlag, jsonFlag],
+                    details: [
+                        "Keys: sharing, workspaces (comma-separated ids), cache-gb, cache-total-gb, cache-days, "
+                            + "docker-cache-gb, local-network (on|off)."
+                    ]),
+                CommandSpec(
+                    name: "jobs",
+                    command: .relay,
+                    summary: "A week of this Mac's Relay jobs, or one job's steps",
+                    positionals: "[ID]",
+                    flags: [
+                        accountFlag, jsonFlag,
+                        .value("--repo", "OWNER/NAME", "Only this repository's jobs"),
+                        .value("--workflow", "NAME", "Only this workflow's jobs"),
+                        .value("--result", "RESULT", "Only jobs with this result (success, failure, …)"),
+                        .value("--limit", "N", "At most N jobs"),
+                        .value("--before", "MS", "Jobs finished before this time (the next page)"),
+                        .value("--since", "MS", "Jobs finished after this time"),
+                    ]),
+                CommandSpec(
+                    name: "feedback",
+                    command: .relay,
+                    summary: "Send feedback or a crash report to Kinhin Relay",
+                    positionals: "MESSAGE",
+                    flags: [accountFlag, .value("--category", "NAME", "bug, idea or other (default: other)")]),
+            ],
+            details: [
+                "Needs a Kinhin Relay account (kinhin auth relay). With several, pick one with --account."
+            ],
+            docs: "docs/relay.md",
+            requiresSubcommand: true),
         CommandSpec(
             name: "cleanup",
             command: .cleanup,

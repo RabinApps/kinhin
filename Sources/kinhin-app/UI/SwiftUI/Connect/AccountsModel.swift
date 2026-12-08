@@ -52,7 +52,7 @@ final class AccountsModel: ConfigFormModel {
     var tokenTexts: [String: String] = [:]
 
     /// The forges the add form offers, in fixed display order.
-    let forgeOptions = ForgeID.allCases
+    let forgeOptions = ForgeID.appCases
     var newForge: ForgeID = .github
     var newName = ""
     var newScope = ""
@@ -83,7 +83,8 @@ final class AccountsModel: ConfigFormModel {
             return String(
                 localized: "workspace, or workspace/repo-slug", bundle: .l10n,
                 comment: "Placeholder in the new-account repository field; keep the syntax verbatim")
-        case .github, .gitea, .forgejo:
+        // Kinhin Relay is not offered in the app until its screens are designed (`ForgeID.appCases`).
+        case .github, .gitea, .forgejo, .kinhinRelay:
             return String(
                 localized: "owner/name, or an org", bundle: .l10n,
                 comment: "Placeholder in the new-account repository field; keep the syntax verbatim")
@@ -103,6 +104,7 @@ final class AccountsModel: ConfigFormModel {
                 comment: "Placeholder in the new-account server field; keep the example URLs verbatim")
         case .buildkite, .bitbucket: return nil
         case .gitea, .forgejo: return "https://gitea.example.com"
+        case .kinhinRelay: return RelayCredentials.defaultServer
         case .gitlab:
             return String(
                 localized: "https://gitlab.com (optional)", bundle: .l10n,
@@ -138,6 +140,8 @@ final class AccountsModel: ConfigFormModel {
             return TokenRequirements.azureDevOps(scope: scope, instance: filled.isEmpty ? nil : filled)
         case .bitbucket:
             return TokenRequirements.bitbucket(scope: scope)
+        case .kinhinRelay:
+            return TokenRequirements.kinhinRelay(scope: scope)
         }
     }
 

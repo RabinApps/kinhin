@@ -1,0 +1,18 @@
+{
+  "about": "The server's x-clients minimum is above this kinhin: it never connects.",
+  "setup": {
+    "kinhinVersion": "0.2.0",
+    "clients": {
+      "min": "0.3.0",
+      "max": "1.x"
+    }
+  },
+  "steps": [
+    {
+      "expect": {
+        "error": "updateRequired:0.3.0",
+        "connections": 0
+      }
+    }
+  ]
+}

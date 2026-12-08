@@ -1,0 +1,130 @@
+{
+  "about": "Paused and waiting items are kept; unknown item types are skipped; a refused request leaves the socket open.",
+  "setup": {},
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "waiting",
+            "jobs": 3,
+            "queue": [
+              {
+                "repo": "o/r",
+                "since": 1765200000000
+              }
+            ],
+            "spilled": [
+              1765200000000
+            ],
+            "message": "3 jobs wait for this machine."
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "pool_changed",
+            "poolId": "tart"
+          },
+          {
+            "type": "paused",
+            "paused": false,
+            "by": null,
+            "message": "Resumed."
+          }
+        ]
+      },
+      "offContract": true
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "server": {
+        "_tag": "Exit",
+        "requestId": "1",
+        "exit": {
+          "_tag": "Failure",
+          "cause": [
+            {
+              "_tag": "Fail",
+              "error": {
+                "_tag": "ProtocolError",
+                "code": "invalid_message",
+                "message": "Status needs pools."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Pong"
+      }
+    },
+    {
+      "expect": {
+        "connected": true,
+        "paused": false,
+        "waiting": {
+          "jobs": 3,
+          "spilled": [
+            1765200000000
+          ],
+          "message": "3 jobs wait for this machine."
+        },
+        "error": "none"
+      }
+    }
+  ]
+}

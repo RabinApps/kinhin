@@ -23,7 +23,7 @@ import Observation
 final class WizardModel {
     /// Every forge by name for prose, as a locale-aware "or" list ("GitHub, GitLab, or Gitea" in English).
     nonisolated static var forgeNames: String {
-        ForgeID.allCases.map(\.displayName).formatted(.list(type: .or, width: .standard))
+        ForgeID.appCases.map(\.displayName).formatted(.list(type: .or, width: .standard))
     }
 
     enum Step: Int, CaseIterable {

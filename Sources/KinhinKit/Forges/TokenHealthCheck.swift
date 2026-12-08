@@ -104,6 +104,20 @@ public enum TokenHealthCheck {
         }
     }
 
+    /// Check a Kinhin Relay machine token: the server still knows the machine
+    /// (GET /api/machines/me). Connects no socket and takes no jobs.
+    public static func kinhinRelay(token: String, account: AccountConfig, session: URLSession? = nil) async -> Report {
+        do {
+            let credentials = try RelayDescriptor.credentials(account: account, token: token)
+            let me = try await RelayClient(server: credentials.server, session: session).machine(token: token).me()
+            let name = (me["machine"] as? [String: Any])?["name"] as? String ?? credentials.machineID
+            return Report(ok: true, message: "Machine token works: \(name) @ \(credentials.server.absoluteString)")
+        } catch {
+            let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            return Report(ok: false, message: "Token check failed: \(message)")
+        }
+    }
+
     /// Check an Azure DevOps account: the PAT is accepted by the organization
     /// and can manage the configured agent pool.
     public static func azureDevOps(

@@ -70,7 +70,9 @@ extension FleetEngine {
                     scaleSetTargets: { client, scaleSet in
                         await self.makeScaleSetTargets(
                             account: account, token: token, client: client, scaleSet: scaleSet)
-                    }))
+                    },
+                    relayListener: { credentials in self.makeRelayListener(account: account, credentials: credentials) }
+                ))
             let currentListeners = (forge as? any ForgeWithListeners)?.listeners ?? []
             let previousListeners = forgeState.withLock { state -> [any ForgeListener] in
                 let previous = state.scaleSetListeners[account.name] ?? []
