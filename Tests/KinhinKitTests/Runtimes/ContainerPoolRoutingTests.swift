@@ -66,6 +66,7 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertEqual(table.entry(named: nil)?.name, "linux", "an instance without a pool runs as the marked default")
         XCTAssertEqual(table.entry(named: "gone")?.name, "linux")
         XCTAssertEqual(table.entry(named: "android")?.name, "android", "a named pool still resolves to itself")
+        XCTAssertEqual(table.pool(for: nil)?.name, "linux", "an unclaimed job reaches the marked pool")
     }
 
     /// A version label alone reaches the pool that bakes it; a plain job is not turned away by baked toolchains.
