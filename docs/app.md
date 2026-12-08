@@ -95,6 +95,16 @@ With a Relay account (see [Kinhin Relay](relay.md)) the app shows it in four pla
   hour. A **Relay jobs** card lists this week's jobs on this Mac with their results.
 - **Settings** adds **Notify me when a relay job fails** (on by default) and the machine settings the relay keeps for
   this Mac: cache sizes, how long unused caches are kept, the Docker cache and whether jobs may reach the local network.
+- **Settings** also shows how much the Relay jobs' caches take on this Mac, with **Clear Caches…** (see
+  [Caches](relay.md#caches)).
+- **Quit When It's Done.** Quitting while a Relay job runs on the app's own fleet asks first: **Quit Now** (the job
+  fails and the relay runs it on another machine), **Quit When It's Done** (no new Relay jobs start, jobs still
+  waiting go back to the relay, and the app quits once the running one ends) or **Cancel**. While it waits, the menu
+  bar says so and offers **Don't Quit When It's Done** and **Quit Now**. A fleet run by the daemon keeps running
+  after the app quits, so it doesn't ask.
+- **Crash reports.** If kinhin quit unexpectedly last time and a Relay account exists, the next launch offers to send
+  a crash report to the relay: the error kinhin recorded and the last lines of its log, with tokens removed. Nothing
+  is sent unless you choose **Send Report**.
 - A sign-in the relay refuses because kinhin is too old says so and points to **Check for Updates…**.
 
 ## Live pipeline view

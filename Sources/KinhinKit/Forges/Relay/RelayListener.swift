@@ -76,6 +76,8 @@ actor RelayListener: ForgeListener {
     /// The runner version the gateway last heard on this socket.
     var saidRunnerVersion: String?
     var lastError: RelayError?
+    /// Quit When It's Done: no new run is taken; those that arrive, and those still waiting, are handed back.
+    var draining = false
     /// The machine's settings as last read from Relay (`RelayForge.runSettings`).
     var lastSettings: RelayMachineSettings?
     /// The gateway's last refusal, for the close that follows it.
@@ -208,6 +210,23 @@ actor RelayListener: ForgeListener {
     }
 
     func rememberSettings(_ settings: RelayMachineSettings) { lastSettings = settings }
+
+    static let drainingMessage = "This Mac is quitting once its running jobs end."
+
+    /// Starts or stops Quit When It's Done. Starting hands back the runs still waiting for an instance.
+    func setDraining(_ on: Bool) async {
+        draining = on
+        guard on, !pending.isEmpty else { return }
+        let handedBack = pending
+        pending = []
+        for entry in handedBack {
+            await send(RelayJobUpdate(routeId: entry.run.routeId, state: .declined, message: Self.drainingMessage))
+        }
+        await onDemandUpdate()
+    }
+
+    /// Whether a run is bound to an instance (starting or running).
+    func hasBoundRuns() -> Bool { !bindings.isEmpty }
 
     // MARK: - Status surface
 

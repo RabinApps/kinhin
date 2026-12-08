@@ -123,6 +123,8 @@ final class RelayTranscriptReplayTests: XCTestCase {
                 runner, succeeded: step["succeeded"] as? Bool ?? true, message: step["message"] as? String)
         case "tick":
             await listener.tick()
+        case "drain":
+            await listener.setDraining(step["on"] as? Bool ?? true)
         default:
             throw failure(transcript, index, "unknown engine step \(action)")
         }

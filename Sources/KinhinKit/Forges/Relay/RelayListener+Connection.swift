@@ -250,6 +250,10 @@ extension RelayListener {
         {
             return
         }
+        if draining {
+            await send(RelayJobUpdate(routeId: run.routeId, state: .declined, message: Self.drainingMessage))
+            return
+        }
         let fleet = facts()
         guard let runtime = RelayPoolMap.runtime(forPool: run.poolId, in: fleet) else {
             await send(

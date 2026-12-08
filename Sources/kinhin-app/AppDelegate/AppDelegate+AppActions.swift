@@ -17,6 +17,14 @@ extension AppDelegate {
     }
 
     @objc func quit() {
-        NSApp.terminate(nil)
+        if quitWhenDone.isWaiting {
+            quitWhenDone.quitNow()
+        } else {
+            NSApp.terminate(nil)
+        }
+    }
+
+    @objc func cancelQuitWhenDone() {
+        quitWhenDone.cancel()
     }
 }

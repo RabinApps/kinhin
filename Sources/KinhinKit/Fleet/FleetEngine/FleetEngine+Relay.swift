@@ -62,8 +62,13 @@ extension FleetEngine {
 
     /// Whether a Relay job is running on this Mac (the app's "Quit When It's Done").
     public func relayJobRunning() async -> Bool {
-        for forge in relayForges() where await !forge.listener.runners().isEmpty { return true }
+        for forge in relayForges() where await forge.listener.hasBoundRuns() { return true }
         return false
+    }
+
+    /// Quit When It's Done: while on, every Relay account takes no new job and hands back those still waiting.
+    public func setRelayDraining(_ on: Bool) async {
+        for forge in relayForges() { await forge.listener.setDraining(on) }
     }
 
     /// Each Relay account's connection, for `kinhin status` and the app.
