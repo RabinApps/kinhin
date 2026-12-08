@@ -9,7 +9,7 @@ import XCTest
 final class ContainerPoolDraftTests: XCTestCase {
     private let full = ContainerPoolsConfigEditor.Pool(
         name: "big", image: "kinhin-ci-big", baseImage: "debian:12", cpus: 4, memoryGB: 12, labels: ["linux", "big"],
-        fleetLabels: false, minIdle: 1, docker: true, flags: ["--shm-size", "2g", "--env=A B"], max: 2)
+        fleetLabels: false, minIdle: 1, docker: true, flags: ["--shm-size", "2g", "--env=A B"], max: 2, diskGB: 40)
 
     func testAPoolRoundTripsThroughTheFields() {
         let draft = ContainerPoolDraft(pool: full)

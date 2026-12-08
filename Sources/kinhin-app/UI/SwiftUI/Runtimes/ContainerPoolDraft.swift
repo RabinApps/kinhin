@@ -3,7 +3,7 @@ import KinhinKit
 
 /// The container pool sheet's fields as typed, and the `container.pools:` entry they make. A blank field leaves its
 /// key out, so the pool inherits the `container:` section's value; keys the sheet does not show (`fleet_labels`,
-/// `platform`, the Docker Hub cache's `docker: { cache: false }`) are carried over from the pool being edited.
+/// `platform`, `disk_gb`, the Docker Hub cache's `docker: { cache: false }`) are carried over from the pool being edited.
 struct ContainerPoolDraft: Equatable {
     typealias Pool = ContainerPoolsConfigEditor.Pool
 
@@ -125,6 +125,6 @@ struct ContainerPoolDraft: Equatable {
             enabled: original?.enabled, dockerBuildCache: docker == .on ? original?.dockerBuildCache : nil,
             isDefault: isDefault ? true : nil,
             provisionScript: original?.provisionScript, toolchains: original?.toolchains,
-            dockerBuildCacheGB: docker == .on ? original?.dockerBuildCacheGB : nil)
+            dockerBuildCacheGB: docker == .on ? original?.dockerBuildCacheGB : nil, diskGB: original?.diskGB)
     }
 }
