@@ -245,12 +245,11 @@ runner_configured() {
 }
 
 # read_token: print one non-empty line from stdin. Never printed to logs or stored.
-# Return nonzero on EOF or an empty line; callers must check the status because this runs in a subshell.
+# Return nonzero on any failed read (including partial input at EOF) or an empty line.
+# Callers must check the status because this runs in a subshell.
 read_token() {
     local token=""
-    if ! IFS= read -r token && [[ -z $token ]]; then
-        return 1
-    fi
+    IFS= read -r token || return 1
     [[ -n $token ]] || return 1
     printf '%s' "$token"
 }
