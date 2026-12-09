@@ -16,6 +16,8 @@ extension FleetEngine {
     public static func restartRequired(from old: KinhinConfig, to new: KinhinConfig) -> Bool {
         // The Tart switch lives in `runtimes:` but feeds the frozen config's warm and `min_idle` floors.
         if old.tartEnabled != new.tartEnabled { return true }
+        // Route and project `isolation:` is read from the frozen config, so an edit to it needs a rebuild.
+        if isolationOverrides(old) != isolationOverrides(new) { return true }
         var a = old
         var b = new
         a.runtimes = nil
@@ -38,6 +40,16 @@ extension FleetEngine {
         a.telemetry = .default
         b.telemetry = .default
         return a != b
+    }
+
+    private static func isolationOverrides(_ config: KinhinConfig) -> [String] {
+        let routes = (config.runtimes?.routes ?? []).compactMap { route in
+            route.isolation.map { "route \(route.pattern) \($0.rawValue)" }
+        }
+        let projects = config.projects.compactMap { project in
+            project.isolation.map { "project \(project.pattern) \($0.rawValue)" }
+        }
+        return (routes + projects).sorted()
     }
 
     /// The frozen config this engine instance was built with — read live

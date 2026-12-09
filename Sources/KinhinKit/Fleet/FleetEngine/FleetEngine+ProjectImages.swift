@@ -78,13 +78,15 @@ extension FleetEngine {
     /// The route a record provisions and registers with: the fleet's base
     /// image, or the derived image it was bound to at spawn.
     func route(forRecord id: String) -> RepoRoute {
-        guard let image = store.all.first(where: { $0.id == id })?.image else { return RepoRoute.from(config: config) }
-        guard let record = projectStore.record(named: image) else {
-            return RepoRoute.from(config: config, image: image)
+        guard let stored = store.all.first(where: { $0.id == id }) else { return RepoRoute.from(config: config) }
+        let isolation = Self.policy(of: stored)
+        let ephemeral = isEphemeral(id)
+        guard let image = stored.image, let record = projectStore.record(named: image) else {
+            return RepoRoute.from(config: config, image: stored.image, isolation: isolation, ephemeral: ephemeral)
         }
         return RepoRoute.from(
             config: config, image: image, toolchains: record.toolchains.config, cacheMount: record.shareCache,
-            cacheScope: record.shareCache ? record.key : nil)
+            cacheScope: record.shareCache ? record.key : nil, isolation: isolation, ephemeral: ephemeral)
     }
 
     /// Daily sweep of derived images beyond `max_project_images` / the age

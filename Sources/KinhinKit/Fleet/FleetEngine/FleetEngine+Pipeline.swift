@@ -98,7 +98,7 @@ extension FleetEngine {
     /// one of this VM's. The forge names the runner when it can; otherwise the job flagged as this VM's is the
     /// only runner's job, and with several runners it cannot be told which.
     func liveRunner(vmID: String, job: PipelineJob) -> Int? {
-        let count = max(1, config.runnersPerVM)
+        let count = runnerCount(of: vmID)
         guard let name = job.runnerName else { return job.isCurrent && count == 1 ? 1 : nil }
         if count == 1 { return name == vmID ? 1 : nil }
         return (1...count).first { name == "\(vmID)-r\($0)" }
@@ -106,7 +106,7 @@ extension FleetEngine {
 
     /// The runner names a VM registered: its own id, or `<id>-rN` per runner.
     func runnerNames(of record: VMRecord) -> [String] {
-        let count = max(1, config.runnersPerVM)
+        let count = max(1, record.runners ?? config.runnersPerVM)
         return count == 1 ? [record.id] : (1...count).map { "\(record.id)-r\($0)" }
     }
 }

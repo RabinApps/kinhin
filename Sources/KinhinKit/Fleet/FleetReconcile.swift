@@ -81,6 +81,7 @@ extension FleetEngine {
             Log.info("engine", "adopting existing instance \(name) (\(owner.rawValue))")
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())
             adopted.runtime = owner.rawValue
+            adopted.isolation = Self.adoptedStamp(config: config)
             kept.append(adopted)
         }
 
@@ -185,6 +186,8 @@ extension FleetEngine {
         startForgeRetryIfDue()
         // Held recovered instances get another look before the plan counts them.
         await settleAdoptions()
+        // A forge hands jobs to idle runners whether or not the fleet is paused.
+        await retireUnfitInstances()
 
         // 1. Clean up finished/failed VMs. Each teardown runs as its own task (one per instance), so
         // the pass moves on to the queue at once; the failure is counted only by the pass that starts
@@ -471,7 +474,7 @@ extension FleetEngine {
             records: store.all, demand: demand.byForgePool, includesRunning: demand.includesRunning,
             attached: Set(attached.map(\.account)), queueDatesByAccount: demand.queueDatesByForge,
             failedForges: demand.failedForges,
-            runnersPerVM: max(1, config.runnersPerVM), minRunners: config.minRunners,
+            runnersPerVM: effectiveRunnersPerVM, minRunners: config.minRunners,
             maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, poolCaps: routerState.caps,
             heldRuntimes: held, existingPools: Set(routing.pools.keys), defaultRuntime: routing.defaultRuntime,
             warmPool: warmTargets(images: routerState.images),
@@ -513,7 +516,7 @@ extension FleetEngine {
 
     /// Publishes the desired count with the caps and records into the status snapshot.
     func publishDesired(_ desired: Int) async {
-        let runnersPerVM = max(1, config.runnersPerVM)
+        let runnersPerVM = effectiveRunnersPerVM
         let jobCapacity = Autoscaler.jobCapacity(
             maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, runnersPerVM: runnersPerVM)
         let records = store.all
@@ -575,6 +578,7 @@ extension FleetEngine {
             record.image = slot.image
             record.pool = slot.pool
             record.stampShape(from: config)
+            stampIsolation(&record)
             store.upsert(record)
             // The lifecycle waits its turn at the engine's `SpawnPacer`, so disk I/O does not
             // stampede; the pass itself never sleeps.
@@ -693,6 +697,7 @@ extension FleetEngine {
             record.image = slot.image
             record.pooled = true
             record.stampShape(from: config)
+            stampIsolation(&record)
             store.upsert(record)
             Log.info(record.id, "starting warm instance\(slot.image.map { " for \($0)" } ?? "")")
             spawnLifecycle(for: record)
