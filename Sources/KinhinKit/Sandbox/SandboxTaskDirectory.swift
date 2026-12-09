@@ -1,7 +1,7 @@
 import Foundation
 
 /// One sandboxed run's private directory: `work/`, `home/`, `tmp/` and `dd/` are writable by the run; the root, which
-/// holds the settings, the script and the PATH shims, is not.
+/// holds the settings, the script, the PATH shims and git's empty template, is not.
 ///
 /// This is used instead of a per-task macOS user. Seatbelt already confines writes to these directories and the other
 /// runs' directories are unreadable, without the root rights creating a user needs. What it cannot separate is what
@@ -19,13 +19,15 @@ public struct SandboxTaskDirectory: Sendable, Equatable {
     public var temporary: URL { root.appendingPathComponent("tmp", isDirectory: true) }
     public var derivedData: URL { root.appendingPathComponent("dd", isDirectory: true) }
     public var shims: URL { root.appendingPathComponent("bin", isDirectory: true) }
+    /// Empty. `git clone` and `git init` copy their template's hooks into the new repository, which `srt` denies.
+    public var gitTemplate: URL { root.appendingPathComponent("git-template", isDirectory: true) }
     public var settingsFile: URL { root.appendingPathComponent("srt.json") }
     public var script: URL { root.appendingPathComponent("run.sh") }
     public var supervisor: URL { root.appendingPathComponent("supervise.sh") }
 
     /// Creates the directories, readable only by this user.
     public func create() throws {
-        for directory in [root, work, home, temporary, derivedData, shims] {
+        for directory in [root, work, home, temporary, derivedData, shims, gitTemplate] {
             try Paths.createPrivateDirectory(directory)
         }
     }

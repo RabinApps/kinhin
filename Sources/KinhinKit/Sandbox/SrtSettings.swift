@@ -13,6 +13,7 @@ public struct SrtSettings: Codable, Sendable, Equatable {
         public var allowRead: [String]
         public var allowWrite: [String]
         public var denyWrite: [String]
+        public var allowGitConfig: Bool
     }
 
     public var network: Network
@@ -25,7 +26,7 @@ public struct SrtSettings: Codable, Sendable, Equatable {
         network = Network(allowedDomains: policy.allowedDomains, deniedDomains: [])
         filesystem = Filesystem(
             denyRead: policy.unreadable, allowRead: policy.readable, allowWrite: policy.writable,
-            denyWrite: policy.unwritable)
+            denyWrite: policy.unwritable, allowGitConfig: policy.allowsGitConfig)
     }
 
     public func encoded() throws -> Data {

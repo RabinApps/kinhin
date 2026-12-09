@@ -15,7 +15,7 @@ public enum HostSandboxMode: Sendable, Equatable {
     /// What the sandbox denies and host CI jobs commonly need. A statement of the policy, not an observation of the
     /// job: nothing is traced.
     public static let wouldBlock = [
-        "git clone, git init and git config (writes to .git/config are denied), so checkouts fail",
+        "installing git hooks, and writing .gitconfig or shell startup files in the job's work directory",
         "reading ~/.ssh and the login Keychain, so no code signing with an identity stored there",
         "the iOS Simulator",
         "writes outside the job's own directory",

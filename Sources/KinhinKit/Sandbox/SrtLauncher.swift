@@ -38,7 +38,8 @@ public struct SrtLauncher: Sendable {
         try Paths.writePrivateFile(try SrtSettings(policy: policy).encoded(), to: directory.settingsFile)
         if profile == .xcode { try writeShims(into: directory) }
 
-        var lines = ["exec 2>&1"]
+        // Before the run's own variables, which win.
+        var lines = ["exec 2>&1", "export GIT_TEMPLATE_DIR=\(Self.quoted(directory.gitTemplate.path))"]
         for (name, value) in environment.sorted(by: { $0.key < $1.key }) {
             lines.append("export \(name)=\(Self.quoted(value))")
         }

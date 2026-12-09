@@ -21,6 +21,11 @@ public struct SandboxPolicy: Sendable, Equatable {
     public var writable: [String]
     /// Paths that may not be written even if something else allows them.
     public var unwritable: [String]
+    /// `srt`'s `filesystem.allowGitConfig`: lifts its built-in write denial of `.git/config`, without which
+    /// `git clone` and `git init` fail. It opens no new directory (writes still need `writable`), and `srt` anchors
+    /// that denial at its own working directory, so with `srt` started in the run's `work/` only repositories there
+    /// are affected. Git hooks stay denied.
+    public var allowsGitConfig: Bool
     /// Domains the command may reach; empty = no network.
     public var allowedDomains: [String]
     /// Names of variables taken over from the caller's environment; every other one is dropped.
@@ -28,13 +33,14 @@ public struct SandboxPolicy: Sendable, Equatable {
 
     public init(
         profile: SandboxProfile, unreadable: [String], readable: [String], writable: [String], unwritable: [String],
-        allowedDomains: [String], environmentAllowList: [String]
+        allowsGitConfig: Bool, allowedDomains: [String], environmentAllowList: [String]
     ) {
         self.profile = profile
         self.unreadable = unreadable
         self.readable = readable
         self.writable = writable
         self.unwritable = unwritable
+        self.allowsGitConfig = allowsGitConfig
         self.allowedDomains = allowedDomains
         self.environmentAllowList = environmentAllowList
     }
@@ -69,6 +75,6 @@ public struct SandboxPolicy: Sendable, Equatable {
         return SandboxPolicy(
             profile: profile, unreadable: secrets + [host.supportDirectory] + isolatedFrom,
             readable: [directory.root.path], writable: writable, unwritable: sharedScratch,
-            allowedDomains: domains, environmentAllowList: defaultEnvironmentAllowList)
+            allowsGitConfig: true, allowedDomains: domains, environmentAllowList: defaultEnvironmentAllowList)
     }
 }

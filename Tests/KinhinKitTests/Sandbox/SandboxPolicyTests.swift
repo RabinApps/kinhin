@@ -51,7 +51,8 @@ final class SandboxPolicyTests: XCTestCase {
         XCTAssertEqual(network["allowedDomains"] as? [String], [])
         let filesystem = try XCTUnwrap(json["filesystem"] as? [String: Any])
         XCTAssertEqual(
-            Set(filesystem.keys), ["denyRead", "allowRead", "allowWrite", "denyWrite"])
+            Set(filesystem.keys), ["denyRead", "allowRead", "allowWrite", "denyWrite", "allowGitConfig"])
+        XCTAssertEqual(filesystem["allowGitConfig"] as? Bool, true)
     }
 
     func testRelativeAndTildePathsAreRefused() {

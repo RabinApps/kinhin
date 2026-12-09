@@ -31,6 +31,21 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertEqual(mode as? Int, 0o600)
     }
 
+    func testGitGetsAnEmptyTemplateThatTheRunMayReplace() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launch = try await fixture.launcher().prepare(
+            script: "true", environment: ["GIT_TEMPLATE_DIR": "/mine"], profile: .generic,
+            directory: fixture.directory)
+        let template = fixture.directory.gitTemplate
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: template.path), [])
+        XCTAssertFalse(launch.policy.writable.contains(template.path))
+        let script = try text(fixture.directory.script)
+        let ours = try XCTUnwrap(script.range(of: "export GIT_TEMPLATE_DIR='\(template.path)'"))
+        let theirs = try XCTUnwrap(script.range(of: "export GIT_TEMPLATE_DIR='/mine'"))
+        XCTAssertLessThan(ours.lowerBound, theirs.lowerBound)
+    }
+
     func testSettingsMatchThePolicy() async throws {
         let fixture = try SandboxFixture()
         defer { fixture.remove() }
