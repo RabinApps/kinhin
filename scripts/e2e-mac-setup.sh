@@ -244,16 +244,14 @@ runner_configured() {
     jq -r '.agentName // ""' "$runner_home/.runner" 2>/dev/null || echo ""
 }
 
-# read_token WHAT: one line from stdin for --token-stdin. Never printed, logged or stored.
+# read_token: print one non-empty line from stdin. Never printed to logs or stored.
+# Return nonzero on EOF or an empty line; callers must check the status because this runs in a subshell.
 read_token() {
-    local what=$1 token
-    if (( dry )); then
-        echo "<token>"
-        return 0
+    local token=""
+    if ! IFS= read -r token && [[ -z $token ]]; then
+        return 1
     fi
-    IFS= read -r token || true
-    [[ -n ${token:-} ]] \
-        || die "no $what on stdin; run '$0 token' in an admin account and pipe it in"
+    [[ -n $token ]] || return 1
     printf '%s' "$token"
 }
 
@@ -614,7 +612,7 @@ cmd_register() {
     # moment) and is never printed, written to disk or exported beyond this function.
     local token
     if (( token_stdin )); then
-        token=$(read_token "registration token")
+        token=$(read_token) || die "no registration token on stdin; run '$0 token' in an admin account and pipe it in"
     else
         case "$(gh_admin)" in
             yes)
@@ -716,7 +714,7 @@ cmd_unregister() {
 
     local token
     if (( token_stdin )); then
-        token=$(read_token "removal token")
+        token=$(read_token) || die "no removal token on stdin; run '$0 token --remove' in an admin account and pipe it in"
     else
         case "$(gh_admin)" in
             yes)
