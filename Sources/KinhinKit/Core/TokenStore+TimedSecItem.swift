@@ -21,17 +21,20 @@ extension KeychainTokenStore {
     /// `DispatchQueue`/`DispatchSemaphore` are banned by
     /// `scripts/rules-lint.sh`, so the caller polls the `Locked` result on
     /// a short sleep until the deadline. A call that finishes after the
-    /// timeout writes a result nobody reads; the item may still land, and
-    /// a retry's update then finds it.
+    /// timeout writes a result nobody reads; `onFinish` reports that the
+    /// worker is done so a later write can reconcile it (see `timedWrite`).
     static func timedSecItemCall(
         timeout: TimeInterval = 5,
-        _ operation: @escaping @Sendable () -> OSStatus
+        _ operation: @escaping @Sendable () -> OSStatus,
+        onFinish: (@Sendable () -> Void)? = nil
     ) -> OSStatus {
         let result = Locked<OSStatus?>(nil)
         let worker = Thread {
             // Run the call outside the lock: the caller polls `result`, and
             // holding the lock across a blocked call would freeze it too.
             let status = operation()
+            // The keychain already holds the new state, so a later write may go before this result is published.
+            onFinish?()
             result.withLock { $0 = status }
         }
         worker.start()
@@ -47,17 +50,40 @@ extension KeychainTokenStore {
         }
     }
 
+    /// Set while a write still runs on its worker, after its caller gave up on it.
+    private static let writePending = Locked(false)
+
+    /// A write (add, update or delete) with the fail-fast timeout above, ordered after any earlier write that timed
+    /// out.
+    ///
+    /// The caller of a timed-out write throws and skips `fleet.rotate`, so the keychain and the running fleet can
+    /// disagree if that write lands later. A later write therefore waits for it (up to its own deadline) and then
+    /// runs: a late value is overwritten by the later one, and the fleet is rotated from the save that is in the
+    /// keychain. A write that never finishes keeps the gate shut, so later writes fail fast like it did instead of
+    /// racing it.
+    static func timedWrite(timeout: TimeInterval = 5, _ operation: @escaping @Sendable () -> OSStatus) -> OSStatus {
+        let deadline = Date().addingTimeInterval(timeout)
+        while writePending.withLock({ $0 }) {
+            if Date() >= deadline { return errSecInteractionNotAllowed }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        writePending.withLock { $0 = true }
+        return timedSecItemCall(timeout: timeout, operation) {
+            writePending.withLock { $0 = false }
+        }
+    }
+
     /// `SecItemUpdate` with the fail-fast timeout above.
     static func secItemUpdate(_ query: CFDictionary, _ attributes: CFDictionary) -> OSStatus {
         let query = ImmutableSecItemQuery(dictionary: query)
         let attributes = ImmutableSecItemQuery(dictionary: attributes)
-        return timedSecItemCall { SecItemUpdate(query.dictionary, attributes.dictionary) }
+        return timedWrite { SecItemUpdate(query.dictionary, attributes.dictionary) }
     }
 
     /// `SecItemAdd` with the fail-fast timeout above.
     static func secItemAdd(_ item: CFDictionary) -> OSStatus {
         let item = ImmutableSecItemQuery(dictionary: item)
-        return timedSecItemCall { SecItemAdd(item.dictionary, nil) }
+        return timedWrite { SecItemAdd(item.dictionary, nil) }
     }
 
     /// `SecItemCopyMatching` with the fail-fast timeout above. A timed-out
@@ -85,11 +111,11 @@ extension KeychainTokenStore {
         }
     }
 
-    /// `SecItemDelete` with the fail-fast timeout above. Returns the status so
-    /// callers can surface a stuck/locked keychain instead of reporting success.
+    /// `SecItemDelete` with the fail-fast timeout above, ordered after any earlier write like the others. Returns the
+    /// status so callers can surface a stuck/locked keychain instead of reporting success.
     static func secItemDelete(_ query: CFDictionary) -> OSStatus {
         let query = ImmutableSecItemQuery(dictionary: query)
-        return timedSecItemCall { SecItemDelete(query.dictionary) }
+        return timedWrite { SecItemDelete(query.dictionary) }
     }
 }
 
