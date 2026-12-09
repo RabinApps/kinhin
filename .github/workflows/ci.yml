@@ -52,6 +52,7 @@ jobs:
     steps:
       - name: Keychain diagnostics (temporary)
         run: |
+          set +e
           t() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
           set -x
           id; echo "HOME=$HOME USER=${USER:-} LOGNAME=${LOGNAME:-}"; sw_vers
