@@ -58,28 +58,37 @@ public protocol TaskSecretResolving: Sendable {
 /// | `none` | | on this Mac (`HostTaskExecutor`) |
 /// | `shared` | unset or `sandboxed` | under `srt` (`SandboxTaskExecutor`) |
 /// | `strict` | `sandboxed` | under `srt` |
+/// | `strict` | unset or `tart` | in a fresh Tart VM (`VMTaskExecutor`) |
+/// | `strict` | `container` | in a fresh Apple container (`VMTaskExecutor`) |
+/// | `shared` | `tart` or `container` | the same: a fresh instance per run |
 ///
-/// Everything else (a VM per run for `strict`, `runtime: tart|container|docker`) has no executor yet and throws
-/// `TaskError.isolationUnavailable`: the task is not run, rather than run with less protection than it asked for.
+/// `runtime: docker` throws `TaskError.isolationUnavailable`: Docker containers share a kernel, so the task is not
+/// run, rather than run with less protection than it asked for.
 public struct DefaultTaskExecutor: TaskExecutor {
     private let host: any TaskExecutor
     private let sandbox: any TaskExecutor
+    private let virtualMachine: any TaskExecutor
 
     public init(shell: any ShellRunning = Shell(), workRoot: URL = HostTaskExecutor.defaultWorkRoot) {
         self.init(
             host: HostTaskExecutor(shell: shell, workRoot: workRoot),
-            sandbox: SandboxTaskExecutor(shell: shell, workRoot: workRoot))
+            sandbox: SandboxTaskExecutor(shell: shell, workRoot: workRoot),
+            virtualMachine: VMTaskExecutor(shell: shell))
     }
 
-    init(host: any TaskExecutor, sandbox: any TaskExecutor) {
+    init(host: any TaskExecutor, sandbox: any TaskExecutor, virtualMachine: any TaskExecutor) {
         self.host = host
         self.sandbox = sandbox
+        self.virtualMachine = virtualMachine
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
         let task = request.task
         if task.isolation == .none { return try await host.start(request) }
-        guard task.runsSandboxed else { throw TaskError.isolationUnavailable(task.isolation) }
-        return try await sandbox.start(request)
+        if task.runsSandboxed { return try await sandbox.start(request) }
+        switch task.runtime {
+        case nil, .tart, .container: return try await virtualMachine.start(request)
+        case .docker, .sandboxed: throw TaskError.isolationUnavailable(task.isolation)
+        }
     }
 }

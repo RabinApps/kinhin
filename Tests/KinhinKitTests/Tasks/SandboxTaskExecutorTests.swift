@@ -74,17 +74,19 @@ final class SandboxTaskExecutorTests: XCTestCase {
     func testDefaultExecutorRoutesEachIsolationAndRuntime() async throws {
         let host = FakeTaskExecutor(.init())
         let sandbox = FakeTaskExecutor(.init())
-        let executor = DefaultTaskExecutor(host: host, sandbox: sandbox)
+        let vm = FakeTaskExecutor(.init())
+        let executor = DefaultTaskExecutor(host: host, sandbox: sandbox, virtualMachine: vm)
         func route(_ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?) async -> String {
             let task = TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation)
-            let before = (host.requests.count, sandbox.requests.count)
+            let before = (host.requests.count, sandbox.requests.count, vm.requests.count)
             do {
                 _ = try await executor.start(request(task))
             } catch {
                 XCTAssertEqual(error as? TaskError, .isolationUnavailable(isolation))
                 return "refused"
             }
-            return host.requests.count > before.0 ? "host" : "sandbox"
+            if host.requests.count > before.0 { return "host" }
+            return vm.requests.count > before.2 ? "vm" : "sandbox"
         }
         var results: [String] = []
         results.append(await route(.none, nil))
@@ -94,6 +96,7 @@ final class SandboxTaskExecutorTests: XCTestCase {
         results.append(await route(.strict, nil))
         results.append(await route(.shared, .tart))
         results.append(await route(.strict, .container))
-        XCTAssertEqual(results, ["host", "sandbox", "sandbox", "sandbox", "refused", "refused", "refused"])
+        results.append(await route(.strict, .docker))
+        XCTAssertEqual(results, ["host", "sandbox", "sandbox", "sandbox", "vm", "vm", "vm", "refused"])
     }
 }

@@ -162,8 +162,8 @@ final class TaskRunnerTests: XCTestCase {
     func testTheDefaultExecutorFailsClosedForIsolatedTasks() async throws {
         let store = TaskStore(root: TaskTestDates.temporaryDirectory())
         let runner = TaskRunner(executor: DefaultTaskExecutor(), store: store, secrets: FakeTaskSecrets())
-        // No runtime executor exists: a VM per run, or a named VM or container runtime, is refused.
-        for (isolation, runtime) in [(TaskIsolation.strict, TaskRuntimeKind?.none), (.shared, .tart)] {
+        // Docker containers share a kernel. (Anything that would boot a VM is not tried here.)
+        for (isolation, runtime) in [(TaskIsolation.strict, TaskRuntimeKind.docker), (.shared, .docker)] {
             let record = await runner.run(
                 task {
                     $0.isolation = isolation

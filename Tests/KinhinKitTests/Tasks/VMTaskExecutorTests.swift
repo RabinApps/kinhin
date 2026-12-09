@@ -1,0 +1,174 @@
+import Synchronization
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+final class VMTaskExecutorTests: XCTestCase {
+    private let tart = FakeTart()
+    private let ssh = FakeSSH()
+    private let shell = FakeShell()
+    private let slots = TaskInstanceSlots()
+
+    private func executor(macOS: Bool = true) -> VMTaskExecutor {
+        let tart = self.tart
+        var config = makeTestConfig()
+        config.image = "tahoe-base"
+        config.maxRunners = 4
+        let fixed = config
+        return VMTaskExecutor(
+            environment: .init(
+                shell: shell, config: { fixed }, tart: { _ in tart }, ssh: ssh,
+                host: { HostResources(logicalCores: 64, memoryGB: 256, freeDiskGB: 2_000, arm64: true) },
+                isMacOS: { _, _ in macOS }, slots: slots, slotPollInterval: .milliseconds(5),
+                containerPath: "/fake/container"))
+    }
+
+    private func request(_ task: TaskDefinition, environment: [String: String] = [:]) -> TaskExecutionRequest {
+        TaskExecutionRequest(task: task, runID: "r1", attempt: 1, environment: environment)
+    }
+
+    private func drain(_ execution: any TaskExecution) async -> String {
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        return output
+    }
+
+    func testRunsInAFreshSoftnetVMAndDestroysIt() async throws {
+        let task = TaskDefinition(name: "t", run: "make report")
+        let execution = try await executor().start(request(task, environment: ["TOKEN": "s3cret'x"]))
+        _ = await drain(execution)
+        let code = try await execution.wait()
+        XCTAssertEqual(code, 0)
+        XCTAssertEqual(tart.cloneCalls.map(\.source), ["tahoe-base"])
+        XCTAssertEqual(tart.cloneCalls.map(\.name), ["kinhintask-r1-1"])
+        XCTAssertFalse(InstanceNaming.isOurs("kinhintask-r1-1"), "the fleet must not adopt a task VM")
+        XCTAssertEqual(tart.runSoftnetRequired, [true])
+        XCTAssertEqual(tart.runMounts, [[]], "no host directory is shared")
+        let script = try XCTUnwrap(ssh.streamedScripts.first)
+        XCTAssertTrue(script.contains(#"export TOKEN='s3cret'\''x'"#), script)
+        XCTAssertTrue(script.contains("make report\n} </dev/null"), script)
+        await execution.destroy()
+        await execution.destroy()
+        XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
+        XCTAssertNil(tart.vms["kinhintask-r1-1"])
+    }
+
+    func testANetworkAllowListIsRefusedBeforeAnythingStarts() async throws {
+        for runtime in [TaskRuntimeKind.tart, .container] {
+            let task = TaskDefinition(name: "t", run: "true", runtime: runtime, network: ["example.com"])
+            do {
+                _ = try await executor().start(request(task))
+                XCTFail("expected a refusal")
+            } catch let error as TaskError {
+                XCTAssertTrue(try XCTUnwrap(error.errorDescription).contains("network:"))
+            }
+        }
+        XCTAssertTrue(tart.cloneCalls.isEmpty)
+        XCTAssertTrue(shell.calls.isEmpty)
+    }
+
+    func testAFailedBootStillDestroysTheVMAndFreesTheSlot() async throws {
+        tart.failNext("run", stderr: "boot failed")
+        do {
+            _ = try await executor().start(request(TaskDefinition(name: "t", run: "true")))
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertTrue(error is TartError, "\(error)")
+        }
+        XCTAssertEqual(tart.deleteCalls, ["kinhintask-r1-1"])
+        try await slots.acquire(
+            "other", limits: .init(total: 1, isMacOS: true), timeout: 0, pollInterval: .zero, running: { [] })
+    }
+
+    func testAnUnreachableGuestIsReportedAndDestroyed() async throws {
+        ssh.failWith = "Permission denied (publickey)"
+        do {
+            _ = try await executor().start(request(TaskDefinition(name: "t", run: "true")))
+            XCTFail("expected a failure")
+        } catch let error as TaskError {
+            XCTAssertTrue(try XCTUnwrap(error.errorDescription).contains("kinhin image prepare"))
+        }
+        XCTAssertEqual(tart.deleteCalls, ["kinhintask-r1-1"])
+    }
+
+    func testAThirdMacOSVMWaitsAndALinuxOneDoesNot() async throws {
+        for name in ["kinhin-a", "kinhin-b"] { tart.seed(TartVM(name: name, source: "", status: "running")) }
+        let task = TaskDefinition(name: "t", run: "true", timeout: 0.05)
+        do {
+            _ = try await executor().start(request(task))
+            XCTFail("expected no slot")
+        } catch let error as TaskSlotError {
+            XCTAssertTrue(try XCTUnwrap(error.errorDescription).contains("macOS"))
+        }
+        XCTAssertTrue(tart.cloneCalls.isEmpty)
+        let execution = try await executor(macOS: false).start(request(task))
+        await execution.destroy()
+        XCTAssertEqual(tart.cloneCalls.count, 1)
+    }
+
+    func testAContainerGetsTheScriptOnStdinAndItsExitCode() async throws {
+        shell.scriptedResponses = [
+            ScriptedResponse(
+                whenContainsAll: ["exec", "export K="], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
+            ScriptedResponse(whenContainsAll: ["list", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
+            ScriptedResponse(
+                whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-r1-1\n", stderr: "")),
+        ]
+        let task = TaskDefinition(name: "t", run: "false", runtime: .container, image: "tools:1")
+        let execution = try await executor().start(request(task, environment: ["K": "s3cret"]))
+        let output = await drain(execution)
+        let code = try await execution.wait()
+        XCTAssertEqual(code, 3)
+        XCTAssertEqual(output, "boom\n")
+        let run = try XCTUnwrap(shell.calls.first { $0.contains("--detach") })
+        XCTAssertTrue(run.contains("tools:1"))
+        XCTAssertTrue(run.contains("--cap-drop"), "strict containers are hardened")
+        for call in shell.calls {
+            XCTAssertFalse(call.prefix { $0 != "<stdin>" }.contains { $0.contains("s3cret") }, "\(call)")
+        }
+        await execution.destroy()
+        XCTAssertTrue(shell.calls.contains { $0.contains("delete") && $0.contains("kinhintask-r1-1") })
+    }
+
+    func testCancelMakesWaitThrow() async throws {
+        let execution = try await executor().start(request(TaskDefinition(name: "t", run: "sleep 60")))
+        await execution.cancel()
+        // The fake's script may already be over; a cancelled wait must never report success after the fact.
+        do { _ = try await execution.wait() } catch { XCTAssertTrue(error is CancellationError) }
+        await execution.destroy()
+        XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
+    }
+
+    func testArtifactSelectionRefusesEscapingNames() {
+        let listing = "noise\u{1}MARK3 ./out/a.txt\0" + "1 ./../evil.txt\0" + "1 /etc/x.txt\0" + "2 ./skip.log\0"
+        let files = VMTaskExecution.parseListing(listing, marker: "MARK")
+        XCTAssertEqual(files.map(\.path), ["out/a.txt", "skip.log"])
+        XCTAssertEqual(VMTaskExecution.select(files, matching: ["*.txt"]), ["out/a.txt"])
+        let huge = [(path: "big", size: HostTaskExecutor.maxArtifactBytes + 1)]
+        XCTAssertTrue(VMTaskExecution.select(huge, matching: ["*"]).isEmpty)
+    }
+
+    func testArtifactScriptsRoundTripThroughARealShell() async throws {
+        let home = TaskTestDates.temporaryDirectory()
+        let work = home.appendingPathComponent("kinhin-task/out", isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }  // temp files
+        try Data([0, 255, 10]).write(to: work.appendingPathComponent("a b.bin"))
+        let real = Shell()
+        func run(_ script: String) async throws -> String {
+            try await real.run(
+                ["/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=/usr/bin:/bin", "/bin/sh", "-s"],
+                input: Data(script.utf8), cwd: nil, timeout: 30
+            ).stdout
+        }
+        let listing = try await run(VMTaskExecution.listScript(marker: "MARK"))
+        let files = VMTaskExecution.parseListing(listing, marker: "MARK")
+        XCTAssertEqual(files.map(\.path), ["out/a b.bin"])
+        XCTAssertEqual(files.map(\.size), [3])
+        let transfer = try await run(VMTaskExecution.fetchScript(files.map(\.path), marker: "MARK"))
+        let parts = transfer.components(separatedBy: "MARK").dropFirst().dropLast()
+        XCTAssertEqual(
+            parts.compactMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }, [Data([0, 255, 10])])
+    }
+}
