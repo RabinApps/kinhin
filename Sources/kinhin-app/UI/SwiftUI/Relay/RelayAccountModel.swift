@@ -345,9 +345,10 @@ final class RelayAccountModel {
         let service = service
         Task {
             let result = await service.clearCaches()
-            let size = ByteCountFormatter.string(fromByteCount: result.toolCacheBytes, countStyle: .file)
+            let freed = ByteCountFormatter.string(fromByteCount: result.toolCacheBytes, countStyle: .file)
+            let count = result.dockerVolumes
             cacheStatus = String(
-                localized: "Cleared \(size) of tool caches and \(result.dockerVolumes) Docker caches.", bundle: .l10n,
+                localized: "Cleared \(freed) of tool caches and \(count) Docker caches.", bundle: .l10n,
                 comment: "Relay settings, after Clear Caches; %1$@ is a size; plural by the number of Docker caches")
             clearingCaches = false
             cacheUsage = await Task.detached { service.cacheUsage() }.value
@@ -362,9 +363,10 @@ final class RelayAccountModel {
                 localized: "No repo has a tool cache on this Mac yet.", bundle: .l10n,
                 comment: "Relay settings, Clear Caches row with nothing cached")
         }
-        let size = ByteCountFormatter.string(fromByteCount: usage.bytes, countStyle: .file)
+        let used = ByteCountFormatter.string(fromByteCount: usage.bytes, countStyle: .file)
+        let count = usage.repos
         return String(
-            localized: "Caches on this Mac: \(usage.repos) repos, \(size) of tool caches.", bundle: .l10n,
+            localized: "Caches on this Mac: \(count) repos, \(used) of tool caches.", bundle: .l10n,
             comment: "Relay settings, Clear Caches row; plural by the number of repos; %2$@ is a size")
     }
 
