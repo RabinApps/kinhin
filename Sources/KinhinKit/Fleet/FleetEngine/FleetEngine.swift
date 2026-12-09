@@ -258,7 +258,7 @@ public final class FleetEngine: Sendable {
                 platform: docker.platform)
         }
         if config.hostRoutesConfigured {
-            runtimes[.host] = HostRuntime(shell: shell)
+            runtimes[.host] = HostRuntime(shell: shell, sandboxMode: config.hostSandboxMode)
         }
         self.runtimesByRuntime = runtimes
         self.containerPoolRuntimes = containerPoolRuntimes

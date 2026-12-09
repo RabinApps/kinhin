@@ -1,0 +1,82 @@
+import XCTest
+
+@testable import KinhinKit
+
+final class SrtLauncherTests: XCTestCase {
+    private func text(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
+
+    func testSecretsAndTheScriptStayOffTheCommandLine() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launch = try await fixture.launcher(environment: ["LANG": "en_US.UTF-8", "GITHUB_TOKEN": "leak"])
+            .prepare(
+                script: "echo hello", environment: ["API_KEY": "s3cret'quoted"], profile: .generic,
+                directory: fixture.directory)
+        let argv = launch.argv.joined(separator: " ")
+        XCTAssertFalse(argv.contains("s3cret"), argv)
+        XCTAssertFalse(argv.contains("echo hello"), argv)
+        XCTAssertFalse(argv.contains("leak"), "only allow-listed variables are taken over")
+        XCTAssertTrue(launch.argv.contains("LANG=en_US.UTF-8"))
+        XCTAssertEqual(Array(launch.argv.prefix(2)), ["/usr/bin/env", "-i"])
+        XCTAssertTrue(launch.argv.contains("HOME=\(fixture.directory.home.path)"))
+        let path = try XCTUnwrap(launch.argv.first { $0.hasPrefix("PATH=") })
+        XCTAssertTrue(path.hasPrefix("PATH=/opt/node/bin:/opt/rg/bin:"), path)
+        let flag = try XCTUnwrap(launch.argv.firstIndex(of: "--settings"))
+        XCTAssertEqual(launch.argv[flag + 1], fixture.directory.settingsFile.path)
+        XCTAssertEqual(launch.argv[flag - 1], fixture.srt)
+        let command = try XCTUnwrap(launch.argv.last)
+        XCTAssertTrue(command.hasPrefix("export TMPDIR='\(fixture.directory.temporary.path)'; cd "), command)
+        XCTAssertTrue(try text(fixture.directory.script).contains(#"export API_KEY='s3cret'\''quoted'"#))
+        let mode = try FileManager.default.attributesOfItem(atPath: fixture.directory.script.path)[.posixPermissions]
+        XCTAssertEqual(mode as? Int, 0o600)
+    }
+
+    func testSettingsMatchThePolicy() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launch = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .node, directory: fixture.directory,
+            allowedDomains: ["example.com"], isolatedFrom: [fixture.root.path])
+        let written = try JSONDecoder().decode(
+            SrtSettings.self, from: Data(contentsOf: fixture.directory.settingsFile))
+        XCTAssertEqual(written, try SrtSettings(policy: launch.policy))
+        XCTAssertEqual(written.network.allowedDomains, ["registry.npmjs.org", "example.com"])
+    }
+
+    func testXcodeGetsTheNestedSandboxShims() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launch = try await fixture.launcher().prepare(
+            script: "swift build", environment: [:], profile: .xcode, directory: fixture.directory)
+        let shims = fixture.directory.shims
+        let path = try XCTUnwrap(launch.argv.first { $0.hasPrefix("PATH=") })
+        XCTAssertTrue(path.hasPrefix("PATH=\(shims.path):"), path)
+        XCTAssertTrue(try text(shims.appendingPathComponent("swift")).contains("--disable-sandbox"))
+        let xcodebuild = try text(shims.appendingPathComponent("xcodebuild"))
+        XCTAssertTrue(xcodebuild.contains("-IDEPackageSupportDisableManifestSandbox=1"))
+        XCTAssertTrue(xcodebuild.contains("-IDEPackageSupportDisablePluginExecutionSandbox=1"))
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: shims.appendingPathComponent("swift").path))
+    }
+
+    func testOtherProfilesGetNoShims() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        _ = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory)
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: fixture.directory.shims.appendingPathComponent("swift").path))
+    }
+
+    func testRefusalsWriteNothing() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        for (script, missing) in [("xcrun simctl list", Set<String>()), ("true", ["srt"])] {
+            do {
+                _ = try await fixture.launcher(missing: missing).prepare(
+                    script: script, environment: [:], profile: .generic, directory: fixture.directory)
+                XCTFail("expected a refusal")
+            } catch is SandboxError {}
+            XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.directory.root.path))
+        }
+    }
+}

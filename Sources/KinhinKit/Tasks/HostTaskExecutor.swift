@@ -38,7 +38,8 @@ public struct HostTaskExecutor: TaskExecutor {
                 onStdout: { continuation.yield($0) })
             return result.exitCode
         }
-        return HostTaskExecution(output: stream, process: process, workDirectory: workDirectory)
+        return HostTaskExecution(
+            output: stream, process: process, workDirectory: workDirectory, scratch: workDirectory)
     }
 
     /// `/usr/bin/env -i PATH=… HOME=… LANG=… /bin/sh -s`: nothing secret, nothing the task's author wrote.
@@ -67,11 +68,13 @@ public struct HostTaskExecutor: TaskExecutor {
     }
 }
 
-/// One attempt on the host.
+/// One attempt running as a process of this Mac, sandboxed or not.
 struct HostTaskExecution: TaskExecution {
     let output: AsyncStream<String>
     let process: Task<Int32, Error>
     let workDirectory: URL
+    /// Removed by `destroy()`: the working directory, or the sandbox's per-run directory around it.
+    let scratch: URL
 
     func wait() async throws -> Int32 {
         try await process.value
@@ -124,7 +127,7 @@ struct HostTaskExecution: TaskExecution {
 
     func destroy() async {
         process.cancel()
-        let directory = workDirectory
+        let directory = scratch
         bestEffort("tasks", "removing \(directory.lastPathComponent)") {
             if FileManager.default.fileExists(atPath: directory.path) {
                 try FileManager.default.removeItem(at: directory)

@@ -162,8 +162,13 @@ final class TaskRunnerTests: XCTestCase {
     func testTheDefaultExecutorFailsClosedForIsolatedTasks() async throws {
         let store = TaskStore(root: TaskTestDates.temporaryDirectory())
         let runner = TaskRunner(executor: DefaultTaskExecutor(), store: store, secrets: FakeTaskSecrets())
-        for isolation in [TaskIsolation.strict, .shared] {
-            let record = await runner.run(task { $0.isolation = isolation }, trigger: .manual)
+        // No runtime executor exists: a VM per run, or a named VM or container runtime, is refused.
+        for (isolation, runtime) in [(TaskIsolation.strict, TaskRuntimeKind?.none), (.shared, .tart)] {
+            let record = await runner.run(
+                task {
+                    $0.isolation = isolation
+                    $0.runtime = runtime
+                }, trigger: .manual)
             XCTAssertEqual(record.status, .failed)
             XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation '\(isolation.rawValue)'"))
         }

@@ -11,6 +11,7 @@ public struct TaskDraft: Sendable, Equatable {
     public var runtime: String?
     public var image: String?
     public var isolation: String?
+    public var profile: String?
     public var timeout: String?
     public var retries: Int?
     public var concurrency: String?
@@ -38,6 +39,7 @@ public struct TaskDraft: Sendable, Equatable {
         partial.runtime = runtime
         partial.image = image
         partial.isolation = isolation
+        partial.profile = profile
         partial.timeout = timeout.map { PartialConfig.PartialDuration(text: $0) }
         partial.retries = retries
         partial.concurrency = concurrency

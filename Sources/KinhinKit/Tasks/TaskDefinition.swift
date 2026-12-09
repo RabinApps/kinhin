@@ -42,6 +42,8 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
     public var runtime: TaskRuntimeKind?
     public var image: String?
     public var isolation: TaskIsolation
+    /// What the sandbox allows, when the task runs in it.
+    public var profile: SandboxProfile
     /// Seconds a run may take before it is cancelled.
     public var timeout: TimeInterval
     /// Extra attempts after a failed one.
@@ -69,8 +71,9 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
         image: String? = nil, isolation: TaskIsolation = .strict, timeout: TimeInterval = defaultTimeout,
         retries: Int = 0, concurrency: TaskConcurrency = .forbid, missed: TaskMissedPolicy = .skip,
         env: [String: String] = [:], secrets: [String: String] = [:], network: [String] = [],
-        artifacts: [String] = [], notify: Bool = true
+        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic
     ) {
+        self.profile = profile
         self.name = name
         self.run = run
         self.schedule = schedule
@@ -86,6 +89,15 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
         self.network = network
         self.artifacts = artifacts
         self.notify = notify
+    }
+
+    /// Whether `DefaultTaskExecutor` runs this task under `srt`: `shared` without a VM or container runtime, or
+    /// `strict` with `runtime: sandboxed` spelled out.
+    var runsSandboxed: Bool {
+        switch (isolation, runtime) {
+        case (.shared, nil), (.shared, .sandboxed), (.strict, .sandboxed): return true
+        default: return false
+        }
     }
 
     /// Text that changes when the schedule does, so persisted next-run times are recomputed after an edit.

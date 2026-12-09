@@ -51,21 +51,35 @@ public protocol TaskSecretResolving: Sendable {
     func secret(item: String) throws -> String?
 }
 
-/// The executor of a build that has no sandbox runtime yet: it runs a task on this Mac only when the task says so
-/// (`isolation: none`) and refuses everything else with `TaskError.isolationUnavailable`.
+/// Picks where a task runs from what it asks for:
 ///
-/// STUB: `strict` and `shared` isolation, and the `runtime:` / `image:` / `network:` settings, belong to the runtime
-/// layer (Tart, containers, `TaskSandbox`) and are not wired here. Until they are, the failure is loud and the task
-/// is not run, rather than quietly running with less protection than it asked for.
+/// | `isolation` | `runtime` | runs |
+/// |---|---|---|
+/// | `none` | | on this Mac (`HostTaskExecutor`) |
+/// | `shared` | unset or `sandboxed` | under `srt` (`SandboxTaskExecutor`) |
+/// | `strict` | `sandboxed` | under `srt` |
+///
+/// Everything else (a VM per run for `strict`, `runtime: tart|container|docker`) has no executor yet and throws
+/// `TaskError.isolationUnavailable`: the task is not run, rather than run with less protection than it asked for.
 public struct DefaultTaskExecutor: TaskExecutor {
-    private let host: HostTaskExecutor
+    private let host: any TaskExecutor
+    private let sandbox: any TaskExecutor
 
     public init(shell: any ShellRunning = Shell(), workRoot: URL = HostTaskExecutor.defaultWorkRoot) {
-        host = HostTaskExecutor(shell: shell, workRoot: workRoot)
+        self.init(
+            host: HostTaskExecutor(shell: shell, workRoot: workRoot),
+            sandbox: SandboxTaskExecutor(shell: shell, workRoot: workRoot))
+    }
+
+    init(host: any TaskExecutor, sandbox: any TaskExecutor) {
+        self.host = host
+        self.sandbox = sandbox
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
-        guard request.task.isolation == .none else { throw TaskError.isolationUnavailable(request.task.isolation) }
-        return try await host.start(request)
+        let task = request.task
+        if task.isolation == .none { return try await host.start(request) }
+        guard task.runsSandboxed else { throw TaskError.isolationUnavailable(task.isolation) }
+        return try await sandbox.start(request)
     }
 }
