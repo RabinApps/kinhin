@@ -88,6 +88,10 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             // keychain is kept per HOME, which `kinhin_as` sets to the runner user's home.
             "security": """
             echo "security $*" >> "$KH_LOG"
+            if [ "${KH_SECURITY_FAIL:-}" = "$1" ]; then
+              echo "stubbed security $1 failure" >&2
+              exit 1
+            fi
             case "$1" in
               default-keychain)
                 if [ "${4:-}" = -s ]; then echo "$5" > "$HOME/.kh-default-keychain"; exit 0; fi
@@ -116,7 +120,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         return harness
     }
 
-    private func run(_ harness: Harness, os: String) async throws -> (ShellResult, [String]) {
+    private func run(
+        _ harness: Harness, os: String, failingSecurityCommand: String? = nil
+    ) async throws -> (ShellResult, [String]) {
         var body = RunnerBootstrap.isolatedGitHubRegistrationBody(
             configureURL: "https://github.example/o/r", token: token, labels: ["a"], ephemeral: true, name: "n",
             runnerCount: 2, templateDirectory: harness.template.path, directory: { harness.agent($0).path },
@@ -130,6 +136,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             set -euo pipefail
             export KH_LOG=\(q(harness.log.path)) KH_STATE=\(q(harness.root.appendingPathComponent("state").path))
             export KH_HOMES=\(q(harness.homes.path)) KH_OS=\(os)
+            export KH_SECURITY_FAIL=\(q(failingSecurityCommand ?? ""))
             export HOME=\(q(harness.admin.path))
             export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
             \(body)
@@ -228,5 +235,35 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 XCTAssertEqual(rerun.filter { $0.hasPrefix("security unlock-keychain") }.count, 2, "\(rerun)")
             }
         }
+    }
+
+    func testKeychainSetupFailureWarnsButStillRegistersAndStartsRunners() async throws {
+        let harness = try makeHarness()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: harness.root)
+        }
+
+        let (result, calls) = try await run(harness, os: "Darwin", failingSecurityCommand: "create-keychain")
+
+        XCTAssertTrue(result.succeeded, "a Keychain setup failure must not stop provisioning: \(result.stderr)")
+        XCTAssertTrue(result.stderr.contains("could not give kinhin-r1 a keychain"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("stubbed security create-keychain failure"), result.stderr)
+        XCTAssertTrue(
+            calls.contains {
+                $0.hasPrefix("security create-keychain -p ")
+                    && $0.hasSuffix("/kinhin-r1/Library/Keychains/kinhin.keychain-db")
+            }, "The stub must fail during keychain setup: \(calls)")
+
+        let registrations = calls.indices.filter { calls[$0].hasPrefix("config.sh --url") }
+        let starts = calls.indices.filter { calls[$0].hasPrefix("run.sh") }
+        XCTAssertEqual(registrations.count, 2, "Both runners still register: \(calls)")
+        for runner in 1...2 {
+            XCTAssertTrue(
+                registrations.contains { calls[$0].contains("--name n-r\(runner) ") },
+                "Runner n-r\(runner) did not register: \(calls)")
+        }
+        XCTAssertEqual(starts.count, 2, "Both runners still start: \(calls)")
+        XCTAssertLessThan(try XCTUnwrap(registrations.last), try XCTUnwrap(starts.first))
     }
 }
