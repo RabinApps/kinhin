@@ -58,7 +58,6 @@ public struct PartialConfig: Decodable {
     var containerAppRoot: String?
     var registryCachePath: String?
     var toolchainCachePath: String?
-
     struct PartialAccount: Decodable {
         var name: String?
         var forge: String?
@@ -356,7 +355,6 @@ public struct PartialConfig: Decodable {
         case registryCachePath = "registry_cache_path"
         case toolchainCachePath = "toolchain_cache_path"
     }
-
     /// forgejo is a stored property (decoded for the removed-key rejection);
     /// the enum case above covers gitea's key.
 }
