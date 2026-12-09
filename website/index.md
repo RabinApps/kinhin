@@ -3,8 +3,9 @@ layout: home
 
 hero:
   name: "kinhin ○"
-  text: "Commit it. Screenshot it. Ship it."
-  tagline: "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark."
+  text: "Every job on your Mac, in its own clean room."
+  # pending: tasks-module (scheduled and ad-hoc tasks in the tagline), isolation-config
+  tagline: "Ephemeral runners that scale to your queue, with scheduled and ad-hoc tasks, each isolated per task, planned next. Plus store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
   actions:
     - theme: brand
       text: Get started
@@ -27,6 +28,20 @@ features:
     details: Every job gets a fresh VM or container, deleted when the job ends. Nothing leaks between jobs.
     link: /guide/security
     linkText: Security
+  # TODO(tasks, isolation): uncomment these two cards, restore the sidebar entries in website/site.config.ts and
+  # remove docs/tasks.md and docs/isolation.md from `unpublished` in website/scripts/content/routes.ts once the features ship.
+  # pending: tasks-module
+  # - icon: { src: /icons/clean.svg }
+  #   title: Scheduled tasks (planned)
+  #   details: Cron jobs and one-off commands run in their own isolated instance, like a CI job. Not released yet.
+  #   link: /guide/tasks
+  #   linkText: Tasks
+  # pending: isolation-config, sandbox-tier
+  # - icon: { src: /icons/clean.svg }
+  #   title: Isolation you can choose (planned)
+  #   details: A VM per task, a sandboxed task or none, with the limits of each tier written down.
+  #   link: /guide/isolation
+  #   linkText: Isolation
   - icon: { src: /icons/forge.svg }
     title: Multi-forge, multi-runtime
     details: GitHub, Gitea, Forgejo and GitLab served from one pool, on Tart, apple/container, Docker or host mode.
