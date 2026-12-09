@@ -8,6 +8,7 @@
 #   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
+#   tsan=true|false      true when a change can touch shared state: the serial ThreadSanitizer pass in CI must run
 #
 # The test targets are independent (Package.swift): KinhinCLITests depends on `kinhin`, KinhinAppTests on `kinhin-app`,\n# KinhinKitTests on KinhinKit, and all three on KinhinTestSupport. So the suite narrows only when every Swift change is\n# confined to the CLI or the app. Anything shared, unrecognized or build-affecting (Package.swift, scripts, workflows,\n# KinhinKit, KinhinTestSupport, templates, fixtures) runs everything: an unknown path must never skip tests.
 #
@@ -32,6 +33,7 @@ cli=false
 app=false
 full=false
 website=false
+tsan=false
 
 while IFS= read -r path; do
     [[ -z $path ]] && continue
@@ -60,6 +62,14 @@ while IFS= read -r path; do
         # The website-check script itself.
         scripts/website-check.sh)
             website=true
+            ;;
+        # Shared state: a lock, an actor, shared mutable state or a nonisolated(unsafe) value. AGENTS.md requires the
+        # ThreadSanitizer pass for those changes, so CI selects it here instead of relying on the nightly run.
+        Sources/KinhinKit/Core/KeychainWriteGate.swift | Sources/KinhinKit/Core/TokenStore+TimedSecItem.swift | \
+            Sources/KinhinKit/Core/TokenStore.swift)
+            swift=true
+            full=true
+            tsan=true
             ;;
         Sources/kinhin/* | Tests/KinhinCLITests/*)
             swift=true
@@ -90,3 +100,4 @@ fi
 echo "swift=$swift"
 echo "filter=$filter"
 echo "website=$website"
+echo "tsan=$tsan"
