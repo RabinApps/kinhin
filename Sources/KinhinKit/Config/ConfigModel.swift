@@ -129,6 +129,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var alerts: AlertsConfig = .default
     /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
     public var imageUpdates: ImageUpdatesConfig = .default
+    /// Scheduled and ad-hoc tasks (`tasks:`): run by the daemon's task scheduler, see `Tasks/`.
+    public var tasks: [TaskDefinition] = []
     /// General `runs-on:` names (`placement:`): off unless `enabled: true`.
     public var placement: PlacementConfig = .off
     /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
@@ -417,6 +419,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case tasks
         case placement
         case toolchains
         case isolation

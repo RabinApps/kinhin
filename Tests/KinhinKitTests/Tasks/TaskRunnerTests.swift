@@ -1,0 +1,171 @@
+import XCTest
+
+@testable import KinhinKit
+
+final class TaskRunnerTests: XCTestCase {
+    private func harness(
+        _ executor: FakeTaskExecutor, secrets: [String: String] = [:]
+    ) -> (runner: TaskRunner, store: TaskStore) {
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory(), historyLimit: 20)
+        let runner = TaskRunner(
+            executor: executor, store: store, secrets: FakeTaskSecrets(values: secrets),
+            // 0 returns at once (a retry delay); anything longer really sleeps, so a timeout test can use 50ms and
+            // every other test's 1h timeout is cancelled when its process ends.
+            sleep: { seconds in if seconds > 0 { try await Task.sleep(for: .seconds(seconds)) } },
+            retryDelay: { _ in 0 })
+        return (runner, store)
+    }
+
+    private func task(_ configure: (inout TaskDefinition) -> Void = { _ in }) -> TaskDefinition {
+        var task = TaskDefinition(name: "t", run: "echo hi", isolation: .none)
+        configure(&task)
+        return task
+    }
+
+    func testSuccessIsRecordedWithItsLog() async throws {
+        let executor = FakeTaskExecutor(.init(output: ["hello\n", "world\n"]))
+        let (runner, store) = harness(executor)
+        let record = await runner.run(task(), trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(record.exitCode, 0)
+        XCTAssertEqual(record.attempts, 1)
+        XCTAssertNotNil(record.endedAt)
+        let log = await store.log(runID: record.id)
+        XCTAssertEqual(log, "hello\nworld\n")
+        let stored = await store.run(task: "t")
+        // Stored dates are whole seconds (ISO 8601), so compare what a reader acts on.
+        XCTAssertEqual([stored?.id, stored?.status.rawValue], [record.id, record.status.rawValue])
+        XCTAssertEqual(executor.destroyedRunIDs, [record.id])
+    }
+
+    func testOutputStreamsToTheCallbackRedacted() async throws {
+        let executor = FakeTaskExecutor(.init(output: ["token=s3cr3t-value-123\n"]))
+        let (runner, _) = harness(executor, secrets: ["item": "s3cr3t-value-123"])
+        let seen = Locked<[String]>([])
+        let record = await runner.run(
+            task { $0.secrets = ["TOKEN": "item"] }, trigger: .manual,
+            onOutput: { chunk in seen.withLock { $0.append(chunk) } })
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertFalse(seen.withLock { $0 }.joined().contains("s3cr3t-value-123"))
+    }
+
+    func testNonZeroExitFailsWithItsCode() async throws {
+        let (runner, store) = harness(FakeTaskExecutor(.init(exitCode: 3, output: ["boom\n"])))
+        let record = await runner.run(task(), trigger: .schedule)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertEqual(record.exitCode, 3)
+        XCTAssertEqual(record.message, "exited with code 3")
+        let log = await store.log(runID: record.id)
+        XCTAssertEqual(log, "boom\n")
+    }
+
+    func testRetriesUntilItSucceeds() async throws {
+        let executor = FakeTaskExecutor(.init(exitCode: 1), .init(exitCode: 1), .init(exitCode: 0, output: ["ok\n"]))
+        let (runner, store) = harness(executor)
+        let record = await runner.run(task { $0.retries = 3 }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(record.attempts, 3)
+        XCTAssertEqual(executor.requests.map(\.attempt), [1, 2, 3])
+        let log = await store.log(runID: record.id)
+        XCTAssertTrue(try XCTUnwrap(log).contains("--- attempt 2 of 4 ---"))
+    }
+
+    func testGivesUpAfterTheLastRetry() async throws {
+        let executor = FakeTaskExecutor(.init(exitCode: 2))
+        let record = await harness(executor).runner.run(task { $0.retries = 2 }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertEqual(record.attempts, 3)
+        XCTAssertEqual(executor.requests.count, 3)
+    }
+
+    func testTimeoutStopsTheRunAndRecordsIt() async throws {
+        let executor = FakeTaskExecutor(.init(holds: true))
+        let record = await harness(executor).runner.run(task { $0.timeout = 0.05 }, trigger: .manual)
+        XCTAssertEqual(record.status, .timedOut)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("timeout"))
+        XCTAssertEqual(executor.destroyedRunIDs, [record.id])
+    }
+
+    func testCancellingTheCallerCancelsTheRun() async throws {
+        let executor = FakeTaskExecutor(.init(holds: true))
+        let (runner, store) = harness(executor)
+        let definition = task()
+        let work = Task { await runner.run(definition, trigger: .manual) }
+        while executor.requests.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        work.cancel()
+        let record = await work.value
+        XCTAssertEqual(record.status, .cancelled)
+        let stored = await store.run(task: "t")
+        XCTAssertEqual(stored?.status, .cancelled)
+        XCTAssertEqual(executor.destroyedRunIDs, [record.id])
+    }
+
+    func testSecretsAreResolvedIntoTheEnvironmentNotTheRecord() async throws {
+        let executor = FakeTaskExecutor()
+        let (runner, store) = harness(executor, secrets: ["key-item": "value-123456"])
+        let record = await runner.run(
+            task {
+                $0.env = ["A": "1"]
+                $0.secrets = ["API_KEY": "key-item"]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(executor.requests.first?.environment, ["A": "1", "API_KEY": "value-123456"])
+        let log = await store.log(runID: record.id) ?? ""
+        let stored = try JSONEncoder().encode(await store.history(of: "t"))
+        XCTAssertFalse(String(decoding: stored, as: UTF8.self).contains("value-123456"))
+        XCTAssertFalse(log.contains("value-123456"))
+    }
+
+    func testAMissingSecretFailsWithoutStartingAnythingOrRetrying() async throws {
+        let executor = FakeTaskExecutor()
+        let record = await harness(executor).runner.run(
+            task {
+                $0.secrets = ["API_KEY": "absent-item"]
+                $0.retries = 3
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("absent-item"))
+        XCTAssertTrue(executor.requests.isEmpty)
+    }
+
+    func testAnExecutorThatCannotStartFailsTheRunAndRetriesTransientOnes() async throws {
+        let executor = FakeTaskExecutor(.init(startError: ShellError.launchFailed("no VM")), .init())
+        let record = await harness(executor).runner.run(task { $0.retries = 1 }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(executor.requests.count, 2)
+    }
+
+    func testAnIsolationRefusalIsNotRetried() async throws {
+        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict)))
+        let record = await harness(executor).runner.run(task { $0.retries = 3 }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertEqual(executor.requests.count, 1)
+    }
+
+    func testArtifactsAreCollectedIntoTheStore() async throws {
+        let executor = FakeTaskExecutor(.init(files: ["out/a.txt": "A", "out/b.log": "B", "skip.me": "C"]))
+        let (runner, store) = harness(executor)
+        let record = await runner.run(task { $0.artifacts = ["out/*.txt"] }, trigger: .manual)
+        XCTAssertEqual(record.artifacts, ["out/a.txt"])
+        let directory = await store.artifactDirectory(task: "t", runID: record.id)
+        XCTAssertEqual(try String(contentsOf: directory.appendingPathComponent("out/a.txt"), encoding: .utf8), "A")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("skip.me").path))
+    }
+
+    func testFailedRunsStillKeepTheirArtifacts() async throws {
+        let executor = FakeTaskExecutor(.init(exitCode: 1, files: ["crash.txt": "dump"]))
+        let record = await harness(executor).runner.run(task { $0.artifacts = ["*.txt"] }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertEqual(record.artifacts, ["crash.txt"])
+    }
+
+    func testTheDefaultExecutorFailsClosedForIsolatedTasks() async throws {
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+        let runner = TaskRunner(executor: DefaultTaskExecutor(), store: store, secrets: FakeTaskSecrets())
+        for isolation in [TaskIsolation.strict, .shared] {
+            let record = await runner.run(task { $0.isolation = isolation }, trigger: .manual)
+            XCTAssertEqual(record.status, .failed)
+            XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation '\(isolation.rawValue)'"))
+        }
+    }
+}

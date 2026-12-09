@@ -1,0 +1,53 @@
+import Foundation
+import Security
+
+/// Task secrets in the login Keychain, under kinhin's service and the account `task:<item>`. The config names the
+/// item (`secrets: {API_KEY: my-api-key}`); the value is stored with `kinhin task set-secret my-api-key` and read only
+/// when a run starts.
+public struct KeychainTaskSecrets: TaskSecretResolving {
+    public init() {}
+
+    static func account(_ item: String) -> String { "task:\(item)" }
+
+    public func secret(item: String) throws -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Paths.keychainService,
+            kSecAttrAccount as String: Self.account(item),
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &found)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = found as? Data else {
+            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+            throw TaskError.store("could not read Keychain item '\(item)': \(reason)")
+        }
+        let value = String(decoding: data, as: UTF8.self)
+        LogRedactor.registerSecret(value)
+        return value
+    }
+
+    /// Stores (or replaces) the value, readable only on this Mac after first unlock.
+    public static func save(_ value: String, item: String) throws {
+        LogRedactor.registerSecret(value)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Paths.keychainService,
+            kSecAttrAccount as String: account(item),
+        ]
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(value.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else {
+            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+            throw TaskError.store("could not store Keychain item '\(item)': \(reason)")
+        }
+    }
+}
