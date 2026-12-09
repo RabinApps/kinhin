@@ -189,6 +189,18 @@
         }
       }
     },
+    "  Last failed: %@ · %@" : {
+      "comment" : "Status-bar menu row; a task name and a time"
+    },
+    "  Next: %@ · %@" : {
+      "comment" : "Status-bar menu row; a task name and a relative time"
+    },
+    "  Not scheduled — the daemon isn't running" : {
+      "comment" : "Status-bar menu row in the Tasks block"
+    },
+    "  Running: %@ · %@" : {
+      "comment" : "Status-bar menu row; a task name and its isolation badge"
+    },
     " (experimental)" : {
       "comment" : "Suffix appended to a forge/runtime name in a menu picker when it has run real jobs for a user but is not in kinhin's own end-to-end tests",
       "localizations" : {
@@ -332,6 +344,9 @@
           }
         }
       }
+    },
+    "‹ All tasks" : {
+      "comment" : "Button in TaskDetailView"
     },
     "“%@” will be permanently removed. It is running and will be stopped first. This can’t be undone." : {
       "comment" : "Delete-container confirmation body for a running container; %@ is the container name",
@@ -582,6 +597,9 @@
     },
     "%@ · %@ job slots" : {
       "comment" : "Fleet status headline; the base counters, then the concurrent job slots"
+    },
+    "%@ · next run %@" : {
+      "comment" : "Task page subtitle: the schedule, then a relative time"
     },
     "%@ · on %@ ✓" : {
       "comment" : "Diagnostics storage row; first %@ is a folder path, second is the volume's mount point"
@@ -921,6 +939,9 @@
         }
       }
     },
+    "%@ can't run: a VM per task isn't available yet. Set runtime: sandboxed in config.yaml." : {
+      "comment" : "Tasks page warning; %@ is a task name; the setting stays verbatim"
+    },
     "%@ has no output for this job (yet)." : {
       "comment" : "Pipeline output placeholder; %@ is a forge name",
       "localizations" : {
@@ -1015,6 +1036,9 @@
         }
       }
     },
+    "%@ is unisolated: it runs as your user with no sandbox." : {
+      "comment" : "Tasks page warning; %@ is a task name"
+    },
     "%@ isn't installed on this Mac. Install Docker Desktop, OrbStack or colima, or Apple's container CLI." : {
       "comment" : "Containers tab status; %@ is the container tool name",
       "localizations" : {
@@ -1061,6 +1085,9 @@
           }
         }
       }
+    },
+    "%@ missed a scheduled run while kinhin was not running." : {
+      "comment" : "Tasks page banner; %@ is a task name"
     },
     "%@ missing" : {
       "comment" : "Runtime health chip; %@ is the missing tool"
@@ -1537,6 +1564,9 @@
           }
         }
       }
+    },
+    "%lld failed · %lld missed" : {
+      "comment" : "Tasks page tile; counts of failed and missed runs"
     },
     "%lld instances" : {
       "comment" : "VoiceOver text of a capacity table cell; plural by the cap",
@@ -2650,6 +2680,55 @@
         }
       }
     },
+    "%lld sandboxed · %lld unisolated" : {
+      "comment" : "Tasks page tile; counts of running tasks by isolation"
+    },
+    "%lld succeeded" : {
+      "comment" : "Tasks page tile; plural by run count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld succeeded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld succeeded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld tasks" : {
+      "comment" : "Tasks page tile; plural by task count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld task"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tasks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unapplied changes — Apply restarts the fleet if needed." : {
       "comment" : "Capacity form status; plural by number of pending edits",
       "localizations" : {
@@ -3273,6 +3352,15 @@
         }
       }
     },
+    "A scheduled run was missed. %@ ran once to catch up." : {
+      "comment" : "Tasks page banner; %@ is a task name"
+    },
+    "A task picks one with `profile:` and adds hosts with `network:`." : {
+      "comment" : "Card in SandboxProfileCard"
+    },
+    "A task runs on this Mac in a sandbox with its own home and temp folders." : {
+      "comment" : "Text in IsolationView"
+    },
     "A thorough toolchains run installs every tool in the catalog on a fresh guest and takes 15 to 30 minutes or more." : {
       "comment" : "Benchmarks warning under the suite toggles",
       "localizations" : {
@@ -3796,6 +3884,9 @@
         }
       }
     },
+    "Add Task" : {
+      "comment" : "SheetConfirmFooter in NewTaskSheet"
+    },
     "Add to video" : {
       "comment" : "Button in VideosView",
       "localizations" : {
@@ -4240,6 +4331,12 @@
         }
       }
     },
+    "All tasks" : {
+      "comment" : "Card in TasksView"
+    },
+    "Allow overlap" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "Also serve Linux jobs with tart (Linux VM)" : {
       "comment" : "Toggle in TartRuntimeCard"
     },
@@ -4292,6 +4389,9 @@
     },
     "Another change is still being saved — try again in a moment." : {
       "comment" : "Settings → App → Alerts status when an edit is refused because one is being written"
+    },
+    "Anything it runs can read your files" : {
+      "comment" : "Text in IsolationView"
     },
     "Apple container" : {
       "comment" : "Linux runtime option name",
@@ -5003,6 +5103,9 @@
           }
         }
       }
+    },
+    "Artifacts" : {
+      "comment" : "Card in TaskDetailView"
     },
     "Ask the registry which digest it serves and store the pinned reference, so every bake uses identical bits" : {
       "comment" : ".help in BaseImagePicker",
@@ -6893,6 +6996,12 @@
         }
       }
     },
+    "By hand" : {
+      "comment" : "Text in NewTaskSheet"
+    },
+    "Can write" : {
+      "comment" : "Text in SandboxProfileCard"
+    },
     "Can't open config.yaml" : {
       "comment" : "Alert title",
       "localizations" : {
@@ -6940,6 +7049,9 @@
         }
       }
     },
+    "Can't run" : {
+      "comment" : "Isolation badge: the task asks for a VM per run, which tasks cannot use yet"
+    },
     "Cancel" : {
       "comment" : "Cancel button of a confirmation alert",
       "localizations" : {
@@ -6986,6 +7098,9 @@
           }
         }
       }
+    },
+    "cancelled" : {
+      "comment" : "Task result"
     },
     "Cancelled" : {
       "comment" : "This Mac form: shown after cancelling an action",
@@ -7174,6 +7289,12 @@
           }
         }
       }
+    },
+    "Cannot read" : {
+      "comment" : "Text in SandboxProfileCard"
+    },
+    "Cannot read ~/.ssh or the Keychains folder" : {
+      "comment" : "Text in IsolationView"
     },
     "cap %lld" : {
       "comment" : "Capacity table cell: the pool's instance cap"
@@ -8033,6 +8154,12 @@
         }
       }
     },
+    "CI jobs" : {
+      "comment" : "Chip in IsolationView"
+    },
+    "CI jobs stay on Fleet. These are runs kinhin starts itself." : {
+      "comment" : "Card in TasksView"
+    },
     "Clean and incremental xcodebuild builds" : {
       "comment" : "Benchmark suite description; xcodebuild stays verbatim",
       "localizations" : {
@@ -8271,6 +8398,9 @@
         }
       }
     },
+    "Command" : {
+      "comment" : "Text in TaskDetailView"
+    },
     "Command Line Tools" : {
       "comment" : "Diagnostics row title",
       "localizations" : {
@@ -8317,6 +8447,9 @@
           }
         }
       }
+    },
+    "Command or script" : {
+      "comment" : "TextField in NewTaskSheet"
     },
     "Commit this as .kinhin/config.yml in the repo, then enable it in config.yaml with the second snippet." : {
       "comment" : "Toolchains guide example note",
@@ -8953,6 +9086,9 @@
         }
       }
     },
+    "Container" : {
+      "comment" : "Chip in FleetDiagramView"
+    },
     "Container extra labels" : {
       "comment" : "LabeledControl in RoutesCard"
     },
@@ -9147,6 +9283,9 @@
         }
       }
     },
+    "Copied out before the run's folder was deleted." : {
+      "comment" : "Card in TaskDetailView"
+    },
     "Copy" : {
       "comment" : "Edit menu item",
       "localizations" : {
@@ -9240,6 +9379,9 @@
           }
         }
       }
+    },
+    "Copy command" : {
+      "comment" : ".action in IsolationView"
     },
     "Copy Command" : {
       "comment" : "Button in InstallConfirmationSheet",
@@ -9475,6 +9617,9 @@
           }
         }
       }
+    },
+    "Couldn't ask for the run" : {
+      "comment" : "Alert title when Run Task failed"
     },
     "Couldn't delete %@" : {
       "comment" : "Alert title when deleting a VM fails; %@ is a VM id",
@@ -10283,6 +10428,15 @@
           }
         }
       }
+    },
+    "Cron" : {
+      "comment" : "Text in NewTaskSheet"
+    },
+    "Cron expression" : {
+      "comment" : "TextField in NewTaskSheet"
+    },
+    "Cron jobs and one-off tasks, each run on its own." : {
+      "comment" : "HintText in TasksView"
     },
     "Current jobs" : {
       "comment" : "FormCard in FleetView",
@@ -12796,6 +12950,9 @@
         }
       }
     },
+    "Edit them in config.yaml. Changes apply to the next run." : {
+      "comment" : "Card in TaskDetailView"
+    },
     "Edit webhook" : {
       "comment" : "Text in AlertsCard"
     },
@@ -13234,6 +13391,12 @@
         }
       }
     },
+    "Every" : {
+      "comment" : "Text in NewTaskSheet"
+    },
+    "Every %@" : {
+      "comment" : "Task schedule; %@ is a short interval such as 6h"
+    },
     "Every repo needs its own toolchains, and nothing is chosen in this app. Declare them in the repo's .kinhin/config.yml (or the older .kinhin.yml; enabled by a projects: entry with repo_file: true in config.yaml), or list them directly under projects[].toolchains in config.yaml." : {
       "comment" : "Toolchains guide intro; file and key names stay verbatim",
       "localizations" : {
@@ -13283,6 +13446,9 @@
     },
     "Every setting without a control lives in config.yaml." : {
       "comment" : "HintText in RoutesCard"
+    },
+    "Everything else your user can read, including your documents, stays readable." : {
+      "comment" : "HintText in SandboxProfileCard"
     },
     "Everything here is saved in config.yaml — open it for settings that have no control." : {
       "comment" : "Card in AppSectionView"
@@ -14671,6 +14837,12 @@
         }
       }
     },
+    "Fleet-wide `isolation: strict`, for code you don't trust." : {
+      "comment" : "Text in IsolationView"
+    },
+    "Fleet-wide `isolation:`" : {
+      "comment" : "Text in IsolationView"
+    },
     "Flutter stack" : {
       "comment" : "Toolchain example title",
       "localizations" : {
@@ -14764,6 +14936,9 @@
           }
         }
       }
+    },
+    "Fork pull requests, projects and routes don't get their own isolation yet. Only a fleet-wide strict changes how CI jobs run." : {
+      "comment" : "Banner in IsolationView"
     },
     "Format" : {
       "comment" : "Picker in AlertsCard"
@@ -15949,6 +16124,12 @@
         }
       }
     },
+    "Host routes run unisolated. A coming release sandboxes them, which would block:" : {
+      "comment" : "Banner in IsolationView"
+    },
+    "Hostile-job test suite" : {
+      "comment" : "Diagnostics isolation row"
+    },
     "How images bake" : {
       "comment" : "Text in ToolchainsCatalogCards",
       "localizations" : {
@@ -15995,6 +16176,9 @@
           }
         }
       }
+    },
+    "How jobs and tasks are kept apart from your Mac and from each other." : {
+      "comment" : "HintText in IsolationView"
     },
     "How long each runtime takes to boot" : {
       "comment" : "Benchmark suite description",
@@ -16143,6 +16327,9 @@
     "https://hooks.example.com/…" : {
       "comment" : "Text in AlertsCard"
     },
+    "I understand this task is not isolated" : {
+      "comment" : "Toggle in NewTaskSheet"
+    },
     "idle" : {
       "comment" : "VoiceOver state of an empty runtime lane",
       "localizations" : {
@@ -16242,6 +16429,12 @@
           }
         }
       }
+    },
+    "If the Mac was asleep at the time" : {
+      "comment" : "Picker in NewTaskSheet"
+    },
+    "If the previous run is still going" : {
+      "comment" : "Picker in NewTaskSheet"
     },
     "Image" : {
       "comment" : "Text in MacToolsView",
@@ -17759,6 +17952,15 @@
         }
       }
     },
+    "Interval" : {
+      "comment" : "TextField in NewTaskSheet"
+    },
+    "Interval (for example 30m or 6h)" : {
+      "comment" : "Text in NewTaskSheet"
+    },
+    "Isolation" : {
+      "comment" : "Sidebar section title"
+    },
     "Isolation & transport" : {
       "comment" : "Diagnostics row title",
       "localizations" : {
@@ -17805,6 +18007,12 @@
           }
         }
       }
+    },
+    "Isolation level" : {
+      "comment" : "Card in IsolationView"
+    },
+    "Isolation posture" : {
+      "comment" : "Text in IsolationPaneView"
     },
     "It is working on job %@." : {
       "comment" : "Spoken VM diagnosis; %@ is a job name",
@@ -18049,6 +18257,9 @@
           }
         }
       }
+    },
+    "Keep artifacts" : {
+      "comment" : "Text in TaskDetailView"
     },
     "Keep free for your Mac" : {
       "comment" : "capacityGroup in FleetCapacityCard"
@@ -18384,6 +18595,9 @@
           }
         }
       }
+    },
+    "kinhin can't sandbox a CI runner yet, so no host runner starts (%@ asks for isolation)." : {
+      "comment" : "Isolation page; %@ names a route in config.yaml"
     },
     "kinhin can't start the fleet yet" : {
       "comment" : "Alert title when Start Fleet is pressed before setup finished",
@@ -19045,6 +19259,9 @@
           }
         }
       }
+    },
+    "kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox." : {
+      "comment" : "Card in IsolationView"
     },
     "kinhin will permanently delete everything listed above. There is no undo and nothing is kept." : {
       "comment" : "Final reset alert body",
@@ -19865,6 +20082,9 @@
           }
         }
       }
+    },
+    "Last 24 hours" : {
+      "comment" : "Text in TasksView"
     },
     "Last error: %@" : {
       "comment" : "Spoken fleet status; %@ is the engine's error message",
@@ -20921,6 +21141,9 @@
         }
       }
     },
+    "Log" : {
+      "comment" : "Text in TaskDetailView"
+    },
     "Log output" : {
       "comment" : "VoiceOver label of the log text area",
       "localizations" : {
@@ -21453,6 +21676,9 @@
         }
       }
     },
+    "manual" : {
+      "comment" : "What started a task run"
+    },
     "Max runners" : {
       "comment" : "poolField in ContainerPoolSheet"
     },
@@ -21840,6 +22066,12 @@
     },
     "Minimum severity" : {
       "comment" : "Picker in AlertsCard"
+    },
+    "missed" : {
+      "comment" : "Task result"
+    },
+    "missed → run once" : {
+      "comment" : "What started a task run: catching up after a missed slot"
     },
     "More accounts" : {
       "comment" : "FormCard in MoreAccountsCard",
@@ -22511,6 +22743,15 @@
         }
       }
     },
+    "Network" : {
+      "comment" : "Text in TaskDetailView"
+    },
+    "Network allow-list" : {
+      "comment" : "SectionHeader in SandboxProfileCard"
+    },
+    "never run" : {
+      "comment" : "Task result: no run yet"
+    },
     "New account name" : {
       "comment" : ".accessibilityLabel in MoreAccountsCard",
       "localizations" : {
@@ -22699,6 +22940,12 @@
         }
       }
     },
+    "New task" : {
+      "comment" : "SheetScaffold in NewTaskSheet"
+    },
+    "New Task…" : {
+      "comment" : "Button in TasksView"
+    },
     "New Video" : {
       "comment" : "Button in VideosView",
       "localizations" : {
@@ -22839,6 +23086,12 @@
           }
         }
       }
+    },
+    "Next run" : {
+      "comment" : "Text in TasksView"
+    },
+    "Next: %@" : {
+      "comment" : "HintText in NewTaskSheet"
     },
     "No" : {
       "comment" : "Text in DaemonCard"
@@ -23084,6 +23337,12 @@
         }
       }
     },
+    "No iOS Simulator or login-Keychain signing" : {
+      "comment" : "Text in IsolationView"
+    },
+    "No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. A VM per task isn't available yet." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "No job is running on this VM." : {
       "comment" : "Pipeline sheet empty state",
       "localizations" : {
@@ -23130,6 +23389,9 @@
           }
         }
       }
+    },
+    "no job writes the shared cache directly" : {
+      "comment" : "Diagnostics isolation row detail"
     },
     "No jobs running." : {
       "comment" : "Text in FleetView",
@@ -23369,6 +23631,15 @@
     "No named pools — every container job runs in the one pool container: describes." : {
       "comment" : "HintText in ContainerRuntimeCard"
     },
+    "No network" : {
+      "comment" : "A sandboxed task with no allowed hosts"
+    },
+    "No network unless hosts are listed" : {
+      "comment" : "Text in IsolationView"
+    },
+    "No network." : {
+      "comment" : "StatusText in SandboxProfileCard"
+    },
     "No output yet." : {
       "comment" : "Pipeline output placeholder",
       "localizations" : {
@@ -23415,6 +23686,9 @@
           }
         }
       }
+    },
+    "No output." : {
+      "comment" : "A task run that printed nothing"
     },
     "No repo file needed. These versions apply to every matching repo." : {
       "comment" : "Toolchains guide example note",
@@ -23466,6 +23740,9 @@
     "No routes — every job uses the default pool." : {
       "comment" : "HintText in RoutesCard"
     },
+    "No runs yet." : {
+      "comment" : "StatusText in TaskDetailView"
+    },
     "No runtime is set up yet. Set one up in Runtimes." : {
       "comment" : "HintText in ToolchainsView"
     },
@@ -23515,6 +23792,9 @@
           }
         }
       }
+    },
+    "No tasks yet" : {
+      "comment" : "Card in TasksView"
     },
     "No token yet — paste one to connect." : {
       "comment" : "Account row status",
@@ -23942,6 +24222,15 @@
     "No webhooks yet. Add one to start receiving alerts." : {
       "comment" : "HintText in AlertsCard"
     },
+    "none" : {
+      "comment" : "Diagnostics isolation row: nothing to list"
+    },
+    "None" : {
+      "comment" : "Text in NewTaskSheet"
+    },
+    "None runs as your user with full access. Choose Sandboxed unless this task needs your Keychain or the iOS Simulator." : {
+      "comment" : "Banner in NewTaskSheet"
+    },
     "Not added — %@" : {
       "comment" : "Add-account status; %@ is the reason",
       "localizations" : {
@@ -24132,6 +24421,9 @@
           }
         }
       }
+    },
+    "not checked — nothing in the config uses the sandbox" : {
+      "comment" : "Diagnostics isolation row detail"
     },
     "Not connected yet." : {
       "comment" : "Forge card status line",
@@ -24421,6 +24713,9 @@
     "Not responding" : {
       "comment" : "Fleet state chip"
     },
+    "not run — isolation is not verified against a hostile job" : {
+      "comment" : "Diagnostics isolation row detail"
+    },
     "not running — %@" : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is the reason"
     },
@@ -24520,6 +24815,9 @@
           }
         }
       }
+    },
+    "not set" : {
+      "comment" : "Isolation page: no fleet-wide setting"
     },
     "Not started — %@" : {
       "comment" : "Toolchains tab status; %@ is the reason",
@@ -24714,6 +25012,9 @@
     },
     "Nothing is chosen in this app — repos describe what they need." : {
       "comment" : "Card in ToolchainsGuideView"
+    },
+    "Nothing is configured to run unisolated on this Mac." : {
+      "comment" : "StatusText in IsolationView"
     },
     "Nothing to fix so far." : {
       "comment" : "Diagnostics healing card when the journal is empty",
@@ -24997,6 +25298,9 @@
         }
       }
     },
+    "off — runner VMs can reach each other and your LAN" : {
+      "comment" : "Diagnostics isolation row detail"
+    },
     "Off by default: a repo file chooses what is installed on this Mac." : {
       "comment" : "Toolchains guide example note",
       "localizations" : {
@@ -25279,6 +25583,12 @@
         }
       }
     },
+    "on — runner VMs cannot reach each other or your LAN" : {
+      "comment" : "Diagnostics isolation row detail"
+    },
+    "on but not installed — VMs will not start" : {
+      "comment" : "Diagnostics isolation row detail"
+    },
     "One row per project in config.yaml, then everything else." : {
       "comment" : "FormCard in ToolchainsView",
       "localizations" : {
@@ -25325,6 +25635,12 @@
           }
         }
       }
+    },
+    "One runner per VM" : {
+      "comment" : "Text in IsolationView"
+    },
+    "Only for projects that turn `share_cache` on. Each runner gets a private copy of the cache, seeded read-only." : {
+      "comment" : "HintText in IsolationView"
     },
     "Only one runtime is enabled, so there's nothing to split. Enable another on the previous step (Docker, Apple container or tart) to divide this Mac's capacity." : {
       "comment" : "StatusText in WizardView",
@@ -25472,6 +25788,9 @@
           }
         }
       }
+    },
+    "Open Daemon Settings" : {
+      "comment" : ".action in TasksView"
     },
     "Open Docker" : {
       "comment" : ".action in RuntimeCard"
@@ -25663,6 +25982,9 @@
           }
         }
       }
+    },
+    "Open Tasks…" : {
+      "comment" : "Status-bar menu item"
     },
     "Opens a fleet window and keeps the ○ in the menu bar." : {
       "comment" : "Hint under the launch-mode picker; ○ is the menu bar glyph",
@@ -25861,6 +26183,9 @@
         }
       }
     },
+    "Other tasks' folders" : {
+      "comment" : "Sandbox profile: something unreadable"
+    },
     "Other…" : {
       "comment" : "Last entry of the base-image popup: type a custom reference",
       "localizations" : {
@@ -25907,6 +26232,9 @@
           }
         }
       }
+    },
+    "Output shows the newest 500 lines." : {
+      "comment" : "HintText in TaskDetailView"
     },
     "owner/name, or an org" : {
       "comment" : "Placeholder in the new-account repository field; keep the syntax verbatim",
@@ -27254,6 +27582,9 @@
         }
       }
     },
+    "Profile: %@ · own HOME, temp and work folders" : {
+      "comment" : "RowLabel in TaskDetailView"
+    },
     "Project images" : {
       "comment" : "Diagnostics row title",
       "localizations" : {
@@ -27492,8 +27823,14 @@
     "Prometheus URL" : {
       "comment" : "Text in TelemetryCard"
     },
+    "Queue" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "Queue %lld · Desired %@ · Cap %lld" : {
       "comment" : "Fleet status headline: queued jobs, desired and maximum VMs"
+    },
+    "Queue the new run" : {
+      "comment" : "Overlap policy"
     },
     "Queued work" : {
       "comment" : "FormCard in FleetView",
@@ -28867,6 +29204,9 @@
         }
       }
     },
+    "Repeat" : {
+      "comment" : "Picker in NewTaskSheet"
+    },
     "Replace" : {
       "comment" : "Forge card button when a token is already stored",
       "localizations" : {
@@ -30051,6 +30391,12 @@
         }
       }
     },
+    "Retries" : {
+      "comment" : "StepperRow in NewTaskSheet"
+    },
+    "Retry" : {
+      "comment" : ".action in TaskDetailView"
+    },
     "Revert" : {
       "comment" : "Button in CapacityView",
       "localizations" : {
@@ -30383,6 +30729,9 @@
         }
       }
     },
+    "Run %@ now" : {
+      "comment" : ".accessibilityLabel in TasksView"
+    },
     "Run a workflow file locally before pushing" : {
       "comment" : "Diagnostics → Tools: subtitle of the Test a workflow card"
     },
@@ -30433,6 +30782,12 @@
         }
       }
     },
+    "Run both" : {
+      "comment" : "Overlap policy"
+    },
+    "Run by hand" : {
+      "comment" : "A task without a schedule"
+    },
     "Run Diagnostics" : {
       "comment" : "AppShortcut in KinhinShortcuts",
       "localizations" : {
@@ -30482,6 +30837,9 @@
     },
     "Run flags (one per line)" : {
       "comment" : "LabeledControl in ContainerPoolSheet"
+    },
+    "Run history" : {
+      "comment" : "Card in TaskDetailView"
     },
     "Run jobs with labels" : {
       "comment" : "Text in MacToolsView",
@@ -30623,6 +30981,15 @@
           }
         }
       }
+    },
+    "Run now" : {
+      "comment" : "Button in TaskDetailView"
+    },
+    "Run once on wake" : {
+      "comment" : "Missed-run policy"
+    },
+    "Run Task" : {
+      "comment" : "Status-bar submenu of tasks"
     },
     "Run the benchmark?" : {
       "comment" : "Benchmarks confirmation title",
@@ -30815,6 +31182,9 @@
         }
       }
     },
+    "runners share one user per VM: %@" : {
+      "comment" : "Diagnostics isolation row; %@ lists account names"
+    },
     "running" : {
       "comment" : "VoiceOver state of a busy runtime lane",
       "localizations" : {
@@ -30917,6 +31287,12 @@
     },
     "running at %@ ✓" : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is the cache's host:port address"
+    },
+    "Running now" : {
+      "comment" : "Text in TasksView"
+    },
+    "Runs as your user with full access." : {
+      "comment" : "Text in IsolationView"
     },
     "Runs jobs directly on your Mac, no isolation. Used only by routes you add." : {
       "comment" : "Text in HostRuntimeCard"
@@ -31159,6 +31535,21 @@
         }
       }
     },
+    "Sandbox engine" : {
+      "comment" : "Diagnostics isolation row"
+    },
+    "Sandbox profile" : {
+      "comment" : "Card in SandboxProfileCard"
+    },
+    "Sandboxed" : {
+      "comment" : "Isolation badge: runs in the sandbox"
+    },
+    "Sandboxed tasks can't start until everything below is installed." : {
+      "comment" : "Banner in IsolationView"
+    },
+    "Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships." : {
+      "comment" : "HintText in IsolationView"
+    },
     "Save" : {
       "comment" : "Button in EditYAMLSheet",
       "localizations" : {
@@ -31299,6 +31690,21 @@
           }
         }
       }
+    },
+    "schedule" : {
+      "comment" : "What started a task run"
+    },
+    "Schedule" : {
+      "comment" : "Text in TaskDetailView"
+    },
+    "Schedule %@" : {
+      "comment" : ".accessibilityLabel in TasksView"
+    },
+    "Schedule a script or command. A sandboxed run gets its own folder, which is deleted afterwards, except the artifacts you keep." : {
+      "comment" : "HintText in TasksView"
+    },
+    "Scheduled" : {
+      "comment" : "Text in TaskDetailView"
     },
     "Search" : {
       "comment" : "Button in VideosView",
@@ -31487,6 +31893,9 @@
           }
         }
       }
+    },
+    "See run" : {
+      "comment" : ".action in TasksView"
     },
     "Select All" : {
       "comment" : "Edit menu item",
@@ -32117,6 +32526,12 @@
         }
       }
     },
+    "Shared guests" : {
+      "comment" : "Diagnostics isolation row"
+    },
+    "Shared toolchain cache" : {
+      "comment" : "Diagnostics isolation row"
+    },
     "Shares always total 100%%. Drag or type a number; lock a pool to keep its share fixed while the others rebalance. Changes apply on release." : {
       "comment" : "HintText in BudgetCard",
       "localizations" : {
@@ -32166,6 +32581,9 @@
     },
     "Shares always total 100%%. Drag or type a number; lock a pool to keep its share." : {
       "comment" : "Card in BudgetCard"
+    },
+    "Shares the Mac's kernel: not a VM boundary" : {
+      "comment" : "Text in IsolationView"
     },
     "Show All" : {
       "comment" : "App menu item",
@@ -32731,6 +33149,9 @@
         }
       }
     },
+    "Skip it" : {
+      "comment" : "Missed-run policy"
+    },
     "Skip queued jobs on %@" : {
       "comment" : ".accessibilityLabel in FleetView",
       "localizations" : {
@@ -32777,6 +33198,9 @@
           }
         }
       }
+    },
+    "Skip the new run" : {
+      "comment" : "Overlap policy"
     },
     "skipped" : {
       "comment" : "Benchmark step that did not run",
@@ -34491,6 +34915,12 @@
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
     },
+    "Strict" : {
+      "comment" : "Chip in IsolationView"
+    },
+    "succeeded" : {
+      "comment" : "Task result"
+    },
     "Support kinhin" : {
       "comment" : "Text in SponsorSheet",
       "localizations" : {
@@ -35060,6 +35490,21 @@
           }
         }
       }
+    },
+    "Tart VMs boot behind Softnet" : {
+      "comment" : "Text in IsolationView"
+    },
+    "Tasks" : {
+      "comment" : "Sidebar section title"
+    },
+    "Tasks and routes that run directly on your Mac." : {
+      "comment" : "Card in IsolationView"
+    },
+    "Tasks are read-only until the daemon is back." : {
+      "comment" : "HintText in TasksView"
+    },
+    "Tasks can't run in a VM yet" : {
+      "comment" : "Text in IsolationView"
     },
     "Telemetry" : {
       "comment" : "Settings → App card title",
@@ -36692,6 +37137,15 @@
         }
       }
     },
+    "The iOS Simulator and code signing with the login Keychain are not available." : {
+      "comment" : "StatusText in SandboxProfileCard"
+    },
+    "The kinhin daemon isn't running, so no scheduled task will start. Missed runs follow each task's missed setting when it returns." : {
+      "comment" : "Banner in TasksView"
+    },
+    "The last 50 runs, with their logs and artifacts." : {
+      "comment" : "Card in TaskDetailView"
+    },
     "The newest reports are kept; click one to see it." : {
       "comment" : "Subtitle of the benchmark history card; the newest 20 reports are kept",
       "localizations" : {
@@ -36930,6 +37384,12 @@
         }
       }
     },
+    "These limits have not been tested against a hostile job." : {
+      "comment" : "Banner in IsolationView"
+    },
+    "These run unisolated on this Mac. Open Isolation for details." : {
+      "comment" : "StatusText in FleetDiagramView"
+    },
     "This forge" : {
       "comment" : "Generic forge name used at the start of a sentence when the real forge is unknown",
       "localizations" : {
@@ -37117,6 +37577,9 @@
           }
         }
       }
+    },
+    "This profile opens folders shared by all your tasks and apps: use it for code you trust." : {
+      "comment" : "HintText in SandboxProfileCard"
     },
     "This removes its account and token." : {
       "comment" : "Text in ConnectView",
@@ -37446,6 +37909,18 @@
           }
         }
       }
+    },
+    "Time zone" : {
+      "comment" : "Picker in NewTaskSheet"
+    },
+    "timed out" : {
+      "comment" : "Task result"
+    },
+    "Timeout" : {
+      "comment" : "Text in TaskDetailView"
+    },
+    "Timeout (min)" : {
+      "comment" : "StepperRow in NewTaskSheet"
     },
     "Token" : {
       "comment" : "SecureField in AlertsCard"
@@ -38166,6 +38641,12 @@
     },
     "unisolated" : {
       "comment" : "Chip in RoutesCard"
+    },
+    "Unisolated" : {
+      "comment" : "Isolation badge: no isolation at all"
+    },
+    "Unisolated routes and tasks" : {
+      "comment" : "Diagnostics isolation row"
     },
     "Unlock" : {
       "comment" : "Text in BudgetCard"
@@ -40174,6 +40655,9 @@
         }
       }
     },
+    "What a job or task can see and touch. Set in config.yaml." : {
+      "comment" : "Card in IsolationView"
+    },
     "What every runner image has installed." : {
       "comment" : "HintText in ToolchainsView"
     },
@@ -40223,6 +40707,12 @@
           }
         }
       }
+    },
+    "When a run overlaps" : {
+      "comment" : "Text in TaskDetailView"
+    },
+    "When missed" : {
+      "comment" : "Text in TaskDetailView"
     },
     "Where does your code live?" : {
       "comment" : "Text in ConnectView",
@@ -40615,6 +41105,12 @@
         }
       }
     },
+    "writable by jobs with isolation: none" : {
+      "comment" : "Diagnostics isolation row detail; the setting stays verbatim"
+    },
+    "Writes are limited to listed folders" : {
+      "comment" : "Text in IsolationView"
+    },
     "Xcode" : {
       "comment" : "Benchmark suite name; the product name stays verbatim",
       "localizations" : {
@@ -40661,6 +41157,9 @@
           }
         }
       }
+    },
+    "Xcode, simulators and Keychain work as for you" : {
+      "comment" : "Text in IsolationView"
     },
     "Yes" : {
       "comment" : "Text in DaemonCard"

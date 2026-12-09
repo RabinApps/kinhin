@@ -48,6 +48,7 @@ final class UICaptureTests: MainWindowTestCase {
         fleet.status = Self.demoStatus()
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
+        try await seedTasks()
         window.window?.orderBack(nil)
         guard let content = window.window?.contentView, let win = window.window else { return XCTFail("no window") }
 
@@ -73,12 +74,89 @@ final class UICaptureTests: MainWindowTestCase {
         captureMenus()
     }
 
+    // MARK: - Tasks
+
+    /// Tasks in every isolation the app can show, with a little history, in a scratch store.
+    private func seedTasks() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-capture-\(UUID().uuidString)")
+        let config = root.appendingPathComponent("config.yaml")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let existing = try ConfigStore.text(at: Paths.config)
+        try (existing + Self.taskYAML).write(to: config, atomically: true, encoding: .utf8)
+        let store = TaskStore(root: root.appendingPathComponent("tasks"))
+        let now = Date()
+        var states: [String: TaskScheduleState] = [:]
+        for (name, next, status) in [
+            ("nightly-backup", 720.0, TaskRunStatus.succeeded), ("sync-assets", 10_800, .failed),
+            ("legacy-script", 21_600, .succeeded),
+        ] {
+            states[name] = TaskScheduleState(nextRun: now.addingTimeInterval(next))
+            let trigger: TaskRunTrigger = name == "legacy-script" ? .catchUp : .schedule
+            let run = TaskRunRecord(
+                id: "run-\(name)", task: name, trigger: trigger, startedAt: now.addingTimeInterval(-3_600),
+                endedAt: now.addingTimeInterval(-3_408), status: status, exitCode: status == .failed ? 1 : 0,
+                message: status == .failed ? "exited with code 1" : nil,
+                artifacts: name == "nightly-backup" ? ["report.json"] : [])
+            try await store.upsert(run)
+            try await store.writeLog("$ ./scripts/backup.sh --target s3\nuploaded 412 files\n", runID: run.id)
+        }
+        try await store.saveScheduleStates(states)
+        let model = window.models.ensureTasksModel()
+        model.configURL = config
+        model.store = store
+        model.daemonProbe = { true }
+        let isolation = window.models.ensureIsolationModel()
+        isolation.configURL = config
+        window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
+        await model.reload()
+    }
+
+    private static let taskYAML = """
+
+        tasks:
+          - name: nightly-backup
+            run: ./scripts/backup.sh --target s3
+            runtime: sandboxed
+            schedule: { cron: "0 2 * * *", timezone: Europe/Berlin }
+            network: [s3.amazonaws.com]
+            artifacts: [report.json]
+          - name: sync-assets
+            run: ./sync.sh
+            runtime: sandboxed
+            schedule: { every: 6h }
+          - name: legacy-script
+            run: ./legacy.sh
+            isolation: none
+            schedule: { cron: "30 4 * * *", timezone: Europe/Berlin }
+          - name: weekly-release-notes
+            run: ./notes.sh
+            runtime: tart
+
+        """
+
+    private static func sampleForm() -> NewTaskForm {
+        let form = NewTaskForm()
+        form.name = "nightly-backup"
+        form.command = "./scripts/backup.sh --target s3"
+        return form
+    }
+
     // MARK: - Pages
 
     private var pages: [Page] {
         let tabs = window.tabs
         return [
             Page(name: "fleet", height: 1500, allVariants: true) { tabs.select(.fleet) },
+            Page(name: "tasks", height: 800, allVariants: true) {
+                tabs.select(.tasks)
+                self.window.models.tasksModel?.select(nil)
+            },
+            Page(name: "tasks-detail", height: 1500, allVariants: false) {
+                tabs.select(.tasks)
+                self.window.models.tasksModel?.select("nightly-backup")
+            },
+            Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
+            Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
             Page(name: "runtimes", height: 3300, allVariants: true) { tabs.select(.runtimes) },
             Page(name: "accounts", height: 1500, allVariants: false) { tabs.select(.accounts) },
             Page(name: "toolchains", height: 2600, allVariants: false) { tabs.select(.toolchains) },
@@ -155,6 +233,10 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
+        sheets.append(("new-task", AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, cancel: {}))))
+        let unisolated = Self.sampleForm()
+        unisolated.mode = .unisolated
+        sheets.append(("new-task-none", AnyView(NewTaskSheet(form: unisolated, add: {}, cancel: {}))))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
             let host = NSHostingView(rootView: view)
@@ -191,6 +273,7 @@ final class UICaptureTests: MainWindowTestCase {
             let menu = delegate.buildMenu()
             delegate.menu = menu
             delegate.applyFleetControlVisibility(to: menu, status: status)
+            if let tasks = window.models.tasksModel { delegate.applyTaskMenu(to: menu, model: tasks) }
             let url = URL(fileURLWithPath: outputFolder).appendingPathComponent("menu-\(name).txt")
             try? dump(menu).write(to: url, atomically: true, encoding: .utf8)
             print("wrote \(url.path)")

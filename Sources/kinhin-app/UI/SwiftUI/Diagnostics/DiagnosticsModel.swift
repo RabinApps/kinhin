@@ -20,6 +20,13 @@ final class DiagnosticsModel {
     }
 
     fileprivate(set) var rows: [Row] = []
+    /// Diagnostics → Isolation.
+    private(set) var isolationRows: [Row] = []
+    /// Tasks with `isolation: none`, which the doctor's posture does not list.
+    @ObservationIgnored var unisolatedTasks: () -> [String] = {
+        // An unreadable config is reported by the Health rows.
+        ((try? ConfigLoader.load(from: Paths.config))?.tasks ?? []).filter { $0.runMode == .unisolated }.map(\.name)
+    }
     /// The fleet's current image-bake notice, when one is showing.
     @ObservationIgnored var fleetImageNotice: () -> String? = { nil }
     var status = String(
@@ -53,6 +60,7 @@ final class DiagnosticsModel {
     }
 
     func render(_ report: DoctorReport) {
+        isolationRows = Self.isolationRows(report, unisolatedTasks: unisolatedTasks())
         var rows: [Row] = []
 
         rows.append(

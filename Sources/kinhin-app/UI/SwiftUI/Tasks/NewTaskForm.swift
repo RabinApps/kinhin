@@ -1,0 +1,86 @@
+import Foundation
+import KinhinKit
+import Observation
+
+/// What is typed into the New Task sheet, validated by the same rules as a `tasks:` entry (`TaskDraft`).
+@MainActor
+@Observable
+final class NewTaskForm: Identifiable {
+    enum Repeat: String, CaseIterable { case cron, every, manual }
+
+    var name = ""
+    var command = ""
+    var repeats = Repeat.cron
+    var cron = "0 2 * * *"
+    var timeZone = TimeZone.current.identifier
+    var every = "6h"
+    var concurrency = TaskConcurrency.forbid
+    var missed = TaskMissedPolicy.skip
+    /// Only the two modes an executor exists for.
+    var mode = TaskRunMode.sandboxed
+    var consent = false
+    var timeoutMinutes = 30
+    var retries = 0
+    var saveError: String?
+
+    func draft() -> TaskDraft {
+        var draft = TaskDraft()
+        draft.name = name
+        draft.run = command
+        switch repeats {
+        case .cron:
+            draft.cron = cron
+            draft.timezone = timeZone
+        case .every: draft.every = every
+        case .manual: break
+        }
+        if mode == .unisolated {
+            draft.isolation = TaskIsolation.none.rawValue
+        } else {
+            // `strict` runs sandboxed only when the runtime says so.
+            draft.runtime = TaskRuntimeKind.sandboxed.rawValue
+        }
+        draft.timeout = "\(timeoutMinutes)m"
+        draft.retries = retries
+        draft.concurrency = concurrency.rawValue
+        draft.missed = missed.rawValue
+        return draft
+    }
+
+    func definition() throws -> TaskDefinition { try draft().definition() }
+
+    /// Why the task cannot be added yet, nil when it can. Empty fields say nothing until typed into.
+    var problem: String? {
+        guard !name.isEmpty, !command.isEmpty else { return nil }
+        do {
+            _ = try definition()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    var canAdd: Bool {
+        !name.isEmpty && !command.isEmpty && problem == nil && (mode != .unisolated || consent)
+    }
+
+    /// The next slots of the schedule being typed, empty when it is not valid yet.
+    func upcoming(after date: Date = Date(), count: Int = 3) -> [Date] {
+        guard let schedule = scheduleOnly else { return [] }
+        var slots: [Date] = []
+        var cursor = date
+        while slots.count < count, let next = schedule.nextRun(after: cursor) {
+            slots.append(next)
+            cursor = next
+        }
+        return slots
+    }
+
+    private var scheduleOnly: TaskSchedule? {
+        var probe = draft()
+        probe.name = "preview"
+        probe.run = "true"
+        // An invalid schedule has no preview; `problem` says why.
+        return (try? probe.definition())?.schedule
+    }
+}

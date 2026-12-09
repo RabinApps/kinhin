@@ -40,7 +40,7 @@ struct DiagnosticsView: View {
 
 /// One check: a dot (green ok, red not), the title, the selectable detail (so fix commands can be copied) and an
 /// orange warning line.
-private struct DiagnosticsRow: View {
+struct DiagnosticsRow: View {
     let row: DiagnosticsModel.Row
 
     var body: some View {
