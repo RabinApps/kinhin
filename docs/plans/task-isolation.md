@@ -205,3 +205,44 @@ drops `sandbox-exec` support. Tier A (VM per task) remains the answer for hostil
 - Test `mise`, `pnpm`/`yarn`, and `--` as the argument terminator.
 - Confirm how `~` expands and add `denyRead` coverage for other secret stores.
 - Measure per-task startup overhead with many tasks.
+
+## 8. Trial: several CI runners in one shared Linux guest (2026-12-09)
+
+The `srt` spike above is about tier B on macOS. This trial is tier B for long-lived CI runners inside a Linux guest, and
+is implemented as `runner_sandbox` ([security.md](../security.md#sandboxed-runners)). It shares the guest kernel, so it
+is weaker than one VM per job.
+
+**Engine: util-linux `unshare` and `setpriv`, not bubblewrap.** No image on the Mac had `bwrap`, and `unshare` is part of
+util-linux, which Ubuntu and Debian always have. Both use the same kernel namespaces.
+
+**Setup:** Apple `container` 1.5.0, kernel 6.18.35, a locally built Ubuntu 24.04 image, `--cap-add SYS_ADMIN`, the
+scripts kinhin generates, stub agents in place of the real ones, two runners.
+
+**Verified in the guest** (GitHub classic and JIT, Gitea, GitLab, Buildkite, Azure DevOps and Bitbucket scripts):
+
+- Each runner ran as `kinhin-rN` with no supplementary groups, empty effective and bounding capabilities and
+  `NoNewPrivs: 1`; a setuid-root binary kept the runner's user ID.
+- Each saw only its own processes, got an empty private `/tmp` and `/dev/shm`, could not list the other's directory,
+  could not mount, and got `ECONNREFUSED` from a stand-in Docker socket.
+- Without `CAP_SYS_ADMIN` registration failed with the sandbox message and no runner started.
+- A Buildkite agent that exited at once failed registration with its log; registering again left no old process.
+- `SIGKILL` of `unshare` took its namespace down (`SIGTERM` did not).
+- A default container (no `SYS_ADMIN`) cannot create the namespaces. Unprivileged user namespaces worked there, but
+  mounting a fresh `/proc` did not.
+- **Ports are shared:** the second runner got `EADDRINUSE`. A separate network namespace (`unshare --net`) came up with
+  only `lo`, so a runner in it could not reach its forge.
+
+**Reasoned, not run:**
+
+- Real runner agents, real jobs and real forges (including whether the Bitbucket and Azure agents work from the copied
+  directory).
+- A Tart Linux guest, and the path where the SSH user is not root and the sandbox is built through `sudo`.
+- Cache mounts and baked toolchains under the sandbox.
+- Any macOS guest. `srt` per runner is not implemented: no image could be tested.
+
+**Not done:**
+
+- Per-runner network namespace. It needs outbound NAT from `pasta` (package `passt`) or `slirp4netns`, or veth with
+  `iproute2` and `nftables`; none was in a local image.
+- A wipe between jobs of one long-lived runner. Instances are still deleted as before.
+

@@ -125,6 +125,7 @@ extension ConfigLoader {
         # tart_path: /opt/homebrew/bin/tart
         # tart_softnet: true   # isolate runner VMs from each other and the LAN (needs softnet; see docs/runtimes.md)
         # Running PRs from outside contributors? Also keep projects[].share_cache off (docs/toolchains.md).
+        # runner_sandbox: true    # sandbox each runner in a shared Linux guest (needs isolation: shared)
         # runner_user_sudo: true  # give kinhin-rN users in shared guests passwordless sudo (default off; docs/security.md)
         # isolation: strict   # strict | shared | none; also per project and per runtimes.routes entry. Unset: strict (one runner per VM, Softnet required, no shared cache)
         # token_ttl: 3000      # seconds to cache the runner registration token

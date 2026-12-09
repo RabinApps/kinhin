@@ -84,7 +84,7 @@ public struct AppleContainerRuntime: Runtime {
                 tag: "container", listVerb: "list", removeVerb: "delete",
                 listNameArguments: ["--quiet"], imageListArguments: ["image", "list", "--quiet"],
                 imageRemoveArguments: ["image", "delete"], runFlags: Self.platformRunFlags(platform),
-                shapeNote: platform == .arm64 ? nil : platform.rawValue),
+                shapeNote: platform == .arm64 ? nil : platform.rawValue, sandboxFlags: ["--cap-add", "SYS_ADMIN"]),
             image: image, cpus: cpus, memoryBytes: memoryBytes,
             poolRunFlags: Self.poolRunFlags(docker: docker, flags: flags), startsDocker: docker,
             buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil,

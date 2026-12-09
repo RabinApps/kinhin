@@ -35,6 +35,7 @@ public struct PartialConfig: Decodable {
     var tartPath: String?
     var tartSoftnet: Bool?
     var runnerUserSudo: Bool?
+    var runnerSandbox: Bool?
     var reserve: PartialReserve?
     var container: PartialContainer?
     var docker: PartialDocker?
@@ -331,6 +332,7 @@ public struct PartialConfig: Decodable {
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
         case runnerUserSudo = "runner_user_sudo"
+        case runnerSandbox = "runner_sandbox"
         case reserve
         case gitea
         case forgejo

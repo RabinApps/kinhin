@@ -125,7 +125,7 @@ directory only it can read; its agent and work directories are mode 0750 and no 
 The guest's SSH user keeps read access to them (on macOS through an ACL entry), so kinhin can still stream logs. See
 [Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms) for the directory layout.
 
-**GitLab, Buildkite, Azure DevOps and Bitbucket are not covered.** Their runners in a shared guest all run as the SSH
+**GitLab, Buildkite, Azure DevOps and Bitbucket are not covered** unless [`runner_sandbox`](#sandboxed-runners) is on. Their runners in a shared guest all run as the SSH
 user (`admin`, with passwordless sudo, in a Tart VM; `root` in a container), and `runner_user_sudo` does not apply to
 them. A job can read a sibling runner's credentials: the GitLab and Buildkite tokens are in the sibling agent's
 environment, the Bitbucket OAuth client secret is in its arguments, and an Azure DevOps agent's credential files are in
@@ -151,6 +151,28 @@ then gets a passwordless sudoers entry in `/etc/sudoers.d/kinhin-rN` (owned by r
 stay without sudo; that covers a guest with no sudo installed and one that has `sudo` but no `visudo`. With sudo, a job can become
 root and read every sibling runner's credentials, so the user boundary no longer protects runners from each other's
 jobs. Single-runner guests and host-mode runners are not affected by either setting.
+
+### Sandboxed runners
+
+`runner_sandbox: true` (top level of `config.yaml`; default off) puts each runner of a Linux guest in its own sandbox, so
+several jobs can share a VM with more between them than a Unix user. It applies only where the isolation mode is not
+`strict`, so set `isolation: shared`; the default (`strict`) already runs one job per VM and ignores it.
+
+- Every forge gives each runner its own user (`kinhin-rN`). GitLab, Buildkite, Azure DevOps and Bitbucket runners get a
+  private copy of their agent in `/opt/kinhin-runners/<runner>`.
+- Each runner has its own PID and mount namespaces and a private `/tmp`, `/var/tmp` and `/dev/shm`, so it cannot list
+  or signal another runner's processes.
+- It has no supplementary groups, no capabilities and `no_new_privs` set, so `sudo` fails and `runner_user_sudo` is
+  ignored. The Docker, containerd and Podman sockets are masked. Jobs that need `apt-get` or Docker will fail.
+
+**This is weaker than one VM per job.** All runners share the guest's kernel and network: a kernel exploit defeats the
+sandbox, and runners can reach each other's listening ports and any network service in the guest. Keep `strict` for code
+you do not trust, including fork pull requests: with `isolation: shared`, a fork's job can be handed to a shared guest.
+A runner that serves more than one job keeps its work directory between them; nothing is wiped per job.
+
+It needs a Linux guest with util-linux and `CAP_SYS_ADMIN`: a Tart Linux VM, or an Apple container (kinhin adds the
+capability). Elsewhere, including macOS guests and Docker containers, registration fails rather than running without a
+sandbox. Host mode ignores the setting.
 
 ## For maintainers: CI and releases
 

@@ -18,6 +18,11 @@ struct BitbucketDescriptor: ForgeDescriptor {
             try RunnerBootstrap.bitbucketRunners(
                 name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens)
         }
+        if request.route.runnerSandbox,
+            let template = guest.sandboxTemplate(vm: "\"$HOME/bitbucket-runner\"", container: "/opt/bitbucket-runner")
+        {
+            return RunnerBootstrap.sandboxedBitbucketScript(runners: try runners(), template: template)
+        }
         switch guest {
         case .tartVM:
             // A tart base VM may be a macOS or a Linux guest; `auto` lets the

@@ -41,7 +41,8 @@ enum StepLogTail {
         while [ "$SECONDS" -lt 21600 ]; do
           for f in "$HOME"/actions-runner*/_diag/pages/*.log /opt/actions-runner*/_diag/pages/*.log \
                    "$HOME"/azure-agent/*/_diag/pages/*.log /opt/azure-agent/*/_diag/pages/*.log \
-                   "$HOME"/gitea-runner/run-*/joblogs/*.log /opt/gitea-runner/run-*/joblogs/*.log; do
+                   "$HOME"/gitea-runner/run-*/joblogs/*.log /opt/gitea-runner/run-*/joblogs/*.log \\
+                   /opt/kinhin-runners/*/_diag/pages/*.log; do
             [ -f "$f" ] || continue
             k="$(printf '%s' "$f" | tr '/ ' '__')"
             if [ ! -f "$d/$k.ord" ]; then
