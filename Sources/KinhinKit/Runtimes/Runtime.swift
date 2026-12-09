@@ -85,17 +85,18 @@ public struct RepoRoute: Sendable, Equatable {
     /// per-project `image` (baked with `toolchains`) its record was bound to.
     public static func from(
         config: KinhinConfig, image: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
-        cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard
+        cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard,
+        ephemeral: Bool? = nil
     ) -> RepoRoute {
         RepoRoute(
             repo: config.repo,
             image: image ?? config.image,
-            ephemeral: config.vm.ephemeral,
+            ephemeral: ephemeral ?? config.vm.ephemeral,
             bootTimeout: config.vmBootTimeout,
             cacheMount: cacheMount,
             toolchains: toolchains,
             cacheScope: cacheScope,
-            runnerUserSudo: config.runnerUserSudo == true,
+            runnerUserSudo: config.runnerUserSudo == true && isolation.runnerUserSudo,
             isolation: isolation
         )
     }
