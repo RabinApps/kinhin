@@ -23,8 +23,8 @@ public enum SandboxError: LocalizedError, Equatable {
         case .relativePath(let path): return "sandbox paths must be absolute, got '\(path)'"
         case .hostRunnersUnsupported(let scope):
             return "\(scope) asks for isolation on the host, but kinhin cannot run a CI runner agent inside the "
-                + "sandbox yet (git cannot write .git/config there, so checkouts fail); no runner was started. Use a "
-                + "VM or container runtime, or set isolation: none on the route (it needs consent: true)"
+                + "sandbox yet; no runner was started. Use a VM or container runtime, or set isolation: none on the "
+                + "route (it needs consent: true)"
         }
     }
 }

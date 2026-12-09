@@ -54,6 +54,54 @@ final class SandboxLiveTests: XCTestCase {
             "destroy removes the run's directory")
     }
 
+    func testASandboxedTaskCanCloneAndCommitButNotInstallHooks() async throws {
+        let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
+        let requirements = SandboxRequirements(locate: { name in
+            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+        })
+        let (checks, tools) = try await requirements.probe()
+        try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
+
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "kinhin live \(UUID().uuidString)", isDirectory: true)
+        let source = base.appendingPathComponent("source", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }  // scratch directory
+        let git = "git -c user.name=t -c user.email=t@example.com"
+        let setup = try await Shell().run(
+            ["/bin/sh", "-c", "git init -q && \(git) commit -q --allow-empty -m first"], cwd: source, timeout: 60)
+        XCTAssertEqual(setup.exitCode, 0, setup.stderr)
+        let sourceConfig = source.appendingPathComponent(".git/config")
+        let before = try Data(contentsOf: sourceConfig)
+
+        let executor = SandboxTaskExecutor(
+            launcher: SrtLauncher(requirements: requirements),
+            workRoot: base.appendingPathComponent("work root", isDirectory: true))
+        let task = TaskDefinition(
+            name: "live",
+            run: """
+                git clone -q \(SrtLauncher.quoted(source.path)) checkout && cd checkout || exit 1
+                git config user.name t && \(git) commit -q --allow-empty -m second || exit 1
+                git log --format=%s
+                echo hook > .git/hooks/pre-commit && echo hook-written
+                echo '[x]' >> \(SrtLauncher.quoted(sourceConfig.path)) && echo source-written
+                exit 0
+                """,
+            isolation: .shared)
+        let execution = try await executor.start(
+            TaskExecutionRequest(task: task, runID: "run-1", attempt: 1, environment: [:]))
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        let code = try await execution.wait()
+        await execution.destroy()
+
+        XCTAssertEqual(code, 0, output)
+        XCTAssertTrue(output.contains("second\nfirst"), output)
+        XCTAssertFalse(output.contains("hook-written"), output)
+        XCTAssertFalse(output.contains("source-written"), output)
+        XCTAssertEqual(try Data(contentsOf: sourceConfig), before)
+    }
+
     func testCancellingEndsTheTasksChildProcesses() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
         let requirements = SandboxRequirements(locate: { name in
