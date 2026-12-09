@@ -50,24 +50,8 @@ extension KeychainTokenStore {
         }
     }
 
-    /// Set while a write still runs on its worker, after its caller gave up on it.
-    private static let writePending = Locked(false)
-
-    /// Takes the write gate, waiting up to `timeout` for an earlier write to finish. The test and the set happen
-    /// under one lock, so two callers cannot both see the gate open and write at once.
-    private static func takeWriteGate(timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while true {
-            let taken = writePending.withLock { pending in
-                guard !pending else { return false }
-                pending = true
-                return true
-            }
-            if taken { return true }
-            if Date() >= deadline { return false }
-            Thread.sleep(forTimeInterval: 0.01)
-        }
-    }
+    /// Shared by every token write, so one add, update or delete runs at a time.
+    private static let writeGate = KeychainWriteGate()
 
     /// A write (add, update or delete) with the fail-fast timeout above, ordered after any earlier write that timed
     /// out.
@@ -78,9 +62,9 @@ extension KeychainTokenStore {
     /// keychain. A write that never finishes keeps the gate shut, so later writes fail fast like it did instead of
     /// racing it.
     static func timedWrite(timeout: TimeInterval = 5, _ operation: @escaping @Sendable () -> OSStatus) -> OSStatus {
-        guard takeWriteGate(timeout: timeout) else { return errSecInteractionNotAllowed }
+        guard writeGate.take(timeout: timeout) else { return errSecInteractionNotAllowed }
         return timedSecItemCall(timeout: timeout, operation) {
-            writePending.withLock { $0 = false }
+            writeGate.release()
         }
     }
 
