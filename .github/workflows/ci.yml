@@ -24,6 +24,7 @@ jobs:
     outputs:
       swift: ${{ steps.select.outputs.swift }}
       filter: ${{ steps.select.outputs.filter }}
+      tsan: ${{ steps.select.outputs.tsan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +40,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/ci-changes.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'swift=true\nfilter=\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'swift=true\nfilter=\ntsan=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -117,9 +118,10 @@ jobs:
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
   tsan:
-    # ThreadSanitizer pass over shared state: serial (~5–10 min), so it runs
-    # on demand and nightly rather than on every push.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: changes
+    # ThreadSanitizer pass over shared state: serial (~5–10 min). It runs nightly, on manual dispatch, and on a pull
+    # request whose changes job selects it (scripts/ci-changes.sh: shared-state files such as the keychain write gate).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (needs.changes.outputs.tsan == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: kinhin-xcode
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -230,7 +232,7 @@ jobs:
     # self-hosted), and a skipped job reports success, so this fails only when something failed or was cancelled,
     # including `changes` itself, or when needed Swift work did not run. `if: always()` makes it run (and report) even when a dependency failed.
     if: always()
-    needs: [changes, test, fork, docs]
+    needs: [changes, test, fork, docs, tsan]
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     steps:
       - name: Require every job that ran to pass
@@ -239,6 +241,8 @@ jobs:
           SWIFT: ${{ needs.changes.outputs.swift }}
           TEST: ${{ needs.test.result }}
           FORK: ${{ needs.fork.result }}
+          TSAN: ${{ needs.changes.outputs.tsan }}
+          TSAN_RESULT: ${{ needs.tsan.result }}
         run: |
           echo "job results: $RESULTS"
           case " $RESULTS " in
@@ -248,5 +252,11 @@ jobs:
           # `test` (self-hosted) or `fork` (fork PRs) must have succeeded. This catches an `if:` edit that skips both.
           if [ "$SWIFT" = "true" ] && [ "$TEST" != "success" ] && [ "$FORK" != "success" ]; then
             echo "::error::changes selected Swift work but neither test nor fork succeeded (test=$TEST fork=$FORK)"
+            exit 1
+          fi
+          # The same guard for ThreadSanitizer: a selected pass that skips would report success through the results
+          # check above, so require the selection and the run to agree.
+          if [ "$TSAN" = "true" ] && [ "$TSAN_RESULT" != "success" ] && [ "$FORK" != "success" ]; then
+            echo "::error::changes selected ThreadSanitizer but it did not succeed (tsan=$TSAN_RESULT)"
             exit 1
           fi

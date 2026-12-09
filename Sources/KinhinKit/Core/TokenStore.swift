@@ -98,16 +98,7 @@ public enum KeychainTokenStore {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if update == errSecItemNotFound {
-            var add = query
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let status = secItemAdd(add as CFDictionary)
-            guard status == errSecSuccess else { throw TokenError.unhandled(status) }
-        } else if update != errSecSuccess {
-            throw TokenError.unhandled(update)
-        }
+        try upsert(token: token, accountName: account(for: forge, name: name), query: query, attributes: attributes)
     }
 
     /// Legacy GitHub-only overload (existing call sites).
@@ -146,6 +137,11 @@ public enum KeychainTokenStore {
             Log.warn("keychain", "legacy token migration failed: \(error.localizedDescription)")
         }
         return legacy
+    }
+
+    /// Reads one item's token by service and account (the timed-write reconcile in `TokenStore+TimedSecItem.swift`).
+    static func loadStoredValue(from service: String, account: String) throws -> String? {
+        try load(from: service, account: account)
     }
 
     private static func load(from service: String, account: String) throws -> String? {
@@ -189,7 +185,17 @@ public enum KeychainTokenStore {
             kSecAttrAccount as String: account,
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
-        return secItemDelete(query as CFDictionary)
+        let status = secItemDelete(query as CFDictionary)
+        guard status == errSecInteractionNotAllowed else { return status }
+        // A timed-out delete may still land on its worker: wait it out, then report what the Keychain holds, so a
+        // reset does not report a wipe that stayed behind — or miss one that landed after its caller gave up.
+        guard writeGate.waitUntilFree(timeout: 10) else { return status }
+        do {
+            let remaining = try loadStoredValue(from: service, account: account)
+            return remaining == nil ? errSecSuccess : status
+        } catch {
+            return status
+        }
     }
 
     // MARK: - Reset (bulk delete)
@@ -386,13 +392,7 @@ extension KeychainTokenStore {
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if update == errSecItemNotFound {
-            let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
-            guard status == errSecSuccess else { throw TokenError.unhandled(status) }
-        } else if update != errSecSuccess {
-            throw TokenError.unhandled(update)
-        }
+        try upsert(token: token, accountName: alertsAccount(name), query: query, attributes: attributes)
     }
 
     /// Whether a token is stored under `name`, without exposing it. Throws when the Keychain refuses to answer, so
@@ -439,12 +439,6 @@ extension KeychainTokenStore {
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if update == errSecItemNotFound {
-            let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
-            guard status == errSecSuccess else { throw TokenError.unhandled(status) }
-        } else if update != errSecSuccess {
-            throw TokenError.unhandled(update)
-        }
+        try upsert(token: token, accountName: telemetryAccount(name), query: query, attributes: attributes)
     }
 }
