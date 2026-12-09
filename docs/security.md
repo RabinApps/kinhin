@@ -8,6 +8,9 @@ What kinhin protects, what it leaves to you, and the settings to turn on if your
 
 Every job runs in a fresh VM or container that is deleted afterwards, but VMs run on the same Mac and (for Tart) the same virtual network. The risks that matter are a job reaching another job's VM, your LAN or your Mac; a job reading the credentials its runner registered with; and a job leaving something behind for a later job. Host mode (`runtime: host`) has no isolation at all: use it for repositories you fully trust.
 
+For the three isolation tiers kinhin is moving toward (a VM per task, a sandboxed task, none) and what each does and does
+not protect, see [Isolation](isolation.md). Those tiers are planned: this page describes what ships today.
+
 ## If you run untrusted PRs: turn these on
 
 Public repository? Start with [Running kinhin for an open-source project](open-source.md): keeping fork pull
@@ -94,6 +97,10 @@ A runtime install you approve in
 - **Docker runners keep Docker's default capabilities** (jobs commonly `apt-get` and `sudo`). kinhin adds a pids limit; for stronger isolation prefer Tart VMs.
 - **The toolchain cache is shared, writable and trusted by later jobs** when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
+- **Isolation has not been verified against a hostile job.** Unit tests prove kinhin matches its fakes, not that a job
+  cannot read a sibling's files, ports or tokens, plant cache entries or reach your LAN. A hostile-job test suite is
+  planned; until it exists and passes, treat each limit above as a known gap rather than a tested guarantee
+  ([Isolation](isolation.md#what-is-not-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 
 ## What stays your responsibility
