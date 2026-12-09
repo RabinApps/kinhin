@@ -1,0 +1,181 @@
+import Foundation
+
+/// One task instance: how it is built and how scripts reach it.
+struct TaskGuest: Sendable {
+    let name: String
+    let runtime: any Runtime
+    let route: RepoRoute
+    let limits: TaskSlotLimits
+    let running: @Sendable () async throws -> [TaskSlotOccupant]
+    /// Runs a script in the guest over stdin, handing over stdout as it is written.
+    let stream:
+        @Sendable (_ address: String?, _ script: String, _ onOutput: @escaping @Sendable (String) -> Void)
+            async throws -> ShellResult
+
+    var bootTimeout: TimeInterval { TimeInterval(route.bootTimeout) }
+
+    static let workDirectory = "\"$HOME/kinhin-task\""
+    static let prepareScript = "mkdir -p \(workDirectory)\n"
+}
+
+/// One attempt running in its own VM or container.
+struct VMTaskExecution: TaskExecution {
+    let output: AsyncStream<String>
+    let process: Task<Int32, Error>
+    let guest: TaskGuest
+    let address: String?
+    let slots: TaskInstanceSlots
+
+    static func start(
+        guest: TaskGuest, address: String?, request: TaskExecutionRequest, slots: TaskInstanceSlots
+    ) -> VMTaskExecution {
+        let (stream, continuation) = AsyncStream<String>.makeStream()
+        let script = script(for: request)
+        let process = Task<Int32, Error> {
+            defer { continuation.finish() }
+            let result = try await guest.stream(address, script) { continuation.yield($0) }
+            try Task.checkCancellation()
+            // The script's stderr is in stdout; what is left here is the transport itself failing.
+            if result.exitCode != 0, !result.stderr.isEmpty { continuation.yield(result.stderr) }
+            return result.exitCode
+        }
+        return VMTaskExecution(output: stream, process: process, guest: guest, address: address, slots: slots)
+    }
+
+    /// The program the guest shell reads on stdin. The braces make it read all of it first, so a command in `run`
+    /// that reads stdin gets nothing instead of the rest of the script.
+    static func script(for request: TaskExecutionRequest) -> String {
+        var variables = request.environment
+        variables["KINHIN_TASK"] = request.task.name
+        variables["KINHIN_TASK_RUN_ID"] = request.runID
+        variables["KINHIN_TASK_ATTEMPT"] = String(request.attempt)
+        var lines = ["exec 2>&1", "{", RunnerBootstrap.guestLoginPathPrelude]
+        for (name, value) in variables.sorted(by: { $0.key < $1.key }) {
+            lines.append("export \(name)=\(HostTaskExecutor.singleQuoted(value))")
+        }
+        lines.append("cd \(TaskGuest.workDirectory) || exit 125")
+        lines.append(request.task.run)
+        lines.append("} </dev/null")
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    func wait() async throws -> Int32 {
+        try await process.value
+    }
+
+    func cancel() async {
+        process.cancel()
+    }
+
+    func destroy() async {
+        process.cancel()
+        await Self.destroy(guest, slots: slots)
+    }
+
+    /// Tears the instance down and frees its slot. Detached: a cancelled caller must not skip it.
+    static func destroy(_ guest: TaskGuest, slots: TaskInstanceSlots) async {
+        await Task.detached {
+            for attempt in 1...2 {
+                do {
+                    try await guest.runtime.teardown(id: guest.name)
+                    break
+                } catch {
+                    let outcome = attempt == 1 ? "retrying" : "delete it by hand"
+                    Log.warn("tasks", "removing \(guest.name) failed, \(outcome): \(error.localizedDescription)")
+                }
+            }
+            await slots.release(guest.name)
+        }.value
+    }
+
+    // MARK: - Artifacts
+
+    /// The guest is not trusted: nothing it sends is unpacked on this Mac. Each file's name is checked, its bytes
+    /// come back as base64 and this side writes them.
+    func collectArtifacts(matching patterns: [String], into destination: URL) async throws -> [String] {
+        guard !patterns.isEmpty else { return [] }
+        let marker = "kinhin-artifact-\(UUID().uuidString)"
+        let listing = try await guestOutput(Self.listScript(marker: marker))
+        let selected = Self.select(Self.parseListing(listing, marker: marker), matching: patterns)
+        guard !selected.isEmpty else { return [] }
+        let transfer = try await guestOutput(Self.fetchScript(selected, marker: marker))
+        let parts = transfer.components(separatedBy: marker).dropFirst().dropLast()
+        guard parts.count == selected.count else {
+            throw TaskError.runtime("the guest returned \(parts.count) of \(selected.count) artifacts")
+        }
+        var copied: [String] = []
+        var bytes = 0
+        for (path, encoded) in zip(selected, parts) {
+            guard let data = Data(base64Encoded: String(encoded), options: .ignoreUnknownCharacters) else {
+                throw TaskError.runtime("the guest sent artifact \(path) unreadably")
+            }
+            bytes += data.count
+            // The listed sizes are the guest's word; this is the limit.
+            guard bytes <= HostTaskExecutor.maxArtifactBytes else { break }
+            let target = destination.appendingPathComponent(path)
+            try Paths.createPrivateDirectory(target.deletingLastPathComponent())
+            try Paths.writePrivateFile(data, to: target)
+            copied.append(path)
+        }
+        return copied
+    }
+
+    private func guestOutput(_ script: String) async throws -> String {
+        let result = try await guest.runtime.execRegistration(guest.name, ip: address, script, timeout: 600)
+        guard result.succeeded else {
+            throw TaskError.runtime("reading artifacts from the guest failed: \(result.failureExcerpt)")
+        }
+        return result.stdout
+    }
+
+    /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed).
+    static func listScript(marker: String) -> String {
+        """
+        cd \(TaskGuest.workDirectory) || exit 1
+        printf '%s' '\(marker)'
+        find . -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
+        """
+    }
+
+    static func fetchScript(_ paths: [String], marker: String) -> String {
+        var lines = ["cd \(TaskGuest.workDirectory) || exit 1"]
+        for path in paths {
+            lines.append("printf '%s' '\(marker)'")
+            lines.append("base64 < \(HostTaskExecutor.singleQuoted("./" + path)) || exit 1")
+        }
+        lines.append("printf '%s' '\(marker)'")
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    static func parseListing(_ output: String, marker: String) -> [(path: String, size: Int)] {
+        guard let start = output.range(of: marker) else { return [] }
+        return output[start.upperBound...].split(separator: "\0").compactMap { entry in
+            let fields = entry.split(separator: " ", maxSplits: 1)
+            guard fields.count == 2, let size = Int(fields[0]), size >= 0, fields[1].hasPrefix("./") else {
+                return nil
+            }
+            let path = String(fields[1].dropFirst(2))
+            let components = path.split(separator: "/", omittingEmptySubsequences: false)
+            guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+            return (path, size)
+        }
+    }
+
+    /// The matching paths, sorted, within the same file and byte limits as `HostTaskExecution`.
+    static func select(_ files: [(path: String, size: Int)], matching patterns: [String]) -> [String] {
+        var selected: [String] = []
+        var bytes = 0
+        for file in files.sorted(by: { $0.path < $1.path })
+        where patterns.contains(where: { fnmatch($0, file.path, 0) == 0 }) {
+            guard selected.count < HostTaskExecutor.maxArtifactFiles,
+                file.size <= HostTaskExecutor.maxArtifactBytes - bytes
+            else {
+                Log.warn("tasks", "artifact limit reached; \(file.path) and later files were not collected")
+                break
+            }
+            selected.append(file.path)
+            bytes += file.size
+        }
+        return selected
+    }
+}
