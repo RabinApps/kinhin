@@ -43,23 +43,27 @@ final class MainWindowTabsTests: MainWindowTestCase {
     // MARK: - Section structure
 
     func testSectionsInSidebarOrder() {
-        XCTAssertEqual(MainSection.allCases, [.fleet, .runtimes, .accounts, .toolchains, .diagnostics, .settings])
+        XCTAssertEqual(
+            MainSection.allCases,
+            [.fleet, .tasks, .runtimes, .accounts, .toolchains, .isolation, .diagnostics, .settings])
         XCTAssertEqual(
             MainSection.allCases.map(\.label),
-            ["Fleet", "Runtimes", "Accounts", "Toolchains", "Diagnostics", "Settings"])
+            [
+                "Fleet", "Tasks", "Runtimes", "Accounts", "Toolchains", "Isolation", "Diagnostics", "Settings",
+            ])
         XCTAssertEqual(
-            DiagnosticsPane.allCases.map(\.label), ["Health", "Logs", "Benchmarks", "Containers", "Tools"])
+            DiagnosticsPane.allCases.map(\.label), ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation"])
     }
 
     func testSidebarIsHiddenWhileSetupIsUnfinished() {
-        XCTAssertEqual(tabs.visibleSections.count, 6, "a configured app shows every section")
+        XCTAssertEqual(tabs.visibleSections.count, 8, "a configured app shows every section")
 
         tabs.setupIncomplete = true
         XCTAssertEqual(tabs.visibleSections, [], "only the wizard is shown")
         XCTAssertTrue(tabs.isGatedBySetup)
 
         tabs.setupIncomplete = false
-        XCTAssertEqual(tabs.visibleSections.count, 6, "finishing setup reveals the sidebar")
+        XCTAssertEqual(tabs.visibleSections.count, 8, "finishing setup reveals the sidebar")
     }
 
     func testWindowStartsOnFleet() {
@@ -87,7 +91,7 @@ final class MainWindowTabsTests: MainWindowTestCase {
         // Finishing removes the gate and hands the window to Fleet.
         finishSetupForTesting()
         XCTAssertEqual(tabs.selectedSection, .fleet)
-        XCTAssertEqual(tabs.visibleSections.count, 6)
+        XCTAssertEqual(tabs.visibleSections.count, 8)
         XCTAssertNil(models.wizardModel)
         XCTAssertEqual(delegate.setupFinishedCalls, 1, "the delegate re-bootstraps the engine")
     }
@@ -216,6 +220,8 @@ final class MainWindowTabsTests: MainWindowTestCase {
                     models.runtimesModel?.loads ?? 0, 1, "Runtimes hosts the Budget card and Routing")
             case .accounts: XCTAssertNotNil(models.connectModel, "Accounts builds Connect")
             case .toolchains: XCTAssertNotNil(models.toolchainsModel)
+            case .tasks: XCTAssertNotNil(models.tasksModel)
+            case .isolation: XCTAssertNotNil(models.isolationModel)
             case .diagnostics: XCTAssertNotNil(models.diagnosticsModel)
             case .settings: XCTAssertEqual(models.appModel.launchMode, .mainWindowAndMenuBar)
             }

@@ -34,7 +34,8 @@ final class MainTabsModelTests: MainWindowTestCase {
 
     func testSidebarHoldsTheSixSectionsInOrderAndHidesWhileSetupGates() {
         XCTAssertEqual(
-            tabs.visibleSections, [.fleet, .runtimes, .accounts, .toolchains, .diagnostics, .settings])
+            tabs.visibleSections,
+            [.fleet, .tasks, .runtimes, .accounts, .toolchains, .isolation, .diagnostics, .settings])
         fleet.setupIncomplete = true
         XCTAssertEqual(tabs.visibleSections, [], "no sidebar while setup gates the window")
         XCTAssertTrue(tabs.isGatedBySetup)
@@ -112,7 +113,7 @@ final class MainTabsModelTests: MainWindowTestCase {
         XCTAssertTrue(tabs.isGatedBySetup)
         try XCTUnwrap(models.wizardModel).onFinished?()
         XCTAssertFalse(tabs.isGatedBySetup)
-        XCTAssertEqual(tabs.visibleSections.count, 6)
+        XCTAssertEqual(tabs.visibleSections.count, 8)
         XCTAssertEqual(tabs.selectedSection, .fleet)
         tabs.select(.settings)
         XCTAssertEqual(tabs.selectedSection, .settings, "navigation works again")
@@ -276,7 +277,10 @@ final class MainTabsModelTests: MainWindowTestCase {
     func testEverySectionHasADistinctSidebarIconFromTheDesign() {
         XCTAssertEqual(
             MainSection.allCases.map(\.symbol),
-            ["server.rack", "cpu", "person.2", "wrench.and.screwdriver", "stethoscope", "gearshape"])
+            [
+                "server.rack", "clock", "cpu", "person.2", "wrench.and.screwdriver", "lock.shield", "stethoscope",
+                "gearshape",
+            ])
         XCTAssertEqual(Set(MainSection.allCases.map(\.symbol)).count, MainSection.allCases.count)
     }
 
