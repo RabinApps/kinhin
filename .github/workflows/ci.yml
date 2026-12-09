@@ -167,6 +167,51 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: kinhin-xcode
     steps:
+      - name: Keychain diagnostics (temporary)
+        run: |
+          set +e
+          t() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
+          set -x
+          id; echo "HOME=$HOME USER=${USER:-} LOGNAME=${LOGNAME:-}"; sw_vers
+          launchctl managername || true; launchctl manageruid || true
+          ls -la "$HOME" "$HOME/Library" "$HOME/Library/Keychains" 2>&1 || true
+          t 20 security default-keychain; echo "rc=$?"
+          t 20 security list-keychains; echo "rc=$?"
+          t 20 security login-keychain; echo "rc=$?"
+          ps -axo user,pid,etime,command | grep -E "secd|securityd|SecurityAgent|keybag|trustd" | grep -v grep || true
+          cat > "$RUNNER_TEMP/kc.swift" <<'SWIFT'
+          import Foundation
+          import Security
+          let svc = "com.kinhin.diag.\(UUID().uuidString)"
+          func q(_ extra: [String: Any]) -> [String: Any] {
+            var d: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc, kSecAttrAccount as String: "a"]
+            for (k, v) in extra { d[k] = v }
+            return d
+          }
+          let mode = CommandLine.arguments.dropFirst().first ?? "plain"
+          var extra: [String: Any] = [kSecValueData as String: Data("x".utf8)]
+          if mode == "accessible" { extra[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }
+          if mode == "dp" { extra[kSecUseDataProtectionKeychain as String] = true }
+          print("mode=\(mode) start", Date()); fflush(stdout)
+          let s = SecItemAdd(q(extra) as CFDictionary, nil)
+          print("SecItemAdd=\(s) \(SecCopyErrorMessageString(s, nil) as String? ?? "")", Date()); fflush(stdout)
+          let d = SecItemDelete(q([:]) as CFDictionary)
+          print("SecItemDelete=\(d)")
+          SWIFT
+          swiftc -o "$RUNNER_TEMP/kc" "$RUNNER_TEMP/kc.swift"
+          for m in plain accessible dp; do t 45 "$RUNNER_TEMP/kc" $m; echo "kc $m rc=$?"; done
+          t 30 security add-generic-password -s com.kinhin.diag.cli -a a -w x; echo "cli add rc=$?"
+          t 30 security delete-generic-password -s com.kinhin.diag.cli -a a >/dev/null; echo "cli del rc=$?"
+          echo "--- with a scratch keychain ---"
+          KC="$RUNNER_TEMP/diag.keychain-db"
+          t 20 security create-keychain -p "" "$KC"; echo "create rc=$?"
+          t 20 security unlock-keychain -p "" "$KC"; echo "unlock rc=$?"
+          t 20 security list-keychains -d user -s "$KC"; echo "list rc=$?"
+          t 20 security default-keychain -d user -s "$KC"; echo "default rc=$?"
+          t 20 security default-keychain; t 20 security list-keychains
+          for m in plain accessible; do t 45 "$RUNNER_TEMP/kc" $m; echo "kc+scratch $m rc=$?"; done
+          ls -la "$HOME/Library/Keychains" "$HOME/Library/Preferences" 2>&1 | head -30
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check toolchain
