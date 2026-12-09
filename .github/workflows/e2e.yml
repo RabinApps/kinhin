@@ -63,7 +63,9 @@ jobs:
 
       - name: Check the machine
         run: |
-          docker info --format 'docker {{.ServerVersion}}'
+          # Docker is optional: the quick tier and the Tart lanes do not need it.
+          docker info --format 'docker {{.ServerVersion}}' 2>/dev/null \
+            || echo 'docker is not available; the Docker lanes are skipped'
           container system status || true
           tart --version
           df -h /System/Volumes/Data | tail -1

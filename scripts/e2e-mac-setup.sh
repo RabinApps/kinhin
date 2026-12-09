@@ -6,6 +6,7 @@
 #   scripts/e2e-mac-setup.sh prepare                  install tools, start the runtimes (run as the runner user)
 #   scripts/e2e-mac-setup.sh register                 download, register and start the runner (run as the runner user)
 #   scripts/e2e-mac-setup.sh status                   read-only: runner state and recent e2e runs
+#   scripts/e2e-mac-setup.sh token                    print a one-hour runner token (needs an admin account)
 #   scripts/e2e-mac-setup.sh unregister               stop the runner and remove it from GitHub
 #   scripts/e2e-mac-setup.sh verify --tier quick      dispatch e2e.yml and watch it (runs code on this Mac)
 #
@@ -14,6 +15,10 @@
 # The work is split over two sessions because Docker Desktop, the Apple container system, Tart images and the
 # runner's login item all belong to a macOS user: `create-user` runs in your admin account, `prepare` and
 # `register` run in the runner account after one GUI login. `check`, `status` and `verify` work from either.
+#
+# The runner account never needs a `gh` login: mint a token with `token` in an admin account and pipe it into
+# `register --token-stdin` (or `unregister --token-stdin`, with `token --remove`). A login there would let any
+# job on this Mac act as that administrator.
 #
 # What it deliberately does not do: install Xcode, turn on automatic login, change a running fleet's reserve,
 # run scripts/e2e.sh locally, edit the schedules in .github/workflows/e2e.yml, or touch an existing kinhin,
@@ -30,10 +35,12 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 usage() {
     cat >&2 <<'EOF'
-usage: scripts/e2e-mac-setup.sh <check|create-user|prepare|register|status|unregister|verify> [options]
+usage: scripts/e2e-mac-setup.sh <check|create-user|prepare|register|status|token|unregister|verify> [options]
 
   --dry-run                print every command, change nothing (check and status are always read-only)
   --yes                    do not ask before a step that changes the Mac
+  --token-stdin            read the runner token from stdin (`register` and `unregister`) instead of minting it
+  --remove                 with `token`: print a removal token for `unregister` instead of a registration token
   --user NAME              the macOS runner account (default kinhin-e2e)
   --repo OWNER/NAME        GitHub repository (default RabinApps/kinhin, or GITHUB_REPOSITORY)
   --runner-name NAME       the runner's name on GitHub (default <hostname>-e2e)
@@ -56,12 +63,16 @@ labels=kinhin-e2e
 want_docker=1
 pull_tart_bases=0
 tier=quick
+token_stdin=0
+token_remove=0
 
 while (( $# )); do
     case "$1" in
-        check|create-user|prepare|register|status|unregister|verify) command=$1 ;;
+        check|create-user|prepare|register|status|token|unregister|verify) command=$1 ;;
         --dry-run) dry=1 ;;
         --yes) assume_yes=1 ;;
+        --token-stdin) token_stdin=1 ;;
+        --remove) token_remove=1 ;;
         --no-docker) want_docker=0 ;;
         --pull-tart-bases) pull_tart_bases=1 ;;
         --user|--repo|--runner-name|--labels|--tier)
@@ -82,6 +93,12 @@ done
 
 [[ $tier == quick || $tier == local ]] || die "--tier must be quick or local"
 [[ $repo == */* ]] || die "--repo needs OWNER/NAME"
+
+# The workflow requires the kinhin-e2e label, so keep it when the operator adds more.
+case ",$labels," in
+    *,kinhin-e2e,*) ;;
+    *) labels="kinhin-e2e,$labels" ;;
+esac
 
 runner_name="${runner_name:-$(hostname -s)-e2e}"
 runner_home="$HOME/actions-runner-e2e"
@@ -199,14 +216,45 @@ runner_group_state() {
     fi
 }
 
-# registered_runner WANT: one line per runner that carries exactly that label: NAME|STATUS|LABELS.
+# registered_runner WANT: one line per runner that carries every label in the comma list WANT: NAME|STATUS|LABELS.
+# Returns 2 when the list cannot be read, so a caller cannot report an API failure as "no runner registered".
 registered_runner() {
-    local want=$1
-    command -v gh >/dev/null 2>&1 || return 0
-    gh api "repos/$repo/actions/runners" \
-        --jq ".runners[] | \"\(.name)|\(.status)|\([.labels[].name] | join(\",\"))\"" 2>/dev/null \
-        | awk -F'|' -v want="$want" '{ n = split($3, labels, ","); for (i = 1; i <= n; i++) if (labels[i] == want) { print; break } }' \
-        || true
+    local want=$1 list
+    command -v gh >/dev/null 2>&1 || { echo "gh is not installed, so the runner list is unknown" >&2; return 2; }
+    list=$(gh api "repos/$repo/actions/runners" \
+        --jq ".runners[] | \"\(.name)|\(.status)|\([.labels[].name] | join(\",\"))\"" 2>/dev/null) || {
+        echo "cannot read the runners of $repo; check gh auth and the network" >&2
+        return 2
+    }
+    awk -F'|' -v want="$want" '
+        BEGIN { n = split(want, needs, ",") }
+        {
+            have = "," $3 ","
+            for (i = 1; i <= n; i++) if (index(have, "," needs[i] ",") == 0) next
+            print
+        }' <<< "$list"
+    return 0
+}
+
+# runner_configured: the agent name in $runner_home/.runner, or "" when that folder holds no configuration.
+# config.sh refuses to run while this file exists, so register and unregister check it first.
+runner_configured() {
+    [[ -f $runner_home/.runner ]] || return 0
+    command -v jq >/dev/null 2>&1 || { echo ""; return 0; }
+    jq -r '.agentName // ""' "$runner_home/.runner" 2>/dev/null || echo ""
+}
+
+# read_token WHAT: one line from stdin for --token-stdin. Never printed, logged or stored.
+read_token() {
+    local what=$1 token
+    if (( dry )); then
+        echo "<token>"
+        return 0
+    fi
+    IFS= read -r token || true
+    [[ -n ${token:-} ]] \
+        || die "no $what on stdin; run '$0 token' in an admin account and pipe it in"
+    printf '%s' "$token"
 }
 
 # xcode_state: "xcode" with a full Xcode, "clt" with the Command Line Tools only, "none" without either.
@@ -254,7 +302,14 @@ cmd_check() {
 
     case "$(xcode_state)" in
         xcode)
-            check_item ok "Xcode" "$(xcodebuild -version 2>/dev/null | head -1) at $(xcode-select -p)"
+            local xcode_version xcode_path
+            xcode_path=$(xcode-select -p)
+            xcode_version=$(xcodebuild -version 2>/dev/null | awk 'NR == 1 { print $2 }')
+            if [[ -n $xcode_version ]] && (( ${xcode_version%%.*} >= 26 )); then
+                check_item ok "Xcode" "Xcode $xcode_version at $xcode_path"
+            else
+                check_item fail "Xcode" "Xcode ${xcode_version:-unknown} at $xcode_path; the suite needs Xcode 26 or later"
+            fi
             ;;
         clt)
             check_item fail "Xcode" "Command Line Tools only; install full Xcode 26, then: sudo xcode-select -s /Applications/Xcode.app"
@@ -319,7 +374,7 @@ cmd_check() {
             check_item ok "gh admin" "can read and change this repository's runners"
             ;;
         no)
-            check_item fail "gh admin" "the account is not a repository admin; runner registration needs admin"
+            check_item warn "gh admin" "not a repository admin; that is fine in the runner account (mint a token with '$0 token' instead)"
             ;;
         unknown)
             check_item warn "gh admin" "cannot tell: gh is missing or not logged in (gh auth login)"
@@ -341,9 +396,10 @@ cmd_check() {
     esac
 
     local runners
-    runners=$(registered_runner "$labels")
-    if [[ -z $runners ]]; then
-        check_item warn "runner label" "no runner with the label '$labels' yet; run create-user, prepare and register"
+    if ! runners=$(registered_runner "$labels"); then
+        check_item warn "runner label" "cannot read the runner list of $repo (see the message above)"
+    elif [[ -z $runners ]]; then
+        check_item warn "runner label" "no runner with the labels '$labels' yet; run create-user, prepare and register"
     else
         while IFS='|' read -r name status runner_labels; do
             [[ -n $name ]] || continue
@@ -462,44 +518,85 @@ cmd_prepare() {
 
 # --- register ------------------------------------------------------------------------------------
 
+# runner_release_tag: the latest actions/runner tag, from gh when it works, else the public API (no login needed).
+runner_release_tag() {
+    local tag=""
+    if command -v gh >/dev/null 2>&1; then
+        tag=$(gh api repos/actions/runner/releases/latest --jq .tag_name 2>/dev/null) || tag=""
+    fi
+    if [[ -z $tag ]] && command -v jq >/dev/null 2>&1; then
+        tag=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest 2>/dev/null | jq -r '.tag_name // ""') \
+            || tag=""
+    fi
+    printf '%s' "$tag"
+}
+
+# install_service: install and start the login item. svc.sh reads its templates from the current directory.
+install_service() {
+    [[ -x $runner_home/svc.sh ]] || die "$runner_home has no svc.sh; delete that folder and run register again"
+    if ! (cd "$runner_home" && ./svc.sh install); then
+        die "svc.sh install failed: it needs a GUI login of $(id -un) (Terminal on this Mac, not ssh). Check with: launchctl print gui/$(id -u)"
+    fi
+    if ! (cd "$runner_home" && ./svc.sh start); then
+        die "svc.sh start failed; check with: launchctl print gui/$(id -u) | grep actions.runner, and see $runner_home/_diag"
+    fi
+    return 0
+}
+
 cmd_register() {
-    case "$(gh_admin)" in
-        yes) ;;
-        no) die "this account's gh is not a repository admin; runner registration needs admin" ;;
-        unknown) die "gh is missing or not logged in; run 'gh auth login' as this user first" ;;
-    esac
     command -v curl >/dev/null 2>&1 || die "curl not found"
 
     local existing
-    existing=$(registered_runner "$labels")
-    if [[ -n $existing ]]; then
-        warn "a runner with the label '$labels' is already registered:"
-        printf '%s\n' "$existing" >&2
-        say "run 'status', or 'unregister' first if this is a stale entry"
+    if existing=$(registered_runner "$labels" 2>/dev/null); then
+        if [[ -n $existing ]]; then
+            warn "a runner with the labels '$labels' is already registered:"
+            printf '%s\n' "$existing" >&2
+            say "run 'status', or 'unregister' first if this is a stale entry"
+        fi
+    else
+        warn "cannot read the runner list of $repo; continuing without that check"
     fi
 
     say "will install the GitHub Actions runner in $runner_home, named '$runner_name' with labels '$labels'"
     say "it starts at login and runs one job at a time on this Mac"
     confirm "Register and start the runner now?" || die "stopped"
 
+    # config.sh refuses to configure a folder that is already configured, so finish the login item instead.
+    if (( ! dry )); then
+        local configured
+        configured=$(runner_configured)
+        if [[ -n $configured && $configured != "$runner_name" ]]; then
+            die "$runner_home is configured as '$configured', not '$runner_name'; run unregister first, or delete that folder and register again"
+        fi
+        if [[ -n $configured ]]; then
+            say "'$configured' is already configured in $runner_home; skipping the download and config.sh"
+            install_service
+            say "registered; next: scripts/e2e-mac-setup.sh status, then verify --tier quick from your admin account"
+            return 0
+        fi
+    fi
+
     local tag url archive
     if (( dry )); then
         say "[dry-run] gh api repos/actions/runner/releases/latest --jq .tag_name"
         tag="<latest-tag>"
     else
-        tag=$(gh api repos/actions/runner/releases/latest --jq .tag_name 2>/dev/null) \
-            || die "cannot read the latest Actions runner release; check the network and https://github.com/actions/runner/releases"
-        [[ -n $tag ]] || die "the latest Actions runner release has no tag name; set the version by hand from https://github.com/actions/runner/releases"
+        tag=$(runner_release_tag)
+        [[ -n $tag ]] || die "cannot read the latest Actions runner release; check the network and https://github.com/actions/runner/releases"
     fi
     url="https://github.com/actions/runner/releases/download/$tag/actions-runner-osx-arm64-${tag#v}.tar.gz"
 
     if (( dry )); then
         say "[dry-run] mkdir -p $runner_home"
-        say "[dry-run] curl -fsSL https://github.com/actions/runner/releases/download/$tag/actions-runner-osx-arm64-<version>.tar.gz -o /tmp/actions-runner.tar.gz"
+        say "[dry-run] curl -fsSL $url -o /tmp/actions-runner.tar.gz"
         say "[dry-run] tar xzf /tmp/actions-runner.tar.gz -C $runner_home"
-        say "[dry-run] gh api -X POST repos/$repo/actions/runners/registration-token --jq .token  (not printed)"
-        say "[dry-run] $runner_home/config.sh --unattended --replace --name $runner_name --labels $labels --work _work --url https://github.com/$repo --token <token>"
-        say "[dry-run] $runner_home/svc.sh install && $runner_home/svc.sh start"
+        if (( token_stdin )); then
+            say "[dry-run] read the registration token from stdin (not printed)"
+        else
+            say "[dry-run] gh api -X POST repos/$repo/actions/runners/registration-token --jq .token  (not printed)"
+        fi
+        say "[dry-run] cd $runner_home && ./config.sh --unattended --replace --name $runner_name --labels $labels --work _work --url https://github.com/$repo --token <token>"
+        say "[dry-run] cd $runner_home && ./svc.sh install && ./svc.sh start"
         return 0
     fi
 
@@ -510,41 +607,65 @@ cmd_register() {
     [[ -s $archive ]] || { rm -f "$archive"; die "the download is empty: $url"; }
     tar xzf "$archive" -C "$runner_home" || { rm -f "$archive"; die "the download is not a runner archive: $url"; }
     rm -f "$archive"
-    [[ -x $runner_home/config.sh && -x $runner_home/svc.sh ]] \
-        || die "the archive unpacked without config.sh and svc.sh in $runner_home; delete that folder and run register again"
+    [[ -x $runner_home/config.sh ]] \
+        || die "the archive unpacked without config.sh in $runner_home; delete that folder and run register again"
 
     # The registration token lives for one hour. It reaches config.sh as an argument (visible to ps for that
     # moment) and is never printed, written to disk or exported beyond this function.
     local token
-    token=$(gh api -X POST "repos/$repo/actions/runners/registration-token" --jq .token) \
-        || die "cannot mint a registration token; the account needs admin on $repo"
+    if (( token_stdin )); then
+        token=$(read_token "registration token")
+    else
+        case "$(gh_admin)" in
+            yes)
+                warn "minting the token from this account's gh login; a runner account should not keep one (use --token-stdin)"
+                token=$(gh api -X POST "repos/$repo/actions/runners/registration-token" --jq .token) \
+                    || die "cannot mint a registration token; the account needs admin on $repo"
+                ;;
+            *)
+                die "no repository admin gh login here; run '$0 token' in an admin account and pipe it in: $0 register --token-stdin"
+                ;;
+        esac
+    fi
 
-    if ! "$runner_home/config.sh" --unattended --replace \
+    if ! (cd "$runner_home" && ./config.sh --unattended --replace \
         --name "$runner_name" --labels "$labels" --work _work \
-        --url "https://github.com/$repo" --token "$token"; then
+        --url "https://github.com/$repo" --token "$token"); then
         unset token
-        die "config.sh failed; read its message above (a stale runner with this name is replaced by --replace)"
+        die "config.sh failed; read its message above (the name is replaced on GitHub, not in this folder)"
     fi
     unset token
 
-    if ! "$runner_home/svc.sh" install; then
-        die "svc.sh install failed: it needs a GUI login of $(id -un) (Terminal on this Mac, not ssh). Check with: launchctl print gui/$(id -u)"
-    fi
-    if ! "$runner_home/svc.sh" start; then
-        die "svc.sh start failed; check with: launchctl print gui/$(id -u) | grep actions.runner, and see ~/actions-runner-e2e/_diag"
-    fi
+    install_service
 
     say "registered; next: scripts/e2e-mac-setup.sh status, then verify --tier quick from your admin account"
+}
+
+# --- token ---------------------------------------------------------------------------------------
+
+# cmd_token: print one short-lived token on stdout, for `register --token-stdin` or `unregister --token-stdin`.
+cmd_token() {
+    (( dry )) && die "--dry-run cannot mint a token; this command only prints one"
+    case "$(gh_admin)" in
+        yes) ;;
+        no) die "this account's gh is not a repository admin; a runner token needs admin" ;;
+        *) die "gh is missing or not logged in; run 'gh auth login' in an admin account first" ;;
+    esac
+    local kind=registration-token
+    (( token_remove )) && kind=remove-token
+    gh api -X POST "repos/$repo/actions/runners/$kind" --jq .token \
+        || die "cannot mint a $kind; the account needs admin on $repo"
 }
 
 # --- status --------------------------------------------------------------------------------------
 
 cmd_status() {
-    say "runner state for $repo (label $labels)"
+    say "runner state for $repo (labels $labels)"
     local runners
-    runners=$(registered_runner "$labels")
-    if [[ -z $runners ]]; then
-        say "no runner with the label '$labels' is registered"
+    if ! runners=$(registered_runner "$labels"); then
+        say "cannot read the runner list of $repo; the runner state is unknown"
+    elif [[ -z $runners ]]; then
+        say "no runner with the labels '$labels' is registered"
     else
         while IFS='|' read -r name status runner_labels; do
             [[ -n $name ]] || continue
@@ -578,21 +699,45 @@ cmd_unregister() {
     say "will stop the runner, remove its login item, and delete '$runner_name' from $repo on GitHub"
     confirm "Unregister the runner now?" || die "stopped"
 
-    (( dry )) || "$runner_home/svc.sh" stop >/dev/null 2>&1 || true
-    run "$runner_home/svc.sh" uninstall
     if (( dry )); then
-        say "[dry-run] gh api -X POST repos/$repo/actions/runners/remove-token --jq .token  (not printed)"
-        say "[dry-run] $runner_home/config.sh remove --token <token>"
+        say "[dry-run] cd $runner_home && ./svc.sh stop && ./svc.sh uninstall"
+        if (( token_stdin )); then
+            say "[dry-run] read the removal token from stdin (not printed)"
+        else
+            say "[dry-run] gh api -X POST repos/$repo/actions/runners/remove-token --jq .token  (not printed)"
+        fi
+        say "[dry-run] cd $runner_home && ./config.sh remove --token <token>"
         return 0
     fi
-    case "$(gh_admin)" in
-        yes) ;;
-        *) die "gh is not a repository admin; remove the runner by hand in Settings → Actions → Runners" ;;
-    esac
+
+    (cd "$runner_home" && ./svc.sh stop) >/dev/null 2>&1 || true
+    (cd "$runner_home" && ./svc.sh uninstall) \
+        || warn "svc.sh uninstall failed; stop the login item by hand (launchctl print gui/$(id -u))"
+
     local token
-    token=$(gh api -X POST "repos/$repo/actions/runners/remove-token" --jq .token) \
-        || die "cannot mint a removal token"
-    "$runner_home/config.sh" remove --token "$token" || warn "config.sh remove failed; the runner may already be gone"
+    if (( token_stdin )); then
+        token=$(read_token "removal token")
+    else
+        case "$(gh_admin)" in
+            yes)
+                token=$(gh api -X POST "repos/$repo/actions/runners/remove-token" --jq .token) \
+                    || die "cannot mint a removal token"
+                ;;
+            *)
+                die "no repository admin gh login here; run '$0 token --remove' in an admin account and pipe it in: $0 unregister --token-stdin"
+                ;;
+        esac
+    fi
+
+    if ! (cd "$runner_home" && ./config.sh remove --token "$token"); then
+        unset token
+        local remaining
+        if ! remaining=$(registered_runner "$labels" 2>/dev/null); then
+            die "config.sh remove failed and the runner list cannot be read; check Settings → Actions → Runners"
+        fi
+        [[ -z $remaining ]] || die "config.sh remove failed and the runner is still on GitHub; remove it in Settings → Actions → Runners"
+        warn "the runner was already gone from GitHub; only the local files are left"
+    fi
     unset token
     say "removed; the runner files stay in $runner_home (delete the folder to reclaim the space)"
 }
@@ -601,10 +746,12 @@ cmd_unregister() {
 
 cmd_verify() {
     local runners
-    runners=$(registered_runner "$labels")
-    if [[ -z $runners ]]; then
-        (( dry )) && warn "no runner with the label '$labels' is registered; a real dispatch needs register first"
-        (( dry )) || die "no runner with the label '$labels'; run register first"
+    if ! runners=$(registered_runner "$labels"); then
+        (( dry )) && warn "cannot read the runner list of $repo; a real dispatch needs gh here"
+        (( dry )) || die "cannot read the runner list of $repo; check gh auth and the network"
+    elif [[ -z $runners ]]; then
+        (( dry )) && warn "no runner with the labels '$labels' is registered; a real dispatch needs register first"
+        (( dry )) || die "no runner with the labels '$labels'; run register first"
     fi
 
     say "dispatching e2e.yml with tier=$tier on the self-hosted kinhin-e2e runner"
@@ -624,12 +771,17 @@ cmd_verify() {
     previous=$(gh run list --repo "$repo" --workflow e2e.yml --limit 1 --json databaseId --jq '.[0].databaseId // ""' 2>/dev/null || true)
     gh workflow run e2e.yml --repo "$repo" -f tier="$tier" || die "cannot dispatch e2e.yml"
 
-    local run_id i=0
+    local run_id i=0 new_ids
     while true; do
         sleep 3
         i=$((i + 3))
-        run_id=$(gh run list --repo "$repo" --workflow e2e.yml --limit 1 --json databaseId --jq '.[0].databaseId // ""' 2>/dev/null || true)
-        if [[ -n $run_id && $run_id != "$previous" ]]; then
+        # Take the lowest id newer than the one before the dispatch: a concurrent dispatch gets a higher id.
+        new_ids=$(gh run list --repo "$repo" --workflow e2e.yml --limit 20 --json databaseId \
+            --jq '.[].databaseId' 2>/dev/null | awk -v prev="${previous:-0}" '$1 > prev' | sort -n || true)
+        run_id=$(printf '%s\n' "$new_ids" | sed -n '1p')
+        if [[ -n $run_id ]]; then
+            [[ $(printf '%s\n' "$new_ids" | wc -l) -lt 2 ]] \
+                || warn "another dispatch started at the same time; watching run $run_id"
             break
         fi
         (( i < 60 )) || die "the run did not appear; check 'gh run list --repo $repo --workflow e2e.yml'"
@@ -648,6 +800,7 @@ case "$command" in
     prepare) cmd_prepare ;;
     register) cmd_register ;;
     status) cmd_status ;;
+    token) cmd_token ;;
     unregister) cmd_unregister ;;
     verify) cmd_verify ;;
     *) usage ;;

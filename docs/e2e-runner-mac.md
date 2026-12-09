@@ -29,19 +29,20 @@ normal kinhin fleet can keep running on the same Mac, in either account.
 | About 200 GB free | Forge images, runner images, Tart bases and the Docker VM's own disk add up |
 | A LAN address | Containers cannot reach the host's `localhost`, so the suite addresses its forges by the Mac's address |
 | Docker and/or the `container` CLI and/or Tart | Lanes whose runtime is missing are skipped, so at least one is needed |
-| `gh`, logged in, with admin on the repository | Registering a runner needs a registration token, which only an admin can mint |
+| An account with admin on the repository and a `gh` login | Registering a runner needs a token, which only an admin can mint. That login stays in the admin account, not in the runner account |
 | Somewhere to leave it running | Jobs arrive only while the runner's login item is running |
 
 ## The short version
 
 ```bash
-scripts/e2e-mac-setup.sh check                 # read-only report; run it in either account
-scripts/e2e-mac-setup.sh create-user           # in your admin account
+scripts/e2e-mac-setup.sh check                    # read-only report; run it in either account
+scripts/e2e-mac-setup.sh create-user              # in your admin account
 # log in as kinhin-e2e once, open Terminal there, then:
-scripts/e2e-mac-setup.sh prepare               # add --no-docker to skip Docker Desktop
-scripts/e2e-mac-setup.sh register
-scripts/e2e-mac-setup.sh status                # from either account
-scripts/e2e-mac-setup.sh verify --tier quick   # from your admin account
+scripts/e2e-mac-setup.sh prepare                  # add --no-docker to skip Docker Desktop
+# in your admin account, and pipe the token into the runner account:
+scripts/e2e-mac-setup.sh token | scripts/e2e-mac-setup.sh register --token-stdin
+scripts/e2e-mac-setup.sh status                   # from either account
+scripts/e2e-mac-setup.sh verify --tier quick      # from your admin account
 ```
 
 Add `--dry-run` to `create-user`, `prepare`, `register`, `unregister` or `verify` to print every command and change
@@ -51,9 +52,10 @@ nothing. `check` and `status` never change anything.
 
 ### 1. `check`
 
-Prints one row per requirement: chip, macOS, Xcode, free disk, LAN address, CPU and memory, each runtime, `gh` admin,
-the runner group's visibility, whether a runner already carries the label, running Tart VMs, and this account's own
-`kinhin-*` containers. Only a `fail` row makes it exit 1; a `warn` row names a lane that will be skipped, or a setting
+Prints one row per requirement: chip, macOS, the selected Xcode and its version, free disk, LAN address, CPU and
+memory, each runtime, `gh` admin, the runner group's visibility, whether a runner already carries the labels, running
+Tart VMs, and this account's own `kinhin-*` containers. An Xcode older than 26 fails, because `swift test` needs
+XCTest from Xcode 26. Only a `fail` row makes it exit 1; a `warn` row names a lane that will be skipped, or a setting
 to confirm.
 
 The runner-group row warns unless the account can read the organization's runner groups: that needs organization admin,
@@ -78,12 +80,24 @@ first `full` run. Homebrew must already be installed for that account; the scrip
 
 ### 4. `register`
 
-Run as the runner account. Downloads the latest `actions-runner-osx-arm64` release into `~/actions-runner-e2e`,
-registers it with the labels `kinhin-e2e`, works in `_work`, and installs a login item that starts it at every
-login. The runner takes one job at a time.
+Downloads the latest `actions-runner-osx-arm64` release into `~/actions-runner-e2e`, registers it with the labels
+`kinhin-e2e`, works in `_work`, and installs a login item that starts it at every login. The runner takes one job at a
+time.
 
-The registration token lasts one hour, is never printed or stored, and `--replace` makes a stale runner with the same
-name harmless. The runner's name defaults to `<hostname>-e2e`; use `--runner-name` to change it.
+The registration token lasts one hour, is never printed or stored. Get it from an account that is a repository admin
+(`gh` is not needed in the runner account at all):
+
+```bash
+scripts/e2e-mac-setup.sh token | scripts/e2e-mac-setup.sh register --token-stdin   # same account: needs admin gh
+```
+
+When `token` runs in your admin account and `register` in the runner account, run `token` there and paste the line into
+the runner account's terminal, or move it with `ssh`. Without `--token-stdin`, `register` uses the `gh` login of the
+account it runs in, and that login must be an admin: it says so and warns.
+
+The runner's name defaults to `<hostname>-e2e`; use `--runner-name` to change it, and `--labels` to add labels
+(`kinhin-e2e` is always kept, because the workflow requires it). If the folder is already configured, `register` skips
+the download and only finishes the login item, so a failed service step can be retried.
 
 ### 5. `verify`
 
@@ -122,9 +136,17 @@ The workflow's repository secrets (the hosted-lane tokens) can be read by anythi
 throwaway accounts from [Setting up the hosted e2e lanes](e2e-hosted-forges.md), and let
 `scripts/e2e-token-expiry.sh` remind you before a token lapses.
 
+Keep `gh` out of the runner account. A `gh auth login` as an administrator stores a credential that `gh auth token`
+returns, so code running on this Mac could act as that administrator, whatever the workflow's `GITHUB_TOKEN` allows.
+Mint the one-hour token in your admin account instead and pass it with `--token-stdin`. If you ever logged in as an
+admin there, run `gh auth logout` in the runner account. `check` warns when that account is not an admin: that is the
+shape you want.
+
 ## Update and remove
 
-- Update the runner: run `register` again. It downloads the current release and replaces the registration.
+- Update the runner: run `unregister`, then `register` again. `config.sh` refuses to reconfigure a folder that already
+  holds a configuration, so a plain second `register` only finishes the login item (that is the retry path when
+  `svc.sh` failed).
 - Stop it for a while: `~/actions-runner-e2e/svc.sh stop`, and `start` to bring it back.
 - Remove it: run `unregister` as the runner account. It stops the login item, removes it and deletes the runner from
   GitHub, and leaves the files in place. Delete `~/actions-runner-e2e` to reclaim them.
@@ -134,9 +156,10 @@ throwaway accounts from [Setting up the hosted e2e lanes](e2e-hosted-forges.md),
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `svc.sh install` fails with a launchctl error | The command ran outside the runner user's GUI session. Log in to the Mac as that user and run it from Terminal there |
+| `svc.sh install` fails with a launchctl error | The command ran outside the runner user's GUI session. Log in to the Mac as that user and run `register` again from Terminal there; it skips the configured part and retries the login item |
 | The workflow stays queued with no runner | `status` shows the runner offline: the login item is not running, or the Mac is asleep. Start it with `~/actions-runner-e2e/svc.sh start` |
-| `register` says the account is not an admin | `gh` in that account is logged in as a non-admin user. `gh auth login` as an admin, or mint the token from an admin account |
+| `register` says there is no admin `gh` login | That is the safe state for the runner account. Mint the token in an admin account with `token` and pipe it into `register --token-stdin` |
+| `register` says the folder is configured for another name | It holds a configuration for the name in `~/actions-runner-e2e/.runner`. Run `unregister` there, or delete the folder, then `register` again |
 | Docker lanes are skipped | Docker Desktop is not running in the runner account. Start it, or run `prepare` again |
 | Apple container lanes are skipped | `container system start` has not run in this account. `prepare` runs it |
 | A Tart macOS lane refuses to start | Two macOS VMs are already running (`tart list`); stop one, or run `scripts/e2e-sweep.sh` |
