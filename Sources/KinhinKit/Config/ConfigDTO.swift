@@ -18,6 +18,7 @@ public struct PartialConfig: Decodable {
     var warmPool: Int?
     var warmMaxAgeMinutes: Int?
     var runnersPerVM: Int?
+    var isolation: String?
     var pollInterval: Int?
     var autoResume: Bool?
     var tokenTTL: Int?
@@ -244,12 +245,14 @@ public struct PartialConfig: Decodable {
         var repoFile: Bool?
         var toolchains: PartialToolchains?
         var shareCache: Bool?
+        var isolation: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case pattern
             case repoFile = "repo_file"
             case toolchains
             case shareCache = "share_cache"
+            case isolation
         }
     }
 
@@ -257,9 +260,10 @@ public struct PartialConfig: Decodable {
         var pattern: String?
         var runtime: String?
         var consent: Bool?
+        var isolation: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case pattern, runtime, consent
+            case pattern, runtime, consent, isolation
         }
     }
 
@@ -409,6 +413,7 @@ public struct PartialConfig: Decodable {
         case warmPool = "warm_pool"
         case warmMaxAgeMinutes = "warm_max_age_minutes"
         case runnersPerVM = "runners_per_vm"
+        case isolation
         case pollInterval = "poll_interval"
         case autoResume = "auto_resume"
         case tokenTTL = "token_ttl"

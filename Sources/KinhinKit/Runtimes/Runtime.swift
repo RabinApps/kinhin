@@ -58,11 +58,19 @@ public struct RepoRoute: Sendable, Equatable {
     /// `runner_user_sudo`: in a guest with several runners, each runner user (`kinhin-rN`) gets passwordless sudo.
     /// Off by default: job users in shared guests have no sudo.
     let runnerUserSudo: Bool
+    /// How isolated this route's runners must be (`isolation:` resolved for the job's origin). `.standard` = the
+    /// pre-isolation behaviour for trusted code.
+    public let isolation: IsolationPolicy
+
+    /// What the runner gets of the toolchain cache: nothing unless `cacheMount` asks and the policy allows.
+    var cacheAccess: CacheAccess { cacheMount ? isolation.cache : .off }
 
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,
-        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil, runnerUserSudo: Bool = false
+        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil, runnerUserSudo: Bool = false,
+        isolation: IsolationPolicy = .standard
     ) {
+        self.isolation = isolation
         self.repo = repo
         self.image = image
         self.ephemeral = ephemeral
@@ -77,7 +85,7 @@ public struct RepoRoute: Sendable, Equatable {
     /// per-project `image` (baked with `toolchains`) its record was bound to.
     public static func from(
         config: KinhinConfig, image: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
-        cacheMount: Bool = false, cacheScope: String? = nil
+        cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard
     ) -> RepoRoute {
         RepoRoute(
             repo: config.repo,
@@ -87,7 +95,8 @@ public struct RepoRoute: Sendable, Equatable {
             cacheMount: cacheMount,
             toolchains: toolchains,
             cacheScope: cacheScope,
-            runnerUserSudo: config.runnerUserSudo == true
+            runnerUserSudo: config.runnerUserSudo == true,
+            isolation: isolation
         )
     }
 }

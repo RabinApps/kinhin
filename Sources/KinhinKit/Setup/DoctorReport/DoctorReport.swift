@@ -263,18 +263,23 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let fix: String?
         /// Accounts that opted in to a non-loopback `http://` instance.
         public let insecureHTTPAccounts: [String]
-        /// `toolchains.share_cache` is on: the cache is writable by every job.
+        /// A project with `share_cache` runs under `isolation: none`, so its jobs write the shared cache itself. Under
+        /// any other mode a job writes only its own private copy of the cache.
         public let sharedCacheWritable: Bool
         /// Human-readable advisories, ready to print.
         public let warnings: [String]
         /// Why the guest's SSH host key could not be pinned on the last VM boot
         /// (connections then skip host key verification); null when pinning works.
         public let hostKeyUnpinned: String?
+        /// The `isolation:` posture; null in reports from before it existed.
+        public let isolation: IsolationPosture?
 
         public init(
             softnetEnabled: Bool, softnetInstalled: Bool, ok: Bool, fix: String?, insecureHTTPAccounts: [String],
-            sharedCacheWritable: Bool, warnings: [String], hostKeyUnpinned: String? = nil
+            sharedCacheWritable: Bool, warnings: [String], hostKeyUnpinned: String? = nil,
+            isolation: IsolationPosture? = nil
         ) {
+            self.isolation = isolation
             self.hostKeyUnpinned = hostKeyUnpinned
             self.softnetEnabled = softnetEnabled
             self.softnetInstalled = softnetInstalled

@@ -120,6 +120,7 @@ public struct ConfigLoader {
         cfg.storage = try parseStorage(partial)
         try validateHostScopes(cfg)
         try validateEphemeralForges(cfg)
+        try validateSharedGuests(cfg)
         try validateMinIdle(cfg)
         return cfg
     }

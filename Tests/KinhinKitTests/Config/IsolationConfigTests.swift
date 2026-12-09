@@ -1,0 +1,139 @@
+import XCTest
+
+@testable import KinhinKit
+
+/// `isolation:` in config.yaml: parsing at each level and the shared-guest validation.
+final class IsolationConfigTests: XCTestCase {
+    private func yaml(
+        forge: String = "github", scope: String = "acme/web", top: String = "", projects: String = "",
+        routes: String = ""
+    ) -> String {
+        """
+        accounts:
+          - name: main
+            forge: \(forge)
+            scope: "\(scope)"
+        labels: [x]
+        \(top)
+        \(projects.isEmpty ? "" : "projects:\n\(projects)")
+        \(routes.isEmpty ? "" : "runtimes:\n  routes:\n\(routes)")
+        """
+    }
+
+    private func message(_ text: String) -> String? {
+        do {
+            _ = try ConfigLoader.parse(text)
+            return nil
+        } catch ConfigError.invalid(let message) {
+            return message
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    // MARK: - Parsing
+
+    func testAbsentKeysLeaveTheModeUnset() throws {
+        let cfg = try ConfigLoader.parse(yaml())
+        XCTAssertNil(cfg.isolation)
+    }
+
+    func testEachLevelParses() throws {
+        let cfg = try ConfigLoader.parse(
+            yaml(
+                top: "isolation: shared",
+                projects: "  - pattern: acme/web\n    isolation: strict",
+                routes: "    - pattern: acme/web\n      runtime: tart\n      isolation: none"))
+        XCTAssertEqual(cfg.isolation, .shared)
+        XCTAssertEqual(cfg.projects.first?.isolation, .strict)
+        XCTAssertEqual(cfg.runtimes?.routes.first?.isolation, .off)
+    }
+
+    func testAnUnknownModeNamesTheKeyAndTheChoices() {
+        let top = message(yaml(top: "isolation: paranoid"))
+        XCTAssertTrue(top?.contains("isolation must be one of strict, shared, none") == true, top ?? "")
+        let project = message(yaml(projects: "  - pattern: acme/web\n    isolation: strct"))
+        XCTAssertTrue(project?.contains("projects 'acme/web' isolation") == true, project ?? "")
+        XCTAssertTrue(project?.contains("did you mean 'strict'") == true, project ?? "")
+        let route = message(yaml(routes: "    - pattern: acme/web\n      runtime: tart\n      isolation: x"))
+        XCTAssertTrue(route?.contains("runtimes.routes entry 'acme/web' isolation") == true, route ?? "")
+    }
+
+    func testAHostRouteCanOnlyBeUnisolated() throws {
+        let host = "    - pattern: acme/web\n      runtime: host\n      consent: true\n"
+        let strict = message(yaml(routes: host + "      isolation: strict"))
+        XCTAssertTrue(strict?.contains("host jobs run unisolated") == true, strict ?? "")
+        XCTAssertNotNil(message(yaml(routes: host + "      isolation: shared")))
+        let none = try ConfigLoader.parse(yaml(routes: host + "      isolation: none"))
+        XCTAssertEqual(none.runtimes?.routes.first?.isolation, .off)
+    }
+
+    func testAFleetWideStrictForcesOneRunnerAndSoftnet() throws {
+        let cfg = try ConfigLoader.parse(yaml(top: "isolation: strict\nrunners_per_vm: 3\ntart_softnet: false"))
+        XCTAssertEqual(cfg.runnersPerVM, 1)
+        XCTAssertEqual(cfg.tartSoftnet, true)
+    }
+
+    func testOtherFleetModesLeaveRunnersAndSoftnetAlone() throws {
+        let cfg = try ConfigLoader.parse(yaml(top: "isolation: shared\nrunners_per_vm: 3"))
+        XCTAssertEqual(cfg.runnersPerVM, 3)
+        XCTAssertNil(cfg.tartSoftnet)
+    }
+
+    func testUnknownKeysAreStillCaughtInProjectsAndRoutes() {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(yaml(projects: "  - pattern: acme/web\n    isolaton: strict")))
+    }
+
+    // MARK: - runners_per_vm on forges without runner users
+
+    func testSharedGuestsAreRefusedOnForgesWithoutRunnerUsers() {
+        for (forge, scope) in [
+            ("gitlab", "acme/web"), ("buildkite", "acme/ci"), ("bitbucket", "acme"), ("azuredevops", "Default"),
+        ] {
+            let top = forge == "azuredevops" ? "runners_per_vm: 2" : "runners_per_vm: 2"
+            let instance = forge == "azuredevops" ? "\n    instance: https://dev.azure.com/acme" : ""
+            let text = """
+                accounts:
+                  - name: main
+                    forge: \(forge)
+                    scope: "\(scope)"\(instance)
+                labels: [x]
+                \(top)
+                """
+            let result = message(text)
+            XCTAssertTrue(result?.contains("no per-runner users") == true, "\(forge): \(result ?? "accepted")")
+            XCTAssertTrue(result?.contains("isolation: shared") == true, result ?? "")
+        }
+    }
+
+    func testSharedOrNoneOrStrictOptsOutOfTheRefusal() throws {
+        for mode in ["shared", "none", "strict"] {
+            let cfg = try ConfigLoader.parse(
+                yaml(forge: "gitlab", top: "runners_per_vm: 2\nisolation: \(mode)"))
+            XCTAssertEqual(cfg.isolation?.rawValue, mode)
+        }
+    }
+
+    func testAProjectLevelModeDoesNotOptTheFleetOut() {
+        let text = yaml(
+            forge: "gitlab", top: "runners_per_vm: 2", projects: "  - pattern: acme/web\n    isolation: shared")
+        XCTAssertNotNil(message(text), "runners_per_vm is fleet-wide, so the opt-in must be too")
+    }
+
+    func testOneRunnerPerVMAndRunnerUserForgesAreNeverRefused() throws {
+        _ = try ConfigLoader.parse(yaml(forge: "gitlab", top: "runners_per_vm: 1"))
+        for forge in ["github", "gitea", "forgejo"] {
+            let instance = forge == "github" ? "" : "\n    instance: https://git.example.com"
+            let text = """
+                accounts:
+                  - name: main
+                    forge: \(forge)
+                    scope: "acme/web"\(instance)
+                labels: [x]
+                runners_per_vm: 3
+                """
+            XCTAssertNil(message(text), forge)
+        }
+    }
+}
