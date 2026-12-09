@@ -55,11 +55,19 @@ public struct RepoRoute: Sendable, Equatable {
     let toolchains: KinhinConfig.ToolchainsConfig?
     /// The project image key scoping the cache share (nil = the whole cache).
     let cacheScope: String?
+    /// How isolated this route's runners must be (`isolation:` resolved for the job's origin). `.standard` = the
+    /// pre-isolation behaviour for trusted code.
+    public let isolation: IsolationPolicy
+
+    /// What the runner gets of the toolchain cache: nothing unless `cacheMount` asks and the policy allows.
+    var cacheAccess: CacheAccess { cacheMount ? isolation.cache : .off }
 
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,
-        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil
+        toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil,
+        isolation: IsolationPolicy = .standard
     ) {
+        self.isolation = isolation
         self.repo = repo
         self.image = image
         self.ephemeral = ephemeral
@@ -73,7 +81,7 @@ public struct RepoRoute: Sendable, Equatable {
     /// per-project `image` (baked with `toolchains`) its record was bound to.
     public static func from(
         config: KinhinConfig, image: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
-        cacheMount: Bool = false, cacheScope: String? = nil
+        cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard
     ) -> RepoRoute {
         RepoRoute(
             repo: config.repo,
@@ -82,7 +90,8 @@ public struct RepoRoute: Sendable, Equatable {
             bootTimeout: config.vmBootTimeout,
             cacheMount: cacheMount,
             toolchains: toolchains,
-            cacheScope: cacheScope
+            cacheScope: cacheScope,
+            isolation: isolation
         )
     }
 }

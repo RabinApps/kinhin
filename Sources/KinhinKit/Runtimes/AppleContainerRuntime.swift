@@ -73,6 +73,9 @@ public struct AppleContainerRuntime: Runtime {
     /// Resolved path of the `container` CLI.
     var bin: String { binPath ?? Self.resolvedBinaryPath }
 
+    /// Private cache layers; nil = live ones (tests inject).
+    var cacheLayers: ToolchainCacheLayers?
+
     /// The shared container-CLI driver in Apple `container`'s dialect.
     var cli: LinuxContainerCLI {
         LinuxContainerCLI(
@@ -84,7 +87,8 @@ public struct AppleContainerRuntime: Runtime {
                 shapeNote: platform == .arm64 ? nil : platform.rawValue),
             image: image, cpus: cpus, memoryBytes: memoryBytes,
             poolRunFlags: Self.poolRunFlags(docker: docker, flags: flags), startsDocker: docker,
-            buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil)
+            buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil,
+            cacheLayerStore: cacheLayers)
     }
 
     /// The runtime for one Apple container pool: its image, shape, Docker, flags and platform, the engine's shared

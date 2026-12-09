@@ -8,7 +8,8 @@ final class DoctorSecuritySectionTests: XCTestCase {
     private let host = HostResources(logicalCores: 10, memoryGB: 32, freeDiskGB: 200, arm64: true)
 
     private func config(
-        softnet: Bool? = nil, shareCache: Bool? = nil, accounts: [AccountConfig] = []
+        softnet: Bool? = nil, shareCache: Bool? = nil, accounts: [AccountConfig] = [],
+        projectIsolation: IsolationMode? = nil
     ) -> KinhinConfig {
         var cfg = KinhinConfig.default
         cfg.accounts = [AccountConfig(name: "github", forge: .github, scope: "acme/widgets")] + accounts
@@ -17,7 +18,7 @@ final class DoctorSecuritySectionTests: XCTestCase {
             cfg.projects = [
                 KinhinConfig.ProjectConfig(
                     pattern: "acme/widgets", toolchains: KinhinConfig.ToolchainsConfig(specs: ["node@22"]),
-                    shareCache: shareCache)
+                    shareCache: shareCache, isolation: projectIsolation)
             ]
         }
         return cfg
@@ -94,13 +95,96 @@ final class DoctorSecuritySectionTests: XCTestCase {
         let secure = AccountConfig(name: "ok", forge: .gitlab, scope: "g/p", instance: "https://gitlab.example.com")
         let section = try XCTUnwrap(
             DoctorReportBuilder.securitySection(
-                config: config(softnet: true, shareCache: true, accounts: [lan, local, secure]), softnetInstalled: true)
+                config: config(
+                    softnet: true, shareCache: true, accounts: [lan, local, secure], projectIsolation: .off),
+                softnetInstalled: true)
         )
         XCTAssertEqual(section.insecureHTTPAccounts, ["lab"], "loopback and https accounts are not flagged")
-        XCTAssertTrue(section.sharedCacheWritable)
-        XCTAssertEqual(section.warnings.count, 2)
+        XCTAssertTrue(section.sharedCacheWritable, "isolation: none shares the cache itself")
+        XCTAssertEqual(section.warnings.count, 3)
         XCTAssertTrue(section.warnings.contains { $0.contains("'lab'") && $0.contains("plain http") })
         XCTAssertTrue(section.warnings.contains { $0.contains("share_cache") })
+        XCTAssertTrue(section.warnings.contains { $0.contains("isolation: none for project acme/widgets") })
+    }
+
+    func testShareCacheWithoutIsolationNoneIsAPrivateCopyNotAnAdvisory() throws {
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: config(softnet: true, shareCache: true), softnetInstalled: true)
+        )
+        XCTAssertFalse(section.sharedCacheWritable)
+        XCTAssertTrue(section.warnings.isEmpty, "\(section.warnings)")
+    }
+
+    // MARK: - isolation posture
+
+    func testPostureOfAnUnconfiguredFleet() throws {
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: config(softnet: true), softnetInstalled: true))
+        let posture = try XCTUnwrap(section.isolation)
+        XCTAssertNil(posture.fleetMode)
+        XCTAssertEqual(posture.untrustedDefault, "strict")
+        XCTAssertEqual(posture.runnersPerVM, 1)
+        XCTAssertTrue(posture.overrides.isEmpty)
+        XCTAssertTrue(posture.unisolated.isEmpty)
+        XCTAssertTrue(posture.sharedGuestsWithoutRunnerUsers.isEmpty)
+        XCTAssertTrue(posture.strictNeedsSoftnet)
+    }
+
+    func testPostureListsOverridesAndUnisolatedScopes() throws {
+        var cfg = config(softnet: true, shareCache: false, projectIsolation: .strict)
+        cfg.isolation = .shared
+        cfg.runtimes = .init(routes: [
+            .init(pattern: "acme/scripts", runtime: .host, consent: true, isolation: .off),
+            .init(pattern: "acme/web", runtime: .tart, isolation: .strict),
+        ])
+        let posture = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true)?.isolation)
+        XCTAssertEqual(posture.fleetMode, "shared")
+        XCTAssertEqual(
+            posture.overrides,
+            ["project acme/widgets": "strict", "route acme/scripts": "none", "route acme/web": "strict"])
+        XCTAssertEqual(posture.unisolated, ["route acme/scripts"])
+        let warnings = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true)).warnings
+        XCTAssertTrue(warnings.contains { $0.contains("isolation: none for route acme/scripts") })
+    }
+
+    func testPostureFlagsSharedGuestsOnForgesWithoutRunnerUsers() throws {
+        var cfg = config(softnet: true, accounts: [AccountConfig(name: "ci", forge: .gitlab, scope: "g/p")])
+        cfg.runnersPerVM = 2
+        cfg.isolation = .shared
+        let section = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true))
+        XCTAssertEqual(section.isolation?.sharedGuestsWithoutRunnerUsers, ["ci"])
+        XCTAssertTrue(section.warnings.contains { $0.contains("account 'ci'") && $0.contains("no per-runner users") })
+        cfg.isolation = .strict
+        let strict = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true))
+        XCTAssertEqual(strict.isolation?.sharedGuestsWithoutRunnerUsers, [], "strict runs one runner per VM")
+    }
+
+    func testStrictNeedsSoftnetUnlessTheFleetOptsOut() throws {
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: config(softnet: true), softnetInstalled: false))
+        XCTAssertTrue(section.isolation?.strictNeedsSoftnet == true)
+        var off = config(softnet: true)
+        off.isolation = .off
+        let none = try XCTUnwrap(DoctorReportBuilder.securitySection(config: off, softnetInstalled: false))
+        XCTAssertFalse(none.isolation?.strictNeedsSoftnet ?? true)
+    }
+
+    func testTheSecurityBlockStaysBackwardCompatible() throws {
+        let old =
+            #"{"softnetEnabled": true, "softnetInstalled": true, "ok": true, "fix": null, "insecureHTTPAccounts": [], "sharedCacheWritable": false, "warnings": []}"#
+        let decoded = try JSONDecoder().decode(DoctorReport.SecuritySection.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.isolation, "a report from before isolation still decodes")
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: config(softnet: true), softnetInstalled: true))
+        let json = try XCTUnwrap(
+            String(data: try JSONEncoder().encode(section), encoding: .utf8))
+        for key in [
+            "softnetEnabled", "sharedCacheWritable", "warnings", "insecureHTTPAccounts", "isolation",
+            "strictNeedsSoftnet",
+        ] {
+            XCTAssertTrue(json.contains("\"\(key)\""), key)
+        }
     }
 
     func testNoSectionWhenTheConfigDidNotParse() {
@@ -122,10 +206,12 @@ final class DoctorSecuritySectionTests: XCTestCase {
     }
 
     func testPlainTextShowsSoftnetStateAndAdvisories() async {
-        let off = await report(config(shareCache: true)).plainText
+        let off = await report(config(shareCache: true, projectIsolation: .off)).plainText
         XCTAssertTrue(off.contains("softnet:"), off)
         XCTAssertTrue(off.contains("off (runner VMs share one network)"), off)
         XCTAssertTrue(off.contains("a project has share_cache on"), off)
+        XCTAssertTrue(off.contains("isolation:"), off)
+        XCTAssertTrue(off.contains("strict for fork PRs and jobs of unknown origin"), off)
 
         let on = await report(config(softnet: true)).plainText
         XCTAssertTrue(on.contains("on ✓ (runner VMs are isolated"), on)

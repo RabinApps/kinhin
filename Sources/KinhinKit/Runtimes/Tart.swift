@@ -53,6 +53,10 @@ public protocol TartControlling: Sendable {
     /// Boots the VM, optionally sharing host directories into the guest
     /// (`--dir name:hostpath` specs; macOS guests auto-mount under "/Volumes/My Shared Files").
     func run(name: String, mounts: [String]) async throws
+    /// `run`, with `requireSoftnet` forcing `--net-softnet` for this VM whatever the controller's own setting
+    /// (`isolation: strict`). Throws when Softnet is required but not installed: a strict VM never boots on the shared
+    /// network. The default only forwards, for stand-ins that have no network to isolate.
+    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws
     /// Convenience for callers that never mount host directories.
     func run(name: String) async throws
     func ip(of name: String, timeout: TimeInterval) async throws -> String
@@ -95,6 +99,10 @@ public extension TartControlling {
 
     func run(name: String) async throws {
         try await run(name: name, mounts: [])
+    }
+
+    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
+        try await run(name: name, mounts: mounts)
     }
 
     func installGuestSSHKey(vm: String, user: String) async throws {}
@@ -202,6 +210,14 @@ public struct TartController: TartControlling {
     }
 
     public func run(name: String, mounts: [String]) async throws {
+        try await run(name: name, mounts: mounts, requireSoftnet: false)
+    }
+
+    public func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
+        let softnet = self.softnet || requireSoftnet
+        if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
+            throw TartError.missingBinary(path: "softnet (isolation: strict; brew install openai/tools/softnet)")
+        }
         try StoragePreflight.live.requireReady(.tartHome)
         defer { listCache?.invalidate() }
         // `tart run` blocks while the VM runs; launch it detached and return.

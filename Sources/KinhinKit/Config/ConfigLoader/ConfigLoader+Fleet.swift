@@ -47,6 +47,11 @@ extension ConfigLoader {
         cfg.warmPool = warmPool
         cfg.warmMaxAgeMinutes = warmMaxAge
         cfg.runnersPerVM = runnersPerVM
+        cfg.isolation = try parseIsolation(partial.isolation, key: "isolation")
+        // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: one runner per VM.
+        if cfg.isolation == .strict {
+            cfg.runnersPerVM = IsolationPolicy.make(.strict, explicit: true).maxRunnersPerVM ?? 1
+        }
         cfg.pollInterval = poll
         cfg.autoResume = partial.autoResume ?? defaults.autoResume
         if let ttl = partial.tokenTTL {
@@ -118,6 +123,7 @@ extension ConfigLoader {
         }
         if let tartPath = partial.tartPath { cfg.tartPath = tartPath }
         if let softnet = partial.tartSoftnet { cfg.tartSoftnet = softnet }
+        if cfg.isolation == .strict { cfg.tartSoftnet = true }
         if let provision = partial.provisionScript {
             guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ConfigError.invalid(

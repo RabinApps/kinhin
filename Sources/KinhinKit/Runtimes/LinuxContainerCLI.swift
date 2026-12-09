@@ -26,6 +26,8 @@ struct LinuxContainerCLI: Sendable {
         let runFlags: [String]
         /// Shown in the provision log line (Docker's platform).
         let shapeNote: String?
+        /// Extra flags a hardened container takes on this CLI (Docker's `--security-opt no-new-privileges`).
+        var hardeningFlags: [String] = []
     }
 
     let shell: ShellRunning
@@ -45,6 +47,12 @@ struct LinuxContainerCLI: Sendable {
     /// dockerd's data root is a persistent volume from earlier jobs (`DockerBuildCacheVolumes`): once it answers, the
     /// containers, networks and volumes the last job left are removed (`RunnerBootstrap.linuxDockerLeftoversScript`).
     var keepsDockerState = false
+    /// The image copes with a read-only root filesystem (`ContainerHardening.readOnlyRoot`). No baked image does yet.
+    var readOnlyRootSupported = false
+    /// Private cache layers; nil = live ones over `shell`.
+    var cacheLayerStore: ToolchainCacheLayers?
+
+    private var cacheLayers: ToolchainCacheLayers { cacheLayerStore ?? ToolchainCacheLayers(shell: shell) }
 
     var memoryLabel: String { "\(memoryBytes / 1_048_576)M" }
 
@@ -62,12 +70,28 @@ struct LinuxContainerCLI: Sendable {
         var argv = [bin, "run", "--detach"]
         // Opt-in shared cache: bind-mount the host toolchain cache so per-job
         // installs reuse warm downloads, scoped to the project like tart's share.
-        if route.cacheMount {
+        // The shared cache is a seed: the container gets a private clone, never the cache itself (`isolation: none`
+        // keeps the writable mount).
+        switch route.cacheAccess {
+        case .off:
+            break
+        case .writable:
             let host = ToolchainCacheMount.hostDirectory(scope: route.cacheScope)
             argv += ["--volume", ToolchainCacheMount.volumeSpec(host: host.path)]
+        case .seeded:
+            let layer = try await cacheLayers.prepare(id: id, scope: route.cacheScope, origin: route.isolation.origin)
+            argv += ["--volume", ToolchainCacheMount.volumeSpec(host: layer.path)]
         }
         argv += ["--name", id, "--cpus", String(cpus), "--memory", memoryLabel] + dialect.runFlags + poolRunFlags
         argv += extraRunFlags
+        let hardening = ContainerHardening.resolve(
+            policy: route.isolation, startsDocker: startsDocker, readOnlyRootSupported: readOnlyRootSupported,
+            extraFlags: dialect.hardeningFlags)
+        if let hardening {
+            argv += hardening.arguments
+        } else if route.isolation.hardenContainers {
+            Log.warn(id, "isolation: strict, but this pool runs Docker inside the container: it keeps its capabilities")
+        }
         argv += [
             "--rm",  // a container that stops (crash, engine kill) removes itself
             image,
@@ -87,7 +111,7 @@ struct LinuxContainerCLI: Sendable {
         // Linux platform: macOS-only entries (brew, fvm, CocoaPods) never appear.
         let selection = route.toolchains.map { ToolchainCatalog.selection(from: $0, platform: .linux) }
         let cachePrefix = RunnerBootstrap.cachePrefix(
-            mounted: route.cacheMount, selection: selection, mountPath: ToolchainCacheMount.linuxGuestPath)
+            mounted: route.cacheAccess != .off, selection: selection, mountPath: ToolchainCacheMount.linuxGuestPath)
         let request = RegistrationRequest(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
             route: route, labels: labels)
@@ -142,6 +166,7 @@ struct LinuxContainerCLI: Sendable {
                 result.stderr.localizedCaseInsensitiveContains("no such container")
                 || result.stderr.localizedCaseInsensitiveContains("not found")
             if !gone { try require(result, "removing container \(id)") }
+            await cacheLayers.discard(id: id)
         } catch is CancellationError {
             return
         } catch {

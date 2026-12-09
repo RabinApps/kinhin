@@ -126,6 +126,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
 
+    /// Fleet-wide `isolation:` (`strict`, `shared` or `none`); nil = decided per job by its origin. A project or a
+    /// `runtimes.routes` entry may override it. See `IsolationPolicy`.
+    public var isolation: IsolationMode? = nil
+
     /// True when any project mounts the host toolchain cache into its runners.
     public var sharesToolchainCache: Bool { projects.contains { $0.shareCache == true } }
 
@@ -388,6 +392,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case imageUpdates = "image_updates"
         case placement
         case toolchains
+        case isolation
     }
 
     public static let `default` = KinhinConfig(

@@ -108,16 +108,53 @@ extension DoctorReportBuilder {
             warnings.append(
                 "account '\(name)' sends its access token over plain http (allow_insecure_http): use https if you can")
         }
-        let sharedCache = config.sharesToolchainCache
+        let posture = isolationPosture(config: config)
+        let sharedCache = config.projects.contains {
+            $0.shareCache == true && config.configuredIsolation(repository: $0.pattern) == .off
+        }
         if sharedCache {
             warnings.append(
-                "a project has share_cache on: the cache is writable by every job and holds binaries other jobs run. Keep it off for untrusted PRs (docs/security.md)"
+                "a project has share_cache on with isolation: none: its jobs write the shared cache itself, and it holds binaries other jobs run. Use isolation: shared (a private copy per job) or strict (no cache) (docs/security.md)"
+            )
+        }
+        for scope in posture.unisolated {
+            warnings.append("isolation: none for \(scope): jobs there get no isolation from the Mac or each other")
+        }
+        for name in posture.sharedGuestsWithoutRunnerUsers {
+            warnings.append(
+                "account '\(name)' shares VMs between runners (runners_per_vm \(posture.runnersPerVM)) and its forge has no per-runner users: runners in one VM can read each other's tokens and files"
             )
         }
         return DoctorReport.SecuritySection(
             softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil, fix: fix,
             insecureHTTPAccounts: insecure, sharedCacheWritable: sharedCache, warnings: warnings,
-            hostKeyUnpinned: hostKeyUnpinned)
+            hostKeyUnpinned: hostKeyUnpinned, isolation: posture)
+    }
+
+    /// The `isolation:` settings of a config, summarised for the security block.
+    static func isolationPosture(config: KinhinConfig) -> DoctorReport.SecuritySection.IsolationPosture {
+        var overrides: [String: String] = [:]
+        var unisolated: [String] = []
+        if config.isolation == .off { unisolated.append("the fleet") }
+        for project in config.projects {
+            guard let mode = project.isolation else { continue }
+            overrides["project \(project.pattern)"] = mode.rawValue
+            if mode == .off { unisolated.append("project \(project.pattern)") }
+        }
+        for route in config.runtimes?.routes ?? [] {
+            guard let mode = route.isolation else { continue }
+            overrides["route \(route.pattern)"] = mode.rawValue
+            if mode == .off { unisolated.append("route \(route.pattern)") }
+        }
+        let exposed =
+            config.runnersPerVM > 1 && config.isolation != .strict
+            ? config.accounts.filter { !$0.forge.hasPerRunnerUsers }.map(\.name) : []
+        // Strict applies to untrusted jobs unless the fleet opts out of isolation altogether, so a tart fleet needs
+        // Softnet for it whenever `isolation` is not `none` fleet-wide.
+        return DoctorReport.SecuritySection.IsolationPosture(
+            fleetMode: config.isolation?.rawValue, runnersPerVM: config.runnersPerVM,
+            sharedGuestsWithoutRunnerUsers: exposed, overrides: overrides, unisolated: unisolated,
+            strictNeedsSoftnet: config.isolation != .off)
     }
 
     /// Maps CLTState to the JSON section, carrying the shared repair lines.

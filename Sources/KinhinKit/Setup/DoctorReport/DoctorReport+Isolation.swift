@@ -1,0 +1,36 @@
+import Foundation
+
+extension DoctorReport.SecuritySection {
+    /// What `isolation:` means for this config (see `IsolationPolicy`).
+    public struct IsolationPosture: Codable, Equatable, Sendable {
+        /// The fleet-wide `isolation:` (`strict`, `shared`, `none`); null = decided per job by its origin.
+        public let fleetMode: String?
+        /// Mode for a job from a fork or of unknown origin when nothing is configured: always `strict`.
+        public let untrustedDefault: String
+        /// `runners_per_vm` as configured.
+        public let runnersPerVM: Int
+        /// Accounts whose forge has no per-runner users while `runners_per_vm > 1`: their runners share one user
+        /// per VM. Only possible with `isolation: shared` (or `none`).
+        public let sharedGuestsWithoutRunnerUsers: [String]
+        /// Projects and routes that choose a mode, as `"project acme/web": "strict"`.
+        public let overrides: [String: String]
+        /// Scopes running `isolation: none`.
+        public let unisolated: [String]
+        /// Strict jobs boot behind Softnet, so Softnet must be installed for them to start.
+        public let strictNeedsSoftnet: Bool
+
+        public init(
+            fleetMode: String?, untrustedDefault: String = IsolationMode.strict.rawValue, runnersPerVM: Int,
+            sharedGuestsWithoutRunnerUsers: [String], overrides: [String: String], unisolated: [String],
+            strictNeedsSoftnet: Bool
+        ) {
+            self.fleetMode = fleetMode
+            self.untrustedDefault = untrustedDefault
+            self.runnersPerVM = runnersPerVM
+            self.sharedGuestsWithoutRunnerUsers = sharedGuestsWithoutRunnerUsers
+            self.overrides = overrides
+            self.unisolated = unisolated
+            self.strictNeedsSoftnet = strictNeedsSoftnet
+        }
+    }
+}

@@ -34,15 +34,18 @@ extension KinhinConfig {
             /// repo/workflow run directly on the Mac, unisolated. Meaningless
             /// (and rejected) for other runtimes.
             public var consent: Bool?
+            /// `isolation:` for jobs this route takes; nil = the project's, the fleet's, or the job's origin.
+            public var isolation: IsolationMode?
 
-            public init(pattern: String, runtime: RuntimeID, consent: Bool? = nil) {
+            public init(pattern: String, runtime: RuntimeID, consent: Bool? = nil, isolation: IsolationMode? = nil) {
+                self.isolation = isolation
                 self.pattern = pattern
                 self.runtime = runtime
                 self.consent = consent
             }
 
             enum CodingKeys: String, CodingKey {
-                case pattern, runtime, consent
+                case pattern, runtime, consent, isolation
             }
         }
 
