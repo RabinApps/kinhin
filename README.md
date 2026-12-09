@@ -5,9 +5,8 @@
 **Every job on your Mac, in its own clean room.**
 
 A runner manager for your Mac: ephemeral, autoscaling CI runners for GitHub Actions, Gitea and Forgejo Actions and GitLab
-CI/CD today, with scheduled and ad-hoc tasks, each isolated per task, planned next. Plus store screenshots and narrated
+CI/CD today, with scheduled and ad-hoc tasks coming in the next release. Plus store screenshots and narrated
 launch videos built from files in your repo. No cloud bill, no watermark.
-<!-- pending: tasks-module (scheduled and ad-hoc tasks in the tagline), isolation-config -->
 
 **[kinhin.dev](https://kinhin.dev)** · [Quick start](https://kinhin.dev/guide/quick-start) ·
 [Beta 9](https://kinhin.dev/blog/beta-9)
@@ -29,10 +28,10 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 
 - **CI that scales to your queue.** Self-hosted runners appear for one job and are gone when it ends, each in a fresh VM
   or container ([Isolation](docs/isolation.md)).
-- **Scheduled and ad-hoc tasks (planned).** Cron jobs and one-off commands run the same way, each in its own isolated
-  instance. Not released yet: see [Tasks](docs/tasks.md). <!-- pending: tasks-module -->
-- **Isolation you can choose (planned).** A VM per task, a sandboxed task, or none, with the limits of each written
-  down ([Isolation](docs/isolation.md)). Not verified against hostile jobs yet. <!-- pending: isolation-config, sandbox-tier, hostile-job-suite -->
+- **Scheduled and ad-hoc tasks (unreleased).** Cron jobs and one-off commands, by default each in its own fresh VM
+  ([Tasks](docs/tasks.md)).
+- **Isolation you can choose (unreleased).** A VM per job by default, a sandbox for tasks, or none, with the limits of each
+  written down ([Isolation](docs/isolation.md)). Not verified against hostile jobs.
 - **Store screenshots in every locale.** One fastlane lane for iOS, Android, Flutter, React Native and KMP.
 - **Videos that rebuild with your release.** A config in your repo becomes a narrated launch video.
 

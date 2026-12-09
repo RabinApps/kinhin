@@ -44,7 +44,7 @@ task is the model kinhin would use. All runs used a scratch directory outside th
 | 3c | `~` in settings uses whose HOME? | Not isolated: with `HOME` changed in the shell, `~/.ssh` resolves under the task home. Whether srt expands `~` using its own process HOME was not tested separately. Use absolute paths in generated settings. | Absolute paths: **verified**. `~` expansion rule: **unverified** |
 | 4 | `denyRead` of `~/.ssh` and `~/Library/Keychains` | With absolute paths in `denyRead`, `ls` of both fails with `Operation not permitted`. `~/.zshrc` stays readable (reads are allow-by-default). | **verified** |
 | 5 | Network allow-list | Allowed domain (`github.com`) returned HTTP 200. Other domains failed (`example.com` returned no response). An empty `allowedDomains` blocked everything, including a plain-HTTP request to an IP address (the proxy answered 403 `Connection blocked by network allowlist`). Raw TCP (`nc 1.1.1.1 443`) and `curl --noproxy '*'` also failed. Filtering is by domain through a per-process local HTTP/SOCKS proxy that the command is pointed at with `*_PROXY` env vars. | **verified** |
-| 6a | `git clone` | **Fails inside the sandbox.** srt hard-denies writes to `.git/config` and `.git/hooks` (and shell rc files, `.gitconfig`, `.gitmodules`), and there is no opt-out. `git clone` and `git init` abort (`cannot copy ... hooks/commit-msg.sample`, `could not write config file .git/config`). `GIT_TEMPLATE_DIR` pointing at an empty dir does not help. A repo cloned **outside** the sandbox works inside it: `git log`, `git add`, `git commit` succeed, `git fetch` over an allow-listed host succeeds; `git config` writes fail. | **verified** |
+| 6a | `git clone` | **Superseded: works since `allowGitConfig` and an empty `GIT_TEMPLATE_DIR`.** The spike saw: srt hard-denies writes to `.git/config` and `.git/hooks` (and shell rc files, `.gitconfig`, `.gitmodules`), and there is no opt-out. `git clone` and `git init` abort (`cannot copy ... hooks/commit-msg.sample`, `could not write config file .git/config`). `GIT_TEMPLATE_DIR` pointing at an empty dir does not help. A repo cloned **outside** the sandbox works inside it: `git log`, `git add`, `git commit` succeed, `git fetch` over an allow-listed host succeeds; `git config` writes fail. | **verified** |
 | 6b | SwiftPM (`swift build`) | Needs `--disable-sandbox` (SwiftPM's own manifest sandbox is a nested `sandbox-exec`, which fails with `sandbox_apply: Operation not permitted`) and write access to the per-user `DARWIN_USER_TEMP_DIR` and `DARWIN_USER_CACHE_DIR` (`getconf`). With those, `swift build` and running the product worked. SwiftPM ignores `HOME` and warns that `~/Library/org.swift.swiftpm` and `~/Library/Caches/org.swift.swiftpm` are not writable (non-fatal for `swift build`). No registry/network was needed for a dependency-free package; remote SwiftPM dependencies were not tested. | Build with no deps: **verified**. Remote deps: **unverified** |
 | 6c | `xcodebuild` (macOS destination) | `BUILD SUCCEEDED` for a SwiftPM package scheme with `-destination platform=macOS`, `-derivedDataPath` and `-clonedSourcePackagesDirPath` inside the task dir, `-IDEPackageSupportDisableManifestSandbox=1 -IDEPackageSupportDisablePluginExecutionSandbox=1`, and write access to `~/Library/Caches/org.swift.swiftpm` and `~/Library/org.swift.swiftpm` (without them xcodebuild fails on `manifests`). The login Keychain is denied by profile, so code signing with a login-keychain identity was **not** tested and is expected to conflict. | macOS build: **verified**. Code signing, `xcodebuild test`, `.xcodeproj` apps: **unverified** |
 | 6d | iOS Simulator | xcodebuild logs `Connection refused` / `not connected to CoreSimulatorService`: the sandbox blocks the mach lookup, so Simulator device support is disabled. Simulator builds and tests were not run. Expect them to be blocked. | Blocked connection: **verified**. Simulator builds/tests: **unverified** |
@@ -155,9 +155,9 @@ real user, so a hostile task can poison the SwiftPM manifest cache for the next 
 
 ## 5. Blockers and gaps
 
-1. **`git clone`/`git init` cannot run in the sandbox** (verified, no opt-out). kinhin must clone and check out on the
-   trusted side before starting `srt`. A task that itself runs `git clone`, `git submodule update`, `cargo new` or an
-   installer that runs `git init` will fail. Pre-cloned repos work for commit/fetch/log.
+1. **`git clone`/`git init` in the sandbox** (resolved): with `filesystem.allowGitConfig` and an empty `GIT_TEMPLATE_DIR`,
+   `git clone` and `git commit` work. Hooks stay denied, but renaming a `.git` inside `work/` bypasses that, so nothing
+   outside the sandbox should run git there.
 2. **`TMPDIR` env is overridden** (verified): set it inside the command, not on the caller.
 3. **`/tmp/claude` is a shared writable path** (verified): must be denied in every profile or tasks can talk to each other.
 4. **SwiftPM and xcodebuild need nested-sandbox opt-outs** (verified): `--disable-sandbox` and the `IDEPackageSupport*` flags.
@@ -183,7 +183,7 @@ Adopt `srt` as the tier B engine, behind a `SandboxPolicy` to `SrtSettings` gene
 
 The caveats that must be designed in, not discovered later:
 
-1. Clone/fetch on the trusted side; sandbox only the build/test/run step (blocker 1).
+1. Never run git outside the sandbox in a directory the task could write (blocker 1).
 2. Generate settings with absolute paths, `deniedDomains: []`, and the `/tmp/claude` deny pair; set `TMPDIR` inside the command.
 3. Pass a scrubbed, allow-listed environment; never rely on srt to strip env.
 4. Pin `@anthropic-ai/sandbox-runtime` 0.0.83, and add a `kinhin doctor` check for Node >= 22.12, `rg`, `srt`, `sandbox-exec`.

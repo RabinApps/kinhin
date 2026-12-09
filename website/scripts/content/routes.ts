@@ -14,13 +14,9 @@ import path from 'node:path'
  */
 
 /** `docs/` pages the site does not publish: links to them go to GitHub instead. */
-// TODO(tasks, isolation): publish docs/tasks.md and docs/isolation.md (remove them here), restore the sidebar entries in
-// website/site.config.ts and the two home cards in website/index.md once the Tasks module and the isolation setting ship.
 export const unpublished = new Set([
   'docs/app.md',
   'docs/adding-a-forge.md',
-  'docs/tasks.md',
-  'docs/isolation.md',
 ])
 
 export interface Source {
