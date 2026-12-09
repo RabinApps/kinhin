@@ -22,7 +22,7 @@ defaults=card("Defaults by source","The strictest rule that matches wins.",
  +row("Agent tasks",combo("","Sandboxed",w=180)))
 prof=card("Sandbox profile","What a sandboxed task may do. Profiles are starting points; add paths per task.",
   seg(["generic","node","xcode"],"xcode")
- +hrow(vcol(T("Can write",11,600,TX2),T("Its work folder · its own home and temp",12),T("~/Library/Developer/Xcode/DerivedData",12),T("~/Library/Developer/CoreSimulator",12),gap=4),
+ +hrow(vcol(T("Can write",11,600,TX2),T("Its work folder · its own home and temp",12),T("~/Library/Developer/Xcode/DerivedData",12),T("Not available: iOS Simulator, code signing with the login Keychain",12,400,TX2),gap=4),
        vcol(T("Cannot read",11,600,TX2),T("~/.ssh · ~/Library/Keychains",12),T("Other tasks' folders · the daemon socket",12),T("Your documents and downloads",12),gap=4),gap=24,items="start")
  +T("Network allow-list",11,600,TX2)
  +row("github.com",sbtn("Remove"))+row("*.apple.com",sbtn("Remove"))+row("registry.npmjs.org",sbtn("Remove"))
