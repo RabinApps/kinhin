@@ -177,6 +177,7 @@ public struct RelayRepoCache: Sendable {
         }
         for id in children(of: runsDirectory) where !activeRuns.contains(id) {
             let run = runDirectory(id)
+            // Unreadable dates count as stale: the directory is swept.
             let modified = (try? run.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if now.timeIntervalSince(modified ?? .distantPast) > Self.staleRunAge {
                 try? fileManager.removeItem(at: run)  // a crashed instance's leftover; gone is fine

@@ -110,14 +110,10 @@ public extension TartControlling {
     /// Stand-ins and fakes keep their caches; only the real controller prunes them.
     func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {}
 
-    func run(name: String) async throws {
-        try await run(name: name, mounts: [])
-    }
+    func run(name: String) async throws { try await run(name: name, mounts: []) }
 
     /// Stand-ins and fakes have no network to choose.
-    func run(name: String, mounts: [String], softnet: Bool) async throws {
-        try await run(name: name, mounts: mounts)
-    }
+    func run(name: String, mounts: [String], softnet: Bool) async throws { try await run(name: name, mounts: mounts) }
 
     func installGuestSSHKey(vm: String, user: String) async throws {}
     func hardenGuestSSH(vm: String) async throws {}
