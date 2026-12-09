@@ -27,6 +27,7 @@ extension PartialConfig {
         var runtime: String?
         var image: String?
         var isolation: String?
+        var profile: String?
         var timeout: PartialDuration?
         var retries: Int?
         var concurrency: String?
@@ -40,7 +41,7 @@ extension PartialConfig {
         init() {}
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, run, schedule, runtime, image, isolation, timeout, retries, concurrency, missed
+            case name, run, schedule, runtime, image, isolation, profile, timeout, retries, concurrency, missed
             case env, secrets, network, artifacts, notify
         }
     }
@@ -85,6 +86,7 @@ extension ConfigLoader {
         var task = TaskDefinition(name: name, run: run)
         if let schedule = partial.schedule { task.schedule = try parseTaskSchedule(schedule, key: "\(key).schedule") }
         task.isolation = try parseEnum(partial.isolation, default: .strict, key: "\(key).isolation")
+        task.profile = try parseEnum(partial.profile, default: .generic, key: "\(key).profile")
         task.concurrency = try parseEnum(partial.concurrency, default: .forbid, key: "\(key).concurrency")
         task.missed = try parseEnum(partial.missed, default: .skip, key: "\(key).missed")
         if let raw = partial.runtime {
@@ -126,6 +128,9 @@ extension ConfigLoader {
     /// Settings that contradict each other are refused: a task must never run with less protection than it states.
     private static func checkTaskCombination(_ task: TaskDefinition, key: String) throws {
         if task.isolation == .none {
+            if task.profile != .generic {
+                throw ConfigError.invalid("\(key): profile applies to the sandbox; remove it with isolation none")
+            }
             if task.runtime != nil || task.image != nil {
                 throw ConfigError.invalid("\(key): isolation none runs on this Mac; remove runtime and image")
             }

@@ -150,3 +150,20 @@ final class TaskConfigTests: XCTestCase {
         XCTAssertThrowsError(try draft.definition())
     }
 }
+
+/// The `profile:` key.
+final class TaskProfileConfigTests: XCTestCase {
+    private let base = "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n"
+
+    func testProfileParsesAndDefaultsToGeneric() throws {
+        let config = try ConfigLoader.parse(
+            base + "tasks:\n  - name: a\n    run: x\n  - name: b\n    run: x\n    profile: xcode\n")
+        XCTAssertEqual(config.tasks.map(\.profile), [.generic, .xcode])
+    }
+
+    func testUnknownProfilesAndProfilesWithoutASandboxAreRejected() {
+        for entry in ["profile: rust\n", "profile: node\n    isolation: none\n"] {
+            XCTAssertThrowsError(try ConfigLoader.parse(base + "tasks:\n  - name: a\n    run: x\n    \(entry)"))
+        }
+    }
+}

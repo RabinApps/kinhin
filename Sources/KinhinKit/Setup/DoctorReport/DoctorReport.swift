@@ -373,6 +373,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     public let dockerAvailability: DockerAvailabilitySection?
     /// Host runtime — present only when a route targets `host`.
     public let hostRuntime: HostSection?
+    /// Sandbox prerequisites; null when nothing in the config would use the sandbox.
+    public var sandbox: SandboxSection? = nil
     /// Shared toolchain cache state.
     public let toolchainCache: ToolchainCacheSection
     /// Stored-token state for every forge (static, no network probes).

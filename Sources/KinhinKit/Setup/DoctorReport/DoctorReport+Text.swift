@@ -179,6 +179,16 @@ extension DoctorReport {
                     : "agent NOT INSTALLED ✗ — install with: kinhin setup repair host-agent")
         }
 
+        if let sandbox {
+            let found = sandbox.checks.map { "\($0.name) \($0.ok ? "✓" : "✗ (\($0.detail))")" }
+            row("sandbox", found.joined(separator: ", "))
+            if let fix = sandbox.fix { more("install with: \(fix)") }
+            if !sandbox.hostWouldBlock.isEmpty {
+                more("⚠ host routes run unisolated for now; the sandbox would block:")
+                for item in sandbox.hostWouldBlock { more("  \(item)") }
+            }
+        }
+
         // Image disk usage per runtime — the bloat number `kinhin image
         // list` prints under each section title, in the same runtime order.
         // A runtime whose sizes were not read has no total and is left out

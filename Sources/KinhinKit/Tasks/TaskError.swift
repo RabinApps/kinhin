@@ -13,6 +13,8 @@ public enum TaskError: LocalizedError, Equatable {
     case isolationUnavailable(TaskIsolation)
     /// A `secrets:` reference names a Keychain item that is not stored.
     case secretMissing(env: String, item: String)
+    /// The sandbox refused or could not start the task. Nothing was run.
+    case sandbox(String)
     /// `concurrency: forbid` and a run of the task is still going.
     case alreadyRunning(String)
     case store(String)
@@ -26,8 +28,11 @@ public enum TaskError: LocalizedError, Equatable {
         case .unknownTask(let name): return "no task named '\(name)' (tasks: in the config)"
         case .duplicateTask(let name): return "a task named '\(name)' already exists"
         case .isolationUnavailable(let isolation):
-            return "isolation '\(isolation.rawValue)' needs the sandbox runtime, which is not available in this build; "
-                + "the task was not run. Set isolation: none to run it on this Mac without isolation"
+            return
+                "isolation '\(isolation.rawValue)' with this runtime needs a VM or container, which tasks cannot start "
+                + "yet; the task was not run. Set runtime: sandboxed to run it in the sandbox, or isolation: none to run "
+                + "it on this Mac without isolation"
+        case .sandbox(let why): return why
         case .secretMissing(let env, let item):
             return
                 "secret \(env) is not stored: no Keychain item '\(item)'; store it with `kinhin task set-secret \(item)`"

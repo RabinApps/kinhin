@@ -63,6 +63,7 @@ public enum TasksConfigEditor {
         if let runtime = task.runtime { lines.append("\(key)runtime: \(runtime.rawValue)") }
         if let image = task.image { lines.append("\(key)image: \(YAMLText.quoted(image))") }
         if task.isolation != .strict { lines.append("\(key)isolation: \(task.isolation.rawValue)") }
+        if task.profile != .generic { lines.append("\(key)profile: \(task.profile.rawValue)") }
         if task.timeout != TaskDefinition.defaultTimeout {
             lines.append("\(key)timeout: \(TaskDuration.format(task.timeout))")
         }

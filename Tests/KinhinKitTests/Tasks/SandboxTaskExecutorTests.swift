@@ -1,0 +1,99 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+final class SandboxTaskExecutorTests: XCTestCase {
+    private func request(_ task: TaskDefinition) -> TaskExecutionRequest {
+        TaskExecutionRequest(task: task, runID: "r1", attempt: 1, environment: ["K": "v"])
+    }
+
+    private func executor(_ fixture: SandboxFixture, missing: Set<String> = []) -> SandboxTaskExecutor {
+        SandboxTaskExecutor(
+            shell: fixture.shell, launcher: fixture.launcher(missing: missing),
+            workRoot: fixture.root.appendingPathComponent("runs", isDirectory: true))
+    }
+
+    private func drain(_ execution: any TaskExecution) async -> String {
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        return output
+    }
+
+    func testRunsUnderSrtAndDestroyRemovesTheRun() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        fixture.shell.defaultResult = ShellResult(exitCode: 0, stdout: "out\n", stderr: "")
+        let task = TaskDefinition(name: "t", run: "echo hi", isolation: .shared, network: ["example.com"])
+        let execution = try await executor(fixture).start(request(task))
+        let output = await drain(execution)
+        XCTAssertEqual(output, "out\n")
+        let code = try await execution.wait()
+        XCTAssertEqual(code, 0)
+        let call = try XCTUnwrap(fixture.shell.calls.first { $0.contains("--settings") })
+        XCTAssertEqual(call.first, "/usr/bin/env")
+        let run = fixture.root.appendingPathComponent("runs/r1", isDirectory: true)
+        let script = try String(contentsOf: run.appendingPathComponent("run.sh"), encoding: .utf8)
+        XCTAssertTrue(script.contains("export KINHIN_TASK='t'"), script)
+        XCTAssertTrue(script.contains("export K='v'"), script)
+        let settings = try String(contentsOf: run.appendingPathComponent("srt.json"), encoding: .utf8)
+        XCTAssertTrue(settings.contains("example.com"), settings)
+        await execution.destroy()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.path))
+    }
+
+    func testAFailureShowsSrtErrorsAndTheBlockedSimulator() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        fixture.shell.defaultResult = ShellResult(
+            exitCode: 65, stdout: "not connected to CoreSimulatorService\n", stderr: "srt broke")
+        let execution = try await executor(fixture).start(
+            request(TaskDefinition(name: "t", run: "make test", isolation: .shared)))
+        let output = await drain(execution)
+        XCTAssertTrue(output.contains("srt broke"), output)
+        XCTAssertTrue(output.contains("kinhin: note: the iOS Simulator is not available"), output)
+    }
+
+    func testARefusalIsATaskErrorSoItIsNotRetried() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        for (run, missing) in [("xcrun simctl list", Set<String>()), ("true", ["rg"])] {
+            do {
+                _ = try await executor(fixture, missing: missing).start(
+                    request(TaskDefinition(name: "t", run: run, isolation: .shared)))
+                XCTFail("expected a refusal")
+            } catch let error as TaskError {
+                guard case .sandbox = error else { return XCTFail("\(error)") }
+            }
+            XCTAssertFalse(fixture.shell.calls.contains { $0.contains("--settings") }, "nothing ran")
+            XCTAssertFalse(
+                FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("runs/r1").path))
+        }
+    }
+
+    func testDefaultExecutorRoutesEachIsolationAndRuntime() async throws {
+        let host = FakeTaskExecutor(.init())
+        let sandbox = FakeTaskExecutor(.init())
+        let executor = DefaultTaskExecutor(host: host, sandbox: sandbox)
+        func route(_ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?) async -> String {
+            let task = TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation)
+            let before = (host.requests.count, sandbox.requests.count)
+            do {
+                _ = try await executor.start(request(task))
+            } catch {
+                XCTAssertEqual(error as? TaskError, .isolationUnavailable(isolation))
+                return "refused"
+            }
+            return host.requests.count > before.0 ? "host" : "sandbox"
+        }
+        var results: [String] = []
+        results.append(await route(.none, nil))
+        results.append(await route(.shared, nil))
+        results.append(await route(.shared, .sandboxed))
+        results.append(await route(.strict, .sandboxed))
+        results.append(await route(.strict, nil))
+        results.append(await route(.shared, .tart))
+        results.append(await route(.strict, .container))
+        XCTAssertEqual(results, ["host", "sandbox", "sandbox", "sandbox", "refused", "refused", "refused"])
+    }
+}

@@ -1,0 +1,63 @@
+import Foundation
+
+/// Runs a task under `srt` in a private per-run directory (`SandboxTaskDirectory`), destroyed afterwards. The task
+/// gets the profile's permissions plus the domains in its `network:` list, an environment holding only the
+/// allow-listed variables and its own, and no view of other runs' directories.
+public struct SandboxTaskExecutor: TaskExecutor {
+    let shell: any ShellRunning
+    let launcher: SrtLauncher
+    let workRoot: URL
+
+    public init(
+        shell: any ShellRunning = Shell(), launcher: SrtLauncher? = nil,
+        workRoot: URL = HostTaskExecutor.defaultWorkRoot
+    ) {
+        self.shell = shell
+        self.launcher = launcher ?? SrtLauncher(requirements: SandboxRequirements(shell: shell))
+        self.workRoot = workRoot
+    }
+
+    public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
+        let directory = SandboxTaskDirectory(
+            root: workRoot.appendingPathComponent(request.runID, isDirectory: true))
+        var environment = request.environment
+        environment["KINHIN_TASK"] = request.task.name
+        environment["KINHIN_TASK_RUN_ID"] = request.runID
+        environment["KINHIN_TASK_ATTEMPT"] = String(request.attempt)
+        let launch: SrtLauncher.Launch
+        do {
+            try Paths.createPrivateDirectory(workRoot)
+            launch = try await launcher.prepare(
+                script: request.task.run, environment: environment, profile: request.task.profile,
+                directory: directory, allowedDomains: request.task.network, isolatedFrom: [workRoot.path])
+        } catch let error as SandboxError {
+            // A refusal: retrying cannot change it.
+            directory.remove()
+            throw TaskError.sandbox(error.localizedDescription)
+        } catch {
+            directory.remove()
+            throw error
+        }
+        let (stream, continuation) = AsyncStream<String>.makeStream()
+        let shell = self.shell
+        let work = directory.work
+        let process = Task<Int32, Error> {
+            defer { continuation.finish() }
+            let blocked = Locked<String?>(nil)
+            // No timeout of its own: the runner enforces the task's timeout and cancels.
+            let result = try await shell.run(
+                launch.argv, input: Data(), cwd: work, timeout: TimeInterval(Int32.max),
+                onStdout: { chunk in
+                    if let line = SandboxLimit.explanation(forOutput: chunk) { blocked.withLock { $0 = line } }
+                    continuation.yield(chunk)
+                })
+            if result.exitCode != 0 {
+                // The script's stderr is in stdout; what is left here is `srt` itself failing to start it.
+                if !result.stderr.isEmpty { continuation.yield(result.stderr) }
+                if let line = blocked.withLock({ $0 }) { continuation.yield("\(line)\n") }
+            }
+            return result.exitCode
+        }
+        return HostTaskExecution(output: stream, process: process, workDirectory: work, scratch: directory.root)
+    }
+}
