@@ -4,7 +4,8 @@ import XCTest
 @testable import KinhinTestSupport
 
 /// Runs the isolated GitHub registration body end to end under bash, for both guest OSes, with every privileged or
-/// system command (`sudo`, `runuser`, `id`, `uname`, `useradd`, `usermod`, `getent`, `dscl`, `chown`, ACL `chmod`)
+/// system command (`sudo`, `runuser`, `id`, `uname`, `useradd`, `usermod`, `getent`, `dscl`, `chown`, ACL `chmod`,
+/// `security`)
 /// replaced by a stub on PATH that logs its argv, and `config.sh` and `run.sh` stubs in the runner template. Agent
 /// directories, homes and the template live in a scratch directory; the home lookup and the macOS home `mkdir` are
 /// pointed there. Not covered: real users, ownership and modes set by `chown`, `visudo`, and the Gitea and JIT bodies
@@ -83,6 +84,21 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             [ "$1" = -T ] && shift
             exec /bin/mv "$@"
             """,
+            // Never the real `security`: it would change the test user's own keychain settings. The default
+            // keychain is kept per HOME, which `kinhin_as` sets to the runner user's home.
+            "security": """
+            echo "security $*" >> "$KH_LOG"
+            if [ "${KH_SECURITY_FAIL:-}" = "$1" ]; then
+              echo "stubbed security $1 failure" >&2
+              exit 1
+            fi
+            case "$1" in
+              default-keychain)
+                if [ "${4:-}" = -s ]; then echo "$5" > "$HOME/.kh-default-keychain"; exit 0; fi
+                [ -e "$HOME/.kh-default-keychain" ] ;;
+              create-keychain) touch "$4" ;;
+            esac
+            """,
         ]
         for (name, body) in stubs {
             try write("#!/bin/bash\n" + body + "\n", to: bin.appendingPathComponent(name))
@@ -104,7 +120,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         return harness
     }
 
-    private func run(_ harness: Harness, os: String) async throws -> (ShellResult, [String]) {
+    private func run(
+        _ harness: Harness, os: String, failingSecurityCommand: String? = nil
+    ) async throws -> (ShellResult, [String]) {
         var body = RunnerBootstrap.isolatedGitHubRegistrationBody(
             configureURL: "https://github.example/o/r", token: token, labels: ["a"], ephemeral: true, name: "n",
             runnerCount: 2, templateDirectory: harness.template.path, directory: { harness.agent($0).path },
@@ -118,6 +136,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             set -euo pipefail
             export KH_LOG=\(q(harness.log.path)) KH_STATE=\(q(harness.root.appendingPathComponent("state").path))
             export KH_HOMES=\(q(harness.homes.path)) KH_OS=\(os)
+            export KH_SECURITY_FAIL=\(q(failingSecurityCommand ?? ""))
             export HOME=\(q(harness.admin.path))
             export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
             \(body)
@@ -160,6 +179,24 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 XCTAssertFalse(calls.contains { $0.hasPrefix("useradd") }, "\(calls)")
             }
 
+            // Keychain: macOS runner users get an unlocked default keychain before any runner starts.
+            let keychainCalls = calls.filter { $0.hasPrefix("security ") }
+            if os == "Linux" {
+                XCTAssertTrue(keychainCalls.isEmpty, "\(keychainCalls)")
+            } else {
+                for runner in 1...2 {
+                    let keychain = harness.homes.appendingPathComponent(
+                        "kinhin-r\(runner)/\(RunnerBootstrap.runnerUserKeychain)"
+                    ).path
+                    XCTAssertTrue(fm.fileExists(atPath: keychain), "runner \(runner) has no keychain")
+                    let made = try index(calls) { $0.hasPrefix("security create-keychain") && $0.hasSuffix(keychain) }
+                    let unlock = try index(calls) { $0 == "security unlock-keychain -p  \(keychain)" }
+                    XCTAssertTrue(calls.contains("security default-keychain -d user -s \(keychain)"), "\(calls)")
+                    XCTAssertLessThan(made, unlock)
+                    XCTAssertLessThan(unlock, try index(calls) { $0.hasPrefix("run.sh") })
+                }
+            }
+
             // Secret: written by the runner user before register reads it; nothing logs the token.
             let runAs = os == "Linux" ? "runuser -u kinhin-r1 --" : "sudo -H -u kinhin-r1 --"
             let secret = try index(calls) { $0.hasPrefix(runAs) && $0.contains("umask 077; rm -f") }
@@ -193,6 +230,60 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             XCTAssertFalse(
                 rerun.contains { $0.hasPrefix("sudo rm -rf") && $0.contains(harness.agent(1).path) }, "\(rerun)")
             XCTAssertTrue(fm.fileExists(atPath: harness.agent(1).path + "/.runner"))
+            if os == "Darwin" {
+                XCTAssertFalse(rerun.contains { $0.hasPrefix("security create-keychain") }, "kept: \(rerun)")
+                XCTAssertEqual(rerun.filter { $0.hasPrefix("security unlock-keychain") }.count, 2, "\(rerun)")
+            }
         }
+    }
+
+    func testKeychainSetupFailureWarnsButStillRegistersAndStartsRunners() async throws {
+        let harness = try makeHarness()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: harness.root)
+        }
+
+        let (result, calls) = try await run(harness, os: "Darwin", failingSecurityCommand: "create-keychain")
+
+        XCTAssertTrue(result.succeeded, "a Keychain setup failure must not stop provisioning: \(result.stderr)")
+        XCTAssertTrue(result.stderr.contains("could not give kinhin-r1 a keychain"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("stubbed security create-keychain failure"), result.stderr)
+        XCTAssertTrue(
+            calls.contains {
+                $0.hasPrefix("security create-keychain -p ")
+                    && $0.hasSuffix("/kinhin-r1/Library/Keychains/kinhin.keychain-db")
+            }, "The stub must fail during keychain setup: \(calls)")
+
+        let registrations = calls.indices.filter { calls[$0].hasPrefix("config.sh --url") }
+        let starts = calls.indices.filter { calls[$0].hasPrefix("run.sh") }
+        XCTAssertEqual(registrations.count, 2, "Both runners still register: \(calls)")
+        for runner in 1...2 {
+            XCTAssertTrue(
+                registrations.contains { calls[$0].contains("--name n-r\(runner) ") },
+                "Runner n-r\(runner) did not register: \(calls)")
+        }
+        XCTAssertEqual(starts.count, 2, "Both runners still start: \(calls)")
+        XCTAssertLessThan(try XCTUnwrap(registrations.last), try XCTUnwrap(starts.first))
+    }
+
+    /// A run that made the keychain file but stopped before making it the default leaves a file that
+    /// `create-keychain` would refuse. The next run reuses that file and finishes the setup.
+    func testKeychainSetupThatStoppedPartWayIsFinishedOnTheNextRun() async throws {
+        let harness = try makeHarness()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: harness.root)
+        }
+        let (first, _) = try await run(harness, os: "Darwin", failingSecurityCommand: "list-keychains")
+        XCTAssertTrue(first.succeeded, first.stderr)
+        let keychain = harness.homes.appendingPathComponent("kinhin-r1/\(RunnerBootstrap.runnerUserKeychain)").path
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keychain), "the first run made the file")
+
+        let (second, rerun) = try await run(harness, os: "Darwin")
+        XCTAssertTrue(second.succeeded, second.stderr)
+        XCTAssertFalse(rerun.contains { $0.hasPrefix("security create-keychain") }, "the file is reused: \(rerun)")
+        XCTAssertTrue(rerun.contains("security default-keychain -d user -s \(keychain)"), "\(rerun)")
+        XCTAssertTrue(rerun.contains("security list-keychains -d user -s \(keychain)"), "\(rerun)")
     }
 }

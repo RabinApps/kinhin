@@ -23,6 +23,7 @@ final class TokenReplacementTests: XCTestCase {
     }
 
     func testSaveOverwritesExistingToken() throws {
+        try KeychainAvailability.skipUnlessDefaultKeychainExists()
         try withScratchKeychain {
             do {
                 try saveOverwritesExistingToken()
