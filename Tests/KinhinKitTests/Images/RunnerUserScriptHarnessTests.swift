@@ -266,4 +266,24 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         XCTAssertEqual(starts.count, 2, "Both runners still start: \(calls)")
         XCTAssertLessThan(try XCTUnwrap(registrations.last), try XCTUnwrap(starts.first))
     }
+
+    /// A run that made the keychain file but stopped before making it the default leaves a file that
+    /// `create-keychain` would refuse. The next run reuses that file and finishes the setup.
+    func testKeychainSetupThatStoppedPartWayIsFinishedOnTheNextRun() async throws {
+        let harness = try makeHarness()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: harness.root)
+        }
+        let (first, _) = try await run(harness, os: "Darwin", failingSecurityCommand: "list-keychains")
+        XCTAssertTrue(first.succeeded, first.stderr)
+        let keychain = harness.homes.appendingPathComponent("kinhin-r1/\(RunnerBootstrap.runnerUserKeychain)").path
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keychain), "the first run made the file")
+
+        let (second, rerun) = try await run(harness, os: "Darwin")
+        XCTAssertTrue(second.succeeded, second.stderr)
+        XCTAssertFalse(rerun.contains { $0.hasPrefix("security create-keychain") }, "the file is reused: \(rerun)")
+        XCTAssertTrue(rerun.contains("security default-keychain -d user -s \(keychain)"), "\(rerun)")
+        XCTAssertTrue(rerun.contains("security list-keychains -d user -s \(keychain)"), "\(rerun)")
+    }
 }

@@ -105,9 +105,10 @@ extension RunnerBootstrap {
     /// Gives runner N's user (macOS only) an unlocked default keychain. A `dscl`-made user never logs in, so it has
     /// no login keychain, and with no default keychain every Keychain write (`security add-generic-password`,
     /// `SecItemAdd`, code signing that imports a certificate) blocks forever instead of failing. When the user has no
-    /// default keychain, this creates `runnerUserKeychain` with an empty password and no auto-lock, and makes it the
-    /// user's default and only search-list entry; a user that already has a default keychain keeps it. The keychain is
-    /// unlocked on every run, so it is unlocked before the runner starts. `security` runs as the runner user through
+    /// default keychain, this creates `runnerUserKeychain` with an empty password and no auto-lock (reusing the file a
+    /// run that stopped part way left), and makes it the user's default and only search-list entry; a user that
+    /// already has a default keychain keeps it. The keychain is unlocked on every run, so it is unlocked before the
+    /// runner starts. `security` runs as the runner user through
     /// `kinhin_as`, so the preferences it writes are the user's own. A failure only warns: a job that never uses the
     /// Keychain still works. Linux guests have no Keychain and skip this.
     static func runnerUserKeychainScript(_ user: RunnerUser) -> String {
@@ -118,7 +119,8 @@ extension RunnerBootstrap {
               kinhin_keychain="$(kinhin_home_of \(name))/\(runnerUserKeychain)"
               if ! kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; then
                 if ! { kinhin_as \(name) mkdir -p "$(dirname "$kinhin_keychain")" \\
-                  && kinhin_as \(name) security create-keychain -p "" "$kinhin_keychain" \\
+                  && { $kinhin_sudo test -f "$kinhin_keychain" \\
+                    || kinhin_as \(name) security create-keychain -p "" "$kinhin_keychain"; } \\
                   && kinhin_as \(name) security set-keychain-settings "$kinhin_keychain" \\
                   && kinhin_as \(name) security list-keychains -d user -s "$kinhin_keychain" \\
                   && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain"; }; then
