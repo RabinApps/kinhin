@@ -35214,7 +35214,51 @@
       }
     },
     "takes no jobs, and its runners drain." : {
-      "comment" : "Container pool card: the pool is turned off"
+      "comment" : "Container pool card: the pool is turned off",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستقبل مهام، وتنتهي عمّاله تدريجيًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "übernimmt keine Jobs, und seine Runner laufen aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no toma trabajos, y sus runners se agotan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne prend aucun job, et ses runners s’arrêtent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא מקבל משימות, והרנרים שלו מתרוקנים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non prende job e i suoi runner si esauriscono."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブを受け付けず、ランナーは順次終了します。"
+          }
+        }
+      }
     },
     "takes no jobs, and the Default mark applies again when it is back on." : {
       "comment" : "Container pool card: the pool is turned off and marked Default; the Default mark is the card's checkbox",
@@ -35259,53 +35303,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ジョブを受け付けず、「デフォルト」のマークは復帰時に再び適用されます。"
-          }
-        }
-      }
-    },
-    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead" : {
-      "comment" : ".help in ContainerRuntimeCard",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عندما يكون هذا المجمّع مفعّلًا، يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها (بنية وتسميات أدوات متطابقة)، والنسخ التي لا يُعرف مجمّعها. عندما يكون متوقفًا، يتولاها المجمّع الاحتياطي المفعّل بدلًا منه"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn dieser Pool eingeschaltet ist, übernimmt er die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann (übereinstimmende Architektur und Tool-Labels), sowie die Instanzen, deren Pool unbekannt ist. Wenn er aus ist, übernimmt stattdessen der aktivierte Fallback-Pool"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando este pool está activado, toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar (arquitectura y etiquetas de herramientas coincidentes), y las instancias cuyo pool se desconoce. Cuando está desactivado, los toma en su lugar el pool de reserva activado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lorsque ce pool est activé, il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter (architecture et étiquettes d'outils correspondantes), ainsi que les instances dont le pool est inconnu. Lorsqu'il est désactivé, le pool de secours activé les prend à la place"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כאשר המאגר הזה מופעל, הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ (ארכיטקטורה ותוויות כלים תואמות), ואת המופעים שהמאגר שלהם לא ידוע. כשהוא כבוי, מאגר הגיבוי המופעל מקבל אותם במקומו"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando questo pool è attivo, prende i job di container che nessun pool rivendica con le sue label e che può eseguire (architettura e label degli strumenti corrispondenti), e le istanze il cui pool è sconosciuto. Quando è disattivato, li prende invece il pool di fallback attivo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプールがオンの場合、どのプールのラベルにも要求されず実行できる（アーキテクチャとツールラベルが一致する）コンテナジョブと、プールが不明なインスタンスを受け持ちます。オフの場合は、代わりに有効なフォールバックプールが受け持ちます"
           }
         }
       }
@@ -36553,49 +36550,49 @@
         }
       }
     },
-    "The default pool, or a pool a route uses, stays on." : {
-      "comment" : "Routing tab: tooltip on a pool switch that cannot be turned off",
+    "The default runtime, or a runtime a route uses, stays on." : {
+      "comment" : "Text in RuntimeCard",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يبقى المجمّع الافتراضي، أو مجمّع تستخدمه مسار، مفعّلًا."
+            "value" : "تبقى بيئة التشغيل الافتراضية، أو بيئة تشغيل يستخدمها مسار، مفعّلة."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Standardpool oder ein Pool, den eine Route verwendet, bleibt eingeschaltet."
+            "value" : "Die Standard-Runtime oder eine Runtime, die eine Route verwendet, bleibt eingeschaltet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El pool predeterminado, o un pool que usa una ruta, permanece activado."
+            "value" : "El entorno de ejecución predeterminado, o un entorno que usa una ruta, permanece activado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le pool par défaut, ou un pool utilisé par une route, reste activé."
+            "value" : "Le runtime par défaut, ou un runtime utilisé par une route, reste activé."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מאגר ברירת המחדל, או מאגר שנתיב משתמש בו, נשאר פעיל."
+            "value" : "סביבת ההרצה המוגדרת כברירת מחדל, או סביבה שנתיב משתמש בה, נשארת פעילה."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il pool predefinito, o un pool usato da una route, resta attivo."
+            "value" : "Il runtime predefinito, o un runtime usato da una route, resta attivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "既定プール、またはルートが使用するプールは有効なままです。"
+            "value" : "デフォルトのランタイム、またはルートが使用するランタイムはオンのままです。"
           }
         }
       }
@@ -41124,6 +41121,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin が起動時に表示する内容"
+          }
+        }
+      }
+    },
+    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead" : {
+      "comment" : ".help in ContainerRuntimeCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عندما يكون هذا المجمّع مفعّلًا، يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها (بنية وتسميات أدوات متطابقة)، والنسخ التي لا يُعرف مجمّعها. عندما يكون متوقفًا، يتولاها المجمّع الاحتياطي المفعّل بدلًا منه"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn dieser Pool eingeschaltet ist, übernimmt er die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann (übereinstimmende Architektur und Tool-Labels), sowie die Instanzen, deren Pool unbekannt ist. Wenn er aus ist, übernimmt stattdessen der aktivierte Fallback-Pool"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando este pool está activado, toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar (arquitectura y etiquetas de herramientas coincidentes), y las instancias cuyo pool se desconoce. Cuando está desactivado, los toma en su lugar el pool de reserva activado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque ce pool est activé, il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter (architecture et étiquettes d'outils correspondantes), ainsi que les instances dont le pool est inconnu. Lorsqu'il est désactivé, le pool de secours activé les prend à la place"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כאשר המאגר הזה מופעל, הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ (ארכיטקטורה ותוויות כלים תואמות), ואת המופעים שהמאגר שלהם לא ידוע. כשהוא כבוי, מאגר הגיבוי המופעל מקבל אותם במקומו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando questo pool è attivo, prende i job di container che nessun pool rivendica con le sue label e che può eseguire (architettura e label degli strumenti corrispondenti), e le istanze il cui pool è sconosciuto. Quando è disattivato, li prende invece il pool di fallback attivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプールがオンの場合、どのプールのラベルにも要求されず実行できる（アーキテクチャとツールラベルが一致する）コンテナジョブと、プールが不明なインスタンスを受け持ちます。オフの場合は、代わりに有効なフォールバックプールが受け持ちます"
           }
         }
       }

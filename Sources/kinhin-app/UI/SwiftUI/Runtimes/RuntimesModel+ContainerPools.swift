@@ -16,7 +16,8 @@ extension RuntimesModel {
         let detail: String
         /// Whether the pool's image is built; nil when the images could not be listed.
         let built: Bool?
-        /// The pool that takes container jobs no pool's labels claim (the marked pool, else the fewest-labels one).
+        /// Whether this is the pool that takes container jobs no pool's labels claim (the marked pool, else the
+        /// fewest-labels one). False while the pool is off: a pool that takes no jobs takes none of these either.
         let isDefault: Bool
         /// The pool's own `default: true` mark: what the card's checkbox sets and clears. False when no pool is marked.
         let isMarked: Bool
@@ -33,8 +34,10 @@ extension RuntimesModel {
         guard let container = parsedConfig?.container else { return [] }
         let defaultName = container.pools.isEmpty ? nil : container.defaultPool.name
         return container.pools.map { pool in
+            // Section resolution still names a pool while every pool is off; no card may claim the jobs then.
             Self.containerPoolRow(
-                pool, built: builtContainerImages?[pool.image], isDefault: pool.name == defaultName)
+                pool, built: builtContainerImages?[pool.image],
+                isDefault: pool.enabled && pool.name == defaultName)
         }
     }
 

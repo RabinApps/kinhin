@@ -6,16 +6,13 @@ import Foundation
 ///
 /// 1. A job that carries a pool's own marker (`runs-on: [..., kinhin-container-big]`) runs there.
 /// 2. Else, among the pools of the architecture the job asks for (`x64` or `arm64` in its labels; every pool when it
-///    names neither), the most specific one whose labels the job carries all of (case-insensitive, as the forges
-///    compare them): the most labels wins, then the first by name.
-/// 3. Else the default pool (`ContainerConfig.defaultPool`: among the pools that take jobs, the one marked
-///    `default: true`, else the fewest labels, then the first by name), or, when that one runs the other architecture,
-///    the same choice among the pools of the job's.
 ///    names neither), the most specific match by `LabelMatch`: the job carries all the pool's own labels, and the
 ///    pool bakes every tool label it asks for. The most matched labels wins, then the first by name.
-/// 3. Else the default pool (`ContainerConfig.defaultPool`: the fewest labels, then the first by name), or, when that
-///    one runs the other architecture, the same choice among the pools of the job's.
-
+/// 3. Else the default pool (`ContainerConfig.defaultPool`: among the pools that take jobs, the one marked
+///    `default: true`, else the fewest labels, then the first by name).
+///
+/// A job that asks for an architecture no pool runs, or for a tool label no pool of that architecture bakes, gets no
+/// pool: a runner of the other architecture (or without the toolchain) could never take it.
 ///
 /// Empty for a section without `pools:`: its one pool keeps exactly the labels and routing it had before pools.
 struct ContainerPoolRouting: Sendable, Equatable {
@@ -97,11 +94,13 @@ struct ContainerPoolRouting: Sendable, Equatable {
         if !asked.isEmpty {
             // The fallbacks below ignore labels, so a tool constraint narrows them first.
             let able = candidates.filter { asked.isSubset(of: ($0.ownLabels + $0.toolLabels).map { $0.lowercased() }) }
-            return able.first { $0.name == defaultName } ?? able.min { $0.name < $1.name }
+            return able.first { $0.name == defaultName }
+                ?? able.min { ($0.ownLabels.count, $0.name) < ($1.ownLabels.count, $1.name) }
         }
-        if let fallback = candidates.first(where: { $0.name == defaultName }) { return fallback }
-        let ofJobsPlatform = candidates.min { ($0.ownLabels.count, $0.name) < ($1.ownLabels.count, $1.name) }
-        return ofJobsPlatform ?? entry(named: defaultName)
+        // The marked default first, else the fewest-labels rule, both among the pools of the job's architecture. No
+        // pool of that architecture: nil, rather than the default pool, which runs the other one.
+        return candidates.first { $0.name == defaultName }
+            ?? candidates.min { ($0.ownLabels.count, $0.name) < ($1.ownLabels.count, $1.name) }
     }
 
     /// The architecture a job asks for by label: `x64` or `arm64` (lowercased `labels`), nil when it names neither or

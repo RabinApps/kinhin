@@ -86,6 +86,40 @@ final class ContainerPoolRoutingTests: XCTestCase {
         XCTAssertNil(table.pool(for: ["linux", "go-1-22-0", "go-1-23-4"]))
         XCTAssertEqual(table.pool(for: ["linux", "extra", "go-1-23-4"])?.name, "v2")
     }
+
+    /// A job that asks for a tool narrows the fallback to the pools that bake it, and the fewest-labels rule decides
+    /// among those (not the first by name).
+    func testAToolConstraintFallsBackToTheFewestLabelsAmongThePoolsThatBakeIt() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "a", image: "ci", labels: ["p", "q"], toolchains: .init(specs: ["go@1.22.0"])),
+            .init(name: "m", image: "ci-m", labels: ["linux"]),
+            .init(name: "z", image: "ci-z", labels: ["r"], toolchains: .init(specs: ["go@1.22.0"])),
+        ]
+        XCTAssertEqual(RuntimeConfigModel(config: cfg).containerPools.defaultName, "m")
+        XCTAssertEqual(
+            RuntimeConfigModel(config: cfg).containerPools.pool(for: ["go-1-22-0"])?.name, "z",
+            "fewest labels among the pools that bake go")
+
+        // The marked default still wins while it bakes the tool the job asks for.
+        cfg.container?.pools[0].isDefault = true
+        XCTAssertEqual(RuntimeConfigModel(config: cfg).containerPools.pool(for: ["go-1-22-0"])?.name, "a")
+    }
+
+    /// No pool of the architecture the job asks for: no pool at all, rather than the default pool of the other one,
+    /// whose runners would register as the other architecture and never take the job.
+    func testAJobForAnArchitectureNoPoolRunsGetsNoPool() {
+        var cfg = Self.pooledConfig()
+        cfg.container?.pools = [
+            .init(name: "linux-x64", image: "ci-x64", labels: ["linux"], platform: .amd64, isDefault: true),
+            .init(name: "big-x64", image: "ci-x64-2", labels: ["linux", "big"], platform: .amd64),
+        ]
+        let table = RuntimeConfigModel(config: cfg).containerPools
+        XCTAssertEqual(table.pool(for: ["linux"])?.name, "linux-x64")
+        XCTAssertNil(table.pool(for: ["linux", "arm64"]), "an amd64 pool cannot take an arm64 job")
+        XCTAssertNil(table.pool(for: ["linux", "arm64", "big"]))
+    }
+
     func testAToolBakedOnlyForAnotherArchitectureStillConstrains() {
         var cfg = Self.pooledConfig()
         cfg.container?.pools = [

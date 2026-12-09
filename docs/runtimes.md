@@ -465,7 +465,8 @@ container:
   Apple container even without a route;
   `kinhin workflow route FILE appleContainer --pool NAME` adds it for you. A job that asks for `x64` or `arm64` only
   lands in a pool of that architecture (`[self-hosted, x64, linux]` goes to `linux-x64` above, `[self-hosted, arm64,
-  linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. On a
+  linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. No
+  pool of that architecture: the job waits for one, since a runner of the other architecture cannot take it. On a
   [GitHub scale set](forges/github.md#scale-set-mode-in-kinhin), each pool gets its own set, `kinhin-container-<name>`.
 - **Capacity.** The pools share Apple container's budget: its `runtimes.budget` share in a mixed fleet, else the Mac
   minus `reserve:`. A runner starts only if its pool's `cpus` and `memory_gb` fit in what the running containers (each
