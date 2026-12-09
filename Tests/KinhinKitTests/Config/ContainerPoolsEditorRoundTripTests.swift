@@ -21,6 +21,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
           base_image: "ubuntu:24.04"
           cpus: 2
           memory_gb: 7
+          disk_gb: 20
           labels: [linux]
           docker: true
           pools:
@@ -30,6 +31,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
               labels: [linux, big]
               cpus: 4
               memory_gb: 12
+              disk_gb: 40
               flags: ["--shm-size", "2g"]
               max: 2
               docker:
@@ -108,6 +110,17 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
         XCTAssertEqual(
             try LabelsConfigEditor.labels(in: String(contentsOf: url, encoding: .utf8), scope: .container),
             ["linux", "arm"])
+    }
+
+    func testMarkingTheDefaultKeepsTheDiskSizes() throws {
+        // Changing only the `default:` mark must not reset the section's or the pool's `disk_gb`.
+        try ContainerPoolsConfigEditor.setDefault(named: "big", on: true, at: url)
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let container = try XCTUnwrap(GeneralConfigEditor.snapshot(from: text).container)
+        XCTAssertEqual(container.diskGB, 20, "the section disk_gb survives:\\n\\(text)")
+        XCTAssertEqual(container.pools.first { $0.name == "big" }?.diskGB, 40, "the pool disk_gb survives:\\n\\(text)")
+        XCTAssertEqual(container.pools.first { $0.name == "big" }?.isDefault, true)
+        XCTAssertEqual(try ConfigLoader.parse(text).container?.pool(named: "big").diskGB, 40)
     }
 
     func testThePoolsEditorKeepsTheOtherPools() throws {

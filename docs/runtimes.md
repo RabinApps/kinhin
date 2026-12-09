@@ -434,7 +434,8 @@ registers, and its log says builds will fail. `docker run`, `docker pull` and po
 
 `pools:` under `container:` splits Apple container into named pools, each with its own image, shape, labels, floor,
 Docker, flags and platform. The keys at the top of `container:` are the defaults every pool inherits; a pool sets only what it
-changes, plus an optional `max:` (at most that many of its runners at once):
+changes, plus an optional `max:` (at most that many of its runners at once) and `default: true` on the one that takes the
+jobs no pool's labels claim:
 
 ```yaml
 container:
@@ -442,7 +443,7 @@ container:
   memory_gb: 7
   docker: true
   pools:
-    linux: { image: kinhin-ci-linux, labels: [linux], min_idle: 1 }
+    linux: { image: kinhin-ci-linux, labels: [linux], min_idle: 1, default: true } # takes the unclaimed jobs
     big:
       image: kinhin-ci-linux
       labels: [linux, big]
@@ -456,12 +457,16 @@ container:
 - **Routing.** A job routed to Apple container (by a route, the `kinhin-container` label or the default runtime) lands
   in the pool whose labels it carries, the most specific one when several match, the same rule as
   [named Tart images](#choosing-the-image-per-job): `runs-on: [self-hosted, arm64, linux, big]` goes to `big`, `[...,
-  linux]` to `linux`. A job no pool's labels claim goes to the **default pool**: the one with the fewest labels (a pool
-  without labels catches everything else), then the first by name. Each pool's runners also register with
-  `kinhin-container-<name>`, which targets that pool alone and routes the job to Apple container even without a route;
+  linux]` to `linux`. A job no pool's labels claim goes to the **default pool**: the pool marked `default: true`, else
+  the one with the fewest labels (a pool without labels catches everything else), then the first by name — mark the pool
+  you mean when the fewest-labels choice is the wrong one. A pool that is `enabled: false` never takes them, by the mark
+  or by the rule: the choice runs among the pools that take jobs, and the mark of an off pool waits until it is back on.
+  Each pool's runners also register with `kinhin-container-<name>`, which targets that pool alone and routes the job to
+  Apple container even without a route;
   `kinhin workflow route FILE appleContainer --pool NAME` adds it for you. A job that asks for `x64` or `arm64` only
   lands in a pool of that architecture (`[self-hosted, x64, linux]` goes to `linux-x64` above, `[self-hosted, arm64,
-  linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. On a
+  linux]` to `linux`); when the default pool runs the other one, the same rule picks among the pools of the job's. No
+  pool of that architecture: the job waits for one, since a runner of the other architecture cannot take it. On a
   [GitHub scale set](forges/github.md#scale-set-mode-in-kinhin), each pool gets its own set, `kinhin-container-<name>`.
 - **Capacity.** The pools share Apple container's budget: its `runtimes.budget` share in a mixed fleet, else the Mac
   minus `reserve:`. A runner starts only if its pool's `cpus` and `memory_gb` fit in what the running containers (each
@@ -478,21 +483,26 @@ container:
   starts holding every pool back. kinhin rechecks the local images every minute, so a pool starts within a minute of
   its bake.
 - **Restarts.** Each instance remembers its pool. One adopted without a record, or from a pool you since removed, runs
-  as the default pool.
+  as the default pool (`default: true`, else the fewest labels).
 - **In the app.** **Advanced → Routing** has a **Container pools** group with a card per pool: its labels (with
   `kinhin-container-<name>`), CPUs and memory, `max:`, `min_idle`, Docker, image, whether that image is built (with
-  the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs.
-  **Add Container Pool…**, **Edit…** and **Remove** write `container.pools:`; in the sheet, a blank field leaves the
-  key out so the pool inherits the `container:` value its placeholder shows, and **Run flags** takes one argument per
-  line. The edit is validated like any config edit and rewrites only the `container:` section (comments inside it are
+  the `kinhin image prepare --container --pool NAME` command when it is not) and which pool takes unmatched jobs —
+  the marked one, or with no mark the one with the fewest labels, and the card says which of the two.
+  **Default** on a card, and the checkbox in the pool sheet, sets the pool's `default:` mark and clears it again;
+  marking one pool clears the mark on any other. A card whose pool is `enabled: false` shows **Off** and says that it
+  takes no jobs (its `default:` mark, if it has one, waits until the pool is back on). **Add Container Pool…**, **Edit…** and **Remove** write
+  `container.pools:`; in the sheet, a blank field leaves the key out so the pool inherits the `container:` value its
+  placeholder shows, and **Run flags** takes one argument per line. The edit is validated like any config edit and
+  rewrites only the `container:` section (comments inside it are
   not kept); a change to a pool's `min_idle` applies on reload, and any other change restarts the engine, which keeps the
   runners it has. The Fleet tab's instance rows and
   **Advanced → Containers** show the pool each container runner belongs to.
 
 Pool names are lowercase letters, digits and inner `-`, up to 32 characters (they end up in a label). The loader also
-rejects two pools with the same labels and platform, a `max:` below the pool's `min_idle`, a `platform` other than
-`linux/arm64` or `linux/amd64`, and each pool's `flags` by the rules above. Without `pools:`, the `container:` section is one pool and
-behaves exactly as before.
+rejects two pools with the same labels and platform, two pools marked `default: true`, a `max:` below the pool's
+`min_idle`, a `platform` other than `linux/arm64` or `linux/amd64`, and each pool's `flags` by the rules above. There is no `container.default_pool:` key: the mark sits on the pool, so it cannot
+dangle, and the loader refuses the key as unknown. Without `pools:`, the `container:` section is one pool and behaves
+exactly as before.
 
 ### Docker
 
@@ -734,9 +744,10 @@ runtimes:
 
 ## Turning a pool off
 
-Every pool has an on/off switch, so you can keep its settings without it taking jobs. In **Advanced → Routing** each
-pool card has a switch; in `config.yaml` it is `enabled: false` on `container:` (or on one entry of
-`container.pools`), on `docker:`, and `runtimes.tart.enabled: false` for Tart VMs:
+Every pool can be turned off, so you can keep its settings without it taking jobs. In **Advanced → Routing** each
+runtime card has a switch; a container pool is turned off in `config.yaml` with `enabled: false` on `container:` (or on
+one entry of `container.pools`), and its card says **Off** until it is back on. The same key sits on `docker:`, and
+`runtimes.tart.enabled: false` turns Tart off:
 
 ```yaml
 docker:

@@ -10,6 +10,7 @@
 
 **Added**
 
+- A `container.pools` entry takes `default: true`, so you can name the pool that takes the container jobs no pool's labels claim and the instances whose pool is unknown, instead of leaving that to the pool with the fewest labels (which could be a small Android or Rosetta pool and catch generic Linux jobs). Pools with no mark behave exactly as before; two marked pools are rejected with the fix. A pool that is `enabled: false` never takes the unclaimed jobs, whichever way it would have been chosen: the fallback runs among the pools that take jobs, and the mark of an off pool applies again when it comes back on. There is no `default_pool:` key (the mark sits on the pool, so an older spelling of it is refused as unknown). The app's container pool cards and Add / Edit sheet have a **Default** checkbox that sets and clears the mark, a card says whether a pool takes the unmatched jobs by the mark or by having the fewest labels, and a pool that is turned off says **Off** (its mark waits until it is back on). See [Several container pools](docs/runtimes.md#several-container-pools) ([#170](https://github.com/RabinApps/kinhin/issues/170)).
 - `vm.disk_gb` grows each Tart VM's virtual disk to that size (`tart set --disk-size`) when a clone is created and when a stopped VM is recovered. It never shrinks a disk. Without it, Tart VMs keep the disk size of their image.
 - `tart_cache:` (`max_gb`, `max_age_days`) bounds Tart's own OCI pull cache, which grew without limit (a host reached 144 GB). kinhin runs `tart prune` with those limits on the daily cache sweep and when disk pressure triggers healing, skipping while a `tart pull` or `tart clone` runs or a pull finished under an hour ago. Unset, nothing changes. See [Expiry and pruning](docs/toolchains.md#expiry-and-pruning) ([#175](https://github.com/RabinApps/kinhin/issues/175)).
 - - The healing agent's `prune_tart_cache` fix runs on disk pressure whenever `tart_cache:` is set, even with toolchain `auto_prune` off.
@@ -26,6 +27,7 @@
 - Switching the Docker pool off (`docker.enabled: false`) no longer leaves its records without a runtime: containers
   left from when it was on still resume, recover and tear down through Docker, while new work never routes there. The
   orphan sweep stops warning about a switched-off pool that has no records left, and still warns while records remain.
+- Saving a token (or an alert or telemetry token) no longer blocks forever when the login keychain is locked and nobody can answer its unlock prompt — on a headless machine the write now fails after a few seconds as `errSecInteractionNotAllowed` (“keychain not writable”), which callers already report, instead of hanging. This also unhangs CI on headless runners, whose locked keychain stalled the test suite in `SecItemAdd`.
 
 ## v0.0.1-beta-9
 

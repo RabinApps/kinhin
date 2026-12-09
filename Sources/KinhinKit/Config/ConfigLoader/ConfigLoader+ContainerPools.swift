@@ -42,6 +42,14 @@ extension ConfigLoader {
             guard let entry = entries[name] else { continue }
             pools.append(try parsedPool(name: name, entry, defaults: defaults, defaultImage: defaultImage))
         }
+        // One default (`default: true`): a second one would make which pool takes unclaimed jobs depend on pool order.
+        let marked = pools.filter(\.isDefault)
+        if marked.count > 1 {
+            throw ConfigError.invalid(
+                "container.pools \(marked.map(\.name).joined(separator: " and ")) are marked default: true — one pool "
+                    + "takes the jobs no pool's labels claim; keep default: true on one of them (or on none, to use the "
+                    + "pool with the fewest labels)")
+        }
         struct LabelSet: Hashable {
             let labels: Set<String>
             let platform: LinuxPlatform
@@ -156,10 +164,10 @@ extension ConfigLoader {
             docker: docker.0, dockerCache: docker.1, dockerBuildCache: docker.2, flags: flags, max: entry.max,
             platform: platform,
             enabled: (entry.enabled ?? true) && defaults.enabled,
+            isDefault: entry.isDefault ?? false,
             provisionScript: try entry.provisionScript.map {
                 try validatedProvisionScript($0, key: "\(key).provision_script")
-            }
-                ?? defaults.provisionScript,
+            } ?? defaults.provisionScript,
             toolchains: toolchains, dockerBuildCacheGB: buildCacheGB, diskGB: diskGB)
     }
 
@@ -168,7 +176,6 @@ extension ConfigLoader {
         if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
         return value
     }
-
     static func validatedBuildCacheGB(_ value: Int?, key: String) throws -> Int? {
         if let value, value < 1 { throw ConfigError.invalid("\(key) must be >= 1") }
         return value

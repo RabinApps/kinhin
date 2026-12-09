@@ -10520,7 +10520,51 @@
       }
     },
     "Default" : {
-      "comment" : "Text in AlertsCard"
+      "comment" : "Text in AlertsCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الافتراضي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predeterminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par défaut"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ברירת מחדל"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predefinito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルト"
+          }
+        }
+      }
     },
     "Default (off)" : {
       "comment" : "Container pool Docker picker: inherit the section's docker: false",
@@ -10612,6 +10656,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "既定（オン）"
+          }
+        }
+      }
+    },
+    "Default pool" : {
+      "comment" : ".accessibilityLabel in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجمّع الافتراضي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardpool"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool predeterminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool par défaut"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאגר ברירת מחדל"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool predefinito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルトプール"
+          }
+        }
+      }
+    },
+    "Default pool %@" : {
+      "comment" : ".accessibilityLabel in ContainerRuntimeCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجمّع الافتراضي %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardpool %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool predeterminado %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool par défaut %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאגר ברירת מחדל %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool predefinito %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルトプール %@"
           }
         }
       }
@@ -12894,7 +13032,51 @@
       }
     },
     "Enable %@ pool" : {
-      "comment" : "Routing tab: accessibility label of a pool's on/off switch; %@ is the runtime name"
+      "comment" : "Routing tab: accessibility label of a pool's on/off switch; %@ is the runtime name",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفعيل مجمّع %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool %@ aktivieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar el pool %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer le pool %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפעלת מאגר %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva il pool %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プール %@ を有効にする"
+          }
+        }
+      }
     },
     "Enable Auto-Resume" : {
       "comment" : "AppShortcut in KinhinShortcuts",
@@ -14137,7 +14319,51 @@
       }
     },
     "Fewest kept ready" : {
-      "comment" : "capacityStepper in FleetCapacityCard"
+      "comment" : "capacityStepper in FleetCapacityCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أقل عدد مُبقى جاهزًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenigste bereitgehalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos mantenidos listos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le moins gardés prêts"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכי פחות נשמרים מוכנים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meno pronti mantenuti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備状態の最小数"
+          }
+        }
+      }
     },
     "File I/O, git and a Swift build in one guest" : {
       "comment" : "Benchmark suite description; Swift and git stay verbatim",
@@ -22270,49 +22496,49 @@
         }
       }
     },
-    "Named pools replace the single container pool: the keys under container: become each pool's defaults, and a job no pool's labels claim goes to the pool with the fewest labels among those of the architecture it asks for (x64 or arm64)." : {
-      "comment" : "Container pool sheet hint shown when adding the first pool; keep container: verbatim",
+    "Named pools replace the single container pool: the keys under container: become each pool's defaults, and a job no pool's labels claim goes to the default pool — the one marked Default that is on and can run the job (its architecture, x64 or arm64, and the tool labels it asks for match), else the enabled pool with the fewest labels that can run it." : {
+      "comment" : "HintText in ContainerPoolSheet",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تحلّ المجمّعات المسمّاة محلّ مجمّع الحاويات الوحيد: تصبح المفاتيح تحت container: القيم الافتراضية لكل مجمّع، والمهمة التي لا تطالب بها وسوم أي مجمّع تذهب إلى المجمّع ذي أقل عدد من الوسوم بين مجمّعات المعمارية التي تطلبها (x64 أو arm64)."
+            "value" : "تحل المجمّعات المسمّاة محل مجمّع الحاويات الواحد: تصبح المفاتيح تحت container: هي القيم الافتراضية لكل مجمّع، وتذهب المهمة التي لا يطالب بها أي مجمّع عبر تسمياته إلى المجمّع الافتراضي — المجمّع المُعلَّم «افتراضي» والمفعّل والقادر على تشغيل المهمة (تطابق بنيته x64 أو arm64 وتسميات الأدوات المطلوبة) — وإلا إلى المجمّع المفعّل ذي أقل عدد من التسميات القادر على تشغيلها."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benannte Pools ersetzen den einzelnen Container-Pool: Die Schlüssel unter container: werden zu den Standardwerten jedes Pools, und ein Job, den keine Pool-Labels beanspruchen, geht an den Pool mit den wenigsten Labels unter denen der Architektur, die er verlangt (x64 oder arm64)."
+            "value" : "Benannte Pools ersetzen den einzelnen Container-Pool: Die Schlüssel unter container: werden zu den Standardwerten jedes Pools, und ein Job, den kein Pool über seine Labels beansprucht, geht an den Standardpool — den als Standard markierten, der eingeschaltet ist und den Job ausführen kann (Architektur, x64 oder arm64, und angeforderte Tool-Labels stimmen überein) — sonst an den aktivierten Pool mit den wenigsten Labels, der ihn ausführen kann."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los pools con nombre sustituyen al pool de contenedores único: las claves de container: pasan a ser los valores predeterminados de cada pool, y un trabajo que ninguna etiqueta de pool reclama va al pool con menos etiquetas entre los de la arquitectura que pide (x64 o arm64)."
+            "value" : "Los pools con nombre reemplazan al pool único de contenedores: las claves de container: se convierten en los valores predeterminados de cada pool, y un trabajo que ningún pool reclama por sus etiquetas va al pool predeterminado — el marcado Predeterminado que esté activado y pueda ejecutar el trabajo (su arquitectura, x64 o arm64, y las etiquetas de herramientas que pide coinciden), o, en caso contrario, al pool activado con menos etiquetas que pueda ejecutarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les pools nommés remplacent le pool de conteneurs unique : les clés sous container: deviennent les valeurs par défaut de chaque pool, et une tâche qu’aucun label de pool ne réclame va au pool qui a le moins de labels parmi ceux de l’architecture qu’elle demande (x64 ou arm64)."
+            "value" : "Les pools nommés remplacent le pool de conteneurs unique : les clés sous container: deviennent les valeurs par défaut de chaque pool, et un job qu'aucun pool ne réclame par ses étiquettes va au pool par défaut — celui marqué Par défaut qui est activé et peut exécuter le job (son architecture, x64 ou arm64, et les étiquettes d'outils demandées correspondent), sinon au pool activé avec le moins d'étiquettes capable de l'exécuter."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מאגרים בעלי שם מחליפים את מאגר הקונטיינרים היחיד: המפתחות תחת container: הופכים לברירות המחדל של כל מאגר, ומשימה שאף תווית מאגר אינה תובעת עוברת למאגר עם הכי מעט תוויות מבין המאגרים של הארכיטקטורה שהיא מבקשת (x64 או arm64)."
+            "value" : "מאגרים בשם מחליפים את מאגר הקונטיינרים היחיד: המפתחות תחת container: הופכים לברירות המחדל של כל מאגר, ומשימה שאף מאגר לא תובע לפי התוויות שלו עוברת למאגר ברירת המחדל — זה שמסומן ברירת מחדל, מופעל ויכול להריץ את המשימה (הארכיטקטורה שלו, x64 או arm64, ותוויות הכלים שהיא מבקשת תואמות) — אחרת למאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I pool con nome sostituiscono il pool di container unico: le chiavi sotto container: diventano i valori predefiniti di ogni pool, e un job che nessuna etichetta di pool reclama va al pool con meno etichette tra quelli dell’architettura che richiede (x64 o arm64)."
+            "value" : "I pool con nome sostituiscono il singolo pool di container: le chiavi sotto container: diventano i valori predefiniti di ciascun pool e un job che nessun pool rivendica con le sue label va al pool predefinito — quello contrassegnato Predefinito che è attivo e può eseguire il job (architettura, x64 o arm64, e label degli strumenti richieste corrispondono) — altrimenti al pool attivo con meno label in grado di eseguirlo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名前付きプールは単一のコンテナプールを置き換えます。container: のキーは各プールの既定値になり、どのプールのラベルにも当てはまらないジョブはジョブが求めるアーキテクチャ（x64 または arm64）のプールのうち、ラベルが最も少ないプールに送られます。"
+            "value" : "名前付きプールは単一のコンテナプールに置き換わります。container: 以下のキーは各プールの既定値となり、どのプールのラベルにも一致しないジョブは既定プールへ —「デフォルト」とマークされ有効で、ジョブを実行できるプール（アーキテクチャ x64 または arm64 と、求められるツールラベルが一致）— そうでなければ、実行可能な有効プールのうちラベルが最も少ないものへ送られます。"
           }
         }
       }
@@ -23367,7 +23593,51 @@
       }
     },
     "No named pools — every container job runs in the one pool container: describes." : {
-      "comment" : "HintText in ContainerRuntimeCard"
+      "comment" : "HintText in ContainerRuntimeCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مجمّعات مسمّاة — تعمل كل مهمة حاويات في المجمّع الواحد الذي يصفه container:."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine benannten Pools — jeder Container-Job läuft in dem einen Pool, den container: beschreibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin pools con nombre: cada trabajo de contenedor se ejecuta en el único pool que describe container:."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun pool nommé — chaque job de conteneur s'exécute dans le seul pool décrit par container:."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין מאגרים בשם — כל משימת קונטיינרים רצה במאגר היחיד ש-container: מתאר."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun pool con nome: ogni job di container viene eseguito nell'unico pool descritto da container:."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前付きプールはありません。すべてのコンテナジョブは container: が表す単一のプールで実行されます。"
+          }
+        }
+      }
     },
     "No output yet." : {
       "comment" : "Pipeline output placeholder",
@@ -23464,7 +23734,51 @@
       }
     },
     "No routes — every job uses the default pool." : {
-      "comment" : "HintText in RoutesCard"
+      "comment" : "HintText in RoutesCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مسارات — تستخدم كل مهمة المجمّع الافتراضي."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Routen — jeder Job verwendet den Standardpool."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin rutas: cada trabajo usa el pool predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune route — chaque job utilise le pool par défaut."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין נתיבים — כל משימה משתמשת במאגר ברירת המחדל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna route: ogni job usa il pool predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルートなし — すべてのジョブは既定プールを使用します。"
+          }
+        }
+      }
     },
     "No runtime is set up yet. Set one up in Runtimes." : {
       "comment" : "HintText in ToolchainsView"
@@ -25279,6 +25593,53 @@
         }
       }
     },
+    "One pool is the default: it takes the container jobs no pool's labels claim that it can run — the job's architecture (x64 or arm64) and any tool labels it asks for match — and the instances whose pool is unknown. Marking this pool clears another pool's mark. If the marked pool is off or cannot run a job, the enabled pool with the fewest labels that can run it takes the job; with no mark, that pool is the default." : {
+      "comment" : "HintText in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أحد المجمّعات هو الافتراضي: يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها — تطابق بنية المهمة (x64 أو arm64) وتسميات الأدوات التي تطلبها — والنسخ التي لا يُعرف مجمّعها. تعليم هذا المجمّع يزيل علامة مجمّع آخر. إذا كان المجمّع المُعلَّم متوقفًا أو لا يستطيع تشغيل مهمة، يتولاها المجمّع المفعّل ذو أقل عدد من التسميات القادر على تشغيلها؛ وبدون علامة، يكون ذلك المجمّع هو الافتراضي."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Pool ist der Standard: Er übernimmt die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann — Architektur des Jobs (x64 oder arm64) und angeforderte Tool-Labels stimmen überein — sowie die Instanzen, deren Pool unbekannt ist. Diesen Pool zu markieren löscht die Markierung eines anderen Pools. Ist der markierte Pool aus oder kann einen Job nicht ausführen, übernimmt der aktivierte Pool mit den wenigsten Labels, der ihn ausführen kann, den Job; ohne Markierung ist dieser Pool der Standard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pool es el predeterminado: toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar —la arquitectura del trabajo (x64 o arm64) y las etiquetas de herramientas que pide coinciden— y las instancias cuyo pool se desconoce. Marcar este pool borra la marca de otro. Si el pool marcado está desactivado o no puede ejecutar un trabajo, el pool activado con menos etiquetas que pueda ejecutarlo lo toma; sin marca, ese pool es el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pool est le pool par défaut : il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter — l'architecture du job (x64 ou arm64) et les étiquettes d'outils demandées correspondent — ainsi que les instances dont le pool est inconnu. Marquer ce pool efface la marque d'un autre pool. Si le pool marqué est désactivé ou ne peut pas exécuter un job, le pool activé avec le moins d'étiquettes capable de l'exécuter prend le job ; sans marque, ce pool est le pool par défaut."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאגר אחד הוא ברירת המחדל: הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ — הארכיטקטורה של המשימה (x64 או arm64) ותוויות הכלים שהיא מבקשת תואמות — ואת המופעים שהמאגר שלהם לא ידוע. סימון המאגר הזה מבטל את הסימון של מאגר אחר. אם המאגר המסומן כבוי או לא יכול להריץ משימה, המאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה מקבל את המשימה; בלי סימון, המאגר הזה הוא ברירת המחדל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pool è quello predefinito: prende i job di container che nessun pool rivendica con le sue label e che può eseguire — architettura del job (x64 o arm64) e label degli strumenti richieste corrispondono — e le istanze il cui pool è sconosciuto. Contrassegnare questo pool cancella il contrassegno di un altro pool. Se il pool contrassegnato è disattivato o non può eseguire un job, lo prende il pool attivo con meno label in grado di eseguirlo; senza contrassegno, quel pool è il predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1つのプールが既定です。どのプールのラベルでも要求されないコンテナジョブのうち実行できるもの（ジョブのアーキテクチャ x64 または arm64 と求められるツールラベルが一致）と、プールが不明なインスタンスを受け持ちます。このプールをマークすると別のプールのマークが外れます。マークされたプールがオフかジョブを実行できない場合、実行可能な有効プールのうちラベルが最も少ないものがそのジョブを受け持ちます。マークがない場合、そのプールが既定です。"
+          }
+        }
+      }
+    },
     "One row per project in config.yaml, then everything else." : {
       "comment" : "FormCard in ToolchainsView",
       "localizations" : {
@@ -26867,16 +27228,192 @@
       }
     },
     "Pool base image" : {
-      "comment" : "Text in ContainerPoolSheet"
+      "comment" : "Text in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة أساس المجمّع"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool-Basisimage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen base del pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image de base du pool"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תמונת הבסיס של המאגר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagine base del pool"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プールのベースイメージ"
+          }
+        }
+      }
     },
     "Pool image" : {
-      "comment" : "Text in ContainerPoolSheet"
+      "comment" : "Text in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة المجمّع"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool-Image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen del pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image du pool"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תמונת המאגר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagine del pool"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プールのイメージ"
+          }
+        }
+      }
     },
     "Pool labels" : {
-      "comment" : "Text in ContainerPoolSheet"
+      "comment" : "Text in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسميات المجمّع"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool-Labels"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiquetas del pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étiquettes du pool"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תוויות המאגר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label del pool"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プールのラベル"
+          }
+        }
+      }
     },
     "Pool name" : {
-      "comment" : "Text in ContainerPoolSheet"
+      "comment" : "Text in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسم المجمّع"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool-Name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du pool"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שם המאגר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome del pool"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プール名"
+          }
+        }
+      }
     },
     "Pools" : {
       "comment" : "SectionHeader in RuntimesView",
@@ -32165,7 +32702,51 @@
       }
     },
     "Shares always total 100%%. Drag or type a number; lock a pool to keep its share." : {
-      "comment" : "Card in BudgetCard"
+      "comment" : "Card in BudgetCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجموع دائمًا 100%%. اسحب أو اكتب رقمًا؛ اقفل مجمّعًا للحفاظ على حصته."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anteile ergeben immer insgesamt 100%%. Zahl ziehen oder eingeben; einen Pool sperren, um seinen Anteil zu behalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las cuotas siempre suman 100%%. Arrastra o escribe un número; bloquea un pool para mantener su cuota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les parts totalisent toujours 100%%. Faites glisser ou saisissez un nombre ; verrouillez un pool pour conserver sa part."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלקים תמיד מסתכמים ב-100%%. גררו או הקלידו מספר; נעלו מאגר כדי לשמור על חלקו."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le quote totalizzano sempre 100%%. Trascina o digita un numero; blocca un pool per mantenere la sua quota."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "割合は常に合計100%%です。ドラッグするか数値を入力してください。プールをロックするとその割合が保持されます。"
+          }
+        }
+      }
     },
     "Show All" : {
       "comment" : "App menu item",
@@ -34632,6 +35213,147 @@
         }
       }
     },
+    "takes no jobs, and its runners drain." : {
+      "comment" : "Container pool card: the pool is turned off",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستقبل مهام، وتنتهي عمّاله تدريجيًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "übernimmt keine Jobs, und seine Runner laufen aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no toma trabajos, y sus runners se agotan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne prend aucun job, et ses runners s’arrêtent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא מקבל משימות, והרנרים שלו מתרוקנים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non prende job e i suoi runner si esauriscono."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブを受け付けず、ランナーは順次終了します。"
+          }
+        }
+      }
+    },
+    "takes no jobs, and the Default mark applies again when it is back on." : {
+      "comment" : "Container pool card: the pool is turned off and marked Default; the Default mark is the card's checkbox",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستقبل مهام، وتعود علامة «افتراضي» للتطبيق عند عودته."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "übernimmt keine Jobs, und die Standard-Markierung gilt wieder, wenn er zurück ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no toma trabajos, y la marca Predeterminado vuelve a aplicar cuando se reactiva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne prend aucun job, et la marque Par défaut s'applique de nouveau quand il revient."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא מקבל משימות, והסימון ברירת מחדל חל שוב כשהוא חוזר."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non prende job e il contrassegno Predefinito si riapplica quando torna attivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブを受け付けず、「デフォルト」のマークは復帰時に再び適用されます。"
+          }
+        }
+      }
+    },
+    "Takes the jobs no pool's labels claim" : {
+      "comment" : "Toggle in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستقبل المهام التي لا يطالب بها أي مجمّع عبر تسمياته"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimmt die Jobs, die kein Pool über seine Labels beansprucht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toma los trabajos que ningún pool reclama por sus etiquetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prend les jobs qu'aucun pool ne réclame par ses étiquettes"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מקבל את המשימות שאף מאגר לא תובע לפי התוויות שלו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prende i job che nessun pool rivendica con le sue label"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプールのラベルにも要求されないジョブを受け持ちます"
+          }
+        }
+      }
+    },
     "takes unmatched jobs" : {
       "comment" : "Container pool card: this is the default pool, for jobs no pool's labels claim",
       "localizations" : {
@@ -34675,6 +35397,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一致しないジョブを受け持つ"
+          }
+        }
+      }
+    },
+    "takes unmatched jobs (fewest labels)" : {
+      "comment" : "Container pool card: no pool is marked default: true, so this pool takes the jobs no pool's labels claim by having the fewest labels",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستقبل المهام غير المطابقة (أقل عدد من التسميات)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "übernimmt nicht zugeordnete Jobs (wenigste Labels)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recibe los trabajos sin coincidencia (menos etiquetas)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reçoit les tâches sans correspondance (le moins d'étiquettes)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מקבל משימות ללא התאמה (הכי מעט תוויות)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "riceve i job senza corrispondenza (meno label)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致しないジョブを受け持つ（ラベル最少）"
           }
         }
       }
@@ -35735,10 +36504,98 @@
       }
     },
     "The default pool also keeps whatever share the others leave." : {
-      "comment" : "HintText in RoutesCard"
+      "comment" : "HintText in RoutesCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُبقي المجمّع الافتراضي أيضًا على الحصة التي تتركها المجمّعات الأخرى."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Standardpool behält außerdem den Anteil, den die anderen übrig lassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pool predeterminado también conserva la parte que dejan los demás."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pool par défaut garde aussi la part que les autres laissent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאגר ברירת המחדל גם שומר על החלק שהאחרים משאירים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il pool predefinito mantiene anche la quota che gli altri lasciano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定プールは、他のプールが残した割合も保持します。"
+          }
+        }
+      }
     },
-    "The default pool, or a pool a route uses, stays on." : {
-      "comment" : "Routing tab: tooltip on a pool switch that cannot be turned off"
+    "The default runtime, or a runtime a route uses, stays on." : {
+      "comment" : "Text in RuntimeCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى بيئة التشغيل الافتراضية، أو بيئة تشغيل يستخدمها مسار، مفعّلة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Standard-Runtime oder eine Runtime, die eine Route verwendet, bleibt eingeschaltet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El entorno de ejecución predeterminado, o un entorno que usa una ruta, permanece activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le runtime par défaut, ou un runtime utilisé par une route, reste activé."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סביבת ההרצה המוגדרת כברירת מחדל, או סביבה שנתיב משתמש בה, נשארת פעילה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il runtime predefinito, o un runtime usato da una route, resta attivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルトのランタイム、またはルートが使用するランタイムはオンのままです。"
+          }
+        }
+      }
     },
     "The expo stack needs Node, so node is in specs." : {
       "comment" : "Toolchain example note; names like node, pnpm and java stay verbatim",
@@ -38885,7 +39742,51 @@
       }
     },
     "Used by the default pool" : {
-      "comment" : "Text in ContainerRuntimeCard"
+      "comment" : "Text in ContainerRuntimeCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدمه المجمّع الافتراضي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Standardpool verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usado por el pool predeterminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé par le pool par défaut"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בשימוש על ידי מאגר ברירת המחדל"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usato dal pool predefinito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定プールで使用中"
+          }
+        }
+      }
     },
     "Verify" : {
       "comment" : "Toolchains benchmark column",
@@ -40220,6 +41121,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin が起動時に表示する内容"
+          }
+        }
+      }
+    },
+    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead" : {
+      "comment" : ".help in ContainerRuntimeCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عندما يكون هذا المجمّع مفعّلًا، يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها (بنية وتسميات أدوات متطابقة)، والنسخ التي لا يُعرف مجمّعها. عندما يكون متوقفًا، يتولاها المجمّع الاحتياطي المفعّل بدلًا منه"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn dieser Pool eingeschaltet ist, übernimmt er die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann (übereinstimmende Architektur und Tool-Labels), sowie die Instanzen, deren Pool unbekannt ist. Wenn er aus ist, übernimmt stattdessen der aktivierte Fallback-Pool"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando este pool está activado, toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar (arquitectura y etiquetas de herramientas coincidentes), y las instancias cuyo pool se desconoce. Cuando está desactivado, los toma en su lugar el pool de reserva activado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque ce pool est activé, il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter (architecture et étiquettes d'outils correspondantes), ainsi que les instances dont le pool est inconnu. Lorsqu'il est désactivé, le pool de secours activé les prend à la place"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כאשר המאגר הזה מופעל, הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ (ארכיטקטורה ותוויות כלים תואמות), ואת המופעים שהמאגר שלהם לא ידוע. כשהוא כבוי, מאגר הגיבוי המופעל מקבל אותם במקומו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando questo pool è attivo, prende i job di container che nessun pool rivendica con le sue label e che può eseguire (architettura e label degli strumenti corrispondenti), e le istanze il cui pool è sconosciuto. Quando è disattivato, li prende invece il pool di fallback attivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプールがオンの場合、どのプールのラベルにも要求されず実行できる（アーキテクチャとツールラベルが一致する）コンテナジョブと、プールが不明なインスタンスを受け持ちます。オフの場合は、代わりに有効なフォールバックプールが受け持ちます"
           }
         }
       }
