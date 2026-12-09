@@ -58,6 +58,8 @@ public struct RepoRoute: Sendable, Equatable {
     /// `runner_user_sudo`: in a guest with several runners, each runner user (`kinhin-rN`) gets passwordless sudo.
     /// Off by default: job users in shared guests have no sudo.
     let runnerUserSudo: Bool
+    /// `runner_sandbox`, never under `strict` (one job per instance there). See `RunnerBootstrap+Sandbox.swift`.
+    let runnerSandbox: Bool
     /// How isolated this route's runners must be (`isolation:` resolved for the job's origin). `.standard` = the
     /// pre-isolation behaviour for trusted code.
     public let isolation: IsolationPolicy
@@ -68,7 +70,7 @@ public struct RepoRoute: Sendable, Equatable {
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,
         toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil, runnerUserSudo: Bool = false,
-        isolation: IsolationPolicy = .standard
+        runnerSandbox: Bool = false, isolation: IsolationPolicy = .standard
     ) {
         self.isolation = isolation
         self.repo = repo
@@ -79,6 +81,7 @@ public struct RepoRoute: Sendable, Equatable {
         self.toolchains = toolchains
         self.cacheScope = cacheScope
         self.runnerUserSudo = runnerUserSudo
+        self.runnerSandbox = runnerSandbox
     }
 
     /// The route for a runner: the fleet's base image, or the derived
@@ -88,7 +91,8 @@ public struct RepoRoute: Sendable, Equatable {
         cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard,
         ephemeral: Bool? = nil
     ) -> RepoRoute {
-        RepoRoute(
+        let sandbox = config.runnerSandbox == true && isolation.mode != .strict
+        return RepoRoute(
             repo: config.repo,
             image: image ?? config.image,
             ephemeral: ephemeral ?? config.vm.ephemeral,
@@ -96,7 +100,8 @@ public struct RepoRoute: Sendable, Equatable {
             cacheMount: cacheMount,
             toolchains: toolchains,
             cacheScope: cacheScope,
-            runnerUserSudo: config.runnerUserSudo == true && isolation.runnerUserSudo,
+            runnerUserSudo: config.runnerUserSudo == true && isolation.runnerUserSudo && !sandbox,
+            runnerSandbox: sandbox,
             isolation: isolation
         )
     }

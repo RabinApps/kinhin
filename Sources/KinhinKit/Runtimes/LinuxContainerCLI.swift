@@ -28,6 +28,9 @@ struct LinuxContainerCLI: Sendable {
         let shapeNote: String?
         /// Extra flags a hardened container takes on this CLI (Docker's `--security-opt no-new-privileges`).
         var hardeningFlags: [String] = []
+        /// What `runner_sandbox` needs to make namespaces. Only for a runtime whose container is its own microVM: on
+        /// a shared kernel the capability would weaken the container, so registration fails closed instead.
+        var sandboxFlags: [String] = []
     }
 
     let shell: ShellRunning
@@ -84,6 +87,7 @@ struct LinuxContainerCLI: Sendable {
         }
         argv += ["--name", id, "--cpus", String(cpus), "--memory", memoryLabel] + dialect.runFlags + poolRunFlags
         argv += extraRunFlags
+        if route.runnerSandbox { argv += dialect.sandboxFlags }
         let hardening = ContainerHardening.resolve(
             policy: route.isolation, startsDocker: startsDocker, readOnlyRootSupported: readOnlyRootSupported,
             extraFlags: dialect.hardeningFlags)

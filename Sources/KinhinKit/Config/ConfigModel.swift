@@ -89,6 +89,8 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Nil/false = job users get no sudo (see docs/security.md). Single-runner guests and host mode are unaffected:
     /// their jobs run as the guest's or the Mac's own user.
     public var runnerUserSudo: Bool?
+    /// `runner_sandbox`: sandbox each runner of a Linux guest that is not `strict` (`RunnerBootstrap+Sandbox.swift`).
+    public var runnerSandbox: Bool?
     /// Reserve headroom on the host so your Mac stays responsive.
     public var reserve: Reserve
     /// Apple-container runtime settings (nil → feature off; VMs always used).
@@ -406,6 +408,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
         case runnerUserSudo = "runner_user_sudo"
+        case runnerSandbox = "runner_sandbox"
         case reserve
         case container
         case docker

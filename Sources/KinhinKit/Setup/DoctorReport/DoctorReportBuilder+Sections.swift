@@ -148,6 +148,7 @@ extension DoctorReportBuilder {
         }
         let exposed =
             config.runnersPerVM > 1 && config.isolation != .strict
+                && config.runnerSandbox != true
             ? config.accounts.filter { !$0.forge.hasPerRunnerUsers }.map(\.name) : []
         // Strict applies to untrusted jobs unless the fleet opts out of isolation altogether, so a tart fleet needs
         // Softnet for it whenever `isolation` is not `none` fleet-wide.

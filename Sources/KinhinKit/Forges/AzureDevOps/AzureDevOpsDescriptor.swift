@@ -23,6 +23,13 @@ struct AzureDevOpsDescriptor: ForgeDescriptor {
         // next to the account's own, so a job's demands can route to the pool.
         let capabilities = AzureDevOpsForge.capabilityEnvironment(forge.labels, poolLabels: request.labels)
         let ephemeral = request.route.ephemeral
+        if request.route.runnerSandbox,
+            let template = guest.sandboxTemplate(vm: "\"$HOME/azure-agent\"", container: "/opt/azure-agent")
+        {
+            return RunnerBootstrap.sandboxedAzureScript(
+                organization: forge.registrationURL(), token: request.token, pool: forge.scope,
+                runnerNames: runnerNames, capabilities: capabilities, template: template, ephemeral: ephemeral)
+        }
         switch guest {
         case .tartVM:
             return RunnerBootstrap.azureRegistrationScript(

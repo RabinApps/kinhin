@@ -20,6 +20,14 @@ struct BuildkiteDescriptor: ForgeDescriptor {
         let forge = request.forge
         let tags = RunnerBootstrap.buildkiteTags(accountLabels: forge.labels, poolLabels: request.labels)
         let runnerNames = FleetEngine.runnerNames(for: request.name, count: request.runnerCount)
+        if request.route.runnerSandbox,
+            let template = guest.sandboxTemplate(
+                vm: "\"$HOME/buildkite-agent/buildkite-agent\"", container: "/opt/buildkite-agent/buildkite-agent")
+        {
+            return RunnerBootstrap.sandboxedBuildkiteScript(
+                token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
+                binary: template)
+        }
         switch guest {
         case .tartVM:
             return RunnerBootstrap.buildkiteRegistrationScript(

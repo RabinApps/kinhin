@@ -211,12 +211,13 @@ enum RunnerBootstrap {
         name: String,
         runnerCount: Int = 1,
         isolatedUsers: Bool = true,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
         let labelList = labels.joined(separator: ",")
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
 
-        guard runnerCount > 1 else {
+        guard runnerCount > 1 || sandbox else {
             return """
                 set -euo pipefail
                 cd ~/actions-runner
@@ -246,7 +247,7 @@ enum RunnerBootstrap {
                     configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
                     runnerCount: runnerCount, templateDirectory: "~/actions-runner",
                     directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "_work-\($0)" },
-                    runnerUserSudo: runnerUserSudo))
+                    runnerUserSudo: runnerUserSudo, sandbox: sandbox))
                 """
         }
 
