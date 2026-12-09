@@ -50,51 +50,6 @@ jobs:
     if: needs.changes.outputs.swift == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: kinhin-xcode
     steps:
-      - name: Keychain diagnostics (temporary)
-        run: |
-          set +e
-          t() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
-          set -x
-          id; echo "HOME=$HOME USER=${USER:-} LOGNAME=${LOGNAME:-}"; sw_vers
-          launchctl managername || true; launchctl manageruid || true
-          ls -la "$HOME" "$HOME/Library" "$HOME/Library/Keychains" 2>&1 || true
-          t 20 security default-keychain; echo "rc=$?"
-          t 20 security list-keychains; echo "rc=$?"
-          t 20 security login-keychain; echo "rc=$?"
-          ps -axo user,pid,etime,command | grep -E "secd|securityd|SecurityAgent|keybag|trustd" | grep -v grep || true
-          cat > "$RUNNER_TEMP/kc.swift" <<'SWIFT'
-          import Foundation
-          import Security
-          let svc = "com.kinhin.diag.\(UUID().uuidString)"
-          func q(_ extra: [String: Any]) -> [String: Any] {
-            var d: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc, kSecAttrAccount as String: "a"]
-            for (k, v) in extra { d[k] = v }
-            return d
-          }
-          let mode = CommandLine.arguments.dropFirst().first ?? "plain"
-          var extra: [String: Any] = [kSecValueData as String: Data("x".utf8)]
-          if mode == "accessible" { extra[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }
-          if mode == "dp" { extra[kSecUseDataProtectionKeychain as String] = true }
-          print("mode=\(mode) start", Date()); fflush(stdout)
-          let s = SecItemAdd(q(extra) as CFDictionary, nil)
-          print("SecItemAdd=\(s) \(SecCopyErrorMessageString(s, nil) as String? ?? "")", Date()); fflush(stdout)
-          let d = SecItemDelete(q([:]) as CFDictionary)
-          print("SecItemDelete=\(d)")
-          SWIFT
-          swiftc -o "$RUNNER_TEMP/kc" "$RUNNER_TEMP/kc.swift"
-          for m in plain accessible dp; do t 45 "$RUNNER_TEMP/kc" $m; echo "kc $m rc=$?"; done
-          t 30 security add-generic-password -s com.kinhin.diag.cli -a a -w x; echo "cli add rc=$?"
-          t 30 security delete-generic-password -s com.kinhin.diag.cli -a a >/dev/null; echo "cli del rc=$?"
-          echo "--- with a scratch keychain ---"
-          KC="$RUNNER_TEMP/diag.keychain-db"
-          t 20 security create-keychain -p "" "$KC"; echo "create rc=$?"
-          t 20 security unlock-keychain -p "" "$KC"; echo "unlock rc=$?"
-          t 20 security list-keychains -d user -s "$KC"; echo "list rc=$?"
-          t 20 security default-keychain -d user -s "$KC"; echo "default rc=$?"
-          t 20 security default-keychain; t 20 security list-keychains
-          for m in plain accessible; do t 45 "$RUNNER_TEMP/kc" $m; echo "kc+scratch $m rc=$?"; done
-          ls -la "$HOME/Library/Keychains" "$HOME/Library/Preferences" 2>&1 | head -30
-          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # trimtest diffs against the PR's base branch, so the history must be there.
@@ -118,6 +73,28 @@ jobs:
 
       - name: Lint (swift-format)
         run: swift format lint --strict -r Sources Tests
+
+      - name: Give the runner user a keychain
+        # Kinhin runs each runner of a shared guest as its own user (kinhin-rN, made with dscl, see
+        # RunnerBootstrap+RunnerUser.swift). That user never logs in, so it has no login keychain, and with no default
+        # keychain a Keychain write (SecItemAdd, `security add-generic-password`) blocks forever instead of failing:
+        # ResetEverythingTests and TokenReplacementTests hung the suite until the stall watchdog killed it. When the
+        # user has no default keychain, give it an unlocked scratch one for this job; "Remove the scratch keychain"
+        # deletes it. A runner user that already has a keychain is left alone.
+        run: |
+          current="$(security default-keychain 2>/dev/null | tr -d ' "' || true)"
+          if [ -n "$current" ] && [ -f "$current" ]; then
+            echo "default keychain: $current"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/kinhin-ci.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings "$keychain" # no auto-lock
+          security unlock-keychain -p "" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          echo "KINHIN_CI_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "scratch keychain: $keychain"
 
       - name: Install trimtest
         # Pinned to a release, and install.sh checks the binary's checksum. trimtest selects the Swift tests a pull
@@ -161,57 +138,16 @@ jobs:
         # instead of at release time.
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
+      - name: Remove the scratch keychain
+        if: always() && env.KINHIN_CI_KEYCHAIN != ''
+        run: security delete-keychain "$KINHIN_CI_KEYCHAIN"
+
   tsan:
     # ThreadSanitizer pass over shared state: serial (~5–10 min), so it runs
     # on demand and nightly rather than on every push.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: kinhin-xcode
     steps:
-      - name: Keychain diagnostics (temporary)
-        run: |
-          set +e
-          t() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
-          set -x
-          id; echo "HOME=$HOME USER=${USER:-} LOGNAME=${LOGNAME:-}"; sw_vers
-          launchctl managername || true; launchctl manageruid || true
-          ls -la "$HOME" "$HOME/Library" "$HOME/Library/Keychains" 2>&1 || true
-          t 20 security default-keychain; echo "rc=$?"
-          t 20 security list-keychains; echo "rc=$?"
-          t 20 security login-keychain; echo "rc=$?"
-          ps -axo user,pid,etime,command | grep -E "secd|securityd|SecurityAgent|keybag|trustd" | grep -v grep || true
-          cat > "$RUNNER_TEMP/kc.swift" <<'SWIFT'
-          import Foundation
-          import Security
-          let svc = "com.kinhin.diag.\(UUID().uuidString)"
-          func q(_ extra: [String: Any]) -> [String: Any] {
-            var d: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc, kSecAttrAccount as String: "a"]
-            for (k, v) in extra { d[k] = v }
-            return d
-          }
-          let mode = CommandLine.arguments.dropFirst().first ?? "plain"
-          var extra: [String: Any] = [kSecValueData as String: Data("x".utf8)]
-          if mode == "accessible" { extra[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }
-          if mode == "dp" { extra[kSecUseDataProtectionKeychain as String] = true }
-          print("mode=\(mode) start", Date()); fflush(stdout)
-          let s = SecItemAdd(q(extra) as CFDictionary, nil)
-          print("SecItemAdd=\(s) \(SecCopyErrorMessageString(s, nil) as String? ?? "")", Date()); fflush(stdout)
-          let d = SecItemDelete(q([:]) as CFDictionary)
-          print("SecItemDelete=\(d)")
-          SWIFT
-          swiftc -o "$RUNNER_TEMP/kc" "$RUNNER_TEMP/kc.swift"
-          for m in plain accessible dp; do t 45 "$RUNNER_TEMP/kc" $m; echo "kc $m rc=$?"; done
-          t 30 security add-generic-password -s com.kinhin.diag.cli -a a -w x; echo "cli add rc=$?"
-          t 30 security delete-generic-password -s com.kinhin.diag.cli -a a >/dev/null; echo "cli del rc=$?"
-          echo "--- with a scratch keychain ---"
-          KC="$RUNNER_TEMP/diag.keychain-db"
-          t 20 security create-keychain -p "" "$KC"; echo "create rc=$?"
-          t 20 security unlock-keychain -p "" "$KC"; echo "unlock rc=$?"
-          t 20 security list-keychains -d user -s "$KC"; echo "list rc=$?"
-          t 20 security default-keychain -d user -s "$KC"; echo "default rc=$?"
-          t 20 security default-keychain; t 20 security list-keychains
-          for m in plain accessible; do t 45 "$RUNNER_TEMP/kc" $m; echo "kc+scratch $m rc=$?"; done
-          ls -la "$HOME/Library/Keychains" "$HOME/Library/Preferences" 2>&1 | head -30
-          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check toolchain
@@ -226,10 +162,36 @@ jobs:
             exit 1
           fi
 
+      - name: Give the runner user a keychain
+        # Kinhin runs each runner of a shared guest as its own user (kinhin-rN, made with dscl, see
+        # RunnerBootstrap+RunnerUser.swift). That user never logs in, so it has no login keychain, and with no default
+        # keychain a Keychain write (SecItemAdd, `security add-generic-password`) blocks forever instead of failing:
+        # ResetEverythingTests and TokenReplacementTests hung the suite until the stall watchdog killed it. When the
+        # user has no default keychain, give it an unlocked scratch one for this job; "Remove the scratch keychain"
+        # deletes it. A runner user that already has a keychain is left alone.
+        run: |
+          current="$(security default-keychain 2>/dev/null | tr -d ' "' || true)"
+          if [ -n "$current" ] && [ -f "$current" ]; then
+            echo "default keychain: $current"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/kinhin-ci.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings "$keychain" # no auto-lock
+          security unlock-keychain -p "" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          echo "KINHIN_CI_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "scratch keychain: $keychain"
+
       - name: Tests under ThreadSanitizer (serial)
         # The script exits nonzero on any sanitizer report; a failing exit
         # with "No ThreadSanitizer reports" means a test regression.
         run: scripts/tsan.sh
+
+      - name: Remove the scratch keychain
+        if: always() && env.KINHIN_CI_KEYCHAIN != ''
+        run: security delete-keychain "$KINHIN_CI_KEYCHAIN"
 
   fork:
     needs: changes
