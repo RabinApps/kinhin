@@ -184,6 +184,21 @@ gh_admin() {
     esac
 }
 
+# runner_group_state: "ok" when no runner group allows all repositories, "public:<names>" when one does,
+# "unknown" when this account cannot read the setting (it needs organization admin, not repository admin).
+runner_group_state() {
+    local org=${repo%%/*} names
+    command -v gh >/dev/null 2>&1 || { echo unknown; return; }
+    names=$(gh api "orgs/$org/actions/runner-groups" \
+        --jq '[.runner_groups[] | select(.visibility == "all") | .name] | join(", ")' 2>/dev/null) \
+        || { echo unknown; return; }
+    if [[ -n $names ]]; then
+        echo "public:$names"
+    else
+        echo ok
+    fi
+}
+
 # registered_runner WANT: one line per runner that carries exactly that label: NAME|STATUS|LABELS.
 registered_runner() {
     local want=$1
@@ -308,6 +323,20 @@ cmd_check() {
             ;;
         unknown)
             check_item warn "gh admin" "cannot tell: gh is missing or not logged in (gh auth login)"
+            ;;
+    esac
+
+    local group
+    group=$(runner_group_state)
+    case "$group" in
+        ok)
+            check_item ok "runner group" "no runner group allows every repository"
+            ;;
+        public:*)
+            check_item warn "runner group" "allows every repository (${group#public:}); limit it to this repository in Settings > Actions > Runner groups"
+            ;;
+        *)
+            check_item warn "runner group" "cannot read it (needs organization admin); confirm in Settings > Actions > Runner groups that the runner's group allows only this repository"
             ;;
     esac
 
@@ -458,8 +487,9 @@ cmd_register() {
         say "[dry-run] gh api repos/actions/runner/releases/latest --jq .tag_name"
         tag="<latest-tag>"
     else
-        tag=$(gh api repos/actions/runner/releases/latest --jq .tag_name) \
-            || die "cannot read the latest Actions runner release"
+        tag=$(gh api repos/actions/runner/releases/latest --jq .tag_name 2>/dev/null) \
+            || die "cannot read the latest Actions runner release; check the network and https://github.com/actions/runner/releases"
+        [[ -n $tag ]] || die "the latest Actions runner release has no tag name; set the version by hand from https://github.com/actions/runner/releases"
     fi
     url="https://github.com/actions/runner/releases/download/$tag/actions-runner-osx-arm64-${tag#v}.tar.gz"
 
@@ -476,9 +506,12 @@ cmd_register() {
     mkdir -p "$runner_home"
     archive="$(mktemp -t actions-runner).tar.gz"
     say "downloading $url"
-    curl -fsSL "$url" -o "$archive" || die "cannot download the runner; check the release tag $tag"
-    tar xzf "$archive" -C "$runner_home"
+    curl -fsSL "$url" -o "$archive" || { rm -f "$archive"; die "cannot download $url (release $tag); check the network and the release at https://github.com/actions/runner/releases"; }
+    [[ -s $archive ]] || { rm -f "$archive"; die "the download is empty: $url"; }
+    tar xzf "$archive" -C "$runner_home" || { rm -f "$archive"; die "the download is not a runner archive: $url"; }
     rm -f "$archive"
+    [[ -x $runner_home/config.sh && -x $runner_home/svc.sh ]] \
+        || die "the archive unpacked without config.sh and svc.sh in $runner_home; delete that folder and run register again"
 
     # The registration token lives for one hour. It reaches config.sh as an argument (visible to ps for that
     # moment) and is never printed, written to disk or exported beyond this function.
@@ -494,8 +527,12 @@ cmd_register() {
     fi
     unset token
 
-    "$runner_home/svc.sh" install || die "svc.sh install failed; run this from a Terminal in the runner user's GUI session"
-    "$runner_home/svc.sh" start || die "svc.sh start failed; check: launchctl print gui/$(id -u)"
+    if ! "$runner_home/svc.sh" install; then
+        die "svc.sh install failed: it needs a GUI login of $(id -un) (Terminal on this Mac, not ssh). Check with: launchctl print gui/$(id -u)"
+    fi
+    if ! "$runner_home/svc.sh" start; then
+        die "svc.sh start failed; check with: launchctl print gui/$(id -u) | grep actions.runner, and see ~/actions-runner-e2e/_diag"
+    fi
 
     say "registered; next: scripts/e2e-mac-setup.sh status, then verify --tier quick from your admin account"
 }

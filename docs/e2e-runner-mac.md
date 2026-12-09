@@ -52,8 +52,13 @@ nothing. `check` and `status` never change anything.
 ### 1. `check`
 
 Prints one row per requirement: chip, macOS, Xcode, free disk, LAN address, CPU and memory, each runtime, `gh` admin,
-whether a runner already carries the label, running Tart VMs, and this account's own `kinhin-*` containers. Only a
-`fail` row makes it exit 1; a `warn` row names a lane that will be skipped.
+the runner group's visibility, whether a runner already carries the label, running Tart VMs, and this account's own
+`kinhin-*` containers. Only a `fail` row makes it exit 1; a `warn` row names a lane that will be skipped, or a setting
+to confirm.
+
+The runner-group row warns unless the account can read the organization's runner groups: that needs organization admin,
+which repository admin does not grant. Treat the warning as "confirm this by hand" and check the group in
+**Settings → Actions → Runner groups**, as [Security](#security) describes.
 
 ### 2. `create-user`
 
