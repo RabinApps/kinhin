@@ -253,7 +253,7 @@ enum TaskCommand {
     ) throws {
         guard let item = operands(rest).first else { fail(usage, exit: .usage) }
         if !hasFlag("--token-stdin", in: rest) { print("Value for '\(item)' (input hidden), then press Enter:") }
-        guard let value = read()?.trimmingCharacters(in: .newlines), !value.isEmpty else {
+        guard let value = read()?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
             fail("no value entered", exit: .general)
         }
         do {
