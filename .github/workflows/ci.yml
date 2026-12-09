@@ -82,7 +82,7 @@ jobs:
         # user has no default keychain, give it an unlocked scratch one for this job; "Remove the scratch keychain"
         # deletes it. A runner user that already has a keychain is left alone.
         run: |
-          current="$(security default-keychain 2>/dev/null | tr -d ' "' || true)"
+          current="$(security default-keychain 2>/dev/null | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' || true)"
           if [ -n "$current" ] && [ -f "$current" ]; then
             echo "default keychain: $current"
             exit 0
@@ -170,7 +170,7 @@ jobs:
         # user has no default keychain, give it an unlocked scratch one for this job; "Remove the scratch keychain"
         # deletes it. A runner user that already has a keychain is left alone.
         run: |
-          current="$(security default-keychain 2>/dev/null | tr -d ' "' || true)"
+          current="$(security default-keychain 2>/dev/null | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' || true)"
           if [ -n "$current" ] && [ -f "$current" ]; then
             echo "default keychain: $current"
             exit 0
