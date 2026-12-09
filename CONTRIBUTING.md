@@ -38,6 +38,7 @@ swift test                        # ~3100 XCTest tests, ~5 min with --parallel; 
 scripts/tsan.sh                   # ThreadSanitizer run (serial); recipe below
 scripts/e2e.sh                    # end-to-end suite against real forges and runners; see docs/e2e-testing.md
 scripts/e2e-forges-setup.sh all   # create the Buildkite, Bitbucket and Azure DevOps e2e fixtures and their CI secrets; see docs/e2e-hosted-forges.md
+scripts/e2e-mac-setup.sh check    # set up the dedicated e2e Mac (check, create-user, prepare, register; --dry-run); see docs/e2e-runner-mac.md
 scripts/e2e-token-expiry.sh        # open an issue for any hosted-lane e2e token expiring soon; runs weekly in CI with the repo's
                                   # KINHIN_E2E_*_TOKEN_EXPIRES variables. Locally, export them first and add --dry-run, or run the workflow
 scripts/l10n-lint.sh              # String Catalog vs. the app's sources; --sync adds/drops entries
@@ -123,6 +124,9 @@ and your Docker setup. The quick tier needs no Docker, but it still runs in CI. 
 - **Adding a forge or a CLI command** fails `CoverageTests` until you classify it there. That is the point.
 - The e2e suite sandboxes itself with `KINHIN_SUPPORT_DIR` (support files, daemon socket) and the debug-only
   `KINHIN_TOKEN_STORE=env`; it never touches your real config or Keychain.
+- The e2e Mac is set up with `scripts/e2e-mac-setup.sh` (a standard macOS account, the tools, the runner and its login
+  item, with `--dry-run` on every step); [docs/e2e-runner-mac.md](docs/e2e-runner-mac.md) has the steps and the
+  security settings the repository needs before a runner may live on it.
 
 ### Mobile release tooling (scripts/mobile-e2e.sh)
 
