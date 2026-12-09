@@ -52,10 +52,10 @@ the right pick depends on what you already run and how many machines you have.
 | **Namespace**             | Hosted runners including macOS on Apple Silicon                              |
 | **Depot**                 | Hosted GitHub Actions runners including macOS on some plans                  |
 
-### Scheduled and ad-hoc tasks (planned for kinhin)
+### Scheduled and ad-hoc tasks
 
-kinhin does not run scheduled or ad-hoc tasks yet ([Tasks](tasks.md), planned). This is how the neighbouring options
-handle the same job today, from their own docs.
+kinhin's [tasks](tasks.md) are built but not in a release yet. This is how the neighbouring options handle the same job,
+from their own docs.
 
 | Tool                      | How it schedules                                                                         | Isolation of the run                                                         |
 | ------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -113,12 +113,12 @@ you have a rack of Macs, an orchestrator like Orchard, Anka or Orka is the bette
 `StartCalendarInterval`, whose semantics are similar to crontab. Unlike cron, launchd starts a job missed while the
 Mac slept the next time it wakes (`man launchd.plist`).
 
-**What kinhin does (planned).** A task has a cron schedule or interval, retries, a timeout, a concurrency rule, and its own
-isolation tier, so the run does not share your home folder or Keychain. You choose whether a missed run is skipped or run
-once. <!-- pending: tasks-module -->
+**What kinhin does.** A task has a cron schedule or interval, retries, a timeout, a concurrency rule, and its own
+isolation tier: by default a fresh VM, so the run does not share your home folder or Keychain. You choose whether a
+missed run is skipped or run once.
 
 **What kinhin lacks.** launchd is already on every Mac, has no extra daemon to maintain and is the right tool for a
-trusted script that should run as you. kinhin's tasks do not exist yet.
+trusted script that should run as you. kinhin's tasks are new and unreleased.
 
 **Pick launchd when** the job is yours, trusted and needs your real environment.
 
@@ -235,8 +235,8 @@ An honest summary, with the roadmap for what is planned:
 - **No multi-Mac clustering or cloud burst.** One Mac is one fleet.
 - **Apple Silicon Mac hosts only.** No Intel Macs, Linux or Windows hosts.
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
-- **No scheduled or ad-hoc tasks yet.** They are planned ([Tasks](tasks.md)), as is a choice of isolation tiers
-  ([Isolation](isolation.md)); neither is verified against hostile jobs.
+- **Tasks and isolation tiers are unreleased** ([Tasks](tasks.md), [Isolation](isolation.md)), and neither is verified
+  against hostile jobs.
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).

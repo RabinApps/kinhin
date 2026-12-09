@@ -69,8 +69,10 @@ carries only command output, so JSON stays parseable.
 - Do not run `cleanup --yes`, `stop` or `daemon uninstall` on a fleet serving live jobs without confirming with the user.
 - Never run `kinhin heal approve` or `kinhin heal dismiss` yourself: show the entry and let the user decide. A fix
   waiting for approval can prune images or reinstall a runtime.
-- Untrusted pull requests: keep `tart_softnet: true`, leave `share_cache` off (it is always off for fork PRs), and avoid
-  host mode. `kinhin doctor` reports the isolation posture.
+- Untrusted pull requests: leave `isolation:` unset or `strict`, keep `tart_softnet: true`, leave `share_cache` off (it
+  is always off for fork PRs), and avoid host mode (host jobs are not sandboxed). `kinhin doctor` reports the posture.
+- Unset `isolation:` means `strict` (unreleased builds): one runner per VM, Softnet required, no shared cache. Do not set
+  `shared` or `none` to make a failure go away without asking the user; it weakens isolation for every job.
 
 ## More
 

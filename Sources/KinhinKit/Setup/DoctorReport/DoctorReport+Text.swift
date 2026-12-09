@@ -257,11 +257,12 @@ extension DoctorReport {
                 row("softnet", "off (runner VMs share one network)")
             }
             if let isolation = security.isolation {
-                let fleet = isolation.fleetMode.map { "\($0) for every job" } ?? "per job"
+                let fleet =
+                    isolation.fleetMode.map { "\($0) fleet-wide" }
+                    ?? "unset, so \(isolation.untrustedDefault) for every runner VM and container"
                 row(
                     "isolation",
-                    "\(fleet) (\(isolation.untrustedDefault) for fork PRs and jobs of unknown origin unless set), "
-                        + "runners_per_vm \(isolation.runnersPerVM)")
+                    "\(fleet), runners_per_vm \(isolation.runnersPerVM)")
             }
             if security.warnings.isEmpty {
                 row("security", "no advisories ✓")

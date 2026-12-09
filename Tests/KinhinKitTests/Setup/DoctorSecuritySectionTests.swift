@@ -211,7 +211,7 @@ final class DoctorSecuritySectionTests: XCTestCase {
         XCTAssertTrue(off.contains("off (runner VMs share one network)"), off)
         XCTAssertTrue(off.contains("a project has share_cache on"), off)
         XCTAssertTrue(off.contains("isolation:"), off)
-        XCTAssertTrue(off.contains("strict for fork PRs and jobs of unknown origin"), off)
+        XCTAssertTrue(off.contains("unset, so strict for every runner VM and container"), off)
 
         let on = await report(config(softnet: true)).plainText
         XCTAssertTrue(on.contains("on ✓ (runner VMs are isolated"), on)

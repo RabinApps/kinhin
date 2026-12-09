@@ -58,18 +58,17 @@ folder and your Keychain turns every job into a risk. kinhin starts from the opp
 linked-clone VM or container that is deleted afterwards, so one job cannot see another's files, processes or caches
 ([Security](security.md)).
 
-Three tiers are planned, from a VM per task, through a sandboxed task that shares the kernel, to no isolation at all, and
-the [Isolation](isolation.md) page says what the tier does not protect. The honest status: the VM-per-job tier ships
-today, the choice between tiers does not, and none of it has been tested against a deliberately hostile job yet.
-<!-- pending: isolation-config (choosing a tier), sandbox-tier, hostile-job-suite (verified guarantees) -->
+There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and lets them
+read most of your files, and no isolation at all. [Isolation](isolation.md) says what each does not protect. The honest
+status: the choice between tiers is not in a release yet, and none of it has been tested against a deliberately hostile
+job.
 
 ## Scheduled tasks
 
 Jobs are not only CI. The nightly backup, the report script and the agent you let loose on a repository all want a clean,
-disposable machine too. Planned: a `tasks:` section in the config where a task has a cron schedule or an interval, a
-timeout, retries, a policy for runs missed while the Mac slept, and an isolation tier. kinhin's daemon runs the scheduler
-and each run is an instance from the same runtime layer as a CI job ([Tasks](tasks.md)).
+disposable machine too. A `tasks:` section in the config gives each task a cron schedule or an interval, a timeout,
+retries, a policy for runs missed while the Mac slept, and an isolation tier. kinhin's daemon runs the scheduler, and by
+default each run gets a fresh VM ([Tasks](tasks.md)).
 
 macOS already has launchd for scheduling, but launchd starts a command as your user with no isolation of its own
-([compare](compare.md#launchd)). Not released yet.
-<!-- pending: tasks-module -->
+([compare](compare.md#launchd)). Tasks are not in a release yet.

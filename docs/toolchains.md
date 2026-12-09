@@ -248,7 +248,7 @@ For each job, the first level that yields toolchains wins:
 | `pattern`     | Required. `owner/name` or `owner/*`, case-insensitive, unique. |
 | `repo_file`   | Honor the repo's `.kinhin/config.yml` (default `false`). |
 | `toolchains`  | `specs`, `brew` and `stacks` for matching repos with no usable repo file. |
-| `share_cache` | Mount the [shared download cache](#the-shared-download-cache) for this project (default `false`; always off for fork PRs and jobs of unknown origin, which includes every GitHub scale-set, Gitea and Forgejo job). |
+| `share_cache` | Mount the [shared download cache](#the-shared-download-cache) for this project (default `false`; needs `isolation: shared` or `none` for runners; always off for fork PRs and jobs of unknown origin, which includes every GitHub scale-set, Gitea and Forgejo job). |
 
 Changes to `projects:` apply to a running fleet without a restart.
 
@@ -452,10 +452,12 @@ projects:
     share_cache: true
 ```
 
-The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. It is off by
+The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. Runners get it only
+under [`isolation: shared`](isolation.md#the-isolation-setting-for-ci-jobs) (a private copy per instance, whose writes
+are discarded) or `none` (the cache itself): under `strict`, the default when `isolation:` is unset, they do not. It is off by
 default and always off for fork PRs and jobs of unknown origin (GitHub scale-set, Gitea and Forgejo jobs). On Linux container runtimes it is bind-mounted at `/var/kinhin-cache` in runners. The Apple container bake is a `container build`, which cannot mount host folders, so it does not use the cache.
 
-> **Don't enable it for untrusted code.** The cache is writable and holds things later jobs _execute_ (Cargo's `bin/`,
+> **Don't enable it for untrusted code.** Under `isolation: none` the cache is writable by jobs and holds things later jobs _execute_ (Cargo's `bin/`,
 > Flutter SDKs, Playwright browsers, Gradle init scripts). A fork PR could plant a binary there that a later job runs,
 > and the next bake could carry it into an image. Per-project subdirectories keep repos from poisoning each other, but
 > leave `share_cache` off on a fleet that runs outside contributors' PRs.

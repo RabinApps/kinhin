@@ -3,9 +3,9 @@ import Foundation
 extension DoctorReport.SecuritySection {
     /// What `isolation:` means for this config (see `IsolationPolicy`).
     public struct IsolationPosture: Codable, Equatable, Sendable {
-        /// The fleet-wide `isolation:` (`strict`, `shared`, `none`); null = decided per job by its origin.
+        /// The fleet-wide `isolation:` (`strict`, `shared`, `none`); null = unset, which the fleet treats as `strict`.
         public let fleetMode: String?
-        /// Mode for a job from a fork or of unknown origin when nothing is configured: always `strict`.
+        /// Mode in force when nothing is configured: always `strict`.
         public let untrustedDefault: String
         /// `runners_per_vm` as configured.
         public let runnersPerVM: Int

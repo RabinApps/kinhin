@@ -1,132 +1,131 @@
 # Scheduled and ad-hoc tasks
 
-Run cron jobs and one-off commands on your Mac, each in its own fresh, isolated instance, the same way kinhin runs a CI job.
+Run cron jobs and one-off commands on your Mac with `kinhin task`, by default each in its own fresh VM.
 
 [← Back to README](../README.md) · [Isolation](isolation.md) · [Why kinhin](why.md)
 
-> **Planned, not shipped.** Tasks are under development and not in any release yet. This page is the design the
-> implementation is being built against, so key names, flags and defaults can still change. Until the feature lands,
-> nothing here works in a `kinhin` build. Everything that depends on it is marked `pending` in the page source.
-> What runs today is [CI jobs from your forge](forges.md).
-> <!-- pending: tasks-module (config keys, CLI, scheduler) -->
+> **Not in a release yet.** Tasks are built but unreleased: `v0.0.1-beta-9` and earlier do not have them. Their
+> isolation has not been verified against a hostile task ([what is not verified](isolation.md#what-is-not-verified)).
 
 ## What a task is
 
-A task is a command that kinhin runs for you, with no forge in the loop. It can run on a schedule (a cron job) or when you
-ask for it (an ad-hoc task, such as a script or an agent run). Each run is one instance from the same runtime layer as a
-CI job: a fresh [Tart](runtimes.md) VM, container or sandboxed process, deleted when the run ends. How strong the
-boundary is depends on the `isolation` setting, see [Isolation](isolation.md).
-
-| Source | Triggered by | Status |
-| ------ | ------------ | ------ |
-| CI job | A queued job on a [forge](forges.md) | Shipped |
-| Scheduled task | A cron expression or `every:` interval in `config.yaml` | Planned <!-- pending: tasks-module --> |
-| Ad-hoc task | `kinhin task run` | Planned <!-- pending: tasks-module --> |
-
-kinhin runs the scheduler inside the daemon, so there is no launchd job per task. Tasks need the daemon running
-(`kinhin daemon install` keeps it up across reboots).
-<!-- pending: tasks-module (scheduler inside the daemon) -->
+A task is a command that kinhin runs for you, with no forge in the loop. It runs on a schedule, or when you ask for it.
+The kinhin daemon runs the scheduler, so there is no launchd job per task. Scheduled runs need the daemon
+(`kinhin daemon install` keeps it up across reboots). `kinhin task run` also works without it, running the task in the
+command's own process.
 
 ## Defining a task
 
-Tasks live under a top-level `tasks:` list in `config.yaml`. `kinhin config validate` checks them like the rest of the file.
-<!-- pending: tasks-module (config keys below are the planned set) -->
-
-```yaml
-tasks:
-  - name: nightly-backup
-    run: ./scripts/backup.sh
-    schedule:
-      cron: "30 2 * * *"
-      timezone: Europe/Berlin
-    runtime: tart
-    isolation: strict
-    timeout: 30m
-    retries: 2
-    concurrency: forbid
-    missed: run-once
-    env:
-      REGION: eu
-    secrets:
-      - BACKUP_TOKEN          # read from the Keychain, never passed as an argument
-    network:
-      allow: [api.example.com]
-    artifacts: [out/backup.log]
-    notify: true
-```
-
-| Key | Meaning | Default |
-| --- | ------- | ------- |
-| `name` | Unique name. Used by every `kinhin task` command. | required |
-| `run` | The command or a script path. | required |
-| `schedule` | `cron:` (five-field expression) with an optional IANA `timezone:`, or `every: 6h`. Leave it out for an ad-hoc task you start by hand. | none |
-| `runtime` | `tart`, `container`, `docker` or `sandboxed`. | the route's runtime |
-| `image` | Base image for the instance. | the runtime's default |
-| `isolation` | `strict`, `shared` or `none`; see [Isolation](isolation.md). | `strict` |
-| `timeout` | Kill the run after this long. | to be decided |
-| `retries` | Re-run a failed run this many times. | `0` |
-| `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` waits for it, `allow` runs both. | `forbid` |
-| `missed` | What to do about a run that came due while the Mac was asleep or kinhin was stopped: `skip` or `run-once`. | `skip` |
-| `env` / `secrets` | Plain variables, and names of Keychain secrets. Secrets never travel on the command line. | none |
-| `network` | An allow-list of hosts the task may reach. | to be decided |
-| `artifacts` | Paths copied out of the instance before it is deleted. | none |
-| `notify` | Raise an [alert](alerts.md) when a run fails or is missed. | `false` |
-
-The defaults in the last column are the intended ones and are not final. Defer to `kinhin config validate` and the
-generated [CLI reference](https://kinhin.dev/cli/commands) once the feature ships.
-<!-- pending: tasks-module (final defaults: isolation, timeout, network) -->
-
-## Running and watching tasks
-
-```bash
-kinhin task list                     # every task, its schedule, next run and last result
-kinhin task run nightly-backup       # run now, outside the schedule
-kinhin task logs nightly-backup      # output of the latest run
-kinhin task history nightly-backup   # past runs with result and duration
-kinhin task disable nightly-backup   # keep it in the config but stop scheduling it
-kinhin task enable nightly-backup
-```
-
-`kinhin task add` writes a new entry to `config.yaml` for you. Output of each run is kept in a size-bounded log store, and
-`kinhin doctor` reports tasks whose isolation is `none` or `shared`.
-<!-- pending: task-cli (kinhin task add|list|run|logs|enable|disable|history, doctor coverage) -->
-
-## When a run is missed
-
-A Mac sleeps, restarts and gets updated. kinhin stores each task's last and next run, so after a gap it can tell what it
-missed. `missed: skip` ignores it and waits for the next slot. `missed: run-once` runs it one time when kinhin is back,
-however many slots passed. This is different from launchd's `StartCalendarInterval`, which coalesces a run missed during
-sleep and starts it on wake (see `man launchd.plist`); kinhin makes
-the choice yours.
-<!-- pending: tasks-module (missed policy, persisted history) -->
-
-## Examples
-
-**A nightly job that must not touch your files.** `isolation: strict` runs it in a fresh Tart VM, so a bug in the script
-cannot reach your home folder or Keychain:
+Tasks live under a top-level `tasks:` list in `config.yaml`. `kinhin config validate` checks them like the rest of the
+file, and the daemon picks up edits without a restart.
 
 ```yaml
 tasks:
   - name: nightly-report
-    run: ./report.sh
-    schedule: { every: 24h }
+    run: curl -fsS https://api.example.com/report > report.json
+    schedule:
+      cron: "30 2 * * *"
+      timezone: Europe/Berlin
     isolation: strict
-    runtime: tart
+    runtime: sandboxed        # the sandbox on this Mac; leave out for a fresh Tart VM
+    network: [api.example.com]
+    timeout: 30m
+    retries: 2
+    missed: run-once
+    env:
+      REGION: eu
+    secrets:
+      API_TOKEN: report-token # variable name: Keychain item name
+    artifacts: [report.json]
 ```
 
-**An ad-hoc agent task.** Run a script once, in a sandbox, with only its worktree writable:
+| Key | Meaning | Default |
+| --- | ------- | ------- |
+| `name` | Unique name: letters, digits, `.`, `_`, `-`. Used by every `kinhin task` command. | required |
+| `run` | A shell command line. Each run starts in an empty working directory, so use absolute paths (`none`) or fetch what you need. | required |
+| `schedule` | `cron:` (five fields) with an optional IANA `timezone:`, or `every: 6h` (at least `1m`). Leave it out for a task you start by hand. | none |
+| `isolation` | `strict`, `shared` or `none`; see [where a task runs](#where-a-task-runs). | `strict` |
+| `runtime` | `tart`, `container` or `sandboxed`. `docker` is accepted by validation but refused when the task runs. | see below |
+| `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. | `generic` |
+| `image` | Image for the VM or container. Needs `runtime` set to `tart` or `container`. | `tart`: the top-level `image:` |
+| `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
+| `retries` | Extra attempts after a failed one (0 to 10). | `0` |
+| `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. | `forbid` |
+| `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
+| `env` | Plain variables. | none |
+| `secrets` | A map of variable name to Keychain item name. Store the value with `kinhin task set-secret ITEM`. | none |
+| `network` | Hosts a sandboxed task may reach, on top of the profile's. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
+| `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). | none |
+| `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
+
+## Where a task runs
+
+| `isolation` | `runtime` | The task runs |
+| ----------- | --------- | ------------- |
+| `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
+| `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
+| `strict` | `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac |
+| `shared` | unset or `sandboxed` | in the task sandbox on this Mac |
+| `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
+| `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
+
+kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why.
+
+### VM and container runs
+
+The image must be one `kinhin image prepare` built (the container default is the first `container:` pool's image, else
+`kinhin-ci-linux`). The command, variables and secrets reach the guest on stdin, never as arguments, and no host folder
+is shared with it. A Tart run is refused if Softnet is required and not installed
+([setup](runtimes.md#isolating-runner-vms-from-each-other)). A run waits, up to its own timeout, for a free slot,
+counting the VMs or containers already running and Apple's two-macOS-VM limit.
+
+Known gaps:
+
+- The fleet does not count task VMs when it plans its own, so tasks and CI can together ask for more than the Mac has,
+  or more than two macOS VMs.
+- If the process running a task is killed or crashes, its `kinhintask-*` instance is left behind. Delete it by hand
+  (`tart delete`, or `container delete`).
+- Apple containers have no Softnet equivalent: a task there can reach your LAN. Use a Tart VM for code you do not trust.
+
+### Sandboxed runs
+
+The sandbox needs Node.js 22.12 or later, ripgrep and one exact release of Anthropic's
+[sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime):
 
 ```bash
-kinhin task run --isolation sandboxed -- ./scripts/agent-task.sh
+brew install node ripgrep && npm install -g @anthropic-ai/sandbox-runtime@0.0.83
 ```
 
-<!-- pending: tasks-module, sandbox-tier (the --isolation flag on task run and the sandboxed runtime) -->
+`kinhin doctor` checks these when a task or host route needs them. What the sandbox protects, and what it does not, is
+in [Isolation](isolation.md#tier-b-the-task-sandbox). Read it before running anything you do not trust there.
+
+## Running and watching tasks
+
+```bash
+kinhin task add nightly --run 'sw_vers' --cron "0 3 * * *"   # write a new entry to config.yaml
+kinhin task set-secret report-token   # store a secret's value in the Keychain (hidden prompt)
+kinhin task list                      # every task, its schedule, next run and last result
+kinhin task run nightly               # run now, outside the schedule
+kinhin task logs nightly              # output of the latest run
+kinhin task history nightly           # past runs with result and duration
+kinhin task disable nightly           # keep it in the config but stop scheduling it
+kinhin task enable nightly
+```
+
+`task add` has no flag for `profile`; set that in `config.yaml`. kinhin keeps the last 50 runs of each task with their
+size-bounded logs and artifacts, and masks secrets it knows in logs. The app has a Tasks screen as well. See the
+[CLI reference](https://kinhin.dev/cli/commands).
+
+## When a run is missed
+
+A Mac sleeps, restarts and gets updated. kinhin stores each task's next slot, so after a gap it knows what it missed. A
+slot noticed more than two minutes late counts as missed: `missed: skip` records it and waits for the next one,
+`missed: run-once` runs the task once, however many slots passed.
 
 ## What tasks do not do
 
 - **No dependencies between tasks.** There are no DAGs or "run after" rules.
-- **One Mac.** Tasks run on the Mac that runs the daemon, with no scheduling across machines.
+- **One Mac.** Tasks run on the Mac that runs kinhin, with no scheduling across machines.
 - **Not a replacement for your CI.** CI jobs still come from your forge; see [Why kinhin](why.md).
 
-See also: [Isolation](isolation.md) for what each tier does and does not protect, [Alerts](alerts.md) for failure
-notifications, and [Security](security.md) for the current known limits.
+See also: [Isolation](isolation.md), [Alerts](alerts.md) and [Security](security.md).
