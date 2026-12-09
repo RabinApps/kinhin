@@ -51,7 +51,7 @@ extension KeychainTokenStore {
     }
 
     /// Shared by every token write, so one add, update or delete runs at a time.
-    private static let writeGate = KeychainWriteGate()
+    static let writeGate = KeychainWriteGate()
 
     /// A write (add, update or delete) with the fail-fast timeout above, ordered after any earlier write that timed
     /// out.
@@ -66,6 +66,51 @@ extension KeychainTokenStore {
         return timedSecItemCall(timeout: timeout, operation) {
             writeGate.release()
         }
+    }
+
+    /// Whether a write that timed out has since landed with `expectedToken`.
+    ///
+    /// A timed-out SecItem call keeps running on its worker and may still land. Waiting the worker out and then
+    /// re-reading the item tells the caller which side of the timeout the write ended on: the token it meant to
+    /// store is stored, so its caller goes on exactly as if the save had answered in time (including the fleet
+    /// rotation that follows a save). A different stored token means a later write won, and the caller must still
+    /// fail rather than claim a save the Keychain holds in someone else's shape. A worker that never finishes
+    /// keeps the wait bounded, and the caller fails as it already did.
+    static func timedOutWriteLanded(
+        expectedToken: String, timeout: TimeInterval = 10, load: () throws -> String?
+    ) -> Bool {
+        guard writeGate.waitUntilFree(timeout: timeout) else { return false }
+        // A failed re-read cannot confirm the token landed, so it counts as not landed (the caller still throws).
+        return (try? load()) == expectedToken
+    }
+
+    /// Stores `token` in an item: update it, or add it when the item is missing.
+    ///
+    /// A write that times out may still land on its worker. Reconciling it here (see `timedOutWriteLanded`) makes
+    /// the save succeed exactly when the Keychain ends up holding our token, so the fleet rotation that follows a
+    /// save still runs and the Keychain and the fleet agree. A different stored token — a later write won — and a
+    /// token that never landed both throw, as before.
+    static func upsert(token: String, accountName: String, query: [String: Any], attributes: [String: Any]) throws {
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        switch update {
+        case errSecSuccess:
+            return
+        case errSecItemNotFound:
+            var add = query
+            for (key, value) in attributes { add[key] = value }
+            let addStatus = secItemAdd(add as CFDictionary)
+            if addStatus == errSecSuccess { return }
+            if addStatus == errSecInteractionNotAllowed, saveLanded(token, accountName: accountName) { return }
+            throw TokenError.unhandled(addStatus)
+        default:
+            if update == errSecInteractionNotAllowed, saveLanded(token, accountName: accountName) { return }
+            throw TokenError.unhandled(update)
+        }
+    }
+
+    /// Whether the Keychain now holds `token` for this account item, waiting out a write that timed out first.
+    private static func saveLanded(_ token: String, accountName: String) -> Bool {
+        timedOutWriteLanded(expectedToken: token) { try loadStoredValue(from: service, account: accountName) }
     }
 
     /// `SecItemUpdate` with the fail-fast timeout above.

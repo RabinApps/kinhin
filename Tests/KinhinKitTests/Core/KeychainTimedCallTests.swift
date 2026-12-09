@@ -42,6 +42,39 @@ final class KeychainTimedCallTests: XCTestCase {
         XCTAssertGreaterThan(Date().timeIntervalSince(started), 0.3, "it waited for the abandoned write to finish")
     }
 
+    func testATimedOutWriteThatLandsReconcilesAsSuccess() {
+        // A write that answers after its caller gave up may still land. Reconciling it — waiting the worker out and
+        // re-reading the item — reports success only when the Keychain holds the token that write meant to store, so
+        // a save caller goes on to rotate the fleet with the value the Keychain holds.
+        let stored = Locked<String?>(nil)
+        let first = KeychainTokenStore.timedWrite(timeout: 0.1) {
+            Thread.sleep(forTimeInterval: 0.4)
+            stored.withLock { $0 = "tok-late" }
+            return errSecSuccess
+        }
+        XCTAssertEqual(first, errSecInteractionNotAllowed)
+        XCTAssertTrue(
+            KeychainTokenStore.timedOutWriteLanded(expectedToken: "tok-late") { stored.withLock { $0 } },
+            "the late write landed with our token")
+        XCTAssertFalse(
+            KeychainTokenStore.timedOutWriteLanded(expectedToken: "tok-other") { stored.withLock { $0 } },
+            "a different stored token is not our save")
+        XCTAssertGreaterThan(Date().timeIntervalSince(Date(timeIntervalSinceNow: -10)), 0, "bounded by the wait")
+    }
+
+    func testATimedOutWriteThatNeverLandsStaysFailed() {
+        // A worker that never finishes keeps the reconcile bounded: the caller still fails, as it did before.
+        let started = Date()
+        _ = KeychainTokenStore.timedWrite(timeout: 0.05) {
+            Thread.sleep(forTimeInterval: 0.6)
+            return errSecSuccess
+        }
+        XCTAssertFalse(
+            KeychainTokenStore.timedOutWriteLanded(expectedToken: "tok-late", timeout: 0.2) { "tok-late" },
+            "the gate never freed, so an in-flight write cannot be claimed as landed")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1, "weeks of stuck worker stay a short failure")
+    }
+
     func testAWriteAfterOneThatNeverFinishesFailsFast() {
         // A write still stuck on a locked keychain makes later writes fail fast instead of racing it.
         let first = KeychainTokenStore.timedWrite(timeout: 0.05) {

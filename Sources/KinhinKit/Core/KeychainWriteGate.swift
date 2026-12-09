@@ -32,6 +32,18 @@ final class KeychainWriteGate: Sendable {
         }
     }
 
+    /// Waits up to `timeout` for the write holding the gate to finish. A caller whose write timed out uses it to
+    /// learn whether that write has landed before it gives up: the gate frees only once the worker's SecItem call
+    /// has returned, so the Keychain then holds whatever that call left behind.
+    func waitUntilFree(timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while state.withLock({ $0.isHeld }) {
+            if Date() >= deadline { return false }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        return true
+    }
+
     /// Frees the gate for the next write.
     func release() {
         state.withLock { $0.isHeld = false }
