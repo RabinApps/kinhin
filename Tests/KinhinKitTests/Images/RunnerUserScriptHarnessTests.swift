@@ -4,7 +4,8 @@ import XCTest
 @testable import KinhinTestSupport
 
 /// Runs the isolated GitHub registration body end to end under bash, for both guest OSes, with every privileged or
-/// system command (`sudo`, `runuser`, `id`, `uname`, `useradd`, `usermod`, `getent`, `dscl`, `chown`, ACL `chmod`)
+/// system command (`sudo`, `runuser`, `id`, `uname`, `useradd`, `usermod`, `getent`, `dscl`, `chown`, ACL `chmod`,
+/// `security`)
 /// replaced by a stub on PATH that logs its argv, and `config.sh` and `run.sh` stubs in the runner template. Agent
 /// directories, homes and the template live in a scratch directory; the home lookup and the macOS home `mkdir` are
 /// pointed there. Not covered: real users, ownership and modes set by `chown`, `visudo`, and the Gitea and JIT bodies
@@ -83,6 +84,17 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             [ "$1" = -T ] && shift
             exec /bin/mv "$@"
             """,
+            // Never the real `security`: it would change the test user's own keychain settings. The default
+            // keychain is kept per HOME, which `kinhin_as` sets to the runner user's home.
+            "security": """
+            echo "security $*" >> "$KH_LOG"
+            case "$1" in
+              default-keychain)
+                if [ "${4:-}" = -s ]; then echo "$5" > "$HOME/.kh-default-keychain"; exit 0; fi
+                [ -e "$HOME/.kh-default-keychain" ] ;;
+              create-keychain) touch "$4" ;;
+            esac
+            """,
         ]
         for (name, body) in stubs {
             try write("#!/bin/bash\n" + body + "\n", to: bin.appendingPathComponent(name))
@@ -160,6 +172,24 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 XCTAssertFalse(calls.contains { $0.hasPrefix("useradd") }, "\(calls)")
             }
 
+            // Keychain: macOS runner users get an unlocked default keychain before any runner starts.
+            let keychainCalls = calls.filter { $0.hasPrefix("security ") }
+            if os == "Linux" {
+                XCTAssertTrue(keychainCalls.isEmpty, "\(keychainCalls)")
+            } else {
+                for runner in 1...2 {
+                    let keychain = harness.homes.appendingPathComponent(
+                        "kinhin-r\(runner)/\(RunnerBootstrap.runnerUserKeychain)"
+                    ).path
+                    XCTAssertTrue(fm.fileExists(atPath: keychain), "runner \(runner) has no keychain")
+                    let made = try index(calls) { $0.hasPrefix("security create-keychain") && $0.hasSuffix(keychain) }
+                    let unlock = try index(calls) { $0 == "security unlock-keychain -p  \(keychain)" }
+                    XCTAssertTrue(calls.contains("security default-keychain -d user -s \(keychain)"), "\(calls)")
+                    XCTAssertLessThan(made, unlock)
+                    XCTAssertLessThan(unlock, try index(calls) { $0.hasPrefix("run.sh") })
+                }
+            }
+
             // Secret: written by the runner user before register reads it; nothing logs the token.
             let runAs = os == "Linux" ? "runuser -u kinhin-r1 --" : "sudo -H -u kinhin-r1 --"
             let secret = try index(calls) { $0.hasPrefix(runAs) && $0.contains("umask 077; rm -f") }
@@ -193,6 +223,10 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             XCTAssertFalse(
                 rerun.contains { $0.hasPrefix("sudo rm -rf") && $0.contains(harness.agent(1).path) }, "\(rerun)")
             XCTAssertTrue(fm.fileExists(atPath: harness.agent(1).path + "/.runner"))
+            if os == "Darwin" {
+                XCTAssertFalse(rerun.contains { $0.hasPrefix("security create-keychain") }, "kept: \(rerun)")
+                XCTAssertEqual(rerun.filter { $0.hasPrefix("security unlock-keychain") }.count, 2, "\(rerun)")
+            }
         }
     }
 }
