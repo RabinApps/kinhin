@@ -151,7 +151,8 @@ public struct RelayRepoCache: Sendable {
             let archive = repoDirectory(key).appendingPathComponent(Self.archiveName)
             if let used = lastUsed(key, Self.dockerLastUsedName), now.timeIntervalSince(used) > maxAge {
                 expiredDocker.insert(key)
-                try? fileManager.removeItem(at: repoDirectory(key).appendingPathComponent(Self.dockerLastUsedName))  // gone is fine
+                // Already gone is fine.
+                try? fileManager.removeItem(at: repoDirectory(key).appendingPathComponent(Self.dockerLastUsedName))
             }
             guard let bytes = size(of: archive) else { continue }
             let used = lastUsed(key, Self.lastUsedName) ?? .distantPast
@@ -224,7 +225,8 @@ public struct RelayRepoCache: Sendable {
     // MARK: - Files
 
     private func children(of directory: URL) -> [String] {
-        ((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []).filter { !$0.hasPrefix(".") }  // none yet
+        // A directory not made yet has no children.
+        ((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []).filter { !$0.hasPrefix(".") }
     }
 
     private func size(of file: URL) -> Int64? {
