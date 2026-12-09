@@ -73,6 +73,14 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
+    task add NAME                           Add a task to the config
+    task list                               Tasks, their schedules and last runs
+    task run NAME                           Run a task now
+    task logs NAME                          The log of a task's latest (or chosen) run
+    task history [NAME]                     Recent runs of a task (or of every task)
+    task enable NAME                        Resume a task's schedule
+    task disable NAME                       Pause a task's schedule (keeps its history)
+    task set-secret ITEM                    Store a task secret in the Keychain
     cleanup                                 Reclaim disk: leftover VMs, the base image, the cache
     bench [SUITE]…                          Benchmark runtimes, workloads and toolchains here
     reset                                   Reset config, the daemon install, or everything
