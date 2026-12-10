@@ -22,11 +22,12 @@ echo "==> building the demo app"
 swift build --product kinhin-app >/dev/null
 swift build --product kinhin >/dev/null
 CLI="$(swift build --product kinhin --show-bin-path)/kinhin"
+# The app is held to the light appearance (this process only), so a Mac in dark mode records the same video.
 # The demo script starts at a fixed moment (the app idles until then), so frame-app.sh knows where in the
 # recording the story begins: app.json holds that moment, measured from the first frame of the clip.
 ORIGIN="$(python3 -c 'import time; print(f"{time.time() + 15:.3f}")')"
 echo "==> launching the demo app (KINHIN_DEMO=$DEMO)"
-KINHIN_SUPPORT_DIR="$SUPPORT_DIR" KINHIN_DEMO="$DEMO" KINHIN_DEMO_ORIGIN="$ORIGIN" scripts/dev-run.sh --env-tokens &
+KINHIN_SUPPORT_DIR="$SUPPORT_DIR" KINHIN_DEMO="$DEMO" KINHIN_DEMO_ORIGIN="$ORIGIN" scripts/dev-run.sh --env-tokens -NSRequiresAquaSystemAppearance YES &
 APP_PID=$!
 # Stop the demo app and wait for it to exit, so the next take never finds a leftover window. A quit that takes
 # longer than 5 s is forced.
