@@ -19254,53 +19254,6 @@
     "https://hooks.example.com/…" : {
       "comment" : "Text in AlertsCard"
     },
-    "https://relay.example.com" : {
-      "comment" : "TextField in RelaySignInSheets",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://relay.example.com"
-          }
-        }
-      }
-    },
     "idle" : {
       "comment" : "VoiceOver state of an empty runtime lane",
       "localizations" : {

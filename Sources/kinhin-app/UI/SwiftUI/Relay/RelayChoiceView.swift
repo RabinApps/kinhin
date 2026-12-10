@@ -78,10 +78,13 @@ struct RelayChoiceView: View {
         return VStack(alignment: .leading, spacing: Spacing.xs) {
             HintText("If you already run a relay, enter its address to sign this Mac in to it.")
             HStack(spacing: Spacing.sm) {
-                TextField("https://relay.example.com", text: Bindable(relay).selfHostAddress)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("setup-relay-address")
-                    .onSubmit { wizard.signInToExistingRelay() }
+                TextField(
+                    "Relay address", text: Bindable(relay).selfHostAddress,
+                    prompt: Text(verbatim: "https://relay.example.com")
+                )
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("setup-relay-address")
+                .onSubmit { wizard.signInToExistingRelay() }
                 Button("Sign in") { wizard.signInToExistingRelay() }
                     .accessibilityIdentifier("setup-relay-sign-in")
                     .disabled(relay.selfHostAddress.trimmingCharacters(in: .whitespaces).isEmpty)

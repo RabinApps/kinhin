@@ -12,10 +12,12 @@ struct RelaySelfHostSheet: View {
             Button("Open alchemy.new") { model.openSelfHostDeploy() }
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("Relay address").typeStyle(.caption).fontWeight(.medium).foregroundStyle(.secondary)
-                TextField("https://relay.example.com", text: $model.selfHostAddress)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("relay-selfhost-address")
-                    .onSubmit { model.signInSelfHosted() }
+                TextField(
+                    "Relay address", text: $model.selfHostAddress, prompt: Text(verbatim: "https://relay.example.com")
+                )
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("relay-selfhost-address")
+                .onSubmit { model.signInSelfHosted() }
             }
             if model.signIn == .checking {
                 StatusText(text: "Checking the address…")
