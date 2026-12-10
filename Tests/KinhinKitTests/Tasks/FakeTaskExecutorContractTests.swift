@@ -132,6 +132,23 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: secrets.path))
     }
 
+    func testASweepRemovesTheSecretsOfADeadRunAndNotOfALiveOne() async throws {
+        let root = TaskTestDates.temporaryDirectory()
+        let live = try await HostTaskExecutor(shell: Shell(), workRoot: root).start(
+            secretRequest("true", runID: "live"))
+        _ = try await live.wait()
+        // As a killed process leaves it: the files, and a lock file nobody holds.
+        let dead = root.appendingPathComponent("dead")
+        try TaskSecretFiles.write(["API_KEY": "decoy"], to: dead.appendingPathComponent("secrets"))
+        try Data().write(to: dead.appendingPathComponent(TaskSecretFiles.ownerLockName))
+        TaskSecretFiles.sweep(root)
+        let exists = { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
+        XCTAssertFalse(exists("dead/secrets"))
+        XCTAssertTrue(exists("dead"), "only the secrets go: something may still be working in the directory")
+        XCTAssertTrue(exists("live/secrets/API_KEY"))
+        await live.destroy()
+    }
+
     func testASecretIsNeitherInTheScriptNorInArgv() async throws {
         let shell = ArgvRecordingShell()
         let root = TaskTestDates.temporaryDirectory()

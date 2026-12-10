@@ -7,6 +7,30 @@ enum TaskSecretFiles {
     /// Holds the directory, never a value.
     static let variable = "KINHIN_SECRETS_DIR"
     static let directoryName = "secrets"
+    /// Locked for as long as the process that wrote the run's files lives.
+    static let ownerLockName = "owner.lock"
+
+    /// Marks `runDirectory` as in use by this process. Taken before any secret is written into it. Waits, which is
+    /// only ever for the moment a sweep looks at it.
+    static func own(_ runDirectory: URL) throws -> FileLock {
+        try FileLock(url: runDirectory.appendingPathComponent(ownerLockName), wait: true)
+    }
+
+    /// Removes the secrets of runs under `workRoot` whose process died before it could. The rest of the directory
+    /// stays: a command the dead process started may still be using it.
+    static func sweep(_ workRoot: URL) {
+        let fileManager = FileManager.default
+        // No work directory yet: nothing was left behind.
+        let runs = (try? fileManager.contentsOfDirectory(at: workRoot, includingPropertiesForKeys: nil)) ?? []
+        for run in runs {
+            let lock = run.appendingPathComponent(ownerLockName)
+            let secrets = run.appendingPathComponent(directoryName, isDirectory: true)
+            guard fileManager.fileExists(atPath: secrets.path), fileManager.fileExists(atPath: lock.path),
+                !FileLock.isHeld(lock)
+            else { continue }
+            remove(secrets)
+        }
+    }
 
     /// Writes the values byte for byte, with no newline added. The directory is 0700 and each file 0600.
     static func write(_ secrets: [String: String], to directory: URL) throws {

@@ -58,6 +58,8 @@ public struct VMTaskExecutor: TaskExecutor {
         } catch {
             throw TaskError.runtime("could not read the config: \(error.localizedDescription)")
         }
+        // What a killed process left behind is removed before this run asks for room.
+        await sweepLeftovers()
         let name = "\(Self.namePrefix)\(ToolchainCacheLayers.safeName(request.runID))-\(request.attempt)"
         let guest =
             task.runtime == .container
@@ -66,10 +68,56 @@ public struct VMTaskExecutor: TaskExecutor {
         return try await boot(guest, request: request)
     }
 
+    /// How long the record of a dead run is kept when its instance is not listed: a clone or pull that the dead
+    /// process started may still be creating it.
+    static let unlistedRecordAge: TimeInterval = 24 * 60 * 60
+
+    /// Deletes the instances of task runs whose process died. Only names this executor created (it recorded each
+    /// before creating it) and only those whose owner is gone: a live run, of this process or another, holds its
+    /// record locked.
+    func sweepLeftovers() async {
+        let ledger = environment.slots.ledger
+        let dead: [InstanceLedger.Entry]
+        do {
+            dead = try ledger.takeOverDead { $0.name.hasPrefix(Self.namePrefix) }
+        } catch {
+            Log.warn("tasks", "looking for leftover task instances failed: \(error.localizedDescription)")
+            return
+        }
+        for entry in dead {
+            var keep = true
+            do {
+                let runtime = try leftoverRuntime(entry.runtime)
+                if try await runtime.existingInstanceIDs().contains(entry.name) {
+                    Log.info("tasks", "removing \(entry.name), left behind by a run whose process ended")
+                    try await runtime.teardown(id: entry.name)
+                    keep = false
+                } else {
+                    keep = Date().timeIntervalSince(entry.since) < Self.unlistedRecordAge
+                }
+            } catch {
+                Log.warn("tasks", "removing leftover \(entry.name) failed: \(error.localizedDescription)")
+            }
+            ledger.release(entry.name, keepRecord: keep)
+        }
+    }
+
+    private func leftoverRuntime(_ id: RuntimeID) throws -> any Runtime {
+        if id == .appleContainer {
+            return AppleContainerRuntime(
+                shell: environment.shell, image: "", cpus: 1, memoryGB: 1, platform: .arm64,
+                binPath: environment.containerPath)
+        }
+        let config = try environment.config()
+        return TartRuntime(
+            tart: try environment.tart(config), bootTimeout: { 0 }, tartPath: config.tartPath,
+            healthShell: environment.shell, ssh: environment.ssh)
+    }
+
     private func boot(_ guest: TaskGuest, request: TaskExecutionRequest) async throws -> any TaskExecution {
         let slots = environment.slots
         try await slots.acquire(
-            guest.name, limits: guest.limits, timeout: request.task.timeout,
+            guest.name, runtime: guest.runtime.id, limits: guest.limits, timeout: request.task.timeout,
             pollInterval: environment.slotPollInterval, running: guest.running)
         do {
             try await guest.runtime.provision(id: guest.name, route: guest.route)

@@ -227,6 +227,27 @@ final class TaskSchedulerTests: XCTestCase {
         await scheduler.waitForRuns()
     }
 
+    // MARK: - Leftovers
+
+    func testLeftoversAreSweptOnTheFirstTickAndThenAtTheInterval() async throws {
+        let clock = TestClock(TaskTestDates.utc("2026-06-10T12:00:00Z"))
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+        let runner = TaskRunner(executor: FakeTaskExecutor(), store: store, secrets: FakeTaskSecrets())
+        let swept = Locked(0)
+        let scheduler = TaskScheduler(
+            definitions: { [] }, store: store, runner: runner, now: { clock.now },
+            sweep: { swept.withLock { $0 += 1 } })
+        await scheduler.tick()
+        await scheduler.waitForSweep()
+        await scheduler.tick()
+        await scheduler.waitForSweep()
+        XCTAssertEqual(swept.withLock { $0 }, 1)
+        clock.set(TaskTestDates.utc("2026-06-10T12:01:00Z"))
+        await scheduler.tick()
+        await scheduler.waitForSweep()
+        XCTAssertEqual(swept.withLock { $0 }, 2)
+    }
+
     // MARK: - Manual runs
 
     func testTriggerFilesStartRunsAndUnknownOnesAreIgnored() async throws {

@@ -29,8 +29,10 @@ public struct HostTaskExecutor: TaskExecutor {
         let workDirectory = scratch.appendingPathComponent("work", isDirectory: true)
         let secrets = scratch.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true)
         var request = request
+        let owner: FileLock
         do {
             try Paths.createPrivateDirectory(workDirectory)
+            owner = try TaskSecretFiles.own(scratch)
             if !request.secrets.isEmpty {
                 try TaskSecretFiles.write(request.secrets, to: secrets)
                 request.environment[TaskSecretFiles.variable] = secrets.path
@@ -51,7 +53,7 @@ public struct HostTaskExecutor: TaskExecutor {
             return result.exitCode
         }
         return HostTaskExecution(
-            output: stream, process: process, workDirectory: workDirectory, scratch: scratch)
+            output: stream, process: process, workDirectory: workDirectory, scratch: scratch, owner: owner)
     }
 
     /// `/usr/bin/env -i PATH=… HOME=… LANG=… /bin/sh -s`: nothing secret, nothing the task's author wrote.
@@ -87,6 +89,8 @@ struct HostTaskExecution: TaskExecution {
     let workDirectory: URL
     /// Removed by `destroy()`: the run's directory, holding the working directory and the secrets.
     let scratch: URL
+    /// Held while the execution exists: tells a sweep the run's files are in use.
+    var owner: FileLock?
 
     func wait() async throws -> Int32 {
         try await process.value

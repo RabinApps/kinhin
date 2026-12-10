@@ -20,6 +20,8 @@ public actor TaskScheduler {
         public var missedGrace: TimeInterval = 120
         /// Runs held back by `concurrency: queue`, per task. More are recorded as skipped.
         public var maxQueued = 10
+        /// How often `sweep` runs, the first time on the first tick.
+        public var sweepInterval: TimeInterval = 60
 
         public init() {}
     }
@@ -36,6 +38,9 @@ public actor TaskScheduler {
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let publishAlerts: (@Sendable ([FleetStatusAlert]) async -> Void)?
     private let settings: Settings
+    private let sweep: (@Sendable () async -> Void)?
+    private var lastSweep: Date?
+    private var sweeping: Task<Void, Never>?
 
     private var known: [TaskDefinition] = []
     private var states: [String: TaskScheduleState] = [:]
@@ -49,8 +54,10 @@ public actor TaskScheduler {
         definitions: @escaping @Sendable () throws -> [TaskDefinition], store: TaskStore, runner: TaskRunner,
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
-        alerts: (@Sendable ([FleetStatusAlert]) async -> Void)? = nil, settings: Settings = Settings()
+        alerts: (@Sendable ([FleetStatusAlert]) async -> Void)? = nil, settings: Settings = Settings(),
+        sweep: (@Sendable () async -> Void)? = nil
     ) {
+        self.sweep = sweep
         self.definitions = definitions
         self.store = store
         self.runner = runner
@@ -105,6 +112,7 @@ public actor TaskScheduler {
     @discardableResult
     public func tick() async -> TimeInterval {
         let current = now()
+        startSweepIfDue(current)
         refreshDefinitions()
         await loadStatesIfNeeded()
         let disabled = await store.disabledTasks()
@@ -136,6 +144,27 @@ public actor TaskScheduler {
         await relayAlerts()
         guard let earliest else { return settings.tickInterval }
         return max(1, min(settings.tickInterval, earliest.timeIntervalSince(current)))
+    }
+
+    /// Clears up after dead processes, beside the schedule: deleting a VM must not hold a run back.
+    private func startSweepIfDue(_ current: Date) {
+        guard let sweep, sweeping == nil,
+            lastSweep.map({ current.timeIntervalSince($0) >= settings.sweepInterval }) ?? true
+        else { return }
+        lastSweep = current
+        sweeping = Task { [weak self] in
+            await sweep()
+            await self?.sweepEnded()
+        }
+    }
+
+    private func sweepEnded() {
+        sweeping = nil
+    }
+
+    /// Resolves when the sweep started so far has ended (tests).
+    func waitForSweep() async {
+        await sweeping?.value
     }
 
     private func handleDue(_ task: TaskDefinition, schedule: TaskSchedule, slot: Date, current: Date, disabled: Bool)

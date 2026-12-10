@@ -8,7 +8,8 @@ final class VMTaskExecutorTests: XCTestCase {
     private let tart = FakeTart()
     private let ssh = FakeSSH()
     private let shell = FakeShell()
-    private let slots = TaskInstanceSlots()
+    private let ledgerDirectory = TaskTestDates.temporaryDirectory()
+    private lazy var slots = TaskInstanceSlots(ledger: InstanceLedger(directory: ledgerDirectory))
 
     private func executor(macOS: Bool = true) -> VMTaskExecutor {
         let tart = self.tart
@@ -110,7 +111,8 @@ final class VMTaskExecutorTests: XCTestCase {
         }
         XCTAssertEqual(tart.deleteCalls, ["kinhintask-r1-1"])
         try await slots.acquire(
-            "other", limits: .init(total: 1, isMacOS: true), timeout: 0, pollInterval: .zero, running: { [] })
+            "other", runtime: .tart, limits: .init(total: 1, isMacOS: true), timeout: 0, pollInterval: .zero,
+            running: { [] })
     }
 
     func testAnUnreachableGuestIsReportedAndDestroyed() async throws {
@@ -170,6 +172,104 @@ final class VMTaskExecutorTests: XCTestCase {
         do { _ = try await execution.wait() } catch { XCTAssertTrue(error is CancellationError) }
         await execution.destroy()
         XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
+    }
+
+    // MARK: - Leftovers of dead processes
+
+    /// A record as a process that ended without cleaning up leaves it: written, not locked.
+    private func leaveBehind(_ name: String, runtime: RuntimeID = .tart, age: TimeInterval = 0) throws {
+        let dead = InstanceLedger(directory: ledgerDirectory)
+        try dead.hold(.init(name: name, runtime: runtime, isMacOS: true, since: Date().addingTimeInterval(-age)))
+        dead.release(name, keepRecord: true)
+    }
+
+    private var records: [String] {
+        let leases = ledgerDirectory.appendingPathComponent("leases")
+        return ((try? FileManager.default.contentsOfDirectory(atPath: leases.path)) ?? []).sorted()
+    }
+
+    func testASweepDeletesOnlyRecordedInstancesWhoseOwnerIsGone() async throws {
+        for name in ["kinhintask-dead-1", "kinhintask-live-1", "kinhintask-unrecorded-1", "kinhin-runner", "mine"] {
+            tart.seed(TartVM(name: name, source: "", status: "running"))
+        }
+        try leaveBehind("kinhintask-dead-1")
+        // A fleet instance is the fleet's to adopt after a restart, never the sweep's.
+        try leaveBehind("kinhin-runner")
+        // Another process (or another run of this one) that is still alive.
+        let other = InstanceLedger(directory: ledgerDirectory)
+        try other.hold(.init(name: "kinhintask-live-1", runtime: .tart, isMacOS: true, since: Date()))
+        await executor().sweepLeftovers()
+        XCTAssertEqual(tart.deleteCalls, ["kinhintask-dead-1"])
+        XCTAssertEqual(records, ["kinhin-runner.json", "kinhintask-live-1.json"])
+        withExtendedLifetime(other) {}
+    }
+
+    func testAFailedRemovalKeepsTheRecordForTheNextSweep() async throws {
+        tart.seed(TartVM(name: "kinhintask-dead-1", source: "", status: "running"))
+        try leaveBehind("kinhintask-dead-1")
+        tart.failNext("delete", stderr: "disk busy")
+        await executor().sweepLeftovers()
+        XCTAssertNotNil(tart.vms["kinhintask-dead-1"])
+        XCTAssertEqual(records, ["kinhintask-dead-1.json"])
+        await executor().sweepLeftovers()
+        XCTAssertNil(tart.vms["kinhintask-dead-1"])
+        XCTAssertEqual(records, [])
+    }
+
+    func testARecordOfAnInstanceNotYetListedIsKeptForADay() async throws {
+        try leaveBehind("kinhintask-cloning-1")
+        try leaveBehind("kinhintask-gone-1", age: VMTaskExecutor.unlistedRecordAge + 60)
+        await executor().sweepLeftovers()
+        XCTAssertEqual(records, ["kinhintask-cloning-1.json"])
+        XCTAssertEqual(tart.deleteCalls, [])
+    }
+
+    func testASweepRemovesALeftoverContainer() async throws {
+        shell.scriptedResponses = [
+            ScriptedResponse(
+                whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-c-1\n", stderr: ""))
+        ]
+        try leaveBehind("kinhintask-c-1", runtime: .appleContainer)
+        await executor().sweepLeftovers()
+        XCTAssertTrue(shell.calls.contains { $0.contains("delete") && $0.contains("kinhintask-c-1") }, "\(shell.calls)")
+        XCTAssertEqual(records, [])
+    }
+
+    func testTheNextRunSweepsFirstAndARunHoldsItsRecordUntilDestroyed() async throws {
+        tart.seed(TartVM(name: "kinhintask-dead-1", source: "", status: "running"))
+        try leaveBehind("kinhintask-dead-1")
+        let execution = try await executor().start(request(TaskDefinition(name: "t", run: "true")))
+        XCTAssertNil(tart.vms["kinhintask-dead-1"])
+        XCTAssertEqual(records, ["kinhintask-r1-1.json"])
+        await executor().sweepLeftovers()
+        XCTAssertNotNil(tart.vms["kinhintask-r1-1"], "a live run is left alone")
+        await execution.destroy()
+        XCTAssertEqual(records, [])
+    }
+
+    /// The lock goes with the process however it ends, which is what makes a record read as dead.
+    func testARecordIsLiveUntilItsProcessIsKilled() async throws {
+        let ledger = InstanceLedger(directory: ledgerDirectory)
+        try leaveBehind("kinhintask-child-1")
+        let file = ledgerDirectory.appendingPathComponent("leases/kinhintask-child-1.json").path
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        child.arguments = [
+            "-e",
+            #"use Fcntl ":flock"; open(my $f, "+<", $ARGV[0]) or die; flock($f, LOCK_EX) or die; "#
+                + #"$| = 1; print "locked\n"; sleep 60"#, file,
+        ]
+        let pipe = Pipe()
+        child.standardOutput = pipe
+        try child.run()
+        defer { if child.isRunning { child.terminate() } }
+        _ = pipe.fileHandleForReading.availableData
+        XCTAssertEqual(try ledger.live().map(\.name), ["kinhintask-child-1"])
+        XCTAssertEqual(try ledger.takeOverDead { _ in true }, [])
+        kill(child.processIdentifier, SIGKILL)
+        child.waitUntilExit()
+        XCTAssertEqual(try ledger.takeOverDead { _ in true }.map(\.name), ["kinhintask-child-1"])
+        ledger.release("kinhintask-child-1")
     }
 
     func testArtifactSelectionRefusesEscapingNames() {

@@ -9,12 +9,13 @@ public enum TaskService {
         configURL: URL = Paths.config, store: TaskStore = TaskStore(),
         executor: any TaskExecutor = DefaultTaskExecutor()
     ) -> TaskScheduler {
+        let defaultExecutor = executor as? DefaultTaskExecutor
         let source = ConfigSource(url: configURL)
         let relay = TaskAlertRelay(alerts: { source.current()?.alerts ?? .default })
         let runner = TaskRunner(executor: executor, store: store)
         return TaskScheduler(
             definitions: { try source.load().tasks }, store: store, runner: runner,
-            alerts: { await relay.observe($0) })
+            alerts: { await relay.observe($0) }, sweep: { await defaultExecutor?.sweepLeftovers() })
     }
 
     /// Caches the parsed config by the file's modification time.

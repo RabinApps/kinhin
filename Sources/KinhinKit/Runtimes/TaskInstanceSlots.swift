@@ -33,12 +33,18 @@ enum TaskSlotError: LocalizedError, Equatable {
 actor TaskInstanceSlots {
     static let shared = TaskInstanceSlots()
 
+    /// Where each admitted instance is recorded for as long as its owner lives (and found after it died).
+    let ledger: InstanceLedger
     private var reserved: [String: Bool] = [:]  // name -> is macOS
+
+    init(ledger: InstanceLedger = .shared) {
+        self.ledger = ledger
+    }
 
     /// Waits until `name` fits, then reserves it. Throws `TaskSlotError` after `timeout`, `CancellationError` when
     /// cancelled, and whatever `running` throws: a failed listing never reads as an empty Mac.
     func acquire(
-        _ name: String, limits: TaskSlotLimits, timeout: TimeInterval, pollInterval: Duration,
+        _ name: String, runtime: RuntimeID, limits: TaskSlotLimits, timeout: TimeInterval, pollInterval: Duration,
         running: @Sendable () async throws -> [TaskSlotOccupant]
     ) async throws {
         let deadline = Date().addingTimeInterval(timeout)
@@ -52,6 +58,8 @@ actor TaskInstanceSlots {
             let macOS = taken.values.filter { $0 }.count
             let macOSFull = limits.isMacOS && macOS >= TaskSlotLimits.macOSVMLimit
             if !macOSFull, taken.count < limits.total {
+                // Before the instance exists: whenever this process dies, there is a record of it.
+                try ledger.hold(.init(name: name, runtime: runtime, isMacOS: limits.isMacOS, since: Date()))
                 reserved[name] = limits.isMacOS
                 return
             }
@@ -65,7 +73,9 @@ actor TaskInstanceSlots {
         }
     }
 
-    func release(_ name: String) {
+    /// `instanceMayRemain` keeps the record, so a later sweep deletes what teardown could not.
+    func release(_ name: String, instanceMayRemain: Bool = false) {
         reserved[name] = nil
+        ledger.release(name, keepRecord: instanceMayRemain)
     }
 }

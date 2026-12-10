@@ -76,16 +76,17 @@ struct VMTaskExecution: TaskExecution {
     /// Tears the instance down and frees its slot. Detached: a cancelled caller must not skip it.
     static func destroy(_ guest: TaskGuest, slots: TaskInstanceSlots) async {
         await Task.detached {
-            for attempt in 1...2 {
+            var removed = false
+            for attempt in 1...2 where !removed {
                 do {
                     try await guest.runtime.teardown(id: guest.name)
-                    break
+                    removed = true
                 } catch {
-                    let outcome = attempt == 1 ? "retrying" : "delete it by hand"
+                    let outcome = attempt == 1 ? "retrying" : "a later sweep tries again"
                     Log.warn("tasks", "removing \(guest.name) failed, \(outcome): \(error.localizedDescription)")
                 }
             }
-            await slots.release(guest.name)
+            await slots.release(guest.name, instanceMayRemain: !removed)
         }.value
     }
 

@@ -101,12 +101,17 @@ is shared with it. The guest writes the secret files itself, outside the working
 ([setup](runtimes.md#isolating-runner-vms-from-each-other)). A run waits, up to its own timeout, for a free slot,
 counting the VMs or containers already running and Apple's two-macOS-VM limit.
 
+If the process running a task is killed or crashes, its `kinhintask-*` instance stays behind until kinhin sweeps it:
+the daemon does that when it starts and then every minute, and so does the next task run that uses a VM or container.
+Each instance has a record, held by the process that created it for as long as it lives, so a sweep never touches a run
+that is still going (another `kinhin task run` beside the daemon included) and never deletes anything kinhin did not
+create. Processes with a different support directory (`KINHIN_SUPPORT_DIR`) keep separate records and leave each
+other's instances alone. A secret file that a killed process left on this Mac is removed the same way.
+
 Known gaps:
 
 - The fleet does not count task VMs when it plans its own, so tasks and CI can together ask for more than the Mac has,
   or more than two macOS VMs.
-- If the process running a task is killed or crashes, its `kinhintask-*` instance is left behind. Delete it by hand
-  (`tart delete`, or `container delete`).
 - Apple containers have no Softnet equivalent: a task there can reach your LAN. Use a Tart VM for code you do not trust.
 
 ### Sandboxed runs

@@ -75,21 +75,32 @@ public struct DefaultTaskExecutor: TaskExecutor {
     private let host: any TaskExecutor
     private let sandbox: any TaskExecutor
     private let virtualMachine: any TaskExecutor
+    private let workRoot: URL?
 
     public init(shell: any ShellRunning = Shell(), workRoot: URL = HostTaskExecutor.defaultWorkRoot) {
         self.init(
             host: HostTaskExecutor(shell: shell, workRoot: workRoot),
             sandbox: SandboxTaskExecutor(shell: shell, workRoot: workRoot),
-            virtualMachine: VMTaskExecutor(shell: shell))
+            virtualMachine: VMTaskExecutor(shell: shell), workRoot: workRoot)
     }
 
-    init(host: any TaskExecutor, sandbox: any TaskExecutor, virtualMachine: any TaskExecutor) {
+    init(
+        host: any TaskExecutor, sandbox: any TaskExecutor, virtualMachine: any TaskExecutor, workRoot: URL? = nil
+    ) {
         self.host = host
         self.sandbox = sandbox
         self.virtualMachine = virtualMachine
+        self.workRoot = workRoot
+    }
+
+    /// Removes what runs of dead processes left behind: task VMs and containers, and secret files.
+    public func sweepLeftovers() async {
+        if let workRoot { TaskSecretFiles.sweep(workRoot) }
+        await (virtualMachine as? VMTaskExecutor)?.sweepLeftovers()
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
+        if let workRoot { TaskSecretFiles.sweep(workRoot) }
         let task = request.task
         if task.isolation == .none { return try await host.start(request) }
         if task.runsSandboxed { return try await sandbox.start(request) }

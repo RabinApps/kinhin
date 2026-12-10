@@ -25,8 +25,11 @@ public struct SandboxTaskExecutor: TaskExecutor {
         environment["KINHIN_TASK_RUN_ID"] = request.runID
         environment["KINHIN_TASK_ATTEMPT"] = String(request.attempt)
         let launch: SrtLauncher.Launch
+        let owner: FileLock
         do {
             try Paths.createPrivateDirectory(workRoot)
+            try Paths.createPrivateDirectory(directory.root)
+            owner = try TaskSecretFiles.own(directory.root)
             launch = try await launcher.prepare(
                 script: request.task.run, environment: environment, profile: request.task.profile,
                 directory: directory, allowedDomains: request.task.network, isolatedFrom: [workRoot.path],
@@ -59,6 +62,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
             }
             return result.exitCode
         }
-        return HostTaskExecution(output: stream, process: process, workDirectory: work, scratch: directory.root)
+        return HostTaskExecution(
+            output: stream, process: process, workDirectory: work, scratch: directory.root, owner: owner)
     }
 }
