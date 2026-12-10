@@ -108,7 +108,9 @@ extension RunnerBootstrap {
     /// `SecItemAdd`, code signing that imports a certificate) blocks forever instead of failing. When the user has no
     /// default keychain, this creates `runnerUserKeychain` with an empty password and no auto-lock (reusing the file a
     /// run that stopped part way left), and makes it the user's default and only search-list entry; a user that
-    /// already has a default keychain keeps it. The keychain is unlocked on every run, so it is unlocked before the
+    /// already has a default keychain keeps it. `security` saves that choice in `~/Library/Preferences`, which a
+    /// `dscl`-made home does not have, and without it exits 0 having saved nothing: the directory is made first, and
+    /// the default is read back. The keychain is unlocked on every run, so it is unlocked before the
     /// runner starts. `security` runs as the runner user through
     /// `kinhin_as`, so the preferences it writes are the user's own. A failure only warns: a job that never uses the
     /// Keychain still works. Linux guests have no Keychain and skip this.
@@ -120,11 +122,13 @@ extension RunnerBootstrap {
               kinhin_keychain="$(kinhin_home_of \(name))/\(runnerUserKeychain)"
               if ! kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; then
                 if ! { kinhin_as \(name) mkdir -p "$(dirname "$kinhin_keychain")" \\
+                    "$(kinhin_home_of \(name))/Library/Preferences" \\
                   && { $kinhin_sudo test -f "$kinhin_keychain" \\
                     || kinhin_as \(name) security create-keychain -p "" "$kinhin_keychain"; } \\
                   && kinhin_as \(name) security set-keychain-settings "$kinhin_keychain" \\
                   && kinhin_as \(name) security list-keychains -d user -s "$kinhin_keychain" \\
-                  && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain"; }; then
+                  && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain" \\
+                  && kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; }; then
                   echo \(shellQuote(warning)) >&2
                 fi
               fi
