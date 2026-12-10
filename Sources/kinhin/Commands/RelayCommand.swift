@@ -78,10 +78,13 @@ enum RelayCommand {
         } catch {
             try environment.fail(error.localizedDescription)
         }
+        // A missing or unreadable config has no account for this Relay; signing in reports a real problem.
         let accounts = (try? AccountsConfigEditor.accounts(at: environment.configURL)) ?? []
         let existing = accounts.first {
+            // An account whose server isn't a valid Relay address can't be this one.
             $0.forge == .kinhinRelay && (try? RelayDeviceSignIn.origin(of: $0.instance)) == origin
         }
+        // A token that can't be read is the same as none: signing in again stores a fresh one.
         if let existing, (try? environment.loadAccount(.kinhinRelay, existing.name)) != nil { return }
         let name = existing?.name ?? accountName(for: origin, taken: Set(accounts.map(\.name)))
         try await signIn(["--server", origin, "--account", name], environment: environment)
