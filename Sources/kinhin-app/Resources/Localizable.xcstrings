@@ -3702,53 +3702,6 @@
         }
       }
     },
-    "7-day free trial" : {
-      "comment" : "Text in RelayAccountCard",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فترة تجريبية مجانية لمدة 7 أيام"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7 Tage kostenlos testen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prueba gratuita de 7 días"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essai gratuit de 7 jours"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ניסיון חינם ל-7 ימים"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prova gratuita di 7 giorni"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7 日間の無料トライアル"
-          }
-        }
-      }
-    },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
     },
@@ -17644,49 +17597,49 @@
         }
       }
     },
-    "Free to self-host. The hosted service starts with a 7-day free trial." : {
+    "Free to self-host, or try Kinhin Relay free for 7 days." : {
       "comment" : "Setup Compare table, Multi-host column",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الاستضافة الذاتية مجانية. تبدأ الخدمة المستضافة بفترة تجريبية مجانية لمدة 7 أيام."
+            "value" : "الاستضافة الذاتية مجانية، أو جرّب Kinhin Relay مجانًا لمدة 7 أيام."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Self-Hosting ist kostenlos. Der gehostete Dienst beginnt mit 7 Tagen kostenloser Testphase."
+            "value" : "Self-Hosting ist kostenlos, oder teste Kinhin Relay 7 Tage kostenlos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gratis si lo alojas tú. El servicio alojado empieza con una prueba gratuita de 7 días."
+            "value" : "Autoalojarlo es gratis, o prueba Kinhin Relay gratis durante 7 días."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gratuit en auto-hébergement. Le service hébergé commence par un essai gratuit de 7 jours."
+            "value" : "L'auto-hébergement est gratuit, ou essayez Kinhin Relay gratuitement pendant 7 jours."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אירוח עצמי בחינם. השירות המאורח מתחיל בניסיון חינם ל-7 ימים."
+            "value" : "אירוח עצמי בחינם, או נסו את Kinhin Relay בחינם למשך 7 ימים."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gratis in self-hosting. Il servizio ospitato inizia con una prova gratuita di 7 giorni."
+            "value" : "Il self-hosting è gratuito, oppure prova Kinhin Relay gratis per 7 giorni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "セルフホストは無料です。ホスト型サービスは 7 日間の無料トライアルから始まります。"
+            "value" : "セルフホストは無料です。Kinhin Relay を 7 日間無料で試すこともできます。"
           }
         }
       }
@@ -45728,49 +45681,49 @@
         }
       }
     },
-    "Use the hosted service" : {
+    "Try Kinhin Relay free for 7 days" : {
       "comment" : "Button in RelayAccountCard",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "استخدام الخدمة المستضافة"
+            "value" : "جرّب Kinhin Relay مجانًا لمدة 7 أيام"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gehosteten Dienst verwenden"
+            "value" : "Kinhin Relay 7 Tage kostenlos testen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar el servicio alojado"
+            "value" : "Prueba Kinhin Relay gratis durante 7 días"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utiliser le service hébergé"
+            "value" : "Essayer Kinhin Relay gratuitement pendant 7 jours"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שימוש בשירות המאורח"
+            "value" : "נסו את Kinhin Relay בחינם למשך 7 ימים"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa il servizio ospitato"
+            "value" : "Prova Kinhin Relay gratis per 7 giorni"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ホスト型サービスを使用"
+            "value" : "Kinhin Relay を 7 日間無料で試す"
           }
         }
       }

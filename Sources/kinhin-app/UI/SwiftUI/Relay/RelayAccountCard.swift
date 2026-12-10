@@ -27,15 +27,11 @@ struct RelayAccountCard: View {
             HintText(
                 "Sign in once and this Mac takes jobs from the relay's workspaces. No forge token is needed for them.")
             HStack(spacing: Spacing.md) {
-                Button("Use the hosted service") { model.signInHosted() }
+                Button("Try Kinhin Relay free for 7 days") { model.signInHosted() }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.isSigningIn)
                 Button("Use my own relay…") { model.startSelfHost() }
                     .disabled(model.isSigningIn)
-                Text("7-day free trial")
-                    .typeStyle(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Palette.greenText)
                 if model.signIn == .checking { ProgressView().controlSize(.small) }
             }
         }

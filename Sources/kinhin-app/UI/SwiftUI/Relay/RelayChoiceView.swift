@@ -45,10 +45,16 @@ struct RelayChoiceView: View {
                 ChoiceFact(symbol: "tag", text: Text("Free")),
             ], factTint: Palette.secondaryText
         ) {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Button("Set up this Mac") { wizard.chooseSingleHost() }
-                    .accessibilityIdentifier("setup-single-host")
+            VStack(spacing: Spacing.xs + 2) {
+                Button {
+                    wizard.chooseSingleHost()
+                } label: {
+                    Text("Set up this Mac").frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .accessibilityIdentifier("setup-single-host")
                 HintText("Three steps: connect your code, get this Mac ready, then review and start.")
+                    .multilineTextAlignment(.center)
             }
         }
     }
@@ -66,21 +72,29 @@ struct RelayChoiceView: View {
                     symbol: "checkmark.shield",
                     text: Text("The relay holds the forge connection, so this Mac needs no token")),
                 ChoiceFact(
-                    symbol: "gift", text: Text("Free to self-host. The hosted service starts with a 7-day free trial.")),
+                    symbol: "gift", text: Text("Free to self-host, or try Kinhin Relay free for 7 days.")),
             ], factTint: Palette.green
         ) {
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                HStack(spacing: Spacing.sm + 2) {
-                    Button("Use the hosted service") { wizard.chooseHostedRelay() }
-                        .buttonStyle(.borderedProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .accessibilityIdentifier("setup-hosted")
-                    Chip("7-day free trial", tone: .ok)
+            VStack(spacing: Spacing.md) {
+                Button {
+                    wizard.chooseHostedRelay()
+                } label: {
+                    Text("Try Kinhin Relay free for 7 days").frame(maxWidth: .infinity)
                 }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Button("Self-host with one-click deploy") { wizard.chooseSelfHostedRelay() }
-                        .accessibilityIdentifier("setup-self-host")
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("setup-hosted")
+                VStack(spacing: Spacing.xs + 2) {
+                    Button {
+                        wizard.chooseSelfHostedRelay()
+                    } label: {
+                        Text("Self-host with one-click deploy").frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.large)
+                    .accessibilityIdentifier("setup-self-host")
                     HintText("Deploys your own relay with alchemy.new, then signs this Mac in to it.")
+                        .multilineTextAlignment(.center)
                 }
                 existingRelay
             }
@@ -97,15 +111,18 @@ struct RelayChoiceView: View {
                 .typeStyle(.caption)
                 .fontWeight(.semibold)
                 .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
             HStack(spacing: Spacing.sm) {
                 TextField(
                     "Relay address", text: Bindable(relay).selfHostAddress,
                     prompt: Text(verbatim: "https://relay.example.com")
                 )
                 .textFieldStyle(.roundedBorder)
+                .controlSize(.large)
                 .accessibilityIdentifier("setup-relay-address")
                 .onSubmit { wizard.signInToExistingRelay() }
                 Button("Sign in") { wizard.signInToExistingRelay() }
+                    .controlSize(.large)
                     .accessibilityIdentifier("setup-relay-sign-in")
                     .disabled(relay.selfHostAddress.trimmingCharacters(in: .whitespaces).isEmpty)
             }
