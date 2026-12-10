@@ -12,7 +12,8 @@ extension RunnerBootstrap {
     /// (`secretFileScript`), never in an argument of `kinhin_as`; the `sh -c` reads it from that file into
     /// `ACTIONS_RUNNER_INPUT_TOKEN`, which `config.sh` reads in place of `--token` (the runner's `CommandSettings`
     /// takes every `ACTIONS_RUNNER_INPUT_<arg>` and removes it from its environment), so the token is in no argv.
-    /// The file is removed after registration.
+    /// The file is removed after registration. A runner whose `config.sh` fails is skipped
+    /// (`slotRegistrationScript`); a failure to prepare its user, directory or token file still stops the script.
     static func isolatedGitHubRegistrationBody(
         configureURL: String,
         token: String,
@@ -54,25 +55,32 @@ extension RunnerBootstrap {
                 if [ -f .runner ]; then
                   kinhin_as \(user.name) sh -c \(shellQuote(remove)) sh \(tokenFile) >/dev/null 2>&1 || true
                 fi
-                kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
-                  \(shellQuote(labelList)) \(shellQuote("\(name)-r\(index)")) \(shellQuote(work)) >/dev/null
-                \(credentialLockdownScript(user: user))
+                \(slotRegistrationScript(
+                    index: index, runnerName: "\(name)-r\(index)",
+                    register: """
+                        kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
+                          \(shellQuote(labelList)) \(shellQuote("\(name)-r\(index)")) \(shellQuote(work)) >/dev/null
+                        """,
+                    registered: credentialLockdownScript(user: user)))
 
                 """
-            starts += """
-                cd \(guestPathWord(dir))
-                kinhin_as \(user.name) sh -c 'trap "" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null' \\
-                  >/dev/null 2>&1 </dev/null &
-
-                """
+            starts += slotStartScript(
+                index: index,
+                start: """
+                    cd \(guestPathWord(dir))
+                    kinhin_as \(user.name) sh -c 'trap "" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null' \\
+                      >/dev/null 2>&1 </dev/null &
+                    """)
         }
         return """
             \(runnerUserPrelude)
 
             # One Unix user per runner: its agent directory, _work and credentials are its own.
             \(setup)# Register every runner before any starts serving jobs.
-            \(registrations)# All registered; now start serving jobs.
-            \(starts)echo "\(runnerCount) runners started"
+            \(registrations)\(noSlotRegisteredScript(runnerCount: runnerCount))
+            # Now the registered runners start serving jobs.
+            runners_started=0
+            \(starts)echo "$runners_started runners started"
             """
     }
 
