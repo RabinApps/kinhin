@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The Gitea-family exit watch on a server with no runner list (Forgejo through v14: `GET …/actions/runners` is a
 /// 404 and task entries carry no runner name), driven through the real `GiteaForge` and `GiteaClient` over stubbed
 /// HTTP. Found live by the e2e suite: the watch retried the 404 forever and never deleted the instance.

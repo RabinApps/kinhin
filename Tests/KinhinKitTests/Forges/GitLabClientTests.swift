@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class GitLabClientTests: XCTestCase {
     private func makeClient(scope: String = "acme/api", instance: String? = nil) -> GitLabClient {
         let config = URLSessionConfiguration.ephemeral

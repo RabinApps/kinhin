@@ -92,7 +92,8 @@ public struct SetupStatusComputer: Sendable {
         switch state {
         case .stored:
             return SetupCheckResult(
-                id: id, title: title, ok: true, detail: "stored in Keychain", action: replaceAction)
+                id: id, title: title, ok: true, detail: "stored in \(KeychainTokenStore.storeName)",
+                action: replaceAction)
         case .missing:
             return SetupCheckResult(id: id, title: title, ok: false, detail: missing, action: enterAction)
         case .unreadable(let reason):
@@ -181,8 +182,8 @@ public struct SetupStatusComputer: Sendable {
         checks.append(
             SetupCheckResult(
                 id: "arch",
-                title: "Apple Silicon Mac",
-                ok: realHost.arm64,
+                title: RuntimeID.tart.runsOnThisHost ? "Apple Silicon Mac" : "Linux host",
+                ok: realHost.arm64 || !RuntimeID.tart.runsOnThisHost,
                 detail:
                     "\(realHost.logicalCores) cores · \(realHost.memoryGB) GB RAM · \(realHost.freeDiskGB) GB free disk",
                 action: nil
@@ -355,6 +356,11 @@ public struct SetupStatusComputer: Sendable {
         // the macOS-only rows (Command Line Tools, tart, base image) don't
         // gate readiness — they only matter for macOS jobs.
         let linuxOnly = health == .missing && (parsed?.hasLinuxRuntime ?? false)
+        // On a Linux host those rows do not exist at all, not even as optional ones.
+        if !RuntimeID.tart.runsOnThisHost {
+            let macRows: Set<String> = ["clt", "tart", "tart-rollback", "image", "base-image"]
+            checks.removeAll { macRows.contains($0.id) }
+        }
         let macOnlyIDs: Set<String> = ["clt", "tart", "image", "base-image"]
         // A switched-off Tart pool needs no Tart install or image (the Command Line Tools row still gates).
         let tartOffIDs: Set<String> = ["tart", "tart-rollback", "image", "base-image"]

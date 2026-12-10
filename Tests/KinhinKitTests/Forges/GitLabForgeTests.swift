@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The GitLab forge against a small simulated GitLab (runners, jobs) behind
 /// `StubProtocol`: its mapping onto the Forge surface, and the engine driving
 /// one instance through create → online → busy → self-delete → VM deleted.

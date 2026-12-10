@@ -1,4 +1,6 @@
 import Foundation
+import KinhinKit
+import KinhinTestSupport
 import XCTest
 
 /// Tests that write to the real Keychain need a default keychain. A user without one, such as an isolated `kinhin-rN`
@@ -7,15 +9,17 @@ import XCTest
 /// (".github/workflows/ci.yml", "Give the runner user a keychain"), so the tests still run there.
 enum KeychainAvailability {
     static func skipUnlessDefaultKeychainExists() throws {
+        // Linux keeps tokens in a file, so nothing can block there.
+        if hostIsLinux { return }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         process.arguments = ["default-keychain"]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
-        try process.run()
+        try process.runWithClearSignalMask()
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        process.waitForExit()
         // `security default-keychain` prints the path in quotes, indented.
         let path = String(decoding: data, as: UTF8.self)
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"")))

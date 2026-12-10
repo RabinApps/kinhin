@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public struct GitHubCredentials: Sendable {
     public let token: String
     /// GitHub scope the fleet serves: "owner/name" (one repository) or a

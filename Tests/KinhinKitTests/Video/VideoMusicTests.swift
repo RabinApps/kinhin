@@ -1,9 +1,17 @@
-import CryptoKit
 import Synchronization
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// `kinhin video music`: the Openverse client, the license gate, searching and adding with a stubbed network, the config edit
 /// that keeps the user's comments, and what `list` reports.

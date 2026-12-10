@@ -1,3 +1,5 @@
+import KinhinKit
+import KinhinTestSupport
 import XCTest
 
 /// `scripts/install.sh` refuses any release tag that does not match its pattern. It once
@@ -20,8 +22,8 @@ final class InstallScriptTagTests: XCTestCase {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-c", "[[ \"$1\" =~ \(try pattern()) ]]", "bash", tag]
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         return process.terminationStatus == 0
     }
 

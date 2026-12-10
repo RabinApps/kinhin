@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The live pipeline view's Bitbucket lookup: the active pipeline's steps as
 /// jobs (a step is Bitbucket's unit; its runner isn't public, so running steps
 /// are all flagged).

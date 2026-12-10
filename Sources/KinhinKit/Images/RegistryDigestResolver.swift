@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Answers with the digest a registry currently serves for an image
 /// reference (the `sha256:…` part). Injectable seam for the pin flow —
 /// `RegistryDigestResolver` is the production implementation.

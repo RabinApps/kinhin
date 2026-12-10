@@ -10,7 +10,7 @@ struct GitHubForge: Forge {
     let account: String
     let credentials: ForgeCredentials
     let labels: [String]
-    /// The label sets a job may carry all of to count as this fleet's (`demandLabelSets`): just `labels`, unless some
+    /// The label sets a queued job may carry all of to count as this fleet's (`demandLabelSets`): just `labels`, unless some
     /// pool registers x64 runners.
     let demandLabelSets: [Set<String>]
     let registration: ForgeRegistration = .sharedShortLived
@@ -28,7 +28,7 @@ struct GitHubForge: Forge {
         self.account = account
     }
 
-    /// The label sets a queued or running job may carry all of to count as this fleet's: the fleet labels, and, when
+    /// The label sets a queued job may carry all of to count as this fleet's: the fleet labels, and, when
     /// some pool registers x64 runners (`servedLabels` has `x64`: an amd64 Apple container pool, or Docker on amd64),
     /// the fleet labels with `arm64` swapped for `x64`, which is what those runners carry instead. Lowercased, as the
     /// forge compares labels; the single-set case keeps the client's exact match.
@@ -52,7 +52,7 @@ struct GitHubForge: Forge {
         return demandLabelSets.contains { $0.isSubset(of: have) }
     }
 
-    /// The label filter to read queued and running jobs with: the fleet labels exactly, as before, with one demand
+    /// The label filter to read queued jobs with: the fleet labels exactly, as before, with one demand
     /// set; with several, none (every job comes back and `countsAsFleets` picks).
     private var clientFilter: Set<String> { demandLabelSets.count > 1 ? [] : Set(labels) }
 
@@ -82,8 +82,8 @@ struct GitHubForge: Forge {
             account: account.name, servedLabels: servedLabels)
     }
 
-    /// Demand and running attribution filter by the fleet's labels (GitHub
-    /// accounts carry no `labels:` of their own).
+    /// Demand filters by the fleet's labels (GitHub accounts carry no `labels:`
+    /// of their own).
     func relabeled(fleetLabels: [String], servedLabels: [String]) -> any Forge {
         GitHubForge(
             credentials: credentials, labels: fleetLabels, client: client, account: account, servedLabels: servedLabels)
@@ -148,8 +148,11 @@ struct GitHubForge: Forge {
         return PipelineLog(text: text, scope: .step, truncated: truncated)
     }
 
+    /// Every in-progress job, whatever its labels: GitHub assigns a job to any runner carrying all of them, and pool
+    /// runners can carry labels the fleet's set lacks (`linux`, a general name). Attribution keeps only the jobs whose
+    /// runner name maps to one of this fleet's VMs.
     func runningJobs() async throws -> [ForgeJob] {
-        try await client.runningJobs(matching: clientFilter).filter { countsAsFleets($0.labels) }.map {
+        try await client.runningJobs(matching: []).map {
             ForgeJob(
                 name: $0.name, runnerName: $0.runnerName, repository: $0.repository, correlation: $0.correlation)
         }

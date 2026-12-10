@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Contract for `FakeGitea` as a `Forge`: for the cases the engine tests
 /// rely on it must answer like the real `GiteaForge` over `GiteaClient` —
 /// the same identity and behavior (one long-lived registration token, the

@@ -279,7 +279,7 @@ public enum GeneralConfigEditor {
         guard var docker = snapshot.docker else {
             throw ConfigEditError.unsupported("Docker isn't enabled in config.yaml")
         }
-        docker.platform = platform == .arm64 ? nil : platform.rawValue
+        docker.platform = platform == .native ? nil : platform.rawValue
         return try apply(.docker(docker), to: url)
     }
 }

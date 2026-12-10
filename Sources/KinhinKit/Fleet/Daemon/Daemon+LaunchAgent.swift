@@ -1,11 +1,20 @@
-import Darwin
 import Foundation
+
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
 
 // Daemon — the LaunchAgent that keeps `kinhin daemon` running at login.
 extension Daemon {
     public static func agentPlistPath() -> URL {
-        Paths.userLibrarySubdirectory(.libraryDirectory, fallback: "Library")
-            .appendingPathComponent("LaunchAgents/\(plistName)")
+        #if os(Linux)
+            return systemdUnitPath()
+        #else
+            return Paths.userLibrarySubdirectory(.libraryDirectory, fallback: "Library")
+                .appendingPathComponent("LaunchAgents/\(plistName)")
+        #endif
     }
 
     /// Absolute: `Shell` runs argv[0] as a path, so a bare `launchctl` resolved
@@ -19,20 +28,28 @@ extension Daemon {
         if let path = Bundle.main.executablePath, !path.isEmpty {
             return launchAgentBinary(argv0: path)
         }
-        var capacity: UInt32 = 1024
-        while true {
-            var buffer = [CChar](repeating: 0, count: Int(capacity))
-            var size = capacity
-            let result = _NSGetExecutablePath(&buffer, &size)
-            if result == 0 {
-                let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-                let path = String(decoding: bytes, as: UTF8.self)
-                guard !path.isEmpty else { throw DaemonError.executablePathUnavailable }
-                return launchAgentBinary(argv0: path)
+        #if canImport(Darwin)
+            var capacity: UInt32 = 1024
+            while true {
+                var buffer = [CChar](repeating: 0, count: Int(capacity))
+                var size = capacity
+                let result = _NSGetExecutablePath(&buffer, &size)
+                if result == 0 {
+                    let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+                    let path = String(decoding: bytes, as: UTF8.self)
+                    guard !path.isEmpty else { throw DaemonError.executablePathUnavailable }
+                    return launchAgentBinary(argv0: path)
+                }
+                guard size > capacity else { throw DaemonError.executablePathUnavailable }
+                capacity = size
             }
-            guard size > capacity else { throw DaemonError.executablePathUnavailable }
-            capacity = size
-        }
+        #else
+            // Any failure becomes `executablePathUnavailable` below.
+            guard let path = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe") else {
+                throw DaemonError.executablePathUnavailable
+            }
+            return launchAgentBinary(argv0: path)
+        #endif
     }
 
     /// Absolute, standardized executable path with symlinks resolved.
@@ -43,7 +60,9 @@ extension Daemon {
     /// A SwiftPM debug build: never installed as a LaunchAgent (it carries
     /// development-only token handling, and the next `swift build` replaces it).
     public static func isDebugBuild(_ path: String) -> Bool {
-        path.contains("/.build/debug/") || path.contains("/.build/arm64-apple-macosx/debug/")
+        path.contains("/.build/")
+            && (path.contains("/.build/debug/") || path.contains("-apple-macosx/debug/")
+                || path.contains("-linux-gnu/debug/"))
     }
 
     /// Loads the installed LaunchAgent, which starts the daemon. An agent that is already
@@ -218,25 +237,29 @@ extension Daemon {
     /// normal case for a reset); the plist removal is the part that matters
     /// and may throw.
     public static func stopAndUninstall(shell: ShellRunning = Shell()) async throws {
-        let plist = agentPlistPath()
-        // Modern bootout first; the legacy unload verb is the fallback for
-        // older macOS wording. Either is enough to stop a loaded agent, and
-        // both no-op on an unloaded one.
-        let uid = getuid()
-        await bestEffortAsync("daemon", "launchctl bootout") {
-            _ = try await shell.run([launchctlPath, "bootout", "gui/\(uid)", plist.path], cwd: nil, timeout: 30)
-        }
-        do {
-            _ = try await shell.run([launchctlPath, "unload", plist.path], cwd: nil, timeout: 30)
-        } catch {
-            // Unloading an agent that isn't loaded, or a context where
-            // launchctl isn't available (e.g. non-interactive shells), is
-            // fine: removing the plist is what matters.
-            let msg = error.localizedDescription
-            if !(msg.contains("doesn't exist") || msg.contains("No such file")) {
-                Log.warn("daemon", "could not run launchctl unload (\(msg)); removing the plist anyway")
+        #if os(Linux)
+            try await uninstallSystemdService(shell: shell)
+        #else
+            let plist = agentPlistPath()
+            // Modern bootout first; the legacy unload verb is the fallback for
+            // older macOS wording. Either is enough to stop a loaded agent, and
+            // both no-op on an unloaded one.
+            let uid = getuid()
+            await bestEffortAsync("daemon", "launchctl bootout") {
+                _ = try await shell.run([launchctlPath, "bootout", "gui/\(uid)", plist.path], cwd: nil, timeout: 30)
             }
-        }
-        try uninstallAgent()
+            do {
+                _ = try await shell.run([launchctlPath, "unload", plist.path], cwd: nil, timeout: 30)
+            } catch {
+                // Unloading an agent that isn't loaded, or a context where
+                // launchctl isn't available (e.g. non-interactive shells), is
+                // fine: removing the plist is what matters.
+                let msg = error.localizedDescription
+                if !(msg.contains("doesn't exist") || msg.contains("No such file")) {
+                    Log.warn("daemon", "could not run launchctl unload (\(msg)); removing the plist anyway")
+                }
+            }
+            try uninstallAgent()
+        #endif
     }
 }

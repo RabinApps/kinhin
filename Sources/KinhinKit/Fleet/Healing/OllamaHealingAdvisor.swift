@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The LLM tier: an Ollama chat model (any model the user pulled or built with
 /// `ollama create`), asked through `/api/chat`. The JSON schema in `format`
 /// limits the reply to a candidate's id or `none`, a confidence and a
