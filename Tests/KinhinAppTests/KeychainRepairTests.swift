@@ -15,19 +15,29 @@ final class KeychainRepairTests: XCTestCase {
 
     func testRepairKeychainAccessIgnoresSecondCallWhileRunning() async {
         let model = DiagnosticsModel()
-        // The first call yields control so a second call arrives mid-flight.
+        // The first call stays in flight until the test releases it.
+        let calls = Locked(0)
+        let (arrived, arrival) = AsyncStream.makeStream(of: Void.self)
+        let (release, releaser) = AsyncStream.makeStream(of: Void.self)
         model.repairKeychainAccessImpl = {
-            try? await Task.sleep(for: .milliseconds(50))
+            let call = calls.withLock { count in
+                count += 1
+                return count
+            }
+            // Only the first call waits: a second one that gets through must
+            // fail the count below, not hang.
+            if call == 1 {
+                arrival.yield()
+                for await _ in release {}
+            }
             return "first"
         }
-        async let first: Void = model.repairKeychainAccess()
-        // Poll for the flag the first call sets; never assume a fixed delay
-        // is long enough under load.
-        while !model.isRepairing {
-            await Task.yield()
-        }
+        let first = Task { await model.repairKeychainAccess() }
+        for await _ in arrived { break }
         await model.repairKeychainAccess()  // should be ignored: still running
-        await first
+        releaser.finish()
+        await first.value
+        XCTAssertEqual(calls.withLock { $0 }, 1)
         XCTAssertEqual(model.repairResult, "first")
     }
 
@@ -94,14 +104,31 @@ final class KeychainRepairTests: XCTestCase {
         XCTAssertEqual(line, "Restored access to 1 of 1 item(s). Verified in a new process.")
     }
 
-    /// An unprompted item the fresh process did not report stays blocked.
-    func testRepairLineCountsUnreportedItemsAsBlocked() {
+    /// An item the fresh process did not list is not counted as restored.
+    func testRepairLineDoesNotCountUnlistedItems() {
         let rows = [KeychainVerifyRow(account: "github-pat", ok: true)]
         let line = DiagnosticsModel.keychainRepairLine(
             accounts: ["github-pat", "gitea-pat"], promptRestored: 2, promptBlocked: [], verifyRows: rows)
-        XCTAssertTrue(line.contains("Restored 1 of 2"), line)
-        XCTAssertTrue(line.contains("still blocked: gitea-pat"), line)
-        XCTAssertFalse(line.contains("Verified in a new process."), line)
+        XCTAssertTrue(line.contains("Restored access to 1 of 2"), line)
+        XCTAssertTrue(line.contains("No longer in the Keychain: gitea-pat."), line)
+        XCTAssertFalse(line.contains("still blocked"), line)
+    }
+
+    /// An item deleted since the listing is gone, not blocked: nothing to retry.
+    func testRepairLineReportsDeletedItemsAsMissing() {
+        let rows = [KeychainVerifyRow(account: "github-pat", ok: true)]
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat", "gitea-pat"], promptRestored: 1, promptBlocked: [],
+            promptMissing: ["gitea-pat"], verifyRows: rows)
+        XCTAssertEqual(
+            line,
+            "Restored access to 1 of 2 item(s). Verified in a new process. No longer in the Keychain: gitea-pat.")
+
+        let unverified = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 0, promptBlocked: [], promptMissing: ["github-pat"],
+            verifyRows: nil)
+        XCTAssertTrue(unverified.contains("Prompt read 0 of 1"), unverified)
+        XCTAssertTrue(unverified.contains("No longer in the Keychain: github-pat."), unverified)
     }
 
     /// Without fresh rows the line reports the prompt reads only; it must
@@ -127,7 +154,8 @@ final class KeychainRepairTests: XCTestCase {
 
         let blocked = DiagnosticsModel.keychainRepairLine(
             accounts: ["github-pat"], promptRestored: 0, promptBlocked: ["github-pat"], verifyRows: nil)
-        XCTAssertTrue(blocked.contains("still blocked: github-pat"), blocked)
+        XCTAssertTrue(blocked.contains("prompt failed for: github-pat"), blocked)
+        XCTAssertTrue(blocked.contains("Could not verify in a new process."), blocked)
         XCTAssertFalse(blocked.contains("Verified"), blocked)
     }
 }

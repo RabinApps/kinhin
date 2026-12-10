@@ -88,18 +88,18 @@ struct KinhinCLI {
     /// exit 2 so the caller reports unverified rather than restored.
     private static func runKeychainVerify() {
         if KeychainTokenStore.usesEnvironmentMode {
-            fputs("environment mode: no Keychain to verify\n", stderr)
+            printError("environment mode: no Keychain to verify")
             Foundation.exit(2)
         }
         let rows: [KeychainVerifyRow]
         do {
             rows = try KeychainTokenStore.verifyRows()
         } catch {
-            fputs("keychain enumerate failed: \(error.localizedDescription)\n", stderr)
+            printError("keychain enumerate failed: \(error.localizedDescription)")
             Foundation.exit(2)
         }
         if rows.isEmpty {
-            fputs("environment mode: no Keychain to verify\n", stderr)
+            printError("environment mode: no Keychain to verify")
             Foundation.exit(2)
         }
         // Encoding these fixed-shape rows cannot fail in practice; if it
@@ -261,6 +261,9 @@ struct KinhinCLI {
 
         case .video:
             try await VideoCommand.run(path: invocation.path, rest)
+
+        case .keychainVerify:
+            runKeychainVerify()
 
         case .version:
             print("kinhin \(kinhinVersion.current)")

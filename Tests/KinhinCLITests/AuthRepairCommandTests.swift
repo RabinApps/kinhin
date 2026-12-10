@@ -212,9 +212,15 @@ final class AuthRepairCommandTests: XCTestCase {
             ]
         }
         let environment = environment(recorder)
-        // Drive cancellation through the task itself.
-        let task = Task { try await AuthCommand.run(["auth", "repair"], environment: environment) }
+        // Drive cancellation through the task itself. The gate keeps the
+        // command from starting until the task is already cancelled.
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        let task = Task {
+            for await _ in gate {}
+            try await AuthCommand.run(["auth", "repair"], environment: environment)
+        }
         task.cancel()
+        open.finish()
         // The first checkCancellation in the loop sees the cancelled task
         // before any prompt runs.
         do {
@@ -295,18 +301,19 @@ final class AuthRepairCommandTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "no write handle on \(url.path)"])
         }
         let fd = FileHandle.standardOutput.fileDescriptor
-        let saved = Darwin.dup(fd)
-        Darwin.fflush(stdout)
-        Darwin.dup2(out.fileDescriptor, fd)
+        let saved = dup(fd)
+        // `fflush(nil)` flushes every stream; naming `stdout` is a concurrency error on Linux.
+        fflush(nil)
+        dup2(out.fileDescriptor, fd)
         defer {
-            Darwin.fflush(stdout)
-            Darwin.dup2(saved, fd)
-            Darwin.close(saved)
+            fflush(nil)
+            dup2(saved, fd)
+            close(saved)
             try? out.close()
             try? FileManager.default.removeItem(at: url)
         }
         try await body()
-        Darwin.fflush(stdout)
+        fflush(nil)
         return try String(contentsOf: url, encoding: .utf8)
     }
 }

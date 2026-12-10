@@ -11,8 +11,10 @@
 # signing only, in the login keychain only. The build stays not notarized,
 # like an ad-hoc build. Trade-off: after one Always Allow, any binary signed
 # with this key and the same identifier can read your kinhin tokens without
-# prompting. Keep the key in the login keychain; never commit it. To revoke,
-# delete the certificate in Keychain Access.
+# prompting. Keep the key in the login keychain; never commit it. Deleting the
+# certificate only stops future signing, not access already approved. To revoke
+# that, remove kinhin from each token item's Access Control list in Keychain
+# Access, or revoke the tokens at the forge (see docs/install.md).
 set -euo pipefail
 
 NAME="Kinhin Local Signing"

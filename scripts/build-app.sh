@@ -236,7 +236,8 @@ else
     fi
     echo "==> codesign ($CODESIGN_IDENTITY)"
 fi
-codesign "${SIGN_ARGS[@]}" "${CLI_ID_ARGS[@]}" "$APP/Contents/Resources/bin/kinhin"
+# The guarded form: macOS bash 3.2 fails on an empty array under `set -u`.
+codesign "${SIGN_ARGS[@]}" ${CLI_ID_ARGS[@]+"${CLI_ID_ARGS[@]}"} "$APP/Contents/Resources/bin/kinhin"
 # Sparkle's helpers (XPC services, Updater.app, the Autoupdate tool) and then the framework itself.
 SPARKLE_VERSIONED="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 for helper in "$SPARKLE_VERSIONED"/XPCServices/*.xpc "$SPARKLE_VERSIONED/Updater.app" "$SPARKLE_VERSIONED/Autoupdate"; do
