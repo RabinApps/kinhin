@@ -328,26 +328,27 @@ extension DiagnosticsModel {
                 localized: "Environment mode: no Keychain access to repair.", bundle: .l10n,
                 comment: "Diagnostics Keychain repair status")
         }
-        let accounts: [String]
+        let targets: [KeychainVerifyRow]
         do {
-            accounts = try KeychainTokenStore.accounts()
+            targets = try KeychainTokenStore.repairAccounts()
         } catch {
             return String(
                 localized: "Could not list Keychain items: \(error.localizedDescription)", bundle: .l10n,
                 comment: "Diagnostics Keychain repair status; %@ is the error")
         }
-        if accounts.isEmpty {
+        if targets.isEmpty {
             return String(
                 localized: "No Keychain items found.", bundle: .l10n, comment: "Diagnostics Keychain repair status")
         }
+        let accounts = targets.map(\.displayAccount)
         var restored = 0
         var blocked: [String] = []
-        for account in accounts {
+        for target in targets {
             do {
-                _ = try KeychainTokenStore.loadAllowingPrompt(account: account)
+                _ = try KeychainTokenStore.loadAllowingPrompt(account: target.account, legacy: target.legacy)
                 restored += 1
             } catch {
-                blocked.append(account)
+                blocked.append(target.displayAccount)
             }
         }
         // macOS remembers a prompt answer for the process that asked, so
@@ -407,7 +408,7 @@ extension DiagnosticsModel {
                 bundle: .l10n, comment: "Diagnostics Keychain repair status; counts and blocked accounts")
         }
         let restored = verifyRows.filter(\.ok).count
-        let stillBlocked = verifyRows.filter { !$0.ok }.map(\.account)
+        let stillBlocked = verifyRows.filter { !$0.ok }.map(\.displayAccount)
         if stillBlocked.isEmpty {
             return String(
                 localized: "Restored access to \(restored) of \(accounts.count) item(s). Verified in a new process.",

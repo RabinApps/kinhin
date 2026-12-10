@@ -67,6 +67,21 @@ final class KeychainRepairTests: XCTestCase {
         XCTAssertTrue(line.contains("github-pat"), line)
     }
 
+    /// A legacy item the new process cannot read is reported with its
+    /// `legacy:` label, like reset does.
+    func testRepairLineLabelsLegacyBlockedItems() {
+        let rows = [
+            KeychainVerifyRow(account: "github-pat", ok: true),
+            KeychainVerifyRow(account: "gitea-pat", ok: false, legacy: true),
+        ]
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat", "legacy:gitea-pat"], promptRestored: 2, promptBlocked: [],
+            verifyRows: rows)
+        XCTAssertEqual(
+            line,
+            "Restored 1 of 2; still blocked: legacy:gitea-pat. Click Always Allow on each prompt and run again.")
+    }
+
     /// Exit 0 with no proof is not success: the helper may have printed
     /// nothing usable, and "restored" must never be guessed from that.
     func testRepairLineDoesNotReportVerifiedOnEmptyOrMissingRows() {

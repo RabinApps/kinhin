@@ -3,14 +3,23 @@ import Security
 
 /// One Keychain item reported by `kinhin --keychain-verify`. Shared by the
 /// app helper, the CLI repair command, and the app's verification line.
+/// Legacy items live under the old `com.orchard.runner` service; `legacy`
+/// keeps the pre-rename copy apart from the current one with the same account.
 public struct KeychainVerifyRow: Codable, Sendable, Equatable {
     public let account: String
     public let ok: Bool
+    /// The pre-rename service (`com.orchard.runner`), not the current one.
+    public let legacy: Bool
 
-    public init(account: String, ok: Bool) {
+    public init(account: String, ok: Bool, legacy: Bool = false) {
         self.account = account
         self.ok = ok
+        self.legacy = legacy
     }
+
+    /// The label shown to the user. Legacy items carry the `legacy:` prefix,
+    /// the same spelling `deleteAll()` and reset use.
+    public var displayAccount: String { legacy ? "legacy:\(account)" : account }
 }
 
 // MARK: - Repair reads (after an ad-hoc rebuild)
@@ -35,21 +44,37 @@ extension KeychainTokenStore {
         return try load(service: service, account: account(for: forge, name: name), allowPrompt: true, timeout: 60)
     }
 
+    /// Every account to repair: current-service items plus legacy items the
+    /// daemon can still fall back to. A legacy account that already exists in
+    /// the current service is left out: `load` never falls back to it.
+    public static func repairAccounts() throws -> [KeychainVerifyRow] {
+        let current = try accounts().map { KeychainVerifyRow(account: $0, ok: false) }
+        guard usesRealKeychain else { return current }
+        let currentNames = Set(current.map(\.account))
+        let legacy =
+            try accounts(service: legacyService)
+            .filter { !currentNames.contains($0) }
+            .map { KeychainVerifyRow(account: $0, ok: false, legacy: true) }
+        return current + legacy
+    }
+
     /// Prompt-allowed read of a raw Keychain account (any token kind: forge,
     /// alerts, telemetry). Used by the app's repair flow so the macOS prompt
     /// can be answered with Always Allow.
-    public static func loadAllowingPrompt(account: String) throws -> String? {
+    public static func loadAllowingPrompt(account: String, legacy: Bool = false) throws -> String? {
         if mode == .environment { return nil }
-        return try load(service: service, account: account, allowPrompt: true, timeout: 60)
+        let target = legacy ? legacyService : service
+        return try load(service: target, account: account, allowPrompt: true, timeout: 60)
     }
 
     /// Fail-fast read of a raw Keychain account (any token kind), with no
     /// prompt. Used by the app's headless verification helper, which runs in
     /// a new process to check whether Always Allow (not one-time Allow) was
     /// clicked.
-    public static func load(account: String) throws -> String? {
+    public static func load(account: String, legacy: Bool = false) throws -> String? {
         if mode == .environment { return nil }
-        return try load(service: service, account: account, allowPrompt: false, timeout: 5)
+        let target = legacy ? legacyService : service
+        return try load(service: target, account: account, allowPrompt: false, timeout: 5)
     }
 
     /// Headless verification for `--keychain-verify`: prints the rows as
@@ -64,13 +89,12 @@ extension KeychainTokenStore {
         }
         let rows: [KeychainVerifyRow]
         do {
-            let accounts = try accounts()
-            rows = accounts.map { account in
+            rows = try repairAccounts().map { row in
                 do {
-                    _ = try load(account: account)
-                    return KeychainVerifyRow(account: account, ok: true)
+                    _ = try load(account: row.account, legacy: row.legacy)
+                    return KeychainVerifyRow(account: row.account, ok: true, legacy: row.legacy)
                 } catch {
-                    return KeychainVerifyRow(account: account, ok: false)
+                    return KeychainVerifyRow(account: row.account, ok: false, legacy: row.legacy)
                 }
             }
         } catch {

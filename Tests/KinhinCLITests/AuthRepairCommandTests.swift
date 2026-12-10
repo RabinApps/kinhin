@@ -17,7 +17,7 @@ final class AuthRepairCommandTests: XCTestCase {
         /// False models a one-time **Allow**: the process that asked keeps the
         /// answer, a new process does not.
         var persisted = true
-        var storeItems: [String] = ["github-pat"]
+        var storeItems: [KeychainVerifyRow] = [KeychainVerifyRow(account: "github-pat", ok: false)]
     }
 
     private final class Recorder: Sendable {
@@ -30,13 +30,13 @@ final class AuthRepairCommandTests: XCTestCase {
             state.withLock { $0.promptCalls == 0 ? nil : $0.token }
         }
 
-        func loadAllowingPrompt(account: String) throws -> String? {
+        func loadAllowingPrompt(row: KeychainVerifyRow) throws -> String? {
             let outcome = state.withLock { state -> (granted: Bool, token: String?) in
                 state.promptCalls += 1
-                return (state.promptGranted, state.tokenByAccount[account] ?? state.token)
+                return (state.promptGranted, state.tokenByAccount[row.account] ?? state.token)
             }
             guard outcome.granted else {
-                throw KeychainTokenStore.TokenError.unreadable(account: account, reason: "denied")
+                throw KeychainTokenStore.TokenError.unreadable(account: row.displayAccount, reason: "denied")
             }
             return outcome.token
         }
@@ -46,8 +46,9 @@ final class AuthRepairCommandTests: XCTestCase {
         func verifyFreshProcess() -> [KeychainVerifyRow] {
             state.withLock { state in
                 state.freshChecks += 1
-                return state.storeItems.map { account in
-                    KeychainVerifyRow(account: account, ok: state.persisted && state.promptCalls > 0)
+                return state.storeItems.map { row in
+                    KeychainVerifyRow(
+                        account: row.account, ok: state.persisted && state.promptCalls > 0, legacy: row.legacy)
                 }
             }
         }
@@ -71,7 +72,7 @@ final class AuthRepairCommandTests: XCTestCase {
         )
         environment.jsonConfig = .some(frozen)
         environment.listAccounts = { recorder.state.withLock { $0.storeItems } }
-        environment.loadAllowingPrompt = { try recorder.loadAllowingPrompt(account: $0) }
+        environment.loadAllowingPrompt = { try recorder.loadAllowingPrompt(row: $0) }
         environment.verifyFreshProcessReads = { recorder.verifyFreshProcess() }
         return environment
     }
@@ -121,7 +122,11 @@ final class AuthRepairCommandTests: XCTestCase {
     func testRepairCoversEveryKeychainItem() async throws {
         let recorder = Recorder()
         recorder.state.withLock {
-            $0.storeItems = ["alerts:webhook", "github-pat", "telemetry:collector"]
+            $0.storeItems = [
+                .init(account: "alerts:webhook", ok: false),
+                .init(account: "github-pat", ok: false),
+                .init(account: "telemetry:collector", ok: false),
+            ]
             $0.tokenByAccount = [
                 "alerts:webhook": "alert-token-value", "telemetry:collector": "telemetry-token-value",
             ]
@@ -145,6 +150,25 @@ final class AuthRepairCommandTests: XCTestCase {
         }
         XCTAssertEqual(recorder.state.withLock { $0.promptCalls }, 1)
         XCTAssertEqual(recorder.state.withLock { $0.freshChecks }, 0)
+    }
+
+    /// A token left under the pre-rename service still blocks the daemon's
+    /// fall-back load, so repair must prompt for it too.
+    func testRepairCoversLegacyServiceItems() async throws {
+        let recorder = Recorder()
+        recorder.state.withLock {
+            $0.storeItems = [
+                .init(account: "github-pat", ok: false),
+                .init(account: "github-pat", ok: false, legacy: true),
+            ]
+        }
+        let printed = try await captureStdout {
+            try await AuthCommand.run(["auth", "repair"], environment: self.environment(recorder))
+        }
+
+        XCTAssertEqual(recorder.state.withLock { $0.promptCalls }, 2, "one prompt per item, current and legacy")
+        XCTAssertEqual(recorder.state.withLock { $0.freshChecks }, 1, "one fresh-process verify for all items")
+        XCTAssertTrue(printed.contains("legacy:github-pat: access restored"), printed)
     }
 
     func testNoItemsExitsNonZeroWithoutPrompting() async {

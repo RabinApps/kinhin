@@ -50,15 +50,15 @@ struct AuthEnvironment: Sendable {
     var loadAccount: @Sendable (ForgeID, String) throws -> String? = {
         try KeychainTokenStore.load(forge: $0, name: $1)
     }
-    /// Every Keychain account under kinhin's service. Repair uses this to
-    /// cover forge, alerts and telemetry tokens in one pass.
-    var listAccounts: @Sendable () throws -> [String] = {
-        try KeychainTokenStore.accounts()
+    /// Every Keychain account repair covers: current-service items plus
+    /// legacy-service items, labelled `legacy:<account>`.
+    var listAccounts: @Sendable () throws -> [KeychainVerifyRow] = {
+        try KeychainTokenStore.repairAccounts()
     }
     /// Reads a raw token account with the macOS Keychain prompt allowed.
     /// Only `auth repair` uses this; every other path must stay fail-fast.
-    var loadAllowingPrompt: @Sendable (String) throws -> String? = {
-        try KeychainTokenStore.loadAllowingPrompt(account: $0)
+    var loadAllowingPrompt: @Sendable (KeychainVerifyRow) throws -> String? = {
+        try KeychainTokenStore.loadAllowingPrompt(account: $0.account, legacy: $0.legacy)
     }
     /// Reads every stored account in a *new* process through the fail-fast
     /// path. macOS remembers the prompt answer for the process that asked, so

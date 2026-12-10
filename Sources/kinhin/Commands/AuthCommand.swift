@@ -168,14 +168,15 @@ enum AuthCommand {
     }
 
     /// `auth repair`: restores this build's access to every token saved by an
-    /// earlier ad-hoc build (forge, alerts and telemetry alike). macOS ties a
+    /// earlier ad-hoc build (forge, alerts and telemetry alike, including
+    /// items left under the old `com.orchard.runner` service). macOS ties a
     /// Keychain ACL to the binary's code signature, so a rebuilt binary must
     /// be approved again. This command reads every item with the prompt
     /// allowed, then verifies once in a new process that the daemon's fail-fast
     /// path works — the process that asked keeps the answer even for a one-time
     /// Allow. It never changes a token.
     private static func repair(environment: AuthEnvironment) throws {
-        let accounts: [String]
+        let accounts: [KeychainVerifyRow]
         do {
             // Enumerate first: no configured account means no forge token, but
             // alert or telemetry tokens may still exist and still be blocked.
@@ -189,7 +190,7 @@ enum AuthCommand {
         }
         print("approve the macOS Keychain prompt(s) and click Always Allow (Allow lasts for one read only)…")
         print("")
-        var promptBlocked: [String] = []
+        var promptBlocked: [KeychainVerifyRow] = []
         for account in accounts {
             // macOS remembers the prompt answer for this process, so a
             // fail-fast pre-check here would hide which items are blocked.
@@ -197,12 +198,12 @@ enum AuthCommand {
             do {
                 _ = try environment.loadAllowingPrompt(account)
             } catch {
-                print("\(account): still blocked — \(error.localizedDescription)")
+                print("\(account.displayAccount): still blocked — \(error.localizedDescription)")
                 promptBlocked.append(account)
             }
         }
 
-        var repaired: [String] = []
+        var repaired: [KeychainVerifyRow] = []
         var blocked = promptBlocked
         // Verify once in a new process. macOS remembers the answer for the
         // process that asked, so this process's fail-fast read would report
@@ -216,13 +217,15 @@ enum AuthCommand {
             } catch {
                 try environment.fail("could not verify the access in a new process: \(error.localizedDescription)")
             }
-            let ok = Set(rows.filter(\.ok).map(\.account))
+            let ok = Set(rows.filter(\.ok).map(\.displayAccount))
             for account in accounts where !promptBlocked.contains(account) {
-                if ok.contains(account) {
-                    print("\(account): access restored")
+                if ok.contains(account.displayAccount) {
+                    print("\(account.displayAccount): access restored")
                     repaired.append(account)
                 } else {
-                    print("\(account): the prompt did not grant lasting access; run again and click Always Allow")
+                    print(
+                        "\(account.displayAccount): the prompt did not grant lasting access; run again and click Always Allow"
+                    )
                     blocked.append(account)
                 }
             }
