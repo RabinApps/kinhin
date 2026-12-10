@@ -90,46 +90,56 @@ MULTI_FACTS = [
     ("square.stack.3d.up", "Several Macs share jobs through one relay"),
     ("arrow.triangle.branch", "Jobs move to another Mac or a provider such as Blacksmith when this one is off"),
     ("checkmark.shield", "The relay holds the forge connection, so this Mac needs no token"),
-    ("gift", "Free to self-host. The hosted service starts with a 7-day free trial."),
+    ("gift", "Free to self-host, or try Kinhin Relay free for 7 days."),
 ]
 
 
-def primary(s):
+def primary(s, wide=False):
     """The default button. In Dark Mode macOS draws it a deeper blue than the accent text colour, so white stays legible."""
     bg = "#0062E0"
+    if wide:
+        return (f'<Frame name="Button: {s}" flex="row" w="fill" py={{8}} justify="center" rounded={{8}} bg="{bg}" '
+                f'stroke="{bg}">{T(s, 13, 500, "#FFFFFF")}</Frame>')
     return f'<Frame flex="row" px={{12}} py={{5}} rounded={{6}} bg="{bg}" stroke="{bg}">{T(s, 13, 500, "#FFFFFF")}</Frame>'
 
 
-def pill(s):
-    return f'<Frame name="Pill: {s}" flex="row" px={{8}} py={{2}} rounded={{10}} bg="{tint(OK)}">{T(s, 12, 600, OKT)}</Frame>'
+def wide(s):
+    """A large, full-width button (controlSize(.large), its label centred)."""
+    return (f'<Frame name="Button: {s}" flex="row" w="fill" py={{8}} justify="center" rounded={{8}} bg="{SURF}" '
+            f'stroke="{BOR}">{T(s, 13, 500)}</Frame>')
+
+
+def centred(s, size=12, weight=400, color=None):
+    return T(s, size, weight, color or TX2, fill=True).replace("<Text ", '<Text textAlign="center" ', 1)
 
 
 def choice_card(name, icon, tint, title, line, facts, fact_color, actions, highlighted):
     head_ = hrow(badge(icon, tint), vcol(T(title, 17, 700), T(line, 13, 400, TX2, fill=True), gap=2), gap=12)
     rule = f'<Frame name="Rule" w="fill" h={{1}} bg="{BOR}"/>'
-    rows = vcol(*[fact(i, t, fact_color) for i, t in facts], gap=10)
+    rows = vcol(*[fact(i, t, fact_color) for i, t in facts], gap=8)
     body = head_ + rule + rows + '<Frame name="Push" w="fill" h="fill"/>' + actions
-    return (f'<Frame name="{name}" flex="col" w="fill" h="fill" p={{20}} gap={{16}} rounded={{12}} bg="{SURF}" '
+    return (f'<Frame name="{name}" flex="col" w="fill" h="fill" p={{20}} gap={{12}} rounded={{12}} bg="{SURF}" '
             f'stroke="{ACC if highlighted else BOR}">{body}</Frame>')
 
 
 def single_card():
-    actions = vcol(hrow(btn("Set up this Mac"), fill=False),
-                   T("Three steps: connect your code, get this Mac ready, then review and start.", 12, 400, TX2,
-                     fill=True), gap=4)
+    actions = vcol(wide("Set up this Mac"),
+                   centred("Three steps: connect your code, get this Mac ready, then review and start."), gap=6)
     return choice_card("Choice: single host", "desktopcomputer", TX2, "Single host",
                        "Run jobs on this Mac with your own forge tokens.", SINGLE_FACTS, TX2, actions, False)
 
 
 def multi_card():
-    address = (f'<Frame name="Relay address" flex="row" w="fill" px={{8}} py={{5}} rounded={{6}} bg="{SURF}" stroke="{BOR}">'
+    address = (f'<Frame name="Relay address" flex="row" w="fill" px={{8}} py={{7}} rounded={{6}} bg="{SURF}" stroke="{BOR}">'
                f'{T("https://relay.example.com", 13, 400, TX2)}</Frame>')
+    sign_in = (f'<Frame name="Button: Sign in" flex="row" px={{14}} py={{8}} rounded={{8}} bg="{SURF}" stroke="{BOR}">'
+               f'{T("Sign in", 13, 500)}</Frame>')
     actions = vcol(
-        hrow(primary("Use the hosted service"), pill("7-day free trial"), gap=10),
-        vcol(hrow(btn("Self-host with one-click deploy"), fill=False),
-             T("Deploys your own relay with alchemy.new, then signs this Mac in to it.", 12, 400, TX2, fill=True), gap=4),
-        vcol(T("Already run a relay?", 12, 600, TX2), hrow(address, btn("Sign in"), gap=8), gap=6),
-        gap=12)
+        primary("Try Kinhin Relay free for 7 days", wide=True),
+        vcol(wide("Self-host with one-click deploy"),
+             centred("Deploys your own relay with alchemy.new, then signs this Mac in to it."), gap=6),
+        vcol(centred("Already run a relay?", 12, 600), hrow(address, sign_in, gap=8), gap=6),
+        gap=10)
     return choice_card("Choice: multi-host", "point.3.connected.trianglepath.dotted", ACC, "Multi-host",
                        "Share jobs across Macs and providers through a relay.", MULTI_FACTS, OK, actions, True)
 
@@ -176,8 +186,7 @@ def relay_card(state="signed-in", de=False):
         return card("Kinhin Relay", "Take jobs from a relay as well as from your forges.",
                     T("Sign in once and this Mac takes jobs from the relay's workspaces. No forge token is needed for them.",
                       12, 400, TX2, fill=True)
-                    + hrow(btn("Use the hosted service", "p"), btn("Use my own relay…"),
-                           T("7-day free trial", 11, 600, OKT), gap=10))
+                    + hrow(btn("Try Kinhin Relay free for 7 days", "p"), btn("Use my own relay…"), gap=10))
     if state == "revoked":
         return card("Kinhin Relay", "relay.kinhin.dev · machine godspeed",
                     status("Kinhin Relay no longer accepts this Mac's machine token (it was removed or its token revoked). Sign it in again: kinhin auth relay", "error")
