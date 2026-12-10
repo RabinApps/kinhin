@@ -1,0 +1,174 @@
+{
+  "about": "Quit When It's Done: a run still waiting for an instance is handed back, and so is every run that arrives afterwards.",
+  "setup": {
+    "pools": {
+      "tart": {
+        "slots": 2,
+        "cpus": 4,
+        "memoryMB": 8192
+      }
+    }
+  },
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": [
+            {
+              "id": "tart",
+              "os": "macos",
+              "labels": "*",
+              "slots": 2,
+              "vm": {
+                "cpus": 4,
+                "memoryGb": 8
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 0
+            }
+          ],
+          "runnerVersion": "<absent>"
+        }
+      }
+    },
+    {
+      "expect": {
+        "connected": true,
+        "connections": 1
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "run",
+            "routeId": "r1",
+            "poolId": "tart",
+            "jitConfig": "jit-r1",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null,
+              "savesCache": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "expect": {
+        "queued": 1
+      }
+    },
+    {
+      "engine": "drain",
+      "on": true
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "2",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r1",
+          "state": "declined",
+          "message": "This Mac is quitting once its running jobs end.",
+          "usage": "<absent>"
+        }
+      }
+    },
+    {
+      "expect": {
+        "queued": 0
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "run",
+            "routeId": "r2",
+            "poolId": "tart",
+            "jitConfig": "jit-r2",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null,
+              "savesCache": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "3",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r2",
+          "state": "declined",
+          "message": "This Mac is quitting once its running jobs end.",
+          "usage": "<absent>"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "expect": {
+        "queued": 0,
+        "running": 0
+      }
+    }
+  ]
+}

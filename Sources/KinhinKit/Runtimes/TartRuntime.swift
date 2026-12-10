@@ -105,8 +105,7 @@ struct TartRuntime: Runtime {
             // Teardown only cancels this task without waiting for it, so a VM
             // whose stop lands in this window must not be started again.
             try Task.checkCancellation()
-            let mounts = route.cacheMount ? [ToolchainCacheMount.tartDirectorySpec(scope: route.cacheScope)] : []
-            try await tart.run(name: id, mounts: mounts)
+            try await boot(id: id, route: route)
             return
         }
         // A rebuild of this image may be between deleting the old one and cloning the new one.
@@ -119,8 +118,19 @@ struct TartRuntime: Runtime {
         // `tart.run`, the fresh clone stays a stopped VM for teardown's stop
         // instead of outliving it.
         try Task.checkCancellation()
-        let mounts = route.cacheMount ? [ToolchainCacheMount.tartDirectorySpec(scope: route.cacheScope)] : []
-        try await tart.run(name: id, mounts: mounts)
+        try await boot(id: id, route: route)
+    }
+
+    /// Starts VM `id` with the route's shares: the toolchain cache when the project shares it, and a Relay run's
+    /// cache directory. A Relay run also chooses its own network (`RelayRunPlan.softnet`).
+    func boot(id: String, route: RepoRoute) async throws {
+        var mounts = route.cacheMount ? [ToolchainCacheMount.tartDirectorySpec(scope: route.cacheScope)] : []
+        if let run = route.relay?.cacheRun { mounts.append(RelayCacheMount.tartDirectorySpec(host: run)) }
+        if let relay = route.relay {
+            try await tart.run(name: id, mounts: mounts, softnet: relay.softnet)
+        } else {
+            try await tart.run(name: id, mounts: mounts)
+        }
     }
 
     /// Grows a stopped VM's disk to `vm.disk_gb` when it is smaller. Tart cannot shrink, so a larger disk

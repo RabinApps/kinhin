@@ -6,6 +6,7 @@ import SwiftUI
 /// controls. The header stays put; everything under it scrolls. State lives in `FleetModel`.
 struct FleetView: View {
     let model: FleetModel
+    let relay: RelayAccountModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
@@ -33,6 +34,7 @@ struct FleetView: View {
                             currentJobs
                             queuedWork
                         }
+                        relayCards
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,6 +136,16 @@ struct FleetView: View {
     private func noteCard(_ text: String) -> some View {
         Card(layout: .fill) { StatusText(verbatim: text) }
             .accessibilityIdentifier("fleet-note-card")
+    }
+
+    // MARK: - Kinhin Relay
+
+    /// The Relay card per account while the fleet reports one, and the Jobs card whenever an account exists.
+    @ViewBuilder private var relayCards: some View {
+        ForEach(model.status?.relay ?? [], id: \.account) { status in
+            RelayFleetCard(status: status, server: relay.serverLabel, onRaiseCapacity: model.onRaiseCapacity)
+        }
+        if relay.isSignedIn { RelayJobsCard(model: relay) }
     }
 
     // MARK: - Current jobs

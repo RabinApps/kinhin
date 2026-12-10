@@ -565,7 +565,9 @@ extension FleetEngine {
         }
         for slot in slots {
             // A claimed warm instance is bound to its slot; it is already on disk, so disk pressure never holds it.
-            if let warmID = slot.claim {
+            // A Relay job gets a fresh instance: its network and caches are chosen when its run is claimed, before
+            // the instance boots, which a warm one already did.
+            if let warmID = slot.claim, !isPushedAccount(slot.account) {
                 claimWarm(id: warmID, account: slot.account)
                 continue
             }

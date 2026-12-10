@@ -215,6 +215,19 @@ final class AccountsModelTests: XCTestCase {
             "the card must not adopt an account it does not own")
     }
 
+    /// The Kinhin Relay card owns every Relay account (`relay`, `relay-localhost`, …): it signs in with a code,
+    /// so "More accounts" never offers a paste-a-token row for one.
+    func testRelayAccountsStayOnTheRelayCard() async throws {
+        try AccountsConfigEditor.add(AccountConfig(name: "work", forge: .github, scope: "bigco"), to: url)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "relay", forge: .kinhinRelay, scope: "m-1", instance: "http://localhost:3000"), to: url)
+        try AccountsConfigEditor.add(AccountConfig(name: "relay-hosted", forge: .kinhinRelay, scope: "m-2"), to: url)
+        let model = makeModel()
+        model.reload()
+        await settle(model) { !model.rows.isEmpty }
+        XCTAssertEqual(model.rows.map(\.account.name), ["work"])
+    }
+
     func testConnectVerifiesThenStoresTheToken() async {
         let model = makeModel()
         add(model)

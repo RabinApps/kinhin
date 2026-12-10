@@ -20,6 +20,7 @@ its job finishes.
 | Buildkite           | 🧪 experimental | buildkite-agent | `org/cluster`                                       |
 | Azure Pipelines     | 🧪 experimental | azure agent  | agent pool name, `instance` is the organization URL    |
 | Bitbucket Pipelines | 🧪 experimental | bitbucket runner | workspace or `workspace/repo`                      |
+| Kinhin Relay        | 🧪 experimental, opt-in | actions-runner | machine id; set up with `kinhin auth relay` ([guide](relay.md)) |
 
 ## What has been tested
 
@@ -111,6 +112,9 @@ work. You can still set them up: the app badges them and `kinhin auth add` warns
   agents makes Azure reject labelled jobs instead of queueing them, so scale-to-zero needs a permanently offline
   placeholder agent; see [Azure DevOps](forges/azuredevops.md#empty-pools).
 - **Buildkite and Bitbucket Pipelines:** never run against the real service.
+
+**Kinhin Relay** is opt-in and experimental too. It routes GitHub Actions jobs from Relay's GitHub App to this Mac, so
+the Mac needs no GitHub token for them. Sign in with `kinhin auth relay`; see [Kinhin Relay](relay.md).
 
 Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
 or add a 👍 to an existing one. With enough interest, a forge becomes supported once its

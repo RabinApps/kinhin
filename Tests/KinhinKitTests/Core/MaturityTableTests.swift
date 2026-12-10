@@ -14,7 +14,7 @@ final class MaturityTableTests: XCTestCase {
     }
 
     func testExperimentalForgesAreNotAlsoLiveTested() {
-        XCTAssertEqual(MaturityTable.experimentalForges, [.azuredevops, .buildkite, .bitbucket])
+        XCTAssertEqual(MaturityTable.experimentalForges, [.azuredevops, .buildkite, .bitbucket, .kinhinRelay])
         XCTAssertTrue(Set(MaturityTable.experimentalForges).isDisjoint(with: MaturityTable.liveTestedForges))
     }
 

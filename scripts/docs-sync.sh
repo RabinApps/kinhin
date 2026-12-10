@@ -55,7 +55,8 @@ blocks=(
 gen_forges() {
     local ids
     ids=$(sed -n '/enum ForgeID/,/^}/p' Sources/KinhinKit/Forges/Forge/Forge.swift |
-        sed -nE 's/^[[:space:]]*case ([a-z]+)[[:space:]]*$/`\1`/p' | paste -sd, - | sed 's/,/, /g')
+        sed -nE -e 's/^[[:space:]]*case ([a-z]+)[[:space:]]*$/`\1`/p' \
+            -e 's/^[[:space:]]*case [a-zA-Z]+ = "([a-z-]+)"[[:space:]]*$/`\1`/p' | paste -sd, - | sed 's/,/, /g')
     echo "Forge IDs recognized by the config and the CLI (\`ForgeID\`): $ids."
 }
 

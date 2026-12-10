@@ -103,6 +103,10 @@ final class UICaptureTests: MainWindowTestCase {
             contentRect: NSRect(x: 0, y: 0, width: 820, height: 900), styleMask: [.titled], backing: .buffered,
             defer: false)
         wizardWindow.contentView = host
+        // The first screen (Single host / Multi-host) comes before step 1.
+        await snap(
+            host, window: wizardWindow, size: NSSize(width: 820, height: 640), name: "wizard0-\(variant.tag)",
+            variant: variant)
         // Jump to each step: Continue is blocked until a forge is connected, so `next()` would stay on step 1.
         let steps: [(WizardModel.Step, CGFloat)] = [(.connect, 900), (.mac, 1100), (.review, 900)]
         for (index, (step, height)) in steps.enumerated() {
@@ -155,6 +159,7 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
+        sheets += await relaySheets()
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
             let host = NSHostingView(rootView: view)
@@ -169,6 +174,42 @@ final class UICaptureTests: MainWindowTestCase {
                 host, window: sheetWindow, size: NSSize(width: max(fit.width, 300), height: max(fit.height, 200)),
                 name: "sheet-\(name)-\(variant.tag)", variant: variant)
         }
+    }
+
+    /// The Kinhin Relay surfaces against a fake relay (design: the relay frames on Setup & Menu, Accounts, Fleet and
+    /// Settings): the welcome choice, the signed-in card, the Fleet card and both sign-in sheets.
+    private func relaySheets() async -> [(String, AnyView)] {
+        let backend = FakeRelayBackend()
+        backend.state.withLock {
+            $0.accounts = [AccountConfig(name: "relay", forge: .kinhinRelay, scope: "m_1")]
+            $0.tokens = ["relay": "kmt_1"]
+        }
+        let relay = backend.model()
+        relay.reload()
+        for _ in 0..<100 where relay.load != .loaded { await settle(0.02) }
+        let busy = RelayAccountStatus(
+            account: "relay", connected: true, paused: false, pausedBy: nil, queued: 0, running: 1, waiting: 3,
+            spilledLastHour: 2, error: nil, oldestWaitingSince: Date().addingTimeInterval(-240))
+        let wizard = WizardModel(relay: FakeRelayBackend().model())
+        let holding = FakeRelayBackend()
+        holding.state.withLock { $0.holdsSignIn = true }
+        let waiting = holding.model()
+        waiting.signInHosted()
+        for _ in 0..<100 where !waiting.showsSignInSheet { await settle(0.02) }
+        let selfHost = FakeRelayBackend().model()
+        selfHost.startSelfHost()
+        return [
+            ("relay-choice", AnyView(RelayChoiceView(wizard: wizard).frame(width: 820, height: 640))),
+            ("relay-account", AnyView(RelayAccountCard(model: relay).frame(width: 760))),
+            (
+                "relay-fleet",
+                AnyView(
+                    RelayFleetCard(status: busy, server: "relay.kinhin.dev", onRaiseCapacity: {}).frame(width: 760))
+            ),
+            ("relay-settings", AnyView(RelaySettingsCards(model: relay).frame(width: 760))),
+            ("relay-code", AnyView(RelayCodeSheet(model: waiting))),
+            ("relay-self-host", AnyView(RelaySelfHostSheet(model: selfHost))),
+        ]
     }
 
     /// The menu bar menu as text (an NSMenu has no offscreen render): one `menu-<state>.txt` per fleet state, hidden

@@ -5,6 +5,7 @@ import SwiftUI
 /// config.yaml can't be read. The This Mac form lives with the VM settings under Runtimes.
 struct AccountsSectionView: View {
     let connect: ConnectModel
+    let relay: RelayAccountModel
 
     var body: some View {
         ScrollView {
@@ -16,6 +17,7 @@ struct AccountsSectionView: View {
                         .accessibilityIdentifier("accounts-load-error")
                 }
                 ConnectView(model: connect, layout: .fill)
+                RelayAccountCard(model: relay)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Spacing.md)

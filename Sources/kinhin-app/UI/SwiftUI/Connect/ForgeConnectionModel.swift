@@ -94,6 +94,7 @@ final class ForgeConnectionModel: ConfigFormModel {
                 comment: "Placeholder in the server address field; keep the example URLs verbatim")
         case .buildkite, .bitbucket: return ""
         case .gitea, .forgejo: return "https://gitea.example.com"
+        case .kinhinRelay: return RelayCredentials.defaultServer
         case .gitlab:
             return String(
                 localized: "https://gitlab.com (optional)", bundle: .l10n,
@@ -116,7 +117,8 @@ final class ForgeConnectionModel: ConfigFormModel {
         case .bitbucket:
             return String(
                 localized: "Workspace or workspace/repo", bundle: .l10n, comment: "Label of the repository field")
-        case .github, .gitea, .forgejo:
+        // Kinhin Relay is not offered in the app until its screens are designed (`ForgeID.appCases`).
+        case .github, .gitea, .forgejo, .kinhinRelay:
             return String(localized: "Repository or org", bundle: .l10n, comment: "Label of the repository field")
         }
     }
@@ -146,6 +148,8 @@ final class ForgeConnectionModel: ConfigFormModel {
                 scope: trimmedScope, instance: instance.trimmingCharacters(in: .whitespaces))
         case .bitbucket:
             return TokenRequirements.bitbucket(scope: trimmedScope)
+        case .kinhinRelay:
+            return TokenRequirements.kinhinRelay(scope: trimmedScope)
         }
     }
 
@@ -170,7 +174,7 @@ final class ForgeConnectionModel: ConfigFormModel {
             return String(
                 localized: "workspace, or workspace/repo-slug", bundle: .l10n,
                 comment: "Placeholder in the repository field; keep the syntax verbatim")
-        case .github, .gitea, .forgejo:
+        case .github, .gitea, .forgejo, .kinhinRelay:
             return String(
                 localized: "owner/name, or an org name", bundle: .l10n,
                 comment: "Placeholder in the repository field; keep the syntax verbatim")
@@ -342,7 +346,7 @@ final class ForgeConnectionModel: ConfigFormModel {
             guard !scopeValue.isEmpty else { return }
             let report = await TokenHealthCheck.bitbucket(token: token, scope: scopeValue)
             status = Line(text: report.message, style: report.ok ? .ok : .error)
-        case .gitea, .forgejo:
+        case .gitea, .forgejo, .kinhinRelay:
             break
         }
     }

@@ -69,7 +69,7 @@ private struct SectionPage: View {
         let models = model.models
         switch model.selectedSection {
         case .fleet:
-            FleetView(model: models.fleetModel)
+            FleetView(model: models.fleetModel, relay: models.relayModel)
         case .runtimes:
             if let capacity = models.capacityModel, let mac = models.macToolsModel,
                 let runtimes = models.runtimesModel
@@ -78,7 +78,9 @@ private struct SectionPage: View {
             }
         case .accounts:
             if let connect = models.connectModel {
-                PageHeaderStack(title: MainSection.accounts.label) { AccountsSectionView(connect: connect) }
+                PageHeaderStack(title: MainSection.accounts.label) {
+                    AccountsSectionView(connect: connect, relay: models.relayModel)
+                }
             }
         case .toolchains:
             if let toolchains = models.toolchainsModel {
@@ -90,7 +92,7 @@ private struct SectionPage: View {
             PageHeaderStack(title: MainSection.settings.label) {
                 AppSectionView(
                     model: models.appModel, telemetry: models.telemetryModel, alerts: models.alertsModel,
-                    openSupport: { model.present(.sponsor) })
+                    relay: models.relayModel, openSupport: { model.present(.sponsor) })
             }
         }
     }

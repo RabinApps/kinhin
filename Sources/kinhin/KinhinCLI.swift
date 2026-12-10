@@ -210,6 +210,9 @@ struct KinhinCLI {
         case .alerts:
             try await AlertsCommand.run(args, subcommand: invocation.subcommand)
 
+        case .relay:
+            try await RelayCommand.run(args, subcommand: invocation.subcommand)
+
         case .support:
             print(SupportLinks.summary())
 

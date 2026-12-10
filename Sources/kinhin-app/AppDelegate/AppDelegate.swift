@@ -31,6 +31,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var lastRenderedMenuIdentity: ObjectIdentifier?
     /// A quit is waiting for the engine to stop (a second quit just waits too).
     private var isShuttingDown = false
+    /// Quit When It's Done, for a Relay job on the in-process fleet.
+    lazy var quitWhenDone: RelayQuitWhenDone = {
+        let controller = RelayQuitWhenDone(
+            jobRunning: { [weak self] in await self?.fleet.engine?.relayJobRunning() ?? false },
+            setDraining: { [weak self] on in await self?.fleet.engine?.setRelayDraining(on) })
+        controller.onChange = { [weak self] in self?.applyQuitWhenDoneItems(to: self?.menu) }
+        return controller
+    }()
 
     var setupIncomplete: Bool {
         get { fleet.setupIncomplete }
@@ -43,6 +51,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Paths.ensureSupportDirectories()
         Log.setLogFile(directory: Paths.logsDirectory)
+        let lastSession = RelayCrashReport().launch()
+        if lastSession.crashed {
+            Log.warn("app", "the last session ended unexpectedly")
+            // After launch settles: the offer is a modal alert.
+            Task {
+                try? await Task.sleep(for: .seconds(3))  // cancelled: offer at once
+                RelayCrashReportOffer.offer(reason: lastSession.reason)
+            }
+        }
         installMainMenu()
         let mode = AppPreferences.launchMode
         if mode.showsStatusItem {
@@ -91,10 +108,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isShuttingDown else { return .terminateLater }
         isShuttingDown = true
         Task {
+            // A Relay job running here would fail: ask first (Quit When It's Done).
+            if await quitWhenDone.shouldAsk() {
+                switch RelayQuitWhenDone.ask() {
+                case .whenDone:
+                    quitWhenDone.start()
+                    isShuttingDown = false
+                    NSApp.reply(toApplicationShouldTerminate: false)
+                    return
+                case .cancel:
+                    isShuttingDown = false
+                    NSApp.reply(toApplicationShouldTerminate: false)
+                    return
+                case .now:
+                    break
+                }
+            }
             await fleet.shutdown()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        RelayCrashReport().quitNormally()
     }
 
     // MARK: - Activation policy (normal app vs menu bar app)

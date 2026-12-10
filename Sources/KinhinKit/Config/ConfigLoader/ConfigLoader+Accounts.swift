@@ -170,6 +170,27 @@ extension ConfigLoader {
         return AccountConfig(name: name, forge: account.forge, scope: account.scope, labels: entry.labels)
     }
 
+    /// A Kinhin Relay machine: `scope` is the machine id the server issued,
+    /// `instance` the server (default https://relay.kinhin.dev). Labels do not
+    /// apply: Relay chooses the machine, and the run says where it goes.
+    static func parseRelayAccount(_ account: AccountEntry) throws -> AccountConfig {
+        let entry = account.raw
+        let name = account.name
+        try rejectScaleSet(account)
+        if entry.labels != nil {
+            throw ConfigError.invalid("account '\(name)': labels do not apply to Kinhin Relay; remove labels")
+        }
+        do {
+            _ = try RelayCredentials.server(from: entry.instance, allowInsecureHTTP: account.allowInsecureHTTP)
+        } catch {
+            throw ConfigError.invalid(
+                "account '\(name)': instance must be a Kinhin Relay server URL like \(RelayCredentials.defaultServer)")
+        }
+        return AccountConfig(
+            name: name, forge: account.forge, scope: account.scope, instance: entry.instance,
+            allowInsecureHTTP: entry.allowInsecureHTTP)
+    }
+
     static func parseAzureDevOpsAccount(_ account: AccountEntry) throws -> AccountConfig {
         let entry = account.raw
         let name = account.name

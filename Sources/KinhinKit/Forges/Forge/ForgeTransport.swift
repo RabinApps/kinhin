@@ -77,6 +77,9 @@ enum ForgeAPIError: LocalizedError, CategorizedError, Equatable, Sendable {
                 + "organization. \(fix)"
         case .bitbucket:
             return "Bitbucket rejected the access token (401): expired, revoked, or mistyped. \(fix)"
+        case .kinhinRelay:
+            return "Kinhin Relay rejected the machine token (401): the machine was removed or its token revoked. "
+                + "Sign this Mac in again: kinhin auth relay"
         }
     }
 
@@ -91,6 +94,8 @@ enum ForgeAPIError: LocalizedError, CategorizedError, Equatable, Sendable {
             hint = " The token needs the Agent Pools (Read & manage) scope"
         case .bitbucket:
             hint = " The token must belong to the workspace the scope names"
+        case .kinhinRelay:
+            hint = " Only the machine's owner can change it"
         case .github, .gitea, .forgejo:
             hint = ""
         }
@@ -112,6 +117,8 @@ enum ForgeAPIError: LocalizedError, CategorizedError, Equatable, Sendable {
             return "Bitbucket returned 404 for \(what): check the workspace and repository slugs"
         case .github:
             return "GitHub returned 404 for \(what)"
+        case .kinhinRelay:
+            return "Kinhin Relay returned 404 for \(what): the server may be older than this kinhin"
         }
     }
 }

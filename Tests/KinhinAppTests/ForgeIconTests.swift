@@ -6,8 +6,9 @@ import XCTest
 
 @MainActor
 final class ForgeIconTests: XCTestCase {
+    /// Every forge the app shows (Kinhin Relay has no app surface yet).
     func testEveryForgeHasATemplateIcon() {
-        for forge in ForgeID.allCases {
+        for forge in ForgeID.appCases {
             guard let image = ForgeIcon.nsImage(for: forge) else {
                 XCTFail("no icon for \(forge.rawValue): add Resources/ForgeIcons/\(forge.rawValue).svg")
                 continue

@@ -38,6 +38,7 @@ enum CLICommand: Equatable, Hashable {
     case heal
     case telemetry
     case alerts
+    case relay
     case support
     case issue
     case version

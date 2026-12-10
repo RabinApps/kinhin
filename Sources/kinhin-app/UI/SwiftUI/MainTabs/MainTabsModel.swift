@@ -51,6 +51,8 @@ final class MainTabsModel {
         models.fleetModel.onShowWorkflowTest = { [weak self] in self?.present(.workflowTest) }
         models.fleetModel.onShowVideos = { [weak self] in self?.present(.videos) }
         models.fleetModel.onShowBenchmarks = { [weak self] in self?.showDiagnostics(.benchmarks) }
+        models.fleetModel.onRaiseCapacity = { [weak self] in self?.select(.runtimes) }
+        models.relayModel.onOpenSettings = { [weak self] in self?.select(.settings) }
     }
 
     /// Set while first-run onboarding is up (or no usable config exists): the
@@ -150,6 +152,8 @@ final class MainTabsModel {
         case .fleet, .settings: break
         case .accounts:
             models.connectModel?.reload()
+            // The Relay card re-reads config.yaml too, so a sign-in or removal from the CLI shows up here.
+            if models.connectModel != nil { models.relayModel.reload() }
         case .runtimes:
             // The capacity form never reloads on its own (unapplied edits),
             // but This Mac's model has nothing pending and refreshes.

@@ -35,6 +35,9 @@ public struct AppleContainerRuntime: Runtime {
     var poolName = ""
     /// `build_cache_gb` of the pool; nil = the default size.
     var buildCacheGB: Int?
+    /// The volumes Kinhin Relay runs keep each repo's Docker cache in (`RelayDockerCacheVolumes`); one actor for
+    /// every pool, so two runners never lease one volume.
+    var relayVolumes: DockerBuildCacheVolumes?
     /// Binary-path override (tests); nil resolves from PATH/brew prefixes.
     let binPath: String?
     /// Existence probe for the binary (tests inject a constant; production
@@ -137,6 +140,24 @@ public struct AppleContainerRuntime: Runtime {
     // MARK: - Lifecycle (the shared container CLI)
 
     public func provision(id: String, route: RepoRoute) async throws {
+        // A Relay run never shares the pool's build cache: other repos' jobs wrote it. A run that saves the cache
+        // gets its own repo's volume; any other run starts with an empty Docker.
+        if let relay = route.relay {
+            guard docker, let sizeGB = relay.dockerCacheGB, let key = relay.repoKey, let relayVolumes else {
+                return try await cli.provision(id: id, route: route)
+            }
+            let volume = await relayVolumes.lease(
+                for: id, pool: RelayDockerCacheVolumes.pool(repoKey: key, sizeGB: sizeGB), sizeGB: sizeGB)
+            do {
+                try await cli.provision(
+                    id: id, route: route, extraRunFlags: volume.map(DockerBuildCacheVolumes.runFlags(volume:)) ?? [])
+            } catch {
+                await relayVolumes.provisioned(id)
+                throw error
+            }
+            await relayVolumes.provisioned(id)
+            return
+        }
         guard let buildCacheVolumes else { return try await cli.provision(id: id, route: route) }
         try await provisionWithBuildCache(id: id, route: route, volumes: buildCacheVolumes)
     }

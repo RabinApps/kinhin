@@ -243,7 +243,7 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
     `RuntimeInstallerError`.
   - Forges: `ForgeAPIError` (HTTP failures from the shared `ForgeTransport`), `GitHubError` (the GitHub REST and
     scale-set clients and the scale-set listener), and `GiteaError`/`GitLabError`/`BuildkiteError`/`AzureDevOpsError`/
-    `BitbucketError` for each forge's non-HTTP problems (bad instance URL or scope, missing token scopes, unknown pool).
+    `BitbucketError`/`RelayError` for each forge's non-HTTP problems (bad instance URL or scope, missing token scopes, unknown pool).
   - Fleet: `EngineError` (also the app's fleet-access errors), `RPCError`, `Daemon.DaemonError` (nested in `Daemon`,
     declared in `Daemon+Error.swift`), `BenchmarkError`.
   - Core: `ShellError`, `KeychainTokenStore.TokenError` (`Core/TokenStore.swift`), `StorageProblem` (a configured

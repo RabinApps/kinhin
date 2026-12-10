@@ -30,6 +30,8 @@ public enum TartError: LocalizedError {
     case missingBinary(path: String)
     case commandFailed(what: String, stderr: String)
     case ipNotFound(vm: String)
+    /// A VM must boot with `--net-softnet` (a Relay job with the local network off) and `softnet` isn't installed.
+    case softnetMissing
 
     public var errorDescription: String? {
         switch self {
@@ -40,6 +42,9 @@ public enum TartError: LocalizedError {
             return "tart \(what) failed: \(stderr.prefix(400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
+        case .softnetMissing:
+            return
+                "softnet isn't installed, and this job's VM must not reach the local network. Run `kinhin setup repair softnet`, or allow the local network in the relay's settings."
         }
     }
 }
@@ -56,6 +61,8 @@ public protocol TartControlling: Sendable {
     /// Boots the VM, optionally sharing host directories into the guest
     /// (`--dir name:hostpath` specs; macOS guests auto-mount under "/Volumes/My Shared Files").
     func run(name: String, mounts: [String]) async throws
+    /// Boots the VM with `softnet` chosen for this VM alone (a Relay run), whatever the controller's default.
+    func run(name: String, mounts: [String], softnet: Bool) async throws
     /// Convenience for callers that never mount host directories.
     func run(name: String) async throws
     func ip(of name: String, timeout: TimeInterval) async throws -> String
@@ -103,9 +110,10 @@ public extension TartControlling {
     /// Stand-ins and fakes keep their caches; only the real controller prunes them.
     func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {}
 
-    func run(name: String) async throws {
-        try await run(name: name, mounts: [])
-    }
+    func run(name: String) async throws { try await run(name: name, mounts: []) }
+
+    /// Stand-ins and fakes have no network to choose.
+    func run(name: String, mounts: [String], softnet: Bool) async throws { try await run(name: name, mounts: mounts) }
 
     func installGuestSSHKey(vm: String, user: String) async throws {}
     func hardenGuestSSH(vm: String) async throws {}
@@ -152,8 +160,7 @@ public struct TartController: TartControlling {
         try self.init(configuredPath: nil, shell: shell, softnet: softnet)
     }
 
-    /// The `tart run` argument list; separate from `run` so it can be tested
-    /// without launching a VM.
+    /// The `tart run` argument list; separate from `run` so it can be tested without launching a VM.
     static func runArguments(name: String, mounts: [String], softnet: Bool) -> [String] {
         // `--dir name:hostpath` shares: macOS guests auto-mount them under
         // "/Volumes/My Shared Files/<name>" (tart's documented directory-sharing flag).
@@ -220,6 +227,11 @@ public struct TartController: TartControlling {
     }
 
     public func run(name: String, mounts: [String]) async throws {
+        try await run(name: name, mounts: mounts, softnet: softnet)
+    }
+
+    public func run(name: String, mounts: [String], softnet: Bool) async throws {
+        if softnet, Paths.findExecutable(named: "softnet") == nil { throw TartError.softnetMissing }
         try StoragePreflight.live.requireReady(.tartHome)
         defer { listCache?.invalidate() }
         // `tart run` blocks while the VM runs; launch it detached and return.

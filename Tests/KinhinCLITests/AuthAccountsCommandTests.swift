@@ -50,7 +50,7 @@ final class AuthAccountsCommandTests: XCTestCase {
 
     func testOnlyExperimentalForgesAreWarnedAbout() {
         let warned = ForgeID.allCases.filter { AuthCommand.maturityWarning(for: $0) != nil }
-        XCTAssertEqual(Set(warned), [.azuredevops, .buildkite, .bitbucket])
+        XCTAssertEqual(Set(warned), [.azuredevops, .buildkite, .bitbucket, .kinhinRelay])
     }
 
     func testAddRequiresExactlyOneForgeAndAScope() async throws {

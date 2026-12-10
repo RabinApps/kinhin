@@ -163,6 +163,12 @@ $LOCALIZATIONS_PLIST    </array>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
     <string>kinhin connects to the virtual machines it starts on this Mac to register them as CI runners.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <!-- A self-hosted Kinhin Relay on this Mac (http://localhost:3000) is plain http; everything else stays https. -->
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Rabin Apps, LLC — Apache License 2.0</string>
 </dict>

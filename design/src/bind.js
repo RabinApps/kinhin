@@ -1,4 +1,8 @@
-const g=figma.graph; const byName={}; for (const v of g.variables.values()) byName[v.name]=v.id;
+// @open-pencil/cli 0.18 dropped figma.graph; without it, bind through the plugin API (setBoundVariable).
+const g=figma.graph||{variables:new Map(figma.variables.getLocalVariables().map(v=>[v.id,v])),
+  nodes:new Map(figma.root.children.flatMap(p=>p.findAll(()=>true)).map(n=>[n.id,n])),
+  bindVariable:(id,field,vid)=>figma.getNodeById(id).setBoundVariable(field,figma.variables.getVariableById(vid))};
+const byName={}; for (const v of g.variables.values()) byName[v.name]=v.id;
 const sizeVar={12:'type/caption',13:'type/body',15:'type/heading',17:'type/title',22:'type/display'};
 const radVar={2:'radius/2',4:'radius/4',6:'radius/6',8:'radius/8',12:'radius/12'};
 const spVar={2:'space/2',4:'space/4',8:'space/8',12:'space/12',16:'space/16',20:'space/20',24:'space/24'};

@@ -5,6 +5,11 @@ enum RunCommands {
     static func start(_ args: [String]) async throws {
         Paths.ensureSupportDirectories()
         Log.setLogFile(directory: Paths.logsDirectory)
+        // Opt-in: connect to a Relay (a local one in development) before starting, signing in when needed.
+        let relay = flag("--relay", in: args) ?? ProcessInfo.processInfo.environment["KINHIN_RELAY_URL"]
+        if let relay, !relay.isEmpty {
+            try await RelayCommand.ensureSignedIn(server: relay, environment: .live)
+        }
         let cfg = loadConfigOrExit()
         // This process hosts the engine, so it owns the exporters (flushed on Ctrl-C below).
         await TelemetryService.shared.apply(cfg.telemetry)

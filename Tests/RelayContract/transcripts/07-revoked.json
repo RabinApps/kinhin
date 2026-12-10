@@ -1,0 +1,50 @@
+{
+  "about": "Close 4001: the token was revoked; kinhin doesn't reconnect.",
+  "setup": {},
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "close": 4001,
+      "reason": "revoked"
+    },
+    {
+      "expect": {
+        "error": "revoked",
+        "connections": 1,
+        "connected": false
+      }
+    }
+  ]
+}

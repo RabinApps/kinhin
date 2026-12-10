@@ -62,6 +62,7 @@ extension ForgeID {
         case .buildkite: return BuildkiteDescriptor()
         case .azuredevops: return AzureDevOpsDescriptor()
         case .bitbucket: return BitbucketDescriptor()
+        case .kinhinRelay: return RelayDescriptor()
         }
     }
 

@@ -66,6 +66,9 @@ struct LinuxContainerCLI: Sendable {
             let host = ToolchainCacheMount.hostDirectory(scope: route.cacheScope)
             argv += ["--volume", ToolchainCacheMount.volumeSpec(host: host.path)]
         }
+        // A Kinhin Relay run's own cache directory (`RelayRepoCache`): the repo's tool cache to restore, and where
+        // the job's tool cache is written back.
+        if let run = route.relay?.cacheRun { argv += ["--volume", RelayCacheMount.volumeSpec(host: run)] }
         argv += ["--name", id, "--cpus", String(cpus), "--memory", memoryLabel] + dialect.runFlags + poolRunFlags
         argv += extraRunFlags
         argv += [

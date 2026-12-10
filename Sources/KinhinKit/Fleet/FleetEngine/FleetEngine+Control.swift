@@ -212,6 +212,8 @@ extension FleetEngine {
         // A resume acts on the queue right away, not after an idle backoff.
         if !value { pollSoon() }
         Log.info("engine", value ? "paused (no new VMs will be started)" : "resumed")
+        // Relay accounts only (a no-op without one): its dashboard shows the machine paused too.
+        await syncRelayPause(value)
     }
 
     /// `includeUsage: false` skips the CPU/RAM sampling (a caller that shows
@@ -232,6 +234,8 @@ extension FleetEngine {
         status.running = state.running
         status.paused = state.paused
         status.runtime = runtime.id.rawValue
+        let relay = await relayStatus()
+        status.relay = relay.isEmpty ? nil : relay
         // The UI surfaces this while paused so a deliberate pause doesn't
         // read as stuck — including when the queue gets re-checked.
         status.autoResume = config.autoResume

@@ -106,6 +106,17 @@ public enum FleetStatusFormatter {
     // MARK: - Report (CLI)
 
     /// The multi-line `kinhin status` report, VMs included.
+    /// One Kinhin Relay account: its connection, pause, and the jobs here and waiting.
+    static func relayLine(_ relay: RelayAccountStatus) -> String {
+        if let error = relay.error { return "\(relay.account) stopped: \(error)" }
+        var parts = [relay.connected ? "connected" : "connecting"]
+        if relay.paused { parts.append("paused" + (relay.pausedBy.map { " by \($0)" } ?? "")) }
+        parts.append("\(relay.running) running, \(relay.queued) starting")
+        if relay.waiting > 0 { parts.append("\(relay.waiting) waiting for a slot") }
+        if relay.spilledLastHour > 0 { parts.append("\(relay.spilledLastHour) sent elsewhere in the last hour") }
+        return "\(relay.account) " + parts.joined(separator: ", ")
+    }
+
     public static func report(_ status: FleetStatus, now: Date = Date()) -> String {
         var lines: [String] = []
         lines.append("engine:    \(state(status))")
@@ -129,6 +140,7 @@ public enum FleetStatusFormatter {
         if let err = status.lastError {
             lines.append("last error: \(err)")
         }
+        for relay in status.relay ?? [] { lines.append("relay:     \(relayLine(relay))") }
         if status.records.isEmpty {
             lines.append("no VMs")
         } else {
