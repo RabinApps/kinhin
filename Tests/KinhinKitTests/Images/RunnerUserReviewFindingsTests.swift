@@ -17,7 +17,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         return dir
     }
 
-    /// The prelude with `uname`, `sudo` and the home lookup stubbed, as the user running the test.
+    /// The prelude with `uname`, `sudo`, `launchctl` and the home lookup stubbed, as the user running the test.
     private func prelude(os: String, home: String) -> String {
         """
         set -euo pipefail
@@ -28,6 +28,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         uname() { echo \(os); }
         kinhin_home_of() { printf '%s' "/home/$1"; }
         sudo() { printf '%s\\n' "$@"; }
+        launchctl() { shift 2; "$@"; }
         """
     }
 
