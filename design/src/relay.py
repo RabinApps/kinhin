@@ -51,6 +51,9 @@ def multi_col():
         sp(),
         vcol(hrow(btn("Self-host with one-click deploy"), fill=False),
              T("Deploys your own relay with alchemy.new, then signs this Mac in to it.", 11, 400, TX2, fill=True), gap=4),
+        vcol(T("If you already run a relay, enter its address to sign this Mac in to it.", 11, 400, TX2, fill=True),
+             hrow(f'<Frame name="Relay address" flex="row" w="fill" px={{8}} py={{5}} rounded={{6}} bg="{SURF}" stroke="{BOR}">'
+                  f'{T("https://relay.example.com", 13, 400, TX2)}</Frame>', btn("Sign in"), gap=8), gap=4),
         vcol(hrow(btn("Use the hosted service", "p"), fill=False),
              T("7-day free trial", 11, 600, OKT), gap=4),
         gap=10)
