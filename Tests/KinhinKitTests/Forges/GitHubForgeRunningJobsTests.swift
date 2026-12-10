@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// GitHub assigns a job to any runner carrying all of its `runs-on:` labels, and a fleet's runners can carry labels
 /// the fleet's own set lacks (a Linux container pool's `linux`, a general name). Running jobs therefore come back
 /// unfiltered, for attribution to match by runner name; queued demand still filters by the fleet's labels.
