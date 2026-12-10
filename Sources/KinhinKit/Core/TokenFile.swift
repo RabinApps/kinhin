@@ -32,16 +32,41 @@ struct TokenFile: Sendable {
     static let keyFileEnvironmentName = "KINHIN_TOKEN_KEY_FILE"
     static let credentialName = "kinhin-token-key"
 
-    /// The key material the operator supplied, or nil. An unreadable or empty key file throws rather than
-    /// quietly falling back to plain storage.
+    /// Where the key comes from, in the order they are tried.
+    enum KeySource: String, Sendable {
+        case none
+        case environment
+        case keyFile
+        case credential
+        case sealed
+    }
+
+    private var keyFilePath: (source: KeySource, path: String)? {
+        if let path = environment[Self.keyFileEnvironmentName], !path.isEmpty { return (.keyFile, path) }
+        if let directory = environment["CREDENTIALS_DIRECTORY"], !directory.isEmpty {
+            let candidate = URL(fileURLWithPath: directory).appendingPathComponent(Self.credentialName).path
+            if FileManager.default.fileExists(atPath: candidate) { return (.credential, candidate) }
+        }
+        return nil
+    }
+
+    var seal: TokenKeySeal {
+        TokenKeySeal(directory: url.deletingLastPathComponent(), environment: environment)
+    }
+
+    /// The source `keyMaterial()` will use, without reading it.
+    var keySource: KeySource {
+        if let value = environment[Self.keyEnvironmentName], !value.isEmpty { return .environment }
+        if let found = keyFilePath { return found.source }
+        return seal.exists ? .sealed : .none
+    }
+
+    /// The key material the operator supplied or `systemd-creds` sealed, or nil. An unreadable or empty key file, or a
+    /// sealed key that will not open, throws rather than quietly falling back to plain storage.
     func keyMaterial() throws -> Data? {
         if let value = environment[Self.keyEnvironmentName], !value.isEmpty { return Data(value.utf8) }
-        var path = environment[Self.keyFileEnvironmentName]
-        if path == nil, let directory = environment["CREDENTIALS_DIRECTORY"], !directory.isEmpty {
-            let candidate = URL(fileURLWithPath: directory).appendingPathComponent(Self.credentialName).path
-            if FileManager.default.fileExists(atPath: candidate) { path = candidate }
-        }
-        guard let path, !path.isEmpty else { return nil }
+        guard let found = keyFilePath else { return try seal.unseal() }
+        let path = found.path
         var data = try Data(contentsOf: URL(fileURLWithPath: path))
         while let last = data.last, last == 0x0A || last == 0x0D { data.removeLast() }
         guard !data.isEmpty else {
@@ -51,10 +76,7 @@ struct TokenFile: Sendable {
     }
 
     /// Whether a key is configured, for `doctor`.
-    var isEncrypting: Bool {
-        // An unreadable key file reads as "no key" here; `entries()` and `set` still throw on it.
-        ((try? keyMaterial()) ?? nil) != nil
-    }
+    var isEncrypting: Bool { keySource != .none }
 
     private static func symmetricKey(_ material: Data) -> SymmetricKey {
         HKDF<SHA256>.deriveKey(
@@ -77,6 +99,15 @@ struct TokenFile: Sendable {
         }
         return try AES.GCM.open(
             AES.GCM.SealedBox(combined: combined), using: Self.symmetricKey(material))
+    }
+
+    /// Whether the file on disk is already an encrypted envelope.
+    private var hasEnvelope: Bool {
+        // An unreadable file is not an envelope we can act on; `entries()` reports the real read error.
+        guard FileManager.default.fileExists(atPath: url.path), let data = try? Data(contentsOf: url) else {
+            return false
+        }
+        return isEnvelope(data) != nil
     }
 
     private func isEnvelope(_ data: Data) -> Envelope? {
@@ -107,14 +138,20 @@ struct TokenFile: Sendable {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             var data = try encoder.encode(all)
-            if let material = try keyMaterial() {
+            var key = try keyMaterial()
+            if key == nil, seal.optedIn, !hasEnvelope {
+                // First encrypted write with the opt-in: seal a new key. A host that cannot (no systemd-creds, or
+                // the host key needs root) keeps the plain 0600 file, as it did before the opt-in.
+                do { key = try seal.sealIfNeeded() } catch {
+                    Log.warn("tokens", "could not seal a token key with systemd-creds: \(error.localizedDescription)")
+                }
+            }
+            if let material = key {
                 let sealed = try AES.GCM.seal(data, using: Self.symmetricKey(material))
                 guard let combined = sealed.combined else { throw CocoaError(.fileWriteUnknown) }
                 data = try encoder.encode(
                     Envelope(v: 1, alg: Self.algorithm, data: combined.base64EncodedString()))
-            } else if FileManager.default.fileExists(atPath: url.path),
-                isEnvelope(try Data(contentsOf: url)) != nil
-            {
+            } else if hasEnvelope {
                 // `entries()` above already threw without a key; this guards the same case explicitly.
                 throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: url.path])
             }

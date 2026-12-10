@@ -293,15 +293,16 @@ extension RunnerBootstrap {
             """
     }
 
-    /// The Linux helper's first check: a runner with neither root nor sudo cannot install anything per job (apt and
+    /// The Linux helper's first check: a runner with neither root nor passwordless sudo (a `kinhin-rN` user has
+    /// the `sudo` binary but no right to use it) cannot install anything per job (apt and
     /// /usr/local/bin both need root), so it fails here with the fix instead of partway through an install. Empty
     /// for macOS, whose helper is unchanged.
     private static func privilegeGuardFunction(platform: ToolchainPlatform) -> String {
         guard platform == .linux else { return "" }
         let lines = [
             "kt_require_privilege() {",
-            "  if [ \"$(id -u)\" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then",
-            "    echo \"kinhin-toolchain: this runner has neither root nor sudo, so per-job installs cannot run here.\" >&2",
+            "  if [ \"$(id -u)\" -ne 0 ] && ! sudo -n true >/dev/null 2>&1; then",
+            "    echo \"kinhin-toolchain: this runner has neither root nor passwordless sudo, so per-job installs cannot run here.\" >&2",
             "    echo \"  The tools must be baked into the image: set toolchains: on the container section or pool,\" >&2",
             "    echo \"  then run 'kinhin image prepare' (it runs as root).\" >&2",
             "    echo \"  See docs/toolchains.md#which-install-path-fits-your-runner\" >&2",

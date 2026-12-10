@@ -355,12 +355,19 @@ and it decides whether a job can install anything itself:
 | --- | --- | --- |
 | **root** (the default container image) | Yes | Yes: apt, mise and the prerequisites all install |
 | **Non-root with passwordless `sudo`** (Tart Linux `admin`) | Yes | Yes: apt and `/usr/local/bin` go through `sudo` |
-| **Non-root, no `sudo`** | Yes: the only path that works | **No.** Fails on the first `apt-get` (see below) |
+| **Non-root, no `sudo` rights** (`kinhin-rN` by default) | Yes: the only path that works | **No.** Exits at once (see below) |
 | **macOS** (Tart `admin` or host) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
 
 **The rule for a runner without root or sudo: bake everything it needs into the image.** A bake runs as root in the
 Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
 work for that runner.
+
+With `runners_per_vm` above 1 on GitHub, Gitea or Forgejo, jobs run as `kinhin-rN` and have no sudo by default. To let
+them use `sudo`, set `runner_user_sudo: true` (each runner can then read its siblings' credentials) or
+`runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Linux images that kinhin bakes include
+`sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image).
 
 ### What a no-sudo Linux runner must have baked
 
@@ -374,9 +381,8 @@ A job on a non-root Linux container cannot run `apt-get`, `mise` writes to `/usr
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# Packages kinhin's install steps and common actions need. Missing `unzip` breaks supabase/setup-cli;
-# libatomic1 breaks pnpm/action-setup (its pnpm binary won't load without it).
-apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip libatomic1
+# kinhin's bake already installs git, jq, sudo, unzip, libatomic1 and CA certificates.
+apt-get install -y --no-install-recommends curl xz-utils
 # mise, in the system path, so non-root jobs can use it without writing anything
 curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
 ```
@@ -406,13 +412,13 @@ Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the t
   `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
 - The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
   Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
-- `kinhin-ci-linux` already has `curl`, `git` and `xz`, but not `unzip`, so a no-sudo job that needs `unzip` fails
-  until it is baked.
+- `kinhin-ci-linux`, baked by an older build, had `curl`, `git` and `xz`, but not `unzip`. Current bakes install
+  `unzip`.
 
 The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
 its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
-the runner has neither root nor sudo and names the bake as the fix. The helper's guard only checks that `sudo` exists,
-so a runner whose `sudo` needs a password still runs the install and fails there.
+the runner has neither root nor passwordless sudo and names the bake as the fix. A `sudo` that asks for a password
+counts as no sudo.
 
 ## Per-job toolchains
 

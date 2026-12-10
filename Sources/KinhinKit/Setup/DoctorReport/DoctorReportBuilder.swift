@@ -36,6 +36,9 @@ public struct DoctorReportBuilder: Sendable {
     let softnetInstalled: Bool?
     /// Where the daemon records an unpinned guest SSH host key (tests point it elsewhere).
     let hostKeyMarker: URL?
+    /// Whether this host keeps tokens in a plain file (fixture). nil asks the real token file; always false where the
+    /// Keychain holds the tokens.
+    let tokenFileIsPlain: Bool?
     /// The fleet's runner VM records; nil reads the live store — the same
     /// read `kinhin image list` makes. The prune suggestion needs them so an
     /// image a runner is on is never counted as wastable.
@@ -84,6 +87,7 @@ public struct DoctorReportBuilder: Sendable {
         osVersion: OperatingSystemVersion? = nil,
         softnetInstalled: Bool? = nil,
         hostKeyMarker: URL? = nil,
+        tokenFileIsPlain: Bool? = nil,
         checkTokens: Bool = false,
         tokenCheck: @escaping @Sendable (AccountConfig, String) async -> TokenHealthCheck.Report = {
             await TokenHealthCheck.account($0, token: $1)
@@ -117,6 +121,7 @@ public struct DoctorReportBuilder: Sendable {
         self.osVersion = osVersion
         self.softnetInstalled = softnetInstalled
         self.hostKeyMarker = hostKeyMarker
+        self.tokenFileIsPlain = tokenFileIsPlain
         self.checkTokens = checkTokens
         self.tokenCheck = tokenCheck
         self.fleet = fleet
@@ -319,10 +324,16 @@ public struct DoctorReportBuilder: Sendable {
         let diskPressure = Self.diskPressureSection(config: parsed, host: resolvedHost)
         let capacitySection = Self.capacitySection(config: parsed, host: resolvedHost)
 
+        #if canImport(Security)
+            let tokenFileIsPlain = false
+        #else
+            let tokenFileIsPlain = self.tokenFileIsPlain ?? (TokenFile.forService("doctor").keySource == .none)
+        #endif
         let security = Self.securitySection(
             config: parsed, softnetInstalled: softnetInstalled, tartHealthy: Self.tartSection(from: resolvedTart).ok,
             hostKeyUnpinned: GuestHostKeyPinning.recordedFallback(
                 marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL),
+            tokenFileIsPlain: tokenFileIsPlain,
             usesTart: parsed?.usesTart(host: resolvedHost) ?? true)
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".

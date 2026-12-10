@@ -29,7 +29,8 @@ final class DoctorSecuritySectionTests: XCTestCase {
             host: host, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
             config: .loaded(cfg), authLoad: { _ in "tok" }, accountLoad: { _, _ in "tok" },
             softnetInstalled: softnetInstalled,
-            hostKeyMarker: FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-no-marker-\(UUID())")
+            hostKeyMarker: FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-no-marker-\(UUID())"),
+            tokenFileIsPlain: false
         ).build()
     }
 
@@ -257,6 +258,15 @@ final class DoctorSecuritySectionTests: XCTestCase {
 
         let advisoryOnly = await report(sharedConfig(), softnetInstalled: false)
         XCTAssertEqual(advisoryOnly.ready, healthy.ready, "advisories do not change readiness")
+    }
+
+    func testAPlainTokenFileIsAnAdvisoryOnlyWhenTheHostKeepsTokensInOne() {
+        let plain = DoctorReportBuilder.securitySection(
+            config: config(softnet: true), softnetInstalled: true, tokenFileIsPlain: true)
+        XCTAssertTrue(try XCTUnwrap(plain).warnings.contains { $0.contains("plain owner-only file") })
+        let sealed = DoctorReportBuilder.securitySection(
+            config: config(softnet: true), softnetInstalled: true, tokenFileIsPlain: false)
+        XCTAssertEqual(try XCTUnwrap(sealed).warnings, [])
     }
 
     func testPlainTextShowsSoftnetStateAndAdvisories() async {
