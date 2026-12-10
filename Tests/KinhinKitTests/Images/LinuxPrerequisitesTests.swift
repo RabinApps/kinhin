@@ -53,6 +53,23 @@ final class LinuxPrerequisitesTests: XCTestCase {
         XCTAssertTrue(result.stdout.contains("install: some-pkg"), result.stdout)
     }
 
+    func testALibraryIsInstalledOnlyWhenDpkgDoesNotHaveIt() async throws {
+        // A fake `dpkg-query` (a shell function): one package installed, one removed with its config left behind.
+        let stub =
+            "dpkg-query() { case \"$3\" in here) echo 'install ok installed';; "
+            + "*) echo 'deinstall ok config-files';; esac; }\n"
+        let script = RunnerBootstrap.linuxPrerequisitesScript(tools: [], libraries: ["here", "gone"])
+            .replacingOccurrences(of: "/etc/ssl/certs/ca-certificates.crt", with: "/etc/hosts")
+            .replacingOccurrences(of: "apt-get update -qq", with: "echo '(update)'")
+            .replacingOccurrences(
+                of: "apt-get install -y --no-install-recommends $need", with: "echo \"install:$need\"")
+        let result = try await Shell().run(
+            ["/bin/bash", "-c", "set -euo pipefail\n" + stub + script], cwd: nil, timeout: 10)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        XCTAssertTrue(result.stdout.contains("install: gone"), result.stdout)
+        XCTAssertFalse(result.stdout.contains("here"), result.stdout)
+    }
+
     func testPrerequisitesAreANoOpWhenEverythingIsPresent() async throws {
         // `true`, `sh`, and `ls` exist everywhere; with the certificate check
         // satisfied the script must not touch apt.
