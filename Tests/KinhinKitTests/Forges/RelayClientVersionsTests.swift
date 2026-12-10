@@ -34,4 +34,15 @@ final class RelayClientVersionsTests: XCTestCase {
         XCTAssertEqual(info.trialDaysLeft(now: now), 2)
         XCTAssertNil(RelayMachineInfo(json: ["machine": ["id": "m", "name": "Studio"]]).trialDaysLeft())
     }
+
+    func testASelfHostAddressGetsHTTPOnlyOnThisMac() throws {
+        XCTAssertEqual(RelayOnboarding.serverAddress(" localhost:3000 "), "http://localhost:3000")
+        XCTAssertEqual(RelayOnboarding.serverAddress("127.0.0.1:3000"), "http://127.0.0.1:3000")
+        XCTAssertEqual(RelayOnboarding.serverAddress("relay.example.com"), "https://relay.example.com")
+        XCTAssertEqual(RelayOnboarding.serverAddress("http://localhost:3000"), "http://localhost:3000")
+        XCTAssertEqual(
+            try RelayCredentials.server(from: RelayOnboarding.serverAddress("localhost:3000")).absoluteString,
+            "http://localhost:3000")
+        XCTAssertThrowsError(try RelayCredentials.server(from: "http://relay.example.com"))
+    }
 }

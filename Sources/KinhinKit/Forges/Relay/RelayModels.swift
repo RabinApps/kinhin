@@ -62,7 +62,7 @@ public struct RelayCredentials: Sendable, Equatable {
 
 /// Kinhin Relay's problems that are not plain HTTP statuses.
 public enum RelayError: LocalizedError, CategorizedError, Equatable, Sendable {
-    /// The account's server is not an https URL.
+    /// The account's server is not an https URL (or an http one on this Mac).
     case badServer(String)
     /// The account has no machine id (it was never claimed).
     case badMachineID(String)
@@ -102,7 +102,8 @@ public enum RelayError: LocalizedError, CategorizedError, Equatable, Sendable {
         switch self {
         case .badServer(let text):
             return
-                "'\(text)' is not a Kinhin Relay server URL: use https://… (for example \(RelayCredentials.defaultServer))"
+                "'\(text)' is not a Kinhin Relay server URL: use https://… (for example \(RelayCredentials.defaultServer)), "
+                + "or http://localhost:… for a relay on this Mac"
         case .badMachineID(let id):
             return "'\(id)' is not a Kinhin Relay machine id. Sign this Mac in again: kinhin auth relay"
         case .signInRefused(let why):

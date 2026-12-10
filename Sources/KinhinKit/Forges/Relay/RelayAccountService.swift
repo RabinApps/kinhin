@@ -150,11 +150,23 @@ public enum RelayOnboarding {
     /// The hosted service, signed in to with the device flow.
     public static let hostedServer = RelayCredentials.defaultServer
 
-    /// Whether `address` is a Kinhin Relay: an https address whose OpenAPI document names the kinhin client range.
-    /// The self-host sheet checks the address with this before it starts a sign-in.
+    /// The address someone typed for a self-hosted relay, with a scheme: as typed when it has one, otherwise
+    /// `http://` for this Mac (`localhost:3000`, `127.0.0.1:3000`) and `https://` for anything else. Plain http
+    /// still signs in only to loopback, the same rule `kinhin start --relay` and `KINHIN_RELAY_URL` follow.
+    public static func serverAddress(_ typed: String) -> String {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains("://") else { return text }
+        let host = URL(string: "http://\(text)")?.host ?? ""
+        return (ForgeHTTP.isLoopback(host: host) ? "http://" : "https://") + text
+    }
+
+    /// Whether `address` is a Kinhin Relay: an https address (or http on this Mac) whose OpenAPI document
+    /// names the kinhin client range. The self-host sheet checks the address with this before it starts a
+    /// sign-in.
     public static func isRelay(_ address: String) async -> Bool {
-        // Not an https address (or not a URL at all) is simply not a relay here.
-        guard let server = try? RelayCredentials.server(from: address, allowInsecureHTTP: false) else { return false }
+        // An address that is neither https nor loopback http (or not a URL at all) is simply not a relay here.
+        guard let server = try? RelayCredentials.server(from: serverAddress(address), allowInsecureHTTP: false)
+        else { return false }
         return await RelayClient(server: server).clientRange() != nil
     }
 }

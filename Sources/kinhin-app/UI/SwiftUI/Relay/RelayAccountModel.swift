@@ -190,9 +190,10 @@ final class RelayAccountModel {
         if let url = RelayOnboarding.selfHostDeployURL { openURL(url) }
     }
 
-    /// Checks the pasted address, then signs in to it.
+    /// Checks the pasted address (https, or http on this Mac), then signs in to it.
     func signInSelfHosted() {
-        let address = selfHostAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        // `localhost:3000` gets http://, a bare host name https://, the same as the CLI's --relay.
+        let address = RelayOnboarding.serverAddress(selfHostAddress)
         guard !address.isEmpty else { return }
         signIn = .checking
         selfHostError = nil
