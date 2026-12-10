@@ -12,7 +12,6 @@ final class WorkflowRouteCommandTests: XCTestCase {
     private var scratch: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("kinhin-workflow-route-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -20,7 +19,6 @@ final class WorkflowRouteCommandTests: XCTestCase {
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: scratch)
-        try await super.tearDown()
     }
 
     private var configURL: URL { scratch.appendingPathComponent("config.yaml") }

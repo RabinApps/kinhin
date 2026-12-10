@@ -13,15 +13,20 @@ public enum Daemon {
     /// or the plist cannot be read.
     public static var plistBinaryPath: String? {
         guard let url = agentPlistURL else { return nil }
-        // Documented above: no readable plist means no installed binary path.
-        guard let plist = try? Data(contentsOf: url),
-            // An unparseable plist is the same "no binary path" answer.
-            let root = try? PropertyListSerialization.propertyList(
-                from: plist, options: [],
-                format: nil) as? [String: Any],
-            let args = root["ProgramArguments"] as? [String], args.count > 0
-        else { return nil }
-        return args[0]
+        #if os(Linux)
+            // An unreadable unit means no installed binary path, as with the plist.
+            return (try? String(contentsOf: url, encoding: .utf8)).flatMap(systemdBinaryPath(unit:))
+        #else
+            // Documented above: no readable plist means no installed binary path.
+            guard let plist = try? Data(contentsOf: url),
+                // An unparseable plist is the same "no binary path" answer.
+                let root = try? PropertyListSerialization.propertyList(
+                    from: plist, options: [],
+                    format: nil) as? [String: Any],
+                let args = root["ProgramArguments"] as? [String], args.count > 0
+            else { return nil }
+            return args[0]
+        #endif
     }
 
     /// Whether the LaunchAgent plist points at a binary that no longer exists

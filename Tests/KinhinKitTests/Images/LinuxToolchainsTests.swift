@@ -414,8 +414,8 @@ final class LinuxToolchainsTests: XCTestCase {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-c", "set -euo pipefail\nPATH=\"\(dir.path):$PATH\"\n\(aptSection)"]
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
         let installed = try String(contentsOf: dir.appendingPathComponent("installed"), encoding: .utf8)
         XCTAssertEqual(installed, "libcurl4\ntzdata\n")

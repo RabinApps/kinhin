@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class GiteaClientTests: XCTestCase {
     private func makeClient(instance: String = "https://gitea.example.com", scope: String = "acme/api") -> GiteaClient {
         let config = URLSessionConfiguration.ephemeral

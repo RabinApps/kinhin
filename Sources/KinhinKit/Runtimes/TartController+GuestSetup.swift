@@ -48,7 +48,7 @@ extension TartController {
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
         do {
-            try process.run()
+            try process.runWithClearSignalMask()
         } catch {
             throw TartError.commandFailed(what: "run --disk \(name)", stderr: error.localizedDescription)
         }

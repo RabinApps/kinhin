@@ -113,31 +113,38 @@ extension DoctorReport {
         }
         func more(_ text: String) { lines.append("              \(text)") }
 
-        row("macOS", ProcessInfo.processInfo.operatingSystemVersionString)
-        row("arch", host.arm64 ? "arm64 ✓" : "NOT arm64 — Tart requires Apple Silicon ✗")
+        row(RuntimeID.tart.runsOnThisHost ? "macOS" : "os", ProcessInfo.processInfo.operatingSystemVersionString)
+        if RuntimeID.tart.runsOnThisHost {
+            row("arch", host.arm64 ? "arm64 ✓" : "NOT arm64 — Tart requires Apple Silicon ✗")
+        } else {
+            row("arch", "\(LinuxPlatform.native.runnerLabel) ✓")
+        }
         row("cores", "\(host.logicalCores)")
         row("memory", "\(host.memoryGB) GB")
         row("free disk", "\(host.freeDiskGB) GB")
 
-        switch clt.state {
-        case "ok": row("clt", "Command Line Tools \(clt.version ?? "") ✓")
-        case "outdated": row("clt", "OUTDATED ✗ (\(clt.version ?? "?")) — Homebrew will refuse to build")
-        case "missing": row("clt", "NOT INSTALLED ✗ — Homebrew needs it to build from source")
-        default: row("clt", "xcode-select points nowhere ✗ — reinstall, then re-select")
-        }
-        if let fix = clt.fixCommand { row("clt fix", fix) }
-        if let hint = clt.fixHint { more(hint) }
+        // Command Line Tools and Tart exist only on macOS.
+        if RuntimeID.tart.runsOnThisHost {
+            switch clt.state {
+            case "ok": row("clt", "Command Line Tools \(clt.version ?? "") ✓")
+            case "outdated": row("clt", "OUTDATED ✗ (\(clt.version ?? "?")) — Homebrew will refuse to build")
+            case "missing": row("clt", "NOT INSTALLED ✗ — Homebrew needs it to build from source")
+            default: row("clt", "xcode-select points nowhere ✗ — reinstall, then re-select")
+            }
+            if let fix = clt.fixCommand { row("clt fix", fix) }
+            if let hint = clt.fixHint { more(hint) }
 
-        switch tart.state {
-        case "healthy": row("tart", "installed and launches ✓")
-        case "missing": row("tart", "NOT FOUND — install with: \(tart.repairCommands.first ?? "brew install tart")")
-        case "killedOnLaunch":
-            row("tart", "INSTALLED BUT KILLED ON LAUNCH ✗ (Gatekeeper/notarization)")
-        default: row("tart", "BROKEN ✗ (\(tart.reason ?? "unknown"))")
-        }
-        if !tart.ok, tart.state != "missing" {
-            row("tart fix", "roll back to the notarized Cirrus Labs build:")
-            tart.repairCommands.forEach(more)
+            switch tart.state {
+            case "healthy": row("tart", "installed and launches ✓")
+            case "missing": row("tart", "NOT FOUND — install with: \(tart.repairCommands.first ?? "brew install tart")")
+            case "killedOnLaunch":
+                row("tart", "INSTALLED BUT KILLED ON LAUNCH ✗ (Gatekeeper/notarization)")
+            default: row("tart", "BROKEN ✗ (\(tart.reason ?? "unknown"))")
+            }
+            if !tart.ok, tart.state != "missing" {
+                row("tart fix", "roll back to the notarized Cirrus Labs build:")
+                tart.repairCommands.forEach(more)
+            }
         }
 
         if let container {

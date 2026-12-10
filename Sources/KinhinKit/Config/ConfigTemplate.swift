@@ -3,6 +3,10 @@ import Foundation
 extension ConfigLoader {
     /// The commented default template written by `kinhin config init`.
     public static func template() -> String {
+        RuntimeID.tart.runsOnThisHost ? macTemplate() : linuxTemplate()
+    }
+
+    private static func macTemplate() -> String {
         """
         # kinhin configuration
         # Location: ~/Library/Application Support/Kinhin/config.yaml

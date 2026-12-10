@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// A destination for alerts. Delivery is best effort: the dispatcher logs a throw and carries on.
 protocol AlertSink: Sendable {
     func send(_ event: AlertEvent) async throws

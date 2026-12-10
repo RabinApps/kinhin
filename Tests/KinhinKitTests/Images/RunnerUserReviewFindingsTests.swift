@@ -17,7 +17,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         return dir
     }
 
-    /// The prelude with `uname`, `sudo` and the home lookup stubbed, as the user running the test.
+    /// The prelude with `uname`, `sudo`, `launchctl` and the home lookup stubbed, as the user running the test.
     private func prelude(os: String, home: String) -> String {
         """
         set -euo pipefail
@@ -28,6 +28,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         uname() { echo \(os); }
         kinhin_home_of() { printf '%s' "/home/$1"; }
         sudo() { printf '%s\\n' "$@"; }
+        launchctl() { shift 2; "$@"; }
         """
     }
 
@@ -122,6 +123,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
     // MARK: R3: shared caches
 
     func testEachRunnerUserGetsItsOwnSharedCacheDirectory() async throws {
+        try XCTSkipIf(hostIsLinux, "simulates a macOS guest with BSD stat")
         let exports = RunnerBootstrap.cacheEnvExports(
             cacheEnvs: [ToolchainCacheEnv(variable: "GRADLE_USER_HOME", subdirectory: "gradle")],
             mountPath: "/mnt/cache")

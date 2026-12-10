@@ -1,5 +1,10 @@
-import CryptoKit
 import Foundation
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 // MARK: - Shell prelude and toolchain copies for per-runner Unix users
 
@@ -94,7 +99,10 @@ extension RunnerBootstrap {
     ///   is put first too, as the runner's copy of it: `gem install --user-install` executables (fastlane) are on no
     ///   login profile's PATH. The template home is listed, not the runner's, since the SSH user cannot read a 0700
     ///   runner home. On Linux
-    ///   `runuser` is reached through `$kinhin_sudo`: it refuses callers that are not root.
+    ///   `runuser` is reached through `$kinhin_sudo`: it refuses callers that are not root. On macOS `sudo -H -u`
+    ///   runs inside `launchctl asuser <uid>` (also through `$kinhin_sudo`: it needs root). `sudo -u` alone keeps the
+    ///   SSH user's launchd context, where launchd refuses the runner user's `/usr/bin/nohup` ("can't detach from
+    ///   console: Inappropriate ioctl for device", exit 127), so every job step that calls `nohup` would fail.
     static let runnerUserPrelude = """
         if [ -z "${HOME:-}" ]; then HOME="$(eval "printf '%s' ~$(id -un)")"; export HOME; fi
         kinhin_sudo=""
@@ -260,7 +268,8 @@ extension RunnerBootstrap {
           elif [ "$(uname -s)" = Linux ]; then
             $kinhin_sudo runuser -u "$kinhin_user" -- "$@"
           else
-            sudo -H -u "$kinhin_user" -- "$@"
+            kinhin_uid="$(id -u "$kinhin_user")" || return 1
+            $kinhin_sudo launchctl asuser "$kinhin_uid" sudo -H -u "$kinhin_user" -- "$@"
           fi
         }
         """

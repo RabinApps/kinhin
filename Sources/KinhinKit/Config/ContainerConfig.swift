@@ -29,7 +29,7 @@ extension KinhinConfig {
             image: String, cpus: Int = defaultCPUs, memoryGB: Int = defaultMemoryGB, labels: [String]? = nil,
             baseImage: String? = nil, fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false,
             dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            platform: LinuxPlatform = .arm64, pools: [Pool] = [], enabled: Bool = true,
+            platform: LinuxPlatform = .native, pools: [Pool] = [], enabled: Bool = true,
             registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
             toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
         ) {

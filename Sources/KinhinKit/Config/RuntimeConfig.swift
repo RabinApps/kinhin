@@ -50,8 +50,8 @@ extension KinhinConfig {
         }
 
         public init(
-            defaultRuntime: RuntimeID = .tart, budget: [String: Double] = [:], routes: [Route] = [],
-            tartEnabled: Bool = true, borrowIdle: Bool = false
+            defaultRuntime: RuntimeID = .platformDefault, budget: [String: Double] = [:], routes: [Route] = [],
+            tartEnabled: Bool = RuntimeID.tart.runsOnThisHost, borrowIdle: Bool = false
         ) {
             self.borrowIdle = borrowIdle
             self.tartEnabled = tartEnabled
@@ -85,5 +85,5 @@ extension KinhinConfig {
     }
 
     /// Whether the Tart VM pool takes jobs (`runtimes.tart.enabled`, default true).
-    public var tartEnabled: Bool { runtimes?.tartEnabled ?? true }
+    public var tartEnabled: Bool { runtimes?.tartEnabled ?? RuntimeID.tart.runsOnThisHost }
 }

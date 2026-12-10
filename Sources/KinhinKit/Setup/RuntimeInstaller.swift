@@ -133,6 +133,16 @@ public enum RuntimeInstaller {
                     manualURL: URL(string: "https://github.com/apple/container/releases")
                 )
             ]
+        case .docker where !RuntimeID.tart.runsOnThisHost:
+            return [
+                InstallOption(
+                    id: "docker-engine",
+                    title: "Docker Engine",
+                    detail: "Install it with your distribution's instructions, then add your user to the docker group.",
+                    commands: [],
+                    manualURL: URL(string: "https://docs.docker.com/engine/install/")
+                )
+            ]
         case .docker:
             return [
                 InstallOption(

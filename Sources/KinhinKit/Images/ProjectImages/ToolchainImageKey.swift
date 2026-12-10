@@ -1,5 +1,10 @@
-import CryptoKit
 import Foundation
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// Identity of a derived per-project image: a stable hash of the resolved
 /// toolchain set, the platform, the cache-share setting and the base image

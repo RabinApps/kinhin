@@ -1,7 +1,13 @@
-import CryptoKit
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 final class RunnerDownloadVerificationTests: XCTestCase {
     private var dir: URL!
@@ -31,13 +37,13 @@ final class RunnerDownloadVerificationTests: XCTestCase {
             expectedDigestCommand: "cat \(RunnerBootstrap.shellQuote(digestFile.path))")
 
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-c", "set -euo pipefail\ncd \(RunnerBootstrap.shellQuote(dir.path))\n" + script]
         let errPipe = Pipe()
         process.standardError = errPipe
-        try process.run()
+        try process.runWithClearSignalMask()
         let err = errPipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        process.waitForExit()
         return (
             process.terminationStatus, String(decoding: err, as: UTF8.self),
             FileManager.default.fileExists(atPath: dir.appendingPathComponent("runner.bin").path)
@@ -108,8 +114,8 @@ final class RunnerDownloadVerificationTests: XCTestCase {
         process.arguments = ["-c", "printf '\(sums)' | \(pipeline)"]
         let out = Pipe()
         process.standardOutput = out
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         let digest = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         XCTAssertEqual(digest.trimmingCharacters(in: .whitespacesAndNewlines), "bbb")
     }
@@ -126,8 +132,8 @@ final class RunnerDownloadVerificationTests: XCTestCase {
         process.arguments = ["-c", "printf '\(sums)' | \(pipeline)"]
         let out = Pipe()
         process.standardOutput = out
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         let digest = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         XCTAssertEqual(digest.trimmingCharacters(in: .whitespacesAndNewlines), "bbb")
     }
@@ -137,7 +143,7 @@ final class RunnerDownloadVerificationTests: XCTestCase {
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-n", "-c", script]
         try? process.run()
-        process.waitUntilExit()
+        process.waitForExit()
         return process.terminationStatus
     }
 }

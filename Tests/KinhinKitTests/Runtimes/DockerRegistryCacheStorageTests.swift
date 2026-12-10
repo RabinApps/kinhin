@@ -1,8 +1,13 @@
-import CryptoKit
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// The Docker Hub cache's data directory checked from the host: a link whose blob the proxy TTL expired (the
 /// `unexpected EOF` of #107), an empty blob, a corrupt blob and a tag whose manifest is gone are found, and a repair

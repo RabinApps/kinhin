@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The HTTP calls the Ollama advisors make, against one server. Plain
 /// `URLSession` with JSON bodies: the `/v1/systemone` decision endpoint is not
 /// in Ollama's client libraries, so one thin client serves both tiers, and

@@ -198,17 +198,17 @@ final class ConfigValidateTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "no write handle on \(file.path)"])
         }
         let fd = FileHandle.standardOutput.fileDescriptor
-        let saved = Darwin.dup(fd)
-        Darwin.fflush(stdout)
-        Darwin.dup2(out.fileDescriptor, fd)
+        let saved = dup(fd)
+        fflush(nil)
+        dup2(out.fileDescriptor, fd)
         defer {
-            Darwin.fflush(stdout)
-            Darwin.dup2(saved, fd)
-            Darwin.close(saved)
+            fflush(nil)
+            dup2(saved, fd)
+            close(saved)
             try? out.close()
         }
         try body()
-        Darwin.fflush(stdout)
+        fflush(nil)
         return try String(contentsOf: file, encoding: .utf8)
     }
 }

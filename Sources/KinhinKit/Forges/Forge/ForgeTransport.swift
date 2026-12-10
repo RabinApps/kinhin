@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - ForgeAPIError
 
 /// The API failures every forge's REST surface can return, in one type, so

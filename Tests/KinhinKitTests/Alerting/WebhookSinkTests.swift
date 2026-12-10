@@ -4,6 +4,10 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class WebhookSinkTests: XCTestCase {
     private final class FakeHTTP: AlertHTTP {
         struct Call {

@@ -17,14 +17,14 @@ final class RPCClientErrorTests: XCTestCase {
     }
 
     private func bindListener(at socketURL: URL) -> Int32 {
-        let listener = socket(AF_UNIX, SOCK_STREAM, 0)
+        let listener = socket(AF_UNIX, streamSocketType, 0)
         XCTAssertGreaterThanOrEqual(listener, 0)
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: Array(socketURL.path.utf8)) }
         let bound = withUnsafePointer(to: &addr) { ptr in
             ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-                Darwin.bind(listener, sa, socklen_t(MemoryLayout<sockaddr_un>.size))
+                systemBind(listener, sa, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         XCTAssertEqual(bound, 0, "test socket must bind: \(socketURL.path)")

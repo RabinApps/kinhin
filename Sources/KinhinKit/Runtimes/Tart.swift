@@ -268,7 +268,7 @@ public struct TartController: TartControlling {
                 vm: name, status: finished.terminationStatus, reason: finished.terminationReason, tail: text)
         }
         do {
-            try process.run()
+            try process.runWithClearSignalMask()
         } catch {
             errors.fileHandleForReading.readabilityHandler = nil
             throw TartError.commandFailed(what: "run \(name)", stderr: error.localizedDescription)
@@ -377,13 +377,15 @@ extension KinhinConfig {
     /// True when the fleet can start on this host: tart is installed, or a
     /// Linux runtime is configured to run instead.
     public func canRunOnThisHost() -> Bool {
-        TartController.isInstalled(configuredPath: tartPath) || hasLinuxRuntime
+        guard RuntimeID.tart.runsOnThisHost else { return docker != nil }
+        return TartController.isInstalled(configuredPath: tartPath) || hasLinuxRuntime
     }
 
     /// The tart handle for an engine: the real controller when tart is
     /// installed, an inert stand-in for Linux-only fleets, else the usual
     /// "tart not found" error.
     public func makeTartControlling() throws -> TartControlling {
+        guard RuntimeID.tart.runsOnThisHost else { return UnavailableTart() }
         if TartController.isInstalled(configuredPath: tartPath) {
             let softnet = tartSoftnet == true
             // Fail at start-up rather than at the first job: with isolation

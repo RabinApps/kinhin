@@ -5,7 +5,7 @@ import XCTest
 
 /// Runs the isolated GitHub registration body end to end under bash, for both guest OSes, with every privileged or
 /// system command (`sudo`, `runuser`, `id`, `uname`, `useradd`, `usermod`, `getent`, `dscl`, `chown`, ACL `chmod`,
-/// `security`)
+/// `security`, `nohup`)
 /// replaced by a stub on PATH that logs its argv, and `config.sh` and `run.sh` stubs in the runner template. Agent
 /// directories, homes and the template live in a scratch directory; the home lookup and the macOS home `mkdir` are
 /// pointed there. `config.sh` fails for the runner names in `KH_FAIL_NAMES`. Not covered: real users, ownership and modes set by `chown`, `visudo`, and the Gitea and JIT bodies
@@ -43,10 +43,11 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             done
             exec "$@"
             """,
+            "launchctl": "echo \"launchctl $*\" >> \"$KH_LOG\"\nshift 2\nexec \"$@\"",
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
             "id": """
             case "${1:-}" in
-              -u) echo 1000 ;;
+              -u) case "${2:-}" in kinhin-r*) echo $((600 + ${2#kinhin-r})) ;; *) echo 1000 ;; esac ;;
               -un|-gn) echo admin ;;
               *) [ -e "$KH_STATE/users/$1" ] ;;
             esac
@@ -103,6 +104,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         for (name, body) in stubs {
             try write("#!/bin/bash\n" + body + "\n", to: bin.appendingPathComponent(name))
         }
+        // Any start with bare `nohup ./run.sh` uses the stub: the real one exits 127 without a login
+        // session (CI's sudo-started runner user), so `set -e` stops the script before any runner starts.
+        _ = try NohupStub.path(installingInto: bin, before: "/usr/bin:/bin")
         try write(
             """
             #!/bin/bash
@@ -199,6 +203,18 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                     XCTAssertLessThan(made, unlock)
                     XCTAssertLessThan(unlock, try index(calls) { $0.hasPrefix("run.sh") })
                 }
+            }
+
+            // macOS reaches each runner user, the start included, through its own launchd context; Linux never does.
+            let launchd = calls.filter { $0.hasPrefix("launchctl ") }
+            if os == "Linux" {
+                XCTAssertTrue(launchd.isEmpty, "\(launchd)")
+            } else {
+                XCTAssertTrue(
+                    launchd.allSatisfy { $0.hasPrefix("launchctl asuser 60") && $0.contains(" sudo -H -u kinhin-r") },
+                    "\(launchd)")
+                let inner = calls.filter { $0.hasPrefix("sudo -H -u ") }
+                XCTAssertEqual(launchd.count, inner.count, "a start outside asuser: \(calls)")
             }
 
             // Secret: written by the runner user before register reads it; nothing logs the token.
@@ -343,8 +359,13 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 name: "n", runnerCount: 2, isolatedUsers: false)
             if hostMode { body = body.replacingOccurrences(of: "cd ~/actions-runner\n", with: "") }
             let q = RunnerBootstrap.shellQuote
+            // The runners start with `nohup`, and the real one depends on who runs the test (see `NohupStub`).
+            let path = try NohupStub.path(
+                installingInto: harness.root.appendingPathComponent("nohup-bin"), before: "/usr/bin:/bin")
             let script = """
+                export PATH=\(q(path))
                 export KH_LOG=\(q(harness.log.path)) HOME=\(q(harness.admin.path))
+                export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
                 cd \(q(agent.path))
                 nohup() { trap '' HUP; exec "$@"; }
