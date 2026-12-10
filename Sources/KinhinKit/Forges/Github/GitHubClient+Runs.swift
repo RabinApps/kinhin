@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // GitHubClient — workflow runs and their jobs. Reads only documented
 // endpoints: org scope fans out per repository, bounded per poll.
 extension GitHubClient {

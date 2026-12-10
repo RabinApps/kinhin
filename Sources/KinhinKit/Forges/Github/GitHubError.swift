@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
     case unauthorized
     case forbidden(String)

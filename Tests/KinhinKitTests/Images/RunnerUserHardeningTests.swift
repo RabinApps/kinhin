@@ -168,6 +168,7 @@ final class RunnerUserHardeningTests: XCTestCase {
                 id() { echo 601; }
                 launchctl() { shift 2; "$@"; }
                 sudo() { printf '%s\\n' "$@"; }
+                runuser() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 true
                 """
             let result = try await bash(script)

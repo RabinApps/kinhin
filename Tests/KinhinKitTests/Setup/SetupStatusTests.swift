@@ -234,7 +234,9 @@ final class SetupStatusTests: XCTestCase {
         XCTAssertEqual(
             status.checks.first { $0.id == "account-token-github" }?.action, "replace_account_token",
             "a stored token stays replaceable (rotated/expired PATs are routine)")
-        XCTAssertTrue(status.checks.first { $0.id == "account-token-github" }?.detail.contains("Keychain") ?? false)
+        XCTAssertTrue(
+            status.checks.first { $0.id == "account-token-github" }?.detail.contains(KeychainTokenStore.storeName)
+                ?? false)
     }
 
     // MARK: - Provision script row — only when the config declares one

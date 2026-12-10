@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class AzureDevOpsForgeTests: XCTestCase {
     private let pool = AzureDevOpsPool(id: 12, name: "Mac Fleet")
 

@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The Bitbucket forge against a small simulated Bitbucket (runners,
 /// pipelines and their steps) behind `StubProtocol`: its mapping onto the
 /// Forge surface and the per-runner credential capture.

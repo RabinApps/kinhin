@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// A forge's API budget as its last response reported it (GitHub's
 /// `X-RateLimit-*` headers). The engine stretches its poll cadence and drops
 /// cosmetic reads as the budget runs low, instead of running into the wall.

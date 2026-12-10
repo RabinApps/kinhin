@@ -358,7 +358,11 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 name: "n", runnerCount: 2, isolatedUsers: false)
             if hostMode { body = body.replacingOccurrences(of: "cd ~/actions-runner\n", with: "") }
             let q = RunnerBootstrap.shellQuote
+            // The runners start with `nohup`, and the real one depends on who runs the test (see `NohupStub`).
+            let path = try NohupStub.path(
+                installingInto: harness.root.appendingPathComponent("nohup-bin"), before: "/usr/bin:/bin")
             let script = """
+                export PATH=\(q(path))
                 export KH_LOG=\(q(harness.log.path)) HOME=\(q(harness.admin.path))
                 export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))

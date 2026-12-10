@@ -180,7 +180,7 @@ public struct RPCClient: Sendable {
             throw RPCError.connectionFailed(socketURL.path)
         }
 
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let fd = socket(AF_UNIX, streamSocketType, 0)
         guard fd >= 0 else { throw RPCError.connectionFailed(socketURL.path) }
         defer { close(fd) }
 

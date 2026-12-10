@@ -29,7 +29,7 @@ final class ImageSwapGateTests: XCTestCase {
 
     func testAWaiterResumesWhenTheSwapEnds() async throws {
         let gate = ImageSwapGate()
-        let resumed = Mutex(false)
+        let resumed = Locked(false)
         try await gate.holding("xcode") {
             let waiter = Task {
                 try await gate.waitUntilClear("xcode", timeout: .seconds(5))

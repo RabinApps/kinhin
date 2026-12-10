@@ -1,10 +1,9 @@
 import Foundation
 
-/// The CPU architecture of Linux runner containers. kinhin only runs on
-/// Apple Silicon, so `arm64` is native. `amd64` is an explicit opt-in that
-/// runs under emulation: Rosetta for Linux on Apple `container`
-/// (`container.platform`), or whatever the Docker provider offers
-/// (`docker.platform`).
+/// The CPU architecture of Linux runner containers. The host's own architecture
+/// is native (`arm64` on a Mac); the other is an explicit opt-in that runs under
+/// emulation: Rosetta for Linux on Apple `container` (`container.platform`), or
+/// whatever the Docker provider offers (`docker.platform`).
 public enum LinuxPlatform: String, Sendable, Equatable, CaseIterable {
     case arm64 = "linux/arm64"
     case amd64 = "linux/amd64"
@@ -32,8 +31,8 @@ public enum LinuxPlatform: String, Sendable, Equatable, CaseIterable {
     /// `docker image inspect --format {{.Architecture}}` for this platform.
     public var dockerArchitecture: String { self == .arm64 ? "arm64" : "amd64" }
 
-    /// Whether this platform runs under emulation on the (Apple Silicon) host.
-    public var isEmulated: Bool { self == .amd64 }
+    /// Whether this platform runs under emulation on this host.
+    public var isEmulated: Bool { self != .native }
 
     /// Shown wherever `linux/amd64` is chosen (CLI, doctor, checklist, app,
     /// docs) so the trade-off is never a surprise.

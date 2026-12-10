@@ -183,10 +183,10 @@ final class LinuxProvisionScriptTests: XCTestCase {
         process.arguments = ["-s"]
         let stdin = Pipe()
         process.standardInput = stdin
-        try process.run()
+        try process.runWithClearSignalMask()
         stdin.fileHandleForWriting.write(Data(wrapper.utf8))
         try stdin.fileHandleForWriting.close()
-        process.waitUntilExit()
+        process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: scriptPath), "cleanup ran")
     }
