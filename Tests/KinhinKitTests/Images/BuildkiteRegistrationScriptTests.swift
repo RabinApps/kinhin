@@ -57,7 +57,9 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
     private func run(_ script: String) async throws -> ShellResult {
         let file = workDir.appendingPathComponent("register.sh")
         try script.write(to: file, atomically: true, encoding: .utf8)
-        return try await Shell().run(["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "/bin/bash", file.path])
+        let path = try NohupStub.path(
+            installingInto: workDir.appendingPathComponent("bin"), before: "/usr/bin:/bin")
+        return try await Shell().run(["/usr/bin/env", "-i", "PATH=\(path)", "/bin/bash", file.path])
     }
 
     private func agentDir(_ name: String) -> URL {
