@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The registry digest resolver: reference parsing, and the anonymous-token
 /// → HEAD-manifest flow against a URLProtocol-stubbed registry. The digest
 /// answer is what `base_image:` pinning and `kinhin image digest` stand on.

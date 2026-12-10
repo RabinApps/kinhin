@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -120,7 +121,8 @@ final class ActionCoverageTests: XCTestCase {
     }
 
     /// Collects every action across all reachable checklist states.
-    func testEveryEmittableActionIsHandledAndTitled() async {
+    func testEveryEmittableActionIsHandledAndTitled() async throws {
+        try XCTSkipIf(hostIsLinux, "covers the Mac checklist, which depends on the macOS version")
         let scenarios: [(String, SetupStatusComputer)] = [
             (
                 "fresh machine",

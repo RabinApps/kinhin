@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Azure DevOps adapter
 
 /// Forge implementation for Azure Pipelines agent pools (Azure DevOps

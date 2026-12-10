@@ -75,6 +75,7 @@ final class RunnerUserCopyAndCacheTests: XCTestCase {
     /// A runner's cache directory that is already there is used only when it is a real directory that runner owns:
     /// an earlier runner's job could have made it in the sticky parent before this runner's block ran.
     func testCacheDirectoryOwnedByAnotherUserOrASymlinkIsRefused() async throws {
+        try XCTSkipIf(hostIsLinux, "simulates a macOS guest with BSD stat")
         let dir = try scratch()
         defer {
             // Best-effort cleanup of the test's own temporary directory.
@@ -115,6 +116,7 @@ final class RunnerUserCopyAndCacheTests: XCTestCase {
     /// With `FVM_CACHE_PATH` on the shared cache, the runner's own subdirectory gets the baked SDK and the global
     /// version, re-pointed at its copy; a `versions` or `default` someone else planted is not copied.
     func testRunnerFvmCacheHasTheBakedSdkAndGlobalVersion() async throws {
+        try XCTSkipIf(hostIsLinux, "simulates a macOS guest with BSD stat")
         let dir = try scratch()
         defer {
             // Best-effort cleanup of the test's own temporary directory.

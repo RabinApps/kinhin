@@ -1,5 +1,10 @@
-import Darwin
 import Foundation
+
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
 
 /// Checks a configured storage path before anything writes there: its volume is mounted, file-system ownership is
 /// enabled on that volume, and the path is a directory (or can become one). A failed check stops the start with a
@@ -158,20 +163,50 @@ public struct StoragePreflight: Sendable {
     /// `MNT_IGNORE_OWNERSHIP` from `<sys/mount.h>` (an alias of `MNT_UNKNOWNPERMISSIONS`).
     static let ignoreOwnershipFlag: UInt32 = 0x0020_0000
 
-    /// `statfs(2)` on the nearest existing ancestor of `path`.
-    public static func liveVolume(_ path: String) -> Volume? {
-        var probe = path
-        while !FileManager.default.fileExists(atPath: probe) {
-            let parent = (probe as NSString).deletingLastPathComponent
-            guard parent != probe, !parent.isEmpty else { return nil }
-            probe = parent
+    #if canImport(Darwin)
+        /// `statfs(2)` on the nearest existing ancestor of `path`.
+        public static func liveVolume(_ path: String) -> Volume? {
+            var probe = path
+            while !FileManager.default.fileExists(atPath: probe) {
+                let parent = (probe as NSString).deletingLastPathComponent
+                guard parent != probe, !parent.isEmpty else { return nil }
+                probe = parent
+            }
+            var info = statfs()
+            guard statfs(probe, &info) == 0 else { return nil }
+            let mountPoint = withUnsafeBytes(of: info.f_mntonname) { raw in
+                String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+            }
+            return Volume(mountPoint: mountPoint, ignoresOwnership: info.f_flags & ignoreOwnershipFlag != 0)
         }
-        var info = statfs()
-        guard statfs(probe, &info) == 0 else { return nil }
-        let mountPoint = withUnsafeBytes(of: info.f_mntonname) { raw in
-            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+    #else
+        /// The mount in `/proc/self/mounts` holding the nearest existing ancestor of `path`. Linux has no
+        /// per-volume "ignore ownership" switch.
+        public static func liveVolume(_ path: String) -> Volume? {
+            var probe = path
+            while !FileManager.default.fileExists(atPath: probe) {
+                let parent = (probe as NSString).deletingLastPathComponent
+                guard parent != probe, !parent.isEmpty else { return nil }
+                probe = parent
+            }
+            // No mount table means the volume cannot be read, reported as a storage problem.
+            guard let mounts = try? String(contentsOfFile: "/proc/self/mounts", encoding: .utf8),
+                let mountPoint = mountPoint(holding: probe, mounts: mounts)
+            else { return nil }
+            return Volume(mountPoint: mountPoint, ignoresOwnership: false)
         }
-        return Volume(mountPoint: mountPoint, ignoresOwnership: info.f_flags & ignoreOwnershipFlag != 0)
+    #endif
+
+    /// The longest mount point in a `mounts(5)` table that contains `path`.
+    static func mountPoint(holding path: String, mounts: String) -> String? {
+        mounts.split(separator: "\n")
+            .compactMap { line -> String? in
+                let fields = line.split(separator: " ")
+                guard fields.count > 1 else { return nil }
+                return fields[1].replacingOccurrences(of: "\\040", with: " ")
+            }
+            .filter { $0 == "/" || path == $0 || path.hasPrefix($0 + "/") }
+            .max { $0.count < $1.count }
     }
 
     public static func liveEntry(_ path: String) -> Entry {

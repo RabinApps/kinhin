@@ -1,5 +1,10 @@
-import CryptoKit
 import Foundation
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// What the Docker Hub cache (`DockerRegistryCache`) keeps on disk, checked from the host. `registry:3` stores each
 /// blob once (`docker/registry/v2/blobs/sha256/<ab>/<digest>/data`) and gives every repository a small link file per

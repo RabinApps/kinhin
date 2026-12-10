@@ -6,9 +6,9 @@ docs/forges/azuredevops.mdAzureDevOpsClient.swift51/// scope pickers.
 docs/forges/azuredevops.mdAzureDevOpsClient.swift62/// The pool's agents with their assigned request.
 docs/forges/azuredevops.mdAzureDevOpsClient.swift70func listAgentsWithCapabilities(pool: AzureDevOpsPool) async throws -> [AzureDevOpsAgent] {
 docs/forges/azuredevops.mdAzureDevOpsClient.swift82Log.info("azuredevops", "agent \(id) is already gone from pool \(pool.name)")
-docs/forges/azuredevops.mdAzureDevOpsForge.swift32let registration: ForgeRegistration = .sharedLongLived
-docs/forges/azuredevops.mdAzureDevOpsForge.swift33let exitSemantics: ForgeExitSemantics = .deregisters
-docs/forges/azuredevops.mdForgeTransport.swift153return ("Authorization", "Basic \(Data(":\(token)".utf8).base64EncodedString())")
+docs/forges/azuredevops.mdAzureDevOpsForge.swift36let registration: ForgeRegistration = .sharedLongLived
+docs/forges/azuredevops.mdAzureDevOpsForge.swift37let exitSemantics: ForgeExitSemantics = .deregisters
+docs/forges/azuredevops.mdForgeTransport.swift157return ("Authorization", "Basic \(Data(":\(token)".utf8).base64EncodedString())")
 docs/forges/bitbucket.mdBitbucketClient.swift112/// to their steps (they lead the newest-first list, so one page per repo
 docs/forges/bitbucket.mdBitbucketClient.swift114/// passes; repository scopes poll their one repo.
 docs/forges/bitbucket.mdBitbucketClient.swift122/// "workspace/repo" the pipeline was read from.
@@ -21,9 +21,9 @@ docs/forges/bitbucket.mdBitbucketClient.swift58switch scope {
 docs/forges/bitbucket.mdBitbucketClient.swift61what = "workspace \(name)"
 docs/forges/bitbucket.mdBitbucketClient.swift83let body = try JSONSerialization.data(
 docs/forges/bitbucket.mdBitbucketClient.swift95return runner
-docs/forges/bitbucket.mdBitbucketForge.swift129/// repository UUID (`--repositoryUuid`, empty on workspace scopes),
-docs/forges/bitbucket.mdBitbucketForge.swift40let registration: ForgeRegistration = .perRunner
-docs/forges/bitbucket.mdBitbucketForge.swift41let exitSemantics: ForgeExitSemantics = .idleGrace
+docs/forges/bitbucket.mdBitbucketForge.swift133/// repository UUID (`--repositoryUuid`, empty on workspace scopes),
+docs/forges/bitbucket.mdBitbucketForge.swift44let registration: ForgeRegistration = .perRunner
+docs/forges/bitbucket.mdBitbucketForge.swift45let exitSemantics: ForgeExitSemantics = .idleGrace
 docs/forges/buildkite.mdBuildkiteClient.swift103func createAgentToken(cluster: BuildkiteCluster, description: String) async throws -> BuildkiteAgentToken {
 docs/forges/buildkite.mdBuildkiteClient.swift112
 docs/forges/buildkite.mdBuildkiteClient.swift119/// The organization's connected and stopping agents.
@@ -39,11 +39,11 @@ docs/forges/buildkite.mdBuildkiteClient.swift50/// The organization's cluster
 docs/forges/buildkite.mdBuildkiteClient.swift72/// A cluster's queues (agents must join one that exists).
 docs/forges/buildkite.mdBuildkiteClient.swift79public func listScopes() async throws -> [RepoRef] {
 docs/forges/buildkite.mdBuildkiteClient.swift96/// The cluster's agent tokens (values are not included).
-docs/forges/buildkite.mdBuildkiteForge.swift203id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
-docs/forges/buildkite.mdBuildkiteForge.swift30let registration: ForgeRegistration = .sharedLongLived
-docs/forges/buildkite.mdBuildkiteForge.swift31let exitSemantics: ForgeExitSemantics = .deregisters
+docs/forges/buildkite.mdBuildkiteForge.swift207id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
+docs/forges/buildkite.mdBuildkiteForge.swift34let registration: ForgeRegistration = .sharedLongLived
+docs/forges/buildkite.mdBuildkiteForge.swift35let exitSemantics: ForgeExitSemantics = .deregisters
 docs/forges/buildkite.mdBuildkiteModels.swift41static let requiredScopes = ["read_agents", "write_agents", "read_builds", "read_clusters", "write_clusters"]
-docs/forges/buildkite.mdForgeTransport.swift149case .bearer(let token): return ("Authorization", "Bearer \(token)")
+docs/forges/buildkite.mdForgeTransport.swift153case .bearer(let token): return ("Authorization", "Bearer \(token)")
 docs/forges/buildkite.mdRunnerBootstrap+Buildkite.swift91(umask 077 && printf '%s' \(shellQuote(token)) > token)
 docs/forges/gitea.mdGiteaClient.swift169// Shape probe: the wrapped decode throws on the bare-array
 docs/forges/gitea.mdGiteaClient.swift184})
@@ -57,19 +57,19 @@ docs/forges/gitea.mdGiteaForge.swift102self.account = account ?? id.rawValue
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift258"\(agentDirectory)/gitea-runner" register --no-interactive \\
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift267nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
-docs/forges/github.mdGitHubClient+Runs.swift152/// `steps[]`, so this costs no request beyond the runs/jobs reads the
-docs/forges/github.mdGitHubClient+Runs.swift154public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
-docs/forges/github.mdGitHubClient.swift163let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
-docs/forges/github.mdGitHubClient.swift249if page >= max(totalPages, 1) || decoded.runners.isEmpty { break }
-docs/forges/github.mdGitHubClient.swift267}
-docs/forges/github.mdGitHubClient.swift280public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
-docs/forges/github.mdGitHubClient.swift285let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
-docs/forges/github.mdGitHubClient.swift327}
-docs/forges/github.mdGitHubClient.swift359try await withThrowingTaskGroup(of: Bool.self) { group in
-docs/forges/github.mdGitHubCredentials.swift104request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
+docs/forges/github.mdGitHubClient+Runs.swift156/// `steps[]`, so this costs no request beyond the runs/jobs reads the
+docs/forges/github.mdGitHubClient+Runs.swift158public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
+docs/forges/github.mdGitHubClient.swift167let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
+docs/forges/github.mdGitHubClient.swift253if page >= max(totalPages, 1) || decoded.runners.isEmpty { break }
+docs/forges/github.mdGitHubClient.swift265}
+docs/forges/github.mdGitHubClient.swift284public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
+docs/forges/github.mdGitHubClient.swift289let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
+docs/forges/github.mdGitHubClient.swift331}
+docs/forges/github.mdGitHubClient.swift363try await withThrowingTaskGroup(of: Bool.self) { group in
+docs/forges/github.mdGitHubCredentials.swift108request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
 docs/forges/github.mdRunnerBootstrap+Linux.swift191mkdir -p "\(dir)"
 docs/forges/github.mdRunnerBootstrap+Linux.swift207
-docs/forges/gitlab.mdForgeTransport.swift150case .privateToken(let token): return ("PRIVATE-TOKEN", token)
+docs/forges/gitlab.mdForgeTransport.swift154case .privateToken(let token): return ("PRIVATE-TOKEN", token)
 docs/forges/gitlab.mdGitLabClient.swift103switch scope {
 docs/forges/gitlab.mdGitLabClient.swift112let (data, _) = try await send("POST", "/user/runners", body: json)
 docs/forges/gitlab.mdGitLabClient.swift115

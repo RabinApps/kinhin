@@ -86,31 +86,48 @@ public struct ResourceProbe: Sendable {
         )
     }
 
-    static func logicalCores() -> Int {
-        var count: Int32 = 0
-        var size = MemoryLayout<Int32>.size
-        sysctlbyname("hw.logicalcpu", &count, &size, nil, 0)
-        return max(1, Int(count))
-    }
-
-    static func totalMemoryGB() -> Int {
-        var mem: UInt64 = 0
-        var size = MemoryLayout<UInt64>.size
-        sysctlbyname("hw.memsize", &mem, &size, nil, 0)
-        return Int(mem / (1024 * 1024 * 1024))
-    }
-
-    static func freeDiskGB() -> Int {
-        let url = URL(fileURLWithPath: NSHomeDirectory())
-        // A stat failure reads as "no headroom", which steers scaling the
-        // safe way (it caps new VMs) instead of overcommitting the disk.
-        guard let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-            let bytes = values.volumeAvailableCapacityForImportantUsage
-        else {
-            return 0
+    #if canImport(Darwin)
+        static func logicalCores() -> Int {
+            var count: Int32 = 0
+            var size = MemoryLayout<Int32>.size
+            sysctlbyname("hw.logicalcpu", &count, &size, nil, 0)
+            return max(1, Int(count))
         }
-        return Int(bytes / (1024 * 1024 * 1024))
-    }
+
+        static func totalMemoryGB() -> Int {
+            var mem: UInt64 = 0
+            var size = MemoryLayout<UInt64>.size
+            sysctlbyname("hw.memsize", &mem, &size, nil, 0)
+            return Int(mem / (1024 * 1024 * 1024))
+        }
+
+        static func freeDiskGB() -> Int {
+            let url = URL(fileURLWithPath: NSHomeDirectory())
+            // A stat failure reads as "no headroom", which steers scaling the
+            // safe way (it caps new VMs) instead of overcommitting the disk.
+            guard let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+                let bytes = values.volumeAvailableCapacityForImportantUsage
+            else {
+                return 0
+            }
+            return Int(bytes / (1024 * 1024 * 1024))
+        }
+    #else
+        static func logicalCores() -> Int {
+            max(1, ProcessInfo.processInfo.activeProcessorCount)
+        }
+
+        static func totalMemoryGB() -> Int {
+            Int(ProcessInfo.processInfo.physicalMemory / (1024 * 1024 * 1024))
+        }
+
+        static func freeDiskGB() -> Int {
+            // A failed stat reads as no headroom, which only caps new instances.
+            let attributes = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())
+            let bytes = (attributes?[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
+            return Int(bytes / (1024 * 1024 * 1024))
+        }
+    #endif
 
     static func isArm64() -> Bool {
         #if arch(arm64)

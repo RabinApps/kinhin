@@ -130,7 +130,7 @@ final class RPCWireTests: XCTestCase {
         handler: @escaping @Sendable (RPCRequest) async -> RPCResponse
     ) -> Data? {
         var fds: [Int32] = [0, 0]
-        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0 else {
+        guard socketpair(AF_UNIX, streamSocketType, 0, &fds) == 0 else {
             XCTFail("socketpair must succeed")
             return nil
         }
@@ -156,7 +156,7 @@ final class RPCWireTests: XCTestCase {
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
         var buffer = Data()
         while buffer.last != 0x0A {
-            let chunk = reader.availableData
+            let chunk = reader.availableChunk()
             if chunk.isEmpty { break }
             buffer.append(chunk)
         }
@@ -199,7 +199,7 @@ final class RPCWireTests: XCTestCase {
         // Connect and immediately send EOF: the server must not write a
         // response or hang — handleConnection returns and closes.
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         let client = fds[0]
         defer { close(client) }
 
@@ -211,7 +211,7 @@ final class RPCWireTests: XCTestCase {
             return RPCResponse(id: 0, ok: true)
         }
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
-        let bytes = reader.availableData  // blocks until server closes → EOF
+        let bytes = reader.availableChunk()  // blocks until server closes → EOF
         XCTAssertTrue(bytes.isEmpty, "an empty connection must produce no response bytes")
     }
 
@@ -248,7 +248,7 @@ final class RPCWireTests: XCTestCase {
         // EOF also flushes the buffered bytes — so a request whose writer
         // died mid-frame is still dispatched rather than dropped.
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         let client = fds[0]
         defer { close(client) }
 
@@ -262,7 +262,7 @@ final class RPCWireTests: XCTestCase {
             return RPCResponse(id: request.id, ok: true)
         }
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
-        let bytes = reader.availableData
+        let bytes = reader.availableChunk()
         let response = try? JSONDecoder().decode(RPCResponse.self, from: bytes.dropLast())
         XCTAssertEqual(response?.ok, true, "EOF must flush the buffered frame and dispatch it")
         XCTAssertEqual(response?.id, 3)
@@ -273,7 +273,7 @@ final class RPCWireTests: XCTestCase {
         // timeout reply, then EOF. The late handler result must not be
         // written — the descriptor is closed and may belong to someone else.
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         let client = fds[0]
         defer { close(client) }
         let writer = FileHandle(fileDescriptor: client, closeOnDealloc: false)
@@ -289,7 +289,7 @@ final class RPCWireTests: XCTestCase {
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
         var bytes = Data()
         while true {
-            let chunk = reader.availableData  // blocks until data or EOF
+            let chunk = reader.availableChunk()  // blocks until data or EOF
             if chunk.isEmpty { break }
             bytes.append(chunk)
         }
@@ -313,7 +313,7 @@ final class RPCWireTests: XCTestCase {
 
     func testConnectionReplyAnswersOnlyOnce() {
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         defer { close(fds[0]) }
         let reply = ConnectionReply(fd: fds[1])
         XCTAssertTrue(reply.send(RPCResponse(id: 1, ok: true)))

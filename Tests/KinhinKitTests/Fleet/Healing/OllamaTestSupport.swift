@@ -4,6 +4,10 @@ import Synchronization
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Helpers shared by the Ollama advisor tests: a session that answers from
 /// `StubProtocol`, the request's JSON body, and a request the advisors share.
 enum OllamaTestSupport {

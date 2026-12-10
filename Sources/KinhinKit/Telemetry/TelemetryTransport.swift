@@ -2,7 +2,13 @@ import Foundation
 import OpenTelemetryProtocolExporterHttp
 import OpenTelemetrySdk
 import PersistenceExporter
-import Security
+
+#if canImport(Security)
+    import Security
+#endif
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 /// How an `OTelBackend`'s OTLP exporters reach the collector beyond the endpoint itself: the trust
 /// anchors for HTTPS (`ca_file`) and the on-disk queue (`persist`). One per backend; `invalidate()`
@@ -22,24 +28,31 @@ final class TelemetryTransport: @unchecked Sendable {
     init(settings: TelemetrySettings, queueRoot: URL) throws {
         persist = settings.persist
         self.queueRoot = queueRoot
-        if let caFile = settings.caFile {
-            let anchors: [SecCertificate]
-            do {
-                anchors = try TelemetryCABundle.load(path: caFile)
-            } catch {
-                throw TelemetryError.badCAFile((error as? LocalizedError)?.errorDescription ?? "\(error)")
+        #if canImport(Security)
+            if let caFile = settings.caFile {
+                let anchors: [SecCertificate]
+                do {
+                    anchors = try TelemetryCABundle.load(path: caFile)
+                } catch {
+                    throw TelemetryError.badCAFile((error as? LocalizedError)?.errorDescription ?? "\(error)")
+                }
+                let configuration = URLSessionConfiguration.ephemeral
+                // Same as the SDK's default client: no cache, so request bodies are not retained.
+                configuration.urlCache = nil
+                let session = URLSession(
+                    configuration: configuration, delegate: TelemetryTrustDelegate(anchors: anchors), delegateQueue: nil
+                )
+                self.session = session
+                httpClient = BaseHTTPClient(session: session)
+            } else {
+                session = nil
+                httpClient = BaseHTTPClient()
             }
-            let configuration = URLSessionConfiguration.ephemeral
-            // Same as the SDK's default client: no cache, so request bodies are not retained.
-            configuration.urlCache = nil
-            let session = URLSession(
-                configuration: configuration, delegate: TelemetryTrustDelegate(anchors: anchors), delegateQueue: nil)
-            self.session = session
-            httpClient = BaseHTTPClient(session: session)
-        } else {
+        #else
+            // The config load already rejects `ca_file` here (see `TelemetryCABundle.load`).
             session = nil
             httpClient = BaseHTTPClient()
-        }
+        #endif
     }
 
     func invalidate() {

@@ -39,7 +39,7 @@ extension GeneralConfigEditor {
         /// The configured base image for a Linux runtime (nil = default).
         /// The configured Docker platform (arm64 when absent or unrecognized).
         public var dockerPlatform: LinuxPlatform {
-            docker?.platform.flatMap { LinuxPlatform(configValue: $0) } ?? .arm64
+            docker?.platform.flatMap { LinuxPlatform(configValue: $0) } ?? .native
         }
 
         public func baseImage(for runtime: RuntimeID) -> String? {

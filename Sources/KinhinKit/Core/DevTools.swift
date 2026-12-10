@@ -101,6 +101,8 @@ public struct CLTProbe: Sendable {
     /// The CLT state. Throws only `CancellationError`: a probe that could not
     /// run is logged and reads as "tool absent", but a cancelled one stops.
     public func check() async throws -> CLTState {
+        // Command Line Tools exist only on macOS; elsewhere there is nothing to check or repair.
+        guard RuntimeID.tart.runsOnThisHost else { return .ok(version: "not used on this host") }
         func run(_ command: String) async throws -> ShellResult? {
             // The probe commands are fixed strings; run through the shell so
             // plain argv tools work with the same ShellRunning abstraction.
