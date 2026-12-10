@@ -53,6 +53,8 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         process.arguments = ["-c", script]
         var environment = ProcessInfo.processInfo.environment
         environment["KTEST_HOME"] = scratch.path
+        environment["PATH"] = try NohupStub.path(
+            installingInto: scratch.appendingPathComponent("bin"), before: environment["PATH"] ?? "/usr/bin:/bin")
         process.environment = environment
         let pipe = Pipe()
         process.standardOutput = pipe

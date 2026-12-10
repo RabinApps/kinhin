@@ -160,6 +160,8 @@ public struct PartialConfig: Decodable {
         var platform: String?
         /// `false` turns this pool off (default true).
         var enabled: Bool?
+        /// `default: true` marks the pool that takes the jobs no pool's labels claim (at most one pool may set it).
+        var isDefault: Bool?
         /// Host path of a script run as root in this pool's image after the agents install; the section's own
         /// `provision_script` when the pool leaves it out.
         var provisionScript: String?
@@ -180,11 +182,12 @@ public struct PartialConfig: Decodable {
             case flags
             case max
             case platform
+            case isDefault = "default"
             case provisionScript = "provision_script"
             case toolchains
+
         }
     }
-
     struct PartialDocker: Decodable {
         var image: String?
         var cpus: Int?
@@ -200,7 +203,6 @@ public struct PartialConfig: Decodable {
         var provisionScript: String?
         /// What the bake installs into the image.
         var toolchains: PartialToolchains?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
             case image
@@ -232,7 +234,6 @@ public struct PartialConfig: Decodable {
     /// `runtimes.tart:` — the Tart VM pool's on/off switch.
     struct PartialRuntimeTart: Decodable {
         var enabled: Bool?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
         }
@@ -256,7 +257,6 @@ public struct PartialConfig: Decodable {
         var pattern: String?
         var runtime: String?
         var consent: Bool?
-
         enum CodingKeys: String, CodingKey, CaseIterable {
             case pattern, runtime, consent
         }
@@ -277,7 +277,6 @@ public struct PartialConfig: Decodable {
             case idleReclaim = "idle_reclaim"
             case idleGrace = "idle_grace"
         }
-
         struct PartialOllama: Decodable {
             var host: String?
             var model: String?

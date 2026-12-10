@@ -61,6 +61,32 @@ final class RunnerUserHardeningTests: XCTestCase {
         XCTAssertTrue(script.contains("dscl . -search /Groups PrimaryGroupID 602"), "the GID check stays")
     }
 
+    // MARK: macOS runner-user keychain
+
+    /// A `dscl`-made user has no login keychain, and a Keychain write with no default keychain blocks forever. The
+    /// user gets one only when it has none, every step runs as the user, and a failure warns instead of stopping.
+    func testMacRunnerUserGetsAnUnlockedDefaultKeychainOnlyWhenItHasNone() throws {
+        let script = RunnerBootstrap.createRunnerUserScript(.init(index: 2))
+        let keychain = RunnerBootstrap.runnerUserKeychain
+        XCTAssertTrue(script.contains("kinhin_keychain=\"$(kinhin_home_of kinhin-r2)/\(keychain)\""), script)
+        let check = try XCTUnwrap(script.range(of: "if ! kinhin_as kinhin-r2 security default-keychain -d user >"))
+        let create = try XCTUnwrap(script.range(of: "kinhin_as kinhin-r2 security create-keychain -p \"\" "))
+        let noLock = try XCTUnwrap(script.range(of: "kinhin_as kinhin-r2 security set-keychain-settings "))
+        let list = try XCTUnwrap(script.range(of: "kinhin_as kinhin-r2 security list-keychains -d user -s "))
+        let makeDefault = try XCTUnwrap(script.range(of: "kinhin_as kinhin-r2 security default-keychain -d user -s "))
+        let unlock = try XCTUnwrap(script.range(of: "kinhin_as kinhin-r2 security unlock-keychain -p \"\" "))
+        XCTAssertLessThan(check.lowerBound, create.lowerBound, "an existing default keychain is never replaced")
+        XCTAssertLessThan(create.lowerBound, noLock.lowerBound)
+        XCTAssertLessThan(noLock.lowerBound, list.lowerBound)
+        XCTAssertLessThan(list.lowerBound, makeDefault.lowerBound)
+        XCTAssertLessThan(makeDefault.lowerBound, unlock.lowerBound)
+        XCTAssertTrue(script.contains("could not give kinhin-r2 a keychain"), "a failure warns")
+        let block = String(script[check.lowerBound...])
+        let end = try XCTUnwrap(block.range(of: "if [ \"$(uname -s)\" = Linux ]; then"))
+        XCTAssertFalse(block[..<end.lowerBound].contains("exit"), "a keychain failure must not stop provisioning")
+        XCTAssertTrue(script.contains("if [ \"$(uname -s)\" != Linux ]; then\n  kinhin_keychain="), "macOS only")
+    }
+
     // MARK: partial toolchain copies (4818074814)
 
     /// A complete copy lands at DST with no staging left; a failed one leaves neither DST nor the staging path, so
@@ -139,6 +165,8 @@ final class RunnerUserHardeningTests: XCTestCase {
                 kinhin_flutter_sdk=\(RunnerBootstrap.shellQuote(sdk))
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
+                id() { echo 601; }
+                launchctl() { shift 2; "$@"; }
                 sudo() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 true
                 """
@@ -174,6 +202,8 @@ final class RunnerUserHardeningTests: XCTestCase {
             \(RunnerBootstrap.runnerUserPrelude)
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "/Users/$1"; }
+            id() { echo 601; }
+            launchctl() { shift 2; "$@"; }
             sudo() { printf '%s\\n' "$@"; }
             kinhin_as kinhin-r1 true
             """
@@ -210,6 +240,8 @@ final class RunnerUserHardeningTests: XCTestCase {
             \(RunnerBootstrap.runnerUserPrelude)
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "$HOME"; }
+            id() { echo 601; }
+            launchctl() { shift 2; "$@"; }
             sudo() { while [ "$1" != -- ]; do shift; done; shift; "$@"; }
             \(RunnerBootstrap.secretFileScript(value: secret, path: RunnerBootstrap.shellQuote(target), user: .init(index: 2)))
             """

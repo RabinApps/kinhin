@@ -284,6 +284,8 @@ extension FleetEngine {
                 let detail = result.stderr.isEmpty ? result.stdout : result.stderr
                 throw EngineError.registrationFailed(vm: id, stderr: "exit \(result.exitCode): \(detail)")
             }
+            // A multi-runner script succeeds while any slot registered; say why the others did not.
+            if result.stderr.contains(RunnerBootstrap.skippedSlotNote) { Log.warn(id, result.stderr) }
             Log.info(id, "registration script finished")
 
             // Phase: ready (or straight to busy if it picked up a job immediately)

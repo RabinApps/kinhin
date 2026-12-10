@@ -85,13 +85,16 @@ extension GeneralConfigEditor {
             public var provisionScript: String?
             /// `container.toolchains` as written, carried so a rewrite keeps what every pool inherits.
             public var toolchains: KinhinConfig.ToolchainsConfig?
+            /// `container.disk_gb` as written, carried so a rewrite keeps it (it overrides every pool's).
+            public var diskGB: Int?
             public init(
                 image: String, cpus: Int, memoryGB: Int, baseImage: String? = nil, labels: [String]? = nil,
                 fleetLabels: Bool? = nil, minIdle: Int = 0, docker: Bool = false, dockerCache: Bool = true,
                 flags: [String] = [], platform: String? = nil, pools: [ContainerPool] = [], enabled: Bool = true,
                 dockerBuildCache: Bool = false, registryCacheTTLHours: Int? = nil, provisionScript: String? = nil,
-                toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil
+                toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
             ) {
+                self.diskGB = diskGB
                 self.dockerBuildCacheGB = dockerBuildCacheGB
                 self.provisionScript = provisionScript
                 self.toolchains = toolchains
@@ -200,7 +203,7 @@ extension GeneralConfigEditor {
                     enabled: $0.enabled ?? true, dockerBuildCache: $0.docker?.buildCache ?? false,
                     registryCacheTTLHours: $0.registryCacheTTLHours, provisionScript: $0.provisionScript,
                     toolchains: KinhinConfig.ToolchainsConfig(raw: $0.toolchains),
-                    dockerBuildCacheGB: $0.docker?.buildCacheGB)
+                    dockerBuildCacheGB: $0.docker?.buildCacheGB, diskGB: $0.diskGB)
             },
             docker: partial.docker.map {
                 .init(

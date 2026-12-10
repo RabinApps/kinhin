@@ -98,12 +98,12 @@ public enum KeychainTokenStore {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
             var add = query
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let status = SecItemAdd(add as CFDictionary, nil)
+            let status = secItemAdd(add as CFDictionary)
             guard status == errSecSuccess else { throw TokenError.unhandled(status) }
         } else if update != errSecSuccess {
             throw TokenError.unhandled(update)
@@ -158,7 +158,8 @@ public enum KeychainTokenStore {
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let (status, matchedItem) = secItemCopyMatching(query as CFDictionary)
+        item = matchedItem
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else {
             let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
@@ -180,14 +181,15 @@ public enum KeychainTokenStore {
         delete(from: service, account: account(for: forge, name: name))
     }
 
-    private static func delete(from service: String, account: String) {
+    @discardableResult
+    private static func delete(from service: String, account: String) -> OSStatus {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
-        SecItemDelete(query as CFDictionary)
+        return secItemDelete(query as CFDictionary)
     }
 
     // MARK: - Reset (bulk delete)
@@ -206,7 +208,8 @@ public enum KeychainTokenStore {
             kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
         ]
         var items: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &items)
+        let (status, matchedItems) = secItemCopyMatching(query as CFDictionary)
+        items = matchedItems
         if status == errSecItemNotFound { return [] }
         guard status == errSecSuccess else {
             throw TokenError.unhandled(status)
@@ -217,12 +220,18 @@ public enum KeychainTokenStore {
 
     /// Deletes every item stored under one service. Returns the accounts that
     /// were removed (an enumeration-and-delete race just deletes nothing).
+    /// Throws when a deletion cannot be confirmed (e.g. a locked keychain that
+    /// never answered the prompt), so callers do not report a wipe that did not
+    /// happen.
     @discardableResult
     public static func deleteAll(service: String? = nil) throws -> [String] {
         let target = service ?? self.service
         let accounts = try accounts(service: target)
         for account in accounts {
-            delete(from: target, account: account)
+            let status = delete(from: target, account: account)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                throw TokenError.unhandled(status)
+            }
         }
         return accounts
     }
@@ -377,9 +386,9 @@ extension KeychainTokenStore {
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
-            let status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+            let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
             guard status == errSecSuccess else { throw TokenError.unhandled(status) }
         } else if update != errSecSuccess {
             throw TokenError.unhandled(update)
@@ -430,9 +439,9 @@ extension KeychainTokenStore {
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let update = secItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
-            let status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+            let status = secItemAdd(query.merging(attributes) { $1 } as CFDictionary)
             guard status == errSecSuccess else { throw TokenError.unhandled(status) }
         } else if update != errSecSuccess {
             throw TokenError.unhandled(update)

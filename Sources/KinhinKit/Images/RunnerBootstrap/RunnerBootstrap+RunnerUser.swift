@@ -16,7 +16,8 @@ import Foundation
 ///   runner's own group and the SSH user is given read and search access by an ACL entry instead.
 /// - `.credentials`, `.credentials_rsaparams` and `.runner` are chmod 0600 after registration (owner only).
 /// - Runner processes start through `runuser -u` (Linux, through `sudo` when the SSH user is not root) or
-///   `sudo -H -u` (macOS). `kinhin_as` rewrites the caller's PATH from the template home to the runner user's home,
+///   `launchctl asuser <uid> sudo -H -u` (macOS; `asuser` gives the process the runner user's launchd context, which
+///   `nohup` in a job needs). `kinhin_as` rewrites the caller's PATH from the template home to the runner user's home,
 ///   sets HOME and the mise, rustup and cargo variables, and forwards the variables named in `KINHIN_FORWARD_ENV`
 ///   (the shared-cache exports), so both OSes see the same environment despite sudo's `env_reset`.
 /// - Runner users get no sudo unless `runner_user_sudo: true`, which writes a `visudo`-checked, mode 0440
@@ -83,6 +84,7 @@ extension RunnerBootstrap {
               fi
             fi
             $kinhin_sudo chmod 0700 "$(kinhin_home_of \(name))"
+            \(runnerUserKeychainScript(user))
             if [ "$(uname -s)" = Linux ]; then
               if getent group docker >/dev/null 2>&1; then
                 $kinhin_sudo usermod -aG docker \(name)
@@ -95,6 +97,42 @@ extension RunnerBootstrap {
               fi
             fi
             \(runnerUserSudoersScript(user, sudo: sudo))
+            """
+    }
+
+    /// The keychain file kinhin makes for a macOS runner user, relative to its home.
+    static let runnerUserKeychain = "Library/Keychains/kinhin.keychain-db"
+
+    /// Gives runner N's user (macOS only) an unlocked default keychain. A `dscl`-made user never logs in, so it has
+    /// no login keychain, and with no default keychain every Keychain write (`security add-generic-password`,
+    /// `SecItemAdd`, code signing that imports a certificate) blocks forever instead of failing. When the user has no
+    /// default keychain, this creates `runnerUserKeychain` with an empty password and no auto-lock (reusing the file a
+    /// run that stopped part way left), and makes it the user's default and only search-list entry; a user that
+    /// already has a default keychain keeps it. The keychain is unlocked on every run, so it is unlocked before the
+    /// runner starts. `security` runs as the runner user through
+    /// `kinhin_as`, so the preferences it writes are the user's own. A failure only warns: a job that never uses the
+    /// Keychain still works. Linux guests have no Keychain and skip this.
+    static func runnerUserKeychainScript(_ user: RunnerUser) -> String {
+        let name = user.name
+        let warning = "kinhin: warning: could not give \(name) a keychain; a job that uses the Keychain will hang"
+        return """
+            if [ "$(uname -s)" != Linux ]; then
+              kinhin_keychain="$(kinhin_home_of \(name))/\(runnerUserKeychain)"
+              if ! kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; then
+                if ! { kinhin_as \(name) mkdir -p "$(dirname "$kinhin_keychain")" \\
+                  && { $kinhin_sudo test -f "$kinhin_keychain" \\
+                    || kinhin_as \(name) security create-keychain -p "" "$kinhin_keychain"; } \\
+                  && kinhin_as \(name) security set-keychain-settings "$kinhin_keychain" \\
+                  && kinhin_as \(name) security list-keychains -d user -s "$kinhin_keychain" \\
+                  && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain"; }; then
+                  echo \(shellQuote(warning)) >&2
+                fi
+              fi
+              if $kinhin_sudo test -f "$kinhin_keychain" \\
+                && ! kinhin_as \(name) security unlock-keychain -p "" "$kinhin_keychain"; then
+                echo \(shellQuote(warning)) >&2
+              fi
+            fi
             """
     }
 
