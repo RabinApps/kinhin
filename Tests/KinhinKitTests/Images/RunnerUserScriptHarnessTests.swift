@@ -104,9 +104,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         for (name, body) in stubs {
             try write("#!/bin/bash\n" + body + "\n", to: bin.appendingPathComponent(name))
         }
-        // The shared-layout starts use bare `nohup ./run.sh`; the real one exits 127 without a login session
-        // (CI's sudo-started runner user), so `set -e` stops the script before any runner starts.
-        _ = try NohupStub.path(installingInto: bin, before: "")
+        // Any start with bare `nohup ./run.sh` uses the stub: the real one exits 127 without a login
+        // session (CI's sudo-started runner user), so `set -e` stops the script before any runner starts.
+        _ = try NohupStub.path(installingInto: bin, before: "/usr/bin:/bin")
         try write(
             """
             #!/bin/bash
@@ -360,7 +360,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             let q = RunnerBootstrap.shellQuote
             let script = """
                 export KH_LOG=\(q(harness.log.path)) HOME=\(q(harness.admin.path))
-                export PATH=\(q(harness.root.appendingPathComponent("bin").path)):$PATH
+                export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
                 cd \(q(agent.path))
                 \(body)
