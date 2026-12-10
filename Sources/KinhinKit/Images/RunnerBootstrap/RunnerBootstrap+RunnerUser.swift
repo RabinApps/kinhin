@@ -173,7 +173,7 @@ extension RunnerBootstrap {
 
     /// Creates runner N's user, copies its toolchain state, gives it its shared-cache directories
     /// (`kinhin_cache_dirs`), then its agent directory (copied from `template` when the directory has no `config.sh`
-    /// yet; whatever was there is removed first, so root's copy never writes through a link the runner user left) and, when `workDirectory` is absolute, its work directory, and hands both to
+    /// yet, or whatever `templateMarker` names for an agent without one; whatever was there is removed first, so root's copy never writes through a link the runner user left) and, when `workDirectory` is absolute, its work directory, and hands both to
     /// the user. Expects `runnerUserPrelude` to have run. `directory` and `template` may start with `~/` (see
     /// `guestPathWord`). `templateFallback`, when set, is a shell snippet that runs when the template copy fails
     /// (`runnerDownloadFallbackScript`); without it a missing template stops the script. `sudo` is
@@ -186,7 +186,7 @@ extension RunnerBootstrap {
     /// directory can be searched.
     static func runnerDirectorySetupScript(
         user: RunnerUser, directory: String, template: String?, workDirectory: String? = nil,
-        templateFallback: String? = nil, sudo: Bool = false
+        templateFallback: String? = nil, sudo: Bool = false, templateMarker: String = "config.sh"
     ) -> String {
         let dir = guestPathWord(directory)
         let owner = "\(user.name):\"$runner_group\""
@@ -212,7 +212,7 @@ extension RunnerBootstrap {
                 copyLine = copy
             }
             let copyTemplate = """
-                if [ ! -x \(guestPathWord(directory + "/config.sh")) ]; then
+                if [ ! -x \(guestPathWord(directory + "/" + templateMarker)) ]; then
                 $kinhin_sudo rm -rf \(dir)
                 $kinhin_sudo mkdir -p \(dir)
                 \(copyLine)

@@ -20,6 +20,7 @@
 
 **Fixed**
 
+- Live step output now reads Azure DevOps agents in Tart VMs and Linux containers: it looked in `azure-agent`, but the agents run from `azure-agents`.
 - Linux runner images now include `sudo`, `unzip` and `libatomic1`, so setup actions that unpack with `unzip` or load pnpm's binary work, and `runner_user_sudo: true` takes effect (before, a stock image had no `visudo`, so it only warned). It stays off by default: jobs on a guest with several runners have no sudo unless you set it (sibling runners' credentials then become readable) or use `runners_per_vm: 1`. `kinhin-toolchain install` now treats a `sudo` that needs a password as no sudo. Rebuild existing images with `kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker`) ([#192](https://github.com/RabinApps/kinhin/issues/192)).
 - Jobs on a macOS guest with several runners (`runners_per_vm`) no longer hang when they use the Keychain, for example to sign code or import a certificate. Each runner user (`kinhin-rN`) now gets an unlocked keychain of its own, because a user that never logs in has none, and a Keychain write with no keychain blocks instead of failing. A runner user that already has a default keychain keeps it.
 - Runners in a Tart VM with several runners (`runners_per_vm`) registered but never started: `nohup` fails under `sudo` on macOS ("can't detach from console"), so each runner's `run.sh` exited at once. The per-runner start now ignores SIGHUP instead, and the Gitea daemon start does the same.

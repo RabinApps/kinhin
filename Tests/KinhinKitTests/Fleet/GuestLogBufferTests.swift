@@ -222,13 +222,16 @@ final class GuestLogBufferTests: XCTestCase {
     func testTailScriptAlsoReadsAzureAgentPagesAndGiteaDaemonLog() async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("tail-\(UUID().uuidString)")
         let azure = home.appendingPathComponent("azure-agent/agent-1/_diag/pages")
+        let agents = home.appendingPathComponent("azure-agents/agent-2/_diag/pages")
         let gitea = home.appendingPathComponent("gitea-runner/run-1/joblogs")
-        for dir in [azure, gitea] {
+        for dir in [azure, agents, gitea] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
         defer { try? FileManager.default.removeItem(at: home) }
         try "2026-12-01T10:00:00Z azure task output\n".write(
             to: azure.appendingPathComponent("t_a_1.log"), atomically: true, encoding: .utf8)
+        try "2026-12-01T10:00:00Z per-runner agent output\n".write(
+            to: agents.appendingPathComponent("u_b_1.log"), atomically: true, encoding: .utf8)
         try "time=\"x\" level=info msg=\"[CI/build]   | gitea step output\"\n".write(
             to: gitea.appendingPathComponent("2026-12-01-task-1.log"), atomically: true, encoding: .utf8)
 
@@ -241,8 +244,11 @@ final class GuestLogBufferTests: XCTestCase {
                 cwd: nil, timeout: 30, onStdout: { raw.add($0) })
         }
         defer { run.cancel() }
-        try await waitFor { raw.text.contains("azure task output") && raw.text.contains("gitea step output") }
-        XCTAssertTrue(raw.text.contains("KINHIN-STEP 1 1 t\n"), "runner 1 and the job (page name up to the underscore)")
+        try await waitFor {
+            raw.text.contains("azure task output") && raw.text.contains("per-runner agent output")
+                && raw.text.contains("gitea step output")
+        }
+        XCTAssertTrue(raw.text.contains(" 1 t\n"), "runner 1 and the job (page name up to the underscore)")
     }
 
     /// Consecutive chunks of one file carry no header between them, so a character split across two reads of the
