@@ -71,7 +71,10 @@ struct RelayService: Sendable {
                 }
             },
             remove: { account in
-                try AccountsConfigEditor.remove(name: account.name, at: configURL)
+                // An entry already gone from config.yaml (removed by the CLI or by hand) still drops its token.
+                if try AccountsConfigEditor.accounts(at: configURL).contains(where: { $0.name == account.name }) {
+                    try AccountsConfigEditor.remove(name: account.name, at: configURL)
+                }
                 deleteToken(account.name)
             },
             info: { try await service($0, $1).info() },

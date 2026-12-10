@@ -116,18 +116,34 @@ final class RelayAccountModel {
     // MARK: - Loading
 
     /// Re-reads config.yaml, and the machine from the relay when an account exists.
+    /// An account removed or replaced outside the card (the CLI, an edited config.yaml) clears what the card
+    /// showed for it, so the card offers a sign-in instead of acting on an account that is gone.
     func reload() {
+        let found: AccountConfig?
         do {
-            account = try service.accounts().first
+            found = try service.accounts().first
         } catch {
             Log.warn("relay", "could not read the Relay account: \(error.localizedDescription)")
-            account = nil
+            found = nil
         }
-        guard account != nil else {
-            load = .idle
-            return
-        }
+        if found != account { clearMachine() }
+        account = found
+        guard account != nil else { return }
         Task { await refresh() }
+    }
+
+    /// Forgets everything the card loaded for the last account.
+    private func clearMachine() {
+        load = .idle
+        saveError = nil
+        workspaces = []
+        otherWorkspaces = []
+        settings = nil
+        draft = nil
+        jobs = nil
+        jobsError = nil
+        trialDaysLeft = nil
+        machineName = ""
     }
 
     func refresh() async {
@@ -296,14 +312,7 @@ final class RelayAccountModel {
             return
         }
         self.account = nil
-        load = .idle
-        workspaces = []
-        otherWorkspaces = []
-        settings = nil
-        draft = nil
-        jobs = nil
-        trialDaysLeft = nil
-        machineName = ""
+        clearMachine()
         onChanged?()
     }
 

@@ -152,6 +152,8 @@ final class MainTabsModel {
         case .fleet, .settings: break
         case .accounts:
             models.connectModel?.reload()
+            // The Relay card re-reads config.yaml too, so a sign-in or removal from the CLI shows up here.
+            if models.connectModel != nil { models.relayModel.reload() }
         case .runtimes:
             // The capacity form never reloads on its own (unapplied edits),
             // but This Mac's model has nothing pending and refreshes.

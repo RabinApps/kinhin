@@ -273,6 +273,25 @@ final class RelayAccountModelTests: XCTestCase {
         XCTAssertEqual(changed, 1)
     }
 
+    /// An account removed outside the card (the CLI, or by hand) leaves the card offering a sign-in, and signing
+    /// in again saves a fresh account and token under the same name.
+    func testAnAccountRemovedElsewhereClearsTheCardAndSigningInAgainRecovers() async {
+        let (backend, model) = await signedIn()
+        backend.state.withLock {
+            $0.accounts = []
+            $0.tokens = [:]
+        }
+        model.reload()
+        XCTAssertFalse(model.isSignedIn)
+        XCTAssertEqual(model.load, .idle)
+        XCTAssertNil(model.settings)
+        XCTAssertEqual(model.machineName, "")
+        model.signInHosted()
+        await waitUntil { model.load == .loaded }
+        XCTAssertEqual(backend.state.withLock { $0.accounts.map(\.name) }, ["relay"])
+        XCTAssertEqual(backend.state.withLock { $0.tokens }, ["relay": "kmt_1"])
+    }
+
     func testClearCachesEmptiesThemAndSaysWhatWent() async {
         let (backend, model) = await signedIn()
         model.refreshCacheUsage()
