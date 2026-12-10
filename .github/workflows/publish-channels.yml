@@ -1,0 +1,161 @@
+# Republishes a GitHub release to the Homebrew tap and npm. Nothing is rebuilt: both channels serve the release's own
+# signed files. Runs after a successful Release, or by hand for a tag (a retry, or after a local publish).
+#
+# Each job does nothing until it is set up:
+#   tap  the `release` environment secret HOMEBREW_TAP_TOKEN (contents: write on RabinApps/homebrew-tap).
+#   npm  the repository variable NPM_PUBLISH=true, once the packages exist on npm (the first publish is manual) and
+#        each trusts this workflow (npm trusted publishing: this file name, environment `release`).
+name: Publish channels
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (vX.Y.Z or vX.Y.Z-beta-N); must be the latest release"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Two runs must not push the tap or publish a version at once.
+concurrency:
+  group: publish-channels
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # For a tag push, head_branch is the tag name.
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta-[0-9]+)?$ ]] || { echo "::error::'$TAG' is not a release tag"; exit 1; }
+          # npm's `latest` and the tap must never move backwards, so only the newest release is published.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$TAG" != "$latest" ]; then
+            echo "::warning::$TAG is not the latest release ($latest); publishing nothing"
+            exit 0
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  tap:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - id: configured
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -n "$TAP_TOKEN" ]; then
+            echo "token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::HOMEBREW_TAP_TOKEN is not set; the Homebrew tap is not updated"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.configured.outputs.token == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Render the cask and formula
+        if: steps.configured.outputs.token == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
+        run: |
+          gh release download "$TAG" --dir "$RUNNER_TEMP/release" -p checksums.txt -p checksums.txt.sig
+          packaging/verify-signature.sh "$PUBLIC_KEY" "$RUNNER_TEMP/release/checksums.txt"
+          packaging/homebrew/render.sh "$VERSION" "$RUNNER_TEMP/release/checksums.txt" "$RUNNER_TEMP/rendered"
+          ruby -c "$RUNNER_TEMP/rendered/Casks/kinhin.rb" "$RUNNER_TEMP/rendered/Formula/kinhin-cli.rb"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.configured.outputs.token == 'true'
+        with:
+          repository: RabinApps/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      - name: Push to the tap
+        if: steps.configured.outputs.token == 'true'
+        working-directory: tap
+        run: |
+          mkdir -p Casks Formula
+          cp "$RUNNER_TEMP/rendered/Casks/kinhin.rb" Casks/
+          cp "$RUNNER_TEMP/rendered/Formula/kinhin-cli.rb" Formula/
+          git add Casks/kinhin.rb Formula/kinhin-cli.rb
+          if git diff --cached --quiet; then
+            echo "::notice::the tap already has $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "kinhin $VERSION"
+          git push origin HEAD
+
+  npm:
+    needs: release
+    if: needs.release.outputs.tag != '' && vars.NPM_PUBLISH == 'true'
+    # Trusted publishing needs a GitHub-hosted runner.
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24 ships an npm new enough for trusted publishing (11.5.1 or later).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Assemble the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
+        run: |
+          gh release download "$TAG" --dir "$RUNNER_TEMP/release" \
+            -p checksums.txt -p checksums.txt.sig -p install.sh -p "kinhin-cli-$VERSION-*"
+          packaging/verify-signature.sh "$PUBLIC_KEY" "$RUNNER_TEMP/release/checksums.txt"
+          npm/build.sh "$VERSION" "$RUNNER_TEMP/release" "$RUNNER_TEMP/npm"
+
+      # The platform packages first: @kinhin/cli pins them exactly. `--tag latest` because npm orders beta-10 below
+      # beta-9. A version already on the registry is skipped, so a rerun finishes a half-done publish.
+      - name: Publish
+        working-directory: ${{ runner.temp }}/npm
+        run: |
+          for dir in cli-darwin-arm64 cli-linux-arm64 cli-linux-x64 cli kinhin; do
+            name=$(node -p "require('./$dir/package.json').name")
+            if [ "$(npm view "$name@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+              echo "::notice::$name@$VERSION is already published"
+              continue
+            fi
+            npm publish "./$dir" --access public --tag latest
+          done

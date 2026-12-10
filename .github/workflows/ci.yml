@@ -132,6 +132,16 @@ jobs:
           fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
 
+      - name: Installer tests (fake signed release, with the macOS app path)
+        # Everything goes to temp folders, with launchctl, osascript and open stubbed. The signature cases need
+        # OpenSSL 3, which macOS does not ship; the `linux` job runs the tests either way.
+        run: |
+          if [ -x /opt/homebrew/opt/openssl@3/bin/openssl ] || openssl version | grep -q '^OpenSSL 3'; then
+            bash scripts/install-test.sh
+          else
+            echo "::warning::no OpenSSL 3 on this runner; the macOS installer tests were skipped"
+          fi
+
       - name: Build release products
         # Release-only code paths (KinhinTestSupport is testable-only) and the
         # signed-app pipeline both compile from these; catch breakage here
@@ -252,8 +262,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install curl (the guest script tests run it)
-        run: apt-get update -qq && apt-get install -y -qq curl
+      - name: Install curl and openssl (the guest script and installer tests run them)
+        run: apt-get update -qq && apt-get install -y -qq curl openssl
+
+      - name: Installer tests (fake signed release)
+        run: bash scripts/install-test.sh
 
       - name: Run tests
         timeout-minutes: 40
@@ -261,6 +274,39 @@ jobs:
         env:
           KINHIN_HOST_PLATFORM: macos
         run: scripts/linux-test.sh
+
+  linux-x86:
+    # The x86_64 Linux release binary is built from the same sources as arm64, but Glibc's types differ between the
+    # two. Compile only: the `linux` job already runs the tests. Not required by `gate`.
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    container:
+      image: swift:6.3-jammy
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the CLI
+        run: swift build --product kinhin
+
+  npm:
+    # The npm packages (npm/), built from a fake release and run. Not behind `changes`: npm/ needs no Swift, and the
+    # run takes seconds. A throwaway runner, so fork PRs are safe; it has the zip and unzip the test needs.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: npm package tests
+        run: node --test npm/test/*.test.js
 
   docs:
     # Docs lint, docs-sync --check and skills lint are grep/sed/awk scripts with
@@ -308,7 +354,7 @@ jobs:
     # self-hosted), and a skipped job reports success, so this fails only when something failed or was cancelled,
     # including `changes` itself, or when needed Swift work did not run. `if: always()` makes it run (and report) even when a dependency failed.
     if: always()
-    needs: [changes, test, fork, docs, linux]
+    needs: [changes, test, fork, docs, linux, npm]
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     steps:
       - name: Require every job that ran to pass

@@ -55,6 +55,9 @@ final class FleetController {
     /// on disk (e.g. the app was removed without `kinhin daemon uninstall`).
     /// Nil when the plist is absent, points at a live binary, or cannot be read.
     var staleDaemonPlist: String?
+    /// The attached daemon is another version than this app; nil when they match (or there is no daemon).
+    var daemonMismatch: DaemonMismatch?
+    var daemonRestart = DaemonRestartState.idle
     /// Failures the app hit on its own, keyed by where they came from: the
     /// launch-time engine build or auto-start, a config edit that couldn't be
     /// applied. They happen in the app, not the engine, so the polled status
@@ -174,6 +177,11 @@ final class FleetController {
             let fresh = try await polled.status(includeUsage: isUIActive)
             guard poller.isCurrent(generation) else { return }  // the backend was swapped mid-poll
             publish(status: fresh, unreachableReason: nil)
+            if case .daemon(let client) = polled as? FleetBackend {
+                await checkDaemonVersion(client)
+            } else {
+                setDaemonMismatch(nil)
+            }
         } catch is CancellationError {
             return
         } catch {
@@ -244,7 +252,7 @@ final class FleetController {
         FleetStatusPresenter(
             .init(
                 status: status, hasService: service != nil, unreachableReason: unreachableReason, mode: fleetMode,
-                staleDaemon: staleDaemonPlist, problems: problemLines, pending: pending))
+                staleDaemon: staleDaemonPlist ?? daemonMismatch?.message, problems: problemLines, pending: pending))
     }
 
     /// The presenter for the current status and in-flight command.

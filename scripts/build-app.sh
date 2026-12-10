@@ -201,7 +201,8 @@ if [ "$CODESIGN_IDENTITY" != "-" ]; then
     SIGN_ARGS+=(--options runtime --timestamp)
 fi
 echo "==> codesign ($CODESIGN_IDENTITY)"
-codesign "${SIGN_ARGS[@]}" "$APP/Contents/Resources/bin/kinhin"
+# The identifier is spelled out: Keychain access follows it, so every copy of the CLI must carry the same one.
+codesign "${SIGN_ARGS[@]}" --identifier kinhin "$APP/Contents/Resources/bin/kinhin"
 # Sparkle's helpers (XPC services, Updater.app, the Autoupdate tool) and then the framework itself.
 SPARKLE_VERSIONED="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 for helper in "$SPARKLE_VERSIONED"/XPCServices/*.xpc "$SPARKLE_VERSIONED/Updater.app" "$SPARKLE_VERSIONED/Autoupdate"; do

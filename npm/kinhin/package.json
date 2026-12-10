@@ -1,0 +1,28 @@
+{
+  "name": "kinhin",
+  "version": "@VERSION@",
+  "description": "Installs kinhin, the self-hosted CI runner manager (app and CLI)",
+  "license": "Apache-2.0",
+  "homepage": "https://kinhin.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RabinApps/kinhin.git",
+    "directory": "npm/kinhin"
+  },
+  "bin": {
+    "kinhin": "bin/install.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "install.sh",
+    "NOTICE"
+  ],
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

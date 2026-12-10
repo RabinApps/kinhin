@@ -1,0 +1,23 @@
+{
+  "name": "@kinhin/cli-linux-x64",
+  "version": "@VERSION@",
+  "description": "The kinhin binary for Linux (x86_64); install @kinhin/cli instead",
+  "license": "Apache-2.0",
+  "homepage": "https://kinhin.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RabinApps/kinhin.git",
+    "directory": "npm/cli-linux-x64"
+  },
+  "files": [
+    "bin",
+    "NOTICE"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "preferUnplugged": true
+}

@@ -68,7 +68,15 @@ extension Daemon {
                 await engine.setPaused(true)
                 return RPCResponse(id: request.id, ok: true)
             case .resume:
+                // Also the way out of a drain whose waiter is gone; one still waiting takes it again.
+                await engine.setDraining(false)
                 await engine.setPaused(false)
+                return RPCResponse(id: request.id, ok: true)
+            case .drain:
+                await engine.setDraining(true, lease: DrainHold.lease)
+                return RPCResponse(id: request.id, ok: true)
+            case .undrain:
+                await engine.setDraining(false)
                 return RPCResponse(id: request.id, ok: true)
             case .deleteVM:
                 guard let id = decodePayload(VMDeleteRequest.self)?.id else {

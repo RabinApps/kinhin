@@ -444,6 +444,11 @@ enum CommandCatalog {
                     command: .daemon,
                     summary: "Install and start a LaunchAgent daemon"),
                 CommandSpec(
+                    name: "restart",
+                    command: .daemon,
+                    summary: "Restart the installed daemon, draining first",
+                    flags: [FlagSpec(names: ["--force"], summary: "Do not wait for instances that are still starting")]),
+                CommandSpec(
                     name: "uninstall",
                     command: .daemon,
                     summary: "Stop and remove the LaunchAgent"),
@@ -970,6 +975,22 @@ enum CommandCatalog {
                     + "pause/resume/stop as JSON tools. stdout carries the protocol only; reset, "
                     + "`cleanup --yes` and token entry are never exposed."
             ]),
+        CommandSpec(
+            name: "update",
+            command: .update,
+            group: .other,
+            summary: "Update kinhin itself to the latest release",
+            flags: [
+                .bool("--check", "Only report whether another release is available"),
+                .bool("--force", "Skip the restart wait and the running-app check"),
+                .value("--version", "vX", "Move to that release, older or newer"),
+            ],
+            details: [
+                "Updates the way this copy was installed: brew and npm installs are handed to brew or npm, others run "
+                    + "the release's signed install script. An installed daemon is then restarted. Exits 1 when "
+                    + "--check finds another release, or for a copy kinhin cannot update. Images: image update."
+            ],
+            docs: "docs/install.md"),
         CommandSpec(
             name: "version",
             aliases: ["--version", "-v"],

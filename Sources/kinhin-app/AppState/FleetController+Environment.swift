@@ -35,5 +35,19 @@ extension FleetController {
         var ownTelemetryStatus: @Sendable () async -> TelemetryStatus = { await TelemetryService.shared.status() }
         /// What the daemon's exporters are doing (a blocking socket call: run off the main actor).
         var daemonTelemetryStatus: @Sendable () throws -> TelemetryStatus = { try RPCClient().telemetryStatus() }
+        /// The attached daemon's version.
+        var daemonPing: @Sendable (RPCClient) async throws -> PingReply = { client in
+            try await client.perform { try $0.ping() }
+        }
+        /// The binary the installed LaunchAgent runs.
+        var daemonAgentBinary: () -> String? = { Daemon.plistBinaryPath }
+        var bundledCLI: () -> URL? = { BundledCLI.url }
+        /// The app waits on neither of these for jobs: the daemon's VMs survive the restart.
+        var restartDaemon: @Sendable () async throws -> Void = {
+            try await Daemon.restart(drainTimeout: .seconds(120))
+        }
+        var repointDaemon: @Sendable (String) async throws -> Void = { cli in
+            try await Daemon.restart(drainTimeout: .seconds(120), shell: RepointShell(cli: cli))
+        }
     }
 }

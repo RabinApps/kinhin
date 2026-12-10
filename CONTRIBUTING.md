@@ -31,7 +31,8 @@ fails fast with this hint.
 
 ```bash
 scripts/check.sh                  # everything CI runs, in one command, failing fast (build, test,
-                                  # format lint, l10n lint, docs lint, docs-sync --check, skills lint)
+                                  # format lint, l10n lint, docs lint, docs-sync --check, skills lint,
+                                  # installer tests, npm package tests)
 scripts/check.sh --fast           # same, skips the ~2 min test run — iterate with this
 swift build
 swift test                        # ~3100 XCTest tests, ~5 min with --parallel; no VMs or network needed
@@ -71,10 +72,13 @@ swift format format -i -r Sources Tests
 bash scripts/skills-lint.sh       # skills/*/SKILL.md frontmatter + command drift (in check.sh too)
 bash scripts/warnings-check.sh     # clean build of Sources/Tests; fails on any compiler warning (in check.sh and CI too)
 bash scripts/rules-lint.sh        # try!, as!, force unwraps, locks, uncommented try?, files over 450 lines (in check.sh too)
+bash scripts/install-test.sh      # install.sh against a fake signed release in temp folders; needs OpenSSL 3
+node --test npm/test/*.test.js    # builds the npm packages from a fake release and runs them
 ```
 
 **Which CI jobs a PR runs.** `scripts/ci-changes.sh` (table-tested by `scripts/ci-changes-test.sh`, which `check.sh` runs)
 picks the Swift work from the changed files. A PR that touches only `docs/`, `website/`, `skills/`, `video/`, `design/`,
+`npm/`, `packaging/`,
 `Tests/E2E` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
 + `Tests/KinhinAppTests` runs only that test target (`swift test --filter`); anything else (KinhinKit, `KinhinTestSupport`,
 `Package.swift`, `scripts/`, `.github/`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
@@ -147,7 +151,9 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 
 The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
 `container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
-Linux support is not released: no binary, installer or user guide yet.
+Release binaries (arm64 and x86_64) start with the first release after v0.0.1-beta-9; the user guide is
+[Install](docs/install.md#linux-preview). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
+on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64 and only compiles on x86_64.
 
 Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart
 from your Mac's `.build`):
@@ -247,7 +253,8 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
   - Fleet: `EngineError` (also the app's fleet-access errors), `RPCError`, `Daemon.DaemonError` (nested in `Daemon`,
     declared in `Daemon+Error.swift`), `BenchmarkError`.
   - Core: `ShellError`, `KeychainTokenStore.TokenError` (`Core/TokenStore.swift`), `StorageProblem` (a configured
-    storage path whose volume is not ready, `Core/StoragePreflight.swift`).
+    storage path whose volume is not ready, `Core/StoragePreflight.swift`), `SelfUpdate.UpdateError` (`kinhin update`,
+    declared in `Core/SelfUpdate.swift`).
   - Workflows: `WorkflowError`, `WorkflowRouteEditor.EditError`.
   - Video and mobile: `VideoError`, `MusicError`, `MobileScaffoldError`.
   - CLI (`Sources/kinhin`): `CLIError` (a failure with its exit code); the usage and route errors

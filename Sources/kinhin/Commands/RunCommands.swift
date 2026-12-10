@@ -165,6 +165,7 @@ enum RunCommands {
                 try emitJSON(document)
             } else {
                 print(FleetStatusFormatter.report(status))
+                await warnIfDaemonDiffers()
             }
         } else {
             if json {
@@ -361,6 +362,12 @@ enum RunCommands {
         // argv[0] resolves against whatever the cwd is at launch) and a built release, not a
         // debug binary that carries development-only token handling.
         let binary = try Daemon.currentExecutable()
+        if InstallSource.isNpxCache(binary) {
+            throw ControlFailure(
+                "refusing to install a daemon from the npx cache (\(binary)), which npm may delete; install kinhin "
+                    + "first (npx kinhin, or npm i -g @kinhin/cli)",
+                exit: .usage)
+        }
         if Daemon.isDebugBuild(binary) {
             throw ControlFailure(
                 "refusing to install a LaunchAgent for a debug build (\(binary)); install a release build",
@@ -402,6 +409,8 @@ enum RunCommands {
             #if os(Linux)
                 print("to keep it running after you log out: loginctl enable-linger")
             #endif
+        } else if args.contains("restart") {
+            try await restartDaemon(force: args.contains("--force"))
         } else if args.contains("uninstall") {
             // Shared with reset's daemon scope: bootout/unload best-effort,
             // then both plists (current and pre-rename label) removed.

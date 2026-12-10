@@ -1,8 +1,28 @@
 # Installing and updating kinhin
 
-The install script in detail, and update checks.
+Every way to install kinhin, how each one updates, and how to remove it.
 
 [← Back to README](../README.md)
+
+## Ways to install
+
+> **From the next release.** The install script, run without options, and the DMG work today. `--cli-only`, `npx`,
+> npm, Homebrew, the Linux downloads and `kinhin update` arrive with the first release after v0.0.1-beta-9. No
+> published release has them yet.
+
+| Route | Command | Installs | Platforms | Updates by |
+| --- | --- | --- | --- | --- |
+| Install script | `curl -fsSL …/install.sh \| bash` | app and CLI | macOS arm64 | the app, or `kinhin update` |
+| Install script, CLI only | `… \| bash -s -- --cli-only` | CLI | macOS arm64, Linux | `kinhin update` |
+| DMG | download from [Releases](https://github.com/RabinApps/kinhin/releases/latest) | app | macOS arm64 | the app |
+| npx | `npx kinhin` or `npx kinhin --cli-only` | what the script installs | macOS arm64; Linux gets the CLI | as for the script |
+| npm | `npm i -g @kinhin/cli` | CLI | macOS arm64, Linux | `kinhin update`, which runs npm |
+| Homebrew cask | `brew install --cask rabinapps/tap/kinhin` | app and CLI | macOS arm64 | the app, or `kinhin update`, which runs brew |
+| Homebrew formula | `brew install rabinapps/tap/kinhin-cli` | CLI | macOS arm64, Linux | `kinhin update`, which runs brew |
+
+The macOS app and CLI need macOS 15 or newer on Apple Silicon. Every route serves the same files from GitHub
+Releases. Use one route per machine.
+`kinhin doctor` warns when more than one `kinhin` is on your `PATH`.
 
 ## Install script
 
@@ -19,13 +39,91 @@ curl -fsSL .../install.sh | bash -s -- v0.1.0
 bash scripts/install.sh /path/to/kinhin-0.1.0-arm64.dmg
 ```
 
-The script sha256-verifies the DMG against the release `checksums.txt`, copies **kinhin.app** to
+The script [verifies](#how-updates-and-installs-are-verified) what it downloads, copies **kinhin.app** to
 /Applications, and symlinks the `kinhin` CLI into your bin dir — the first writable of
 /opt/homebrew/bin, /usr/local/bin, and ~/.local/bin. Release artifacts are
 Developer ID signed and notarized, so the app launches with **no Gatekeeper prompts** — the
 Open-Anyway dance only applies to old releases or locally built copies (clear it with
-`xattr -cr /Applications/kinhin.app`). Remove everything with `bash scripts/install.sh --uninstall`
-(config and your Keychain PAT are kept).
+`xattr -cr /Applications/kinhin.app`).
+
+From the next release, the script also:
+
+- changes nothing when Homebrew or npm already owns `kinhin`, or when the `kinhin` in the bin dir is not its own;
+- asks a running app to quit before it replaces it, opens it again afterwards, and stops without changing anything if
+  the app is still running after a minute;
+- changes nothing, uninstall included, when the running app may be running the fleet itself (no daemon), since an app
+  that does deletes its VMs when it [quits](app.md#quitting). Quit it while no job is running, update from the app, or
+  pass `--force` (`bash -s -- --force`).
+
+### CLI only
+
+From the next release:
+
+```bash
+curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only
+```
+
+The binary goes to `~/.local/share/kinhin/versions/<version>/`. A `current` symlink points at that version, and the
+`kinhin` link in your bin dir points at `current`. The version it replaces is kept; older ones are removed.
+
+`REPO`, `INSTALL_DIR`, `BIN_DIR` and `KINHIN_DATA_DIR` (an absolute path ending in `/kinhin`) move these. Set them
+for `bash`, not for `curl`: `curl … | BIN_DIR=~/bin bash -s -- --cli-only`.
+
+## npx and npm
+
+From the next release. Both need Node 18 or newer.
+
+`npx kinhin` runs the release's install script for the package's own version and passes your options through, so
+`npx kinhin --cli-only` is the CLI-only install above. Nothing stays installed through npm.
+
+`npm i -g @kinhin/cli` installs a launcher and the binary for your platform, which npm then owns. Don't pass
+`--omit=optional`: the binary comes as an optional dependency. pnpm and project-local installs run, but
+`kinhin update` does not update them. `kinhin daemon install` refuses a binary in the npx cache, which npm may delete.
+
+If you switch Node versions with nvm, fnm or similar, a global npm install moves with them. `kinhin doctor` warns when
+the daemon's binary is gone; run `kinhin daemon install` again.
+
+## Homebrew
+
+From the next release. Homebrew 5 and later asks you to trust a third-party tap once:
+
+```bash
+brew trust rabinapps/tap
+brew install --cask rabinapps/tap/kinhin      # app and CLI
+brew install rabinapps/tap/kinhin-cli         # or the CLI alone, on macOS or Linux
+```
+
+To hand an app you installed with the script or the DMG over to the cask, first update it to the release the tap has,
+remove the `kinhin` link the script made, then adopt the app:
+
+```bash
+ls -l "$(command -v kinhin)"                  # should point into kinhin.app
+rm "$(command -v kinhin)"
+brew install --cask --adopt rabinapps/tap/kinhin
+```
+
+A cask install still updates itself in the app. Old copies of `install.sh` don't know about Homebrew and can overwrite
+a cask, so use the current one.
+
+## Linux (preview)
+
+From the next release, kinhin publishes the CLI for Linux on arm64 and x86_64. It is a preview: there is no app, jobs
+run in Docker, and the x86_64 build is compiled but not tested in CI.
+
+It needs glibc 2.35 or newer (Ubuntu 22.04 or later, Debian 12 or later), libstdc++, libcurl and zlib. The install
+script also needs curl, tar and OpenSSL 3, and jobs need Docker. On Debian or Ubuntu:
+
+```bash
+sudo apt-get install -y ca-certificates curl openssl libcurl4 zlib1g libstdc++6
+curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
+```
+
+On Linux the script always installs the CLI only, and it refuses a release it cannot verify with OpenSSL. Run the copy
+attached to a release: a copy from a checkout has no signing key and refuses too. `npm i -g @kinhin/cli` and the
+Homebrew formula need the same libraries.
+
+`kinhin daemon install` writes a systemd user service. Tokens are kept in an owner-only file; see
+[Security](security.md#known-limits) for encrypting it.
 
 ## Installing Tart
 
@@ -122,26 +220,112 @@ Docker Desktop needs macOS 15 or newer and at least 4 GB of RAM. Then bake the i
 Both are also what `kinhin video build` uses to build [videos of your own product](videos-for-your-project.md); the first build pulls
 a video image of about a gigabyte.
 
+## Updating
+
+The menu bar app updates itself; see [Update checks](#update-checks). Updating kinhin does not rebuild your runner
+images (`kinhin image update` does that).
+
+### `kinhin update`
+
+From the next release:
+
+```bash
+kinhin update                  # to the latest release
+kinhin update --check          # only report; exits 1 when there is one
+kinhin update --version v0.1.0 # a chosen release, older or newer
+kinhin update --force          # skip the restart wait and the running-app check
+```
+
+What it does depends on where this copy came from, which the `install:` row of `kinhin doctor` shows:
+
+| Installed by | `kinhin update` runs |
+| --- | --- |
+| Install script or DMG (app) | the new release's `install.sh` |
+| Install script or npx, CLI only | the new release's `install.sh --cli-only` |
+| Homebrew cask | `brew upgrade --cask --greedy kinhin` |
+| Homebrew formula | `brew upgrade kinhin-cli` |
+| global npm | `npm install --global @kinhin/cli@latest` |
+| source build, pnpm, local `node_modules`, anything else | nothing; it says what to do |
+
+For the script's own installs, kinhin checks the release's signed file list and the `install.sh` it names before it
+runs that script. It refuses to move to an older release unless you pass `--version`, and it can only go back to
+releases that have a signature, so none up to v0.0.1-beta-9. Homebrew copies cannot take `--version`.
+
+When kinhin.app is running and may be running the fleet itself, `kinhin update` changes nothing (for a script, DMG or
+cask install), because quitting or replacing it could delete its VMs and running jobs. Quit kinhin when it is idle, or
+update from the app. kinhin lets it through only when it sees another process, such as the daemon, holding the fleet,
+so an open app that has not started a fleet is refused too. `--force` goes ahead anyway.
+
+An installed daemon is then restarted with the new binary. If the restart fails, run `kinhin daemon restart`.
+
+### The daemon after an update
+
+The restart first holds back new instances and waits for those still starting: up to ten minutes, or two when the app
+restarts the daemon at launch. It does not stop VMs; the new daemon takes them over. A paused or stopped fleet stays
+that way across the restart.
+
+`kinhin status` shows `draining` while new instances are held back. If the waiting command is killed, the daemon lifts
+the hold itself within five minutes, and `kinhin resume` lifts it at once.
+
+If you updated with brew or npm yourself, nothing restarts the daemon. `kinhin status` warns when the daemon runs
+another version than the CLI:
+
+```bash
+kinhin daemon restart          # waits for starting instances; --force does not
+```
+
+> **First update from v0.0.1-beta-9.** The app that installs this update is the old one, so it does not wait for
+> anything before it relaunches. Update while no job is running.
+
 ## How updates and installs are verified
 
-- **Install script:** it refuses a download without `checksums.txt`, fetches over https only, and never strips the quarantine attribute. The copy attached to a release is stamped with the Developer ID Team ID of the shipped app, so it refuses an app that is not signed by that team or not accepted by Gatekeeper. A copy run from a checkout or a fork has no Team ID and can only verify that the signature is valid. A local DMG is checked against `DMG.sha256` when one sits next to it.
+- **Install script:** it refuses a download without `checksums.txt`, fetches over https (or `file://` when `KINHIN_DOWNLOAD_BASE` says so), and never strips the quarantine attribute. The copy attached to a release is stamped with the Developer ID Team ID of the shipped app, so it refuses an app or CLI that is not signed by that team, and an app that Gatekeeper does not accept. A copy run from a checkout or a fork has no Team ID and can only verify that the signature is valid. A local DMG is checked against `DMG.sha256` when one sits next to it.
+- **Signed file list (from the next release):** `checksums.txt.sig` is an Ed25519 signature over `checksums.txt`, made with the release key. The install script checks it with OpenSSL 3. On Linux that check is required. macOS ships no OpenSSL that can do it, so without one the script relies on the checksum and the code signature. `kinhin update` always checks the signature itself.
 - **In-app update:** the menu bar app uses [Sparkle](https://sparkle-project.org). Each update archive must carry an EdDSA signature made with the release key whose public half is `SUPublicEDKey` in the installed app. Sparkle refuses an archive that fails that check, and it installs only over the running app with the same code signature. A Developer ID build also needs its own Gatekeeper-accepted, notarized signature.
 
-## Full uninstall
+## Uninstall
+
+First remove what kinhin made:
 
 ```bash
 kinhin cleanup --all               # VMs, images, caches
-kinhin daemon uninstall            # the LaunchAgent
-bash scripts/install.sh --uninstall   # the app and the CLI
+kinhin daemon uninstall            # the LaunchAgent, or the systemd unit
 ```
 
-`--uninstall` keeps your config and the Keychain PAT. To remove those too, delete the kinhin config directory
-and the kinhin entries in Keychain Access.
+Then remove kinhin the way you installed it:
+
+| Installed by | Remove with |
+| --- | --- |
+| Install script, npx or DMG | `curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh \| bash -s -- --uninstall` |
+| Homebrew cask | `brew uninstall --cask kinhin` |
+| Homebrew formula | `brew uninstall kinhin-cli` |
+| npm | `npm rm -g @kinhin/cli` |
+
+`--uninstall` removes the app, the CLI-only install and their links. From the next release, `--uninstall --cli-only`
+keeps the app. It stops and removes the daemon only when that daemon runs from what is being removed. Your config and tokens are kept. To remove those too, delete the kinhin config directory and the kinhin
+entries in Keychain Access.
+
+## The app's command line tool and daemon
+
+From the next release.
+
+- **Settings → Command line tool** links `kinhin` to the CLI inside the app, in the first writable of
+  /opt/homebrew/bin, /usr/local/bin and ~/.local/bin. Use it after a DMG install. A `kinhin` that is not a link into a
+  kinhin.app is left as it is. Move an app run from the disk image to Applications first.
+- Installing the daemon from the app uses that same bundled CLI, not whichever `kinhin` is on your `PATH`.
+- When the daemon runs another version than the app, Settings shows a warning with **Restart daemon**, or **Use this
+  app's copy** when the daemon runs another copy of kinhin.
 
 ## Update checks
 
-After installing, the menu bar app checks for a new release at most once a day (Sparkle's scheduled check, `SUScheduledCheckInterval` in Info.plist). When one is found, the status-bar menu shows **Update available — kinhin x.y.z…**, and Settings → App offers **Install Update…**. Sparkle then downloads, verifies and installs the update over the running app and relaunches it, so there is no DMG to drag around. Any build, including a release build, honors `KINHIN_UPDATE_FEED=https://…/appcast.xml` to point the updater at another appcast. The feed only supplies candidates: each archive must still be signed with the build's `SUPublicEDKey`, so a redirected feed cannot install unsigned code.
+After installing, the menu bar app checks for a new release at most once a day (Sparkle's scheduled check, `SUScheduledCheckInterval` in Info.plist). When one is found, the status-bar menu shows **Update available — kinhin x.y.z…**, and Settings → App offers **Install Update…**. Sparkle then downloads, verifies and installs the update over the running app and relaunches it, so there is no DMG to drag around.
+
+From the next release, an app that runs the fleet itself (no daemon) waits before it relaunches, because quitting
+deletes its VMs: it starts no new instances and lets running jobs and starting instances finish. Settings → Updates
+shows what it is waiting for. **Update now** relaunches at once and stops those jobs. With a daemon there is nothing to
+wait for.
+
+Any build, including a release build, honors `KINHIN_UPDATE_FEED=https://…/appcast.xml` to point the updater at another appcast. The feed only supplies candidates: each archive must still be signed with the build's `SUPublicEDKey`, so a redirected feed cannot install unsigned code.
 
 The daemon survives an upgrade too. The app's LaunchAgent points at the app's own binary, so after an update the
-launch-time check finds a daemon still running the previous build and restarts it (`launchctl kickstart`). Running jobs
-are interrupted by that restart.
+launch-time check finds a daemon still running the previous build and [restarts it](#the-daemon-after-an-update).

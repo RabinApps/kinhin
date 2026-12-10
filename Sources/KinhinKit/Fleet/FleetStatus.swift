@@ -8,6 +8,8 @@ public struct FleetStatus: Codable, Sendable, Equatable {
 
     public var running: Bool
     public var paused: Bool
+    /// No new instances are started while a restart is waited for. Nil from a daemon predating the field.
+    public var draining: Bool?
     /// The engine's `auto_resume` policy. Nil from a daemon predating the
     /// field (treated as off) — same compat convention as `runtime`.
     public var autoResume: Bool?

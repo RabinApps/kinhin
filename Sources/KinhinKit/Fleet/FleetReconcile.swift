@@ -216,7 +216,8 @@ extension FleetEngine {
         // A paused pass masks the queue (see `pollDemand`), so it never
         // counts as idle.
         let outcome = PassOutcome(idle: !state.paused && demand.queueDepth == 0 && plan.active == 0)
-        guard !state.paused else { return outcome }
+        // `draining` is read again: a drain may have begun while this pass was asking the forges.
+        guard !state.paused, !runState.withLock({ $0.draining }) else { return outcome }
 
         // 4. Spawn the planned instances, then 5. scale idle surplus down.
         await spawn(plan: plan, demand: demand)
@@ -559,6 +560,8 @@ extension FleetEngine {
         if !slots.isEmpty, spawnBackoff.withLock({ $0.blocked(now: Date()) }).isEmpty {
             Log.info("engine", "scaling up: \(plan.active) active, want \(plan.target) (queue \(demand.queueDepth))")
         }
+        // Nor may a drain that began during the awaits above get instances behind its back.
+        if runState.withLock({ $0.draining }) { return }
         for id in plan.evict {
             let attributes = metricAttributes(of: id)
             if scheduleDelete(id: id, reason: "warm instance evicted") { telemetry.add(.warmEvictions, 1, attributes) }

@@ -5,7 +5,8 @@
 #   scripts/ci-changes.sh --stdin          changed files = one path per line on stdin (used by the test)
 #
 # Prints key=value lines (append them to $GITHUB_OUTPUT):
-#   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design)
+#   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design,
+#                        npm, packaging)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
 #
@@ -56,7 +57,8 @@ while IFS= read -r path; do
             website=true
             ;;
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
-        skills/* | video/* | design/* | Tests/E2E/* | LICENSE* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
+        # npm/ and packaging/ have their own tests, which CI's npm job runs on every pull request.
+        skills/* | video/* | design/* | npm/* | packaging/* | Tests/E2E/* | LICENSE* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
         # The website-check script itself.
         scripts/website-check.sh)
             website=true
