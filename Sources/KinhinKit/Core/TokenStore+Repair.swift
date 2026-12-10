@@ -77,38 +77,30 @@ extension KeychainTokenStore {
         return try load(service: target, account: account, allowPrompt: false, timeout: 5)
     }
 
-    /// Headless verification for `--keychain-verify`: prints the rows as
-    /// JSON and exits 0 only when every item reads fail-fast. Both binaries
-    /// share this, so the app and CLI report the same result. In environment
-    /// mode there is nothing to check, so it exits 2 rather than printing
-    /// rows that look verified. Never returns.
-    public static func runVerifyAndExit() -> Never {
-        if mode == .environment {
-            fputs("environment mode: no Keychain to verify\n", stderr)
-            Foundation.exit(2)
-        }
-        let rows: [KeychainVerifyRow]
-        do {
-            rows = try repairAccounts().map { row in
-                do {
-                    _ = try load(account: row.account, legacy: row.legacy)
-                    return KeychainVerifyRow(account: row.account, ok: true, legacy: row.legacy)
-                } catch {
-                    return KeychainVerifyRow(account: row.account, ok: false, legacy: row.legacy)
-                }
+    /// Whether this process uses the environment token source instead of
+    /// the Keychain (debug builds with `KINHIN_TOKEN_STORE=env` only).
+    /// Release builds always use the Keychain, so callers must not read the
+    /// environment variable directly.
+    public static var usesEnvironmentMode: Bool { mode == .environment }
+
+    /// Headless verification for `--keychain-verify`: every item read
+    /// fail-fast, without a prompt. Returns the rows; the caller (the CLI
+    /// or app entry point) writes the JSON document and exits 0 only when
+    /// every row is `ok`. Throws when the items cannot be listed, and
+    /// returns no rows in environment mode (there is nothing to check);
+    /// the caller reports that as unverified rather than printing rows.
+    public static func verifyRows() throws -> [KeychainVerifyRow] {
+        if mode == .environment { return [] }
+        return try repairAccounts().map { row in
+            let ok: Bool
+            do {
+                // A nil token means the item vanished after listing: not verified.
+                ok = try load(account: row.account, legacy: row.legacy) != nil
+            } catch {
+                ok = false
             }
-        } catch {
-            fputs("keychain enumerate failed: \(error.localizedDescription)\n", stderr)
-            Foundation.exit(2)
+            return KeychainVerifyRow(account: row.account, ok: ok, legacy: row.legacy)
         }
-        // Encoding these fixed-shape rows cannot fail in practice; if it
-        // does, print nothing and let the exit status carry the result.
-        if let data = try? JSONEncoder().encode(rows),
-            let text = String(data: data, encoding: .utf8)
-        {
-            print(text)
-        }
-        Foundation.exit(rows.allSatisfy { $0.ok } ? 0 : 1)
     }
 
     /// The fail-fast read the daemon uses. Internal so `TokenStore.swift` can

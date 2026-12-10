@@ -992,6 +992,13 @@ enum CommandCatalog {
             group: .other,
             summary: "Print the version"),
         CommandSpec(
+            name: "keychain-verify",
+            aliases: ["--keychain-verify"],
+            command: .version,
+            group: .other,
+            summary: "Verify Keychain access in a fresh process",
+            hidden: true),
+        CommandSpec(
             name: "help",
             aliases: ["--help", "-h"],
             command: .help,

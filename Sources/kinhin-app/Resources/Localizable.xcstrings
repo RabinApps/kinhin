@@ -28041,6 +28041,18 @@
     "Prometheus URL" : {
       "comment" : "Text in TelemetryCard"
     },
+    "Prompt read %@ of %lld item(s); still blocked: %@. Could not verify in a new process: %@" : {
+      "comment" : "Diagnostics Keychain repair status; counts, blocked accounts and verification error"
+    },
+    "Prompt read %@ of %lld item(s). Could not verify in a new process: %@" : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification error"
+    },
+    "Prompt read %@ of %lld item(s). Could not verify in a new process." : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification result"
+    },
+    "Prompt read %@ of %lld; still blocked: %@. Click Always Allow on each prompt." : {
+      "comment" : "Diagnostics Keychain repair status; counts and blocked accounts"
+    },
     "Queue %lld · Desired %@ · Cap %lld" : {
       "comment" : "Fleet status headline: queued jobs, desired and maximum VMs"
     },
@@ -30415,17 +30427,8 @@
     "Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt." : {
       "comment" : "Text in DiagnosticsView"
     },
-    "Restored %@ of %lld item(s). Could not verify in a new process: %@" : {
-      "comment" : "Diagnostics Keychain repair status; counts and verification error"
-    },
     "Restored %@ of %lld; still blocked: %@. Click Always Allow on each prompt and run again." : {
       "comment" : "Diagnostics Keychain repair status; verified counts and blocked accounts"
-    },
-    "Restored %@ of %lld; still blocked: %@. Click Always Allow on each prompt." : {
-      "comment" : "Diagnostics Keychain repair status; counts and blocked accounts"
-    },
-    "Restored access to %@ of %lld item(s). Could not verify in a new process." : {
-      "comment" : "Diagnostics Keychain repair status; counts and verification result"
     },
     "Restored access to %@ of %lld item(s). Verified in a new process." : {
       "comment" : "Diagnostics Keychain repair status; verified counts"

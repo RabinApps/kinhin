@@ -82,6 +82,37 @@ final class KeychainRepairTests: XCTestCase {
             "Restored 1 of 2; still blocked: legacy:gitea-pat. Click Always Allow on each prompt and run again.")
     }
 
+    /// An item added after the listing must not inflate the count:
+    /// numerator and denominator cover the same accounts.
+    func testRepairLineCountsOnlyListedAccounts() {
+        let rows = [
+            KeychainVerifyRow(account: "github-pat", ok: true),
+            KeychainVerifyRow(account: "new-item", ok: true),
+        ]
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 1, promptBlocked: [], verifyRows: rows)
+        XCTAssertEqual(line, "Restored access to 1 of 1 item(s). Verified in a new process.")
+    }
+
+    /// An unprompted item the fresh process did not report stays blocked.
+    func testRepairLineCountsUnreportedItemsAsBlocked() {
+        let rows = [KeychainVerifyRow(account: "github-pat", ok: true)]
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat", "gitea-pat"], promptRestored: 2, promptBlocked: [], verifyRows: rows)
+        XCTAssertTrue(line.contains("Restored 1 of 2"), line)
+        XCTAssertTrue(line.contains("still blocked: gitea-pat"), line)
+        XCTAssertFalse(line.contains("Verified in a new process."), line)
+    }
+
+    /// Without fresh rows the line reports the prompt reads only; it must
+    /// not claim access was restored.
+    func testRepairLineReportsPromptReadsWithoutVerifiedClaim() {
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 1, promptBlocked: [], verifyRows: nil)
+        XCTAssertTrue(line.contains("Prompt read 1 of 1"), line)
+        XCTAssertFalse(line.contains("Restored access to"), line)
+    }
+
     /// Exit 0 with no proof is not success: the helper may have printed
     /// nothing usable, and "restored" must never be guessed from that.
     func testRepairLineDoesNotReportVerifiedOnEmptyOrMissingRows() {

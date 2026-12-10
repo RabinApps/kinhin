@@ -43,12 +43,14 @@ final class AuthRepairCommandTests: XCTestCase {
 
         /// The fail-fast read from a new process: it only succeeds when the
         /// click was **Always Allow**. One call returns rows for every item.
+        /// A denied prompt leaves every item blocked in a new process.
         func verifyFreshProcess() -> [KeychainVerifyRow] {
             state.withLock { state in
                 state.freshChecks += 1
+                let granted = state.promptGranted && state.promptCalls > 0
                 return state.storeItems.map { row in
                     KeychainVerifyRow(
-                        account: row.account, ok: state.persisted && state.promptCalls > 0, legacy: row.legacy)
+                        account: row.account, ok: granted && state.persisted, legacy: row.legacy)
                 }
             }
         }
@@ -149,7 +151,80 @@ final class AuthRepairCommandTests: XCTestCase {
             XCTFail("expected AuthExit, got \(error)")
         }
         XCTAssertEqual(recorder.state.withLock { $0.promptCalls }, 1)
-        XCTAssertEqual(recorder.state.withLock { $0.freshChecks }, 0)
+        XCTAssertEqual(
+            recorder.state.withLock { $0.freshChecks }, 1, "every account is freshly verified, even a denied one")
+    }
+
+    /// A denied first prompt can still be granted by a later **Always
+    /// Allow**: the fresh rows decide every account's final status.
+    func testLaterAlwaysAllowRestoresDeniedAccount() async throws {
+        let recorder = Recorder()
+        recorder.state.withLock {
+            $0.storeItems = [
+                .init(account: "github-pat", ok: false),
+                .init(account: "alerts:webhook", ok: false),
+            ]
+            $0.tokenByAccount = ["alerts:webhook": "alert-token-value"]
+        }
+        var environment = environment(recorder)
+        environment.loadAllowingPrompt = { row in
+            if row.account == "github-pat" {
+                throw KeychainTokenStore.TokenError.unreadable(account: row.displayAccount, reason: "timed out")
+            }
+            return try recorder.loadAllowingPrompt(row: row)
+        }
+        environment.verifyFreshProcessReads = {
+            [
+                KeychainVerifyRow(account: "github-pat", ok: true),
+                KeychainVerifyRow(account: "alerts:webhook", ok: true),
+            ]
+        }
+        let printed = try await captureStdout {
+            try await AuthCommand.run(["auth", "repair"], environment: environment)
+        }
+        XCTAssertTrue(printed.contains("github-pat: access restored"), printed)
+        XCTAssertTrue(printed.contains("alerts:webhook: access restored"), printed)
+        XCTAssertFalse(printed.contains("did not grant lasting access"), printed)
+    }
+
+    /// Missing fresh rows count as blocked, never restored.
+    func testMissingVerifyRowsStayBlocked() async throws {
+        let recorder = Recorder()
+        var environment = environment(recorder)
+        environment.verifyFreshProcessReads = { [] }
+        do {
+            try await AuthCommand.run(["auth", "repair"], environment: environment)
+            XCTFail("missing verification must exit non-zero")
+        } catch let exit as AuthTestSupport.AuthExit {
+            XCTAssertEqual(exit.code, 1)
+        } catch {
+            XCTFail("expected AuthExit, got \(error)")
+        }
+    }
+
+    /// Cancellation between prompts stops before the next prompt starts.
+    func testCancellationStopsBeforeNextPrompt() async throws {
+        let recorder = Recorder()
+        recorder.state.withLock {
+            $0.storeItems = [
+                .init(account: "github-pat", ok: false),
+                .init(account: "alerts:webhook", ok: false),
+            ]
+        }
+        let environment = environment(recorder)
+        // Drive cancellation through the task itself.
+        let task = Task { try await AuthCommand.run(["auth", "repair"], environment: environment) }
+        task.cancel()
+        // The first checkCancellation in the loop sees the cancelled task
+        // before any prompt runs.
+        do {
+            try await task.value
+            XCTFail("cancelled repair must throw CancellationError")
+        } catch is CancellationError {
+            // expected: propagates, does not become a per-item failure
+        }
+        XCTAssertEqual(recorder.state.withLock { $0.promptCalls }, 0, "no prompt starts once cancelled")
+        XCTAssertEqual(recorder.state.withLock { $0.freshChecks }, 0, "no verification after cancellation")
     }
 
     /// A token left under the pre-rename service still blocks the daemon's

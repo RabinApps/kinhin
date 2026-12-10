@@ -174,8 +174,10 @@ enum AuthCommand {
     /// be approved again. This command reads every item with the prompt
     /// allowed, then verifies once in a new process that the daemon's fail-fast
     /// path works — the process that asked keeps the answer even for a one-time
-    /// Allow. It never changes a token.
-    private static func repair(environment: AuthEnvironment) throws {
+    /// Allow. It never changes a token. Throws `CancellationError` when
+    /// the task is cancelled (first Ctrl-C), checked between blocking calls
+    /// so no further prompt starts.
+    private static func repair(environment: AuthEnvironment) async throws {
         let accounts: [KeychainVerifyRow]
         do {
             // Enumerate first: no configured account means no forge token, but
@@ -190,44 +192,47 @@ enum AuthCommand {
         }
         print("approve the macOS Keychain prompt(s) and click Always Allow (Allow lasts for one read only)…")
         print("")
-        var promptBlocked: [KeychainVerifyRow] = []
         for account in accounts {
+            try Task.checkCancellation()
             // macOS remembers the prompt answer for this process, so a
             // fail-fast pre-check here would hide which items are blocked.
             // Read with the prompt allowed; let it prompt for every item.
             do {
                 _ = try environment.loadAllowingPrompt(account)
+            } catch is CancellationError {
+                throw CancellationError()
             } catch {
                 print("\(account.displayAccount): still blocked — \(error.localizedDescription)")
-                promptBlocked.append(account)
             }
+            try Task.checkCancellation()
         }
 
+        // Verify every original account in a fresh process. The process that
+        // showed the prompt keeps its answers (a one-time Allow), so a
+        // fail-fast read here would be wrong. Verify all accounts, including
+        // any that failed during prompting, because Always Allow updates the
+        // trusted list and a later click can grant access.
+        let rows: [KeychainVerifyRow]
+        do {
+            rows = try environment.verifyFreshProcessReads()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try environment.fail("could not verify the access in a new process: \(error.localizedDescription)")
+        }
+        try Task.checkCancellation()
+        let rowByName = Dictionary(uniqueKeysWithValues: rows.map { ($0.displayAccount, $0) })
         var repaired: [KeychainVerifyRow] = []
-        var blocked = promptBlocked
-        // Verify once in a new process. macOS remembers the answer for the
-        // process that asked, so this process's fail-fast read would report
-        // success after an Allow click the daemon cannot use. One run reads
-        // every item, so we do not spawn one process per item. If every
-        // prompt failed, there is nothing a new process could prove.
-        if promptBlocked.count < accounts.count {
-            let rows: [KeychainVerifyRow]
-            do {
-                rows = try environment.verifyFreshProcessReads()
-            } catch {
-                try environment.fail("could not verify the access in a new process: \(error.localizedDescription)")
-            }
-            let ok = Set(rows.filter(\.ok).map(\.displayAccount))
-            for account in accounts where !promptBlocked.contains(account) {
-                if ok.contains(account.displayAccount) {
-                    print("\(account.displayAccount): access restored")
-                    repaired.append(account)
-                } else {
-                    print(
-                        "\(account.displayAccount): the prompt did not grant lasting access; run again and click Always Allow"
-                    )
-                    blocked.append(account)
-                }
+        var blocked: [KeychainVerifyRow] = []
+        for account in accounts {
+            if let row = rowByName[account.displayAccount], row.ok {
+                print("\(account.displayAccount): access restored")
+                repaired.append(account)
+            } else {
+                print(
+                    "\(account.displayAccount): the prompt did not grant lasting access; run again and click Always Allow"
+                )
+                blocked.append(account)
             }
         }
 
@@ -248,7 +253,7 @@ enum AuthCommand {
         case "add": return try add(args, environment: environment)
         case "list": return try list(args: args, environment: environment)
         case "remove": return try remove(args, environment: environment)
-        case "repair": return try repair(environment: environment)
+        case "repair": return try await repair(environment: environment)
         case "set", "status", "clear": break
         default:
             try environment.fail(
