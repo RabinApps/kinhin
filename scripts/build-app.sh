@@ -24,14 +24,38 @@ BUNDLE_ID="${KINHIN_BUNDLE_ID:-com.RabinApps.kinhin}"
 # ad-hoc signature (CI, forks); set e.g. CODESIGN_IDENTITY="Developer ID
 # Application: Your Name (TEAMID)" for a signed build. Siri/Shortcuts index
 # App Intents most reliably for apps signed with a real identity.
+# KINHIN_LOCAL_SIGNING=1 signs with the self-signed local certificate from
+# scripts/local-signing-setup.sh: a stable code identity across rebuilds, so
+# the Keychain Always Allow answer survives. Dev-only: no Sparkle key, no
+# hardened runtime, no timestamp. Only the exact value 1 enables it, so a
+# stray KINHIN_LOCAL_SIGNING=0 in the environment stays ad-hoc.
+source "$(dirname "$0")/local-signing.sh"
+LOCAL_SIGNING_ID=""
+if [ -n "${KINHIN_LOCAL_SIGNING:-}" ] && [ "$KINHIN_LOCAL_SIGNING" != "1" ]; then
+    echo "FATAL: KINHIN_LOCAL_SIGNING must be 1 (or unset)." >&2
+    exit 1
+fi
+if [ "${KINHIN_LOCAL_SIGNING:-}" = "1" ]; then
+    LOCAL_SIGNING_ID="$(local_signing_id)"
+    if [ -z "$LOCAL_SIGNING_ID" ]; then
+        echo "FATAL: local signing identity '$LOCAL_SIGNING_NAME' not found. Run scripts/local-signing-setup.sh first." >&2
+        exit 1
+    fi
+fi
 CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+if [ -n "$LOCAL_SIGNING_ID" ] && [ "$CODESIGN_IDENTITY" != "-" ]; then
+    echo "FATAL: set only one of KINHIN_LOCAL_SIGNING and CODESIGN_IDENTITY." >&2
+    exit 1
+fi
 # Sparkle (self-updater): where the appcast lives and the EdDSA public key that
 # signs each update (`generate_keys` in Sparkle's tools prints it; the private
 # half stays in the release secret). A Developer ID build without a key would
 # ship an updater that can never install anything, so it fails here instead.
+# A local-signing build is not a release and has no updater key; that is fine,
+# and it is also why Sparkle will not install a release update over it.
 SPARKLE_FEED_URL="${KINHIN_APPCAST_URL:-https://kinhin.dev/appcast.xml}"
 SPARKLE_PUBLIC_KEY="${KINHIN_SPARKLE_PUBLIC_KEY:-}"
-if [ "$CODESIGN_IDENTITY" != "-" ] && [ -z "$SPARKLE_PUBLIC_KEY" ]; then
+if [ -z "$LOCAL_SIGNING_ID" ] && [ "$CODESIGN_IDENTITY" != "-" ] && [ -z "$SPARKLE_PUBLIC_KEY" ]; then
     echo "FATAL: KINHIN_SPARKLE_PUBLIC_KEY is required for a signed build (the updater verifies updates against it)" >&2
     exit 1
 fi
@@ -194,14 +218,25 @@ xcrun appintentsmetadataprocessor \
     --source-file-list "$META_TMP/sources.txt" \
     --swift-const-vals-list "$META_TMP/constvalues.txt"
 
-# Sign inside-out (nested CLI first, then the bundle). A real identity gets the
-# hardened runtime + secure timestamp that notarization requires.
-SIGN_ARGS=(--force --sign "$CODESIGN_IDENTITY")
-if [ "$CODESIGN_IDENTITY" != "-" ]; then
-    SIGN_ARGS+=(--options runtime --timestamp)
+# Sign inside-out (nested CLI first, then the bundle). A Developer ID
+# identity gets the hardened runtime + secure timestamp that notarization
+# requires. A local identity gets neither: it is only for this Mac, and the
+# timestamp needs network access. The CLI gets a fixed identifier too, so its
+# designated requirement (identifier + certificate) stays the same across
+# rebuilds; ad-hoc gives it a content-hash requirement instead.
+CLI_ID_ARGS=()
+if [ -n "$LOCAL_SIGNING_ID" ]; then
+    SIGN_ARGS=(--force --sign "$LOCAL_SIGNING_ID")
+    echo "==> codesign (local: $LOCAL_SIGNING_NAME)"
+    CLI_ID_ARGS=(--identifier com.RabinApps.kinhin.cli)
+else
+    SIGN_ARGS=(--force --sign "$CODESIGN_IDENTITY")
+    if [ "$CODESIGN_IDENTITY" != "-" ]; then
+        SIGN_ARGS+=(--options runtime --timestamp)
+    fi
+    echo "==> codesign ($CODESIGN_IDENTITY)"
 fi
-echo "==> codesign ($CODESIGN_IDENTITY)"
-codesign "${SIGN_ARGS[@]}" "$APP/Contents/Resources/bin/kinhin"
+codesign "${SIGN_ARGS[@]}" "${CLI_ID_ARGS[@]}" "$APP/Contents/Resources/bin/kinhin"
 # Sparkle's helpers (XPC services, Updater.app, the Autoupdate tool) and then the framework itself.
 SPARKLE_VERSIONED="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 for helper in "$SPARKLE_VERSIONED"/XPCServices/*.xpc "$SPARKLE_VERSIONED/Updater.app" "$SPARKLE_VERSIONED/Autoupdate"; do
@@ -212,7 +247,12 @@ codesign "${SIGN_ARGS[@]}" --identifier "$BUNDLE_ID" "$APP"
 codesign --verify --deep --strict "$APP"
 
 echo "==> app bundle ready: $APP"
-if [ "$CODESIGN_IDENTITY" = "-" ]; then
+if [ -n "$LOCAL_SIGNING_ID" ]; then
+    echo "note: locally signed build (stable identity). Approve it once with" >&2
+    echo "      'kinhin auth repair' (CLI) and Diagnostics > Restore Keychain" >&2
+    echo "      access (app), then later rebuilds need no new prompt." >&2
+    echo "      Not notarized: clear Gatekeeper with xattr -cr if needed." >&2
+elif [ "$CODESIGN_IDENTITY" = "-" ]; then
     echo "note: ad-hoc signed build. After you replace the installed app, run" >&2
     echo "      'kinhin auth repair' in Terminal.app and click Always Allow, or the" >&2
     echo "      daemon cannot read the Keychain token saved by the previous build." >&2
