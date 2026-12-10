@@ -162,7 +162,9 @@ docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src 
 - Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.runsOnThisHost` before offering a runtime.
 - Tokens go in an owner-only, unencrypted file (`TokenFile`), and `KINHIN_TOKEN_<NAME>` variables override it.
 - `kinhin daemon install` writes a systemd user unit instead of a LaunchAgent.
-- Run Linux tests with `scripts/linux-test.sh`, not one `swift test`: XCTest there can stop for good partway through.
+- XCTest on Linux can lose the timer it waits on and stop for good; `Tests/CLinuxTestWake` wakes the main run loop so it
+  doesn't. It rides along with `KinhinTestSupport`, so a new test target must depend on that.
+- On a socket, read with `availableChunk()`, not `availableData`, which crashes on Linux when the peer resets.
 - In tests, wait for a child with `waitForExit()`, not `waitUntilExit()`, which on Linux can never return.
 - Launch children with `runWithClearSignalMask()`, not `run()`: on Linux a child otherwise ignores SIGTERM.
 - Read subprocess pipes with `readPipe`, never `readabilityHandler`: on Linux it can miss end-of-file.

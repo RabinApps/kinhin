@@ -156,7 +156,7 @@ final class RPCWireTests: XCTestCase {
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
         var buffer = Data()
         while buffer.last != 0x0A {
-            let chunk = reader.availableData
+            let chunk = reader.availableChunk()
             if chunk.isEmpty { break }
             buffer.append(chunk)
         }
@@ -211,7 +211,7 @@ final class RPCWireTests: XCTestCase {
             return RPCResponse(id: 0, ok: true)
         }
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
-        let bytes = reader.availableData  // blocks until server closes → EOF
+        let bytes = reader.availableChunk()  // blocks until server closes → EOF
         XCTAssertTrue(bytes.isEmpty, "an empty connection must produce no response bytes")
     }
 
@@ -262,7 +262,7 @@ final class RPCWireTests: XCTestCase {
             return RPCResponse(id: request.id, ok: true)
         }
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
-        let bytes = reader.availableData
+        let bytes = reader.availableChunk()
         let response = try? JSONDecoder().decode(RPCResponse.self, from: bytes.dropLast())
         XCTAssertEqual(response?.ok, true, "EOF must flush the buffered frame and dispatch it")
         XCTAssertEqual(response?.id, 3)
@@ -289,7 +289,7 @@ final class RPCWireTests: XCTestCase {
         let reader = FileHandle(fileDescriptor: client, closeOnDealloc: false)
         var bytes = Data()
         while true {
-            let chunk = reader.availableData  // blocks until data or EOF
+            let chunk = reader.availableChunk()  // blocks until data or EOF
             if chunk.isEmpty { break }
             bytes.append(chunk)
         }

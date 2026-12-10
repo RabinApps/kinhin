@@ -64,9 +64,11 @@ let package = Package(
         // release scripts build products explicitly (`--product`).
         .target(
             name: "KinhinTestSupport",
-            dependencies: ["KinhinKit"],
+            dependencies: ["KinhinKit", .target(name: "CLinuxTestWake", condition: .when(platforms: [.linux]))],
             path: "Tests/KinhinTestSupport"
         ),
+        // Empty off Linux. See wake.c.
+        .target(name: "CLinuxTestWake", path: "Tests/CLinuxTestWake"),
         .testTarget(
             name: "KinhinKitTests",
             dependencies: ["KinhinKit", "KinhinTestSupport"],

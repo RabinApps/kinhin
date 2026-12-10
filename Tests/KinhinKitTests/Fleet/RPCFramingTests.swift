@@ -27,7 +27,7 @@ final class RPCFramingTests: XCTestCase {
         let reader = FileHandle(fileDescriptor: fds[0], closeOnDealloc: false)
         var buffer = Data()
         while buffer.last != 0x0A {
-            let chunk = reader.availableData
+            let chunk = reader.availableChunk()
             if chunk.isEmpty { break }
             buffer.append(chunk)
         }
