@@ -249,15 +249,15 @@ public struct DoctorReport: Codable, Equatable, Sendable {
 
     /// Isolation and transport settings that decide how far a hostile job
     /// can reach: Softnet, plain-http accounts, the shared toolchain cache.
-    /// Advisories (`warnings`) never make the report not-ready; only a
-    /// Softnet setting the fleet cannot honour does (`ok` false).
+    /// Advisories (`warnings`) never make the report not-ready; only missing required Softnet does.
     public struct SecuritySection: Codable, Equatable, Sendable {
-        /// `tart_softnet: true` in the config.
+        /// Every runner VM boots behind Softnet (`tart_softnet`, or `strict` for all of them).
         public let softnetEnabled: Bool
+        /// Some VM has to boot behind Softnet (`tart_softnet` or `isolation: strict`); nil in older reports.
+        public let softnetRequired: Bool?
         /// Whether the `softnet` binary was found.
         public let softnetInstalled: Bool
-        /// False only when Softnet is enabled but not installed: the fleet
-        /// refuses to start rather than boot VMs on the shared network.
+        /// False only when Softnet is required but not installed: those VMs are refused.
         public let ok: Bool
         /// Repair command for the not-ok state, null otherwise.
         public let fix: String?
@@ -277,11 +277,12 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public init(
             softnetEnabled: Bool, softnetInstalled: Bool, ok: Bool, fix: String?, insecureHTTPAccounts: [String],
             sharedCacheWritable: Bool, warnings: [String], hostKeyUnpinned: String? = nil,
-            isolation: IsolationPosture? = nil
+            isolation: IsolationPosture? = nil, softnetRequired: Bool? = nil
         ) {
             self.isolation = isolation
             self.hostKeyUnpinned = hostKeyUnpinned
             self.softnetEnabled = softnetEnabled
+            self.softnetRequired = softnetRequired
             self.softnetInstalled = softnetInstalled
             self.ok = ok
             self.fix = fix

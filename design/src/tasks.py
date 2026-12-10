@@ -7,7 +7,7 @@ def trow(name,when,kind,nxt,last,lk,on=True,warn=False):
     return (f'<Frame flex="row" w="fill" px={{10}} py={{8}} gap={{12}} items="center" rounded={{6}} bg="{BG}" opacity={{{1 if on else 0.6}}}>'
             f'{left}{cell(90,iso(kind))}{cell(100,T(nxt,12,400,TX2))}{cell(110,chip(last,FILL[lk]))}{cell(34,toggle(on))}{cell(84,sbtn("Run now"))}</Frame>')
 def stat(t,v,s): return f'<Frame flex="col" w="fill" p={{16}} gap={{4}} rounded={{10}} bg="{SURF}" stroke="{BOR}">{T(t,11,600,TX2)}{T(v,22,700)}{T(s,11,400,TX2)}</Frame>'
-stats=hrow(stat("NEXT RUN","in 12 min","nightly-backup"),stat("LAST 24 HOURS","38 succeeded","1 failed · 0 missed"),stat("RUNNING NOW","2 tasks","1 sandboxed · 1 in a VM"),gap=12)
+stats=hrow(stat("NEXT RUN","in 12 min","nightly-backup"),stat("LAST 24 HOURS","38 succeeded","1 failed · 0 missed"),stat("RUNNING NOW","2 tasks","1 sandboxed · 1 in a VM · 0 unisolated"),gap=12)
 lst=card("All tasks","CI jobs stay on Fleet. These are runs kinhin starts itself.",
   th(["TASK","ISOLATION","NEXT RUN","LAST RUN","ON",""],W1)
  +trow("nightly-backup","Every day at 02:00 · Europe/Berlin","sandbox","in 12 min","succeeded","ok")
@@ -15,7 +15,8 @@ lst=card("All tasks","CI jobs stay on Fleet. These are runs kinhin starts itself
  +trow("sync-assets","Every 6 hours","sandbox","in 3 h","failed","error")
  +trow("db-vacuum","Disabled","sandbox","—","never run","info",on=False)
  +trow("legacy-script","Every day at 04:30 · consent required","none","in 6 h","succeeded","ok")
- +status("legacy-script is unisolated: it runs as your user with no sandbox. Switch it to Sandboxed in its settings.","warn"),
+ +status("legacy-script is unisolated: it runs as your user with no sandbox. Switch it to Sandboxed in its settings.","warn")
+ +status("docker-lint can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml.","warn"),
  sbtn("Refresh"))
 missed=banner("info","1 run was missed while your Mac slept. weekly-release-notes ran once when it woke (missed: run once).",sbtn("See run"))
 tasks=head("Tasks","Cron jobs and one-off tasks, each run isolated.",hrow(btn("Run a Command…"),btn("New Task…","p"),fill=False))+missed+stats+lst
@@ -23,7 +24,7 @@ page("Tasks");clear("Tasks")
 render(window("Tasks","Tasks · list",tasks,h=760),0,0,"tasks list")
 # empty
 empty=head("Tasks","Cron jobs and one-off tasks, each run isolated.",btn("New Task…","p"))+card("","",
-  vcol(T("No tasks yet",15,700),T("Schedule a script or command. Each run starts in a fresh VM or a sandbox, then everything it wrote is deleted, except the artifacts you keep.",13,400,TX2,fill=True),
+  vcol(T("No tasks yet",15,700),T("Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.",13,400,TX2,fill=True),
   hrow(btn("New Task…","p"),btn("Run a Command…"),fill=False,gap=8),gap=10))
 render(window("Tasks","Tasks · empty",empty,h=340),1100,0,"tasks empty")
 # daemon stopped / config error

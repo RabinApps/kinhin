@@ -44,6 +44,14 @@ final class TaskCommandTests: XCTestCase {
         XCTAssertFalse(written.contains("--run"), "flags never reach the file")
     }
 
+    func testAddWritesTheSandboxProfile() throws {
+        let url = try configFile()
+        try TaskCommand.add(
+            ["web", "--run", "npm ci", "--runtime", "sandboxed", "--profile", "node"], configURL: url)
+        XCTAssertEqual(try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first).profile, .node)
+        XCTAssertEqual(TaskCommand.operands(["--profile", "node", "web"]), ["web"])
+    }
+
     func testSetSecretReadsTheValueFromTheReaderAndSavesItUnderTheItem() throws {
         let saved = Mutex<(String, String)?>(nil)
         try TaskCommand.setSecret(

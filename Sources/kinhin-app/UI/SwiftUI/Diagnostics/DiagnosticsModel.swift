@@ -221,23 +221,7 @@ final class DiagnosticsModel {
         }
 
         if let security = report.security {
-            let detail: String
-            if security.softnetEnabled {
-                detail =
-                    security.softnetInstalled
-                    ? String(
-                        localized: "Softnet on — runner VMs are isolated from each other and the LAN", bundle: .l10n,
-                        comment: "Diagnostics security row")
-                    : String(
-                        localized:
-                            "Softnet is on but not installed — \(security.fix ?? "install softnet"). The fleet will not start.",
-                        bundle: .l10n, comment: "Diagnostics security row; %@ is the fix command")
-
-            } else {
-                detail = String(
-                    localized: "Softnet off — runner VMs share one network", bundle: .l10n,
-                    comment: "Diagnostics security row")
-            }
+            let detail = Self.softnetSummary(security)
             rows.append(
                 Row(
                     title: String(localized: "Isolation & transport", bundle: .l10n, comment: "Diagnostics row title"),

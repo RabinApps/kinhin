@@ -57,8 +57,62 @@ final class DoctorSecuritySectionTests: XCTestCase {
         XCTAssertEqual(report.checks.first { $0.id == "docker-image" }?.ok, true)
     }
 
-    func testDefaultConfigAdvisesAboutTheSharedNetwork() throws {
+    /// A fleet that opts out of `strict`, so nothing but `tart_softnet` asks for Softnet.
+    private func sharedConfig() -> KinhinConfig {
+        var cfg = config()
+        cfg.isolation = .shared
+        return cfg
+    }
+
+    func testStrictByDefaultNeedsSoftnetAndFailsWithoutIt() async throws {
         let section = try XCTUnwrap(DoctorReportBuilder.securitySection(config: config(), softnetInstalled: false))
+        XCTAssertTrue(section.softnetEnabled)
+        XCTAssertEqual(section.softnetRequired, true)
+        XCTAssertFalse(section.ok)
+        XCTAssertTrue(try XCTUnwrap(section.fix).contains("brew install openai/tools/softnet"))
+        XCTAssertTrue(section.warnings.isEmpty, "\(section.warnings)")
+
+        let missing = await report(config(), softnetInstalled: false)
+        XCTAssertFalse(missing.ready)
+        XCTAssertTrue(missing.plainText.contains("NOT INSTALLED"), missing.plainText)
+        let installed = await report(config(), softnetInstalled: true).plainText
+        XCTAssertTrue(installed.contains("on ✓ (runner VMs are isolated"), installed)
+    }
+
+    func testOneStrictAccountAmongSharedOnesNeedsSoftnetForItsVMsOnly() async throws {
+        var cfg = config(accounts: [AccountConfig(name: "lab", forge: .github, scope: "acme/lab")])
+        cfg.projects = [KinhinConfig.ProjectConfig(pattern: "acme/lab", isolation: .shared)]
+        let section = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true))
+        XCTAssertFalse(section.softnetEnabled)
+        XCTAssertEqual(section.softnetRequired, true)
+        XCTAssertTrue(section.ok)
+        XCTAssertTrue(section.warnings.contains { $0.hasPrefix("runner VMs that are not isolation: strict") })
+        let text = await report(cfg).plainText
+        XCTAssertTrue(text.contains("on for strict VMs only"), text)
+        XCTAssertFalse(try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false)).ok)
+    }
+
+    func testAFleetWithoutTartNeedsNoSoftnet() throws {
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: config(), softnetInstalled: false, usesTart: false))
+        XCTAssertEqual(section.softnetRequired, false)
+        XCTAssertTrue(section.ok)
+        XCTAssertTrue(section.warnings.isEmpty)
+        XCTAssertEqual(section.isolation?.strictNeedsSoftnet, false)
+    }
+
+    func testAStrictVMTaskNeedsSoftnet() throws {
+        var cfg = sharedConfig()
+        cfg.tasks = [TaskDefinition(name: "nightly", run: "true")]
+        let section = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false))
+        XCTAssertFalse(section.ok)
+        cfg.tasks = [TaskDefinition(name: "nightly", run: "true", runtime: .container)]
+        XCTAssertTrue(try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false)).ok)
+    }
+
+    func testSharedFleetAdvisesAboutTheSharedNetwork() throws {
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: sharedConfig(), softnetInstalled: false))
         XCTAssertFalse(section.softnetEnabled)
         XCTAssertTrue(section.ok, "an advisory never blocks readiness")
         XCTAssertNil(section.fix)
@@ -68,7 +122,7 @@ final class DoctorSecuritySectionTests: XCTestCase {
 
     func testNoNetworkAdvisoryWhenTartIsNotInUse() throws {
         let section = try XCTUnwrap(
-            DoctorReportBuilder.securitySection(config: config(), softnetInstalled: false, tartHealthy: false))
+            DoctorReportBuilder.securitySection(config: sharedConfig(), softnetInstalled: false, tartHealthy: false))
         XCTAssertTrue(section.warnings.isEmpty)
     }
 
@@ -201,17 +255,20 @@ final class DoctorSecuritySectionTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(broken.security).ok)
         XCTAssertFalse(broken.ready, "the fleet would refuse to start")
 
-        let advisoryOnly = await report(config(), softnetInstalled: false)
+        let advisoryOnly = await report(sharedConfig(), softnetInstalled: false)
         XCTAssertEqual(advisoryOnly.ready, healthy.ready, "advisories do not change readiness")
     }
 
     func testPlainTextShowsSoftnetStateAndAdvisories() async {
-        let off = await report(config(shareCache: true, projectIsolation: .off)).plainText
+        var optedOut = config(shareCache: true, projectIsolation: .off)
+        optedOut.isolation = .shared
+        let off = await report(optedOut).plainText
         XCTAssertTrue(off.contains("softnet:"), off)
         XCTAssertTrue(off.contains("off (runner VMs share one network)"), off)
         XCTAssertTrue(off.contains("a project has share_cache on"), off)
         XCTAssertTrue(off.contains("isolation:"), off)
-        XCTAssertTrue(off.contains("unset, so strict for every runner VM and container"), off)
+        let unset = await report(config()).plainText
+        XCTAssertTrue(unset.contains("unset, so strict for every runner VM and container"), unset)
 
         let on = await report(config(softnet: true)).plainText
         XCTAssertTrue(on.contains("on ✓ (runner VMs are isolated"), on)

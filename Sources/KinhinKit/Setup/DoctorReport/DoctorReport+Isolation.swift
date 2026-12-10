@@ -18,12 +18,15 @@ extension DoctorReport.SecuritySection {
         public let unisolated: [String]
         /// Strict jobs boot behind Softnet, so Softnet must be installed for them to start.
         public let strictNeedsSoftnet: Bool
+        /// `runner_sandbox` is on; nil in reports from before it was reported.
+        public let runnerSandbox: Bool?
 
         public init(
             fleetMode: String?, untrustedDefault: String = IsolationMode.strict.rawValue, runnersPerVM: Int,
             sharedGuestsWithoutRunnerUsers: [String], overrides: [String: String], unisolated: [String],
-            strictNeedsSoftnet: Bool
+            strictNeedsSoftnet: Bool, runnerSandbox: Bool? = nil
         ) {
+            self.runnerSandbox = runnerSandbox
             self.fleetMode = fleetMode
             self.untrustedDefault = untrustedDefault
             self.runnersPerVM = runnersPerVM

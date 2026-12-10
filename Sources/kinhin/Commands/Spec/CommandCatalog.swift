@@ -654,6 +654,7 @@ enum CommandCatalog {
                         .value("--isolation", "TIER", "strict (default), shared or none"),
                         .value("--runtime", "NAME", "tart, container, docker or sandboxed"),
                         .value("--image", "IMAGE", "The image to run in"),
+                        .value("--profile", "NAME", "Sandbox profile: generic (default), node or xcode"),
                         .value("--timeout", "DURATION", "Stop a run after this long (default 1h)"),
                         .value("--retries", "N", "Extra attempts after a failed one"),
                         .value("--concurrency", "MODE", "forbid (default), queue or allow"),

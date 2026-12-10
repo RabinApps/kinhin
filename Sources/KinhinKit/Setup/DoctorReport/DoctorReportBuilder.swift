@@ -322,7 +322,8 @@ public struct DoctorReportBuilder: Sendable {
         let security = Self.securitySection(
             config: parsed, softnetInstalled: softnetInstalled, tartHealthy: Self.tartSection(from: resolvedTart).ok,
             hostKeyUnpinned: GuestHostKeyPinning.recordedFallback(
-                marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL))
+                marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL),
+            usesTart: parsed?.usesTart(host: resolvedHost) ?? true)
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =

@@ -75,7 +75,7 @@ struct TasksView: View {
     private var empty: some View {
         Card(title: "No tasks yet", layout: .fill) {
             HintText(
-                "Schedule a script or command. A sandboxed run gets its own folder, which is deleted afterwards, except the artifacts you keep."
+                "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
             )
             Button("New Task…") { model.newTask() }.buttonStyle(.borderedProminent)
         }
@@ -119,7 +119,8 @@ struct TasksView: View {
                     localized: "\(active) tasks", bundle: .l10n,
                     comment: "Tasks page tile; plural by task count"),
                 detail: String(
-                    localized: "\(stats.runningSandboxed) sandboxed · \(stats.runningUnisolated) unisolated",
+                    localized:
+                        "\(stats.runningSandboxed) sandboxed · \(stats.runningInVM) in a VM · \(stats.runningUnisolated) unisolated",
                     bundle: .l10n, comment: "Tasks page tile; counts of running tasks by isolation"))
         }
     }
@@ -145,7 +146,9 @@ struct TasksView: View {
             content: {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     ForEach(model.rows) { TaskRowView(model: model, row: $0) }
-                    ForEach(model.rows.filter { $0.task.runMode != .sandboxed }) { warning($0.task) }
+                    ForEach(model.rows.filter { [.unisolated, .unavailable].contains($0.task.runMode) }) {
+                        warning($0.task)
+                    }
                 }
             })
     }
@@ -158,7 +161,7 @@ struct TasksView: View {
                 comment: "Tasks page warning; %@ is a task name")
             : String(
                 localized:
-                    "\(task.name) can't run: a VM per task isn't available yet. Set runtime: sandboxed in config.yaml.",
+                    "\(task.name) can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml.",
                 bundle: .l10n, comment: "Tasks page warning; %@ is a task name; the setting stays verbatim")
         return StatusText(verbatim: text, style: .warn)
     }

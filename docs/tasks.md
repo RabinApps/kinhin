@@ -112,7 +112,7 @@ kinhin task disable nightly           # keep it in the config but stop schedulin
 kinhin task enable nightly
 ```
 
-`task add` has no flag for `profile`; set that in `config.yaml`. kinhin keeps the last 50 runs of each task with their
+kinhin keeps the last 50 runs of each task with their
 size-bounded logs and artifacts, and masks secrets it knows in logs. The app has a Tasks screen as well. See the
 [CLI reference](https://kinhin.dev/cli/commands).
 

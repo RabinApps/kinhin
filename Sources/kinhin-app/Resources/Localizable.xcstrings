@@ -939,8 +939,52 @@
         }
       }
     },
-    "%@ can't run: a VM per task isn't available yet. Set runtime: sandboxed in config.yaml." : {
-      "comment" : "Tasks page warning; %@ is a task name; the setting stays verbatim"
+    "%@ can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml." : {
+      "comment" : "Tasks page warning; %@ is a task name; the setting stays verbatim",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تشغيل %@: لا تعمل المهام في Docker. اضبط runtime على tart أو container أو sandboxed في config.yaml."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann nicht ausgeführt werden: Aufgaben laufen nicht in Docker. Setze runtime in config.yaml auf tart, container oder sandboxed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no puede ejecutarse: las tareas no se ejecutan en Docker. Pon runtime en tart, container o sandboxed en config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne peut pas s’exécuter : les tâches ne s’exécutent pas dans Docker. Définissez runtime sur tart, container ou sandboxed dans config.yaml."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להריץ את %@: משימות לא רצות ב-Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed בקובץ config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non può essere eseguita: le attività non vengono eseguite in Docker. Imposta runtime su tart, container o sandboxed in config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は実行できません。タスクは Docker では実行できません。config.yaml で runtime を tart、container、sandboxed のいずれかにしてください。"
+          }
+        }
+      }
     },
     "%@ has no output for this job (yet)." : {
       "comment" : "Pipeline output placeholder; %@ is a forge name",
@@ -2680,8 +2724,52 @@
         }
       }
     },
-    "%lld sandboxed · %lld unisolated" : {
-      "comment" : "Tasks page tile; counts of running tasks by isolation"
+    "%lld sandboxed · %lld in a VM · %lld unisolated" : {
+      "comment" : "Tasks page tile; counts of running tasks by isolation",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld في بيئة معزولة · %lld في جهاز افتراضي · %lld بلا عزل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in der Sandbox · %lld in einer VM · %lld nicht isoliert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en sandbox · %lld en una VM · %lld sin aislamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en bac à sable · %lld dans une VM · %lld non isolées"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld בארגז חול · %lld ב-VM · %lld ללא בידוד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in sandbox · %lld in una VM · %lld senza isolamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス %lld · VM %lld · 分離なし %lld"
+          }
+        }
+      }
     },
     "%lld succeeded" : {
       "comment" : "Tasks page tile; plural by run count",
@@ -3161,6 +3249,53 @@
         }
       }
     },
+    "`runner_sandbox`" : {
+      "comment" : "RowLabel in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`runner_sandbox`"
+          }
+        }
+      }
+    },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
     },
@@ -3207,6 +3342,194 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "20〜60 分"
+          }
+        }
+      }
+    },
+    "A fresh Apple container per run, deleted afterwards" : {
+      "comment" : "RowLabel in TaskDetailView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية Apple جديدة لكل تشغيل، تُحذف بعده"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lauf ein neuer Apple-Container, danach gelöscht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un contenedor de Apple nuevo en cada ejecución, que se elimina después"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nouveau conteneur Apple à chaque exécution, supprimé ensuite"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר Apple חדש לכל הרצה, שנמחק לאחריה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nuovo container Apple a ogni esecuzione, eliminato alla fine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとに新しい Apple コンテナを作り、終了後に削除します"
+          }
+        }
+      }
+    },
+    "A fresh Tart VM or Apple container. The default, `isolation: strict`." : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز Tart افتراضي أو حاوية Apple جديدة. الإعداد الافتراضي `isolation: strict`."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neue Tart-VM oder ein neuer Apple-Container. Der Standard, `isolation: strict`."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una VM de Tart o un contenedor de Apple nuevos. Es lo predeterminado, `isolation: strict`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une VM Tart ou un conteneur Apple neuf. Le réglage par défaut, `isolation: strict`."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM של Tart או קונטיינר Apple חדשים. ברירת המחדל, `isolation: strict`."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una VM Tart o un container Apple nuovo. È l’impostazione predefinita, `isolation: strict`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい Tart VM または Apple コンテナ。デフォルトは `isolation: strict` です。"
+          }
+        }
+      }
+    },
+    "A fresh Tart VM per run, deleted afterwards" : {
+      "comment" : "RowLabel in TaskDetailView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز Tart افتراضي جديد لكل تشغيل، يُحذف بعده"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lauf eine neue Tart-VM, danach gelöscht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una VM de Tart nueva en cada ejecución, que se elimina después"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une nouvelle VM Tart à chaque exécution, supprimée ensuite"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM חדש של Tart לכל הרצה, שנמחק לאחריה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una nuova VM Tart a ogni esecuzione, eliminata alla fine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します"
+          }
+        }
+      }
+    },
+    "A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts." : {
+      "comment" : "HintText in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز Tart افتراضي جديد لكل تشغيل، يُحذف بعده. يحتاج إلى صورة مُعدّة وإلى Softnet، ولا يمكنه قصر الشبكة على المضيفين المدرجين."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lauf eine neue Tart-VM, danach gelöscht. Sie braucht ein vorbereitetes Image und Softnet und kann das Netzwerk nicht auf aufgelistete Hosts beschränken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una VM de Tart nueva en cada ejecución, que se elimina después. Necesita una imagen preparada y Softnet, y no puede limitar la red a los hosts indicados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une nouvelle VM Tart à chaque exécution, supprimée ensuite. Elle nécessite une image préparée et Softnet, et ne peut pas limiter le réseau aux hôtes indiqués."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM חדש של Tart לכל הרצה, שנמחק לאחריה. נדרשים תמונה מוכנה ו-Softnet, ואי אפשר להגביל את הרשת למארחים שברשימה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una nuova VM Tart a ogni esecuzione, eliminata alla fine. Richiede un’immagine preparata e Softnet e non può limitare la rete agli host elencati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します。準備済みのイメージと Softnet が必要で、ネットワークを指定したホストに制限することはできません。"
           }
         }
       }
@@ -4718,6 +5041,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple コンテナ (Linux)"
+          }
+        }
+      }
+    },
+    "Apple containers can reach your LAN" : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لحاويات Apple الوصول إلى شبكتك المحلية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Container erreichen dein LAN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los contenedores de Apple pueden acceder a tu red local"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les conteneurs Apple peuvent atteindre votre réseau local"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינרים של Apple יכולים לגשת לרשת המקומית שלך"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I container Apple possono raggiungere la tua rete locale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple コンテナは LAN にアクセスできます"
           }
         }
       }
@@ -14837,9 +15207,6 @@
         }
       }
     },
-    "Fleet-wide `isolation: strict`, for code you don't trust." : {
-      "comment" : "Text in IsolationView"
-    },
     "Fleet-wide `isolation:`" : {
       "comment" : "Text in IsolationView"
     },
@@ -14936,9 +15303,6 @@
           }
         }
       }
-    },
-    "Fork pull requests, projects and routes don't get their own isolation yet. Only a fleet-wide strict changes how CI jobs run." : {
-      "comment" : "Banner in IsolationView"
     },
     "Format" : {
       "comment" : "Picker in AlertsCard"
@@ -15127,6 +15491,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この Mac を準備"
+          }
+        }
+      }
+    },
+    "Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted." : {
+      "comment" : "HintText in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تلغي مشغّلات Gitea وForgejo وBitbucket تسجيلها، لذا قد يأخذ أحدها مهمة ثانية قبل حذفه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner von Gitea, Forgejo und Bitbucket melden sich nicht ab, daher kann einer vor dem Löschen einen zweiten Job annehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los runners de Gitea, Forgejo y Bitbucket no se dan de baja, así que uno puede aceptar un segundo trabajo antes de eliminarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les runners Gitea, Forgejo et Bitbucket ne se désinscrivent pas : l’un d’eux peut prendre un second job avant sa suppression."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ה-runners של Gitea, Forgejo ו-Bitbucket לא מבטלים את הרישום שלהם, ולכן runner עשוי לקבל עבודה שנייה לפני שהוא נמחק."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I runner di Gitea, Forgejo e Bitbucket non annullano la registrazione, quindi uno può accettare un secondo job prima di essere eliminato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gitea、Forgejo、Bitbucket のランナーは登録を解除しないため、削除される前に 2 つ目のジョブを受け取ることがあります。"
           }
         }
       }
@@ -23240,6 +23651,53 @@
         }
       }
     },
+    "No effect: every runner here is strict, one per VM." : {
+      "comment" : "RowLabel in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بلا تأثير: كل المشغّلات هنا strict، واحد لكل جهاز افتراضي."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Wirkung: Alle Runner hier sind strict, einer pro VM."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin efecto: aquí todos los runners son strict, uno por VM."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans effet : ici tous les runners sont strict, un par VM."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ללא השפעה: כל ה-runners כאן הם strict, אחד לכל VM."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun effetto: qui tutti i runner sono strict, uno per VM."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "効果なし: ここのランナーはすべて strict で、VM ごとに 1 つです。"
+          }
+        }
+      }
+    },
     "No enable switch — add a route to a repo you trust. Each Host route needs explicit consent." : {
       "comment" : "Text in HostRuntimeCard"
     },
@@ -23340,8 +23798,52 @@
     "No iOS Simulator or login-Keychain signing" : {
       "comment" : "Text in IsolationView"
     },
-    "No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. A VM per task isn't available yet." : {
-      "comment" : "HintText in NewTaskSheet"
+    "No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts." : {
+      "comment" : "HintText in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد iOS Simulator ولا توقيع بسلسلة مفاتيح تسجيل الدخول، ولا شبكة ما لم يُدرج config.yaml مضيفين."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein iOS-Simulator, keine Signierung mit dem Anmeldeschlüsselbund und kein Netzwerk, außer config.yaml listet Hosts auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin iOS Simulator ni firma con el llavero de inicio de sesión, y sin red salvo que config.yaml indique hosts."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ni simulateur iOS ni signature avec le trousseau de session, et pas de réseau sauf si config.yaml indique des hôtes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין iOS Simulator ואין חתימה עם צרור המפתחות של ההתחברות, ואין רשת אלא אם config.yaml מפרט מארחים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niente iOS Simulator né firma con il portachiavi di login, e nessuna rete a meno che config.yaml non elenchi degli host."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS シミュレータとログインキーチェーンによる署名は使えません。config.yaml にホストを指定しない限りネットワークもありません。"
+          }
+        }
+      }
     },
     "No job is running on this VM." : {
       "comment" : "Pipeline sheet empty state",
@@ -24228,8 +24730,52 @@
     "None" : {
       "comment" : "Text in NewTaskSheet"
     },
-    "None runs as your user with full access. Choose Sandboxed unless this task needs your Keychain or the iOS Simulator." : {
-      "comment" : "Banner in NewTaskSheet"
+    "None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files." : {
+      "comment" : "Banner in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل «بلا» بصلاحيات مستخدمك كاملة. اختر «VM» أو «معزولة» ما لم تحتج هذه المهمة إلى سلسلة مفاتيحك أو ملفاتك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Keine“ läuft als dein Benutzer mit vollem Zugriff. Wähle VM oder Sandbox, außer die Aufgabe braucht deinen Schlüsselbund oder deine Dateien."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno se ejecuta como tu usuario con acceso total. Elige VM o En sandbox salvo que la tarea necesite tu llavero o tus archivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune s’exécute avec votre compte et un accès complet. Choisissez VM ou Bac à sable, sauf si la tâche a besoin de votre trousseau ou de vos fichiers."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„ללא” רץ כמשתמש שלך עם גישה מלאה. בחרו VM או ארגז חול, אלא אם המשימה צריכה את צרור המפתחות או הקבצים שלכם."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno viene eseguito con il tuo utente e accesso completo. Scegli VM o In sandbox, a meno che l’attività non richieda il tuo portachiavi o i tuoi file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「なし」はあなたのユーザーとしてフルアクセスで実行されます。キーチェーンやファイルが必要な場合を除き、VM かサンドボックスを選んでください。"
+          }
+        }
+      }
     },
     "Not added — %@" : {
       "comment" : "Add-account status; %@ is the reason",
@@ -24713,9 +25259,6 @@
     "Not responding" : {
       "comment" : "Fleet state chip"
     },
-    "not run — isolation is not verified against a hostile job" : {
-      "comment" : "Diagnostics isolation row detail"
-    },
     "not running — %@" : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is the reason"
     },
@@ -24816,8 +25359,52 @@
         }
       }
     },
-    "not set" : {
-      "comment" : "Isolation page: no fleet-wide setting"
+    "not set (strict)" : {
+      "comment" : "Isolation page: no fleet-wide setting",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مضبوط (strict)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht gesetzt (strict)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin definir (strict)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non défini (strict)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא מוגדר (strict)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non impostato (strict)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定（strict）"
+          }
+        }
+      }
     },
     "Not started — %@" : {
       "comment" : "Toolchains tab status; %@ is the reason",
@@ -25204,6 +25791,53 @@
         }
       }
     },
+    "off" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "désactivé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבוי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disattivato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフ"
+          }
+        }
+      }
+    },
     "Off" : {
       "comment" : "String(localized:) in MacToolsView",
       "localizations" : {
@@ -25583,11 +26217,102 @@
         }
       }
     },
+    "on — each runner of a non-strict Linux guest is sandboxed" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مُفعَّل — يُعزل كل مشغّل في ضيف Linux غير strict"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an — jeder Runner eines Linux-Gasts ohne strict läuft in einer Sandbox"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activado — cada runner de un invitado Linux no strict va en su sandbox"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activé — chaque runner d’un invité Linux non strict est isolé dans un bac à sable"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פעיל — כל runner באורח Linux שאינו strict רץ בארגז חול"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "attivo — ogni runner di un guest Linux non strict è in una sandbox"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オン — strict でない Linux ゲストの各ランナーをサンドボックス化します"
+          }
+        }
+      }
+    },
     "on — runner VMs cannot reach each other or your LAN" : {
       "comment" : "Diagnostics isolation row detail"
     },
-    "on but not installed — VMs will not start" : {
-      "comment" : "Diagnostics isolation row detail"
+    "on for strict VMs only — other runner VMs share one network" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مُفعَّل لأجهزة strict فقط — بقية أجهزة المشغّلات تتشارك شبكة واحدة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nur für strict-VMs an — andere Runner-VMs teilen sich ein Netzwerk"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activado solo para VM strict: las demás VM de runners comparten red"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activé pour les VM strict uniquement — les autres VM partagent un réseau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פעיל רק ל-VM במצב strict — שאר ה-VM של ה-runners חולקים רשת אחת"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "attivo solo per le VM strict — le altre VM dei runner condividono una rete"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strict の VM のみオン — ほかのランナー VM はネットワークを共有します"
+          }
+        }
+      }
     },
     "One row per project in config.yaml, then everything else." : {
       "comment" : "FormCard in ToolchainsView",
@@ -25636,11 +26361,99 @@
         }
       }
     },
-    "One runner per VM" : {
-      "comment" : "Text in IsolationView"
+    "One runner per VM under strict" : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشغّل واحد لكل جهاز افتراضي في strict"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter strict ein Runner pro VM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con strict, un runner por VM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un runner par VM en mode strict"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "runner אחד לכל VM במצב strict"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con strict, un runner per VM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strict では VM ごとにランナー 1 つ"
+          }
+        }
+      }
     },
-    "Only for projects that turn `share_cache` on. Each runner gets a private copy of the cache, seeded read-only." : {
-      "comment" : "HintText in IsolationView"
+    "Only for projects that turn `share_cache` on. Strict instances don’t mount it; shared ones get a private copy, seeded read-only." : {
+      "comment" : "HintText in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فقط للمشاريع التي تُفعّل `share_cache`. لا تُركّبه مثيلات strict، أما مثيلات shared فتحصل على نسخة خاصة مُهيأة للقراءة فقط."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur für Projekte mit aktiviertem `share_cache`. strict-Instanzen binden ihn nicht ein; shared-Instanzen erhalten eine private Kopie aus einer schreibgeschützten Vorlage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo para proyectos con `share_cache` activado. Las instancias strict no la montan; las shared reciben una copia privada creada desde una base de solo lectura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement pour les projets qui activent `share_cache`. Les instances strict ne le montent pas ; les instances shared reçoivent une copie privée issue d’une base en lecture seule."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רק לפרויקטים שמפעילים את `share_cache`. מופעי strict לא מרכיבים אותו; מופעי shared מקבלים עותק פרטי מבסיס לקריאה בלבד."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo per i progetti che attivano `share_cache`. Le istanze strict non la montano; quelle shared ricevono una copia privata creata da una base in sola lettura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`share_cache` をオンにしたプロジェクトのみです。strict のインスタンスはマウントせず、shared のインスタンスは読み取り専用の元データから専用コピーを受け取ります。"
+          }
+        }
+      }
     },
     "Only one runtime is enabled, so there's nothing to split. Enable another on the previous step (Docker, Apple container or tart) to divide this Mac's capacity." : {
       "comment" : "StatusText in WizardView",
@@ -25691,6 +26504,100 @@
     },
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
+    },
+    "Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed." : {
+      "comment" : "Banner in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية. لم تُختبر أجهزة Tart ولا Softnet، وتنجح بعض الهجمات على البيئة المعزولة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur teilweise gegen feindliche Jobs getestet. Tart-VMs und Softnet nicht, und einige Angriffe auf die Sandbox gelingen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probado solo en parte contra trabajos hostiles. Las VM de Tart y Softnet no, y algunos ataques al sandbox tienen éxito."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testé en partie seulement contre des jobs hostiles. Pas les VM Tart ni Softnet, et certaines attaques contre le bac à sable réussissent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נבדק רק בחלקו מול עבודות עוינות. מכונות Tart ו-Softnet לא נבדקו, וחלק מההתקפות על ארגז החול מצליחות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testato solo in parte contro job ostili. Le VM Tart e Softnet no, e alcuni attacchi alla sandbox riescono."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悪意のあるジョブに対する検証は一部のみです。Tart VM と Softnet は未検証で、サンドボックスへの攻撃の一部は成功します。"
+          }
+        }
+      }
+    },
+    "Only two macOS VMs run at once" : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل جهازا macOS افتراضيان فقط في الوقت نفسه"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur zwei macOS-VMs laufen gleichzeitig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se ejecutan dos VM de macOS a la vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seules deux VM macOS s’exécutent à la fois"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רק שני מכונות macOS וירטואליות רצות בו-זמנית"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo due VM macOS alla volta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS VM は同時に 2 台までです"
+          }
+        }
+      }
     },
     "Open config" : {
       "comment" : ".action in AccountsSectionView"
@@ -26236,6 +27143,53 @@
     "Output shows the newest 500 lines." : {
       "comment" : "HintText in TaskDetailView"
     },
+    "Own kernel, disk and processes" : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نواة وقرص وعمليات خاصة به"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigener Kernel, eigene Festplatte und Prozesse"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kernel, disco y procesos propios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noyau, disque et processus propres"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ליבה, דיסק ותהליכים משלו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kernel, disco e processi propri"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "専用のカーネル、ディスク、プロセス"
+          }
+        }
+      }
+    },
     "owner/name, or an org" : {
       "comment" : "Placeholder in the new-account repository field; keep the syntax verbatim",
       "localizations" : {
@@ -26373,6 +27327,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一部 — %lld 件を未対応のためスキップ"
+          }
+        }
+      }
+    },
+    "partly run — Tart VMs, Softnet and Docker are not attacked (docs/isolation.md)" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُفِّذ جزئيًا — لم تُهاجَم أجهزة Tart ولا Softnet ولا Docker ‏(docs/isolation.md)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "teilweise ausgeführt — Tart-VMs, Softnet und Docker werden nicht angegriffen (docs/isolation.md)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ejecutada en parte: no se atacan las VM de Tart, Softnet ni Docker (docs/isolation.md)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "exécutée en partie — les VM Tart, Softnet et Docker ne sont pas attaqués (docs/isolation.md)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הורצה חלקית — מכונות Tart,‏ Softnet ו-Docker לא הותקפו (docs/isolation.md)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eseguita in parte — VM Tart, Softnet e Docker non vengono attaccati (docs/isolation.md)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のみ実行 — Tart VM、Softnet、Docker は攻撃対象外です（docs/isolation.md）"
           }
         }
       }
@@ -27584,6 +28585,53 @@
     },
     "Profile: %@ · own HOME, temp and work folders" : {
       "comment" : "RowLabel in TaskDetailView"
+    },
+    "Project %@" : {
+      "comment" : "Isolation page row; %@ is a repository pattern",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المشروع %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projekt %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyecto %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projet %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פרויקט %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progetto %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロジェクト %@"
+          }
+        }
+      }
     },
     "Project images" : {
       "comment" : "Diagnostics row title",
@@ -29683,6 +30731,53 @@
         }
       }
     },
+    "required but not installed — VMs will not start" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطلوب لكنه غير مثبّت — لن تبدأ الأجهزة الافتراضية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "erforderlich, aber nicht installiert — VMs starten nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necesario pero no instalado: las VM no arrancarán"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "requis mais non installé — les VM ne démarreront pas"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נדרש אך לא מותקן — ה-VM לא יופעלו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "necessario ma non installato — le VM non si avvieranno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必要ですが未インストールのため、VM は起動しません"
+          }
+        }
+      }
+    },
     "Reset" : {
       "comment" : "FormCard in AppSectionView",
       "localizations" : {
@@ -30494,6 +31589,53 @@
         }
       }
     },
+    "Route %@" : {
+      "comment" : "Isolation page row; %@ is a repository or workflow pattern",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المسار %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניתוב %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instradamento %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルート %@"
+          }
+        }
+      }
+    },
     "Routes" : {
       "comment" : "SectionHeader in RuntimesView",
       "localizations" : {
@@ -31135,6 +32277,53 @@
         }
       }
     },
+    "Runner sandbox" : {
+      "comment" : "Diagnostics isolation row",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عزل المشغّلات"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner-Sandbox"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox de runners"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bac à sable des runners"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ארגז חול ל-runners"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox dei runner"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーのサンドボックス"
+          }
+        }
+      }
+    },
     "Runner VM" : {
       "comment" : "TypeDisplayRepresentation in VMEntity",
       "localizations" : {
@@ -31547,6 +32736,53 @@
     "Sandboxed tasks can't start until everything below is installed." : {
       "comment" : "Banner in IsolationView"
     },
+    "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel." : {
+      "comment" : "RowLabel in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعزل كل مشغّل في ضيف Linux ليس strict. وتتشارك المشغّلات نواة الضيف."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isoliert jeden Runner eines Linux-Gasts ohne strict in einer Sandbox. Sie teilen sich den Kernel des Gasts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aísla en un sandbox cada runner de un invitado Linux que no sea strict. Comparten el kernel del invitado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isole chaque runner d’un invité Linux non strict. Ils partagent le noyau de l’invité."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מבודד בארגז חול כל runner באורח Linux שאינו strict. הם חולקים את ליבת האורח."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isola in sandbox ogni runner di un guest Linux non strict. Condividono il kernel del guest."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strict でない Linux ゲストの各ランナーをサンドボックス化します。ゲストのカーネルは共有されます。"
+          }
+        }
+      }
+    },
     "Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships." : {
       "comment" : "HintText in IsolationView"
     },
@@ -31700,8 +32936,52 @@
     "Schedule %@" : {
       "comment" : ".accessibilityLabel in TasksView"
     },
-    "Schedule a script or command. A sandboxed run gets its own folder, which is deleted afterwards, except the artifacts you keep." : {
-      "comment" : "HintText in TasksView"
+    "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep." : {
+      "comment" : "HintText in TasksView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جدوِل سكربتًا أو أمرًا. يحصل كل تشغيل على جهاز افتراضي جديد أو بيئة معزولة بمجلد خاص، يُحذف بعده، باستثناء المخرجات التي تحتفظ بها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planifiez un script ou une commande. Chaque exécution reçoit une VM neuve ou un bac à sable avec son propre dossier, supprimé ensuite, sauf les artefacts que vous conservez."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תזמנו סקריפט או פקודה. כל הרצה מקבלת VM חדש או ארגז חול עם תיקייה משלה, שנמחקת לאחריה, למעט התוצרים ששומרים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pianifica uno script o un comando. Ogni esecuzione ottiene una VM nuova o una sandbox con una cartella propria, eliminata alla fine, tranne gli artefatti che conservi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリプトやコマンドをスケジュールします。実行ごとに新しい VM か専用フォルダを持つサンドボックスが用意され、保持する成果物を除いて終了後に削除されます。"
+          }
+        }
+      }
     },
     "Scheduled" : {
       "comment" : "Text in TaskDetailView"
@@ -33296,49 +34576,49 @@
         }
       }
     },
-    "Softnet is on but not installed — %@. The fleet will not start." : {
+    "Softnet is required but not installed — %@. Runner VMs will not boot." : {
       "comment" : "Diagnostics security row; %@ is the fix command",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet مفعّل لكنه غير مثبّت — %@. لن يبدأ الأسطول."
+            "value" : "‏Softnet مطلوب لكنه غير مثبّت — %@. لن تُقلِع أجهزة المشغّلات."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet ist aktiviert, aber nicht installiert – %@. Die Flotte startet nicht."
+            "value" : "Softnet ist erforderlich, aber nicht installiert — %@. Runner-VMs starten nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet está activado pero no instalado: %@. La flota no se iniciará."
+            "value" : "Softnet es necesario pero no está instalado: %@. Las VM de runners no arrancarán."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet est activé mais non installé — %@. La flotte ne démarrera pas."
+            "value" : "Softnet est requis mais n’est pas installé — %@. Les VM des runners ne démarreront pas."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet מופעל אך לא מותקן — %@. הצי לא יופעל."
+            "value" : "Softnet נדרש אך לא מותקן — %@. מכונות ה-runners לא יופעלו."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet è attivo ma non installato — %@. La flotta non si avvierà."
+            "value" : "Softnet è necessario ma non è installato — %@. Le VM dei runner non si avvieranno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Softnet はオンですが、インストールされていません — %@。フリートは開始されません。"
+            "value" : "Softnet が必要ですがインストールされていません — %@。ランナー VM は起動しません。"
           }
         }
       }
@@ -33433,6 +34713,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Softnet オン — ランナー VM は互いに、また LAN から分離されます"
+          }
+        }
+      }
+    },
+    "Softnet on for strict VMs only — other runner VMs share one network" : {
+      "comment" : "Diagnostics security row",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‏Softnet مُفعَّل لأجهزة strict فقط — بقية أجهزة المشغّلات تتشارك شبكة واحدة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softnet nur für strict-VMs an — andere Runner-VMs teilen sich ein Netzwerk"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softnet activado solo para VM strict: las demás VM de runners comparten red"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softnet activé pour les VM strict uniquement — les autres VM partagent un réseau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softnet פעיל רק ל-VM במצב strict — שאר מכונות ה-runners חולקות רשת אחת"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softnet attivo solo per le VM strict — le altre VM dei runner condividono una rete"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Softnet は strict の VM のみオン — ほかのランナー VM はネットワークを共有します"
           }
         }
       }
@@ -34915,9 +36242,6 @@
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
     },
-    "Strict" : {
-      "comment" : "Chip in IsolationView"
-    },
     "succeeded" : {
       "comment" : "Task result"
     },
@@ -35502,9 +36826,6 @@
     },
     "Tasks are read-only until the daemon is back." : {
       "comment" : "HintText in TasksView"
-    },
-    "Tasks can't run in a VM yet" : {
-      "comment" : "Text in IsolationView"
     },
     "Telemetry" : {
       "comment" : "Settings → App card title",
@@ -37384,9 +38705,6 @@
         }
       }
     },
-    "These limits have not been tested against a hostile job." : {
-      "comment" : "Banner in IsolationView"
-    },
     "These run unisolated on this Mac. Open Isolation for details." : {
       "comment" : "StatusText in FleetDiagramView"
     },
@@ -38792,6 +40110,53 @@
         }
       }
     },
+    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level `isolation:` can loosen it." : {
+      "comment" : "HintText in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` في المستوى الأعلى."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur `isolation:` auf oberster Ebene das lockern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo el `isolation:` de nivel superior puede relajarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul `isolation:` au niveau supérieur peut assouplir cela."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` ברמה העליונה יכול להקל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo `isolation:` al livello principale può allentarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、最上位の `isolation:` だけが緩和できます。"
+          }
+        }
+      }
+    },
     "untested" : {
       "comment" : ".accessibilityLabel in MaturityBadge",
       "localizations" : {
@@ -39740,6 +41105,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ジョブ %@ を表示"
+          }
+        }
+      }
+    },
+    "Virtual machine" : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز افتراضي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuelle Maschine"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máquina virtual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Machine virtuelle"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מכונה וירטואלית"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macchina virtuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想マシン"
           }
         }
       }

@@ -5,21 +5,9 @@ extension DiagnosticsModel {
     static func isolationRows(_ report: DoctorReport, unisolatedTasks: [String]) -> [Row] {
         var rows: [Row] = []
         if let security = report.security {
-            let softnet =
-                !security.softnetEnabled
-                ? String(
-                    localized: "off — runner VMs can reach each other and your LAN", bundle: .l10n,
-                    comment: "Diagnostics isolation row detail")
-                : security.softnetInstalled
-                    ? String(
-                        localized: "on — runner VMs cannot reach each other or your LAN", bundle: .l10n,
-                        comment: "Diagnostics isolation row detail")
-                    : String(
-                        localized: "on but not installed — VMs will not start", bundle: .l10n,
-                        comment: "Diagnostics isolation row detail")
             rows.append(
                 Row(
-                    title: "Softnet", detail: softnet,
+                    title: "Softnet", detail: softnetDetail(security),
                     ok: security.softnetEnabled && security.softnetInstalled, warning: security.fix))
         }
         rows.append(engineRow(report.sandbox))
@@ -56,14 +44,73 @@ extension DiagnosticsModel {
                             comment: "Diagnostics isolation row detail"),
                     ok: !security.sharedCacheWritable))
         }
+        if let posture = report.security?.isolation { rows.append(runnerSandboxRow(posture.runnerSandbox == true)) }
         rows.append(
             Row(
                 title: String(localized: "Hostile-job test suite", bundle: .l10n, comment: "Diagnostics isolation row"),
                 detail: String(
-                    localized: "not run — isolation is not verified against a hostile job", bundle: .l10n,
+                    localized: "partly run — Tart VMs, Softnet and Docker are not attacked (docs/isolation.md)",
+                    bundle: .l10n,
                     comment: "Diagnostics isolation row detail"),
                 ok: false))
         return rows
+    }
+
+    /// The Softnet half of Health's "Isolation & transport" row.
+    static func softnetSummary(_ security: DoctorReport.SecuritySection) -> String {
+        let required = security.softnetRequired ?? security.softnetEnabled
+        if required, !security.softnetInstalled {
+            return String(
+                localized:
+                    "Softnet is required but not installed — \(security.fix ?? "install softnet"). Runner VMs will not boot.",
+                bundle: .l10n, comment: "Diagnostics security row; %@ is the fix command")
+        }
+        if security.softnetEnabled {
+            return String(
+                localized: "Softnet on — runner VMs are isolated from each other and the LAN", bundle: .l10n,
+                comment: "Diagnostics security row")
+        }
+        if required {
+            return String(
+                localized: "Softnet on for strict VMs only — other runner VMs share one network", bundle: .l10n,
+                comment: "Diagnostics security row")
+        }
+        return String(
+            localized: "Softnet off — runner VMs share one network", bundle: .l10n,
+            comment: "Diagnostics security row")
+    }
+
+    private static func softnetDetail(_ security: DoctorReport.SecuritySection) -> String {
+        let required = security.softnetRequired ?? security.softnetEnabled
+        if required, !security.softnetInstalled {
+            return String(
+                localized: "required but not installed — VMs will not start", bundle: .l10n,
+                comment: "Diagnostics isolation row detail")
+        }
+        if security.softnetEnabled {
+            return String(
+                localized: "on — runner VMs cannot reach each other or your LAN", bundle: .l10n,
+                comment: "Diagnostics isolation row detail")
+        }
+        if required {
+            return String(
+                localized: "on for strict VMs only — other runner VMs share one network", bundle: .l10n,
+                comment: "Diagnostics isolation row detail")
+        }
+        return String(
+            localized: "off — runner VMs can reach each other and your LAN", bundle: .l10n,
+            comment: "Diagnostics isolation row detail")
+    }
+
+    private static func runnerSandboxRow(_ on: Bool) -> Row {
+        Row(
+            title: String(localized: "Runner sandbox", bundle: .l10n, comment: "Diagnostics isolation row"),
+            detail: on
+                ? String(
+                    localized: "on — each runner of a non-strict Linux guest is sandboxed", bundle: .l10n,
+                    comment: "Diagnostics isolation row detail")
+                : String(localized: "off", bundle: .l10n, comment: "Diagnostics isolation row detail"),
+            ok: true)
     }
 
     private static var none: String {

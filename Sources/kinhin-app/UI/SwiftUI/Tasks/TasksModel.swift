@@ -37,8 +37,9 @@ final class TasksModel {
         var failed = 0
         var missed = 0
         var runningSandboxed = 0
+        var runningInVM = 0
         var runningUnisolated = 0
-        var running: Int { runningSandboxed + runningUnisolated }
+        var running: Int { runningSandboxed + runningInVM + runningUnisolated }
     }
 
     static let logLineLimit = 500
@@ -96,10 +97,10 @@ final class TasksModel {
             }
             for run in history {
                 if run.status == .running, alive {
-                    if task.runMode == .unisolated {
-                        stats.runningUnisolated += 1
-                    } else {
-                        stats.runningSandboxed += 1
+                    switch task.runMode {
+                    case .unisolated: stats.runningUnisolated += 1
+                    case .virtualMachine: stats.runningInVM += 1
+                    case .sandboxed, .unavailable: stats.runningSandboxed += 1
                     }
                 }
                 guard run.startedAt >= dayAgo else { continue }

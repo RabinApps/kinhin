@@ -122,3 +122,14 @@ extension FleetEngine {
         }
     }
 }
+
+// MARK: - Config
+
+extension KinhinConfig {
+    /// The mode each account's runner instances are built with, by the engine's own rule: what the doctor and the app
+    /// say about runners. With no account, the fleet's mode.
+    public var runnerIsolationModes: [IsolationMode] {
+        guard !accounts.isEmpty else { return [FleetEngine.requiredMode(config: self, account: nil)] }
+        return accounts.map { FleetEngine.requiredMode(config: self, account: $0.name) }
+    }
+}

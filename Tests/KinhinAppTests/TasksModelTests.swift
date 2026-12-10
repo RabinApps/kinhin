@@ -63,9 +63,20 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(model.rows.count, 1)
     }
 
-    func testAStrictTaskWithoutTheSandboxRuntimeIsNotClaimedToBeIsolated() {
-        XCTAssertEqual(TaskDefinition(name: "a", run: "true").runMode, .unavailable)
-        XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .tart).runMode, .unavailable)
+    func testTheRunModeFollowsTheExecutor() {
+        XCTAssertEqual(TaskDefinition(name: "a", run: "true").runMode, .virtualMachine)
+        XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .container).runMode, .virtualMachine)
+        XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .sandboxed).runMode, .sandboxed)
+        XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .docker).runMode, .unavailable)
+    }
+
+    func testAVMTaskFromTheSheetNamesNoRuntime() throws {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "true"
+        form.mode = .virtualMachine
+        XCTAssertEqual(try form.definition().runMode, .virtualMachine)
+        XCTAssertNil(try form.definition().runtime)
     }
 
     func testFormValidation() {

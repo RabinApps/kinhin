@@ -16,7 +16,9 @@ struct IsolationView: View {
                     if let error = model.configError {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
-                    Banner("These limits have not been tested against a hostile job.", kind: .warn)
+                    Banner(
+                        "Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed.",
+                        kind: .warn)
                     levels
                     jobs
                     SandboxProfileCard(model: model)
@@ -41,10 +43,14 @@ struct IsolationView: View {
         ) {
             HStack(alignment: .top, spacing: Spacing.sm) {
                 level(
-                    Text("Strict"), chip: Chip("CI jobs", tone: .ok),
-                    summary: Text("Fleet-wide `isolation: strict`, for code you don't trust."),
-                    yes: [Text("One runner per VM"), Text("Tart VMs boot behind Softnet")],
-                    no: [Text("Tasks can't run in a VM yet")])
+                    Text("Virtual machine"), chip: Chip("Default", tone: .ok),
+                    summary: Text("A fresh Tart VM or Apple container. The default, `isolation: strict`."),
+                    yes: [
+                        Text("Own kernel, disk and processes"),
+                        Text("One runner per VM under strict"),
+                        Text("Tart VMs boot behind Softnet"),
+                    ],
+                    no: [Text("Apple containers can reach your LAN"), Text("Only two macOS VMs run at once")])
                 level(
                     Text("Sandboxed"), chip: Chip("Tasks", tone: .accent),
                     summary: Text("A task runs on this Mac in a sandbox with its own home and temp folders."),
@@ -91,18 +97,48 @@ struct IsolationView: View {
 
     // MARK: - CI jobs
 
-    /// The fleet engine does not resolve a policy per job yet, so only the fleet-wide `strict` changes how CI jobs
-    /// run (`ConfigLoader`: one runner per VM, Softnet on). Say that, and nothing stronger.
+    /// What `isolation:` does to runner instances, as `FleetEngine+Isolation` applies it.
     private var jobs: some View {
         Card(title: "CI jobs", layout: .fill) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 InsetRow(
                     content: { Text("Fleet-wide `isolation:`").typeStyle(.body).fontWeight(.medium) },
-                    trailing: { Chip(verbatim: model.fleetSetting, tone: model.isFleetStrict ? .ok : .neutral) })
-                Banner(
-                    "Fork pull requests, projects and routes don't get their own isolation yet. Only a fleet-wide strict changes how CI jobs run.",
-                    kind: .warn)
+                    trailing: { Chip(verbatim: model.fleetSetting, tone: tone(model.fleetMode)) })
+                ForEach(model.overrides) { entry in
+                    InsetRow(
+                        content: { RowLabel(verbatim: entry.label) },
+                        trailing: { Chip(verbatim: entry.mode.rawValue, tone: tone(entry.mode)) })
+                }
+                runnerSandbox
+                HintText(
+                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level `isolation:` can loosen it."
+                )
+                HintText(
+                    "Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted."
+                )
             }
+        }
+    }
+
+    private var runnerSandbox: some View {
+        InsetRow(
+            content: {
+                RowLabel(
+                    "`runner_sandbox`",
+                    detail: model.runnerSandboxIdle
+                        ? "No effect: every runner here is strict, one per VM."
+                        : "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
+            },
+            trailing: {
+                model.runnerSandbox ? Chip("On", tone: .accent) : Chip("Off")
+            })
+    }
+
+    private func tone(_ mode: IsolationMode) -> Chip.Tone {
+        switch mode {
+        case .strict: return .ok
+        case .shared: return .neutral
+        case .off: return .error
         }
     }
 
@@ -111,7 +147,7 @@ struct IsolationView: View {
     private var cache: some View {
         Card(title: "Shared toolchain cache", layout: .fill) {
             HintText(
-                "Only for projects that turn `share_cache` on. Each runner gets a private copy of the cache, seeded read-only."
+                "Only for projects that turn `share_cache` on. Strict instances don’t mount it; shared ones get a private copy, seeded read-only."
             )
         }
     }

@@ -177,6 +177,11 @@ struct TaskDetailView: View {
     }
 
     private var isolationLabel: RowLabel {
+        if task.runMode == .virtualMachine {
+            return task.runtime == .container
+                ? RowLabel("Isolation", detail: "A fresh Apple container per run, deleted afterwards")
+                : RowLabel("Isolation", detail: "A fresh Tart VM per run, deleted afterwards")
+        }
         guard task.runMode == .sandboxed else { return RowLabel("Isolation") }
         return RowLabel(
             "Isolation",

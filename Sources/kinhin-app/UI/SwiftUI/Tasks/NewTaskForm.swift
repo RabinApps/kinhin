@@ -16,7 +16,7 @@ final class NewTaskForm: Identifiable {
     var every = "6h"
     var concurrency = TaskConcurrency.forbid
     var missed = TaskMissedPolicy.skip
-    /// Only the two modes an executor exists for.
+    /// The three modes an executor exists for.
     var mode = TaskRunMode.sandboxed
     var consent = false
     var timeoutMinutes = 30
@@ -34,11 +34,11 @@ final class NewTaskForm: Identifiable {
         case .every: draft.every = every
         case .manual: break
         }
-        if mode == .unisolated {
-            draft.isolation = TaskIsolation.none.rawValue
-        } else {
-            // `strict` runs sandboxed only when the runtime says so.
-            draft.runtime = TaskRuntimeKind.sandboxed.rawValue
+        switch mode {
+        case .unisolated: draft.isolation = TaskIsolation.none.rawValue
+        // `strict` runs sandboxed only when the runtime says so; without a runtime it gets a fresh VM.
+        case .sandboxed: draft.runtime = TaskRuntimeKind.sandboxed.rawValue
+        case .virtualMachine, .unavailable: break
         }
         draft.timeout = "\(timeoutMinutes)m"
         draft.retries = retries

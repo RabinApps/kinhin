@@ -5,6 +5,9 @@ import SwiftUI
 enum TaskText {
     static func badge(_ mode: TaskRunMode) -> String {
         switch mode {
+        case .virtualMachine:
+            return String(
+                localized: "VM", bundle: .l10n, comment: "Isolation badge: runs in a fresh VM or container")
         case .sandboxed:
             return String(localized: "Sandboxed", bundle: .l10n, comment: "Isolation badge: runs in the sandbox")
         case .unisolated:
@@ -12,12 +15,13 @@ enum TaskText {
         case .unavailable:
             return String(
                 localized: "Can't run", bundle: .l10n,
-                comment: "Isolation badge: the task asks for a VM per run, which tasks cannot use yet")
+                comment: "Isolation badge: the task asks for a runtime tasks cannot use (Docker)")
         }
     }
 
     static func tone(_ mode: TaskRunMode) -> Chip.Tone {
         switch mode {
+        case .virtualMachine: return .ok
         case .sandboxed: return .accent
         case .unisolated: return .error
         case .unavailable: return .warn

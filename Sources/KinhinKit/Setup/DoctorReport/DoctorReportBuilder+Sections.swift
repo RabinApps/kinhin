@@ -84,18 +84,23 @@ extension DoctorReportBuilder {
     /// and whether the shared cache is writable by every job.
     public static func securitySection(
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
-        hostKeyUnpinned: String? = nil
+        hostKeyUnpinned: String? = nil, usesTart: Bool = true
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
-        let enabled = config.tartSoftnet == true
+        // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
+        let enabled =
+            config.tartSoftnet == true || (usesTart && config.runnerIsolationModes.allSatisfy { $0 == .strict })
+        let required = enabled || needsSoftnet(config: config, usesTart: usesTart)
         let installed = softnetInstalled ?? (Paths.findExecutable(named: "softnet", override: nil) != nil)
         var warnings: [String] = []
         var fix: String?
-        if enabled, !installed {
+        if required, !installed {
             fix = "brew install openai/tools/softnet (then follow Tart's Softnet setup)"
-        } else if !enabled, tartHealthy {
+        }
+        if !enabled, usesTart, tartHealthy {
+            let scope = required ? "runner VMs that are not isolation: strict" : "runner VMs"
             warnings.append(
-                "runner VMs share one virtual network (tart_softnet is off): a job can reach other runner VMs and your LAN. Fine for trusted code; for outside PRs set tart_softnet: true (docs/security.md)"
+                "\(scope) share one virtual network (tart_softnet is off): a job can reach other runner VMs and your LAN. Fine for trusted code; for outside PRs set tart_softnet: true (docs/security.md)"
             )
         }
         if let hostKeyUnpinned {
@@ -108,7 +113,7 @@ extension DoctorReportBuilder {
             warnings.append(
                 "account '\(name)' sends its access token over plain http (allow_insecure_http): use https if you can")
         }
-        let posture = isolationPosture(config: config)
+        let posture = isolationPosture(config: config, usesTart: usesTart)
         let sharedCache = config.projects.contains {
             $0.shareCache == true && config.configuredIsolation(repository: $0.pattern) == .off
         }
@@ -128,11 +133,21 @@ extension DoctorReportBuilder {
         return DoctorReport.SecuritySection(
             softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil, fix: fix,
             insecureHTTPAccounts: insecure, sharedCacheWritable: sharedCache, warnings: warnings,
-            hostKeyUnpinned: hostKeyUnpinned, isolation: posture)
+            hostKeyUnpinned: hostKeyUnpinned, isolation: posture, softnetRequired: required)
+    }
+
+    /// Whether a `strict` runner VM or task VM has to boot behind Softnet.
+    private static func needsSoftnet(config: KinhinConfig, usesTart: Bool) -> Bool {
+        if usesTart, config.runnerIsolationModes.contains(.strict) { return true }
+        return config.tasks.contains { task in
+            task.isolation == .strict && task.runMode == .virtualMachine && task.runtime != .container
+        }
     }
 
     /// The `isolation:` settings of a config, summarised for the security block.
-    static func isolationPosture(config: KinhinConfig) -> DoctorReport.SecuritySection.IsolationPosture {
+    static func isolationPosture(config: KinhinConfig, usesTart: Bool = true)
+        -> DoctorReport.SecuritySection.IsolationPosture
+    {
         var overrides: [String: String] = [:]
         var unisolated: [String] = []
         if config.isolation == .off { unisolated.append("the fleet") }
@@ -150,12 +165,11 @@ extension DoctorReportBuilder {
             config.runnersPerVM > 1 && config.isolation != .strict
                 && config.runnerSandbox != true
             ? config.accounts.filter { !$0.forge.hasPerRunnerUsers }.map(\.name) : []
-        // Strict applies to untrusted jobs unless the fleet opts out of isolation altogether, so a tart fleet needs
-        // Softnet for it whenever `isolation` is not `none` fleet-wide.
         return DoctorReport.SecuritySection.IsolationPosture(
             fleetMode: config.isolation?.rawValue, runnersPerVM: config.runnersPerVM,
             sharedGuestsWithoutRunnerUsers: exposed, overrides: overrides, unisolated: unisolated,
-            strictNeedsSoftnet: config.isolation != .off)
+            strictNeedsSoftnet: needsSoftnet(config: config, usesTart: usesTart),
+            runnerSandbox: config.runnerSandbox == true)
     }
 
     /// Maps CLTState to the JSON section, carrying the shared repair lines.

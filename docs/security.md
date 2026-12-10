@@ -29,7 +29,7 @@ requests off kinhin matters more than any setting below.
 
 ## Check your settings with doctor
 
-`kinhin doctor` (and the app's Diagnostics tab) reports the isolation posture: the `isolation:` setting in force, whether `tart_softnet` is on and `softnet` is installed, which accounts send a token over plain http, and which projects have `share_cache` on. Advisories are warnings and never make the report not-ready; the one hard failure is `tart_softnet: true` without `softnet` installed, because the fleet refuses to start in that state. Doctor does not yet fail when `softnet` is missing and only `strict` requires it: those VMs fail to boot, and its softnet row, which reflects `tart_softnet`, does not describe `strict` VMs. `kinhin doctor --json` carries the same data under `security` (`softnetEnabled`, `softnetInstalled`, `ok`, `fix`, `insecureHTTPAccounts`, `sharedCacheWritable`, `warnings`).
+`kinhin doctor` (and the app's Diagnostics tab) reports the isolation posture: the `isolation:` setting in force, whether runner VMs boot behind Softnet and `softnet` is installed, which accounts send a token over plain http, and which projects have `share_cache` on. Advisories are warnings and never make the report not-ready; the one hard failure is Softnet that is required and not installed, whether by `tart_softnet: true` or because `strict` (the default) applies to a Tart VM, since those VMs would not boot. A fleet that runs no Tart VMs does not need it. `kinhin doctor --json` carries the same data under `security` (`softnetEnabled`, `softnetRequired`, `softnetInstalled`, `ok`, `fix`, `insecureHTTPAccounts`, `sharedCacheWritable`, `warnings`).
 
 ## What kinhin enforces
 

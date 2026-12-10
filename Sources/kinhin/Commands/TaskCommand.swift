@@ -26,7 +26,8 @@ enum TaskCommand {
 
     /// The flags of `kinhin task` that take a value, so their values are not mistaken for operands.
     static let valueFlags: Set<String> = [
-        "--run", "--cron", "--timezone", "--every", "--runtime", "--image", "--isolation", "--timeout", "--retries",
+        "--run", "--cron", "--timezone", "--every", "--runtime", "--image", "--profile", "--isolation", "--timeout",
+        "--retries",
         "--concurrency", "--missed", "--env", "--secret", "--network", "--artifact", "--limit", "--tail",
     ]
 
@@ -79,6 +80,7 @@ enum TaskCommand {
         draft.every = flag("--every", in: rest)
         draft.runtime = flag("--runtime", in: rest)
         draft.image = flag("--image", in: rest)
+        draft.profile = flag("--profile", in: rest)
         draft.isolation = flag("--isolation", in: rest)
         draft.timeout = flag("--timeout", in: rest)
         draft.concurrency = flag("--concurrency", in: rest)

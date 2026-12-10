@@ -41,12 +41,46 @@ final class IsolationModel {
 
     // MARK: - Policies
 
-    var isFleetStrict: Bool { config?.isolation == .strict }
+    /// The fleet-wide setting; unset means `strict`.
+    var fleetMode: IsolationMode { config?.isolation ?? .strict }
 
-    /// The fleet-wide setting as written in config.yaml.
+    /// The fleet-wide setting as written in config.yaml, and what unset means.
     var fleetSetting: String {
         config?.isolation?.rawValue
-            ?? String(localized: "not set", bundle: .l10n, comment: "Isolation page: no fleet-wide setting")
+            ?? String(localized: "not set (strict)", bundle: .l10n, comment: "Isolation page: no fleet-wide setting")
+    }
+
+    struct Override: Identifiable, Equatable {
+        let id: String
+        let label: String
+        let mode: IsolationMode
+    }
+
+    /// The projects and routes that choose a mode of their own.
+    var overrides: [Override] {
+        var result: [Override] = []
+        for project in config?.projects ?? [] {
+            guard let mode = project.isolation else { continue }
+            let label = String(
+                localized: "Project \(project.pattern)", bundle: .l10n,
+                comment: "Isolation page row; %@ is a repository pattern")
+            result.append(Override(id: "project \(project.pattern)", label: label, mode: mode))
+        }
+        for route in config?.runtimes?.routes ?? [] {
+            guard let mode = route.isolation else { continue }
+            let label = String(
+                localized: "Route \(route.pattern)", bundle: .l10n,
+                comment: "Isolation page row; %@ is a repository or workflow pattern")
+            result.append(Override(id: "route \(route.pattern)", label: label, mode: mode))
+        }
+        return result
+    }
+
+    var runnerSandbox: Bool { config?.runnerSandbox == true }
+
+    /// `runner_sandbox` is on but every runner is `strict`, so no guest is shared and nothing is sandboxed.
+    var runnerSandboxIdle: Bool {
+        runnerSandbox && (config?.runnerIsolationModes.allSatisfy { $0 == .strict } ?? false)
     }
 
     var unisolatedTasks: [String] { (config?.tasks ?? []).filter { $0.runMode == .unisolated }.map(\.name) }

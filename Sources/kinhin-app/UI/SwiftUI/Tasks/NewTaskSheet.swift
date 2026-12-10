@@ -102,6 +102,7 @@ struct NewTaskSheet: View {
     private var isolation: some View {
         field(Text("Isolation")) {
             Picker("Isolation", selection: $form.mode) {
+                Text("VM").tag(TaskRunMode.virtualMachine)
                 Text("Sandboxed").tag(TaskRunMode.sandboxed)
                 Text("None").tag(TaskRunMode.unisolated)
             }
@@ -110,13 +111,15 @@ struct NewTaskSheet: View {
         }
         if form.mode == .unisolated {
             Banner(
-                "None runs as your user with full access. Choose Sandboxed unless this task needs your Keychain or the iOS Simulator.",
+                "None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files.",
                 kind: .warn)
             Toggle("I understand this task is not isolated", isOn: $form.consent)
-        } else {
+        } else if form.mode == .virtualMachine {
             HintText(
-                "No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. A VM per task isn't available yet."
+                "A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts."
             )
+        } else {
+            HintText("No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts.")
         }
     }
 }
