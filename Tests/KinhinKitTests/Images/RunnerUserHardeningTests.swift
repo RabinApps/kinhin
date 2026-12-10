@@ -166,6 +166,7 @@ final class RunnerUserHardeningTests: XCTestCase {
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
                 id() { echo 601; }
+                launchctl() { shift 2; "$@"; }
                 sudo() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 true
                 """
@@ -202,6 +203,7 @@ final class RunnerUserHardeningTests: XCTestCase {
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "/Users/$1"; }
             id() { echo 601; }
+            launchctl() { shift 2; "$@"; }
             sudo() { printf '%s\\n' "$@"; }
             kinhin_as kinhin-r1 true
             """
@@ -239,6 +241,7 @@ final class RunnerUserHardeningTests: XCTestCase {
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "$HOME"; }
             id() { echo 601; }
+            launchctl() { shift 2; "$@"; }
             sudo() { while [ "$1" != -- ]; do shift; done; shift; "$@"; }
             \(RunnerBootstrap.secretFileScript(value: secret, path: RunnerBootstrap.shellQuote(target), user: .init(index: 2)))
             """

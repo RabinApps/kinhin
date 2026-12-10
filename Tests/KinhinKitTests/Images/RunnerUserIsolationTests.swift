@@ -241,6 +241,7 @@ final class RunnerUserIsolationTests: XCTestCase {
                 kinhin_home_of() { printf '%s' "/home/$1"; }
                 if [ "\(os)" = Darwin ]; then kinhin_home_of() { printf '%s' "/Users/$1"; }; fi
                 id() { echo 601; }
+                launchctl() { shift 2; "$@"; }
                 sudo() { printf '%s\\n' "$@"; }
                 runuser() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 printenv PATH
@@ -280,6 +281,7 @@ final class RunnerUserIsolationTests: XCTestCase {
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "/Users/$1"; }
             id() { echo 601; }
+            launchctl() { shift 2; "$@"; }
             sudo() { printf '%s\\n' "$@"; }
             kinhin_as kinhin-r1 printenv PATH
             """
