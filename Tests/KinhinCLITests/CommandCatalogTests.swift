@@ -98,7 +98,10 @@ final class CommandCatalogTests: XCTestCase {
 
     func testEveryFlagLiteralInACommandBodyIsDeclaredInTheCatalog() throws {
         var declared: Set<String> = ["--help", "-h", "--"]
-        walk(CommandCatalog.all) { spec, _ in declared.formUnion(spec.flags.flatMap(\.names)) }
+        walk(CommandCatalog.all) { spec, _ in
+            declared.formUnion(spec.flags.flatMap(\.names))
+            declared.formUnion(spec.aliases.filter { $0.hasPrefix("--") })
+        }
         let pattern = try NSRegularExpression(pattern: "\"(--?[A-Za-z][A-Za-z-]*)\"")
         // Aliases that are command names, not flags, live in the catalog's own file.
         let bodies = swiftFiles(under: commandsDirectory).filter { !$0.path.contains("/Spec/") }
@@ -108,7 +111,7 @@ final class CommandCatalogTests: XCTestCase {
             for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
                 let literal = String(text[Range(match.range(at: 1), in: text)!])
                 // Command spellings that happen to start with a dash.
-                if ["--version", "-v", "--keychain-verify"].contains(literal) { continue }
+                if ["--version", "-v"].contains(literal) { continue }
                 // `--FORGE` style flags are generated from ForgeID in the catalog.
                 if declared.contains(literal) { continue }
                 XCTFail("\(file.lastPathComponent) reads \(literal), which CommandCatalog does not declare")

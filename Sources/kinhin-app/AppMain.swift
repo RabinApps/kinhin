@@ -79,11 +79,12 @@ private func runKeychainVerify() {
         Foundation.exit(2)
     }
     // Encoding these fixed-shape rows cannot fail in practice; if it
-    // does, print nothing and let the exit status carry the result.
+    // does, write nothing and let the exit status carry the result.
     if let data = try? JSONEncoder().encode(rows),
-        let text = String(data: data, encoding: .utf8)
+        let text = String(data: data, encoding: .utf8),
+        let out = (text + "\n").data(using: .utf8)
     {
-        print(text)
+        FileHandle.standardOutput.write(out)
     }
     Foundation.exit(rows.allSatisfy { $0.ok } ? 0 : 1)
 }
