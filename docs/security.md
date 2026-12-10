@@ -138,7 +138,9 @@ then gets a passwordless sudoers entry in `/etc/sudoers.d/kinhin-rN` (owned by r
 `visudo -c` before it is installed). A guest without `visudo` gets a warning and no sudoers entry, so its runner users
 stay without sudo; that covers a guest with no sudo installed and one that has `sudo` but no `visudo`. Linux images
 that kinhin bakes include `sudo` and `visudo`; an image baked by an older build does not, so rebuild it with
-`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image). With sudo, a
+`kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image). With sudo, a
 job can become
 root and read every sibling runner's credentials, so the user boundary no longer protects runners from each other's
 jobs. Single-runner guests and host-mode runners are not affected by either setting.

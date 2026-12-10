@@ -54,7 +54,9 @@ still run every runner of a shared guest as the SSH user
 `npx playwright install --with-deps` fails. If your jobs need it, either set `runner_user_sudo: true` (each runner user
 can then read its siblings' credentials) or `runners_per_vm: 1` (one runner per guest, with the guest's own user).
 A Linux image baked by an older build has no `sudo`, `unzip` or `libatomic1`: rebuild it with
-`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image).
+`kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image).
 
 Each runner user's agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`), and its work directory
 and credential files belong to that user only. In a macOS guest each runner starts in its user's own launchd context
