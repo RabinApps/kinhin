@@ -7,9 +7,10 @@ Rerunning first deletes the frames it drew before, so it is safe to repeat. Afte
   openpencil eval ../kinhin-app.fig -w -q --stdin < bind.js
   openpencil lint ../kinhin-app.fig --fix -o ../kinhin-app.fig
 """
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 sys.path.insert(0, ".")
 from lib import *
+from lib import _blend
 
 FIG = os.path.abspath(os.environ.get("KFILE", "../kinhin-app.fig"))
 PREFIXES = ["Setup · choose", "Setup · self-host", "Setup · relay sign-in", "Setup · step 1 (relay)",
@@ -28,72 +29,118 @@ def remove_old():
 def link(s): return T(s, 13, 500, ACC)
 
 
-def disclosure(title, open_):
-    return hrow(T("⌄" if open_ else "›", 13, 700, TX2), T(title, 13, 600), gap=8, fill=False)
+# ---- first-run welcome: one screen, the comparison folded into the two cards
+
+ICONS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons.json")))
 
 
-# ---- first-run choice
-
-def single_col():
-    body = vcol(
-        T("Single host", 17, 700),
-        T("Jobs run on this Mac. You connect each forge with its own access token, the way kinhin has always worked.",
-          13, 400, TX2, fill=True),
-        sp(), hrow(btn("Set up this Mac"), fill=False), gap=10)
-    return f'<Frame name="Choice: single host" flex="col" w="fill" p={{20}} gap={{12}} rounded={{10}} bg="{SURF}" stroke="{BOR}">{body}</Frame>'
-
-
-def multi_col():
-    body = vcol(
-        T("Multi-host", 17, 700),
-        T("Jobs reach this Mac through a relay, so several Macs and other providers can share the work.",
-          13, 400, TX2, fill=True),
-        sp(),
-        vcol(hrow(btn("Self-host with one-click deploy"), fill=False),
-             T("Deploys your own relay with alchemy.new, then signs this Mac in to it.", 11, 400, TX2, fill=True), gap=4),
-        vcol(T("If you already run a relay, enter its address to sign this Mac in to it.", 11, 400, TX2, fill=True),
-             hrow(f'<Frame name="Relay address" flex="row" w="fill" px={{8}} py={{5}} rounded={{6}} bg="{SURF}" stroke="{BOR}">'
-                  f'{T("https://relay.example.com", 13, 400, TX2)}</Frame>', btn("Sign in"), gap=8), gap=4),
-        vcol(hrow(btn("Use the hosted service", "p"), fill=False),
-             T("7-day free trial", 11, 600, OKT), gap=4),
-        gap=10)
-    return f'<Frame name="Choice: multi-host" flex="col" w="fill" p={{20}} gap={{12}} rounded={{10}} bg="{SURF}" stroke="{ACC}">{body}</Frame>'
+def _scaled(d, k, dx=0.0, dy=0.0):
+    """An icons.json path scaled by k and moved by (dx, dy): every command takes x/y pairs, so numbers alternate."""
+    out, i = [], 0
+    for tok in re.findall(r"[MLQCZ]|-?\d+(?:\.\d+)?", d):
+        if tok.isalpha():
+            out.append(tok)
+            continue
+        v = float(tok) * k + (dx if i % 2 == 0 else dy)
+        out.append(f"{v:.2f}")
+        i += 1
+    return " ".join(out)
 
 
-COMPARE = [
-    ("Machines", "This Mac only", "Several Macs, all through one relay"),
-    ("External providers such as Blacksmith", "Not available", "Jobs can go to them when you add one"),
-    ("Failover when this Mac is off or offline", "Jobs wait until this Mac is back",
-     "Jobs move to another machine or provider"),
-    ("Forge access token on this Mac", "Needed for every forge", "Not needed: the relay holds the forge connection"),
-    ("Cost", "Free", "Free to self-host. The hosted service starts with a 7-day free trial."),
-    ("Where it runs", "On this Mac", "On this Mac, your other Macs and any provider you add"),
+def sym(name, size=16, color=None):
+    """An SF Symbol (traced into icons.json) centred in a size×size box, as SwiftUI draws Image(systemName:)."""
+    g = ICONS[name]
+    k = min(size / g["h"], size / g["w"])
+    w, h = g["w"] * k, g["h"] * k
+    d = _scaled(g["d"], k)
+    col = color or TX2
+    return (f'<Frame name="Icon: {name}" flex="row" w={{{size}}} h={{{size}}} items="center" justify="center">'
+            f'<Vector name="{name}" d="{d}" fill="{col}" w={{{w:.2f}}} h={{{h:.2f}}}/></Frame>')
+
+
+def tint(color, alpha=0.15):
+    """A colour washed over the card surface (light or dark), as SwiftUI's color.opacity(alpha) draws it."""
+    return _blend(color[1:], alpha, SURF[1:])
+
+
+def badge(name, color):
+    """A tinted rounded square with the symbol in its colour: the card's identity."""
+    return (f'<Frame name="Badge: {name}" flex="row" w={{40}} h={{40}} items="center" justify="center" rounded={{10}} '
+            f'bg="{tint(color)}">{sym(name, 24, color)}</Frame>')
+
+
+def app_mark():
+    """kinhin's icon: the ring on a white rounded square (assets/brand/icon.svg)."""
+    ring = f'<Frame name="Ring" w={{30}} h={{30}} rounded={{15}} stroke="{"#000000"}" strokeWidth={{3}}/>'
+    return (f'<Frame name="App icon" flex="row" w={{56}} h={{56}} items="center" justify="center" rounded={{13}} '
+            f'bg="#FFFFFF" stroke="{BOR}">{ring}</Frame>')
+
+
+def fact(icon, text, color=None):
+    return hrow(sym(icon, 16, color), T(text, 13, 400, TX, fill=True), gap=10, items="start")
+
+
+SINGLE_FACTS = [
+    ("pin", "Jobs run on this Mac only"),
+    ("moon.zzz", "Jobs wait while this Mac is off"),
+    ("key", "Each forge needs an access token on this Mac"),
+    ("tag", "Free"),
+]
+MULTI_FACTS = [
+    ("square.stack.3d.up", "Several Macs share jobs through one relay"),
+    ("arrow.triangle.branch", "Jobs move to another Mac or a provider such as Blacksmith when this one is off"),
+    ("checkmark.shield", "The relay holds the forge connection, so this Mac needs no token"),
+    ("gift", "Free to self-host. The hosted service starts with a 7-day free trial."),
 ]
 
 
-def tw(s, w, size=13, wt=400, c=None):
-    """Text wrapped at a fixed width (a table cell)."""
-    return T(s, size, wt, c).replace("<Text ", f"<Text w={{{w}}} ", 1)
+def primary(s):
+    """The default button. In Dark Mode macOS draws it a deeper blue than the accent text colour, so white stays legible."""
+    bg = "#0062E0"
+    return f'<Frame flex="row" px={{12}} py={{5}} rounded={{6}} bg="{bg}" stroke="{bg}">{T(s, 13, 500, "#FFFFFF")}</Frame>'
 
 
-def compare_table():
-    cols = (200, 240, 300)
-    head_ = f'<Frame flex="row" w="fill" px={{10}} gap={{12}}>{tw("", cols[0], 12)}{tw("Single host", cols[1], 12, 600, TX2)}{tw("Multi-host", cols[2], 12, 600, TX2)}</Frame>'
-    rows = "".join(
-        f'<Frame flex="row" w="fill" px={{10}} py={{8}} gap={{12}} rounded={{6}} bg="{BG}">'
-        f'{tw(a, cols[0], 13, 500)}{tw(b, cols[1], 13, 400, TX2)}{tw(c, cols[2])}</Frame>'
-        for a, b, c in COMPARE)
-    return f'<Frame name="Compare table" flex="col" w="fill" gap={{6}}>{head_}{rows}</Frame>'
+def pill(s):
+    return f'<Frame name="Pill: {s}" flex="row" px={{8}} py={{2}} rounded={{10}} bg="{tint(OK)}">{T(s, 12, 600, OKT)}</Frame>'
 
 
-def choice(open_=False, name="Setup · choose", h=520):
-    cols = f'<Frame flex="row" w="fill" gap={{16}} items="stretch">{single_col()}{multi_col()}</Frame>'
-    extra = compare_table() if open_ else ""
-    foot = T("You can change this later in Accounts, or from Setup… in the menu bar.", 11, 400, TX2)
-    return (f'<Frame name="{name}" flex="col" w={{820}} h={{{h}}} p={{28}} gap={{16}} bg="{BG}" rounded={{10}} stroke="{BOR}">'
-            f'{T("How do you want to run jobs?", 22, 700)}'
-            f'{T("Pick one to start. Both run jobs on this Mac.", 13, 400, TX2)}'
-            f'{cols}{disclosure("Compare", open_)}{extra}<Frame w="fill" h={{1}}/>{foot}</Frame>')
+def choice_card(name, icon, tint, title, line, facts, fact_color, actions, highlighted):
+    head_ = hrow(badge(icon, tint), vcol(T(title, 17, 700), T(line, 13, 400, TX2, fill=True), gap=2), gap=12)
+    rule = f'<Frame name="Rule" w="fill" h={{1}} bg="{BOR}"/>'
+    rows = vcol(*[fact(i, t, fact_color) for i, t in facts], gap=10)
+    body = head_ + rule + rows + '<Frame name="Push" w="fill" h="fill"/>' + actions
+    return (f'<Frame name="{name}" flex="col" w="fill" h="fill" p={{20}} gap={{16}} rounded={{12}} bg="{SURF}" '
+            f'stroke="{ACC if highlighted else BOR}">{body}</Frame>')
+
+
+def single_card():
+    actions = vcol(hrow(btn("Set up this Mac"), fill=False),
+                   T("Three steps: connect your code, get this Mac ready, then review and start.", 12, 400, TX2,
+                     fill=True), gap=4)
+    return choice_card("Choice: single host", "desktopcomputer", TX2, "Single host",
+                       "Run jobs on this Mac with your own forge tokens.", SINGLE_FACTS, TX2, actions, False)
+
+
+def multi_card():
+    address = (f'<Frame name="Relay address" flex="row" w="fill" px={{8}} py={{5}} rounded={{6}} bg="{SURF}" stroke="{BOR}">'
+               f'{T("https://relay.example.com", 13, 400, TX2)}</Frame>')
+    actions = vcol(
+        hrow(primary("Use the hosted service"), pill("7-day free trial"), gap=10),
+        vcol(hrow(btn("Self-host with one-click deploy"), fill=False),
+             T("Deploys your own relay with alchemy.new, then signs this Mac in to it.", 12, 400, TX2, fill=True), gap=4),
+        vcol(T("Already run a relay?", 12, 600, TX2), hrow(address, btn("Sign in"), gap=8), gap=6),
+        gap=12)
+    return choice_card("Choice: multi-host", "point.3.connected.trianglepath.dotted", ACC, "Multi-host",
+                       "Share jobs across Macs and providers through a relay.", MULTI_FACTS, OK, actions, True)
+
+
+def choice(name="Setup · choose", h=640):
+    head_ = vcol(app_mark(), T("Welcome to kinhin", 22, 700),
+                 T("Choose how this Mac picks up CI jobs. You can change it later in Accounts.", 13, 400, TX2), gap=10)
+    head_ = head_.replace('<Frame flex="col" w="fill" gap={10}>', '<Frame name="Welcome" flex="col" w="fill" gap={10} items="center">', 1)
+    cols = f'<Frame name="Choices" flex="row" w="fill" h="fill" gap={{16}} items="stretch">{single_card()}{multi_card()}</Frame>'
+    return (f'<Frame name="{name}" flex="col" w={{820}} h={{{h}}} px={{24}} pt={{24}} pb={{24}} gap={{20}} bg="{BG}" '
+            f'rounded={{10}} stroke="{BOR}">{head_}{cols}</Frame>')
 
 
 def selfhost(state):
@@ -280,7 +327,6 @@ def main():
     back_on_step_one()
     page("Setup & Menu")
     render(choice(), 0, 2700, "choose")
-    render(choice(True, "Setup · choose (compare open)", h=900), 900, 2700, "choose-open")
     render(selfhost("idle"), 0, 3600, "selfhost")
     render(selfhost("error"), 560, 3600, "selfhost-err")
     render(signin("waiting"), 0, 4000, "signin")
