@@ -81,8 +81,11 @@ nothing while another run is active.
 - It cannot run in `kinhin-xcode` CI: that runner is itself a Tart VM, and Apple Silicon does not nest VMs. See
   [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml): run by hand (`workflow_dispatch`) on a dedicated Mac
   labelled `kinhin-e2e`, never on pull requests. The nightly and weekly schedules are switched on once that Mac exists
-  (beta-2); until then the T2 and T3 cadences below are the target. Until that Mac is registered the workflow has no runner and
-the tiers cannot run at all: do not run them locally instead.
+  (beta-2); until then the T2 and T3 cadences below are the target. Until that Mac is registered the workflow has no
+  runner and the tiers cannot run at all: do not run them locally instead.
+- Register the Mac with `scripts/e2e-mac-setup.sh check`, then `create-user`, `prepare` and `register` in that order
+  (each has `--dry-run`). [Setting up the e2e Mac](e2e-runner-mac.md) explains the separate macOS account, the
+  security settings the repository needs and the cleanup steps.
 
 ## The tiers
 
