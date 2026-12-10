@@ -42,11 +42,13 @@ final class AuthRepairCommandTests: XCTestCase {
         }
 
         /// The fail-fast read from a new process: it only succeeds when the
-        /// click was **Always Allow**.
-        func verifyFreshProcess(account: String) -> Bool {
+        /// click was **Always Allow**. One call returns rows for every item.
+        func verifyFreshProcess() -> [KeychainVerifyRow] {
             state.withLock { state in
                 state.freshChecks += 1
-                return state.persisted && state.promptCalls > 0
+                return state.storeItems.map { account in
+                    KeychainVerifyRow(account: account, ok: state.persisted && state.promptCalls > 0)
+                }
             }
         }
     }
@@ -70,7 +72,7 @@ final class AuthRepairCommandTests: XCTestCase {
         environment.jsonConfig = .some(frozen)
         environment.listAccounts = { recorder.state.withLock { $0.storeItems } }
         environment.loadAllowingPrompt = { try recorder.loadAllowingPrompt(account: $0) }
-        environment.verifyFreshProcessRead = { recorder.verifyFreshProcess(account: $0) }
+        environment.verifyFreshProcessReads = { recorder.verifyFreshProcess() }
         return environment
     }
 
@@ -127,7 +129,7 @@ final class AuthRepairCommandTests: XCTestCase {
         try await AuthCommand.run(["auth", "repair"], environment: environment(recorder))
 
         XCTAssertEqual(recorder.state.withLock { $0.promptCalls }, 3, "one prompt per item")
-        XCTAssertEqual(recorder.state.withLock { $0.freshChecks }, 3)
+        XCTAssertEqual(recorder.state.withLock { $0.freshChecks }, 1, "one fresh-process verify for all items")
     }
 
     func testDeniedPromptExitsNonZero() async {

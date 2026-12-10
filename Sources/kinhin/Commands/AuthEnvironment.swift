@@ -60,12 +60,13 @@ struct AuthEnvironment: Sendable {
     var loadAllowingPrompt: @Sendable (String) throws -> String? = {
         try KeychainTokenStore.loadAllowingPrompt(account: $0)
     }
-    /// True when a *new* process reads this raw account through the fail-fast
+    /// Reads every stored account in a *new* process through the fail-fast
     /// path. macOS remembers the prompt answer for the process that asked, so
     /// a read here cannot tell **Always Allow** from a one-time **Allow**;
-    /// only a fresh process shows which one the click was.
-    var verifyFreshProcessRead: @Sendable (String) throws -> Bool = {
-        try Self.readInFreshProcess(account: $0)
+    /// only a fresh process shows which one the click was. One run verifies
+    /// every item, so callers do not spawn one process per item.
+    var verifyFreshProcessReads: @Sendable () throws -> [KeychainVerifyRow] = {
+        try Self.readInFreshProcess()
     }
     var deleteAccount: @Sendable (ForgeID, String) -> Void = { KeychainTokenStore.delete(forge: $0, name: $1) }
     /// Best-effort live-swap notification for a named account: (account, token).
@@ -89,11 +90,11 @@ struct AuthEnvironment: Sendable {
         Foundation.exit(Int32(code))
     }
 
-    /// Runs `kinhin --keychain-verify` in a child process and reports whether
-    /// that process read the account through the fail-fast path. The child
-    /// shares no Keychain grant with this process, so `true` means the daemon's
+    /// Runs `kinhin --keychain-verify` in a child process and returns the
+    /// fail-fast read result for every stored account. The child shares no
+    /// Keychain grant with this process, so `ok == true` means the daemon's
     /// read works too.
-    static func readInFreshProcess(account: String) throws -> Bool {
+    static func readInFreshProcess() throws -> [KeychainVerifyRow] {
         guard let executable = Bundle.main.executablePath else {
             throw CLIError("could not find the kinhin executable to re-check the Keychain")
         }
@@ -115,10 +116,7 @@ struct AuthEnvironment: Sendable {
         guard let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data), !rows.isEmpty else {
             throw CLIError("the new process returned no verification result")
         }
-        guard let row = rows.first(where: { $0.account == account }) else {
-            throw CLIError("the new process did not report account \(account)")
-        }
-        return row.ok
+        return rows
     }
 
     /// `auth status --json` works without a config file — the report's

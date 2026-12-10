@@ -33,40 +33,55 @@ final class KeychainRepairTests: XCTestCase {
 
     // MARK: - Fresh-process verification result handling
 
-    func testVerificationLineReportsRestoredWhenEveryRowReads() {
+    func testRepairLineUsesVerifyRowsForCounts() {
         let rows = [
             KeychainVerifyRow(account: "github-pat", ok: true),
             KeychainVerifyRow(account: "gitea-pat", ok: true),
         ]
-        let data = try! JSONEncoder().encode(rows)
-        XCTAssertEqual(
-            DiagnosticsModel.keychainVerificationLine(data: data, exitStatus: 0),
-            " Verified in a new process: access restored.")
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat", "gitea-pat"], promptRestored: 2, promptBlocked: [], verifyRows: rows)
+        XCTAssertEqual(line, "Restored access to 2 of 2 item(s). Verified in a new process.")
     }
 
-    func testVerificationLineReportsBlockedAccounts() {
+    func testRepairLineReportsBlockedAccountsFromVerifyRows() {
         let rows = [
             KeychainVerifyRow(account: "github-pat", ok: false),
             KeychainVerifyRow(account: "gitea-pat", ok: true),
         ]
-        let data = try! JSONEncoder().encode(rows)
-        let line = DiagnosticsModel.keychainVerificationLine(data: data, exitStatus: 1)
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat", "gitea-pat"], promptRestored: 2, promptBlocked: [], verifyRows: rows)
         XCTAssertEqual(
             line,
-            " Still blocked in a new process: github-pat. Click Always Allow on each prompt and run again.")
+            "Restored 1 of 2; still blocked: github-pat. Click Always Allow on each prompt and run again.")
+    }
+
+    /// The real bug: the prompt read said "restored", but the new process
+    /// could not read the item. The line must not say "restored" and
+    /// "still blocked" as if both were true at the same time.
+    func testRepairLineDoesNotClaimRestoredWhenVerifySaysBlocked() {
+        let rows = [KeychainVerifyRow(account: "github-pat", ok: false)]
+        let line = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 1, promptBlocked: [], verifyRows: rows)
+        XCTAssertFalse(line.contains("Restored access to 1 of 1"), line)
+        XCTAssertTrue(line.contains("Restored 0 of 1"), line)
+        XCTAssertTrue(line.contains("github-pat"), line)
     }
 
     /// Exit 0 with no proof is not success: the helper may have printed
     /// nothing usable, and "restored" must never be guessed from that.
-    func testVerificationLineDoesNotReportRestoredOnEmptyOrUnparseableOutput() {
-        XCTAssertEqual(
-            DiagnosticsModel.keychainVerificationLine(data: Data(), exitStatus: 0),
-            " Could not verify in a new process.")
-        XCTAssertEqual(
-            DiagnosticsModel.keychainVerificationLine(data: Data("[]".utf8), exitStatus: 0),
-            " Could not verify in a new process.")
-        XCTAssertEqual(
-            DiagnosticsModel.keychainVerificationLine(data: Data("garbage".utf8), exitStatus: 1),
-            " Could not verify in a new process.")
+    func testRepairLineDoesNotReportVerifiedOnEmptyOrMissingRows() {
+        let empty = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 1, promptBlocked: [], verifyRows: [])
+        XCTAssertTrue(empty.contains("Could not verify in a new process."), empty)
+        XCTAssertFalse(empty.contains("Verified in a new process"), empty)
+
+        let missing = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 1, promptBlocked: [], verifyRows: nil)
+        XCTAssertTrue(missing.contains("Could not verify in a new process."), missing)
+
+        let blocked = DiagnosticsModel.keychainRepairLine(
+            accounts: ["github-pat"], promptRestored: 0, promptBlocked: ["github-pat"], verifyRows: nil)
+        XCTAssertTrue(blocked.contains("still blocked: github-pat"), blocked)
+        XCTAssertFalse(blocked.contains("Verified"), blocked)
     }
 }

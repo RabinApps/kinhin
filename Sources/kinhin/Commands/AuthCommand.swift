@@ -171,8 +171,8 @@ enum AuthCommand {
     /// earlier ad-hoc build (forge, alerts and telemetry alike). macOS ties a
     /// Keychain ACL to the binary's code signature, so a rebuilt binary must
     /// be approved again. This command reads every item with the prompt
-    /// allowed, then verifies in a new process that the daemon's fail-fast path
-    /// works — the process that asked keeps the answer even for a one-time
+    /// allowed, then verifies once in a new process that the daemon's fail-fast
+    /// path works — the process that asked keeps the answer even for a one-time
     /// Allow. It never changes a token.
     private static func repair(environment: AuthEnvironment) throws {
         let accounts: [String]
@@ -189,8 +189,7 @@ enum AuthCommand {
         }
         print("approve the macOS Keychain prompt(s) and click Always Allow (Allow lasts for one read only)…")
         print("")
-        var repaired: [String] = []
-        var blocked: [String] = []
+        var promptBlocked: [String] = []
         for account in accounts {
             // macOS remembers the prompt answer for this process, so a
             // fail-fast pre-check here would hide which items are blocked.
@@ -199,26 +198,33 @@ enum AuthCommand {
                 _ = try environment.loadAllowingPrompt(account)
             } catch {
                 print("\(account): still blocked — \(error.localizedDescription)")
-                blocked.append(account)
-                continue
+                promptBlocked.append(account)
             }
+        }
 
-            // Always re-check in a new process. macOS remembers the answer for
-            // the process that asked, so this process's fail-fast read would
-            // report success after an Allow click the daemon cannot use.
+        var repaired: [String] = []
+        var blocked = promptBlocked
+        // Verify once in a new process. macOS remembers the answer for the
+        // process that asked, so this process's fail-fast read would report
+        // success after an Allow click the daemon cannot use. One run reads
+        // every item, so we do not spawn one process per item. If every
+        // prompt failed, there is nothing a new process could prove.
+        if promptBlocked.count < accounts.count {
+            let rows: [KeychainVerifyRow]
             do {
-                if try environment.verifyFreshProcessRead(account) {
+                rows = try environment.verifyFreshProcessReads()
+            } catch {
+                try environment.fail("could not verify the access in a new process: \(error.localizedDescription)")
+            }
+            let ok = Set(rows.filter(\.ok).map(\.account))
+            for account in accounts where !promptBlocked.contains(account) {
+                if ok.contains(account) {
                     print("\(account): access restored")
                     repaired.append(account)
                 } else {
-                    print(
-                        "\(account): the prompt did not grant lasting access; run again and click Always Allow"
-                    )
+                    print("\(account): the prompt did not grant lasting access; run again and click Always Allow")
                     blocked.append(account)
                 }
-            } catch {
-                print("\(account): could not verify the access — \(error.localizedDescription)")
-                blocked.append(account)
             }
         }
 

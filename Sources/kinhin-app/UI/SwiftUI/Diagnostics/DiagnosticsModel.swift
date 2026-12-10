@@ -350,10 +350,12 @@ extension DiagnosticsModel {
                 blocked.append(account)
             }
         }
-        // Verify in a fresh process: macOS remembers a prompt answer for the
-        // process that asked, so only a new process shows whether Always Allow
-        // (not a one-time Allow) was clicked.
-        var verifyLine = ""
+        // macOS remembers a prompt answer for the process that asked, so
+        // only a new process shows whether Always Allow (not a one-time
+        // Allow) was clicked. The count must come from its rows, not the
+        // prompt reads: a prompt read can say "restored" here and still be
+        // blocked in a new process.
+        let rows: [KeychainVerifyRow]?
         if let executable = Bundle.main.executablePath {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
@@ -365,38 +367,57 @@ extension DiagnosticsModel {
                 try process.run()
                 let data = out.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
-                verifyLine = DiagnosticsModel.keychainVerificationLine(
-                    data: data, exitStatus: process.terminationStatus)
+                // Bad or empty output means "could not verify"; the line below
+                // falls back to the unverified message instead of guessing.
+                rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data)
             } catch {
-                verifyLine = " Could not verify in a new process: \(error.localizedDescription)"
+                rows = nil
+                return String(
+                    localized:
+                        "Restored \(restored) of \(accounts.count) item(s). Could not verify in a new process: \(error.localizedDescription)",
+                    bundle: .l10n,
+                    comment: "Diagnostics Keychain repair status; counts and verification error")
             }
+        } else {
+            rows = nil
         }
-        if blocked.isEmpty {
+        return keychainRepairLine(
+            accounts: accounts, promptRestored: restored, promptBlocked: blocked, verifyRows: rows)
+    }
+
+    /// The status line after a repair. When the fresh-process rows parse,
+    /// they supply both counts and the blocked list, so the line can never
+    /// say "restored" and "still blocked" about the same item. Unparseable
+    /// or empty output proves nothing: fall back to the prompt-read counts
+    /// without the verified claim.
+    nonisolated static func keychainRepairLine(
+        accounts: [String], promptRestored: Int, promptBlocked: [String], verifyRows: [KeychainVerifyRow]?
+    ) -> String {
+        guard let verifyRows, !verifyRows.isEmpty else {
+            if promptBlocked.isEmpty {
+                return String(
+                    localized:
+                        "Restored access to \(promptRestored) of \(accounts.count) item(s). Could not verify in a new process.",
+                    bundle: .l10n,
+                    comment: "Diagnostics Keychain repair status; counts and verification result")
+            }
             return String(
-                localized: "Restored access to \(restored) of \(accounts.count) item(s).\(verifyLine)", bundle: .l10n,
-                comment: "Diagnostics Keychain repair status; counts and verification result")
+                localized:
+                    "Restored \(promptRestored) of \(accounts.count); still blocked: \(promptBlocked.joined(separator: ", ")). Click Always Allow on each prompt.",
+                bundle: .l10n, comment: "Diagnostics Keychain repair status; counts and blocked accounts")
+        }
+        let restored = verifyRows.filter(\.ok).count
+        let stillBlocked = verifyRows.filter { !$0.ok }.map(\.account)
+        if stillBlocked.isEmpty {
+            return String(
+                localized: "Restored access to \(restored) of \(accounts.count) item(s). Verified in a new process.",
+                bundle: .l10n,
+                comment: "Diagnostics Keychain repair status; verified counts")
         }
         return String(
             localized:
-                "Restored \(restored) of \(accounts.count); still blocked: \(blocked.joined(separator: ", ")). Click Always Allow on each prompt.",
-            bundle: .l10n, comment: "Diagnostics Keychain repair status; counts and blocked accounts")
-    }
-
-    /// Turns a `--keychain-verify` subprocess result into the status line
-    /// appended to the repair outcome. Success requires rows that say every
-    /// item read, no matter the exit status: an exit of 0 with no rows (or
-    /// empty output) proves nothing, so it never reports "restored".
-    nonisolated static func keychainVerificationLine(data: Data, exitStatus: Int32) -> String {
-        // Unparseable or empty output means "could not verify", never "restored".
-        guard let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data), !rows.isEmpty else {
-            return " Could not verify in a new process."
-        }
-        let stillBlocked = rows.filter { !$0.ok }.map(\.account)
-        if !stillBlocked.isEmpty {
-            return
-                " Still blocked in a new process: \(stillBlocked.joined(separator: ", ")). Click Always Allow on each prompt and run again."
-        }
-        return " Verified in a new process: access restored."
+                "Restored \(restored) of \(accounts.count); still blocked: \(stillBlocked.joined(separator: ", ")). Click Always Allow on each prompt and run again.",
+            bundle: .l10n, comment: "Diagnostics Keychain repair status; verified counts and blocked accounts")
     }
 
     /// A model holding fixed rows, for a `#Preview`; no probe runs.
