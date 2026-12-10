@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class BuildkiteForgeTests: XCTestCase {
     private let cluster = BuildkiteCluster(id: "c-1", name: "Mac Fleet")
 

@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Bitbucket adapter
 
 /// Forge implementation for Bitbucket Cloud Pipelines self-hosted runners

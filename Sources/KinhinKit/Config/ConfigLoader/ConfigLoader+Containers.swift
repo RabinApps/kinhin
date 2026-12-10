@@ -17,7 +17,7 @@ extension ConfigLoader {
         if let mem = container.memoryGB, mem < 2 {
             throw ConfigError.invalid("container.memory_gb must be >= 2")
         }
-        let platform = try Self.parsedContainerPlatform(container.platform, key: "container.platform") ?? .arm64
+        let platform = try Self.parsedContainerPlatform(container.platform, key: "container.platform") ?? .native
         if let minIdle = container.minIdle, minIdle < 0 {
             throw ConfigError.invalid("container.min_idle must be >= 0")
         }
@@ -93,7 +93,7 @@ extension ConfigLoader {
             }
         }
         let dockerBase = try Self.validatedBaseImage(docker.baseImage, key: "docker.base_image")
-        var dockerPlatform = LinuxPlatform.arm64
+        var dockerPlatform = LinuxPlatform.native
         if let raw = docker.platform {
             guard let parsed = LinuxPlatform(configValue: raw) else {
                 throw ConfigError.invalid("docker.platform must be linux/arm64 or linux/amd64, got \"\(raw)\"")

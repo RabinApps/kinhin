@@ -37,7 +37,7 @@ public struct DockerRuntime: Runtime {
         image: String,
         cpus: Int = 2,
         memoryGB: Int = 4,
-        platform: LinuxPlatform = .arm64,
+        platform: LinuxPlatform = .native,
         binPath: String? = nil,
         exists: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) {

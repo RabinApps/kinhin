@@ -5,7 +5,7 @@ import XCTest
 
 /// Runs the isolated GitHub registration body end to end under bash, for both guest OSes, with every privileged or
 /// system command (`sudo`, `runuser`, `id`, `uname`, `useradd`, `usermod`, `getent`, `dscl`, `chown`, ACL `chmod`,
-/// `security`)
+/// `security`, `nohup`)
 /// replaced by a stub on PATH that logs its argv, and `config.sh` and `run.sh` stubs in the runner template. Agent
 /// directories, homes and the template live in a scratch directory; the home lookup and the macOS home `mkdir` are
 /// pointed there. `config.sh` fails for the runner names in `KH_FAIL_NAMES`. Not covered: real users, ownership and modes set by `chown`, `visudo`, and the Gitea and JIT bodies
@@ -104,6 +104,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         for (name, body) in stubs {
             try write("#!/bin/bash\n" + body + "\n", to: bin.appendingPathComponent(name))
         }
+        // Any start with bare `nohup ./run.sh` uses the stub: the real one exits 127 without a login
+        // session (CI's sudo-started runner user), so `set -e` stops the script before any runner starts.
+        _ = try NohupStub.path(installingInto: bin, before: "/usr/bin:/bin")
         try write(
             """
             #!/bin/bash
@@ -361,6 +364,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             let script = """
                 export PATH=\(q(path))
                 export KH_LOG=\(q(harness.log.path)) HOME=\(q(harness.admin.path))
+                export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
                 cd \(q(agent.path))
                 \(body)

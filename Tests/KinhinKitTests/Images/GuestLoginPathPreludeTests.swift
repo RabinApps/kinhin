@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -17,8 +18,8 @@ final class GuestLoginPathPreludeTests: XCTestCase {
         process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home.path]
         let out = Pipe()
         process.standardOutput = out
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         let path = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let entries = path.split(separator: ":").map(String.init)

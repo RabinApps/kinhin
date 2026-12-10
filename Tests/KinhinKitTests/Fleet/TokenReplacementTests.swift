@@ -1,9 +1,12 @@
-import Security
 import Synchronization
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(Security)
+    import Security
+#endif
 
 /// Replacing the stored PAT: the Keychain upsert, the engine's live
 /// credential swap (new API client + invalidated registration-token cache),

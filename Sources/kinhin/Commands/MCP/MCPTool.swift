@@ -255,10 +255,19 @@ private func boolArgument(_ key: String, in arguments: Data?) throws -> Bool? {
 
 private func intArgument(_ key: String, in arguments: Data?) throws -> Int? {
     guard let object = try argumentObject(arguments), let value = object[key] else { return nil }
-    guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+    guard let number = value as? NSNumber, !isJSONBoolean(number) else {
         throw MCPToolError("'\(key)' must be an integer")
     }
     return number.intValue
+}
+
+/// `JSONSerialization` hands booleans back as `NSNumber`s; this tells the two apart.
+private func isJSONBoolean(_ number: NSNumber) -> Bool {
+    #if canImport(Darwin)
+        CFGetTypeID(number) == CFBooleanGetTypeID()
+    #else
+        String(cString: number.objCType) == "c"
+    #endif
 }
 
 /// The encoder the machine-readable commands use (pretty, sorted keys), so MCP
