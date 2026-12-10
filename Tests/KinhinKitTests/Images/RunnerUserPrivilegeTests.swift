@@ -73,6 +73,7 @@ final class RunnerUserPrivilegeTests: XCTestCase {
                 unset GRADLE_USER_HOME
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
+                id() { echo 601; }
                 sudo() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 true
                 """

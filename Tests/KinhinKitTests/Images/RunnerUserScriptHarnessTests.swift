@@ -43,10 +43,11 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             done
             exec "$@"
             """,
+            "launchctl": "echo \"launchctl $*\" >> \"$KH_LOG\"\nshift 2\nexec \"$@\"",
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
             "id": """
             case "${1:-}" in
-              -u) echo 1000 ;;
+              -u) case "${2:-}" in kinhin-r*) echo $((600 + ${2#kinhin-r})) ;; *) echo 1000 ;; esac ;;
               -un|-gn) echo admin ;;
               *) [ -e "$KH_STATE/users/$1" ] ;;
             esac
@@ -202,6 +203,18 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                     XCTAssertLessThan(made, unlock)
                     XCTAssertLessThan(unlock, try index(calls) { $0.hasPrefix("run.sh") })
                 }
+            }
+
+            // macOS reaches each runner user, the start included, through its own launchd context; Linux never does.
+            let launchd = calls.filter { $0.hasPrefix("launchctl ") }
+            if os == "Linux" {
+                XCTAssertTrue(launchd.isEmpty, "\(launchd)")
+            } else {
+                XCTAssertTrue(
+                    launchd.allSatisfy { $0.hasPrefix("launchctl asuser 60") && $0.contains(" sudo -H -u kinhin-r") },
+                    "\(launchd)")
+                let inner = calls.filter { $0.hasPrefix("sudo -H -u ") }
+                XCTAssertEqual(launchd.count, inner.count, "a start outside asuser: \(calls)")
             }
 
             // Secret: written by the runner user before register reads it; nothing logs the token.
