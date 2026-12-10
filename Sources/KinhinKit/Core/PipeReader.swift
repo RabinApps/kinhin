@@ -33,6 +33,9 @@ func readPipe(
                 if count <= 0 { break }
                 onChunk(Data(buffer[0..<count]))
             }
+            // Closed here: on Linux, releasing the handle does not close it, so every run would leak its pipes.
+            // A close that fails leaves nothing to recover: the output has been read.
+            try? handle.close()
             onEnd()
         }
     #endif
