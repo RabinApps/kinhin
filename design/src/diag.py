@@ -31,9 +31,31 @@ healing=card("Healing","Safe fixes run automatically; the rest wait for your app
  +T("Recent",11,600,TX2)+hitem("Fixed",OK,"yesterday","Rebuilt a stale derived image for acme/web.")+hitem("Fix failed",ERR,"2 days ago","Could not restart tart: permission denied.")
  +T("Nothing to fix so far.",11,400,TX2)
  +status("Off — kinhin does not fix problems on its own (healing.enabled is false).","warn"))
-diag=head("Diagnostics","Health, logs, benchmarks and tools in one place.")+tabs("Health")+health+healing
+keychain=card("Keychain access","",
+  vcol(T("Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt.",12,400,TX2,fill=True),
+       hrow(btn("Restore Keychain access"),fill=False),
+       gap=8))
+keychain_running=card("Keychain access","",
+  vcol(T("Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt.",12,400,TX2,fill=True),
+       hrow(f'<Frame flex="row" px={{12}} py={{5}} rounded={{6}} bg="{SURF}" stroke="{BOR}" opacity={{0.45}}>{T("Restoring…",13,500,TX2)}</Frame>',fill=False),
+       T("Restoring Keychain access…",11,400,TX2,fill=True),
+       gap=8))
+keychain_result=card("Keychain access","",
+  vcol(T("Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt.",12,400,TX2,fill=True),
+       hrow(btn("Restore Keychain access"),fill=False),
+       T("Restored access to 1 of 1 item(s). Verified in a new process: access restored.",11,400,TX2,fill=True),
+       gap=8))
+keychain_blocked=card("Keychain access","",
+  vcol(T("Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt.",12,400,TX2,fill=True),
+       hrow(btn("Restore Keychain access"),fill=False),
+       T("Restored 0 of 1; still blocked: github-pat. Click Always Allow on each prompt.",11,400,WARN,fill=True),
+       gap=8))
+diag=head("Diagnostics","Health, logs, benchmarks and tools in one place.")+tabs("Health")+health+healing+keychain
 page("Diagnostics");clear("Diagnostics")
-render(window(4,"Diagnostics · Health",diag,h=2750),0,0,"health")
+render(window(4,"Diagnostics · Health",diag,h=2900),0,0,"health")
+render(sheet("Keychain access · restoring","Keychain access",keychain_running,w=760,h=180),1100,4150,"kc-running")
+render(sheet("Keychain access · restored","Keychain access",keychain_result,w=760,h=200),1100,4380,"kc-ok")
+render(sheet("Keychain access · blocked","Keychain access",keychain_blocked,w=760,h=200),1100,4630,"kc-blocked")
 # logs
 def logline(t,lvl,m,c): return hrow(T(t,11,400,TX2),T(lvl,11,700,c),T(m,12,400,c if c!=TX2 else TX),gap=10)
 logs=head("Diagnostics","")+tabs("Logs")+card("Logs","",hrow(field("","Search logs (message, component, level)",ph=True,w=240),seg(["All","Info+","Warnings+","Errors"],"All"),chk(True,"Follow"),sp(),T("1,204 lines",11,400,TX2))
