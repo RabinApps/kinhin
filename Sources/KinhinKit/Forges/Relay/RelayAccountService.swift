@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Device-code sign-in
 
 /// Signs this Mac in to Kinhin Relay as a machine: get a code, wait while the

@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Verifies that a provider's stored token actually works against the forge
 /// — the same mint-registration-token probe `kinhin auth status` and the
 /// engine's startup gate use — so the token settings form can show the result

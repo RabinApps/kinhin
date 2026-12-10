@@ -35,13 +35,22 @@ extension FleetEngine {
 
     /// Free and total space on the volume instances live on, in MB.
     static func relayDisk() -> RelayStatus.Disk? {
-        let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]
-        // A volume that can't be read just leaves the disk out of the status.
-        guard let values = try? Paths.appSupport.resourceValues(forKeys: keys),
-            let free = values.volumeAvailableCapacityForImportantUsage, let total = values.volumeTotalCapacity,
-            total > 0
-        else { return nil }
-        return RelayStatus.Disk(freeMb: Int(free / 1_048_576), totalMb: total / 1_048_576)
+        #if canImport(Darwin)
+            let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]
+            // A volume that can't be read just leaves the disk out of the status.
+            guard let values = try? Paths.appSupport.resourceValues(forKeys: keys),
+                let free = values.volumeAvailableCapacityForImportantUsage, let total = values.volumeTotalCapacity,
+                total > 0
+            else { return nil }
+            return RelayStatus.Disk(freeMb: Int(free / 1_048_576), totalMb: total / 1_048_576)
+        #else
+            let keys: Set<URLResourceKey> = [.volumeAvailableCapacityKey, .volumeTotalCapacityKey]
+            // A volume that can't be read just leaves the disk out of the status.
+            guard let values = try? Paths.appSupport.resourceValues(forKeys: keys),
+                let free = values.volumeAvailableCapacity, let total = values.volumeTotalCapacity, total > 0
+            else { return nil }
+            return RelayStatus.Disk(freeMb: free / 1_048_576, totalMb: total / 1_048_576)
+        #endif
     }
 
     /// The attached Relay forges.

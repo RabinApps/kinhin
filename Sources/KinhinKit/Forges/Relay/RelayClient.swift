@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - HTTP client
 
 /// Kinhin Relay's HTTP API: the device-code sign-in and machine claim, and the

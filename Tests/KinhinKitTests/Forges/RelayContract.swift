@@ -46,8 +46,17 @@ enum RelayContract {
     }
 
     private static func isInteger(_ value: Any) -> Bool {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+        guard let number = value as? NSNumber, !isBoolean(number) else { return false }
         return number.doubleValue.rounded() == number.doubleValue
+    }
+
+    /// `JSONSerialization` hands booleans back as `NSNumber`s; this tells the two apart.
+    private static func isBoolean(_ number: NSNumber) -> Bool {
+        #if canImport(Darwin)
+            CFGetTypeID(number) == CFBooleanGetTypeID()
+        #else
+            String(cString: number.objCType) == "c"
+        #endif
     }
 
     private static func matches(_ value: Any, type: String) -> Bool {
@@ -55,9 +64,9 @@ enum RelayContract {
         case "object": return value is [String: Any]
         case "array": return value is [Any]
         case "string": return value is String
-        case "boolean": return (value as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
+        case "boolean": return (value as? NSNumber).map(isBoolean) ?? false
         case "integer": return isInteger(value)
-        case "number": return (value as? NSNumber).map { CFGetTypeID($0) != CFBooleanGetTypeID() } ?? false
+        case "number": return (value as? NSNumber).map { !isBoolean($0) } ?? false
         case "null": return value is NSNull
         default: return true
         }
