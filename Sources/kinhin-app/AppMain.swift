@@ -32,6 +32,10 @@ func kinhinPresentCrashAlert(reason: String) {
 @main
 struct kinhinApp {
     static func main() {
+        if CommandLine.arguments.contains("--keychain-verify") {
+            runKeychainVerify()
+            return
+        }
         NSSetUncaughtExceptionHandler { exception in
             MainActor.assumeIsolated {
                 kinhinPresentCrashAlert(reason: exception.reason ?? exception.name.rawValue)
@@ -47,4 +51,40 @@ struct kinhinApp {
             app.run()
         }
     }
+}
+
+/// Headless Keychain verification helper invoked by `--keychain-verify`.
+/// Delegates to the shared implementation in KinhinKit so the app binary
+/// verifies exactly the way the CLI binary does: every item under kinhin's
+/// service is read with the fail-fast path (no prompt) in a new process,
+/// which distinguishes Always Allow from a one-time Allow. This entry
+/// point writes the JSON document and handles the exit status; KinhinKit
+/// only returns the rows. Environment mode has nothing to check and
+/// listing failures print nothing; both exit 2 so the caller reports
+/// unverified rather than restored.
+private func runKeychainVerify() {
+    if KeychainTokenStore.usesEnvironmentMode {
+        fputs("environment mode: no Keychain to verify\n", stderr)
+        Foundation.exit(2)
+    }
+    let rows: [KeychainVerifyRow]
+    do {
+        rows = try KeychainTokenStore.verifyRows()
+    } catch {
+        fputs("keychain enumerate failed: \(error.localizedDescription)\n", stderr)
+        Foundation.exit(2)
+    }
+    if rows.isEmpty {
+        fputs("environment mode: no Keychain to verify\n", stderr)
+        Foundation.exit(2)
+    }
+    // Encoding these fixed-shape rows cannot fail in practice; if it
+    // does, write nothing and let the exit status carry the result.
+    if let data = try? JSONEncoder().encode(rows),
+        let text = String(data: data, encoding: .utf8),
+        let out = (text + "\n").data(using: .utf8)
+    {
+        FileHandle.standardOutput.write(out)
+    }
+    Foundation.exit(rows.allSatisfy { $0.ok } ? 0 : 1)
 }

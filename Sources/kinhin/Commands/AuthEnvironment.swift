@@ -50,6 +50,24 @@ struct AuthEnvironment: Sendable {
     var loadAccount: @Sendable (ForgeID, String) throws -> String? = {
         try KeychainTokenStore.load(forge: $0, name: $1)
     }
+    /// Every Keychain account repair covers: current-service items plus
+    /// legacy-service items, labelled `legacy:<account>`.
+    var listAccounts: @Sendable () throws -> [KeychainVerifyRow] = {
+        try KeychainTokenStore.repairAccounts()
+    }
+    /// Reads a raw token account with the macOS Keychain prompt allowed.
+    /// Only `auth repair` uses this; every other path must stay fail-fast.
+    var loadAllowingPrompt: @Sendable (KeychainVerifyRow) throws -> String? = {
+        try KeychainTokenStore.loadAllowingPrompt(account: $0.account, legacy: $0.legacy)
+    }
+    /// Reads every stored account in a *new* process through the fail-fast
+    /// path. macOS remembers the prompt answer for the process that asked, so
+    /// a read here cannot tell **Always Allow** from a one-time **Allow**;
+    /// only a fresh process shows which one the click was. One run verifies
+    /// every item, so callers do not spawn one process per item.
+    var verifyFreshProcessReads: @Sendable () throws -> [KeychainVerifyRow] = {
+        try Self.readInFreshProcess()
+    }
     var deleteAccount: @Sendable (ForgeID, String) -> Void = { KeychainTokenStore.delete(forge: $0, name: $1) }
     /// Best-effort live-swap notification for a named account: (account, token).
     var notifyDaemonAccount: @Sendable (String, String) -> Void = { account, token in
@@ -70,6 +88,35 @@ struct AuthEnvironment: Sendable {
 
     static func exit(_ code: Int) -> Never {
         Foundation.exit(Int32(code))
+    }
+
+    /// Runs `kinhin --keychain-verify` in a child process and returns the
+    /// fail-fast read result for every stored account. The child shares no
+    /// Keychain grant with this process, so `ok == true` means the daemon's
+    /// read works too.
+    static func readInFreshProcess() throws -> [KeychainVerifyRow] {
+        guard let executable = Bundle.main.executablePath else {
+            throw CLIError("could not find the kinhin executable to re-check the Keychain")
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = ["--keychain-verify"]
+        let output = Pipe()
+        process.standardOutput = output
+        // Stderr is not the answer; a stray warning must not fill the pipe.
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            throw CLIError("could not re-check the Keychain in a new process: \(error.localizedDescription)")
+        }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        // Unparseable or empty output means "could not verify", never "restored".
+        guard let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data), !rows.isEmpty else {
+            throw CLIError("the new process returned no verification result")
+        }
+        return rows
     }
 
     /// `auth status --json` works without a config file — the report's

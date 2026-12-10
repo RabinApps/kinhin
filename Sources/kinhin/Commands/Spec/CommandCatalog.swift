@@ -128,6 +128,21 @@ enum CommandCatalog {
                     summary: "Remove an account and delete its token",
                     positionals: "NAME"),
                 CommandSpec(
+                    name: "repair",
+                    command: .auth,
+                    summary: "Restore this build's access to the Keychain tokens",
+                    flags: [],
+                    details: [
+                        "Run this after rebuilding an ad-hoc-signed app. macOS ties Keychain access to the binary's "
+                            + "signature, so the rebuilt daemon cannot read the saved tokens until you approve it. Run "
+                            + "`kinhin auth repair` in Terminal.app, click Always Allow at the prompt, then restart the "
+                            + "daemon. The command reads every token (forge, alerts and telemetry, including items "
+                            + "left under the old com.orchard.runner service) with the prompt "
+                            + "allowed, then reads it again from a new process, because a one-time Allow is "
+                            + "remembered only by the process that asked; a one-time Allow is reported as still "
+                            + "blocked."
+                    ]),
+                CommandSpec(
                     name: "status",
                     command: .auth,
                     summary: "Check that stored tokens exist and work",
@@ -976,6 +991,13 @@ enum CommandCatalog {
             command: .version,
             group: .other,
             summary: "Print the version"),
+        CommandSpec(
+            name: "keychain-verify",
+            aliases: ["--keychain-verify"],
+            command: .keychainVerify,
+            group: .other,
+            summary: "Verify Keychain access in a fresh process",
+            hidden: true),
         CommandSpec(
             name: "help",
             aliases: ["--help", "-h"],

@@ -122,6 +122,30 @@ Docker Desktop needs macOS 15 or newer and at least 4 GB of RAM. Then bake the i
 Both are also what `kinhin video build` uses to build [videos of your own product](videos-for-your-project.md); the first build pulls
 a video image of about a gigabyte.
 
+## Local builds and Keychain access
+
+A locally built copy is ad-hoc signed by default (`scripts/build-app.sh`), and macOS ties a Keychain item's access to the binary's code signature. A rebuilt app therefore cannot read the token that the previous build saved. `kinhin auth repair` restores access:
+
+```bash
+kinhin auth repair
+```
+
+Run it in Terminal.app, click **Always Allow** at the macOS prompt, then restart the daemon. The command reads every token in the store (forge, alerts and telemetry) with the prompt allowed, then reads each again from a new process: macOS remembers an **Allow** click only for the process that asked, so a one-time **Allow** is reported as still blocked and exits 1. It never changes a token. Items left under the old `com.orchard.runner` service are included too; a current-service copy of the same account wins, because the daemon does not fall back to the old copy then.
+
+The menu bar app approves its own binary separately: open **Diagnostics → Restore Keychain access** and click **Always Allow** on every prompt. It reads every item under kinhin's Keychain services (current and old) with the prompt allowed, then verifies in a fresh process, the same way `kinhin auth repair` does. The daemon's repair (above) does not cover the app's signature.
+
+If you have an Apple Development certificate, set `CODESIGN_IDENTITY` when you build (`scripts/dev-run.sh` finds one automatically). The signature then stays the same across rebuilds, so the Keychain approval survives.
+
+Without an Apple account, make a self-signed local certificate once (your key stays in your login keychain and never leaves this Mac):
+
+```bash
+scripts/local-signing-setup.sh
+KINHIN_LOCAL_SIGNING=1 scripts/build-app.sh
+KINHIN_LOCAL_SIGNING=1 scripts/dev-run.sh
+```
+
+A locally signed build keeps one stable code identity across rebuilds, so after the first **Always Allow** the prompt does not come back when the code changes. It is a dev-only opt-in: no Sparkle key, no hardened runtime, no notarization (clear Gatekeeper with `xattr -cr /Applications/kinhin.app` if needed, as for an ad-hoc build). Approve the first locally signed build once with `kinhin auth repair` and Diagnostics → Restore Keychain access. The trade-off: after that approval, any binary signed with your local key and the same certificate and identifier can read your kinhin tokens without prompting, so keep the key in the login keychain and never commit it. Deleting the certificate does not take back access you already approved. To revoke it, open each kinhin item in Keychain Access (service `com.kinhin.runner`, and `com.orchard.runner` for old items) and remove kinhin from the **Access Control** list, or revoke the tokens at the forge and issue new ones. Saving a new token over an existing item keeps its access list, so remove the entry too. To stop further signing with the key, also delete the certificate and its private key. Only `/usr/bin/codesign` can use the key, and the key is non-extractable. `scripts/make-dmg.sh` refuses local signing, so it cannot reach a release artifact. If a build hangs, macOS is asking for the keychain password; run the setup in Terminal.app so you can answer it. Release signing is unchanged.
+
 ## How updates and installs are verified
 
 - **Install script:** it refuses a download without `checksums.txt`, fetches over https only, and never strips the quarantine attribute. The copy attached to a release is stamped with the Developer ID Team ID of the shipped app, so it refuses an app that is not signed by that team or not accepted by Gatekeeper. A copy run from a checkout or a fork has no Team ID and can only verify that the signature is valid. A local DMG is checked against `DMG.sha256` when one sits next to it.
