@@ -127,6 +127,13 @@ final class WizardModel {
         relay.startSelfHost()
     }
 
+    /// Signs in to a relay that is already running, at the address typed on the choose screen; step 1 follows the
+    /// sign-in.
+    func signInToExistingRelay() {
+        path = .relay
+        relay.signInSelfHosted()
+    }
+
     // MARK: - Derived
 
     /// The step's title: step 1 on the relay path is "Connect your relay".

@@ -56,6 +56,7 @@ struct RelayChoiceView: View {
                     .accessibilityIdentifier("setup-self-host")
                 HintText("Deploys your own relay with alchemy.new, then signs this Mac in to it.")
             }
+            existingRelay
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Button("Use the hosted service") { wizard.chooseHostedRelay() }
                     .buttonStyle(.borderedProminent)
@@ -66,9 +67,32 @@ struct RelayChoiceView: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(Palette.greenText)
             }
-            if wizard.relay.signIn == .checking { ProgressView().controlSize(.small) }
         }
         .disabled(wizard.relay.isSigningIn)
+    }
+
+    /// A relay that is already running (a deployment, or `http://localhost:3000` on this Mac): its address, then
+    /// the same code-match sign-in as the hosted service.
+    private var existingRelay: some View {
+        let relay = wizard.relay
+        return VStack(alignment: .leading, spacing: Spacing.xs) {
+            HintText("If you already run a relay, enter its address to sign this Mac in to it.")
+            HStack(spacing: Spacing.sm) {
+                TextField("https://relay.example.com", text: Bindable(relay).selfHostAddress)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("setup-relay-address")
+                    .onSubmit { wizard.signInToExistingRelay() }
+                Button("Sign in") { wizard.signInToExistingRelay() }
+                    .accessibilityIdentifier("setup-relay-sign-in")
+                    .disabled(relay.selfHostAddress.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            if relay.signIn == .checking {
+                StatusText(text: "Checking the address…")
+            } else if let error = relay.selfHostError, !relay.showsSelfHostSheet {
+                StatusText(verbatim: error, style: .error)
+                    .accessibilityIdentifier("setup-relay-error")
+            }
+        }
     }
 
     private func column(highlighted: Bool, @ViewBuilder content: () -> some View) -> some View {

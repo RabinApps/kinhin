@@ -283,6 +283,53 @@
         }
       }
     },
+    "If you already run a relay, enter its address to sign this Mac in to it." : {
+      "comment" : "HintText in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كان لديك relay يعمل بالفعل، فأدخل عنوانه لتسجيل دخول جهاز Mac هذا إليه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du schon ein Relay betreibst, gib seine Adresse ein, um diesen Mac dort anzumelden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si ya tienes un relay en marcha, escribe su dirección para conectar este Mac a él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous avez déjà un relais, saisissez son adresse pour y connecter ce Mac."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אם כבר יש לך relay פועל, הזן את הכתובת שלו כדי לחבר אליו את ה-Mac הזה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se hai già un relay attivo, inserisci il suo indirizzo per collegarvi questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでにリレーを運用している場合は、そのアドレスを入力してこの Mac をサインインします。"
+          }
+        }
+      }
+    },
     "… and %lld more" : {
       "comment" : "Text in FleetView"
     },

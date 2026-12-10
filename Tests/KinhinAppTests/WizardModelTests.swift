@@ -83,6 +83,24 @@ final class WizardModelTests: XCTestCase {
         XCTAssertEqual(model.currentBlockers, ["Sign this Mac in to a relay (step 1)."])
     }
 
+    func testAnExistingRelayAddressSignsInFromTheChooseScreen() async {
+        let backend = FakeRelayBackend()
+        backend.state.withLock { $0.relays = ["http://localhost:3000"] }
+        let model = WizardModel(
+            defaults: UserDefaults(suiteName: "kinhin-wizard-\(UUID().uuidString)") ?? .standard,
+            relay: backend.model())
+        model.mac.autoEnableLinuxRuntime = false
+        model.relay.selfHostAddress = "localhost:3000"
+        model.signInToExistingRelay()
+        await waitUntil { !model.choosing }
+        XCTAssertEqual(model.path, .relay)
+        XCTAssertEqual(model.step, .connect)
+        XCTAssertFalse(model.relay.showsSelfHostSheet, "an address typed on the choose screen needs no sheet")
+        XCTAssertEqual(
+            backend.state.withLock { $0.opened.map(\.absoluteString) }, ["https://relay.test/device"],
+            "only the code page opens, never alchemy.new")
+    }
+
     func testThreeStepsEndingInReviewAndStart() {
         XCTAssertEqual(WizardModel.Step.allCases, [.connect, .mac, .review])
         XCTAssertEqual(WizardModel.Step.review.title, "Review & Start")
