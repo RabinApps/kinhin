@@ -78,6 +78,8 @@ extension FleetEngine {
             reconcile.cancel()
             await drain([reconcile], timeout: lifecycleDrainTimeout)
         }
+        // The replacement asks for its own places in line.
+        instanceLedger?.withdrawFleetTickets()
         let tasks = lifecycleTasks.withLock { tasks -> [Task<Void, Never>] in
             defer { tasks.removeAll() }
             return Array(tasks.values)

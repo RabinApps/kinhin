@@ -131,6 +131,7 @@ extension FleetEngine {
         // An engine the host lock refused never owned the fleet: the store's instances are the owner's.
         guard !hostClaimRefused.withLock({ $0 }) else { return }
         await deleteAllActiveVMs()
+        instanceLedger?.withdrawFleetTickets()
     }
 
     // MARK: - Cache maintenance

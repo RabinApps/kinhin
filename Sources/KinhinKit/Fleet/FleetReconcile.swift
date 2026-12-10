@@ -86,6 +86,7 @@ extension FleetEngine {
         }
 
         store.replaceAll(kept)
+        await syncInstanceRecords()
 
         // Adopted/booted instances re-enter lifecycle through the forge's word on their runner (see
         // `resumeAdopted`); those mid-delete get cleaned. Each forge is asked once for the whole set.
@@ -188,6 +189,7 @@ extension FleetEngine {
         await settleAdoptions()
         // A forge hands jobs to idle runners whether or not the fleet is paused.
         await retireUnfitInstances()
+        await syncInstanceRecords()
 
         // 1. Clean up finished/failed VMs. Each teardown runs as its own task (one per instance), so
         // the pass moves on to the queue at once; the failure is counted only by the pass that starts
@@ -219,7 +221,12 @@ extension FleetEngine {
         // A paused pass masks the queue (see `pollDemand`), so it never
         // counts as idle.
         let outcome = PassOutcome(idle: !state.paused && demand.queueDepth == 0 && plan.active == 0)
-        guard !state.paused else { return outcome }
+        // A task waiting for room gets an idle instance's slot, paused or not.
+        await yieldToWaitingTask()
+        guard !state.paused else {
+            instanceLedger?.withdrawFleetTickets()
+            return outcome
+        }
 
         // 4. Spawn the planned instances, then 5. scale idle surplus down.
         await spawn(plan: plan, demand: demand)
@@ -562,6 +569,8 @@ extension FleetEngine {
         if !slots.isEmpty, spawnBackoff.withLock({ $0.blocked(now: Date()) }).isEmpty {
             Log.info("engine", "scaling up: \(plan.active) active, want \(plan.target) (queue \(demand.queueDepth))")
         }
+        var shared = await sharedSlotPass(for: slots)
+        defer { instanceLedger?.withdrawFleetTickets(from: shared.ticketed) }
         for id in plan.evict {
             let attributes = metricAttributes(of: id)
             if scheduleDelete(id: id, reason: "warm instance evicted") { telemetry.add(.warmEvictions, 1, attributes) }
@@ -579,6 +588,7 @@ extension FleetEngine {
             record.pool = slot.pool
             record.stampShape(from: config)
             stampIsolation(&record)
+            guard await admitToSharedSlots(record, queueing: true, pass: &shared) else { continue }
             store.upsert(record)
             // The lifecycle waits its turn at the engine's `SpawnPacer`, so disk I/O does not
             // stampede; the pass itself never sleeps.
@@ -691,6 +701,7 @@ extension FleetEngine {
             planned, freeDiskGB: free, reserveGB: config.reserve.diskGB,
             diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) }
         ).admitted
+        var shared = await sharedSlotPass(for: slots)
         for slot in slots {
             var record = VMRecord(id: VMRecord.newName(), phase: .cloning)
             record.runtime = RuntimeID.tart.rawValue
@@ -698,6 +709,8 @@ extension FleetEngine {
             record.pooled = true
             record.stampShape(from: config)
             stampIsolation(&record)
+            // A warm instance is optional: it takes room only nobody waits for.
+            guard await admitToSharedSlots(record, queueing: false, pass: &shared) else { continue }
             store.upsert(record)
             Log.info(record.id, "starting warm instance\(slot.image.map { " for \($0)" } ?? "")")
             spawnLifecycle(for: record)

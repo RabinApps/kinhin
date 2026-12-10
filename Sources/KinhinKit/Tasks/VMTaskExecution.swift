@@ -86,7 +86,7 @@ struct VMTaskExecution: TaskExecution {
                     Log.warn("tasks", "removing \(guest.name) failed, \(outcome): \(error.localizedDescription)")
                 }
             }
-            await slots.release(guest.name, instanceMayRemain: !removed)
+            slots.release(guest.name, instanceMayRemain: !removed)
         }.value
     }
 

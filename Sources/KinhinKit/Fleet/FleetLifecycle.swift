@@ -661,6 +661,7 @@ extension FleetEngine {
         endJobTrace(id: id, result: Self.traceResult(forDeleteReason: reason), error: nil)
         guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
         store.remove(id: id)
+        instanceLedger?.release(id)
         Log.info(id, "VM deleted")
     }
 

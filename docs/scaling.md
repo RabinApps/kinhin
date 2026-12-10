@@ -149,7 +149,8 @@ of them together (every container pool's counted) must fit in `max_runners`.
 
 Apple's limit of two macOS VMs per Mac covers idle runners too, so the `min_idle` values of macOS Tart images (the
 top-level image and every `images:` entry, unless their `base_image` is a curated Linux image) must add up to 2 or
-less; the loader rejects more. On most Macs `runtimes.budget` gives Tart a `pool_cap` of 2 as well.
+less; the loader rejects more. On most Macs `runtimes.budget` gives Tart a `pool_cap` of 2 as well. [Task](tasks.md#sharing-the-mac-with-ci)
+VMs share the limit, and the fleet gives an idle runner up to a waiting task.
 
 That limit is the trade-off. With one idle runner for `macos-27` and one for `macos-27-xcode`, both macOS slots are
 taken by idle runners:

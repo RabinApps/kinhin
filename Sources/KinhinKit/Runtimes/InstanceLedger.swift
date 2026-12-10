@@ -8,6 +8,8 @@ import Synchronization
 ///     <state>/instances/ledger.lock         held for the length of one read-and-write of the files below
 ///     <state>/instances/leases/<name>.json  one instance; locked while its owner lives
 ///
+/// The fleet and every task are admitted here too (`InstanceSlots.swift`).
+///
 /// A file whose lock is free is what a dead process left: the record of an instance kinhin created and may still have
 /// to delete. kinhin deletes only instances it has such a record for.
 final class InstanceLedger: Sendable {
@@ -23,7 +25,7 @@ final class InstanceLedger: Sendable {
         directory: Paths.stateDirectory.appendingPathComponent("instances", isDirectory: true))
 
     let directory: URL
-    /// Open descriptors of the leases this process holds, by name.
+    /// Open descriptors of the files this process holds locked, by path.
     private let held = Mutex<[String: Int32]>([:])
 
     init(directory: URL) {
@@ -45,7 +47,7 @@ final class InstanceLedger: Sendable {
     /// Lets go of `name`. With `keepRecord` the file stays, unlocked, so a later sweep tries again: for an instance
     /// that may still exist.
     func release(_ name: String, keepRecord: Bool = false) {
-        guard let descriptor = held.withLock({ $0.removeValue(forKey: name) }) else { return }
+        guard let descriptor = held.withLock({ $0.removeValue(forKey: file(name).path) }) else { return }
         if !keepRecord {
             bestEffort("instances", "removing the lease of \(name)") {
                 try exclusive { try FileManager.default.removeItem(at: file(name)) }
@@ -72,35 +74,67 @@ final class InstanceLedger: Sendable {
         }
     }
 
+    /// The names this process holds a lease on.
+    func heldNames() -> [String] {
+        let prefix = leases.path + "/"
+        return held.withLock { held in
+            held.keys.filter { $0.hasPrefix(prefix) }.map {
+                String($0.dropFirst(prefix.count).dropLast(".json".count))
+            }
+        }
+    }
+
     // MARK: - Files
+
+    private var tickets: URL { directory.appendingPathComponent("waiting", isDirectory: true) }
 
     private var leases: URL { directory.appendingPathComponent("leases", isDirectory: true) }
 
     private func file(_ name: String) -> URL { leases.appendingPathComponent("\(name).json") }
 
-    private func exclusive<Value>(_ body: () throws -> Value) throws -> Value {
+    func exclusive<Value>(_ body: () throws -> Value) throws -> Value {
         try Paths.createPrivateDirectory(leases)
+        try Paths.createPrivateDirectory(tickets)
         let lock = try FileLock(url: directory.appendingPathComponent("ledger.lock"), wait: true)
         return try withExtendedLifetime(lock) { try body() }
     }
 
     /// Writes `entry` and keeps its file locked. Only under `exclusive`.
-    private func write(_ entry: Entry) throws {
+    func write(_ entry: Entry) throws {
+        try write(entry, to: file(entry.name))
+    }
+
+    /// Only under `exclusive`.
+    func writeTicket(_ ticket: Ticket) throws {
+        try write(ticket, to: tickets.appendingPathComponent("\(ticket.name).json"))
+    }
+
+    /// Only under `exclusive`.
+    func removeTicket(_ name: String) {
+        let url = tickets.appendingPathComponent("\(name).json")
+        let descriptor = held.withLock { $0.removeValue(forKey: url.path) }
+        // Only this process's own: another's ticket is its own to withdraw.
+        guard let descriptor else { return }
+        bestEffort("instances", "removing the ticket \(name)") { try FileManager.default.removeItem(at: url) }
+        close(descriptor)
+    }
+
+    private func write(_ value: some Encodable, to url: URL) throws {
         let descriptor = try held.withLock { held -> Int32 in
-            if let descriptor = held[entry.name] { return descriptor }
-            let descriptor = try FileLock.open(file(entry.name))
+            if let descriptor = held[url.path] { return descriptor }
+            let descriptor = try FileLock.open(url)
             // Never waits: the file is new, or its owner is dead, and no one else can lock it under `exclusive`.
             guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
                 let code = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
                 close(descriptor)
                 throw code
             }
-            held[entry.name] = descriptor
+            held[url.path] = descriptor
             return descriptor
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970
-        let data = try encoder.encode(entry)
+        let data = try encoder.encode(value)
         // In place: a rename would give the name a new, unlocked file.
         let written = data.withUnsafeBytes { pwrite(descriptor, $0.baseAddress, data.count, 0) }
         guard written == data.count, ftruncate(descriptor, off_t(data.count)) == 0 else {
@@ -108,18 +142,35 @@ final class InstanceLedger: Sendable {
         }
     }
 
-    /// Every record, split by whether its lock is held. Only under `exclusive`.
-    private func entries() throws -> (live: [Entry], dead: [Entry]) {
-        var live: [Entry] = []
-        var dead: [Entry] = []
+    /// Every instance record, split by whether its lock is held. Only under `exclusive`.
+    func entries() throws -> (live: [Entry], dead: [Entry]) {
+        let found: (live: [Entry], dead: [Entry]) = try records(in: leases)
+        return (found.live.sorted { $0.name < $1.name }, found.dead.sorted { $0.name < $1.name })
+    }
+
+    /// The tickets of waiters that are alive, first come first. Only under `exclusive`.
+    func waiting() throws -> [Ticket] {
+        let found: (live: [Ticket], dead: [Ticket]) = try records(in: tickets)
+        for ticket in found.dead {
+            let url = tickets.appendingPathComponent("\(ticket.name).json")
+            bestEffort("instances", "removing the ticket \(ticket.name)") {
+                try FileManager.default.removeItem(at: url)
+            }
+        }
+        return found.live.sorted { ($0.since, $0.name) < ($1.since, $1.name) }
+    }
+
+    private func records<Record: Decodable>(in directory: URL) throws -> (live: [Record], dead: [Record]) {
+        var live: [Record] = []
+        var dead: [Record] = []
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
-        for url in try FileManager.default.contentsOfDirectory(at: leases, includingPropertiesForKeys: nil)
+        for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         where url.pathExtension == "json" {
             let alive = FileLock.isHeld(url)
-            // Unreadable: its owner died writing it, before it could create the instance.
             guard let data = FileManager.default.contents(atPath: url.path),
-                let entry = try? decoder.decode(Entry.self, from: data)
+                // Unreadable: its owner died writing it, before it could create anything.
+                let record = try? decoder.decode(Record.self, from: data)
             else {
                 if !alive {
                     bestEffort("instances", "removing \(url.lastPathComponent)") {
@@ -128,8 +179,8 @@ final class InstanceLedger: Sendable {
                 }
                 continue
             }
-            if alive { live.append(entry) } else { dead.append(entry) }
+            if alive { live.append(record) } else { dead.append(record) }
         }
-        return (live.sorted { $0.name < $1.name }, dead.sorted { $0.name < $1.name })
+        return (live, dead)
     }
 }

@@ -9,7 +9,8 @@ final class VMTaskExecutorTests: XCTestCase {
     private let ssh = FakeSSH()
     private let shell = FakeShell()
     private let ledgerDirectory = TaskTestDates.temporaryDirectory()
-    private lazy var slots = TaskInstanceSlots(ledger: InstanceLedger(directory: ledgerDirectory))
+    private var slots: TaskInstanceSlots { TaskInstanceSlots(ledger: ledger) }
+    private lazy var ledger = InstanceLedger(directory: ledgerDirectory)
 
     private func executor(macOS: Bool = true) -> VMTaskExecutor {
         let tart = self.tart

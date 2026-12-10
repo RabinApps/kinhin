@@ -98,8 +98,16 @@ kinhin never falls back to a weaker tier: if it cannot give a task what it asks 
 The image must be one `kinhin image prepare` built (the container default is the first `container:` pool's image, else
 `kinhin-ci-linux`). The command, variables and secrets reach the guest on stdin, never as arguments, and no host folder
 is shared with it. The guest writes the secret files itself, outside the working directory. A Tart run is refused if Softnet is required and not installed
-([setup](runtimes.md#isolating-runner-vms-from-each-other)). A run waits, up to its own timeout, for a free slot,
-counting the VMs or containers already running and Apple's two-macOS-VM limit.
+([setup](runtimes.md#isolating-runner-vms-from-each-other)).
+
+### Sharing the Mac with CI
+
+Tasks and the fleet are held to one limit: Apple's two macOS VMs, and the instances this Mac fits (your reserve and
+`max_runners`). It holds across processes, so a `kinhin task run` beside the daemon counts too. A run waits, up to its
+own timeout, for a free slot, and waiting is first come, first served: neither tasks nor CI jobs can keep the other
+out by being quicker to ask. While a task waits, the fleet gives up one idle instance for it (a warm VM first, else a
+runner the forge reports idle) and replaces it after the task, `min_runners`, `min_idle` and `warm_pool` included. A
+busy runner is never stopped for a task, and neither is a VM kinhin did not create, so a task can still time out.
 
 If the process running a task is killed or crashes, its `kinhintask-*` instance stays behind until kinhin sweeps it:
 the daemon does that when it starts and then every minute, and so does the next task run that uses a VM or container.
@@ -110,8 +118,8 @@ other's instances alone. A secret file that a killed process left on this Mac is
 
 Known gaps:
 
-- The fleet does not count task VMs when it plans its own, so tasks and CI can together ask for more than the Mac has,
-  or more than two macOS VMs.
+- Docker and host-mode runners are not counted against that limit. VMs of another macOS user, or of a process with a
+  different support directory, count only once `tart list` shows them running, or not at all for another user's.
 - Apple containers have no Softnet equivalent: a task there can reach your LAN. Use a Tart VM for code you do not trust.
 
 ### Sandboxed runs
