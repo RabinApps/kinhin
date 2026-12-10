@@ -22,11 +22,13 @@ extension FleetEngine {
         TimeInterval(3 * max(pollInterval, PollCadence.idleInterval))
     }
 
-    /// Whether the fleet has no job, no queued work it can see, and no spawn in flight. A forge whose queue read
+    /// Whether the fleet has no job, no queued work it can see, and no spawn or teardown in flight. A teardown that
+    /// has failed does not count: it is retried every pass and may never succeed. `countingTeardowns: false` ignores
+    /// teardowns altogether, for what only work should end (the idle episode, a reclaim already under way). A forge whose queue read
     /// failed, a queue read older than `queueFreshness`, or a configured account with no attached forge (whose queue
     /// is not read at all) counts as unknown, so it is never idle. A job the forge says is running on an instance
     /// counts as work even when its record reads `.ready` (a persistent runner stays `.ready` while it works).
-    func fleetIsIdle() async -> Bool {
+    func fleetIsIdle(countingTeardowns: Bool = true) async -> Bool {
         let detached = forgeState.withLock { state in
             config.accounts.contains { state.byPlatform[$0.name] == nil }
         }
@@ -36,7 +38,8 @@ extension FleetEngine {
         let freshness = Self.queueFreshness(pollInterval: config.pollInterval)
         let fresh = status.queuePolledAt.map { Date().timeIntervalSince($0) < freshness } ?? false
         let queued: Int? = queueFailed || !fresh ? nil : status.queuedJobs?.count
-        let records = store.all
+        let failed = deletes.withLock { $0.failed }
+        let records = store.all.filter { $0.phase != .deleting || (countingTeardowns && !failed.contains($0.id)) }
         let running = records.filter { $0.job != nil || $0.runningJobs?.isEmpty == false }.count
         return FleetIdleness.isIdle(phases: records.map(\.phase), queuedJobs: queued, runningJobs: running)
     }
@@ -50,10 +53,10 @@ extension FleetEngine {
     var hostUnderPressure: Bool { hostPressure.withLock { !$0.sustained.isEmpty } }
 
     /// Whether the warm pool stays empty because the idle reclaim emptied it in this idle episode. The hold ends,
-    /// and is forgotten, as soon as the fleet is no longer idle.
+    /// and is forgotten, as soon as work returns; a teardown (the reclaim's own included) does not end it.
     func idleReclaimHolds() async -> Bool {
         guard idleReclaimed.withLock({ $0 }) else { return false }
-        if await fleetIsIdle() { return true }
+        if await fleetIsIdle(countingTeardowns: false) { return true }
         idleReclaimed.withLock { $0 = false }
         return false
     }
@@ -135,10 +138,11 @@ extension FleetEngine {
     /// Raised only while the fleet stays idle: the idle clock restarts the moment work returns, and the signal's
     /// budget clears with it (the healing agent forgets a pair whose problem is no longer live). Once nothing is
     /// left to reclaim the clock restarts too, so instances that appear later are not reclaimed at once by an episode
-    /// whose grace period (and reclaim) already ran.
+    /// whose grace period (and reclaim) already ran. A teardown in flight holds the signal back without restarting
+    /// the clock.
     func fleetIdleSignal(now: Date) async -> HealingSignal? {
         let grace = config.healing.idleGrace
-        guard config.healing.idleReclaim != .off, await fleetIsIdle() else {
+        guard config.healing.idleReclaim != .off, await fleetIsIdle(countingTeardowns: false) else {
             idleSince.withLock { $0 = nil }
             idleReclaimed.withLock { $0 = false }
             return nil
@@ -148,7 +152,7 @@ extension FleetEngine {
             state = now
             return now
         }
-        guard now.timeIntervalSince(since) >= TimeInterval(grace) else { return nil }
+        guard now.timeIntervalSince(since) >= TimeInterval(grace), await fleetIsIdle() else { return nil }
         // Instances the plan keeps as floors are not reclaimable: deleting them would only have them cloned again.
         if idleReclaimCandidates().isEmpty {
             guard await !leftoverVMs().isEmpty else {
@@ -183,7 +187,8 @@ extension FleetEngine {
 
     /// The idle reclaim: deletes every warm instance, the ready instances above the plan's floors (`min_runners`,
     /// `min_idle`; see `idleReclaimCandidates`), and any leftover VM no record tracks, but only while the fleet is
-    /// idle. Ready instances all get the scale-down forge re-check first, and any busy or unconfirmed one stops the
+    /// idle: it does not start while a teardown is in flight, and once started only returning work stops it (its own
+    /// deletes, and others', do not). Ready instances all get the scale-down forge re-check first, and any busy or unconfirmed one stops the
     /// whole reclaim before anything is deleted. Each instance is reserved, its forge registrations are removed, and
     /// only then is its VM torn down, with the fleet re-checked before each one. A fleet that is busy is deferred, not
     /// an attempt. `reason` is the delete reason recorded for each instance (see `idleReclaimReason`).
@@ -215,7 +220,7 @@ extension FleetEngine {
             if removed.isEmpty, !alreadyHeld { idleReclaimed.withLock { $0 = false } }
         }
         for record in candidates {
-            guard await fleetIsIdle() else { break }
+            guard await fleetIsIdle(countingTeardowns: false) else { break }
             guard let previous = reserveForReclaim(record.id) else { continue }
             defer { releaseReclaim(record.id) }
             do {
@@ -252,7 +257,7 @@ extension FleetEngine {
         }
         // Leftover VMs have no record, so nothing else can be using them: stop and delete them like any VM.
         for vm in leftovers where !busy {
-            guard await fleetIsIdle() else { break }
+            guard await fleetIsIdle(countingTeardowns: false) else { break }
             // A record that took the name since the listing owns the VM now.
             guard !store.all.contains(where: { $0.id == vm }) else { continue }
             do {

@@ -29,6 +29,9 @@ struct DeleteState: Sendable {
     /// Instances the idle reclaim holds while it clears their runner registrations. A reconcile pass sees them as
     /// `.deleting` but must not tear them down: only the reclaim decides.
     var reclaiming: Set<String> = []
+    /// Instances whose teardown failed and is being retried. Their `.deleting` records may never go, so they do not
+    /// count as a teardown in flight (see `fleetIsIdle`). In memory only: a restart retries each one first.
+    var failed: Set<String> = []
     /// The background task of each delete the reconcile pass started, by instance id.
     var tasks: [String: Task<Void, Never>] = [:]
 }

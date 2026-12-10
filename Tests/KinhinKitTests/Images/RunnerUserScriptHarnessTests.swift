@@ -96,7 +96,8 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             exec /bin/mv "$@"
             """,
             // Never the real `security`: it would change the test user's own keychain settings. The default
-            // keychain is kept per HOME, which `kinhin_as` sets to the runner user's home.
+            // keychain is kept per HOME, which `kinhin_as` sets to the runner user's home. Like the real one, setting
+            // it saves nothing, and still exits 0, in a home without `Library/Preferences`.
             "security": """
             echo "security $*" >> "$KH_LOG"
             if [ "${KH_SECURITY_FAIL:-}" = "$1" ]; then
@@ -105,7 +106,10 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             fi
             case "$1" in
               default-keychain)
-                if [ "${4:-}" = -s ]; then echo "$5" > "$HOME/.kh-default-keychain"; exit 0; fi
+                if [ "${4:-}" = -s ]; then
+                  [ ! -d "$HOME/Library/Preferences" ] || echo "$5" > "$HOME/.kh-default-keychain"
+                  exit 0
+                fi
                 [ -e "$HOME/.kh-default-keychain" ] ;;
               create-keychain) touch "$4" ;;
             esac
@@ -207,6 +211,8 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                         "kinhin-r\(runner)/\(RunnerBootstrap.runnerUserKeychain)"
                     ).path
                     XCTAssertTrue(fm.fileExists(atPath: keychain), "runner \(runner) has no keychain")
+                    let saved = harness.homes.appendingPathComponent("kinhin-r\(runner)/.kh-default-keychain").path
+                    XCTAssertTrue(fm.fileExists(atPath: saved), "runner \(runner) has no default keychain")
                     let made = try index(calls) { $0.hasPrefix("security create-keychain") && $0.hasSuffix(keychain) }
                     let unlock = try index(calls) { $0 == "security unlock-keychain -p  \(keychain)" }
                     XCTAssertTrue(calls.contains("security default-keychain -d user -s \(keychain)"), "\(calls)")
