@@ -9,7 +9,7 @@ How to create the throwaway Buildkite, Azure DevOps and Bitbucket accounts the [
 ## Before you start
 
 - **Use throwaway accounts.** The suite creates and deletes pipelines, files, runners and agent tokens, and the Azure PAT is copied into every runner VM. Do not point it at an organization, project or repository that holds real work.
-- **Nothing here runs on your Mac.** The lanes run in CI on the dedicated Mac labelled `kinhin-e2e`, which must be [registered](e2e-testing.md#what-the-machine-needs) first. Never run `scripts/e2e.sh` locally. The API checks below are plain `curl` calls and are safe to run anywhere.
+- **Nothing here runs on your Mac.** The lanes run in CI on the dedicated Mac labelled `kinhin-e2e`, which must be [registered](e2e-runner-mac.md) first. Never run `scripts/e2e.sh` locally. The API checks below are plain `curl` calls and are safe to run anywhere.
 - **Names.** The secret names are fixed by [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml). The values you pick (organization, project, pool, repository) are free.
 - **Keep the tokens out of shell history.** The commands below read them from the clipboard or a prompt. Use short expiry dates and revoke each token when you finish a test pass.
 

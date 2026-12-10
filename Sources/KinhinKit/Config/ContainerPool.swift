@@ -34,6 +34,9 @@ extension KinhinConfig.ContainerConfig {
         /// Whether the pool takes jobs (`enabled:`, and the section's own `enabled:` for every pool). A disabled pool
         /// keeps its settings but is out of routing, scheduling and the Fleet page; its running instances drain.
         public var enabled: Bool
+        /// `default: true`: the pool that takes the container jobs no pool's labels claim, and the instances whose pool
+        /// is unknown (see `defaultPool`). At most one pool sets it; without one, the pool with the fewest labels does.
+        public var isDefault: Bool
         /// Host path of the script `kinhin image prepare --container` runs as root in this pool's image: the pool's own
         /// `provision_script`, else the section's; nil = none.
         public var provisionScript: String?
@@ -57,14 +60,17 @@ extension KinhinConfig.ContainerConfig {
             memoryGB: Int = KinhinConfig.ContainerConfig.defaultMemoryGB, labels: [String]? = nil,
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            max: Int? = nil, platform: LinuxPlatform = .native, enabled: Bool = true, provisionScript: String? = nil,
+            max: Int? = nil, platform: LinuxPlatform = .native, enabled: Bool = true, isDefault: Bool = false,
+            provisionScript: String? = nil,
             toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
+
         ) {
             self.diskGB = diskGB
             self.dockerBuildCacheGB = dockerBuildCacheGB
             self.provisionScript = provisionScript
             self.toolchains = toolchains
             self.enabled = enabled
+            self.isDefault = isDefault
             self.dockerBuildCache = dockerBuildCache
             self.name = name
             self.image = image
@@ -143,13 +149,19 @@ extension KinhinConfig.ContainerConfig {
     public var usesDockerCache: Bool { effectivePools.contains(where: \.usesDockerCache) }
 
     /// The pool that serves container jobs no pool's labels claim, and the instances whose pool is unknown (adopted
-    /// without a record, or from a pool since removed): the one with the fewest labels, then the first by name. With
-    /// no `pools:`, the section itself.
+    /// without a record, or from a pool since removed): the pool marked `default: true`, else the one with the fewest
+    /// labels, then the first by name — among the pools that take jobs, since a disabled pool takes none. With no
+    /// `pools:`, the section itself.
     public var defaultPool: Pool { Self.defaultPool(of: effectivePools) ?? Pool(section: self) }
 
-    /// The default pool among `pools` (see `defaultPool`); nil when there are none.
+    /// The default pool among `pools` (see `defaultPool`); nil when there are none. A pool marked `default: true` wins
+    /// (the loader keeps it to one); without one, the fewest labels, then the first by name, as before. Runs among the
+    /// enabled pools (all of them when every pool is off, so a section's settings still resolve): a disabled pool never
+    /// takes the unclaimed jobs, marked or not.
     static func defaultPool(of pools: [Pool]) -> Pool? {
-        pools.min { ($0.labels?.count ?? 0, $0.name) < ($1.labels?.count ?? 0, $1.name) }
+        let candidates = pools.contains(where: \.enabled) ? pools.filter(\.enabled) : pools
+        if let marked = candidates.first(where: \.isDefault) { return marked }
+        return candidates.min { ($0.labels?.count ?? 0, $0.name) < ($1.labels?.count ?? 0, $1.name) }
     }
 
     /// The pool `name` resolves to: that named pool, else the default pool ("" and names no longer configured).

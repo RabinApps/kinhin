@@ -19,6 +19,18 @@ public enum ContainerPoolsConfigEditor {
         return try GeneralConfigEditor.apply(.container(saving(pool, replacing: original, in: container)), to: url)
     }
 
+    /// Marks (`true`) or clears (`false`) the `default:` mark on the pool named `name`, which takes it off any other
+    /// pool. Returns the written text.
+    @discardableResult
+    public static func setDefault(named name: String, on: Bool, at url: URL = Paths.config) throws -> String {
+        let container = try currentContainer(at: url)
+        guard var pool = container.pools.first(where: { $0.name == name }) else {
+            throw ConfigEditError.unsupported("no container pool named '\(name)' in config.yaml")
+        }
+        pool.isDefault = on ? true : nil
+        return try save(pool, replacing: name, at: url)
+    }
+
     /// Removes the pool named `name`. Returns the written text.
     @discardableResult
     public static func remove(named name: String, at url: URL = Paths.config) throws -> String {
@@ -29,7 +41,8 @@ public enum ContainerPoolsConfigEditor {
     // MARK: - The edit itself (pure, for tests)
 
     /// `container` with `pool` added, or put in place of the pool named `original`. The name must be label-safe
-    /// (`Pool.isValidName`) and not taken by another pool; everything else is left to the loader.
+    /// (`Pool.isValidName`) and not taken by another pool; everything else is left to the loader. Marking the pool
+    /// `default: true` clears the mark on any other, since one pool is the default (the loader rejects two).
     static func saving(_ pool: Pool, replacing original: String?, in container: Container) throws -> Container {
         guard KinhinConfig.ContainerConfig.Pool.isValidName(pool.name) else {
             throw ConfigEditError.validation(
@@ -42,6 +55,10 @@ public enum ContainerPoolsConfigEditor {
                 throw ConfigEditError.unsupported("no container pool named '\(original)' in config.yaml")
             }
             updated.pools.removeAll { $0.name == original }
+        }
+        if pool.isDefault == true {
+            // One pool is the default: moving the mark here takes it off the pool that had it.
+            for index in updated.pools.indices { updated.pools[index].isDefault = nil }
         }
         guard !updated.pools.contains(where: { $0.name == pool.name }) else {
             throw ConfigEditError.validation("a container pool named '\(pool.name)' already exists")

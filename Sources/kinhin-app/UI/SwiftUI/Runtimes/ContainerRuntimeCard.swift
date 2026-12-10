@@ -83,10 +83,23 @@ struct ContainerRuntimeCard: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.sm) {
                 Text(verbatim: row.id).typeStyle(.emphasis).monospaced()
+                if !row.isEnabled { Chip("Off", tone: .neutral) }
                 if let chip = RuntimesModel.builtChip(row.built) {
                     Chip(verbatim: chip.text, style: chip.style)
                 }
                 Spacer(minLength: Spacing.sm)
+                Toggle(
+                    "Default",
+                    isOn: Binding(
+                        get: { row.isMarked },
+                        set: { runtimes.setContainerPoolDefault(name: row.id, on: $0) })
+                )
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help(
+                    "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead"
+                )
+                .accessibilityLabel("Default pool \(row.id)")
                 Button("Edit…") { runtimes.editContainerPoolClicked(name: row.id) }
                     .controlSize(.small)
                     .accessibilityLabel("Edit container pool \(row.id)")

@@ -74,6 +74,7 @@ final class ResetEverythingTests: XCTestCase {
     }
 
     private func saveTokens() throws {
+        try KeychainAvailability.skipUnlessDefaultKeychainExists()
         do {
             try KeychainTokenStore.save("token-a", forge: .github)
             try KeychainTokenStore.save("token-b", forge: .gitea)

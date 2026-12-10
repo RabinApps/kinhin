@@ -74,6 +74,28 @@ jobs:
       - name: Lint (swift-format)
         run: swift format lint --strict -r Sources Tests
 
+      - name: Give the runner user a keychain
+        # Kinhin runs each runner of a shared guest as its own user (kinhin-rN, made with dscl, see
+        # RunnerBootstrap+RunnerUser.swift). That user never logs in, so it has no login keychain, and with no default
+        # keychain a Keychain write (SecItemAdd, `security add-generic-password`) blocks forever instead of failing:
+        # ResetEverythingTests and TokenReplacementTests hung the suite until the stall watchdog killed it. When the
+        # user has no default keychain, give it an unlocked scratch one for this job; "Remove the scratch keychain"
+        # deletes it. A runner user that already has a keychain is left alone.
+        run: |
+          current="$(security default-keychain 2>/dev/null | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' || true)"
+          if [ -n "$current" ] && [ -f "$current" ]; then
+            echo "default keychain: $current"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/kinhin-ci.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings "$keychain" # no auto-lock
+          security unlock-keychain -p "" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          echo "KINHIN_CI_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "scratch keychain: $keychain"
+
       - name: Install trimtest
         # Pinned to a release, and install.sh checks the binary's checksum. trimtest selects the Swift tests a pull
         # request can reach (`[runner] swift` in trimtest.toml gives it the swiftbuild flags), so a change that touches
@@ -116,6 +138,10 @@ jobs:
         # instead of at release time.
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
+      - name: Remove the scratch keychain
+        if: always() && env.KINHIN_CI_KEYCHAIN != ''
+        run: security delete-keychain "$KINHIN_CI_KEYCHAIN"
+
   tsan:
     # ThreadSanitizer pass over shared state: serial (~5–10 min), so it runs
     # on demand and nightly rather than on every push.
@@ -136,10 +162,36 @@ jobs:
             exit 1
           fi
 
+      - name: Give the runner user a keychain
+        # Kinhin runs each runner of a shared guest as its own user (kinhin-rN, made with dscl, see
+        # RunnerBootstrap+RunnerUser.swift). That user never logs in, so it has no login keychain, and with no default
+        # keychain a Keychain write (SecItemAdd, `security add-generic-password`) blocks forever instead of failing:
+        # ResetEverythingTests and TokenReplacementTests hung the suite until the stall watchdog killed it. When the
+        # user has no default keychain, give it an unlocked scratch one for this job; "Remove the scratch keychain"
+        # deletes it. A runner user that already has a keychain is left alone.
+        run: |
+          current="$(security default-keychain 2>/dev/null | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//' || true)"
+          if [ -n "$current" ] && [ -f "$current" ]; then
+            echo "default keychain: $current"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/kinhin-ci.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings "$keychain" # no auto-lock
+          security unlock-keychain -p "" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          echo "KINHIN_CI_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "scratch keychain: $keychain"
+
       - name: Tests under ThreadSanitizer (serial)
         # The script exits nonzero on any sanitizer report; a failing exit
         # with "No ThreadSanitizer reports" means a test regression.
         run: scripts/tsan.sh
+
+      - name: Remove the scratch keychain
+        if: always() && env.KINHIN_CI_KEYCHAIN != ''
+        run: security delete-keychain "$KINHIN_CI_KEYCHAIN"
 
   fork:
     needs: changes
