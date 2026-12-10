@@ -54,7 +54,9 @@ still run every runner of a shared guest as the SSH user
 `npx playwright install --with-deps` fails. If your jobs need it, either set `runner_user_sudo: true` (each runner user
 can then read its siblings' credentials) or `runners_per_vm: 1` (one runner per guest, with the guest's own user).
 A Linux image baked by an older build has no `sudo`, `unzip` or `libatomic1`: rebuild it with
-`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image). Its agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`), and its work directory
+`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image).
+
+Each runner user's agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`), and its work directory
 and credential files belong to that user only. The image is still baked once, so the provision script does not change:
 
 - Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
