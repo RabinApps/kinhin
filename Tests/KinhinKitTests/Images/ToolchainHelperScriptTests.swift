@@ -132,6 +132,25 @@ final class ToolchainHelperScriptTests: XCTestCase {
         XCTAssertNotNil(script.range(of: "install)\n  kt_require_privilege"), "the guard runs before any install")
     }
 
+    /// A baked image keeps an empty, root-owned mount point when no cache is shared: the helper must not use it.
+    func testHelperCacheExportsSkipAMountItCannotWrite() async throws {
+        let fm = FileManager.default
+        let mount = workDir.appendingPathComponent("cache")
+        try fm.createDirectory(at: mount, withIntermediateDirectories: true)
+        let script =
+            RunnerBootstrap.cacheEnvExports(
+                cacheEnvs: [.init(variable: "KT_CACHE", subdirectory: "npm")], mountPath: mount.path,
+                onlyIfWritable: true) + "\necho \"cache=${KT_CACHE:-unset}\""
+
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: mount.path)
+        let readOnly = try await Shell().run(["/bin/bash", "-c", "set -euo pipefail\n" + script])
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: mount.path)
+        let writable = try await Shell().run(["/bin/bash", "-c", "set -euo pipefail\n" + script])
+
+        XCTAssertTrue(readOnly.stdout.contains("cache=unset"), readOnly.stdout + readOnly.stderr)
+        XCTAssertTrue(writable.stdout.contains("cache=\(mount.path)/npm"), writable.stdout + writable.stderr)
+    }
+
     func testMacOSHelperHasNoLinuxGuard() {
         let script = RunnerBootstrap.toolchainHelperScript(platform: .macOS, mountPath: "/mnt/cache")
         XCTAssertFalse(script.contains("kt_require_privilege"))
