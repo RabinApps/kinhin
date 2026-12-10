@@ -51,7 +51,10 @@ struct TokenFile: Sendable {
     }
 
     /// Whether a key is configured, for `doctor`.
-    var isEncrypting: Bool { ((try? keyMaterial()) ?? nil) != nil }
+    var isEncrypting: Bool {
+        // An unreadable key file reads as "no key" here; `entries()` and `set` still throw on it.
+        ((try? keyMaterial()) ?? nil) != nil
+    }
 
     private static func symmetricKey(_ material: Data) -> SymmetricKey {
         HKDF<SHA256>.deriveKey(
@@ -77,6 +80,7 @@ struct TokenFile: Sendable {
     }
 
     private func isEnvelope(_ data: Data) -> Envelope? {
+        // A plain token file is a flat string map, which does not decode as an envelope: nil means "plain".
         try? JSONDecoder().decode(Envelope.self, from: data)
     }
 
