@@ -82,10 +82,12 @@ extension RunnerBootstrap {
         let (prepare, invocation) = runnerUserInvocation(
             user: user, directory: directory, prologue: ["trap '' HUP", "echo $$ > \(shellQuote(pidFile))"],
             command: command, arguments: arguments, secret: secret, log: log)
+        let recorded = pidFile.hasPrefix("/") ? shellQuote(pidFile) : "\"$PWD\"/" + shellQuote(pidFile)
         return """
             \(prepare)
             \(invocation) &
             kinhin_pid_\(user.index)=$!
+            kinhin_pid_file_\(user.index)=\(recorded)
             """
     }
 
@@ -95,7 +97,21 @@ extension RunnerBootstrap {
     static func runnerUserStartCheckScript(
         _ agents: [StartedRunnerUserAgent], settleSeconds: Int = 5, cleanExitIsSuccess: Bool = false
     ) -> String {
-        let pids = agents.map { "\"$kinhin_pid_\($0.user.index)\"" }.joined(separator: " ")
+        // Signalling `kinhin_pid_N` reaches only the shell that wraps `kinhin_as`, and its children survive. So each
+        // agent's own process tree is stopped, from the pid it recorded, as its own user.
+        let stopTree = """
+            stop_tree() {
+              for child in $(ps -A -o pid= -o ppid= | awk -v parent="$1" '$2 == parent { print $1 }'); do
+                stop_tree "$child"
+              done
+              kill "$1"
+            }
+            pid="$(cat "$1")" && [ "$pid" -gt 1 ] && stop_tree "$pid"
+            """
+        let stops = agents.map { agent in
+            "kinhin_as \(agent.user.name) /bin/sh -c \(shellQuote(stopTree)) sh "
+                + "\"$kinhin_pid_file_\(agent.user.index)\" >/dev/null 2>&1 || true"
+        }.joined(separator: "\n")
         let failed = cleanExitIsSuccess ? "[ \"$kinhin_status\" -ne 0 ]" : "true"
         let checks = agents.map { agent in
             let pid = "\"$kinhin_pid_\(agent.user.index)\""
@@ -107,13 +123,14 @@ extension RunnerBootstrap {
                     echo \(shellQuote("\(agent.label) exited during start-up, status "))"$kinhin_status"
                     cd \(guestPathWord(agent.directory))
                     kinhin_as \(agent.user.name) tail -n 20 \(shellQuote(agent.log))
-                    kill \(pids) 2>/dev/null || true
+                    kinhin_stop_agents
                     exit 1
                   fi
                 fi
                 """
         }
-        return (["sleep \(settleSeconds)"] + checks).joined(separator: "\n")
+        let stopAgents = "kinhin_stop_agents() {\n\(stops)\n}"
+        return ([stopAgents, "sleep \(settleSeconds)"] + checks).joined(separator: "\n")
     }
 
     /// The `cd` and secret file a command needs, and the `kinhin_as` line that runs it. The shell started as the

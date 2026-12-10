@@ -86,6 +86,28 @@ final class RunnerUserAgentScriptTests: XCTestCase {
         XCTAssertTrue(result.stdout.contains("no such queue"), result.stdout)
     }
 
+    func testStartCheckStopsTheChildrenOfTheOtherAgents() async throws {
+        let first = RunnerBootstrap.RunnerUser(index: 1)
+        // Not `exec`: the agent is a child of the recorded shell, as under a wrapper that loops.
+        let running = RunnerBootstrap.runnerUserStartScript(
+            user: first, directory: root.path, command: "sleep 20 & echo $! > child; wait", log: "one.log",
+            pidFile: "one.pid")
+        let failing = RunnerBootstrap.runnerUserStartScript(
+            user: user, directory: root.path, command: "exit 1", log: "two.log", pidFile: "two.pid")
+        let check = RunnerBootstrap.runnerUserStartCheckScript(
+            [
+                .init(user: first, label: "agent 'r1'", directory: root.path, log: "one.log"),
+                .init(user: user, label: "agent 'r2'", directory: root.path, log: "two.log"),
+            ], settleSeconds: 2)
+
+        let result = try await run([running, failing, check].joined(separator: "\n"))
+        try await Task.sleep(nanoseconds: 500_000_000)
+
+        XCTAssertFalse(result.succeeded)
+        let child = try XCTUnwrap(pid_t(try read("child").trimmingCharacters(in: .whitespacesAndNewlines)))
+        XCTAssertNotEqual(kill(child, 0), 0, "the first agent's child survived")
+    }
+
     func testStartCheckAcceptsACleanExitOnlyWhenAsked() async throws {
         let accepted = try await startAndCheck("exit 0", cleanExitIsSuccess: true)
         let rejected = try await startAndCheck("exit 0")

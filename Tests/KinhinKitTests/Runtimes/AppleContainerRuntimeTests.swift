@@ -194,9 +194,8 @@ final class AppleContainerRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains("run-single --description \"$2\" --executor shell"))
         XCTAssertTrue(script.contains("--max-builds 1"))
         XCTAssertTrue(script.contains("-X DELETE \"$1/api/v4/runners\""), "the runner deregisters itself")
-        XCTAssertTrue(script.contains("printf '%s' 'glrt-1' | nohup"), "each runner gets its own token, on a pipe")
-        XCTAssertTrue(script.contains("printf '%s' 'glrt-2' | nohup"))
-        XCTAssertFalse(script.contains("> token"), "no token file is written")
+        XCTAssertTrue(script.contains("printf '%s' 'glrt-1' >"), "each runner gets its own token, by file")
+        XCTAssertTrue(script.contains("printf '%s' 'glrt-2' >"))
         XCTAssertTrue(script.contains("export NPM_CONFIG_CACHE=\"/var/kinhin-cache/npm\""), script)
         XCTAssertTrue(
             script.range(of: "export NPM_CONFIG_CACHE")!.lowerBound < script.range(of: "run-single")!.lowerBound,

@@ -45,16 +45,16 @@ Which key applies where:
 
 ## Runner users in shared VMs
 
-On GitHub (classic and scale-set) and Gitea/Forgejo images with `runners_per_vm` above 1, one guest runs several runners,
-and each runner runs as its own Unix user (`kinhin-r1`, `kinhin-r2`, …). GitLab, Buildkite, Azure DevOps and Bitbucket
-still run every runner of a shared guest as the SSH user
-([why](security.md#runner-users-in-shared-guests)).
+On Tart and Linux container images with `runners_per_vm` above 1, one guest runs several runners, and each runner runs
+as its own Unix user (`kinhin-r1`, `kinhin-r2`, …), on every forge. Bitbucket is only partly isolated: its OAuth secret
+stays visible to other runners' jobs ([details](security.md#runner-users-in-shared-guests)).
 
 **Jobs on a runner user have no `sudo` by default**, so a step such as `sudo apt-get install` or
 `npx playwright install --with-deps` fails. If your jobs need it, either set `runner_user_sudo: true` (each runner user
 can then read its siblings' credentials) or `runners_per_vm: 1` (one runner per guest, with the guest's own user).
 A Linux image baked by an older build has no `sudo`, `unzip` or `libatomic1`: rebuild it with
-`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image). Its agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`), and its work directory
+`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image). Its agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`; GitLab: `/opt/gitlab-runner/run-N`;
+Buildkite: `/opt/buildkite-agent/run-N`; Azure DevOps: under `/opt/azure-agents`; Bitbucket: `/opt/bitbucket-runners/run-N`), and its work directory
 and credential files belong to that user only. The image is still baked once, so the provision script does not change:
 
 - Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
@@ -73,8 +73,6 @@ and credential files belong to that user only. The image is still baked once, so
   job there can change shared installs and read sibling runners' credentials even with `runner_user_sudo: false`
   ([Runner users in shared guests](security.md#runner-users-in-shared-guests)).
 - A single-runner guest and a host-mode runner have no runner user and keep the shared layout.
-- GitLab, Buildkite, Azure DevOps and Bitbucket guests have no runner users either: every runner runs as the guest's
-  SSH user, in that forge's own directories.
 
 ## macOS with iOS simulators and an Android emulator
 

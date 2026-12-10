@@ -91,4 +91,4 @@ docs/forges/gitlab.mdGitLabForge.swift75}
 docs/forges/gitlab.mdGitLabForge.swift96func registrationTokens(runnerNames: [String], labels poolLabels: [String]) async throws -> [String: String] {
 docs/forges/gitlab.mdGitLabModels.swift10public static let defaultInstance = "https://gitlab.com"
 docs/forges/gitlab.mdGitLabModels.swift173let name: String
-docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift68printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '
+docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift67printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '
