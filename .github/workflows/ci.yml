@@ -236,6 +236,32 @@ jobs:
       - name: Build release products
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
+  linux:
+    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs in the official
+    # Swift image on a throwaway Blacksmith runner, never the fleet, so fork PRs are safe here too.
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    # --init: something has to reap the processes the tests orphan, or a killed one still looks alive.
+    container:
+      image: swift:6.3-noble
+      options: --init
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install curl (the guest script tests run it)
+        run: apt-get update -qq && apt-get install -y -qq curl
+
+      - name: Run tests
+        timeout-minutes: 40
+        # Most tests describe a Mac fleet (with fake runtimes); see HostPlatform.
+        env:
+          KINHIN_HOST_PLATFORM: macos
+        run: scripts/linux-test.sh
+
   docs:
     # Docs lint, docs-sync --check and skills lint are grep/sed/awk scripts with
     # no Swift or macOS dependency, so they run on any fleet target, Linux or
@@ -282,7 +308,7 @@ jobs:
     # self-hosted), and a skipped job reports success, so this fails only when something failed or was cancelled,
     # including `changes` itself, or when needed Swift work did not run. `if: always()` makes it run (and report) even when a dependency failed.
     if: always()
-    needs: [changes, test, fork, docs]
+    needs: [changes, test, fork, docs, linux]
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     steps:
       - name: Require every job that ran to pass
@@ -291,6 +317,7 @@ jobs:
           SWIFT: ${{ needs.changes.outputs.swift }}
           TEST: ${{ needs.test.result }}
           FORK: ${{ needs.fork.result }}
+          LINUX: ${{ needs.linux.result }}
         run: |
           echo "job results: $RESULTS"
           case " $RESULTS " in
@@ -300,5 +327,9 @@ jobs:
           # `test` (self-hosted) or `fork` (fork PRs) must have succeeded. This catches an `if:` edit that skips both.
           if [ "$SWIFT" = "true" ] && [ "$TEST" != "success" ] && [ "$FORK" != "success" ]; then
             echo "::error::changes selected Swift work but neither test nor fork succeeded (test=$TEST fork=$FORK)"
+            exit 1
+          fi
+          if [ "$SWIFT" = "true" ] && [ "$LINUX" != "success" ]; then
+            echo "::error::changes selected Swift work but the linux job did not succeed (linux=$LINUX)"
             exit 1
           fi

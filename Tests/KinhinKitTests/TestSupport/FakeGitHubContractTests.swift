@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Contract for `FakeGitHub` as a `GitHubServing`: for the cases the engine
 /// tests rely on it must answer like the real `GitHubClient` — the same
 /// `GitHubError` cases for token failures, the same configure URL, queued

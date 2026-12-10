@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Intercepts URLSession traffic for deterministic tests.
 final class StubProtocol: URLProtocol {
     /// The stubbed HTTP behavior: status, body, headers. Read from CFNetwork

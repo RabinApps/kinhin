@@ -17,7 +17,6 @@ final class RouteToEngineReloadTests: XCTestCase {
     private let host = HostResources(logicalCores: 12, memoryGB: 32, freeDiskGB: 200, arm64: true)
 
     override func setUp() async throws {
-        try await super.setUp()
         scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("kinhin-route-e2e-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -25,7 +24,6 @@ final class RouteToEngineReloadTests: XCTestCase {
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: scratch)
-        try await super.tearDown()
     }
 
     private var scratch: URL!

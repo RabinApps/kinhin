@@ -1,4 +1,5 @@
 import Foundation
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -37,6 +38,7 @@ final class TelemetryExporterKeysTests: XCTestCase {
     }
 
     func testEveryKeyParses() throws {
+        try XCTSkipIf(hostIsLinux, "a custom CA bundle is Mac only")
         let path = try caFile(TelemetryTLSFixtures.caOne)
         let telemetry = try parse(
             "sampling_ratio: 0.1\n  log_level: warn\n  headers_keychain: grafana-cloud\n  ca_file: \(path)\n  persist: true"
@@ -78,6 +80,7 @@ final class TelemetryExporterKeysTests: XCTestCase {
     }
 
     func testCAFileTildeExpandsToAnAbsolutePath() throws {
+        try XCTSkipIf(hostIsLinux, "a custom CA bundle is Mac only")
         // `~` resolves before the file is read, so a missing home-relative file is reported with its full path.
         XCTAssertThrowsError(try parse("ca_file: ~/definitely-not-here-\(UUID().uuidString).pem")) { error in
             XCTAssertTrue(error.localizedDescription.contains(NSHomeDirectory()), error.localizedDescription)

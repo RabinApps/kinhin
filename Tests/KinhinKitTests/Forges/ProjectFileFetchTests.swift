@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Repo-file reads per forge: the request shape (path, ref, encoding), the
 /// `.kinhin/config.yml`-then-`.kinhin.yml` order, and the "no file → nil" contract.
 final class ProjectFileFetchTests: XCTestCase {

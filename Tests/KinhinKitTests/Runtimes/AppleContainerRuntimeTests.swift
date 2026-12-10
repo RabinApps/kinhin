@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Covers the Apple `container` execution runtime (github.com/apple/container):
 /// health probing, provision argv/idempotency, exec-based registration, boot
 /// wait, teardown, the config section, and the engine switching its whole

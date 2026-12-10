@@ -10,14 +10,11 @@ let package = Package(
     ],
     products: [
         .executable(name: "kinhin", targets: ["kinhin"]),
-        .executable(name: "kinhin-app", targets: ["kinhin-app"]),
         .library(name: "KinhinKit", targets: ["KinhinKit"]),
     ],
     dependencies: [
         // YAML parsing for the config file.
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.2"),
-        // Self-updater for the menu bar app (download, EdDSA check, in-place install, relaunch).
-        .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.10.0"),
         // OpenTelemetry (opt-in metrics, traces and logs over OTLP, local Prometheus endpoint). The SDK and
         // the OTLP/Prometheus exporters are pinned exactly: metrics and logs are still maturing upstream.
         .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", exact: "2.6.0"),
@@ -25,6 +22,8 @@ let package = Package(
         // The gRPC channel the OTLP gRPC exporters take (same pin as opentelemetry-swift's own).
         .package(url: "https://github.com/grpc/grpc-swift.git", exact: "1.27.6"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.80.0"),
+        // CryptoKit's API where CryptoKit does not exist (Linux).
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
     ],
     targets: [
         // `swift package --disable-sandbox dev`: runs scripts/dev-run.sh.
@@ -50,9 +49,60 @@ let package = Package(
                 .product(name: "GRPC", package: "grpc-swift"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             ],
             path: "Sources/KinhinKit"
         ),
+        // Headless CLI.
+        .executableTarget(
+            name: "kinhin",
+            dependencies: ["KinhinKit"],
+            path: "Sources/kinhin"
+        ),
+        // Doubles shared by all three test targets (fake shells, tart, forges).
+        // Depends on KinhinKit via @testable, so it is built for testing only;
+        // release scripts build products explicitly (`--product`).
+        .target(
+            name: "KinhinTestSupport",
+            dependencies: ["KinhinKit", .target(name: "CLinuxTestWake", condition: .when(platforms: [.linux]))],
+            path: "Tests/KinhinTestSupport"
+        ),
+        // Empty off Linux. See wake.c.
+        .target(name: "CLinuxTestWake", path: "Tests/CLinuxTestWake"),
+        .testTarget(
+            name: "KinhinKitTests",
+            dependencies: ["KinhinKit", "KinhinTestSupport"],
+            path: "Tests/KinhinKitTests"
+        ),
+       // Executable targets are importable from tests when their entry
+        // point is declared with @main (not a main.swift file).
+        .testTarget(
+            name: "KinhinCLITests",
+            dependencies: ["kinhin", "KinhinTestSupport"],
+            path: "Tests/KinhinCLITests"
+        ),
+    ],
+    // Strict concurrency on: every mutable field is Mutex-guarded or an
+    // immutable Sendable collaborator, so the compiler verifies isolation.
+    swiftLanguageModes: [.v6]
+)
+
+// Foundation cannot compress on Linux; gzip goes through the system zlib.
+#if os(Linux)
+package.targets += [.systemLibrary(name: "CZlib", path: "Sources/CZlib")]
+package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CZlib")
+#endif
+
+// The menu bar app, its tests and Sparkle exist only on macOS; Linux builds the engine and CLI.
+#if os(macOS)
+package.products += [
+    .executable(name: "kinhin-app", targets: ["kinhin-app"]),
+]
+package.dependencies += [
+    // Self-updater for the menu bar app (download, EdDSA check, in-place install, relaunch).
+    .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.10.0"),
+]
+package.targets += [
         // Menu bar application.
         .executableTarget(
             name: "kinhin-app",
@@ -70,32 +120,6 @@ let package = Package(
                 .process("Resources/Localizable.xcstrings"),
             ]
         ),
-        // Headless CLI.
-        .executableTarget(
-            name: "kinhin",
-            dependencies: ["KinhinKit"],
-            path: "Sources/kinhin"
-        ),
-        // Doubles shared by all three test targets (fake shells, tart, forges).
-        // Depends on KinhinKit via @testable, so it is built for testing only;
-        // release scripts build products explicitly (`--product`).
-        .target(
-            name: "KinhinTestSupport",
-            dependencies: ["KinhinKit"],
-            path: "Tests/KinhinTestSupport"
-        ),
-        .testTarget(
-            name: "KinhinKitTests",
-            dependencies: ["KinhinKit", "KinhinTestSupport"],
-            path: "Tests/KinhinKitTests"
-        ),
-       // Executable targets are importable from tests when their entry
-        // point is declared with @main (not a main.swift file).
-        .testTarget(
-            name: "KinhinCLITests",
-            dependencies: ["kinhin", "KinhinTestSupport"],
-            path: "Tests/KinhinCLITests"
-        ),
         .testTarget(
             name: "KinhinAppTests",
             dependencies: ["kinhin-app", "KinhinTestSupport"],
@@ -110,8 +134,5 @@ let package = Package(
                 ])
             ]
         ),
-    ],
-    // Strict concurrency on: every mutable field is Mutex-guarded or an
-    // immutable Sendable collaborator, so the compiler verifies isolation.
-    swiftLanguageModes: [.v6]
-)
+]
+#endif

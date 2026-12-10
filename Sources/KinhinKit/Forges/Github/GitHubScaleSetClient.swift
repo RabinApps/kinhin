@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Scale-set API client
 
 /// GitHub's Runner Scale Set message API client for one GitHub account.

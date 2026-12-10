@@ -1,9 +1,12 @@
-import Security
 import Synchronization
 import XCTest
 
 @testable import KinhinKit
 @testable import KinhinTestSupport
+
+#if canImport(Security)
+    import Security
+#endif
 
 /// The reset core: per-scope planning, the ordered wipe, and the guarantees
 /// the double confirmation leans on (the plan describes exactly what

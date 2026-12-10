@@ -6,7 +6,7 @@ import XCTest
 final class RPCFramingTests: XCTestCase {
     func testRequestResponseFramingOverSocketpair() async throws {
         var fds: [Int32] = [0, 0]
-        let rc = socketpair(AF_UNIX, SOCK_STREAM, 0, &fds)
+        let rc = socketpair(AF_UNIX, streamSocketType, 0, &fds)
         XCTAssertEqual(rc, 0, "socketpair must succeed")
         // handleConnection closes its own fd (fds[1]) on return; only close ours.
         defer { close(fds[0]) }
@@ -27,7 +27,7 @@ final class RPCFramingTests: XCTestCase {
         let reader = FileHandle(fileDescriptor: fds[0], closeOnDealloc: false)
         var buffer = Data()
         while buffer.last != 0x0A {
-            let chunk = reader.availableData
+            let chunk = reader.availableChunk()
             if chunk.isEmpty { break }
             buffer.append(chunk)
         }
@@ -42,7 +42,7 @@ final class RPCFramingTests: XCTestCase {
     /// read timeout instead of holding its connection thread forever.
     func testSilentClientIsDroppedAfterTheReadTimeout() throws {
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         defer { close(fds[0]) }
 
         let started = Date()

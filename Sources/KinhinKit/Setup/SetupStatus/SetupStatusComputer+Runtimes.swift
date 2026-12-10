@@ -152,7 +152,7 @@ extension SetupStatusComputer {
             } ?? false
         // The image must match docker.platform: a stale arm64 image under
         // a linux/amd64 config (or the reverse) would run the wrong agent.
-        let platform = cfg.docker?.platform ?? .arm64
+        let platform = cfg.docker?.platform ?? .native
         var imageArch = dockerImageArchitecture
         if imageArch == nil, dockerImages == nil, imageFound {
             imageArch = await docker.imageArchitecture(of: wanted)

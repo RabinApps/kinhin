@@ -1,3 +1,4 @@
+import KinhinTestSupport
 import XCTest
 
 @testable import KinhinKit
@@ -28,8 +29,8 @@ final class SSHHardeningScriptTests: XCTestCase {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["-n", "-c", RunnerBootstrap.sshHardeningScript()]
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
     }
 
@@ -61,9 +62,9 @@ final class SSHHardeningScriptTests: XCTestCase {
         process.environment = ["PATH": bin.path + ":/usr/bin:/bin"]
         let err = Pipe()
         process.standardError = err
-        try process.run()
+        try process.runWithClearSignalMask()
         let stderr = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
+        process.waitForExit()
         let conf = try? String(contentsOf: dropIns.appendingPathComponent("000-kinhin-hardening.conf"), encoding: .utf8)
         return (process.terminationStatus, stderr, conf)
     }

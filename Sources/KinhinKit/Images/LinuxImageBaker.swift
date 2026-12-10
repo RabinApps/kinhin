@@ -32,7 +32,7 @@ public struct LinuxImageOptions {
     public init(
         image: String, target: String, user: String = "admin", toolchains: KinhinConfig.ToolchainsConfig? = nil,
         toolchainTimeout: TimeInterval = 1800, storedTokens: Set<ForgeID>? = nil,
-        platform: LinuxPlatform = .arm64, docker: Bool = false, provisionScriptPath: String? = nil,
+        platform: LinuxPlatform = .native, docker: Bool = false, provisionScriptPath: String? = nil,
         provisionTimeout: TimeInterval = 1800
     ) {
         self.provisionScriptPath = provisionScriptPath
@@ -121,7 +121,7 @@ struct LinuxImageBaker: Sendable {
         var startArgv = [bin, "run", "--detach"]
         // Native arm64 keeps the argv unchanged; anything else is pinned
         // explicitly so the scratch container (and the committed image) match.
-        if options.platform != .arm64 {
+        if options.platform != .native {
             Log.warn(tag, backend.emulationNotice)
             startArgv += ["--platform", options.platform.rawValue]
         }

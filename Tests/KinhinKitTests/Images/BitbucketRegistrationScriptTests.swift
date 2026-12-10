@@ -59,9 +59,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
-        try process.run()
+        try process.runWithClearSignalMask()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        process.waitForExit()
         return Outcome(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
     }
 

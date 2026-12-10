@@ -40,6 +40,19 @@ final class ShellTests: XCTestCase {
         XCTAssertEqual(lost, 0, "stderr was missing from \(lost) of 4000 runs")
     }
 
+    /// Regression: on Linux each run left its pipes' read ends open, until a long-lived process ran out.
+    func testShellRunsDoNotLeakDescriptors() async throws {
+        let shell = Shell()
+        let before = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
+        for _ in 0..<100 {
+            _ = try await shell.run(
+                ["/bin/sh", "-c", "cat; echo err >&2"], input: Data("in".utf8), cwd: nil, timeout: 30)
+        }
+        let after = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count
+        // Other work in this process may open a few of its own; a leak adds at least one per run.
+        XCTAssertLessThan(after - before, 50, "\(after - before) descriptors left open by 100 runs")
+    }
+
     func testShellTimeoutReturns124() async throws {
         let result = try await Shell().run(["/bin/sleep", "5"], cwd: nil, timeout: 0.5)
         XCTAssertEqual(result.exitCode, 124, "watchdog must mark timed-out processes")
