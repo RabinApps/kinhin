@@ -365,7 +365,8 @@ final class HostRuntimeTests: XCTestCase {
             forge: github, token: "T", name: "kinhin-host1", runnerCount: 3,
             route: RepoRoute(repo: "acme", image: "img", ephemeral: true, bootTimeout: 5),
             labels: ["kinhin", "kinhin-host"])
-        XCTAssertFalse(script.contains("kinhin-r"), "the Mac's own user runs every runner")
+        // Not "kinhin-r": the script carries paths under this Mac's home, and CI runs as the user `kinhin-rN`.
+        XCTAssertFalse(script.contains("kinhin_as"), "the Mac's own user runs every runner")
         XCTAssertFalse(script.contains("useradd"), script)
         XCTAssertFalse(script.contains("kinhin_copy_tree"), "no toolchain copy on the host")
         XCTAssertFalse(script.contains("kinhin_home_of"), script)

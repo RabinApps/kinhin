@@ -281,30 +281,39 @@ enum RunnerBootstrap {
                 # Runner \(index) of \(runnerCount).
                 \(materialize)
                 cd \(dir)
+                runner_dir_\(index)="$PWD"
                 if [ -f .runner ]; then
                   ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
                 fi
-                ./config.sh --url \(shellQuote(configureURL)) \\
-                            --token \(shellQuote(token)) \\
-                            --labels \(shellQuote(labelList)) \\
-                            --name \(shellQuote(runnerName)) \\
-                            --unattended \\
-                            --replace \\
-                            \(ephemeralFlag)--work _work-\(index) >/dev/null
+                \(slotRegistrationScript(
+                    index: index, runnerName: runnerName,
+                    register: """
+                        ./config.sh --url \(shellQuote(configureURL)) \\
+                                    --token \(shellQuote(token)) \\
+                                    --labels \(shellQuote(labelList)) \\
+                                    --name \(shellQuote(runnerName)) \\
+                                    --unattended \\
+                                    --replace \\
+                                    \(ephemeralFlag)--work _work-\(index) >/dev/null
+                        """))
 
                 """
-            starts += """
-                cd \(dir)
-                nohup ./run.sh > run-\(index).log 2>&1 &
-
-                """
+            // The recorded directory, not `dir`: the host runtime drops runner 1's `cd` (it is already there).
+            starts += slotStartScript(
+                index: index,
+                start: """
+                    cd "$runner_dir_\(index)"
+                    nohup ./run.sh > run-\(index).log 2>&1 &
+                    """)
         }
         return """
             set -euo pipefail
 
             # One runner agent directory per process (config.sh refuses shared dirs).
-            \(registrations)# All registered; now start serving jobs.
-            \(starts)            echo "\(runnerCount) runners started"
+            \(registrations)\(noSlotRegisteredScript(runnerCount: runnerCount))
+            # Now the registered runners start serving jobs.
+            runners_started=0
+            \(starts)echo "$runners_started runners started"
             """
     }
 

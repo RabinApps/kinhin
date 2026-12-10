@@ -198,9 +198,10 @@ final class GuestLogBufferTests: XCTestCase {
 
         let buffer = GuestLogBuffer()
         let shell = Shell()
+        let script = tailScript(optIn: home)
         let run = Task {
             try await shell.run(
-                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
+                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: script,
                 cwd: nil, timeout: 30, onStdout: { buffer.append($0) })
         }
         defer { run.cancel() }
@@ -235,9 +236,10 @@ final class GuestLogBufferTests: XCTestCase {
         // One VM never runs both agents, so read the raw stream: the buffer would (rightly) treat the second file's
         // different job as the runner moving on.
         let raw = RawCollector()
+        let script = tailScript(optIn: home)
         let run = Task {
             try await Shell().run(
-                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
+                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: script,
                 cwd: nil, timeout: 30, onStdout: { raw.add($0) })
         }
         defer { run.cancel() }
@@ -258,9 +260,10 @@ final class GuestLogBufferTests: XCTestCase {
         try Data(bytes[..<cut]).write(to: file)
 
         let raw = RawCollector()
+        let script = tailScript(optIn: home)
         let run = Task {
             try await Shell().run(
-                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
+                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: script,
                 cwd: nil, timeout: 30, onStdout: { raw.add($0) })
         }
         defer { run.cancel() }
@@ -273,6 +276,13 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertEqual(raw.text.components(separatedBy: "KINHIN-STEP").count - 1, 1, "one header for the one file")
         XCTAssertFalse(raw.text.contains("\u{FFFD}"), "the split character was not corrupted")
         XCTAssertTrue(raw.text.contains("ok ✓ done"))
+    }
+
+    /// The tail script with its `/opt` moved under `home`. A Mac that is itself a kinhin runner has real step logs
+    /// in `/opt/actions-runner*`, which the script would stream into the test.
+    private func tailScript(optIn home: URL) -> Data {
+        let opt = home.appendingPathComponent("opt").path
+        return Data(StepLogTail.script.replacingOccurrences(of: " /opt/", with: " \"\(opt)\"/").utf8)
     }
 
     private final class RawCollector: @unchecked Sendable {

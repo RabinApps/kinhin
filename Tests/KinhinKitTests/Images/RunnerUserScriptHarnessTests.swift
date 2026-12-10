@@ -8,7 +8,7 @@ import XCTest
 /// `security`)
 /// replaced by a stub on PATH that logs its argv, and `config.sh` and `run.sh` stubs in the runner template. Agent
 /// directories, homes and the template live in a scratch directory; the home lookup and the macOS home `mkdir` are
-/// pointed there. Not covered: real users, ownership and modes set by `chown`, `visudo`, and the Gitea and JIT bodies
+/// pointed there. `config.sh` fails for the runner names in `KH_FAIL_NAMES`. Not covered: real users, ownership and modes set by `chown`, `visudo`, and the Gitea and JIT bodies
 /// (their directories are fixed under `/opt`).
 final class RunnerUserScriptHarnessTests: XCTestCase {
     private let token = "tok'en$(id)"
@@ -107,6 +107,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             """
             #!/bin/bash
             echo "config.sh $* token=${ACTIONS_RUNNER_INPUT_TOKEN:+set}" >> "$KH_LOG"
+            for name in ${KH_FAIL_NAMES:-}; do
+              case " $* " in *" --name $name "*) echo "stubbed config.sh failure" >&2; exit 3 ;; esac
+            done
             if [ "$1" != remove ]; then echo '{}' > .runner; echo c > .credentials; echo r > .credentials_rsaparams; fi
 
             """, to: harness.template.appendingPathComponent("config.sh"))
@@ -121,7 +124,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
     }
 
     private func run(
-        _ harness: Harness, os: String, failingSecurityCommand: String? = nil
+        _ harness: Harness, os: String, failingSecurityCommand: String? = nil, failingRunners: [String] = []
     ) async throws -> (ShellResult, [String]) {
         var body = RunnerBootstrap.isolatedGitHubRegistrationBody(
             configureURL: "https://github.example/o/r", token: token, labels: ["a"], ephemeral: true, name: "n",
@@ -137,6 +140,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             export KH_LOG=\(q(harness.log.path)) KH_STATE=\(q(harness.root.appendingPathComponent("state").path))
             export KH_HOMES=\(q(harness.homes.path)) KH_OS=\(os)
             export KH_SECURITY_FAIL=\(q(failingSecurityCommand ?? ""))
+            export KH_FAIL_NAMES=\(q(failingRunners.joined(separator: " ")))
             export HOME=\(q(harness.admin.path))
             export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
             \(body)
@@ -285,5 +289,83 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         XCTAssertFalse(rerun.contains { $0.hasPrefix("security create-keychain") }, "the file is reused: \(rerun)")
         XCTAssertTrue(rerun.contains("security default-keychain -d user -s \(keychain)"), "\(rerun)")
         XCTAssertTrue(rerun.contains("security list-keychains -d user -s \(keychain)"), "\(rerun)")
+    }
+
+    func testAFailedSlotIsSkippedAndTheOtherStillRegistersAndStarts() async throws {
+        for (os, failed, other) in [("Linux", 1, 2), ("Darwin", 2, 1)] {
+            let harness = try makeHarness()
+            defer {
+                // Best-effort cleanup of the test's own temporary directory.
+                try? FileManager.default.removeItem(at: harness.root)
+            }
+            let (result, calls) = try await run(harness, os: os, failingRunners: ["n-r\(failed)"])
+
+            XCTAssertTrue(result.succeeded, "\(os): \(result.stderr)")
+            let note = "\(RunnerBootstrap.skippedSlotNote) n-r\(failed): config.sh failed with exit 3"
+            XCTAssertTrue(result.stderr.contains(note), result.stderr)
+            XCTAssertTrue(result.stdout.contains("1 runners started"), result.stdout)
+            let starts = calls.filter { $0.hasPrefix("run.sh") }
+            XCTAssertEqual(starts.count, 1, "\(os): \(calls)")
+            XCTAssertTrue(starts.first?.hasSuffix("/agent-\(other)") == true, "\(os): \(starts)")
+            let token = harness.agent(failed).path + "/.kinhin-token"
+            XCTAssertFalse(FileManager.default.fileExists(atPath: token), "\(os): token file left")
+        }
+    }
+
+    func testTheScriptFailsWhenEverySlotFails() async throws {
+        let harness = try makeHarness()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: harness.root)
+        }
+        let (result, calls) = try await run(harness, os: "Linux", failingRunners: ["n-r1", "n-r2"])
+
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(result.stderr.contains("every runner failed to register"), result.stderr)
+        XCTAssertEqual(calls.filter { $0.hasPrefix("config.sh --url") }.count, 2, "every slot is tried: \(calls)")
+        XCTAssertFalse(calls.contains { $0.hasPrefix("run.sh") }, "\(calls)")
+    }
+
+    /// The shared layout (host mode), with `~/actions-runner` in the scratch home. `hostMode` drops runner 1's `cd`
+    /// as `HostRuntime` does, so the script starts in the agent directory.
+    func testSharedLayoutSkipsAFailedSlotAndFailsOnlyWhenAllFail() async throws {
+        for (hostMode, failing) in [(false, [1]), (false, [2]), (true, [2]), (false, [1, 2])] {
+            let harness = try makeHarness()
+            defer {
+                // Best-effort cleanup of the test's own temporary directory.
+                try? FileManager.default.removeItem(at: harness.root)
+            }
+            let agent = harness.admin.appendingPathComponent("actions-runner")
+            try FileManager.default.copyItem(at: harness.template, to: agent)
+            var body = RunnerBootstrap.registrationScript(
+                configureURL: "https://github.example/o/r", token: token, labels: ["a"], ephemeral: true,
+                name: "n", runnerCount: 2, isolatedUsers: false)
+            if hostMode { body = body.replacingOccurrences(of: "cd ~/actions-runner\n", with: "") }
+            let q = RunnerBootstrap.shellQuote
+            let script = """
+                export KH_LOG=\(q(harness.log.path)) HOME=\(q(harness.admin.path))
+                export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
+                cd \(q(agent.path))
+                \(body)
+                wait
+                """
+            let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 60)
+            let log = (try? String(contentsOf: harness.log, encoding: .utf8)) ?? ""  // No log means no calls.
+            let starts = log.split(separator: "\n").filter { $0.hasPrefix("run.sh") }
+
+            XCTAssertEqual(result.succeeded, failing.count < 2, "\(failing): \(result.stderr)")
+            XCTAssertEqual(starts.count, 2 - failing.count, "\(failing): \(log)")
+            if failing.count == 1 {
+                let suffix = failing == [1] ? "/actions-runner-2" : "/actions-runner"
+                XCTAssertTrue(starts.first?.hasSuffix(suffix) == true, "hostMode \(hostMode): \(starts)")
+            }
+        }
+    }
+
+    func testSingleRunnerScriptHasNoSlotHandling() {
+        let script = RunnerBootstrap.registrationScript(
+            configureURL: "https://github.example/o/r", token: "T", labels: ["a"], ephemeral: true, name: "n")
+        XCTAssertFalse(script.contains("runner_slot_"), script)
+        XCTAssertFalse(script.contains(RunnerBootstrap.skippedSlotNote), script)
     }
 }
