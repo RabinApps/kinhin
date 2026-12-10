@@ -241,6 +241,173 @@ final class AzureRegistrationScriptTests: XCTestCase {
         XCTAssertTrue(host.contains("host-instances/kinhin-1"), "agents live in the scrubbed instance dir")
     }
 
+    // MARK: - Several runners in one guest: one Unix user each
+
+    /// Runs the isolated script under bash with every privileged or system command replaced by a stub that logs its
+    /// argv. Homes, the template and the agent directories are scratch directories.
+    private func runIsolated(
+        os: String, runBody: String = "exit 0", configExit: Int = 0, sudo: Bool = false
+    ) async throws -> (result: ShellResult, calls: [String], base: URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("azure-users-" + UUID().uuidString)
+        addTeardownBlock { try FileManager.default.removeItem(at: root) }
+        var stubs = [
+            "sudo": """
+            echo "sudo $*" >> "$KH_LOG"
+            while [ $# -gt 0 ]; do
+              case "$1" in -H|-n) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac
+            done
+            exec "$@"
+            """,
+            "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
+            "id": """
+            case "${1:-}" in
+              -u) echo 1000 ;;
+              -un|-gn) echo admin ;;
+              *) [ -e "$KH_ROOT/homes/$1" ] ;;
+            esac
+            """,
+            "uname": "echo \(os)",
+            "useradd": "for name; do :; done\nmkdir -p \"$KH_ROOT/homes/$name\"",
+            "getent": "exit 2",
+            "dscl": """
+            if [ "$2" = -read ]; then exit 1; fi
+            if [ "$2" = -create ] && [ $# -eq 3 ]; then
+              case "$3" in /Users/*) mkdir -p "$KH_ROOT/homes/${3##*/}" ;; esac
+            fi
+            """,
+            "chmod": "case \"$1\" in +a|-N) exit 0 ;; esac\nexec /bin/chmod \"$@\"",
+            "mv": "[ \"$1\" = -T ] && shift\nexec /bin/mv \"$@\"",
+        ]
+        for name in ["usermod", "chown", "security"] { stubs[name] = "exit 0" }
+        var files = stubs.mapValues { "#!/bin/bash\n" + $0 + "\n" }
+            .reduce(into: [String: String]()) { $0["bin/" + $1.key] = $1.value }
+        files["template/config.sh"] = """
+            #!/bin/bash
+            echo "config.sh $* token=${VSTS_AGENT_INPUT_TOKEN:-} kinhin_docker=${kinhin_docker:-}" >> "$KH_LOG"
+            echo agent > .agent
+            echo secret > .credentials
+            if [ \(configExit) -ne 0 ]; then echo "boom: registration refused"; exit \(configExit); fi
+
+            """
+        files["template/run.sh"] = """
+            #!/bin/bash
+            echo "run.sh $* token=${VSTS_AGENT_INPUT_TOKEN:-}" >> "$KH_LOG"
+            \(runBody)
+
+            """
+        for (path, body) in files {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try body.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+        for dir in ["homes", "admin"] {
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent(dir), withIntermediateDirectories: true)
+        }
+        let base = root.appendingPathComponent("agents")
+        let q = RunnerBootstrap.shellQuote
+        let body = RunnerBootstrap.isolatedAzureRegistrationScript(
+            organization: "https://dev.azure.com/acme", token: "pat-secret", pool: "Mac Fleet",
+            runnerNames: ["kinhin-1-r1", "kinhin-1-r2"], capabilities: ["kinhin_docker=true"],
+            templateDirectory: root.appendingPathComponent("template").path, baseDirectory: base.path,
+            runnerUserSudo: sudo
+        )
+        .replacingOccurrences(
+            of: "kinhin_h=\"$(eval \"printf '%s' ~$1\")\"", with: "kinhin_h=\"$KH_ROOT/homes/$1\""
+        )
+        .replacingOccurrences(of: "$kinhin_sudo mkdir -p /Users/", with: "$kinhin_sudo mkdir -p $KH_ROOT/homes/")
+        let script = """
+            export KH_ROOT=\(q(root.path)) KH_LOG=\(q(root.appendingPathComponent("calls.log").path))
+            export HOME=\(q(root.appendingPathComponent("admin").path))
+            export PATH=\(q(root.appendingPathComponent("bin").path)):/usr/bin:/bin
+            \(body)
+            wait
+            """
+        let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 60)
+        let log = (try? String(contentsOf: root.appendingPathComponent("calls.log"), encoding: .utf8)) ?? ""
+        return (result, log.split(separator: "\n").map(String.init), base)
+    }
+
+    func testEachRunnerRegistersAndRunsAsItsOwnUserOnBothOperatingSystems() async throws {
+        for os in ["Linux", "Darwin"] {
+            let (result, calls, base) = try await runIsolated(os: os)
+            XCTAssertTrue(result.succeeded, "\(os): \(result.stdout)\(result.stderr)")
+            for index in 1...2 {
+                let runner = "kinhin-1-r\(index)"
+                let runAs = os == "Linux" ? "runuser -u kinhin-r\(index) --" : "sudo -H -u kinhin-r\(index) --"
+                XCTAssertTrue(
+                    calls.contains { $0.hasPrefix(runAs) && $0.contains("kinhin_docker=true") },
+                    "\(os): capability not forwarded: \(calls)")
+                XCTAssertTrue(
+                    calls.contains {
+                        $0.hasPrefix("config.sh --unattended") && $0.contains("--agent \(runner) ")
+                            && $0.contains("--work \(base.path)/\(runner)/_work ")
+                            && $0.hasSuffix("token=pat-secret kinhin_docker=true")
+                    }, "\(os): \(calls)")
+                let credentials = base.appendingPathComponent("\(runner)/.credentials").path
+                let mode = try FileManager.default.attributesOfItem(atPath: credentials)[.posixPermissions] as? Int
+                XCTAssertEqual(mode, 0o600, os)
+                XCTAssertFalse(
+                    FileManager.default.fileExists(atPath: base.path + "/\(runner)/.kinhin-secret"), os)
+            }
+            XCTAssertEqual(calls.filter { $0 == "run.sh --once token=" }.count, 2, "\(os): \(calls)")
+            XCTAssertFalse(
+                calls.contains { !$0.hasPrefix("config.sh") && $0.contains("pat-secret") }, "PAT in argv: \(calls)")
+            let lastConfig = try XCTUnwrap(calls.lastIndex { $0.hasPrefix("config.sh") })
+            let firstRun = try XCTUnwrap(calls.firstIndex { $0.hasPrefix("run.sh") })
+            XCTAssertLessThan(lastConfig, firstRun, "\(os): every runner registers before any starts")
+        }
+    }
+
+    func testAnIsolatedRegistrationFailureShowsTheLogAndStartsNothing() async throws {
+        let (result, calls, _) = try await runIsolated(os: "Linux", configExit: 3)
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(result.stderr.contains("agent kinhin-1-r1 failed to register"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("boom: registration refused"), result.stderr)
+        XCTAssertFalse(calls.contains { $0.hasPrefix("run.sh") }, "\(calls)")
+    }
+
+    func testAnIsolatedAgentThatExitsAtStartUpFailsTheScript() async throws {
+        let (result, _, _) = try await runIsolated(os: "Linux", runBody: "echo no such pool; exit 1")
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(
+            result.stdout.contains("agent kinhin-1-r1 exited during start-up, status 1"), result.stdout)
+        XCTAssertTrue(result.stdout.contains("no such pool"), result.stdout)
+    }
+
+    func testOnlySeveralRunnersInAGuestGetTheirOwnUsers() async throws {
+        let sudoRoute = RepoRoute(
+            repo: "acme", image: "img", ephemeral: true, bootTimeout: 30, runnerUserSudo: true)
+        let tart = try await TartRuntime(tart: FakeTart(), bootTimeout: { 30 }).registrationScript(
+            forge: forge(), token: "pat-secret", runnerTokens: [:], name: "kinhin-1", runnerCount: 2, route: sudoRoute,
+            labels: nil)
+        XCTAssertTrue(tart.contains("\"$HOME\"/'azure-agent/.'"), tart)
+        XCTAssertTrue(tart.contains("/opt/azure-agents/kinhin-1-r2"), tart)
+        XCTAssertTrue(tart.contains("NOPASSWD"), "runner_user_sudo reaches the script")
+
+        let docker = DockerRuntime(shell: FakeShell(), image: "img", cpus: 2, memoryGB: 4)
+        let several = try await docker.registrationScript(
+            forge: forge(), token: "pat-secret", runnerTokens: [:], name: "kinhin-1", runnerCount: 2, route: route,
+            labels: nil)
+        XCTAssertTrue(several.contains("'/opt/azure-agent/.'"), several)
+        XCTAssertTrue(several.contains("kinhin-r2"), several)
+        XCTAssertFalse(several.contains("AGENT_ALLOW_RUNASROOT"), "runner users are not root")
+        XCTAssertFalse(several.contains("NOPASSWD"), several)
+
+        let one = try await docker.registrationScript(
+            forge: forge(), token: "pat-secret", runnerTokens: [:], name: "kinhin-1", runnerCount: 1, route: route,
+            labels: nil)
+        XCTAssertFalse(one.contains("kinhin-r1"), one)
+
+        let host = try await HostRuntime(shell: FakeShell(), agentDir: FileManager.default.temporaryDirectory)
+            .registrationScript(
+                forge: forge(), token: "pat-secret", runnerTokens: [:], name: "kinhin-1", runnerCount: 2,
+                route: route, labels: nil)
+        XCTAssertFalse(host.contains("kinhin-r1"), "host mode runs as the Mac's own user")
+    }
+
     /// A capability value must stay one literal value: it is single-quoted into an `export`, never evaluated.
     func testCapabilityValuesCannotBreakOutOfTheExport() throws {
         let harness = try Harness()
