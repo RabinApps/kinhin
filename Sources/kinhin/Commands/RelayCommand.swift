@@ -69,6 +69,32 @@ enum RelayCommand {
         print("Start the fleet to go online: kinhin start")
     }
 
+    /// `kinhin start --relay URL` (or `KINHIN_RELAY_URL`): signs this Mac in to that Relay first, unless an account
+    /// for it already holds a token, so one command connects to a Relay and starts the fleet.
+    static func ensureSignedIn(server: String, environment: AuthEnvironment) async throws {
+        let origin: String
+        do {
+            origin = try RelayDeviceSignIn.origin(of: server)
+        } catch {
+            try environment.fail(error.localizedDescription)
+        }
+        let accounts = (try? AccountsConfigEditor.accounts(at: environment.configURL)) ?? []
+        let existing = accounts.first {
+            $0.forge == .kinhinRelay && (try? RelayDeviceSignIn.origin(of: $0.instance)) == origin
+        }
+        if let existing, (try? environment.loadAccount(.kinhinRelay, existing.name)) != nil { return }
+        let name = existing?.name ?? accountName(for: origin, taken: Set(accounts.map(\.name)))
+        try await signIn(["--server", origin, "--account", name], environment: environment)
+    }
+
+    /// `relay` when it's free, else `relay-<host>` (`relay-localhost`), so a local Relay never replaces the hosted one.
+    static func accountName(for origin: String, taken: Set<String>) -> String {
+        guard taken.contains(defaultAccount) else { return defaultAccount }
+        let host = (URL(string: origin)?.host ?? "local").lowercased()
+            .map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        return "\(defaultAccount)-\(host)"
+    }
+
     private static func open(_ url: URL) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")

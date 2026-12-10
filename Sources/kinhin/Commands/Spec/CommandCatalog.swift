@@ -453,7 +453,12 @@ enum CommandCatalog {
             name: "start",
             command: .start,
             group: .running,
-            summary: "Start the fleet in this terminal (Ctrl-C to stop)"),
+            summary: "Start the fleet in this terminal (Ctrl-C to stop)",
+            flags: [
+                .value(
+                    "--relay", "URL",
+                    "Connect to this Kinhin Relay first, signing in when needed (or set KINHIN_RELAY_URL)")
+            ]),
         CommandSpec(
             name: "daemon",
             command: .daemon,

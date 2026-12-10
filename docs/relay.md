@@ -56,6 +56,20 @@ accounts:
 
 Remove it with `kinhin auth remove relay`.
 
+### Sign in and start in one step
+
+`kinhin start --relay URL` (or `KINHIN_RELAY_URL=URL kinhin start`) signs in to that Relay first when no account for it
+has a token yet, then starts the fleet. Approve the code in the browser page it opens; the next run starts at once. For
+a local Relay in development, run `nub run dev` in kinhin-relay and then:
+
+```bash
+KINHIN_RELAY_URL=http://localhost:3000 swift run kinhin start
+```
+
+Under `nub run dev` the approval page signs you in as a local developer by itself, so it shows the code and **Approve**
+straight away. When an account named `relay` already points at another Relay, the new one is named after the host, such
+as `relay-localhost`.
+
 ## Settings and jobs
 
 | Command | Does |

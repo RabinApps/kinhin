@@ -30,6 +30,12 @@ public struct RelayDeviceSignIn: Sendable {
     let sleep: @Sendable (Duration) async throws -> Void
     let now: @Sendable () -> ContinuousClock.Instant
 
+    /// The origin an account stores for `server` (nil means the hosted Relay), so a caller can tell whether an
+    /// account already names that Relay. Throws for a server that isn't https or loopback http.
+    public static func origin(of server: String?) throws -> String {
+        try RelayCredentials.server(from: server).absoluteString
+    }
+
     /// `server` nil means `RelayCredentials.defaultServer`.
     public init(server: String? = nil, allowInsecureHTTP: Bool = false) throws {
         try self.init(server: server, allowInsecureHTTP: allowInsecureHTTP, session: nil)
