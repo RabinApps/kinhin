@@ -255,7 +255,7 @@ extension RunnerBootstrap {
           done
           set -- env HOME="$kinhin_home" PATH="$kinhin_path" MISE_DATA_DIR="$kinhin_home/.local/share/mise" MISE_CONFIG_DIR="$kinhin_home/.config/mise" RUSTUP_HOME="$kinhin_home/.rustup" CARGO_HOME="$kinhin_home/.cargo" "$@"
           if [ -n "${kinhin_sandboxed:-}" ]; then
-            $kinhin_sudo unshare --mount --pid --fork --kill-child --mount-proc -- \\
+            $kinhin_sudo unshare --mount --pid --ipc --fork --kill-child --mount-proc -- \\
               sh -c "$kinhin_sandbox_init" kinhin-sandbox "$kinhin_user" "$@"
           elif [ "$(uname -s)" = Linux ]; then
             $kinhin_sudo runuser -u "$kinhin_user" -- "$@"

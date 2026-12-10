@@ -4,9 +4,9 @@ How strongly kinhin separates one job or task from another and from your Mac: wh
 
 [← Back to README](../README.md) · [Security](security.md) · [Tasks](tasks.md) · [Runtimes](runtimes.md)
 
-> **Not in a release yet, and not verified against hostile code.** The `isolation:` setting and the task sandbox are
-> unreleased (`v0.0.1-beta-9` and earlier do not have them). No test suite tries to break out of any tier, so read
-> every "protects" below as the design goal, not a guarantee ([what is not verified](#what-is-not-verified)).
+> **Not in a release yet.** The `isolation:` setting and the task sandbox are unreleased (`v0.0.1-beta-9` and earlier
+> do not have them). A hostile-job test suite tries some attacks, and some of them succeed. It does not cover every
+> tier, so read each "protects" below together with [what is verified](#what-is-verified).
 
 ## The three tiers
 
@@ -100,16 +100,25 @@ the task's own. There is no separate macOS user.
 **What it stops:**
 
 - Writing outside the paths above.
-- Reading `~/.ssh`, the Keychain files in `~/Library/Keychains`, kinhin's support directory and other runs' directories.
-- Reaching hosts that are not allowed.
+- Reading `~/.ssh`, the Keychain files in `~/Library/Keychains`, kinhin's support directory and other runs' directories,
+  also through links, copies or renames.
+- Reaching hosts that are not allowed, other loopback ports, local sockets, or listening on a port.
+- Signalling other processes, submitting launchd jobs, opening apps and writing preferences.
 - A command that plainly needs the iOS Simulator or Keychain code signing is refused before it runs.
 
 **What it does not stop:**
 
 - **Reading the rest of your Mac.** Reads are allowed unless denied, so a task can read your other files, including
   credentials such as `~/.aws` or `~/.config/gh`. With any allowed host, it can send them there.
-- **The `node` and `xcode` profiles write directories shared with you and other tasks,** so a task can poison a cache.
-  Use them only for code you trust.
+- **Reading other processes.** A task can list your processes and read their arguments and environment variables.
+  System binaries such as `/bin/sh` hide their variables; `node`, Python and Homebrew tools do not. So it can read
+  another task's `env` and `secrets` while such a tool runs, and tokens your own programs inherited. Do not run code
+  you do not trust in the sandbox next to anything holding a secret.
+- **Local services on an allowed address.** `network:` names hosts, not ports: `localhost` or `127.0.0.1` opens every
+  service listening there. An allowed name that resolves to a private (LAN) address is also dialed.
+- **The `node` and `xcode` profiles write directories shared with you and other tasks,** so a task can poison a cache,
+  SwiftPM's configuration included. Use them only for code you trust.
+- **Processes left behind.** A process that starts its own session outlives its run. It stays sandboxed.
 - **The kernel is shared,** CPU, memory and disk are not limited, and it is not isolation from other local processes.
 
 **git** works in the sandbox, including `git clone` and `git commit`. Writing hooks is denied, but a task can get around
@@ -141,9 +150,20 @@ kinhin also refuses a host route unless every account is scoped to a single repo
 `kinhin doctor` and the app report the posture ([Security](security.md#check-your-settings-with-doctor)). Neither yet
 lists tasks that run `shared` or `none`.
 
-## What is not verified
+## What is verified
 
-Passing unit tests proves kinhin matches its fakes, not that hostile code cannot break out. A hostile-job suite that
-tries to read a sibling's files, processes and ports, plant cache entries, reach the Keychain, tokens and the LAN is
-planned. Until it exists and passes, kinhin makes no claim that any tier holds against a hostile job. See
-[Security](security.md#known-limits).
+The hostile-job tests aim decoy attacks at each tier. The checks of generated policies and scripts run with
+`scripts/check.sh`; the live ones attack temporary directories and loopback only.
+
+| Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
+| --- | --- | --- |
+| Task sandbox (`srt` 0.0.83) | Decoy SSH key, support directory, sibling run, Keychain item; writes outside the run; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading unlisted files; reading other processes' environment; planting caches under `node` and `xcode`; the `.git` rename; a detached process; every port of an allowed loopback address |
+| `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
+| `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching another instance's ports over the shared virtual network |
+
+The live tests skip when what they need is missing. The sandbox ones run when `srt` is installed (`KINHIN_SRT` names one
+that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local.
+
+**Not attacked:** Tart VMs (macOS or Linux), Softnet, Docker, host routes, real runner agents, the LAN, kernel or
+hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
+holds against a hostile job. See [Security](security.md#known-limits).

@@ -100,14 +100,16 @@ A runtime install you approve in
 - **Docker runners share one Linux kernel.** Under `strict` they drop all but a short list of capabilities and set `no-new-privileges`; under `shared` or `none` they keep Docker's defaults. A pool that runs Docker inside the container keeps its capabilities either way. For stronger isolation prefer Tart VMs.
 - **Gitea, Forgejo and Bitbucket `strict` runners can take a second job.** They do not deregister after a job, and the instance is deleted only after a short idle grace period.
 - **The task sandbox lets a task read most of your files**, and its denial of git hooks can be bypassed by renaming `.git` inside the task's `work/` directory, so never run git from outside on anything a task touched ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **A sandboxed task can read other processes' environment variables and arguments**, for your other programs such as `node`, Python and Homebrew tools (system binaries hide their variables). A concurrent task's `secrets` and tokens your programs inherited are readable this way, and `network:` hosts give it somewhere to send them. `srt` offers no setting that closes this.
+- **A sandboxed task's `node` or `xcode` profile can poison shared caches**, a process that starts its own session outlives its run (still sandboxed), and a `network:` entry opens every port of that host. A name that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **Apple containers share a virtual network, under `strict` too.** One instance can connect to another's listening ports, and to your LAN.
 - **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)).
 - **Task VMs and containers:** the fleet does not count them, a crash can leave one behind, and Apple containers can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
 - **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
-- **Isolation has not been verified against a hostile job.** Unit tests prove kinhin matches its fakes, not that a job
-  cannot read a sibling's files, ports or tokens, plant cache entries or reach your LAN. A hostile-job test suite is
-  planned; until it exists and passes, treat each limit above as a known gap rather than a tested guarantee
-  ([Isolation](isolation.md#what-is-not-verified)).
+- **Isolation is only partly verified against hostile jobs.** The task sandbox, `runner_sandbox` and strict Apple
+  containers were attacked on one Mac. Tart VMs, Softnet, Docker, host routes and the LAN were not
+  ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 
 ## What stays your responsibility
@@ -160,8 +162,8 @@ several jobs can share a VM with more between them than a Unix user. It applies 
 
 - Every forge gives each runner its own user (`kinhin-rN`). GitLab, Buildkite, Azure DevOps and Bitbucket runners get a
   private copy of their agent in `/opt/kinhin-runners/<runner>`.
-- Each runner has its own PID and mount namespaces and a private `/tmp`, `/var/tmp` and `/dev/shm`, so it cannot list
-  or signal another runner's processes.
+- Each runner has its own PID, mount and IPC namespaces and a private `/tmp`, `/var/tmp`, `/dev/shm` and `/run/lock`,
+  so it cannot list or signal another runner's processes or leave it a file or shared memory.
 - It has no supplementary groups, no capabilities and `no_new_privs` set, so `sudo` fails and `runner_user_sudo` is
   ignored. The Docker, containerd and Podman sockets are masked. Jobs that need `apt-get` or Docker will fail.
 

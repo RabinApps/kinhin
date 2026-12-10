@@ -232,6 +232,9 @@ scripts kinhin generates, stub agents in place of the real ones, two runners.
 - **Ports are shared:** the second runner got `EADDRINUSE`. A separate network namespace (`unshare --net`) came up with
   only `lo`, so a runner in it could not reach its forge.
 
+**Found by the hostile-job suite and fixed:** System V shared memory and `/run/lock` were shared between sandboxed
+runners; they now get their own IPC namespace and `/run/lock`.
+
 **Reasoned, not run:**
 
 - Real runner agents, real jobs and real forges (including whether the Bitbucket and Azure agents work from the copied

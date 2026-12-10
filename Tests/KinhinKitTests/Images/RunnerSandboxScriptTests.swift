@@ -84,6 +84,16 @@ final class RunnerSandboxScriptTests: XCTestCase {
                     + "--bounding-set=-all -- run me"), result.stdout)
     }
 
+    /// Without these, one runner's System V segments and message queues, or a file in `/run/lock`, reach the next.
+    func testRunnersShareNoIPCNamespaceOrLockDirectory() {
+        XCTAssertTrue(RunnerBootstrap.sandboxInitScript.contains("/dev/shm /run/lock"))
+        for (forge, script) in sandboxedScripts() {
+            let unshares = script.split(separator: "\n").filter { $0.contains("unshare --") }
+            XCTAssertFalse(unshares.isEmpty, forge)
+            XCTAssertTrue(unshares.allSatisfy { $0.contains(" --ipc ") && $0.contains(" --pid ") }, forge)
+        }
+    }
+
     func testWithoutTheSettingASingleRunnerScriptIsUnchanged() {
         let script = RunnerBootstrap.linuxGiteaRegistrationScript(
             instance: "https://gt.example", token: "t", labels: ["a"], name: "vm")
