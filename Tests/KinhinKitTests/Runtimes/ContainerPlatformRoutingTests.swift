@@ -168,19 +168,6 @@ final class ContainerPlatformRoutingTests: XCTestCase {
         }
     }
 
-    func testRunningJobsOfOtherRunnersAreLeftOut() async throws {
-        let github = FakeGitHub()
-        github.running = [
-            RunningJob(name: "ours", runnerName: "kinhin-1", repository: nil, labels: ["self-hosted", "x64"]),
-            RunningJob(name: "theirs", runnerName: "bs-1", repository: nil, labels: ["blacksmith-4vcpu"]),
-        ]
-        let forge = GitHubForge(
-            credentials: .github(token: "t", scope: "acme", instance: nil, allowInsecureHTTP: false),
-            labels: ["self-hosted", "arm64"], client: github, servedLabels: ["x64"])
-        let running = try await forge.runningJobs()
-        XCTAssertEqual(running.map(\.name), ["ours"])
-    }
-
     // MARK: - Doctor
 
     func testDoctorShowsAnAmd64Pool() {

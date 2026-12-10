@@ -1,5 +1,8 @@
 import Foundation
-import Security
+
+#if canImport(Security)
+    import Security
+#endif
 
 /// One Keychain item reported by `kinhin --keychain-verify`. Shared by the
 /// app helper, the CLI repair command, and the app's verification line.
@@ -115,24 +118,36 @@ extension KeychainTokenStore {
     private static func load(
         service: String, account: String, allowPrompt: Bool, timeout: TimeInterval
     ) throws -> String? {
-        var query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        if !allowPrompt {
-            query[kSecUseAuthenticationUI as String] = authenticationUIFailValue as Any
-        }
-        let (status, item) = secItemCopyMatching(query as CFDictionary, timeout: timeout)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else {
-            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            Log.warn("keychain", "couldn't read \(account) token from the Keychain: \(reason) (OSStatus \(status))")
-            throw TokenError.unreadable(account: account, reason: "\(reason) (OSStatus \(status))")
-        }
-        let token = String(decoding: data, as: UTF8.self)
+        #if canImport(Security)
+            var query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            if !allowPrompt {
+                query[kSecUseAuthenticationUI as String] = authenticationUIFailValue as Any
+            }
+            let (status, item) = secItemCopyMatching(query as CFDictionary, timeout: timeout)
+            if status == errSecItemNotFound { return nil }
+            guard status == errSecSuccess, let data = item as? Data else {
+                let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+                Log.warn("keychain", "couldn't read \(account) token from the Keychain: \(reason) (OSStatus \(status))")
+                throw TokenError.unreadable(account: account, reason: "\(reason) (OSStatus \(status))")
+            }
+            let token = String(decoding: data, as: UTF8.self)
+        #else
+            // The token file has no prompt and no timeout.
+            _ = (allowPrompt, timeout)
+            let stored: String?
+            do {
+                stored = try TokenFile.forService(service).entries()[account]
+            } catch {
+                throw TokenError.unreadable(account: account, reason: error.localizedDescription)
+            }
+            guard let token = stored else { return nil }
+        #endif
         LogRedactor.registerSecret(token)
         return token
     }

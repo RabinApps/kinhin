@@ -156,7 +156,7 @@ public enum AuthStatusReporter {
             let masked = token.map { "\(String($0.prefix(4)))…" }
             let detail =
                 accountRead.failureDetail
-                ?? masked.map { "stored in Keychain (\($0)) · scope: \(account.scope)" }
+                ?? masked.map { "stored in \(KeychainTokenStore.storeName) (\($0)) · scope: \(account.scope)" }
                 ?? "no token stored — run: \(AuthFix.command(forge: account.forge, account: account.name))"
             return AuthStatusReport.Account(
                 name: account.name, forge: account.forge.rawValue, stored: token != nil,
@@ -199,9 +199,10 @@ public enum AuthStatusReporter {
         }
         switch (token, account) {
         case (.some, .some(let account)):
-            return "stored in Keychain (\(masked)) · \(scopeLine(account))"
+            return "stored in \(KeychainTokenStore.storeName) (\(masked)) · \(scopeLine(account))"
         case (.some, .none):
-            return "stored in Keychain (\(masked)) — add a \(name) account to config.yaml to use it"
+            return
+                "stored in \(KeychainTokenStore.storeName) (\(masked)) — add a \(name) account to config.yaml to use it"
         case (.none, .some):
             return "no token stored — run: \(fix)"
         case (.none, .none):

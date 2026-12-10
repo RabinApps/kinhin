@@ -29,7 +29,7 @@ enum RPCServer {
             throw RPCError.permissionsFailed(directory.path)
         }
 
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let fd = socket(AF_UNIX, streamSocketType, 0)
         guard fd >= 0 else { throw RPCError.socketCreateFailed }
 
         var addr = sockaddr_un()
@@ -99,12 +99,12 @@ enum RPCServer {
                 // second line) and only a bounded number of live connections.
                 guard peerIsCurrentUser(clientFD) else {
                     Log.warn("rpc", "dropped a connection from another user")
-                    Darwin.close(clientFD)
+                    _ = systemClose(clientFD)
                     continue
                 }
                 guard limiter.tryAcquire() else {
                     Log.warn("rpc", "dropped a connection: \(maxConcurrentConnections) already open")
-                    Darwin.close(clientFD)
+                    _ = systemClose(clientFD)
                     continue
                 }
                 let connection = Thread {
@@ -134,9 +134,7 @@ enum RPCServer {
 
     /// True when the peer of a unix-socket connection runs as our own user.
     static func peerIsCurrentUser(_ fd: Int32) -> Bool {
-        var uid: uid_t = 0
-        var gid: gid_t = 0
-        return getpeereid(fd, &uid, &gid) == 0 && uid == geteuid()
+        peerRunsAsCurrentUser(fd)
     }
 
     /// How long a request may run before the client is answered with a
@@ -228,7 +226,7 @@ enum RPCServer {
         var buffer = Data()
         var chunk = [UInt8](repeating: 0, count: 4096)
         while true {
-            let count = chunk.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
+            let count = chunk.withUnsafeMutableBytes { systemRead(fd, $0.baseAddress, $0.count) }
             if count < 0, errno == EINTR { continue }
             if count < 0 { return nil }
             if count == 0 { return buffer.isEmpty ? nil : buffer }
@@ -239,7 +237,7 @@ enum RPCServer {
     }
 
     static func setReceiveTimeout(_ fd: Int32, _ seconds: TimeInterval) {
-        var value = timeval(tv_sec: Int(seconds), tv_usec: Int32((seconds - seconds.rounded(.down)) * 1_000_000))
+        var value = timeval(tv_sec: Int(seconds), tv_usec: .init((seconds - seconds.rounded(.down)) * 1_000_000))
         if setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &value, socklen_t(MemoryLayout<timeval>.size)) != 0 {
             Log.warn("rpc", "could not set a read timeout on a connection (errno \(errno))")
         }
@@ -281,7 +279,7 @@ final class ConnectionReply: Sendable {
             guard !done else { return false }
             done = true
             body()
-            Darwin.close(fd)
+            _ = systemClose(fd)
             onClose?()
             return true
         }

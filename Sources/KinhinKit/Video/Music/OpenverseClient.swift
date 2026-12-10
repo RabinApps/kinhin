@@ -1,6 +1,10 @@
 import Foundation
 import Synchronization
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Searches Openverse (openverse.org), one index of openly licensed audio from Freesound, Wikimedia Commons and others.
 /// No account or key is needed; anonymous use is limited to 20 requests a minute and 200 a day. A registered Openverse
 /// application (`KINHIN_OPENVERSE_CLIENT_ID` and `KINHIN_OPENVERSE_CLIENT_SECRET` in the environment) gets a higher allowance:

@@ -18,7 +18,7 @@ How kinhin talks to Azure Pipelines agent pools, and how that compares with Micr
 
 ## Auth
 
-HTTP Basic with an empty username and the PAT as the password: `Authorization: Basic base64(":" + PAT)` (`ForgeTransport.swift:146`). A rejected PAT can come back as a `203`, an HTML sign-in page, or a redirect to the sign-in host (which the session refuses to follow, so the 3xx itself arrives); the client treats all three as unauthorized (`AzureDevOpsClient.rejectSignInPage`). `TokenRequirements.azureDevOps` lists the permission (Agent Pools read and manage).
+HTTP Basic with an empty username and the PAT as the password: `Authorization: Basic base64(":" + PAT)` (`ForgeTransport.swift:150`). A rejected PAT can come back as a `203`, an HTML sign-in page, or a redirect to the sign-in host (which the session refuses to follow, so the 3xx itself arrives); the client treats all three as unauthorized (`AzureDevOpsClient.rejectSignInPage`). `TokenRequirements.azureDevOps` lists the permission (Agent Pools read and manage).
 
 Microsoft's OAuth scopes line up: `vso.agentpools` for reading pools, agents and job state, `vso.agentpools_manage` for deleting agents.
 
@@ -61,7 +61,7 @@ Output is `GET /{project}/_apis/build/builds/{id}/logs/{logId}`, with the log id
 
 ## Registration flow
 
-- Registration mode `sharedLongLived`, exit semantics `deregisters` (`AzureDevOpsForge.swift:32-33`).
+- Registration mode `sharedLongLived`, exit semantics `deregisters` (`AzureDevOpsForge.swift:36-37`).
 - The registration credential **is the PAT itself**: `mintRegistrationToken` returns `credentials.token`. The agent is configured **in the foreground** with `config.sh --unattended --url --auth pat --pool --agent`, the token passed through `VSTS_AGENT_INPUT_TOKEN` for that command only, so a failed registration fails the script with the tail of `agent.log`. Registration is sequential, one runner after another. The registered agent then runs in the background (`run.sh --once` when the instance is ephemeral, plain `run.sh` when `vm.ephemeral` is false). The agent does **not** remove itself: an in-guest `config.sh remove` would need the PAT for the whole job, where job code could read it. The script unsets the PAT as soon as `config.sh` returns, and the host deletes the agent's record once it goes offline (below). The PAT still reaches every runner VM for registration, which `TokenRequirements` already warns about.
 
 ## Demand and label matching

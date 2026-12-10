@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// A scale-set job's `runs-on:` is the scale-set name, not the fleet's labels, so the running-jobs read must not
 /// filter on them (the Fleet tab's Current jobs stayed empty while a container was busy).
 final class ScaleSetRunningJobsTests: XCTestCase {

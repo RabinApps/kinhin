@@ -58,6 +58,8 @@ enum AlertsCommand {
         } catch {
             fail(error.localizedDescription, exit: .auth)
         }
-        print("alert token '\(name)' stored in Keychain; point the webhook's headers_keychain at it")
+        print(
+            "alert token '\(name)' stored in \(KeychainTokenStore.storeName); point the webhook's headers_keychain at it"
+        )
     }
 }

@@ -209,7 +209,7 @@ final class ErrorHandlingTests: XCTestCase {
     func testSupportDirectoriesResolveWithoutTrapping() {
         XCTAssertEqual(Paths.appSupport.lastPathComponent, "Kinhin")
         XCTAssertTrue(Paths.legacyAppSupport.path.hasSuffix("/Orchard"))
-        XCTAssertTrue(Daemon.agentPlistPath().path.contains("LaunchAgents"))
+        XCTAssertEqual(Daemon.agentPlistPath().path.contains("LaunchAgents"), !hostIsLinux)
     }
 }
 

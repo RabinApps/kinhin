@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The HTTP plumbing the GitHub, Gitea-family and GitLab clients share: one
 /// session configuration and one rule for which failures are worth a retry.
 enum ForgeHTTP {
@@ -76,7 +80,9 @@ enum ForgeHTTP {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = requestTimeout
         config.timeoutIntervalForResource = resourceTimeout
-        config.waitsForConnectivity = false
+        #if !os(Linux)  // get-only there, and already false
+            config.waitsForConnectivity = false
+        #endif
         // Polls must see the forge's current answer: GitHub marks reads
         // max-age=60, which the system cache would serve stale. Revalidation
         // is the clients' own job (GitHub: `ConditionalGetCache`).

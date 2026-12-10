@@ -111,6 +111,7 @@ public struct ConfigLoader {
         if let runtimes = partial.runtimes {
             cfg.runtimes = try parseRuntimes(runtimes, container: cfg.container, docker: cfg.docker)
         }
+        try applyHostRuntimes(&cfg)
         try parseReserve(partial.reserve, into: &cfg)
         if let healing = partial.healing { cfg.healing = try parseHealing(healing) }
         if let telemetry = partial.telemetry { cfg.telemetry = try parseTelemetry(telemetry) }

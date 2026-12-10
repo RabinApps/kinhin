@@ -30,13 +30,19 @@ extension Daemon {
     /// installed or launchctl can't say.
     public static func agentJobIsRunning(shell: ShellRunning = Shell()) async -> Bool {
         guard agentPlistURL != nil else { return false }
-        let res: ShellResult
-        do {
-            res = try await shell.run([launchctlPath, "print", "gui/\(getuid())/\(label)"], cwd: nil, timeout: 30)
-        } catch {
-            return false  // launchctl can't say: treat as no job, the caller falls back as before
-        }
-        return res.succeeded && jobIsRunning(printOutput: res.stdout)
+        #if os(Linux)
+            let active = systemctl + ["is-active", "--quiet", systemdUnitName]
+            // systemctl that can't say is treated as no job, as below.
+            return (try? await shell.run(active, cwd: nil, timeout: 30))?.succeeded ?? false
+        #else
+            let res: ShellResult
+            do {
+                res = try await shell.run([launchctlPath, "print", "gui/\(getuid())/\(label)"], cwd: nil, timeout: 30)
+            } catch {
+                return false  // launchctl can't say: treat as no job, the caller falls back as before
+            }
+            return res.succeeded && jobIsRunning(printOutput: res.stdout)
+        #endif
     }
 
     /// After an in-place upgrade the previous build's daemon keeps running its old binary in memory, and nothing

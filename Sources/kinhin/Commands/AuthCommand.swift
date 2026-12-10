@@ -72,7 +72,7 @@ enum AuthCommand {
         if let token = supplied {
             try environment.saveAccount(token, forge, name)
             environment.notifyDaemonAccount(name, token)
-            print("token stored in Keychain")
+            print("token stored in \(KeychainTokenStore.storeName)")
         } else {
             print("next: kinhin auth set --account \(name)")
         }
@@ -164,7 +164,7 @@ enum AuthCommand {
             try environment.fail(error.localizedDescription)
         }
         environment.deleteAccount(account.forge, name)
-        print("account '\(name)' removed (config entry and Keychain token)")
+        print("account '\(name)' removed (config entry and stored token)")
     }
 
     /// `auth repair`: restores this build's access to every token saved by an
@@ -324,7 +324,7 @@ enum AuthCommand {
             try environment.save(token, target.forge)
             environment.notifyDaemon(token, target.forge)
         }
-        print("\(target.label) stored in Keychain")
+        print("\(target.label) stored in \(KeychainTokenStore.storeName)")
     }
 
     /// `auth status`: check the stored token against its forge (or, with
