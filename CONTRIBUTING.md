@@ -139,6 +139,30 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 (`kinhin mobile init --force examples/<app>`), or the drift stage fails. The reference is
 [docs/mobile-fastlane.md](docs/mobile-fastlane.md).
 
+## Linux (preview)
+
+The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
+`container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
+Linux support is not released: no binary, installer or user guide yet.
+
+Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart
+from your Mac's `.build`):
+
+```bash
+docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src \
+  -e KINHIN_HOST_PLATFORM=macos swift:6.3-noble \
+  bash -c 'apt-get update -qq && apt-get install -y -qq curl && scripts/linux-test.sh'
+```
+
+- Most tests describe a Mac fleet, so Linux runs them with `KINHIN_HOST_PLATFORM=macos` (debug builds only).
+- Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.runsOnThisHost` before offering a runtime.
+- Tokens go in an owner-only, unencrypted file (`TokenFile`), and `KINHIN_TOKEN_<NAME>` variables override it.
+- `kinhin daemon install` writes a systemd user unit instead of a LaunchAgent.
+- Run Linux tests with `scripts/linux-test.sh`, not one `swift test`: XCTest there can stop for good partway through.
+- In tests, wait for a child with `waitForExit()`, not `waitUntilExit()`, which on Linux can never return.
+- Launch children with `runWithClearSignalMask()`, not `run()`: on Linux a child otherwise ignores SIGTERM.
+- Read subprocess pipes with `readPipe`, never `readabilityHandler`: on Linux it can miss end-of-file.
+
 ## Layout
 
 - One primary type per file, named after the file. Small, tightly related types (an error enum, a DTO) may share it. Extensions that add a concern go in `Type+Concern.swift`.
