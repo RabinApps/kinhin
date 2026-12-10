@@ -150,6 +150,7 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
             case "$*" in "rm -f /etc/sudoers.d/"*) exit 0 ;; esac
             exec "$@"
             """,
+            "launchctl": "echo \"launchctl $*\" >> \"$KH_LOG\"\nshift 2\nexec \"$@\"",
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
             "id": "case \"${1:-}\" in -u) echo 1000 ;; -un|-gn) echo admin ;; *) exit 1 ;; esac",
             "uname": "echo \(os)",

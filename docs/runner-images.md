@@ -57,7 +57,8 @@ A Linux image baked by an older build has no `sudo`, `unzip` or `libatomic1`: re
 
 Each runner user's agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`; GitLab: `/opt/gitlab-runner/run-N`;
 Buildkite: `/opt/buildkite-agent/run-N`; Azure DevOps: under `/opt/azure-agents`; Bitbucket: `/opt/bitbucket-runners/run-N`), and its work directory
-and credential files belong to that user only. The image is still baked once, so the provision script does not change:
+and credential files belong to that user only. In a macOS guest each runner starts in its user's own launchd context
+(`launchctl asuser`), so `nohup` works in job steps. The image is still baked once, so the provision script does not change:
 
 - Tool state in the base's home directory is copied into each runner user's home when that runner registers: mise's data,
   state and config, `~/.rustup`, `~/.cargo/bin` and `~/.cargo/env`, RubyGems' user directories (`~/.gem`,

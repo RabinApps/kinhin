@@ -268,6 +268,7 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
             case "$*" in "rm -f /etc/sudoers.d/"*) exit 0 ;; esac
             exec "$@"
             """,
+            "launchctl": "echo \"launchctl $*\" >> \"$KTEST_HOME/calls\"\nshift 2\nexec \"$@\"",
             "runuser": "echo \"runuser $*\" >> \"$KTEST_HOME/calls\"\nshift 3\nexec \"$@\"",
             "id": "case \"${1:-}\" in -u) echo 1000 ;; -un|-gn) echo admin ;; *) exit 1 ;; esac",
             "uname": "echo \(os)",

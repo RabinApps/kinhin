@@ -43,10 +43,11 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             done
             exec "$@"
             """,
+            "launchctl": "echo \"launchctl $*\" >> \"$KH_LOG\"\nshift 2\nexec \"$@\"",
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
             "id": """
             case "${1:-}" in
-              -u) echo 1000 ;;
+              -u) case "${2:-}" in kinhin-r*) echo $((600 + ${2#kinhin-r})) ;; *) echo 1000 ;; esac ;;
               -un|-gn) echo admin ;;
               *) [ -e "$KH_STATE/users/$1" ] ;;
             esac
@@ -201,6 +202,18 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 }
             }
 
+            // macOS reaches each runner user, the start included, through its own launchd context; Linux never does.
+            let launchd = calls.filter { $0.hasPrefix("launchctl ") }
+            if os == "Linux" {
+                XCTAssertTrue(launchd.isEmpty, "\(launchd)")
+            } else {
+                XCTAssertTrue(
+                    launchd.allSatisfy { $0.hasPrefix("launchctl asuser 60") && $0.contains(" sudo -H -u kinhin-r") },
+                    "\(launchd)")
+                let inner = calls.filter { $0.hasPrefix("sudo -H -u ") }
+                XCTAssertEqual(launchd.count, inner.count, "a start outside asuser: \(calls)")
+            }
+
             // Secret: written by the runner user before register reads it; nothing logs the token.
             let runAs = os == "Linux" ? "runuser -u kinhin-r1 --" : "sudo -H -u kinhin-r1 --"
             let secret = try index(calls) { $0.hasPrefix(runAs) && $0.contains("umask 077; rm -f") }
@@ -342,7 +355,11 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 name: "n", runnerCount: 2, isolatedUsers: false)
             if hostMode { body = body.replacingOccurrences(of: "cd ~/actions-runner\n", with: "") }
             let q = RunnerBootstrap.shellQuote
+            // The runners start with `nohup`, and the real one depends on who runs the test (see `NohupStub`).
+            let path = try NohupStub.path(
+                installingInto: harness.root.appendingPathComponent("nohup-bin"), before: "/usr/bin:/bin")
             let script = """
+                export PATH=\(q(path))
                 export KH_LOG=\(q(harness.log.path)) HOME=\(q(harness.admin.path))
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
                 cd \(q(agent.path))

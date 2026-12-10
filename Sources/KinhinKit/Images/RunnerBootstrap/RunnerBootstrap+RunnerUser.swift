@@ -16,7 +16,8 @@ import Foundation
 ///   runner's own group and the SSH user is given read and search access by an ACL entry instead.
 /// - `.credentials`, `.credentials_rsaparams` and `.runner` are chmod 0600 after registration (owner only).
 /// - Runner processes start through `runuser -u` (Linux, through `sudo` when the SSH user is not root) or
-///   `sudo -H -u` (macOS). `kinhin_as` rewrites the caller's PATH from the template home to the runner user's home,
+///   `launchctl asuser <uid> sudo -H -u` (macOS; `asuser` gives the process the runner user's launchd context, which
+///   `nohup` in a job needs). `kinhin_as` rewrites the caller's PATH from the template home to the runner user's home,
 ///   sets HOME and the mise, rustup and cargo variables, and forwards the variables named in `KINHIN_FORWARD_ENV`
 ///   (the shared-cache exports), so both OSes see the same environment despite sudo's `env_reset`.
 /// - Runner users get no sudo unless `runner_user_sudo: true`, which writes a `visudo`-checked, mode 0440
