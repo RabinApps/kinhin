@@ -57,7 +57,7 @@ extension KinhinConfig.ContainerConfig {
             memoryGB: Int = KinhinConfig.ContainerConfig.defaultMemoryGB, labels: [String]? = nil,
             fleetLabels: Bool? = nil, minIdle: Int = 0,
             docker: Bool = false, dockerCache: Bool = true, dockerBuildCache: Bool = false, flags: [String] = [],
-            max: Int? = nil, platform: LinuxPlatform = .arm64, enabled: Bool = true, provisionScript: String? = nil,
+            max: Int? = nil, platform: LinuxPlatform = .native, enabled: Bool = true, provisionScript: String? = nil,
             toolchains: KinhinConfig.ToolchainsConfig? = nil, dockerBuildCacheGB: Int? = nil, diskGB: Int? = nil
         ) {
             self.diskGB = diskGB

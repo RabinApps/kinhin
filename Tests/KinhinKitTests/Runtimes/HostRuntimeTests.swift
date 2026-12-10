@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The host runtime: consent-gated config, agent health, registration
 /// script shape, work-dir lifecycle, and pool routing.
 final class HostRuntimeTests: XCTestCase {
@@ -264,7 +268,7 @@ final class HostRuntimeTests: XCTestCase {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sleep")
         process.arguments = ["60"]
-        try process.run()
+        try process.runWithClearSignalMask()
         defer { if process.isRunning { process.terminate() } }
         let pidFile = runnerDir.appendingPathComponent("runner.pid")
         try Data("\(process.processIdentifier)".utf8).write(to: pidFile)
@@ -297,7 +301,7 @@ final class HostRuntimeTests: XCTestCase {
         process.arguments = [
             "-c", "sleep 60; :", "java", "--workingDirectory", runnerDir.appendingPathComponent("work").path,
         ]
-        try process.run()
+        try process.runWithClearSignalMask()
         defer { if process.isRunning { process.terminate() } }
         let pidFile = runnerDir.appendingPathComponent("runner.pid")
         try Data("\(process.processIdentifier)".utf8).write(to: pidFile)
@@ -411,7 +415,7 @@ final class HostRuntimeTests: XCTestCase {
         XCTAssertEqual(partition.caps[.tart], 1, "tart gets the remainder, at its VM shape")
     }
 
-    /// `Process.waitUntilExit()` blocks the main thread, and Foundation may
+    /// `Process.waitForExit()` blocks the main thread, and Foundation may
     /// deliver the exit on the main queue, so an async test killing its child
     /// from outside could wait forever (it hung kinhin's CI). Poll with an
     /// await instead, which frees the main thread between checks.

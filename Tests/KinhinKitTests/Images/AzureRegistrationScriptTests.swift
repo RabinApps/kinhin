@@ -75,10 +75,10 @@ final class AzureRegistrationScriptTests: XCTestCase {
             let err = Pipe()
             process.standardOutput = out
             process.standardError = err
-            try process.run()
+            try process.runWithClearSignalMask()
             let stdout = out.fileHandleForReading.readDataToEndOfFile()
             let stderr = err.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            process.waitForExit()
             return Outcome(
                 status: process.terminationStatus, stdout: String(decoding: stdout, as: UTF8.self),
                 stderr: String(decoding: stderr, as: UTF8.self))
@@ -213,8 +213,8 @@ final class AzureRegistrationScriptTests: XCTestCase {
         process.arguments = ["-c", "printf '%s' \(RunnerBootstrap.shellQuote(body)) " + pipeline]
         let output = Pipe()
         process.standardOutput = output
-        try process.run()
-        process.waitUntilExit()
+        try process.runWithClearSignalMask()
+        process.waitForExit()
         let digest = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         XCTAssertEqual(digest.trimmingCharacters(in: .whitespacesAndNewlines), String(repeating: "b", count: 64))
     }

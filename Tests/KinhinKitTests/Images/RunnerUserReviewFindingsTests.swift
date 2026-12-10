@@ -122,6 +122,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
     // MARK: R3: shared caches
 
     func testEachRunnerUserGetsItsOwnSharedCacheDirectory() async throws {
+        try XCTSkipIf(hostIsLinux, "simulates a macOS guest with BSD stat")
         let exports = RunnerBootstrap.cacheEnvExports(
             cacheEnvs: [ToolchainCacheEnv(variable: "GRADLE_USER_HOME", subdirectory: "gradle")],
             mountPath: "/mnt/cache")

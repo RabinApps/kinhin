@@ -91,7 +91,7 @@ public struct BenchmarkEnvironment: Sendable {
                 // An explicit platform (a benchmark's own) wins over the pool's, as it does for Docker.
                 guard let container = config.container else {
                     return AppleContainerRuntime(
-                        shell: shell, image: Self.defaultLinuxImage, platform: platform ?? .arm64)
+                        shell: shell, image: Self.defaultLinuxImage, platform: platform ?? .native)
                 }
                 var pool = container.defaultPool
                 if let platform { pool.platform = platform }
@@ -101,7 +101,7 @@ public struct BenchmarkEnvironment: Sendable {
                     shell: shell, image: config.docker?.image ?? Self.defaultLinuxImage,
                     cpus: config.docker?.cpus ?? KinhinConfig.DockerForgeConfig.defaultCPUs,
                     memoryGB: config.docker?.memoryGB ?? KinhinConfig.DockerForgeConfig.defaultMemoryGB,
-                    platform: platform ?? config.docker?.platform ?? .arm64)
+                    platform: platform ?? config.docker?.platform ?? .native)
             case .host:
                 return HostRuntime(shell: shell)
             }
@@ -135,12 +135,21 @@ public struct BenchmarkEnvironment: Sendable {
         }
     }
 
-    static func chipName() -> String {
-        var size = 0
-        sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
-        guard size > 0 else { return "unknown" }
-        var buffer = [UInt8](repeating: 0, count: size)
-        sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0)
-        return String(decoding: buffer.prefix(while: { $0 != 0 }), as: UTF8.self)
-    }
+    #if canImport(Darwin)
+        static func chipName() -> String {
+            var size = 0
+            sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
+            guard size > 0 else { return "unknown" }
+            var buffer = [UInt8](repeating: 0, count: size)
+            sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0)
+            return String(decoding: buffer.prefix(while: { $0 != 0 }), as: UTF8.self)
+        }
+    #else
+        static func chipName() -> String {
+            // The chip name only labels a report; "unknown" is a fine answer.
+            let info = (try? String(contentsOfFile: "/proc/cpuinfo", encoding: .utf8)) ?? ""
+            let line = info.split(separator: "\n").first { $0.hasPrefix("model name") }
+            return line?.split(separator: ":").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? "unknown"
+        }
+    #endif
 }

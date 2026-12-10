@@ -10,14 +10,11 @@ let package = Package(
     ],
     products: [
         .executable(name: "kinhin", targets: ["kinhin"]),
-        .executable(name: "kinhin-app", targets: ["kinhin-app"]),
         .library(name: "KinhinKit", targets: ["KinhinKit"]),
     ],
     dependencies: [
         // YAML parsing for the config file.
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.2"),
-        // Self-updater for the menu bar app (download, EdDSA check, in-place install, relaunch).
-        .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.10.0"),
         // OpenTelemetry (opt-in metrics, traces and logs over OTLP, local Prometheus endpoint). The SDK and
         // the OTLP/Prometheus exporters are pinned exactly: metrics and logs are still maturing upstream.
         .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", exact: "2.6.0"),
@@ -25,6 +22,8 @@ let package = Package(
         // The gRPC channel the OTLP gRPC exporters take (same pin as opentelemetry-swift's own).
         .package(url: "https://github.com/grpc/grpc-swift.git", exact: "1.27.6"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.80.0"),
+        // CryptoKit's API where CryptoKit does not exist (Linux).
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
     ],
     targets: [
         // `swift package --disable-sandbox dev`: runs scripts/dev-run.sh.
@@ -50,25 +49,9 @@ let package = Package(
                 .product(name: "GRPC", package: "grpc-swift"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             ],
             path: "Sources/KinhinKit"
-        ),
-        // Menu bar application.
-        .executableTarget(
-            name: "kinhin-app",
-            dependencies: [
-                "KinhinKit",
-                .product(name: "Sparkle", package: "Sparkle"),
-            ],
-            path: "Sources/kinhin-app",
-            // Forge brand marks and the String Catalog; scripts/build-app.sh
-            // copies the resulting bundle into the .app (see ForgeIcon) and
-            // hoists its *.lproj folders into the app's own Resources so
-            // `Bundle.main` resolves localized strings.
-            resources: [
-                .copy("Resources/ForgeIcons"),
-                .process("Resources/Localizable.xcstrings"),
-            ]
         ),
         // Headless CLI.
         .executableTarget(
@@ -96,6 +79,45 @@ let package = Package(
             dependencies: ["kinhin", "KinhinTestSupport"],
             path: "Tests/KinhinCLITests"
         ),
+    ],
+    // Strict concurrency on: every mutable field is Mutex-guarded or an
+    // immutable Sendable collaborator, so the compiler verifies isolation.
+    swiftLanguageModes: [.v6]
+)
+
+// Foundation cannot compress on Linux; gzip goes through the system zlib.
+#if os(Linux)
+package.targets += [.systemLibrary(name: "CZlib", path: "Sources/CZlib")]
+package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CZlib")
+#endif
+
+// The menu bar app, its tests and Sparkle exist only on macOS; Linux builds the engine and CLI.
+#if os(macOS)
+package.products += [
+    .executable(name: "kinhin-app", targets: ["kinhin-app"]),
+]
+package.dependencies += [
+    // Self-updater for the menu bar app (download, EdDSA check, in-place install, relaunch).
+    .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.10.0"),
+]
+package.targets += [
+        // Menu bar application.
+        .executableTarget(
+            name: "kinhin-app",
+            dependencies: [
+                "KinhinKit",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
+            path: "Sources/kinhin-app",
+            // Forge brand marks and the String Catalog; scripts/build-app.sh
+            // copies the resulting bundle into the .app (see ForgeIcon) and
+            // hoists its *.lproj folders into the app's own Resources so
+            // `Bundle.main` resolves localized strings.
+            resources: [
+                .copy("Resources/ForgeIcons"),
+                .process("Resources/Localizable.xcstrings"),
+            ]
+        ),
         .testTarget(
             name: "KinhinAppTests",
             dependencies: ["kinhin-app", "KinhinTestSupport"],
@@ -110,8 +132,5 @@ let package = Package(
                 ])
             ]
         ),
-    ],
-    // Strict concurrency on: every mutable field is Mutex-guarded or an
-    // immutable Sendable collaborator, so the compiler verifies isolation.
-    swiftLanguageModes: [.v6]
-)
+]
+#endif

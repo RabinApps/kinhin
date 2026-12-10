@@ -140,6 +140,7 @@ final class RunnerUserHardeningTests: XCTestCase {
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
                 sudo() { printf '%s\\n' "$@"; }
+                runuser() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 true
                 """
             let result = try await bash(script)
