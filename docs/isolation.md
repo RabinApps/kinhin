@@ -89,7 +89,7 @@ Apple's license allows only two macOS VMs at a time on a Mac ([why this matters]
 A [task](tasks.md) runs as a process on your Mac under Anthropic's
 [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) (`srt`), which generates a Seatbelt profile.
 Each run gets a private directory, deleted afterwards, and an environment holding only locale and terminal variables plus
-the task's own. There is no separate macOS user.
+the task's own `env`; its `secrets` are [files](tasks.md#secrets) in that directory. There is no separate macOS user.
 
 | `profile` | Writable beyond the run's own directory | Network |
 | --------- | --------------------------------------- | ------- |
@@ -112,8 +112,10 @@ the task's own. There is no separate macOS user.
   credentials such as `~/.aws` or `~/.config/gh`. With any allowed host, it can send them there.
 - **Reading other processes.** A task can list your processes and read their arguments and environment variables.
   System binaries such as `/bin/sh` hide their variables; `node`, Python and Homebrew tools do not. So it can read
-  another task's `env` and `secrets` while such a tool runs, and tokens your own programs inherited. Do not run code
-  you do not trust in the sandbox next to anything holding a secret.
+  another task's `env` while such a tool runs, and tokens your own programs inherited. A task's `secrets` are
+  [files](tasks.md#secrets) in its own run directory, which other runs cannot read, unless the task's own script puts
+  a value into a variable or an argument. Do not run code you do not trust in the sandbox next to a process holding a
+  secret that way.
 - **Local services on an allowed address.** `network:` names hosts, not ports: `localhost` or `127.0.0.1` opens every
   service listening there. An allowed name that resolves to a private (LAN) address is also dialed.
 - **The `node` and `xcode` profiles write directories shared with you and other tasks,** so a task can poison a cache,
@@ -157,7 +159,7 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 
 | Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
 | --- | --- | --- |
-| Task sandbox (`srt` 0.0.83) | Decoy SSH key, support directory, sibling run, Keychain item; writes outside the run; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading unlisted files; reading other processes' environment; planting caches under `node` and `xcode`; the `.git` rename; a detached process; every port of an allowed loopback address |
+| Task sandbox (`srt` 0.0.83) | Decoy SSH key, support directory, sibling run and its secret files, Keychain item; writes outside the run; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading unlisted files; reading other processes' environment (`env:`, not secrets); planting caches under `node` and `xcode`; the `.git` rename; a detached process; every port of an allowed loopback address |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching another instance's ports over the shared virtual network |
 

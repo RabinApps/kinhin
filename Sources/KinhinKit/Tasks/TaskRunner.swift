@@ -92,16 +92,17 @@ public struct TaskRunner: Sendable {
         _ task: TaskDefinition, record: inout TaskRunRecord, attempt: Int, log: inout TaskLogBuffer,
         onOutput: (@Sendable (String) -> Void)?
     ) async -> Outcome {
-        let environment: [String: String]
+        let secretValues: [String: String]
         do {
-            environment = try resolveEnvironment(task)
+            secretValues = try resolveSecrets(task)
         } catch {
             return .failed(error.localizedDescription, retryable: false)
         }
         let execution: any TaskExecution
         do {
             execution = try await executor.start(
-                TaskExecutionRequest(task: task, runID: record.id, attempt: attempt, environment: environment))
+                TaskExecutionRequest(
+                    task: task, runID: record.id, attempt: attempt, environment: task.env, secrets: secretValues))
         } catch is CancellationError {
             return .cancelled
         } catch let error as TaskError {
@@ -184,19 +185,19 @@ public struct TaskRunner: Sendable {
         }
     }
 
-    // MARK: - Environment, outcome, persistence
+    // MARK: - Secrets, outcome, persistence
 
-    /// `env` plus each secret read from the Keychain.
-    private func resolveEnvironment(_ task: TaskDefinition) throws -> [String: String] {
-        var environment = task.env
+    /// Each secret read from the Keychain, by the name its file gets.
+    private func resolveSecrets(_ task: TaskDefinition) throws -> [String: String] {
+        var values: [String: String] = [:]
         for (name, item) in task.secrets {
             guard let value = try secrets.secret(item: item) else {
                 throw TaskError.secretMissing(env: name, item: item)
             }
             LogRedactor.registerSecret(value)
-            environment[name] = value
+            values[name] = value
         }
-        return environment
+        return values
     }
 
     private func finish(_ record: inout TaskRunRecord, outcome: Outcome, timeout: TimeInterval) {

@@ -220,7 +220,8 @@ extension ConfigLoader {
         return raw
     }
 
-    /// `secrets:` maps an environment variable to the name of a Keychain item; the value is never in the file.
+    /// `secrets:` maps a name (letters, digits, `_`: the name of the file the run reads) to a Keychain item; the value
+    /// is never in the config file.
     private static func parseTaskSecrets(_ raw: [String: String], key: String) throws -> [String: String] {
         var result: [String: String] = [:]
         for (name, item) in raw {

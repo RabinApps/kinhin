@@ -2,8 +2,8 @@ import Foundation
 
 /// Runs a task on this Mac, in a scratch working directory, through `ShellRunning`.
 ///
-/// The command and every environment value reach `/bin/sh` on stdin, not in argv, so secrets never show in `ps`.
-/// The process starts from a clean environment (`env -i` plus `PATH`, `HOME`, `LANG` and the task's own variables), so
+/// The command and every environment value reach `/bin/sh` on stdin, not in argv, and secrets are files beside the
+/// working directory (`TaskSecretFiles`), never variables. The process starts from a clean environment (`env -i` plus `PATH`, `HOME`, `LANG` and the task's own variables), so
 /// the daemon's environment (tokens a dev run passes in) does not leak into a task. This is the executor for
 /// `isolation: none`; it provides no isolation.
 public struct HostTaskExecutor: TaskExecutor {
@@ -25,8 +25,20 @@ public struct HostTaskExecutor: TaskExecutor {
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
-        let workDirectory = workRoot.appendingPathComponent(request.runID, isDirectory: true)
-        try Paths.createPrivateDirectory(workDirectory)
+        let scratch = workRoot.appendingPathComponent(request.runID, isDirectory: true)
+        let workDirectory = scratch.appendingPathComponent("work", isDirectory: true)
+        let secrets = scratch.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true)
+        var request = request
+        do {
+            try Paths.createPrivateDirectory(workDirectory)
+            if !request.secrets.isEmpty {
+                try TaskSecretFiles.write(request.secrets, to: secrets)
+                request.environment[TaskSecretFiles.variable] = secrets.path
+            }
+        } catch {
+            TaskSecretFiles.remove(secrets)
+            throw error
+        }
         let (stream, continuation) = AsyncStream<String>.makeStream()
         let script = Self.script(for: request)
         let shell = self.shell
@@ -39,7 +51,7 @@ public struct HostTaskExecutor: TaskExecutor {
             return result.exitCode
         }
         return HostTaskExecution(
-            output: stream, process: process, workDirectory: workDirectory, scratch: workDirectory)
+            output: stream, process: process, workDirectory: workDirectory, scratch: scratch)
     }
 
     /// `/usr/bin/env -i PATH=… HOME=… LANG=… /bin/sh -s`: nothing secret, nothing the task's author wrote.
@@ -73,7 +85,7 @@ struct HostTaskExecution: TaskExecution {
     let output: AsyncStream<String>
     let process: Task<Int32, Error>
     let workDirectory: URL
-    /// Removed by `destroy()`: the working directory, or the sandbox's per-run directory around it.
+    /// Removed by `destroy()`: the run's directory, holding the working directory and the secrets.
     let scratch: URL
 
     func wait() async throws -> Int32 {
@@ -128,6 +140,8 @@ struct HostTaskExecution: TaskExecution {
     func destroy() async {
         process.cancel()
         let directory = scratch
+        // First and on its own: whatever else cannot be removed, the secrets go.
+        TaskSecretFiles.remove(directory.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true))
         bestEffort("tasks", "removing \(directory.lastPathComponent)") {
             if FileManager.default.fileExists(atPath: directory.path) {
                 try FileManager.default.removeItem(at: directory)

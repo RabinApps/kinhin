@@ -6,15 +6,22 @@ public struct TaskExecutionRequest: Sendable, Equatable {
     public var runID: String
     /// 1-based.
     public var attempt: Int
-    /// The task's `env` and its resolved `secrets`. An executor hands these to the process as environment (or
-    /// stdin), never as command-line arguments, which `ps` lists.
+    /// The task's `env`. An executor hands these to the process as environment (or stdin), never as command-line
+    /// arguments, which `ps` lists.
     public var environment: [String: String]
+    /// The task's resolved `secrets`, by name. An executor puts each in an owner-only file (`TaskSecretFiles`), never
+    /// in the environment or on a command line, and removes the files after the run.
+    public var secrets: [String: String]
 
-    public init(task: TaskDefinition, runID: String, attempt: Int, environment: [String: String]) {
+    public init(
+        task: TaskDefinition, runID: String, attempt: Int, environment: [String: String],
+        secrets: [String: String] = [:]
+    ) {
         self.task = task
         self.runID = runID
         self.attempt = attempt
         self.environment = environment
+        self.secrets = secrets
     }
 }
 

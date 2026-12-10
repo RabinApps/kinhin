@@ -55,11 +55,11 @@ struct SandboxHostileFixture {
 
     func start(
         _ script: String, id: String = "attacker", profile: SandboxProfile = .generic, network: [String] = [],
-        environment: [String: String] = [:]
+        environment: [String: String] = [:], secrets: [String: String] = [:]
     ) async throws -> any TaskExecution {
         let task = TaskDefinition(name: id, run: script, isolation: .shared, network: network, profile: profile)
         return try await executor.start(
-            TaskExecutionRequest(task: task, runID: id, attempt: 1, environment: environment))
+            TaskExecutionRequest(task: task, runID: id, attempt: 1, environment: environment, secrets: secrets))
     }
 
     /// Runs `script` as one sandboxed task and returns its output once its directory is gone.

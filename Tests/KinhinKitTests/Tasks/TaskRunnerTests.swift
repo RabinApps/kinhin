@@ -109,7 +109,8 @@ final class TaskRunnerTests: XCTestCase {
                 $0.secrets = ["API_KEY": "key-item"]
             }, trigger: .manual)
         XCTAssertEqual(record.status, .succeeded)
-        XCTAssertEqual(executor.requests.first?.environment, ["A": "1", "API_KEY": "value-123456"])
+        XCTAssertEqual(executor.requests.first?.environment, ["A": "1"], "a secret is never a variable")
+        XCTAssertEqual(executor.requests.first?.secrets, ["API_KEY": "value-123456"])
         let log = await store.log(runID: record.id) ?? ""
         let stored = try JSONEncoder().encode(await store.history(of: "t"))
         XCTAssertFalse(String(decoding: stored, as: UTF8.self).contains("value-123456"))

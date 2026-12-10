@@ -64,6 +64,14 @@ carries only command output, so JSON stays parseable.
 - Never run `kinhin reset` without the user explicitly asking for it, and never add `--yes` yourself:
   interactive runs confirm twice (plan + typed `reset`), and scripts must opt in deliberately.
 
+## Tasks
+
+`kinhin task add|list|run|logs|history|enable|disable|set-secret` manages cron jobs and one-off commands (builds newer
+than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files, not environment variables: the script reads
+`"$KINHIN_SECRETS_DIR/NAME"`. When you write or port a script, do not `export` the value or pass it as a program
+argument, which a concurrent sandboxed task could read. Never ask the user to paste a secret value into the chat:
+`kinhin task set-secret ITEM` prompts for it.
+
 ## Safety
 
 - Do not run `cleanup --yes`, `stop` or `daemon uninstall` on a fleet serving live jobs without confirming with the user.

@@ -24,11 +24,11 @@ public struct SrtLauncher: Sendable {
         self.callerEnvironment = callerEnvironment
     }
 
-    /// Prepares `script` (shell text) to run in `directory`. `environment` is the run's own variables, secrets
-    /// included: they go into the script file, never onto a command line.
+    /// Prepares `script` (shell text) to run in `directory`. `environment` is the run's own variables, which go into
+    /// the script file, never onto a command line. `secrets` become files the run finds through `KINHIN_SECRETS_DIR`.
     public func prepare(
         script: String, environment: [String: String], profile: SandboxProfile, directory: SandboxTaskDirectory,
-        allowedDomains: [String] = [], isolatedFrom: [String] = []
+        allowedDomains: [String] = [], isolatedFrom: [String] = [], secrets: [String: String] = [:]
     ) async throws -> Launch {
         if let limit = SandboxLimit.required(by: script) { throw SandboxError.unavailable(limit) }
         let tools = try await requirements.resolve()
@@ -37,6 +37,12 @@ public struct SrtLauncher: Sendable {
             profile, directory: directory, host: host, allowedDomains: allowedDomains, isolatedFrom: isolatedFrom)
         try Paths.writePrivateFile(try SrtSettings(policy: policy).encoded(), to: directory.settingsFile)
         if profile == .xcode { try writeShims(into: directory) }
+
+        var environment = environment
+        if !secrets.isEmpty {
+            try TaskSecretFiles.write(secrets, to: directory.secrets)
+            environment[TaskSecretFiles.variable] = directory.secrets.path
+        }
 
         // Before the run's own variables, which win.
         var lines = ["exec 2>&1", "export GIT_TEMPLATE_DIR=\(Self.quoted(directory.gitTemplate.path))"]

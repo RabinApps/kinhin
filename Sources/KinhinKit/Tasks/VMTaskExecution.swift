@@ -53,6 +53,7 @@ struct VMTaskExecution: TaskExecution {
         for (name, value) in variables.sorted(by: { $0.key < $1.key }) {
             lines.append("export \(name)=\(HostTaskExecutor.singleQuoted(value))")
         }
+        lines += TaskSecretFiles.guestLines(request.secrets)
         lines.append("cd \(TaskGuest.workDirectory) || exit 125")
         lines.append(request.task.run)
         lines.append("} </dev/null")

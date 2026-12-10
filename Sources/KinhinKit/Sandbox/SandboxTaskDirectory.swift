@@ -1,7 +1,7 @@
 import Foundation
 
 /// One sandboxed run's private directory: `work/`, `home/`, `tmp/` and `dd/` are writable by the run; the root, which
-/// holds the settings, the script, the PATH shims and git's empty template, is not.
+/// holds the settings, the script, the secrets, the PATH shims and git's empty template, is not.
 ///
 /// This is used instead of a per-task macOS user. Seatbelt already confines writes to these directories and the other
 /// runs' directories are unreadable, without the root rights creating a user needs. What it cannot separate is what
@@ -21,6 +21,8 @@ public struct SandboxTaskDirectory: Sendable, Equatable {
     public var shims: URL { root.appendingPathComponent("bin", isDirectory: true) }
     /// Empty. `git clone` and `git init` copy their template's hooks into the new repository, which `srt` denies.
     public var gitTemplate: URL { root.appendingPathComponent("git-template", isDirectory: true) }
+    /// One owner-only file per secret; the run reads them and cannot change them.
+    public var secrets: URL { root.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true) }
     public var settingsFile: URL { root.appendingPathComponent("srt.json") }
     public var script: URL { root.appendingPathComponent("run.sh") }
     public var supervisor: URL { root.appendingPathComponent("supervise.sh") }
@@ -34,6 +36,7 @@ public struct SandboxTaskDirectory: Sendable, Equatable {
 
     public func remove() {
         let root = self.root
+        TaskSecretFiles.remove(secrets)
         bestEffort("sandbox", "removing \(root.lastPathComponent)") {
             if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
         }

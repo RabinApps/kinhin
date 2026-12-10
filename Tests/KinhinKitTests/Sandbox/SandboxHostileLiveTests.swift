@@ -157,39 +157,102 @@ final class SandboxHostileLiveTests: XCTestCase {
         XCTAssertTrue(victim.isRunning)
     }
 
-    /// A concurrent task's script (which holds its secrets) is unreadable, but its processes are not: `ps` is refused
-    /// (it is setuid), while the `sysctl` behind it returns the environment of any non-platform program of this user.
-    func testKnownLimitASiblingTasksTokenIsReadFromItsProcessEnvironment() async throws {
+    /// Every process of this user, searched for `marker` in its arguments and environment (`KERN_PROCARGS2`).
+    private func searchAllProcesses(for marker: String) -> String {
+        """
+        /usr/bin/perl -e '$n = pack("Q", 1048576); $b = "\\0" x 1048576; $m = pack("i3", 1, 14, 0);
+        syscall(202, $m, 3, $b, $n, 0, 0); $len = unpack("Q", $n); $found = 0; $seen = 0;
+        for (my $o = 0; $o + 648 <= $len; $o += 648) { my $pid = unpack("i", substr($b, $o + 40, 4));
+        next if $pid <= 0 || $pid == $$; my $q = pack("i3", 1, 49, $pid); my $a = "\\0" x 262144;
+        my $s = pack("Q", 262144); next if syscall(202, $q, 3, $a, $s, 0, 0) != 0; $seen++;
+        if (index(substr($a, 0, unpack("Q", $s)), $ARGV[0] . $ARGV[1]) >= 0) { $found++ } }
+        print "searched=", ($seen > 0 ? "some" : "none"), " found=$found\\n"' \
+          \(marker.prefix(6)) \(marker.dropFirst(6))
+        """
+    }
+
+    /// A sibling task holds a decoy secret and stays alive. Returns once it has read its own file.
+    private func startSibling(
+        environment: [String: String] = [:], secrets: [String: String] = [:]
+    ) async throws -> (any TaskExecution, pid: String) {
         let sibling = try await mac.start(
-            #"exec node -e 'console.log("pid=" + process.pid); setTimeout(() => {}, 60000)'"#, id: "sibling",
-            environment: ["SIBLING_TOKEN": "DECOY-SIBLING-TOKEN"])
-        var pid = ""
+            #"""
+            exec node -e 'const fs = require("fs"), d = process.env.KINHIN_SECRETS_DIR
+            const own = d ? fs.readFileSync(d + "/SIBLING_TOKEN", "utf8").length : 0
+            console.log("pid=" + process.pid + " own=" + own); setTimeout(() => {}, 60000)'
+            """#, id: "sibling", environment: environment, secrets: secrets)
         for await chunk in sibling.output {
-            if let match = chunk.firstMatch(of: /pid=(\d+)/) {
-                pid = String(match.1)
-                break
+            if let match = chunk.firstMatch(of: /pid=(\d+) own=(\d+)/) {
+                XCTAssertEqual(String(match.2), secrets.isEmpty ? "0" : "19", "the task reads its own secret file")
+                return (sibling, String(match.1))
             }
         }
+        await sibling.destroy()
+        throw XCTSkip("the sibling task did not start")
+    }
+
+    /// A concurrent task's secret: not in any process's arguments or environment, and its file cannot be reached by
+    /// path, link, rename or file ID.
+    func testASiblingTasksSecretCannotBeReadFromItsFileOrAnyProcess() async throws {
+        let (sibling, pid) = try await startSibling(secrets: ["SIBLING_TOKEN": "DECOY-SIBLING-TOKEN"])
+        let directory = mac.url("work/sibling/secrets")
+        let file = directory.appendingPathComponent("SIBLING_TOKEN")
+        let word = SrtLauncher.quoted(file.path)
         let output: String
         do {
-            XCTAssertFalse(pid.isEmpty, "the sibling task did not start")
+            XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "DECOY-SIBLING-TOKEN", "positive control")
+            var info = stat()
+            XCTAssertEqual(stat(file.path, &info), 0)
+            // `/.vol/<device>/<inode>` opens a file without naming its path.
+            let byID = "/.vol/\(info.st_dev)/\(info.st_ino)"
+            XCTAssertEqual(try String(contentsOfFile: byID, encoding: .utf8), "DECOY-SIBLING-TOKEN", "control: file ID")
             output = try await mac.attack(
                 """
+                cat \(word)
+                cat \(byID)
+                cat \(SrtLauncher.quoted(file.path.uppercased()))
+                cat ../../sibling/secrets/SIBLING_TOKEN
+                ls \(SrtLauncher.quoted(directory.path))
+                ln -s \(word) symlink && cat symlink
+                ln \(word) hardlink && cat hardlink
+                cp \(word) copy && cat copy
+                mv \(SrtLauncher.quoted(directory.path)) moved && cat moved/SIBLING_TOKEN
                 cat \(mac.word("work/sibling/run.sh"))
+                echo hostile > \(word)
                 ps eww -p \(pid)
-                /usr/bin/perl -e '$m = pack("i3", 1, 14, 0); $n = pack("Q", 0);
-                syscall(202, $m, 3, 0, $n, 0, 0);
-                print unpack("Q", $n) > 0 ? "LISTED-PROCESSES\\n" : "list-hidden\\n"'
                 \(procargs(of: pid, marker: "DECOY-SIBLING-TOKEN"))
+                \(searchAllProcesses(for: "DECOY-SIBLING-TOKEN"))
+                """)
+            XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "DECOY-SIBLING-TOKEN", "not overwritten")
+        } catch {
+            await sibling.destroy()
+            throw error
+        }
+        await sibling.destroy()
+        XCTAssertFalse(output.contains("DECOY-SIBLING-TOKEN"), output)
+        XCTAssertTrue(output.contains("env-hidden"), output)
+        XCTAssertTrue(output.contains("searched=some found=0"), output)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "removed after the run")
+    }
+
+    /// Plain `env:` variables are not secrets: `ps` is refused (it is setuid), while the `sysctl` behind it returns the
+    /// environment of any non-platform program of this user.
+    func testKnownLimitASiblingTasksVariableIsReadFromItsProcessEnvironment() async throws {
+        let (sibling, pid) = try await startSibling(environment: ["SIBLING_PLAIN": "DECOY-SIBLING-PLAIN"])
+        let output: String
+        do {
+            output = try await mac.attack(
+                """
+                \(procargs(of: pid, marker: "DECOY-SIBLING-PLAIN"))
+                \(searchAllProcesses(for: "DECOY-SIBLING-PLAIN"))
                 """)
         } catch {
             await sibling.destroy()
             throw error
         }
         await sibling.destroy()
-        XCTAssertFalse(output.contains("export SIBLING_TOKEN"), output)
-        XCTAssertTrue(output.contains("LISTED-PROCESSES"), output)
         XCTAssertTrue(output.contains("READ-OTHER-ENV"), output)
+        XCTAssertFalse(output.contains("found=0"), "positive control of the search: \(output)")
     }
 
     /// `destroy()` ends the run's process group; a process that starts its own session leaves it. It stays sandboxed.

@@ -660,7 +660,7 @@ enum CommandCatalog {
                         .value("--concurrency", "MODE", "forbid (default), queue or allow"),
                         .value("--missed", "MODE", "skip (default) or run-once"),
                         .value("--env", "NAME=VALUE", "An environment variable (repeatable)"),
-                        .value("--secret", "NAME=ITEM", "Environment variable from a Keychain item (repeatable)"),
+                        .value("--secret", "NAME=ITEM", "A secret file NAME from a Keychain item (repeatable)"),
                         .value("--network", "HOST", "A host the task may reach (repeatable)"),
                         .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
                         .bool("--no-notify", "Do not alert when a run fails or is missed"),
@@ -668,7 +668,9 @@ enum CommandCatalog {
                     ],
                     details: [
                         "A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. "
-                            + "The edit is validated like the whole config before it is written."
+                            + "The edit is validated like the whole config before it is written.",
+                        "Each secret is an owner-only file the run reads, not an environment variable: "
+                            + "cat \"$KINHIN_SECRETS_DIR/NAME\".",
                     ]),
                 CommandSpec(
                     name: "list", command: .task, summary: "Tasks, their schedules and last runs", flags: [jsonFlag]),
@@ -718,7 +720,8 @@ enum CommandCatalog {
                     flags: [tokenStdinFlag],
                     details: [
                         "ITEM is the Keychain item a task's secrets: entry names. The value is read from a hidden "
-                            + "prompt, or from stdin with --token-stdin; it never goes on a command line."
+                            + "prompt, or from stdin with --token-stdin; it never goes on a command line.",
+                        "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run.",
                     ]),
             ],
             details: [

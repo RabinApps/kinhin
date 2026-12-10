@@ -24,8 +24,10 @@ final class VMTaskExecutorTests: XCTestCase {
                 containerPath: "/fake/container"))
     }
 
-    private func request(_ task: TaskDefinition, environment: [String: String] = [:]) -> TaskExecutionRequest {
-        TaskExecutionRequest(task: task, runID: "r1", attempt: 1, environment: environment)
+    private func request(
+        _ task: TaskDefinition, environment: [String: String] = [:], secrets: [String: String] = [:]
+    ) -> TaskExecutionRequest {
+        TaskExecutionRequest(task: task, runID: "r1", attempt: 1, environment: environment, secrets: secrets)
     }
 
     private func drain(_ execution: any TaskExecution) async -> String {
@@ -52,6 +54,36 @@ final class VMTaskExecutorTests: XCTestCase {
         await execution.destroy()
         XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
         XCTAssertNil(tart.vms["kinhintask-r1-1"])
+    }
+
+    func testSecretsReachTheGuestAsFilesNotVariables() async throws {
+        let task = TaskDefinition(name: "t", run: "true")
+        let execution = try await executor().start(request(task, secrets: ["TOKEN": "decoy'secret"]))
+        _ = await drain(execution)
+        _ = try await execution.wait()
+        let script = try XCTUnwrap(ssh.streamedScripts.first)
+        XCTAssertFalse(script.contains("export TOKEN"), script)
+        XCTAssertTrue(script.contains(#"printf '%s' 'decoy'\''secret' > "$kinhin_secrets/TOKEN""#), script)
+        XCTAssertTrue(script.contains(#"export KINHIN_SECRETS_DIR="$kinhin_secrets""#), script)
+        await execution.destroy()
+    }
+
+    /// The same lines the guest reads, through a real shell.
+    func testGuestSecretLinesMakeOwnerOnlyFilesAndRemoveThemWhenTheScriptEnds() async throws {
+        let home = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }  // temp files
+        var lines = TaskSecretFiles.guestLines(["TOKEN": "decoy 'one'\n$(echo no)", "OTHER": "two"])
+        lines += [
+            #"stat -f %Lp "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/TOKEN""#,
+            #"cat "$KINHIN_SECRETS_DIR/TOKEN" "$KINHIN_SECRETS_DIR/OTHER""#,
+            "umask",
+        ]
+        let result = try await Shell().run(
+            ["/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=/usr/bin:/bin", "/bin/bash", "-s"],
+            input: Data((lines.joined(separator: "\n") + "\n").utf8), cwd: nil, timeout: 30)
+        XCTAssertTrue(result.succeeded, result.stderr)
+        XCTAssertEqual(result.stdout, "700\n600\ndecoy 'one'\n$(echo no)two0022\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent("kinhin-secrets").path))
     }
 
     func testANetworkAllowListIsRefusedBeforeAnythingStarts() async throws {
@@ -110,13 +142,13 @@ final class VMTaskExecutorTests: XCTestCase {
     func testAContainerGetsTheScriptOnStdinAndItsExitCode() async throws {
         shell.scriptedResponses = [
             ScriptedResponse(
-                whenContainsAll: ["exec", "export K="], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
+                whenContainsAll: ["exec", "kinhin-secrets"], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
             ScriptedResponse(whenContainsAll: ["list", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
             ScriptedResponse(
                 whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-r1-1\n", stderr: "")),
         ]
         let task = TaskDefinition(name: "t", run: "false", runtime: .container, image: "tools:1")
-        let execution = try await executor().start(request(task, environment: ["K": "s3cret"]))
+        let execution = try await executor().start(request(task, secrets: ["K": "s3cret"]))
         let output = await drain(execution)
         let code = try await execution.wait()
         XCTAssertEqual(code, 3)

@@ -31,6 +31,25 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertEqual(mode as? Int, 0o600)
     }
 
+    func testSecretsAreOwnerOnlyFilesTheScriptDoesNotName() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        let launch = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory,
+            secrets: ["API_KEY": "decoy-secret"])
+        let file = fixture.directory.secrets.appendingPathComponent("API_KEY")
+        XCTAssertEqual(try text(file), "decoy-secret")
+        let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]
+        XCTAssertEqual(mode as? Int, 0o600)
+        let script = try text(fixture.directory.script)
+        XCTAssertFalse(script.contains("decoy-secret"), script)
+        XCTAssertTrue(script.contains("export KINHIN_SECRETS_DIR='\(fixture.directory.secrets.path)'"), script)
+        XCTAssertFalse(launch.argv.joined(separator: " ").contains("decoy-secret"))
+        XCTAssertFalse(launch.policy.writable.contains { fixture.directory.secrets.path.hasPrefix($0 + "/") })
+        fixture.directory.remove()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testGitGetsAnEmptyTemplateThatTheRunMayReplace() async throws {
         let fixture = try SandboxFixture()
         defer { fixture.remove() }

@@ -13,6 +13,12 @@ final class FakeTaskExecutorContractTests: XCTestCase {
             environment: env)
     }
 
+    private func secretRequest(_ run: String, runID: String = "run1") -> TaskExecutionRequest {
+        TaskExecutionRequest(
+            task: TaskDefinition(name: "t", run: run, isolation: .none), runID: runID, attempt: 1, environment: [:],
+            secrets: ["API_KEY": "decoy-secret\n'quoted'"])
+    }
+
     private func real() -> HostTaskExecutor {
         HostTaskExecutor(shell: Shell(), workRoot: TaskTestDates.temporaryDirectory())
     }
@@ -103,12 +109,47 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         await execution.destroy()
     }
 
+    func testASecretIsAnOwnerOnlyFileAndNeverAVariableOrAnArtifact() async throws {
+        let root = TaskTestDates.temporaryDirectory()
+        let execution = try await HostTaskExecutor(shell: Shell(), workRoot: root).start(
+            secretRequest(
+                """
+                stat -f %Lp "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/API_KEY"
+                cat "$KINHIN_SECRETS_DIR/API_KEY"; echo
+                env | grep -c decoy-secret
+                ln -s "$KINHIN_SECRETS_DIR/API_KEY" link
+                """))
+        async let text = Self.collect(execution)
+        _ = try await execution.wait()
+        let output = await text
+        XCTAssertEqual(output, "700\n600\ndecoy-secret\n'quoted'\n0\n")
+        let collected = try await execution.collectArtifacts(
+            matching: ["*", "*/*"], into: TaskTestDates.temporaryDirectory())
+        XCTAssertEqual(collected, [], "neither the secrets nor a link to one is collected")
+        let secrets = root.appendingPathComponent("run1/secrets")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: secrets.path))
+        await execution.destroy()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: secrets.path))
+    }
+
+    func testASecretIsNeitherInTheScriptNorInArgv() async throws {
+        let shell = ArgvRecordingShell()
+        let root = TaskTestDates.temporaryDirectory()
+        let execution = try await HostTaskExecutor(shell: shell, workRoot: root).start(secretRequest("true"))
+        _ = try await execution.wait()
+        let call = try XCTUnwrap(shell.calls.first)
+        XCTAssertFalse((call.argv.joined(separator: " ") + call.input).contains("decoy-secret"))
+        XCTAssertTrue(
+            call.input.contains("export KINHIN_SECRETS_DIR='\(root.appendingPathComponent("run1/secrets").path)'"))
+        await execution.destroy()
+    }
+
     func testDestroyRemovesTheWorkingDirectory() async throws {
         let root = TaskTestDates.temporaryDirectory()
         let execution = try await HostTaskExecutor(shell: Shell(), workRoot: root).start(
             request("touch x", runID: "run1"))
         _ = try await execution.wait()
-        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("run1/x").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("run1/work/x").path))
         await execution.destroy()
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("run1").path))
     }

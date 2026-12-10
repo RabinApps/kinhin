@@ -22,7 +22,9 @@ file, and the daemon picks up edits without a restart.
 ```yaml
 tasks:
   - name: nightly-report
-    run: curl -fsS https://api.example.com/report > report.json
+    run: |
+      printf 'Authorization: Bearer %s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" |
+        curl -fsS -H @- https://api.example.com/report > report.json
     schedule:
       cron: "30 2 * * *"
       timezone: Europe/Berlin
@@ -35,7 +37,7 @@ tasks:
     env:
       REGION: eu
     secrets:
-      API_TOKEN: report-token # variable name: Keychain item name
+      API_TOKEN: report-token # file name: Keychain item name
     artifacts: [report.json]
 ```
 
@@ -53,10 +55,30 @@ tasks:
 | `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. | `forbid` |
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
-| `secrets` | A map of variable name to Keychain item name. Store the value with `kinhin task set-secret ITEM`. | none |
+| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets). Store the value with `kinhin task set-secret ITEM`. | none |
 | `network` | Hosts a sandboxed task may reach, on top of the profile's. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). | none |
 | `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
+
+## Secrets
+
+A secret reaches a run as a file, not as an environment variable. `KINHIN_SECRETS_DIR` holds the directory, and each
+entry of `secrets:` is one file in it, named after the entry:
+
+```bash
+cat "$KINHIN_SECRETS_DIR/API_TOKEN"
+```
+
+The directory is `0700` and each file `0600`. A file holds the Keychain value byte for byte, with no newline added.
+The files are removed when the run ends. Every tier works this way, so a script that read `$API_TOKEN` has to read the
+file instead; there is no variable with the value. Names you set under `env:` are ordinary variables.
+
+A sandboxed task can read the [environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox),
+other tasks' included, so keep the value out of both:
+
+- Do not `export` it, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts it in `ps`).
+- Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
+  `printf '%s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" | tool --token-stdin` starts no process with the value.
 
 ## Where a task runs
 
@@ -75,7 +97,7 @@ kinhin never falls back to a weaker tier: if it cannot give a task what it asks 
 
 The image must be one `kinhin image prepare` built (the container default is the first `container:` pool's image, else
 `kinhin-ci-linux`). The command, variables and secrets reach the guest on stdin, never as arguments, and no host folder
-is shared with it. A Tart run is refused if Softnet is required and not installed
+is shared with it. The guest writes the secret files itself, outside the working directory. A Tart run is refused if Softnet is required and not installed
 ([setup](runtimes.md#isolating-runner-vms-from-each-other)). A run waits, up to its own timeout, for a free slot,
 counting the VMs or containers already running and Apple's two-macOS-VM limit.
 
