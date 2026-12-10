@@ -365,8 +365,9 @@ work for that runner.
 With `runners_per_vm` above 1 (Tart VMs and Linux containers), jobs run as `kinhin-rN` and have no sudo by default. To let
 them use `sudo`, set `runner_user_sudo: true` (each runner can then read its siblings' credentials) or
 `runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Linux images that kinhin bakes include
-`sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare` (add `--container`,
-`--container --pool NAME` or `--docker` for a container image).
+`sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image).
 
 ### What a no-sudo Linux runner must have baked
 

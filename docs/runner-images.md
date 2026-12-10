@@ -53,7 +53,9 @@ stays visible to other runners' jobs ([details](security.md#runner-users-in-shar
 `npx playwright install --with-deps` fails. If your jobs need it, either set `runner_user_sudo: true` (each runner user
 can then read its siblings' credentials) or `runners_per_vm: 1` (one runner per guest, with the guest's own user).
 A Linux image baked by an older build has no `sudo`, `unzip` or `libatomic1`: rebuild it with
-`kinhin image prepare` (add `--container`, `--container --pool NAME` or `--docker` for a container image).
+`kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image).
 
 Each runner user's agent directory is `/opt/actions-runner-N` (Gitea: `/opt/gitea-runner/run-N`; GitLab: `/opt/gitlab-runner/run-N`;
 Buildkite: `/opt/buildkite-agent/run-N`; Azure DevOps: under `/opt/azure-agents`; Bitbucket: `/opt/bitbucket-runners/run-N`), and its work directory
