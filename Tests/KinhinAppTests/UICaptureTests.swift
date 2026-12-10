@@ -177,7 +177,7 @@ final class UICaptureTests: MainWindowTestCase {
     }
 
     /// The Kinhin Relay surfaces against a fake relay (design: the relay frames on Setup & Menu, Accounts, Fleet and
-    /// Settings): the choice with Compare open, the signed-in card, the Fleet card and both sign-in sheets.
+    /// Settings): the welcome choice, the signed-in card, the Fleet card and both sign-in sheets.
     private func relaySheets() async -> [(String, AnyView)] {
         let backend = FakeRelayBackend()
         backend.state.withLock {
@@ -200,7 +200,6 @@ final class UICaptureTests: MainWindowTestCase {
         selfHost.startSelfHost()
         return [
             ("relay-choice", AnyView(RelayChoiceView(wizard: wizard).frame(width: 820, height: 640))),
-            ("relay-compare", AnyView(RelayCompareTable().frame(width: 760))),
             ("relay-account", AnyView(RelayAccountCard(model: relay).frame(width: 760))),
             (
                 "relay-fleet",

@@ -283,53 +283,6 @@
         }
       }
     },
-    "If you already run a relay, enter its address to sign this Mac in to it." : {
-      "comment" : "HintText in RelayChoiceView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إذا كان لديك relay يعمل بالفعل، فأدخل عنوانه لتسجيل دخول جهاز Mac هذا إليه."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du schon ein Relay betreibst, gib seine Adresse ein, um diesen Mac dort anzumelden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si ya tienes un relay en marcha, escribe su dirección para conectar este Mac a él."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si vous avez déjà un relais, saisissez son adresse pour y connecter ce Mac."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אם כבר יש לך relay פועל, הזן את הכתובת שלו כדי לחבר אליו את ה-Mac הזה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se hai già un relay attivo, inserisci il suo indirizzo per collegarvi questo Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すでにリレーを運用している場合は、そのアドレスを入力してこの Mac をサインインします。"
-          }
-        }
-      }
-    },
     "… and %lld more" : {
       "comment" : "Text in FleetView"
     },
@@ -5048,6 +5001,53 @@
         }
       }
     },
+    "Already run a relay?" : {
+      "comment" : "Text in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لديك relay يعمل بالفعل؟"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreibst du schon ein Relay?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya tienes un relay?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà un relais ?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבר יש לכם relay?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai già un relay?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでにリレーを運用していますか？"
+          }
+        }
+      }
+    },
     "Also serve Linux jobs with tart (Linux VM)" : {
       "comment" : "Toggle in TartRuntimeCard"
     },
@@ -9126,6 +9126,53 @@
         }
       }
     },
+    "Choose how this Mac picks up CI jobs. You can change it later in Accounts." : {
+      "comment" : "HintText in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر طريقة استلام هذا الـ Mac لمهام CI. يمكنك تغييرها لاحقًا من الحسابات."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle, wie dieser Mac CI-Jobs übernimmt. Du kannst das später unter „Accounts“ ändern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige cómo recibe este Mac los trabajos de CI. Puedes cambiarlo más tarde en Cuentas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez comment ce Mac reçoit les tâches de CI. Vous pourrez changer cela plus tard dans Comptes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בחרו איך ה-Mac הזה מקבל משימות CI. אפשר לשנות זאת אחר כך בחשבונות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli come questo Mac riceve i job di CI. Puoi cambiarlo più tardi in Account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac が CI ジョブを受け取る方法を選んでください。あとでアカウントで変更できます。"
+          }
+        }
+      }
+    },
     "Choose Repository…" : {
       "comment" : "Text in VideosView",
       "localizations" : {
@@ -9927,53 +9974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "これを .kinhin/config.yml としてリポジトリにコミットし、2 番目のスニペットで config.yaml で有効にします。"
-          }
-        }
-      }
-    },
-    "Compare" : {
-      "comment" : "Text in RelayChoiceView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مقارنة"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergleichen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparer"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "השוואה"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confronta"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較"
           }
         }
       }
@@ -11417,53 +11417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "リポジトリの .kinhin/config.yml (または config.yaml) にコピーします。"
-          }
-        }
-      }
-    },
-    "Cost" : {
-      "comment" : "Setup Compare table row heading",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التكلفة"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kosten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Costo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coût"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "עלות"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Costo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "費用"
           }
         }
       }
@@ -15205,6 +15158,53 @@
         }
       }
     },
+    "Each forge needs an access token on this Mac" : {
+      "comment" : "Text in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج كل forge إلى رمز وصول على هذا الـ Mac"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Forge braucht ein Zugriffstoken auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada forja necesita un token de acceso en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque forge a besoin d’un jeton d’accès sur ce Mac"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל forge צריך טוקן גישה על ה-Mac הזה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni forge richiede un token di accesso su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "forge ごとに、この Mac にアクセストークンが必要です"
+          }
+        }
+      }
+    },
     "Each project's toolchains are baked once into an image cloned from the base image, so identical sets across repos share an image. A queued job resolves its set from the repo's .kinhin/config.yml (or .kinhin.yml) at the job's branch or tag (only when the project entry has repo_file: true), then the project entry's own toolchains. Repos with neither get the plain base image and can still run kinhin-toolchain install per job. If the image is not baked yet, the bake starts in the background and the job runs on the base image meanwhile; later jobs use the baked image. Fork pull requests never use the repo's own file. Derived images that go unused, or exceed the image limit, are pruned." : {
       "comment" : "Toolchains tab explanation of how images bake; file and key names stay verbatim",
       "localizations" : {
@@ -16592,53 +16592,6 @@
         }
       }
     },
-    "External providers such as Blacksmith" : {
-      "comment" : "Setup Compare table row heading",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مزوّدون خارجيون مثل Blacksmith"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Externe Anbieter wie Blacksmith"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proveedores externos como Blacksmith"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fournisseurs externes comme Blacksmith"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ספקים חיצוניים כמו Blacksmith"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Provider esterni come Blacksmith"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blacksmith などの外部プロバイダ"
-          }
-        }
-      }
-    },
     "Extra container run arguments, one per line" : {
       "comment" : "VoiceOver label of the container pool Run flags editor; keep container run",
       "localizations" : {
@@ -16870,53 +16823,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失敗 — %@"
-          }
-        }
-      }
-    },
-    "Failover when this Mac is off or offline" : {
-      "comment" : "Setup Compare table row heading",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التحويل التلقائي عند إيقاف هذا الـ Mac أو انقطاعه عن الإنترنت"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Failover, wenn dieser Mac aus oder offline ist"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conmutación por error si este Mac está apagado o sin conexión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basculement lorsque ce Mac est éteint ou hors ligne"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מעבר אוטומטי כשה-Mac הזה כבוי או לא מקוון"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Failover quando questo Mac è spento o offline"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Mac の電源オフ時やオフライン時のフェイルオーバー"
           }
         }
       }
@@ -17684,53 +17590,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "追従"
-          }
-        }
-      }
-    },
-    "Forge access token on this Mac" : {
-      "comment" : "Setup Compare table row heading",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رمز وصول forge على هذا الـ Mac"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forge-Zugriffstoken auf diesem Mac"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Token de acceso a la forja en este Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeton d’accès à la forge sur ce Mac"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אסימון גישה לפורג' ב-Mac הזה"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Token di accesso al forge su questo Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Mac のフォージアクセストークン"
           }
         }
       }
@@ -19009,53 +18868,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ホストルートは、このリポジトリのコードをあなたの権限で Mac 上で直接実行します。確認するにはチェックを入れるか、別のランタイムを選択してください。"
-          }
-        }
-      }
-    },
-    "How do you want to run jobs?" : {
-      "comment" : "Text in RelayChoiceView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كيف تريد تشغيل المهام؟"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie möchtest du Jobs ausführen?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Cómo quieres ejecutar los trabajos?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment voulez-vous exécuter les jobs ?"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "איך תרצו להריץ משימות?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Come eseguire i job?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ジョブをどのように実行しますか?"
           }
         }
       }
@@ -21202,53 +21014,6 @@
         }
       }
     },
-    "Jobs can go to them when you add one" : {
-      "comment" : "Setup Compare table, Multi-host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يمكن توجيه المهام إليها عند إضافة واحد"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jobs können dorthin gehen, wenn du einen hinzufügst"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los trabajos pueden ir a ellos cuando añadas uno"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les jobs peuvent leur être envoyés quand vous en ajoutez un"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "משימות יכולות לעבור אליהם כשתוסיפו אחד"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I job possono passare ad altri quando ne si aggiunge uno"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "追加すると、ジョブをそちらに回せます"
-          }
-        }
-      }
-    },
     "Jobs come through the relay, so this step needs no forge token." : {
       "comment" : "Setup wizard step 1 subtitle, relay path",
       "localizations" : {
@@ -21296,49 +21061,49 @@
         }
       }
     },
-    "Jobs move to another machine or provider" : {
-      "comment" : "Setup Compare table, Multi-host column",
+    "Jobs move to another Mac or a provider such as Blacksmith when this one is off" : {
+      "comment" : "Text in RelayChoiceView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تنتقل المهام إلى جهاز أو مزوّد آخر"
+            "value" : "تنتقل المهام إلى Mac آخر أو إلى مزوّد مثل Blacksmith عندما يكون هذا الجهاز مطفأً"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jobs wechseln zu einem anderen Rechner oder Anbieter"
+            "value" : "Jobs wandern auf einen anderen Mac oder zu einem Anbieter wie Blacksmith, wenn dieser aus ist"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los trabajos pasan a otra máquina o proveedor"
+            "value" : "Los trabajos pasan a otro Mac o a un proveedor como Blacksmith cuando este está apagado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les jobs passent à une autre machine ou à un autre fournisseur"
+            "value" : "Les tâches passent à un autre Mac ou à un fournisseur comme Blacksmith quand celui-ci est éteint"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "המשימות עוברות למכונה או לספק אחר"
+            "value" : "משימות עוברות ל-Mac אחר או לספק כמו Blacksmith כשה-Mac הזה כבוי"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I job passano a un'altra macchina o a un altro provider"
+            "value" : "I job passano a un altro Mac o a un provider come Blacksmith quando questo è spento"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ジョブは別のマシンまたはプロバイダに移ります"
+            "value" : "この Mac がオフのときは、別の Mac や Blacksmith などのプロバイダにジョブが移ります"
           }
         }
       }
@@ -21393,143 +21158,96 @@
         }
       }
     },
-    "Jobs reach this Mac through a relay, so several Macs and other providers can share the work." : {
-      "comment" : "HintText in RelayChoiceView",
+    "Jobs run on this Mac only" : {
+      "comment" : "Text in RelayChoiceView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تصل المهام إلى هذا الـ Mac عبر relay، فيمكن لعدة أجهزة Mac ومزوّدين آخرين تقاسم العمل."
+            "value" : "تعمل المهام على هذا الـ Mac فقط"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jobs erreichen diesen Mac über ein Relay, sodass sich mehrere Macs und andere Anbieter die Arbeit teilen können."
+            "value" : "Jobs laufen nur auf diesem Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los trabajos llegan a este Mac a través de un relay, de modo que varios Mac y otros proveedores pueden repartirse el trabajo."
+            "value" : "Los trabajos se ejecutan solo en este Mac"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les jobs arrivent sur ce Mac par un relais : plusieurs Mac et d’autres fournisseurs peuvent ainsi se partager le travail."
+            "value" : "Les tâches s’exécutent uniquement sur ce Mac"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "המשימות מגיעות ל-Mac הזה דרך relay, כך שכמה Macs וספקים אחרים יכולים לחלוק את העבודה."
+            "value" : "משימות רצות רק על ה-Mac הזה"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I job raggiungono questo Mac tramite un relay, così più Mac e altri provider possono condividere il lavoro."
+            "value" : "I job vengono eseguiti solo su questo Mac"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ジョブはリレー経由でこの Mac に届くため、複数の Mac やほかのプロバイダで作業を分担できます。"
+            "value" : "ジョブはこの Mac でのみ実行されます"
           }
         }
       }
     },
-    "Jobs run on this Mac. You connect each forge with its own access token, the way kinhin has always worked." : {
-      "comment" : "HintText in RelayChoiceView",
+    "Jobs wait while this Mac is off" : {
+      "comment" : "Text in RelayChoiceView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعمل المهام على هذا الـ Mac. تربط كل forge برمز الوصول الخاص بها، كما اعتاد kinhin أن يعمل."
+            "value" : "تنتظر المهام عندما يكون هذا الـ Mac مطفأً"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jobs laufen auf diesem Mac. Du verbindest jede Forge mit ihrem eigenen Zugriffstoken, so wie kinhin schon immer funktioniert hat."
+            "value" : "Jobs warten, solange dieser Mac aus ist"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los trabajos se ejecutan en este Mac. Conectas cada forja con su propio token de acceso, como ha funcionado siempre kinhin."
+            "value" : "Los trabajos esperan mientras este Mac está apagado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les jobs s’exécutent sur ce Mac. Vous connectez chaque forge avec son propre jeton d’accès, comme kinhin a toujours fonctionné."
+            "value" : "Les tâches attendent tant que ce Mac est éteint"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "המשימות רצות ב-Mac הזה. מחברים כל פורג' עם אסימון הגישה שלו, כמו ש-kinhin תמיד עבד."
+            "value" : "משימות ממתינות כשה-Mac הזה כבוי"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I job vengono eseguiti su questo Mac. Ogni forge si collega con il proprio token di accesso, come kinhin ha sempre funzionato."
+            "value" : "I job restano in attesa mentre questo Mac è spento"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ジョブはこの Mac で実行されます。従来の kinhin と同じく、フォージごとにアクセストークンで接続します。"
-          }
-        }
-      }
-    },
-    "Jobs wait until this Mac is back" : {
-      "comment" : "Setup Compare table, Single host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تنتظر المهام حتى يعود هذا الـ Mac"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jobs warten, bis dieser Mac wieder da ist"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los trabajos esperan hasta que este Mac vuelva"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les jobs attendent le retour de ce Mac"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "המשימות ממתינות עד שה-Mac הזה חוזר"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I job restano in attesa finché questo Mac non torna disponibile"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ジョブはこの Mac が復帰するまで待機します"
+            "value" : "この Mac がオフの間、ジョブは待機します"
           }
         }
       }
@@ -24884,53 +24602,6 @@
         }
       }
     },
-    "Machines" : {
-      "comment" : "Setup Compare table row heading",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأجهزة"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechner"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máquinas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Machines"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מכונות"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macchine"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マシン"
-          }
-        }
-      }
-    },
     "macOS · Linux" : {
       "comment" : "Toolchain catalog: platforms an entry supports",
       "localizations" : {
@@ -26317,53 +25988,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名前付きプールは単一のコンテナプールに置き換わります。container: 以下のキーは各プールの既定値となり、どのプールのラベルにも一致しないジョブは既定プールへ —「デフォルト」とマークされ有効で、ジョブを実行できるプール（アーキテクチャ x64 または arm64 と、求められるツールラベルが一致）— そうでなければ、実行可能な有効プールのうちラベルが最も少ないものへ送られます。"
-          }
-        }
-      }
-    },
-    "Needed for every forge" : {
-      "comment" : "Setup Compare table, Single host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مطلوب لكل forge"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für jede Forge nötig"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necesario para cada forja"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessaire pour chaque forge"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "נדרש לכל פורג'"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necessario per ogni forge"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのフォージで必要"
           }
         }
       }
@@ -28316,53 +27940,6 @@
         }
       }
     },
-    "Not available" : {
-      "comment" : "Setup Compare table, Single host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "غير متاح"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht verfügbar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No disponible"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non disponible"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא זמין"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non disponibile"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "利用不可"
-          }
-        }
-      }
-    },
     "not built" : {
       "comment" : "Container pool chip"
     },
@@ -28553,53 +28130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未インストール — tart_path: %@ が存在しません"
-          }
-        }
-      }
-    },
-    "Not needed: the relay holds the forge connection" : {
-      "comment" : "Setup Compare table, Multi-host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "غير مطلوب: الـ relay يحتفظ باتصال forge"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht nötig: Das Relay hält die Forge-Verbindung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No necesario: el relay mantiene la conexión con la forja"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inutile : le relais gère la connexion à la forge"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא נדרש: ה-relay מחזיק בחיבור לפורג'"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non necessario: il relay mantiene la connessione al forge"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不要: フォージとの接続はリレーが保持します"
           }
         }
       }
@@ -29743,100 +29273,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オン"
-          }
-        }
-      }
-    },
-    "On this Mac" : {
-      "comment" : "Setup Compare table, Single host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "على هذا الـ Mac"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem Mac"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En este Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur ce Mac"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ב-Mac הזה"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su questo Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Mac 上"
-          }
-        }
-      }
-    },
-    "On this Mac, your other Macs and any provider you add" : {
-      "comment" : "Setup Compare table, Multi-host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "على هذا الـ Mac وأجهزة Mac الأخرى لديك وأي مزوّد تضيفه"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem Mac, deinen anderen Macs und jedem Anbieter, den du hinzufügst"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En este Mac, tus otros Mac y cualquier proveedor que añadas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur ce Mac, vos autres Mac et tout fournisseur que vous ajoutez"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ב-Mac הזה, ב-Macs האחרים שלכם ובכל ספק שתוסיפו"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su questo Mac, sugli altri Mac e su ogni provider aggiunto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Mac、ほかの Mac、追加したプロバイダ"
           }
         }
       }
@@ -31286,53 +30722,6 @@
     },
     "Pick how this Mac runs Linux jobs. You can change this later in Runtimes." : {
       "comment" : "Linux runtime chooser sheet intro; Runtimes is the sidebar section"
-    },
-    "Pick one to start. Both run jobs on this Mac." : {
-      "comment" : "HintText in RelayChoiceView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختر واحدًا للبدء. كلاهما يشغّل المهام على هذا الـ Mac."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle eine Option zum Start. Beide führen Jobs auf diesem Mac aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige una para empezar. Ambas ejecutan trabajos en este Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez-en un pour commencer. Les deux exécutent les jobs sur ce Mac."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בחרו אחת כדי להתחיל. שתיהן מריצות משימות ב-Mac הזה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sceglierne una per iniziare. Entrambe eseguono i job su questo Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開始する方法を選んでください。どちらもこの Mac でジョブを実行します。"
-          }
-        }
-      }
     },
     "Pick the repository whose .kinhin/videos/ folder holds your videos." : {
       "comment" : "Text in VideosView",
@@ -35879,6 +35268,53 @@
     "Run flags (one per line)" : {
       "comment" : "LabeledControl in ContainerPoolSheet"
     },
+    "Run jobs on this Mac with your own forge tokens." : {
+      "comment" : "Text in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل المهام على هذا الـ Mac برموز الـ forge الخاصة بك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Führe Jobs auf diesem Mac mit deinen eigenen Forge-Tokens aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta trabajos en este Mac con tus propios tokens de forja."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécutez les tâches sur ce Mac avec vos propres jetons de forge."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הריצו משימות על ה-Mac הזה עם טוקני ה-forge שלכם."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esegui i job su questo Mac con i tuoi token della forge."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の forge トークンを使って、この Mac でジョブを実行します。"
+          }
+        }
+      }
+    },
     "Run jobs with labels" : {
       "comment" : "Text in MacToolsView",
       "localizations" : {
@@ -37748,49 +37184,49 @@
         }
       }
     },
-    "Several Macs, all through one relay" : {
-      "comment" : "Setup Compare table, Multi-host column",
+    "Several Macs share jobs through one relay" : {
+      "comment" : "Text in RelayChoiceView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عدة أجهزة Mac، كلها عبر relay واحد"
+            "value" : "تتشارك عدة أجهزة Mac المهام عبر relay واحد"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mehrere Macs, alle über ein Relay"
+            "value" : "Mehrere Macs teilen sich Jobs über ein Relay"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varios Mac, todos a través de un solo relay"
+            "value" : "Varios Macs comparten trabajos a través de un relay"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plusieurs Mac, tous via un seul relais"
+            "value" : "Plusieurs Mac se partagent les tâches via un seul relais"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "כמה Macs, כולם דרך relay אחד"
+            "value" : "כמה מחשבי Mac חולקים משימות דרך relay אחד"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Più Mac, tutti tramite un solo relay"
+            "value" : "Più Mac condividono i job tramite un unico relay"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複数の Mac を 1 つのリレーでまとめて利用"
+            "value" : "複数の Mac が 1 つのリレーを通じてジョブを分担します"
           }
         }
       }
@@ -37838,6 +37274,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配分"
+          }
+        }
+      }
+    },
+    "Share jobs across Macs and providers through a relay." : {
+      "comment" : "Text in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وزّع المهام على أجهزة Mac ومزوّدين عبر relay."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teile Jobs über ein Relay auf mehrere Macs und Anbieter auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparte trabajos entre Macs y proveedores mediante un relay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répartissez les tâches entre plusieurs Mac et fournisseurs grâce à un relais."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חלקו משימות בין מחשבי Mac וספקים דרך relay."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condividi i job tra più Mac e provider tramite un relay."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リレーを通じて、複数の Mac やプロバイダでジョブを分担します。"
           }
         }
       }
@@ -43489,6 +42972,53 @@
         }
       }
     },
+    "The relay holds the forge connection, so this Mac needs no token" : {
+      "comment" : "Text in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتفظ الـ relay باتصال الـ forge، لذا لا يحتاج هذا الـ Mac إلى رمز"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Relay hält die Verbindung zur Forge, daher braucht dieser Mac kein Token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El relay mantiene la conexión con la forja, así que este Mac no necesita token"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le relais gère la connexion à la forge : ce Mac n’a besoin d’aucun jeton"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ה-relay מחזיק את החיבור ל-forge, כך שה-Mac הזה לא צריך טוקן"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il relay gestisce la connessione alla forge, quindi questo Mac non ha bisogno di token"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "forge との接続はリレーが持つため、この Mac にトークンは不要です"
+          }
+        }
+      }
+    },
     "The relay keeps a week of jobs. Older ones are on its dashboard." : {
       "comment" : "StatusText in RelayFleetCards",
       "localizations" : {
@@ -44056,53 +43586,6 @@
         }
       }
     },
-    "This Mac only" : {
-      "comment" : "Setup Compare table, Single host column",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا الـ Mac فقط"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur dieser Mac"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo este Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac uniquement"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ה-Mac הזה בלבד"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo questo Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Mac のみ"
-          }
-        }
-      }
-    },
     "This Mac takes jobs from the workspaces you tick." : {
       "comment" : "HintText in RelayAccountCard",
       "localizations" : {
@@ -44663,6 +44146,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "徹底"
+          }
+        }
+      }
+    },
+    "Three steps: connect your code, get this Mac ready, then review and start." : {
+      "comment" : "HintText in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ثلاث خطوات: اربط الكود، وجهّز هذا الـ Mac، ثم راجع وابدأ."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drei Schritte: Code verbinden, diesen Mac vorbereiten, dann prüfen und starten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tres pasos: conecta tu código, prepara este Mac y revisa para empezar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois étapes : connecter votre code, préparer ce Mac, puis vérifier et démarrer."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שלושה שלבים: חברו את הקוד, הכינו את ה-Mac הזה, ואז בדקו והתחילו."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tre passaggi: collega il codice, prepara questo Mac, poi controlla e avvia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 つのステップ：コードを接続し、この Mac を準備して、確認して開始します。"
           }
         }
       }
@@ -47673,6 +47203,53 @@
     "Webhooks for failures and healing events" : {
       "comment" : "Card in AlertsCard"
     },
+    "Welcome to kinhin" : {
+      "comment" : "Text in RelayChoiceView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مرحبًا بك في kinhin"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei kinhin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te damos la bienvenida a kinhin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bienvenue dans kinhin"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ברוכים הבאים ל-kinhin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benvenuto in kinhin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin へようこそ"
+          }
+        }
+      }
+    },
     "Went away" : {
       "comment" : "Healing event outcome: the problem cleared before anyone acted",
       "localizations" : {
@@ -47860,53 +47437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードはどこにありますか?"
-          }
-        }
-      }
-    },
-    "Where it runs" : {
-      "comment" : "Setup Compare table row heading",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مكان التشغيل"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wo es läuft"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dónde se ejecuta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Où il s’exécute"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "היכן זה רץ"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dove viene eseguito"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行場所"
           }
         }
       }
@@ -48351,53 +47881,6 @@
     },
     "Yes" : {
       "comment" : "Text in DaemonCard"
-    },
-    "You can change this later in Accounts, or from Setup… in the menu bar." : {
-      "comment" : "HintText in RelayChoiceView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يمكنك تغيير هذا لاحقًا في الحسابات، أو من الإعداد… في شريط القوائم."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst das später unter Accounts oder über Setup… in der Menüleiste ändern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes cambiar esto más tarde en Cuentas, o desde Configuración… en la barra de menús."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous pourrez le modifier plus tard dans Comptes, ou via Configuration… dans la barre des menus."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אפשר לשנות זאת מאוחר יותר ב״חשבונות״, או דרך Setup… בשורת התפריטים."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si può cambiare più tardi in Account, oppure da Configurazione… nella barra dei menu."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この設定は、後からアカウントまたはメニューバーの「セットアップ…」で変更できます。"
-          }
-        }
-      }
     },
     "You have changes that aren't saved yet." : {
       "comment" : "StatusText in RelaySettingsCards",

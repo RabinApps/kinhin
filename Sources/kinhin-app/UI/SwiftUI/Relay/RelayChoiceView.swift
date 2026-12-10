@@ -1,82 +1,102 @@
 import SwiftUI
 
-/// The first screen of setup (design: Setup · choose, and Setup · choose (compare open)). Single host runs the
-/// existing wizard unchanged; Multi-host signs this Mac in to a relay, self-hosted or hosted. A collapsed Compare
-/// disclosure opens a scrollable table of the differences.
+/// The first screen of setup (design: Setup · choose, and Setup · choose (dark)): a welcome, then two equal cards.
+/// Each card says what the choice means in four icon rows (the comparison lives in the cards), with its actions at the
+/// bottom. Single host runs the existing wizard unchanged; Multi-host signs this Mac in to a relay: hosted,
+/// self-hosted with alchemy.new, or one already running at an address.
 struct RelayChoiceView: View {
     let wizard: WizardModel
-    @State private var compareOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                Text("How do you want to run jobs?")
-                    .typeStyle(.display)
-                    .accessibilityAddTraits(.isHeader)
-                HintText("Pick one to start. Both run jobs on this Mac.")
-            }
-            .padding(.top, Spacing.xl)
+        VStack(spacing: Spacing.xl) {
+            welcome
             HStack(alignment: .top, spacing: Spacing.lg) {
                 singleHost
                 multiHost
             }
-            .fixedSize(horizontal: false, vertical: true)
-            DisclosureGroup(isExpanded: $compareOpen) {
-                ScrollView { RelayCompareTable().padding(.top, Spacing.sm) }
-                    .frame(maxHeight: 260)
-            } label: {
-                Text("Compare").typeStyle(.emphasis)
-            }
-            .accessibilityIdentifier("setup-compare")
-            Spacer(minLength: 0)
-            HintText("You can change this later in Accounts, or from Setup… in the menu bar.")
-                .padding(.bottom, Spacing.lg)
+            .frame(maxHeight: .infinity)
         }
         .padding(.horizontal, Spacing.xxl)
+        .padding(.vertical, Spacing.xxl)
+        .background(Palette.grouped)
         .relaySignInSheets(wizard.relay)
     }
 
+    private var welcome: some View {
+        VStack(spacing: Spacing.sm + 2) {
+            AppMark()
+            Text("Welcome to kinhin")
+                .typeStyle(.display)
+                .accessibilityAddTraits(.isHeader)
+            HintText("Choose how this Mac picks up CI jobs. You can change it later in Accounts.")
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private var singleHost: some View {
-        column(highlighted: false) {
-            Text("Single host").typeStyle(.title)
-            HintText(
-                "Jobs run on this Mac. You connect each forge with its own access token, the way kinhin has always worked."
-            )
-            Button("Set up this Mac") { wizard.chooseSingleHost() }
-                .accessibilityIdentifier("setup-single-host")
+        ChoiceCard(
+            symbol: "desktopcomputer", tint: Palette.secondaryText, title: Text("Single host"),
+            summary: Text("Run jobs on this Mac with your own forge tokens."), highlighted: false,
+            facts: [
+                ChoiceFact(symbol: "pin", text: Text("Jobs run on this Mac only")),
+                ChoiceFact(symbol: "moon.zzz", text: Text("Jobs wait while this Mac is off")),
+                ChoiceFact(symbol: "key", text: Text("Each forge needs an access token on this Mac")),
+                ChoiceFact(symbol: "tag", text: Text("Free")),
+            ], factTint: Palette.secondaryText
+        ) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Button("Set up this Mac") { wizard.chooseSingleHost() }
+                    .accessibilityIdentifier("setup-single-host")
+                HintText("Three steps: connect your code, get this Mac ready, then review and start.")
+            }
         }
     }
 
     private var multiHost: some View {
-        column(highlighted: true) {
-            Text("Multi-host").typeStyle(.title)
-            HintText("Jobs reach this Mac through a relay, so several Macs and other providers can share the work.")
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Button("Self-host with one-click deploy") { wizard.chooseSelfHostedRelay() }
-                    .accessibilityIdentifier("setup-self-host")
-                HintText("Deploys your own relay with alchemy.new, then signs this Mac in to it.")
+        ChoiceCard(
+            symbol: "point.3.connected.trianglepath.dotted", tint: Palette.accent, title: Text("Multi-host"),
+            summary: Text("Share jobs across Macs and providers through a relay."), highlighted: true,
+            facts: [
+                ChoiceFact(symbol: "square.stack.3d.up", text: Text("Several Macs share jobs through one relay")),
+                ChoiceFact(
+                    symbol: "arrow.triangle.branch",
+                    text: Text("Jobs move to another Mac or a provider such as Blacksmith when this one is off")),
+                ChoiceFact(
+                    symbol: "checkmark.shield",
+                    text: Text("The relay holds the forge connection, so this Mac needs no token")),
+                ChoiceFact(
+                    symbol: "gift", text: Text("Free to self-host. The hosted service starts with a 7-day free trial.")),
+            ], factTint: Palette.green
+        ) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                HStack(spacing: Spacing.sm + 2) {
+                    Button("Use the hosted service") { wizard.chooseHostedRelay() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("setup-hosted")
+                    Chip("7-day free trial", tone: .ok)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Button("Self-host with one-click deploy") { wizard.chooseSelfHostedRelay() }
+                        .accessibilityIdentifier("setup-self-host")
+                    HintText("Deploys your own relay with alchemy.new, then signs this Mac in to it.")
+                }
+                existingRelay
             }
-            existingRelay
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Button("Use the hosted service") { wizard.chooseHostedRelay() }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("setup-hosted")
-                Text("7-day free trial")
-                    .typeStyle(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Palette.greenText)
-            }
+            .disabled(wizard.relay.isSigningIn)
         }
-        .disabled(wizard.relay.isSigningIn)
     }
 
     /// A relay that is already running (a deployment, or `http://localhost:3000` on this Mac): its address, then
     /// the same code-match sign-in as the hosted service.
     private var existingRelay: some View {
         let relay = wizard.relay
-        return VStack(alignment: .leading, spacing: Spacing.xs) {
-            HintText("If you already run a relay, enter its address to sign this Mac in to it.")
+        return VStack(alignment: .leading, spacing: Spacing.xs + 2) {
+            Text("Already run a relay?")
+                .typeStyle(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(.secondary)
             HStack(spacing: Spacing.sm) {
                 TextField(
                     "Relay address", text: Bindable(relay).selfHostAddress,
@@ -97,107 +117,77 @@ struct RelayChoiceView: View {
             }
         }
     }
+}
 
-    private func column(highlighted: Bool, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) { content() }
-            .padding(Spacing.xl)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.xl))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.xl)
-                    .strokeBorder(highlighted ? Palette.accent : Palette.separator, lineWidth: 1))
+/// kinhin's icon, drawn: the ring on a white rounded square (assets/brand/icon.svg). White in Dark Mode too, as the
+/// Dock shows it.
+private struct AppMark: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 13, style: .continuous)
+            .fill(Color.white)
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Palette.separator))
+            .overlay(Circle().strokeBorder(Color.black, lineWidth: 3).frame(width: 30, height: 30))
+            .frame(width: 56, height: 56)
+            .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
+            .accessibilityHidden(true)
     }
 }
 
-/// The Compare table: one row per difference between a single host and a relay.
-struct RelayCompareTable: View {
-    struct Row: Identifiable {
-        let topic: String
-        let single: String
-        let multi: String
-        var id: String { topic }
-    }
+/// One row of a choice card: a symbol and a sentence.
+private struct ChoiceFact: Identifiable {
+    let symbol: String
+    let text: Text
+    var id: String { symbol }
+}
 
-    static var rows: [Row] {
-        [
-            Row(
-                topic: String(localized: "Machines", bundle: .l10n, comment: "Setup Compare table row heading"),
-                single: String(
-                    localized: "This Mac only", bundle: .l10n, comment: "Setup Compare table, Single host column"),
-                multi: String(
-                    localized: "Several Macs, all through one relay", bundle: .l10n,
-                    comment: "Setup Compare table, Multi-host column")),
-            Row(
-                topic: String(
-                    localized: "External providers such as Blacksmith", bundle: .l10n,
-                    comment: "Setup Compare table row heading"),
-                single: String(
-                    localized: "Not available", bundle: .l10n, comment: "Setup Compare table, Single host column"),
-                multi: String(
-                    localized: "Jobs can go to them when you add one", bundle: .l10n,
-                    comment: "Setup Compare table, Multi-host column")),
-            Row(
-                topic: String(
-                    localized: "Failover when this Mac is off or offline", bundle: .l10n,
-                    comment: "Setup Compare table row heading"),
-                single: String(
-                    localized: "Jobs wait until this Mac is back", bundle: .l10n,
-                    comment: "Setup Compare table, Single host column"),
-                multi: String(
-                    localized: "Jobs move to another machine or provider", bundle: .l10n,
-                    comment: "Setup Compare table, Multi-host column")),
-            Row(
-                topic: String(
-                    localized: "Forge access token on this Mac", bundle: .l10n,
-                    comment: "Setup Compare table row heading"),
-                single: String(
-                    localized: "Needed for every forge", bundle: .l10n,
-                    comment: "Setup Compare table, Single host column"),
-                multi: String(
-                    localized: "Not needed: the relay holds the forge connection", bundle: .l10n,
-                    comment: "Setup Compare table, Multi-host column")),
-            Row(
-                topic: String(localized: "Cost", bundle: .l10n, comment: "Setup Compare table row heading"),
-                single: String(localized: "Free", bundle: .l10n, comment: "Setup Compare table, Single host column"),
-                multi: String(
-                    localized: "Free to self-host. The hosted service starts with a 7-day free trial.", bundle: .l10n,
-                    comment: "Setup Compare table, Multi-host column")),
-            Row(
-                topic: String(localized: "Where it runs", bundle: .l10n, comment: "Setup Compare table row heading"),
-                single: String(
-                    localized: "On this Mac", bundle: .l10n, comment: "Setup Compare table, Single host column"),
-                multi: String(
-                    localized: "On this Mac, your other Macs and any provider you add", bundle: .l10n,
-                    comment: "Setup Compare table, Multi-host column")),
-        ]
-    }
+/// A choice: a tinted badge, title and one line; four facts; then its actions pinned to the bottom.
+private struct ChoiceCard<Actions: View>: View {
+    let symbol: String
+    let tint: Color
+    let title: Text
+    let summary: Text
+    let highlighted: Bool
+    let facts: [ChoiceFact]
+    let factTint: Color
+    @ViewBuilder let actions: Actions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs + 2) {
-            line(Text(verbatim: ""), Text("Single host"), Text("Multi-host"), header: true)
-            ForEach(Self.rows) { row in
-                line(Text(verbatim: row.topic), Text(verbatim: row.single), Text(verbatim: row.multi), header: false)
-                    .padding(.vertical, Spacing.sm)
-                    .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
-                    .accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack(alignment: .center, spacing: Spacing.md) {
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(tint)
+                    .frame(width: 40, height: 40)
+                    .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    title.typeStyle(.title).accessibilityAddTraits(.isHeader)
+                    summary.typeStyle(.body).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-        }
-        .accessibilityIdentifier("setup-compare-table")
-    }
-
-    private func line(_ topic: Text, _ single: Text, _ multi: Text, header: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
-            Group {
-                topic.typeStyle(header ? .caption : .body).fontWeight(.medium)
-                    .frame(width: 200, alignment: .leading)
-                single.typeStyle(header ? .caption : .body).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                multi.typeStyle(header ? .caption : .body)
-                    .foregroundStyle(header ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            VStack(alignment: .leading, spacing: Spacing.sm + 2) {
+                ForEach(facts) { fact in
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.sm + 2) {
+                        Image(systemName: fact.symbol)
+                            .foregroundStyle(factTint)
+                            .frame(width: 16)
+                            .accessibilityHidden(true)
+                        fact.text.typeStyle(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: Spacing.sm)
+            actions
         }
-        .padding(.horizontal, Spacing.md - 2)
+        .padding(Spacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.xl))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.xl)
+                .strokeBorder(highlighted ? Palette.accent : Palette.separator, lineWidth: 1))
     }
 }
