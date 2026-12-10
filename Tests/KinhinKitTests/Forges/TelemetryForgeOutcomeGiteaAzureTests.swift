@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Gitea, Forgejo and Azure DevOps supply job identifiers, queue and start times, and a finished job's verdict, so
 /// telemetry reports a real `cicd.pipeline.result` there too. (Bitbucket cannot say which runner took a step, so a
 /// running step cannot be tied to a VM and it stays `unknown`.)

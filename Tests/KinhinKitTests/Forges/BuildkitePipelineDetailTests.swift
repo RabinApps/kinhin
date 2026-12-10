@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The live pipeline view's Buildkite lookup: the build's script jobs.
 final class BuildkitePipelineDetailTests: XCTestCase {
     override func tearDown() {

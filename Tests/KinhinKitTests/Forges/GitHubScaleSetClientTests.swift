@@ -5,6 +5,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class GitHubScaleSetClientTests: XCTestCase {
     override func tearDown() {
         StubProtocol.handler = nil

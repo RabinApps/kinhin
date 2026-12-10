@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Multi-forge support: the Gitea client, the unified Forge surface, demand
 /// merging / per-VM platform assignment, the Gitea bootstrap script, and the
 /// token-gated image provisioning rule (an agent is baked only when that

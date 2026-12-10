@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // MARK: - Client
 
 /// What the fleet needs from GitHub's REST API (real client: `GitHubClient`).
