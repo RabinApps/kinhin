@@ -13,7 +13,7 @@ sched=sheet("Schedule editor","New task",
  +prev
  +vcol(W("If the previous run is still going",11,500,TX2),seg(["Skip","Queue","Allow overlap"],"Skip"),gap=4)
  +vcol(W("If the Mac was asleep at the time",11,500,TX2),seg(["Skip","Run once on wake"],"Run once on wake"),gap=4)
- +vcol(W("Isolation",11,500,TX2),seg(["VM","Sandboxed","None"],"Sandboxed"),gap=4)
+ +vcol(W("Isolation",11,500,TX2),seg(["VM","Sandboxed","None"],"VM"),W("A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts.",11,400,TX2),gap=4)
  +hrow(stepper("Timeout (min)",30),stepper("Retries",1),gap=20,fill=False),w=520,footer=hrow(sp(),btn("Cancel"),btn("Add Task","p")))
 render(sched,0,5500,"schedule")
 sched_err=sheet("Schedule editor · error","New task",

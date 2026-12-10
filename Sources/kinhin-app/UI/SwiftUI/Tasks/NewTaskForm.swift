@@ -16,8 +16,8 @@ final class NewTaskForm: Identifiable {
     var every = "6h"
     var concurrency = TaskConcurrency.forbid
     var missed = TaskMissedPolicy.skip
-    /// The three modes an executor exists for.
-    var mode = TaskRunMode.sandboxed
+    /// The three modes an executor exists for. Defaults to what a task that names no runtime gets in config.yaml.
+    var mode = TaskRunMode.virtualMachine
     var consent = false
     var timeoutMinutes = 30
     var retries = 0

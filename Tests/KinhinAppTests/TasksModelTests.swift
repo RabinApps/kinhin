@@ -79,6 +79,10 @@ final class TasksModelTests: XCTestCase {
         XCTAssertNil(try form.definition().runtime)
     }
 
+    func testTheSheetDefaultsToWhatATaskWithNoRuntimeGets() {
+        XCTAssertEqual(NewTaskForm().mode, TaskDefinition(name: "a", run: "true").runMode)
+    }
+
     func testFormValidation() {
         let form = NewTaskForm()
         XCTAssertFalse(form.canAdd, "empty")
