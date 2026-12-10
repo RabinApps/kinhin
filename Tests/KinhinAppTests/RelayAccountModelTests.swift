@@ -208,7 +208,7 @@ final class RelayAccountModelTests: XCTestCase {
         backend.model().openSelfHostDeploy()
         XCTAssertEqual(
             backend.state.withLock { $0.opened.map(\.absoluteString) },
-            ["https://alchemy.new/?package=solzero/kinhin-relay"])
+            ["https://alchemy.new/?package=rabinapps/kinhin-relay"])
     }
 
     private func signedIn() async -> (FakeRelayBackend, RelayAccountModel) {

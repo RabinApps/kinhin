@@ -78,7 +78,7 @@ final class WizardModelTests: XCTestCase {
         XCTAssertTrue(model.relay.showsSelfHostSheet)
         XCTAssertEqual(
             backend.state.withLock { $0.opened.map(\.absoluteString) },
-            ["https://alchemy.new/?package=solzero/kinhin-relay"])
+            ["https://alchemy.new/?package=rabinapps/kinhin-relay"])
         model.show(.connect)
         XCTAssertEqual(model.currentBlockers, ["Sign this Mac in to a relay (step 1)."])
     }

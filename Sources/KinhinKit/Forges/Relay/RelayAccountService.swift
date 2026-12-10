@@ -146,7 +146,7 @@ public struct RelayMachineService: Sendable {
 public enum RelayOnboarding {
     /// The one-click deploy of a self-hosted Kinhin Relay. It resolves once
     /// Kinhin Relay is published to the alchemy.new registry.
-    public static let selfHostDeployURL = URL(string: "https://alchemy.new/?package=solzero/kinhin-relay")
+    public static let selfHostDeployURL = URL(string: "https://alchemy.new/?package=rabinapps/kinhin-relay")
     /// The hosted service, signed in to with the device flow.
     public static let hostedServer = RelayCredentials.defaultServer
 
