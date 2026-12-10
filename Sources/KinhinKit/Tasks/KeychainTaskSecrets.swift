@@ -3,13 +3,19 @@ import Security
 
 /// Task secrets in the login Keychain, under kinhin's service and the account `task:<item>`. The config names the
 /// item (`secrets: {API_KEY: my-api-key}`); the value is stored with `kinhin task set-secret my-api-key` and read only
-/// when a run starts.
+/// when a run starts. In the debug environment mode (`KINHIN_TOKEN_STORE=env`) it comes from
+/// `KINHIN_TOKEN_TASK_<ITEM>`, like the other tokens, and the Keychain is not touched.
 public struct KeychainTaskSecrets: TaskSecretResolving {
     public init() {}
 
     static func account(_ item: String) -> String { "task:\(item)" }
 
     public func secret(item: String) throws -> String? {
+        if KeychainTokenStore.mode == .environment {
+            let value = KeychainTokenStore.environmentToken(name: "task-\(item)")
+            if let value { LogRedactor.registerSecret(value) }
+            return value
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Paths.keychainService,
@@ -32,6 +38,10 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
     /// Stores (or replaces) the value, readable only on this Mac after first unlock.
     public static func save(_ value: String, item: String) throws {
         LogRedactor.registerSecret(value)
+        if KeychainTokenStore.mode == .environment {
+            KeychainTokenStore.saveForSession(value, name: "task-\(item)")
+            return
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Paths.keychainService,
