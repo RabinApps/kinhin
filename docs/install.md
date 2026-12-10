@@ -122,6 +122,20 @@ Docker Desktop needs macOS 15 or newer and at least 4 GB of RAM. Then bake the i
 Both are also what `kinhin video build` uses to build [videos of your own product](videos-for-your-project.md); the first build pulls
 a video image of about a gigabyte.
 
+## Local builds and Keychain access
+
+A locally built copy is ad-hoc signed by default (`scripts/build-app.sh`), and macOS ties a Keychain item's access to the binary's code signature. A rebuilt app therefore cannot read the token that the previous build saved. `kinhin auth repair` restores access:
+
+```bash
+kinhin auth repair
+```
+
+Run it in Terminal.app, click **Always Allow** at the macOS prompt, then restart the daemon. The command reads each configured token with the prompt allowed, then reads it again from a new process: macOS remembers an **Allow** click only for the process that asked, so a one-time **Allow** is reported as still blocked and exits 1. It never changes a token.
+
+The menu bar app approves its own binary separately: open **Diagnostics → Restore Keychain access** and click **Always Allow** on every prompt. It reads every item under kinhin's Keychain service with the prompt allowed, then verifies in a fresh process, the same way `kinhin auth repair` does. The daemon's repair (above) does not cover the app's signature.
+
+If you have an Apple Development certificate, set `CODESIGN_IDENTITY` when you build (`scripts/dev-run.sh` finds one automatically). The signature then stays the same across rebuilds, so the Keychain approval survives.
+
 ## How updates and installs are verified
 
 - **Install script:** it refuses a download without `checksums.txt`, fetches over https only, and never strips the quarantine attribute. The copy attached to a release is stamped with the Developer ID Team ID of the shipped app, so it refuses an app that is not signed by that team or not accepted by Gatekeeper. A copy run from a checkout or a fork has no Team ID and can only verify that the signature is valid. A local DMG is checked against `DMG.sha256` when one sits next to it.

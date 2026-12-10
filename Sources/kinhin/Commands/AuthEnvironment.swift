@@ -50,6 +50,18 @@ struct AuthEnvironment: Sendable {
     var loadAccount: @Sendable (ForgeID, String) throws -> String? = {
         try KeychainTokenStore.load(forge: $0, name: $1)
     }
+    /// Reads a token with the macOS Keychain prompt allowed. Only `auth repair`
+    /// uses this; every other path must stay fail-fast.
+    var loadAllowingPrompt: @Sendable (ForgeID, String) throws -> String? = {
+        try KeychainTokenStore.loadAllowingPrompt(forge: $0, name: $1)
+    }
+    /// True when a *new* process reads the account's token through the
+    /// daemon's fail-fast path. macOS remembers the prompt answer for the
+    /// process that asked, so a read here cannot tell **Always Allow** from a
+    /// one-time **Allow**; only a fresh process shows which one the click was.
+    var verifyFreshProcessRead: @Sendable (ForgeID, String) throws -> Bool = {
+        try Self.readInFreshProcess(forge: $0, name: $1)
+    }
     var deleteAccount: @Sendable (ForgeID, String) -> Void = { KeychainTokenStore.delete(forge: $0, name: $1) }
     /// Best-effort live-swap notification for a named account: (account, token).
     var notifyDaemonAccount: @Sendable (String, String) -> Void = { account, token in
@@ -70,6 +82,36 @@ struct AuthEnvironment: Sendable {
 
     static func exit(_ code: Int) -> Never {
         Foundation.exit(Int32(code))
+    }
+
+    /// Runs `kinhin auth list --json` in a child process and reports whether
+    /// that process read the account's token. `auth list` uses the daemon's
+    /// fail-fast read, and the child shares no Keychain grant with this
+    /// process, so `true` means the daemon's read works too.
+    static func readInFreshProcess(forge: ForgeID, name: String) throws -> Bool {
+        guard let executable = Bundle.main.executablePath else {
+            throw CLIError("could not find the kinhin executable to re-check the Keychain")
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = ["auth", "list", "--json"]
+        let output = Pipe()
+        process.standardOutput = output
+        // Error rows carry their reason in the JSON; a stray warning must not
+        // fill the pipe and block the child.
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            throw CLIError("could not re-check the Keychain in a new process: \(error.localizedDescription)")
+        }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        // Unparseable output means "could not verify" (thrown below), never "restored".
+        guard let rows = try? JSONDecoder().decode([AuthCommand.ListedAccount].self, from: data) else {
+            throw CLIError("the new process returned no account list")
+        }
+        return rows.contains { $0.name == name && $0.forge == forge.rawValue && $0.token == "stored" }
     }
 
     /// `auth status --json` works without a config file — the report's

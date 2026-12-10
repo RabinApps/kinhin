@@ -212,3 +212,8 @@ codesign "${SIGN_ARGS[@]}" --identifier "$BUNDLE_ID" "$APP"
 codesign --verify --deep --strict "$APP"
 
 echo "==> app bundle ready: $APP"
+if [ "$CODESIGN_IDENTITY" = "-" ]; then
+    echo "note: ad-hoc signed build. After you replace the installed app, run" >&2
+    echo "      'kinhin auth repair' in Terminal.app and click Always Allow, or the" >&2
+    echo "      daemon cannot read the Keychain token saved by the previous build." >&2
+fi

@@ -8,7 +8,7 @@ public enum KeychainTokenStore {
     @_silgen_name("kSecUseAuthenticationUIFail")
     nonisolated(unsafe) private static var _authenticationUIFailStorage: AnyObject?
 
-    private static var authenticationUIFailValue: AnyObject {
+    static var authenticationUIFailValue: AnyObject {
         guard let value = _authenticationUIFailStorage else {
             preconditionFailure("kSecUseAuthenticationUIFail is unavailable")
         }
@@ -146,27 +146,6 @@ public enum KeychainTokenStore {
             Log.warn("keychain", "legacy token migration failed: \(error.localizedDescription)")
         }
         return legacy
-    }
-
-    private static func load(from service: String, account: String) throws -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecUseAuthenticationUI as String: authenticationUIFailValue as Any,
-        ]
-        var item: CFTypeRef?
-        let (status, matchedItem) = secItemCopyMatching(query as CFDictionary)
-        item = matchedItem
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else {
-            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            Log.warn("keychain", "couldn't read \(account) token from the Keychain: \(reason) (OSStatus \(status))")
-            throw TokenError.unreadable(account: account, reason: "\(reason) (OSStatus \(status))")
-        }
-        return String(decoding: data, as: UTF8.self)
     }
 
     public static func delete(forge: ForgeID = .github) {

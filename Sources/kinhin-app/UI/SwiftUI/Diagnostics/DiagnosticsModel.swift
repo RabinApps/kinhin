@@ -2,6 +2,13 @@ import Foundation
 import KinhinKit
 import Observation
 
+/// One row reported by the app's headless `--keychain-verify` helper.
+struct KeychainVerifyRow: Codable {
+    let account: String
+    let ok: Bool
+    let error: String?
+}
+
 /// State behind the Diagnostics sheet: the doctor report flattened into
 /// display rows. Kept separate from the view so tests can pin the report
 /// layout without loading any UI.
@@ -38,6 +45,29 @@ final class DiagnosticsModel {
 
     /// A probe is running: the Re-check button disables.
     private(set) var isChecking = false
+
+    /// A Keychain repair is running: its button disables.
+    private(set) var isRepairing = false
+    /// The outcome of the last repair, shown under the button.
+    private(set) var repairResult: String? = nil
+
+    /// Repairs this build's Keychain access. Injectable so tests never touch
+    /// the real Keychain or spawn a helper process.
+    @ObservationIgnored var repairKeychainAccessImpl: @Sendable () async -> String = {
+        await DiagnosticsModel.defaultRepairKeychainAccess()
+    }
+
+    func repairKeychainAccess() async {
+        guard !isRepairing else { return }
+        isRepairing = true
+        repairResult = String(
+            localized: "Restoring Keychain access…", bundle: .l10n,
+            comment: "Diagnostics Keychain repair status while running")
+        let impl = repairKeychainAccessImpl
+        let result = await Task.detached { await impl() }.value
+        repairResult = result
+        isRepairing = false
+    }
 
     func load() async {
         guard !isChecking else { return }
@@ -297,6 +327,86 @@ final class DiagnosticsModel {
 }
 
 extension DiagnosticsModel {
+    /// Default implementation of the Keychain repair: enumerate every item,
+    /// read each with the prompt allowed, then verify in a fresh process.
+    nonisolated static func defaultRepairKeychainAccess() async -> String {
+        if ProcessInfo.processInfo.environment["KINHIN_TOKEN_STORE"] == "env" {
+            return String(
+                localized: "Environment mode: no Keychain access to repair.", bundle: .l10n,
+                comment: "Diagnostics Keychain repair status")
+        }
+        let accounts: [String]
+        do {
+            accounts = try KeychainTokenStore.accounts()
+        } catch {
+            return String(
+                localized: "Could not list Keychain items: \(error.localizedDescription)", bundle: .l10n,
+                comment: "Diagnostics Keychain repair status; %@ is the error")
+        }
+        if accounts.isEmpty {
+            return String(
+                localized: "No Keychain items found.", bundle: .l10n, comment: "Diagnostics Keychain repair status")
+        }
+        var restored = 0
+        var blocked: [String] = []
+        for account in accounts {
+            do {
+                _ = try KeychainTokenStore.loadAllowingPrompt(account: account)
+                restored += 1
+            } catch {
+                blocked.append(account)
+            }
+        }
+        // Verify in a fresh process: macOS remembers a prompt answer for the
+        // process that asked, so only a new process shows whether Always Allow
+        // (not a one-time Allow) was clicked.
+        var verifyLine = ""
+        if let executable = Bundle.main.executablePath {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = ["--keychain-verify"]
+            let out = Pipe()
+            process.standardOutput = out
+            process.standardError = FileHandle.nullDevice
+            do {
+                try process.run()
+                let data = out.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                verifyLine = DiagnosticsModel.keychainVerificationLine(
+                    data: data, exitStatus: process.terminationStatus)
+            } catch {
+                verifyLine = " Could not verify in a new process: \(error.localizedDescription)"
+            }
+        }
+        if blocked.isEmpty {
+            return String(
+                localized: "Restored access to \(restored) of \(accounts.count) item(s).\(verifyLine)", bundle: .l10n,
+                comment: "Diagnostics Keychain repair status; counts and verification result")
+        }
+        return String(
+            localized:
+                "Restored \(restored) of \(accounts.count); still blocked: \(blocked.joined(separator: ", ")). Click Always Allow on each prompt.",
+            bundle: .l10n, comment: "Diagnostics Keychain repair status; counts and blocked accounts")
+    }
+
+    /// Turns a `--keychain-verify` subprocess result into the status line
+    /// appended to the repair outcome.
+    nonisolated static func keychainVerificationLine(data: Data, exitStatus: Int32) -> String {
+        if exitStatus == 0 {
+            return " Verified in a new process: access restored."
+        }
+        // Unparseable output means "could not verify"; never report restored.
+        if let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data) {
+            let stillBlocked = rows.filter { !$0.ok }.map(\.account)
+            if !stillBlocked.isEmpty {
+                return
+                    " Still blocked in a new process: \(stillBlocked.joined(separator: ", ")). Click Always Allow on each prompt and run again."
+            }
+            return " Verified in a new process: access restored."
+        }
+        return " Could not verify in a new process."
+    }
+
     /// A model holding fixed rows, for a `#Preview`; no probe runs.
     static func previewModel() -> DiagnosticsModel {
         let model = DiagnosticsModel()

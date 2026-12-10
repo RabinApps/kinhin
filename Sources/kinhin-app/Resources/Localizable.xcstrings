@@ -9382,6 +9382,9 @@
         }
       }
     },
+    "Could not list Keychain items: %@" : {
+      "comment" : "Diagnostics Keychain repair status; %@ is the error"
+    },
     "Could not read that report — %@" : {
       "comment" : "Benchmarks status line; %@ is the error's description",
       "localizations" : {
@@ -13315,6 +13318,9 @@
     },
     "entries intact ✓" : {
       "comment" : "Diagnostics Docker Hub cache row"
+    },
+    "Environment mode: no Keychain access to repair." : {
+      "comment" : "Diagnostics Keychain repair status"
     },
     "Erase" : {
       "comment" : "Final reset alert destructive button",
@@ -18281,6 +18287,9 @@
     },
     "Keep idle" : {
       "comment" : "StepperRow in DockerRuntimeCard"
+    },
+    "Keychain access" : {
+      "comment" : "Text in DiagnosticsView"
     },
     "Keychain error — %@" : {
       "comment" : "Forge card status; %@ is the Keychain error",
@@ -23450,6 +23459,9 @@
           }
         }
       }
+    },
+    "No Keychain items found." : {
+      "comment" : "Diagnostics Keychain repair status"
     },
     "no limit" : {
       "comment" : "Placeholder of the container pool Max runners field: blank sets no max",
@@ -30396,6 +30408,24 @@
           }
         }
       }
+    },
+    "Restore Keychain access" : {
+      "comment" : "Button in DiagnosticsView"
+    },
+    "Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt." : {
+      "comment" : "Text in DiagnosticsView"
+    },
+    "Restored %@ of %lld; still blocked: %@. Click Always Allow on each prompt." : {
+      "comment" : "Diagnostics Keychain repair status; counts and blocked accounts"
+    },
+    "Restored access to %@ of %lld item(s).%@" : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification result"
+    },
+    "Restoring Keychain access…" : {
+      "comment" : "Diagnostics Keychain repair status while running"
+    },
+    "Restoring…" : {
+      "comment" : "Button in DiagnosticsView"
     },
     "Resume" : {
       "comment" : "Fleet tab button that resumes a paused fleet",

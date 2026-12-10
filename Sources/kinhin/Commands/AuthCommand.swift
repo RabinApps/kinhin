@@ -167,6 +167,73 @@ enum AuthCommand {
         print("account '\(name)' removed (config entry and Keychain token)")
     }
 
+    /// `auth repair`: restores this build's access to tokens saved by an
+    /// earlier ad-hoc build. macOS ties a Keychain ACL to the binary's code
+    /// signature, so a rebuilt binary must be approved again. This command
+    /// reads every configured token with the prompt allowed, then verifies in
+    /// a new process that the daemon's fail-fast path works — the process that
+    /// asked keeps the answer even for a one-time Allow. It never changes a
+    /// token.
+    private static func repair(environment: AuthEnvironment) throws {
+        let accounts = environment.lookupConfig?.allAccounts ?? []
+        guard !accounts.isEmpty else {
+            print("no accounts configured; store a token first: kinhin auth set")
+            try environment.exit(1)
+        }
+        var repaired: [String] = []
+        var blocked: [String] = []
+        for account in accounts {
+            do {
+                if try environment.loadAccount(account.forge, account.name) != nil {
+                    print("\(account.name): already readable by this build")
+                    continue
+                }
+                print("\(account.name): no token stored")
+                continue
+            } catch {
+                print("\(account.name): Keychain access is blocked for this build")
+            }
+
+            print("  approve the macOS Keychain prompt now and click Always Allow (Allow lasts for one read)…")
+            do {
+                guard try environment.loadAllowingPrompt(account.forge, account.name) != nil else {
+                    print("\(account.name): no token stored")
+                    continue
+                }
+            } catch {
+                print("\(account.name): still blocked — \(error.localizedDescription)")
+                blocked.append(account.name)
+                continue
+            }
+
+            // Always re-check in a new process. macOS remembers the answer for
+            // the process that asked, so this process's fail-fast read would
+            // report success after an Allow click the daemon cannot use.
+            do {
+                if try environment.verifyFreshProcessRead(account.forge, account.name) {
+                    print("\(account.name): access restored")
+                    repaired.append(account.name)
+                } else {
+                    print(
+                        "\(account.name): the prompt did not grant lasting access; run again and click Always Allow"
+                    )
+                    blocked.append(account.name)
+                }
+            } catch {
+                print("\(account.name): could not verify the access — \(error.localizedDescription)")
+                blocked.append(account.name)
+            }
+        }
+
+        if !repaired.isEmpty {
+            print("")
+            print("restart the daemon: launchctl kickstart -k gui/$(id -u)/com.kinhin.daemon")
+        }
+        if !blocked.isEmpty {
+            try environment.exit(1)
+        }
+    }
+
     /// `environment` is injectable so tests can drive every flow with
     /// recording doubles — no real Keychain, stdin, or network.
     static func run(_ args: [String], environment: AuthEnvironment = .live) async throws {
@@ -175,8 +242,11 @@ enum AuthCommand {
         case "add": return try add(args, environment: environment)
         case "list": return try list(args: args, environment: environment)
         case "remove": return try remove(args, environment: environment)
+        case "repair": return try repair(environment: environment)
         case "set", "status", "clear": break
-        default: try environment.fail("unknown auth subcommand '\(sub)' (use set|status|clear|list|add|remove)")
+        default:
+            try environment.fail(
+                "unknown auth subcommand '\(sub)' (use set|status|clear|list|add|remove|repair)")
         }
         let target = try resolveTarget(args, environment: environment)
         switch sub {
