@@ -152,9 +152,10 @@ final class AccountsModel: ConfigFormModel {
     func reload() {
         let accounts: [AccountConfig]
         do {
-            // The forge cards above own each forge's conventional account.
+            // The forge cards above own each forge's conventional account, and the Kinhin Relay card owns every
+            // Relay account: it signs in with a code, so a paste-a-token row would only show it twice.
             accounts = try AccountsConfigEditor.accounts(at: configURL).filter {
-                !ForgeConnectionModel.ownsAccount($0)
+                $0.forge != .kinhinRelay && !ForgeConnectionModel.ownsAccount($0)
             }
         } catch ConfigEditError.notFound {
             accounts = []
