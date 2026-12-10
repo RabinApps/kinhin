@@ -148,18 +148,16 @@ def render(jsx,x,y,label=""):
     if os.environ.get("KFILE"): a["parent_id"]=_cur["id"]
     r=_call(["render","--page-id",_cur["id"],"--args",json.dumps(a)])
     print(label,"ok" if '"id"' in r.stdout else (r.stderr+r.stdout)[-300:])
-def clear(name):
-    pid=_pid(name)
-    r=_call(["get_page_tree","--page-id",pid,"--json"])
-    for c in json.loads(r.stdout).get("children",[]):
-        _call(["delete_node","--page-id",pid,"--args",json.dumps({"id":c["id"]})])
-def dedupe(name):
-    pid=_pid(name)
-    r=_call(["get_page_tree","--page-id",pid,"--json"])
-    seen={}
-    for c in json.loads(r.stdout).get("children",[]): seen.setdefault(c["name"],[]).append(c["id"])
-    for n,ids in seen.items():
-        for d in ids[:-1]: _call(["delete_node","--page-id",pid,"--args",json.dumps({"id":d})]); print("dedupe",n)
+# Deleting frames goes through one `eval`. A headless write renumbers ids, so deleting a list of ids one call at a time
+# hits other nodes, and headless `get_page_tree` ignores --page-id.
+def _remove(name,pick):
+    code=(f"const p=figma.root.children.find(p=>p.name==={json.dumps(name)});if(!p)return [];"
+          f"const gone=[...p.children].filter({pick});const names=gone.map(c=>c.name);gone.forEach(c=>c.remove());return names")
+    r=_call(["eval","--args",json.dumps({"code":code}),"--json"])
+    if r.returncode: raise RuntimeError(f"could not delete frames on {name}: {(r.stderr+r.stdout)[-300:]}")
+def clear(name): _remove(name,"()=>true")
+# Keeps the last (newest rendered) frame of each name.
+def dedupe(name): _remove(name,"(c,i,all)=>all.some((d,j)=>j>i&&d.name===c.name)")
 CHECK='<Text name="check" size={12} weight={700} lineHeight={16} fontFamily="SF Pro Text" color="#FFFFFF" w={16} align="center">✓</Text>'
 def chk(on,label):
     box=f'<Frame flex="row" w={{16}} h={{16}} items="center" justify="center" rounded={{4}} bg="{ACCT if on else SURF}" stroke="{ACCT if on else BOR}">{CHECK if on else ""}</Frame>'

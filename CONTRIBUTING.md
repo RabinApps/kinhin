@@ -365,9 +365,10 @@ below. Edit frames in the app, or change `design/src/` and rebuild the page (the
 
 **Without the app (headless).** The CLI also edits a `.fig` file directly. Run everything from the repository root:
 
-1. Delete the page's old frames, because a headless redraw does not clear them (ids renumber after every write, so
-   re-read the tree between deletes):
-   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`.
+1. A page script's `clear()` deletes the page's old frames. To delete one by hand, use
+   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`. Ids renumber after every
+   write and headless `get_page_tree` only reads the first page, so to delete several, remove them all in one
+   `openpencil tool call eval` (as `_remove` in `design/src/lib.py` does).
 2. Redraw the page: `(cd design/src && KFILE=../kinhin-app.fig python3 <page>.py)` (`KFILE` is resolved from the
    current directory, hence `../`).
 3. Bind the tokens by running `design/src/bind.js` through `openpencil tool call eval design/kinhin-app.fig --write`.
