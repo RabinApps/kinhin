@@ -209,13 +209,13 @@ struct LinuxImageBaker: Sendable {
         _ options: LinuxImageOptions, selection: AgentSelection, versions: RunnerVersionResolver.Versions, tag: String
     ) throws -> String {
         var lines: [String] = []
-        // git and jq every CI job needs — `actions/checkout`, `git ls-files`,
-        // workflow scripts that pipe through jq — even though no agent
-        // download installs them. First, under its own `set -e`, so a failed
+        // What every CI job needs (`ciPrerequisiteTools`) even though no agent
+        // download installs it. First, under its own `set -e`, so a failed
         // apt breaks the bake instead of shipping an image without them.
         lines.append(
             "set -euo pipefail\n"
-                + RunnerBootstrap.linuxPrerequisitesScript(tools: RunnerBootstrap.ciPrerequisiteTools))
+                + RunnerBootstrap.linuxPrerequisitesScript(
+                    tools: RunnerBootstrap.ciPrerequisiteTools, libraries: RunnerBootstrap.ciPrerequisiteLibraries))
         if options.docker {
             lines.append("set -euo pipefail\n" + RunnerBootstrap.linuxDockerInstallScript())
         }

@@ -31,7 +31,7 @@ requests off kinhin matters more than any setting below.
 - **Tokens stay out of reach.** They live in the Keychain (this-device-only), never in `config.yaml`. Registration scripts travel over stdin, so tokens don't appear in `ps` on the host, and the log redactor masks every token format kinhin knows (plus any token it has loaded). `kinhin doctor --bundle` writes a redacted report for bug reports.
 - **Forge instances use https.** Gitea, Forgejo and GitLab instances must be `https://` unless the host is loopback or the account sets `allow_insecure_http: true` ([details](forges.md#plain-http-instances)). Redirects must stay on the same host.
 - **Config values can't inject shell.** Toolchain entries are limited to a strict character set and quoted again where they enter a script.
-- **Linux tokens are encrypted only when you give a key.** Without one, `tokens-*.json` is a plain owner-only file, as with `gh` or `docker login`. With `KINHIN_TOKEN_KEY`, `KINHIN_TOKEN_KEY_FILE` or a systemd credential (`LoadCredential=kinhin-token-key:/path`), the file is AES-256-GCM, and a plain file is encrypted on its next write. A key-less run refuses to read or overwrite an encrypted file. This protects a copied file or backup, not root or code running as your user with the key.
+- **Linux tokens are encrypted only when you give a key.** Without one, `tokens-*.json` is a plain owner-only file, as with `gh` or `docker login`. With `KINHIN_TOKEN_KEY`, `KINHIN_TOKEN_KEY_FILE` or a systemd credential (`LoadCredential=kinhin-token-key:/path`), the file is AES-256-GCM, and a plain file is encrypted on its next write. A key-less run refuses to read or overwrite an encrypted file. With `KINHIN_TOKEN_SEAL=systemd-creds`, the first encrypted write makes a random key and seals it with `systemd-creds` into `token-key.cred` beside the token files, so no key has to live in your environment: systemd 256 or later seals it for your user (`--user`); older systemd seals it with the host key, which only root can use, so a non-root run there stays on the plain file (`kinhin doctor` warns). The daemon opens the sealed key itself; a systemd *user* unit cannot hand it over with `LoadCredentialEncrypted=` (that fails with `status=243/CREDENTIALS`), so kinhin's unit does not use it. This protects a copied file or backup, not root or code running as your user with the key.
 - **The daemon socket and local files are private.** The socket is `0600` in a `0700` directory and only your user can connect. The support directory, logs and state are owner-only.
 - **Host mode is repo-scoped.** A config with a `runtime: host` route is refused unless every account is scoped to a single repository (`owner/name`).
 - **Updates are verified.** The updater (Sparkle) installs only archives signed with the release's EdDSA key, and a Developer ID build also needs a Gatekeeper-accepted signature; see [Updates and installs](install.md#how-updates-and-installs-are-verified).
@@ -136,9 +136,17 @@ passwordless sudo and write access to Homebrew. Runner users have neither by def
 To give job users sudo back, set `runner_user_sudo: true` (top level of `config.yaml`; default `false`). Each runner user
 then gets a passwordless sudoers entry in `/etc/sudoers.d/kinhin-rN` (owned by root, mode 0440, checked with
 `visudo -c` before it is installed). A guest without `visudo` gets a warning and no sudoers entry, so its runner users
-stay without sudo; that covers a guest with no sudo installed and one that has `sudo` but no `visudo`. With sudo, a job can become
+stay without sudo; that covers a guest with no sudo installed and one that has `sudo` but no `visudo`. Linux images
+that kinhin bakes include `sudo` and `visudo`; an image baked by an older build does not, so rebuild it with
+`kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image). With sudo, a
+job can become
 root and read every sibling runner's credentials, so the user boundary no longer protects runners from each other's
 jobs. Single-runner guests and host-mode runners are not affected by either setting.
+
+If jobs need `sudo`, you can instead use `runners_per_vm: 1`, which gives each guest one runner, so no sibling's
+credentials are there to read. Later jobs can still reuse the guest and its files when `vm.ephemeral` is `false`.
 
 ## For maintainers: CI and releases
 

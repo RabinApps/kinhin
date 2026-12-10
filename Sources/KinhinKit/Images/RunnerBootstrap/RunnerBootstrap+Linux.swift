@@ -15,7 +15,9 @@ extension RunnerBootstrap {
     /// Written as two words (`need=""$need "pkg"`) bash reads the first as an
     /// assignment prefix and runs `pkg` itself — so a bare base image dies with
     /// `curl: command not found` (127) instead of installing curl.
-    static func linuxPrerequisitesScript(tools: [(command: String, package: String)]) -> String {
+    static func linuxPrerequisitesScript(
+        tools: [(command: String, package: String)], libraries: [String] = []
+    ) -> String {
         let checks = tools.map { t in
             "command -v \(t.command) >/dev/null 2>&1 || need=\"$need \(t.package)\""
         }
@@ -23,7 +25,7 @@ extension RunnerBootstrap {
             ([
                 "# prerequisites (minimal base images lack them)",
                 "need=\"\"",
-            ] + checks + [
+            ] + checks + libraryPrerequisiteChecks(libraries) + [
                 "[ -e /etc/ssl/certs/ca-certificates.crt ] || need=\"$need ca-certificates\"",
                 "if [ -n \"$need\" ]; then",
                 "  export DEBIAN_FRONTEND=noninteractive",
