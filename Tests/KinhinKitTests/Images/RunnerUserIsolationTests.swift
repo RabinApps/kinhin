@@ -61,7 +61,38 @@ final class RunnerUserIsolationTests: XCTestCase {
             XCTAssertFalse(trimmed.hasPrefix("./config.sh"), "unprefixed config.sh: \(trimmed)")
         }
         XCTAssertTrue(script.contains("runuser -u \"$kinhin_user\" -- \"$@\""), script)
-        XCTAssertTrue(script.contains("sudo -H -u \"$kinhin_user\" -- \"$@\""), script)
+        XCTAssertTrue(
+            script.contains("launchctl asuser \"$kinhin_uid\" sudo -H -u \"$kinhin_user\" -- \"$@\""), script)
+    }
+
+    /// `sudo -u` alone keeps the SSH user's launchd context, where macOS refuses the runner user's `nohup` (exit
+    /// 127, "can't detach from console"), so a job step that uses it fails. `kinhin_as` runs `sudo` inside
+    /// `launchctl asuser <uid>`, itself through `sudo` for a non-root SSH user; Linux has no launchd. The runner start
+    /// goes through `kinhin_as`, so its jobs inherit that context.
+    func testMacRunnersStartInTheirOwnLaunchdContextSoJobNohupWorks() async throws {
+        try XCTSkipIf(getuid() == 0, "the privilege check needs a non-root caller")
+        for os in ["Darwin", "Linux"] {
+            let script = """
+                set -euo pipefail
+                \(RunnerBootstrap.runnerUserPrelude)
+                uname() { echo \(os); }
+                id() { echo 602; }
+                kinhin_home_of() { printf '%s' "/home/$1"; }
+                sudo() { printf 'sudo\\n'; printf '%s\\n' "$@"; }
+                kinhin_as kinhin-r2 true
+                """
+            let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 10)
+            XCTAssertTrue(result.succeeded, "\(os): \(result.stderr)")
+            let lines = result.stdout.split(separator: "\n").map(String.init)
+            let expected =
+                os == "Darwin"
+                ? ["sudo", "launchctl", "asuser", "602", "sudo", "-H", "-u", "kinhin-r2", "--", "env"]
+                : ["sudo", "runuser", "-u", "kinhin-r2", "--", "env"]
+            XCTAssertEqual(Array(lines.prefix(expected.count)), expected, "\(os): \(lines)")
+        }
+        XCTAssertTrue(
+            isolatedMacScript().contains("kinhin_as kinhin-r1 sh -c 'trap \"\" HUP; ./run.sh"),
+            "the runner does not start through kinhin_as")
     }
 
     func testCredentialsAreLockedDownAfterEachRegistration() {
@@ -209,6 +240,7 @@ final class RunnerUserIsolationTests: XCTestCase {
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
                 if [ "\(os)" = Darwin ]; then kinhin_home_of() { printf '%s' "/Users/$1"; }; fi
+                id() { echo 601; }
                 sudo() { printf '%s\\n' "$@"; }
                 runuser() { printf '%s\\n' "$@"; }
                 kinhin_as kinhin-r1 printenv PATH
@@ -247,6 +279,7 @@ final class RunnerUserIsolationTests: XCTestCase {
             \(RunnerBootstrap.runnerUserPrelude)
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "/Users/$1"; }
+            id() { echo 601; }
             sudo() { printf '%s\\n' "$@"; }
             kinhin_as kinhin-r1 printenv PATH
             """
