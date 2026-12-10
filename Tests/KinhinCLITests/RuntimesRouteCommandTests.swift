@@ -10,7 +10,6 @@ import XCTest
 @MainActor
 final class RuntimesRouteCommandTests: XCTestCase {
     override func setUp() async throws {
-        try await super.setUp()
         scratch = try FileManager.default.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: FileManager.default.temporaryDirectory,
             create: true
@@ -21,7 +20,6 @@ final class RuntimesRouteCommandTests: XCTestCase {
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: scratch)
-        try await super.tearDown()
     }
 
     private var scratch: URL!

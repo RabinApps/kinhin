@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The https rule for self-hosted instances, the redirect guard, and the
 /// per-account `allow_insecure_http` opt-in.
 final class ForgeTransportTests: XCTestCase {

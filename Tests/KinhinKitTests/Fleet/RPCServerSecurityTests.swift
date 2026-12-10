@@ -6,7 +6,7 @@ import XCTest
 final class RPCServerSecurityTests: XCTestCase {
     func testSocketPairPeerIsTheCurrentUser() {
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         defer { fds.forEach { close($0) } }
         XCTAssertTrue(RPCServer.peerIsCurrentUser(fds[0]))
         XCTAssertFalse(RPCServer.peerIsCurrentUser(-1), "an invalid descriptor is never trusted")
@@ -29,7 +29,7 @@ final class RPCServerSecurityTests: XCTestCase {
 
     func testReplyReleasesItsSlotExactlyOnce() {
         var fds: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
+        XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         defer { close(fds[0]) }
         let limiter = ConnectionLimiter(maximum: 1)
         XCTAssertTrue(limiter.tryAcquire())

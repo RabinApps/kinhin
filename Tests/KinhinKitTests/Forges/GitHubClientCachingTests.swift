@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The GitHub client shares its runner list (every exit watch lists runners
 /// each second) and, in fine-grained fallback mode, the scope's repositories.
 final class GitHubClientCachingTests: XCTestCase {

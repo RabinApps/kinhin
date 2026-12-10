@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class BitbucketClientTests: XCTestCase {
     private func makeClient(scope: String = "acme") -> BitbucketClient {
         let config = URLSessionConfiguration.ephemeral

@@ -1,6 +1,9 @@
 import Foundation
 import Synchronization
-import os
+
+#if canImport(os)
+    import os
+#endif
 
 /// Central logging for kinhin. Writes structured lines to stderr and to a
 /// rotating file under the kinhin support directory so `kinhin logs` and the

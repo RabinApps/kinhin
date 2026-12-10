@@ -5,6 +5,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The waits a retry loop asked for, recorded instead of slept.
 private final class SleepLog: Sendable {
     let values = Mutex<[TimeInterval]>([])

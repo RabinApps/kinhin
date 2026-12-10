@@ -26,7 +26,7 @@ struct RuntimePool: Sendable, Equatable {
     /// Docker and Apple container runners: an amd64 one registers with `x64`.
     static func labelsFor(
         _ runtime: RuntimeID, fleetLabels: [String], containerExtra: [String]? = nil,
-        dockerPlatform: LinuxPlatform = .arm64, containerPlatform: LinuxPlatform = .arm64,
+        dockerPlatform: LinuxPlatform = .native, containerPlatform: LinuxPlatform = .native,
         inheritingFleetLabels: Bool = true
     ) -> [String] {
         // The fleet's `macos` OS label names the macOS runners' guests; Linux
@@ -60,7 +60,7 @@ struct RuntimePool: Sendable, Equatable {
             switch runtime {
             case .docker: dockerPlatform
             case .appleContainer: containerPlatform
-            default: .arm64
+            default: .native
             }
         if platform == .amd64 {
             labels.removeAll { $0.lowercased() == LinuxPlatform.arm64.runnerLabel }
@@ -229,8 +229,8 @@ public struct RuntimeConfigModel: Sendable {
 
     init(
         config: KinhinConfig.RuntimeConfig?, fleetLabels: [String], containerLabels: [String]? = nil,
-        containerConfigured: Bool = false, dockerConfigured: Bool = false, dockerPlatform: LinuxPlatform = .arm64,
-        containerPlatform: LinuxPlatform = .arm64, containerInheritsFleetLabels: Bool? = nil,
+        containerConfigured: Bool = false, dockerConfigured: Bool = false, dockerPlatform: LinuxPlatform = .native,
+        containerPlatform: LinuxPlatform = .native, containerInheritsFleetLabels: Bool? = nil,
         dockerInheritsFleetLabels: Bool? = nil, hostConfigured: Bool = false,
         containerPools: [KinhinConfig.ContainerConfig.Pool] = [], tartEnabled: Bool = true
     ) {
@@ -369,8 +369,8 @@ extension RuntimeConfigModel {
             // Every named pool off counts as no Apple container pool (an empty `pools` would mean the section itself).
             containerConfigured: !(config.container?.enabledPools.isEmpty ?? true),
             dockerConfigured: config.docker?.enabled ?? false,
-            dockerPlatform: config.docker?.platform ?? .arm64,
-            containerPlatform: config.container?.platform ?? .arm64,
+            dockerPlatform: config.docker?.platform ?? .native,
+            containerPlatform: config.container?.platform ?? .native,
             containerInheritsFleetLabels: config.container?.fleetLabels,
             dockerInheritsFleetLabels: config.docker?.fleetLabels,
             hostConfigured: routing?.routes.contains { $0.runtime == .host } ?? false,

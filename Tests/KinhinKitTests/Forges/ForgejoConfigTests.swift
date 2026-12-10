@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Forgejo accounts: parsing, validation, the wire-compatible forge adapter,
 /// and engine attach.
 final class ForgejoConfigTests: XCTestCase {

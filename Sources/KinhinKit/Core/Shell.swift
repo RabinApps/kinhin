@@ -152,32 +152,24 @@ public struct Shell: ShellRunning {
         process.standardInput = inPipe ?? FileHandle.nullDevice
         if input != nil { _ = Self.ignoreSIGPIPE }
 
-        // Accumulate concurrently so large outputs cannot deadlock the pipes. An empty chunk is end-of-file: the
-        // handler detaches itself and signals, and the result is read only after both pipes have signalled. Without
-        // that, a handler still holding its last chunk could be scheduled after the snapshot, losing the output.
+        // Accumulate concurrently so large outputs cannot deadlock the pipes. Each reader signals at end-of-file, and the result
+        // is read only after both have. Without that, a reader still holding its last chunk could run after the
+        // snapshot, losing the output.
         let outData = DataAccumulator()
         let errData = DataAccumulator()
         let outDecoder = UTF8ChunkDecoder()
         let outEOF = OneShotSignal()
         let errEOF = OneShotSignal()
-        outPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                outEOF.fire()
-            } else {
-                outData.append(chunk)
-                if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
-            }
+        readPipe(outPipe.fileHandleForReading) { chunk in
+            outData.append(chunk)
+            if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
+        } onEnd: {
+            outEOF.fire()
         }
-        errPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                errEOF.fire()
-            } else {
-                errData.append(chunk)
-            }
+        readPipe(errPipe.fileHandleForReading) { chunk in
+            errData.append(chunk)
+        } onEnd: {
+            errEOF.fire()
         }
 
         // Awaiting exit through the termination handler (instead of a blocking
@@ -186,7 +178,7 @@ public struct Shell: ShellRunning {
         let exit = OneShotSignal()
         process.terminationHandler = { _ in exit.fire() }
         do {
-            try process.run()
+            try process.runWithClearSignalMask()
         } catch {
             throw ShellError.launchFailed("\(first): \(error.localizedDescription)")
         }

@@ -51,7 +51,7 @@ public struct AppleContainerRuntime: Runtime {
         memoryGB: Int = 8,
         docker: Bool = false,
         flags: [String] = [],
-        platform: LinuxPlatform = .arm64,
+        platform: LinuxPlatform = .native,
         binPath: String? = nil,
         exists: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) {

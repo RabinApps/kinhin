@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// The live pipeline view's GitLab lookup: the pipeline's jobs (job-level; the
 /// API has no steps below a job), the runner's own job flagged.
 final class GitLabPipelineDetailTests: XCTestCase {

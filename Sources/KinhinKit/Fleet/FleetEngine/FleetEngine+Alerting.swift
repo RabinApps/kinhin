@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 // FleetEngine — forwards the fleet's active problems to the alert webhook (`alerts:` in the config).
 extension FleetEngine {
     /// How often the active problems are compared with what was last sent.

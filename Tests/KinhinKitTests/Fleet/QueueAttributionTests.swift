@@ -4,6 +4,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Per-repo job attribution: which repository each queued job came from,
 /// surfaced in org scope where one fleet serves many repos. Covers running
 /// work too: in-progress jobs are mapped back to VMs via runner_name and

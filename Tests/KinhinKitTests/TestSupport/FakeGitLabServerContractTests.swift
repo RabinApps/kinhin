@@ -3,6 +3,10 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Contract for `FakeGitLabServer` as a stand-in for the GitLab API: driven
 /// through the real `GitLabForge`/`GitLabClient` over `StubProtocol`, its
 /// responses must read exactly like the canonical API responses the shared
