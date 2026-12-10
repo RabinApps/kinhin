@@ -134,6 +134,7 @@ final class ToolchainHelperScriptTests: XCTestCase {
 
     /// A baked image keeps an empty, root-owned mount point when no cache is shared: the helper must not use it.
     func testHelperCacheExportsSkipAMountItCannotWrite() async throws {
+        try XCTSkipIf(getuid() == 0, "root writes into a read-only directory")
         let fm = FileManager.default
         let mount = workDir.appendingPathComponent("cache")
         try fm.createDirectory(at: mount, withIntermediateDirectories: true)
