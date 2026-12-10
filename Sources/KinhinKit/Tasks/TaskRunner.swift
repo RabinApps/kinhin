@@ -117,9 +117,11 @@ public struct TaskRunner: Sendable {
         let pump = Task { [store, now] in
             var buffer = initialLog
             var flushed = now()
+            var live = LogRedactor.ChunkedOutput()
             for await chunk in execution.output {
                 buffer.append(chunk)
-                onOutput?(LogRedactor.redact(chunk))
+                let shown = live.append(chunk)
+                if !shown.isEmpty { onOutput?(shown) }
                 if now().timeIntervalSince(flushed) >= 1 {
                     flushed = now()
                     await bestEffortAsync("tasks", "writing the log of a running task") {
@@ -127,6 +129,8 @@ public struct TaskRunner: Sendable {
                     }
                 }
             }
+            let rest = live.finish()
+            if !rest.isEmpty { onOutput?(rest) }
             return buffer
         }
         let outcome = await withTaskCancellationHandler {

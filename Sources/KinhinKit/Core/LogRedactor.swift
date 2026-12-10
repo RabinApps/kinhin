@@ -148,3 +148,64 @@ enum LogRedactor {
         return result
     }
 }
+
+extension LogRedactor {
+    /// Masks output that arrives in chunks, where a secret can be split between two of them. Text is held until its
+    /// line is complete, and for longer while it ends in what could be the start of a known secret.
+    struct ChunkedOutput {
+        /// A line this long is shown without waiting for its end.
+        private static let lineLimit = 64 * 1024
+        private var pending: [UInt8] = []
+
+        /// The masked text that is now safe to show; may be empty.
+        mutating func append(_ chunk: String) -> String {
+            pending.append(contentsOf: chunk.utf8)
+            var cut = lineEnd(before: pending.count)
+            if cut == 0, pending.count > Self.lineLimit { cut = pending.count }
+            cut = beforeSecrets(cut)
+            guard cut > 0 else { return "" }
+            let shown = String(decoding: pending[..<cut], as: UTF8.self)
+            pending.removeFirst(cut)
+            return LogRedactor.redact(shown)
+        }
+
+        /// What is still held, masked. Call when the output has ended.
+        mutating func finish() -> String {
+            defer { pending = [] }
+            return LogRedactor.redact(String(decoding: pending, as: UTF8.self))
+        }
+
+        /// The offset just past the last line break before `end`, or 0.
+        private func lineEnd(before end: Int) -> Int {
+            pending[..<end].lastIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }.map { $0 + 1 } ?? 0
+        }
+
+        /// Moves `cut` back until it splits no secret, whether that secret has fully arrived or only its start has.
+        private func beforeSecrets(_ cut: Int) -> Int {
+            let secrets =
+                (LogRedactor.knownSecrets.withLock { Array($0) }
+                + LogRedactor.registrationSecrets.withLock { $0 }).map { Array($0.utf8) }
+            var cut = cut
+            var moved = true
+            while moved, cut > 0 {
+                moved = false
+                for secret in secrets {
+                    let first = max(0, cut - secret.count + 1)
+                    let split = (first..<cut).first { start in
+                        let rest = pending[start...]
+                        return rest.count < secret.count
+                            ? secret.starts(with: rest)
+                            : start + secret.count > cut && rest.starts(with: secret)
+                    }
+                    guard let split else { continue }
+                    // A line over the limit has no earlier line break to fall back to.
+                    let line = lineEnd(before: split)
+                    cut = line == 0 && pending.count > Self.lineLimit ? split : line
+                    moved = true
+                    break
+                }
+            }
+            return cut
+        }
+    }
+}

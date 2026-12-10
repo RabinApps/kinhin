@@ -49,6 +49,36 @@ final class TaskRunnerTests: XCTestCase {
         XCTAssertFalse(seen.withLock { $0 }.joined().contains("s3cr3t-value-123"))
     }
 
+    func testASecretSplitAcrossChunksIsMaskedInTheLiveOutput() async throws {
+        // One secret on a line, one over two lines, one at the very end with no newline.
+        let secrets = ["a": "s3cr3t-value-123", "b": "first-line-of-key\nsecond-line-of-key", "c": "trailing-secret-9"]
+        let output = [
+            "one s3cr3t-va", "lue-123 done\ntwo first-line-of-key\n", "second-line-", "of-key\nthree trailing-",
+            "secret-9",
+        ]
+        let (runner, _) = harness(FakeTaskExecutor(.init(output: output)), secrets: secrets)
+        let seen = Locked<[String]>([])
+        _ = await runner.run(
+            task { $0.secrets = ["A": "a", "B": "b", "C": "c"] }, trigger: .manual,
+            onOutput: { chunk in seen.withLock { $0.append(chunk) } })
+        let shown = seen.withLock { $0 }.joined()
+        XCTAssertEqual(shown, "one [REDACTED] done\ntwo [REDACTED]\nthree [REDACTED]")
+    }
+
+    func testCompleteLinesAreShownBeforeTheTaskEnds() async throws {
+        let executor = FakeTaskExecutor(.init(output: ["ready\n"], holds: true))
+        let (runner, _) = harness(executor)
+        let shown = expectation(description: "the line is shown while the task still runs")
+        shown.assertForOverFulfill = false
+        let definition = task()
+        let run = Task {
+            await runner.run(definition, trigger: .manual, onOutput: { if $0 == "ready\n" { shown.fulfill() } })
+        }
+        await fulfillment(of: [shown], timeout: 5)
+        run.cancel()
+        _ = await run.value
+    }
+
     func testNonZeroExitFailsWithItsCode() async throws {
         let (runner, store) = harness(FakeTaskExecutor(.init(exitCode: 3, output: ["boom\n"])))
         let record = await runner.run(task(), trigger: .schedule)
