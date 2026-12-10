@@ -69,6 +69,8 @@ final class AzureRegistrationScriptTests: XCTestCase {
             process.arguments = ["-c", script]
             var env = ProcessInfo.processInfo.environment
             env["STUB_LOG"] = log.path
+            env["PATH"] = try NohupStub.path(
+                installingInto: root.appendingPathComponent("bin"), before: env["PATH"] ?? "/usr/bin:/bin")
             for (key, value) in environment { env[key] = value }
             process.environment = env
             let out = Pipe()
