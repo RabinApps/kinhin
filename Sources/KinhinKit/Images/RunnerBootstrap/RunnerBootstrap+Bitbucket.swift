@@ -110,8 +110,9 @@ extension RunnerBootstrap {
     /// process listing nor stay on disk for job steps. The runner binary
     /// takes the OAuth secret as a command-line argument — the form
     /// Atlassian's own installation dialog prints — so the inner `exec`
-    /// expands it there; the VM (or container) is single-tenant and
-    /// ephemeral.
+    /// expands it there. Every runner here is the SSH user, so each can read
+    /// the others'; a VM or container with several runners uses
+    /// `isolatedBitbucketRegistrationScript` instead.
     ///
     /// The runner's routing was decided at creation: its labels
     /// (`self.hosted`, the platform marker, the account's labels) live on
@@ -139,17 +140,7 @@ extension RunnerBootstrap {
         runners: [(name: String, bundle: String)], runtime: String, runnerCommand: String, baseDir: String,
         expectedPlatform: String? = nil, startupGrace: Int = 5
     ) -> String {
-        var guestGuard = ""
-        if let expectedPlatform {
-            guestGuard = """
-                case "$(uname -s)" in Darwin) KINHIN_GUEST=macos ;; *) KINHIN_GUEST=linux.shell ;; esac
-                if [ "$KINHIN_GUEST" != \(shellQuote(expectedPlatform)) ]; then
-                  echo "this guest is $KINHIN_GUEST but its Bitbucket runners were created with the \(expectedPlatform) label; add a matching label (for example linux) to the pool or image labels"
-                  exit 1
-                fi
-
-                """
-        }
+        let guestGuard = bitbucketGuestGuardScript(expectedPlatform: expectedPlatform)
         var blocks = ""
         var checks = ""
         for (index, runner) in runners.enumerated() {
@@ -198,6 +189,79 @@ extension RunnerBootstrap {
             sleep \(startupGrace)
             failed=0
             \(checks)if [ "$failed" -ne 0 ]; then exit 1; fi
+            echo "\(runners.count) bitbucket runner(s) started"
+            """
+    }
+
+    /// Fails registration in a guest whose OS cannot serve runners created with the `expectedPlatform` label.
+    /// Empty without one; otherwise it ends with a blank line.
+    private static func bitbucketGuestGuardScript(expectedPlatform: String?) -> String {
+        guard let expectedPlatform else { return "" }
+        return """
+            case "$(uname -s)" in Darwin) KINHIN_GUEST=macos ;; *) KINHIN_GUEST=linux.shell ;; esac
+            if [ "$KINHIN_GUEST" != \(shellQuote(expectedPlatform)) ]; then
+              echo "this guest is $KINHIN_GUEST but its Bitbucket runners were created with the \(expectedPlatform) label; add a matching label (for example linux) to the pool or image labels"
+              exit 1
+            fi
+
+            """
+    }
+
+    /// `bitbucketRegistrationScript` for a VM or container shared by several runners: runner N runs as the Unix user
+    /// `kinhin-rN` (see `RunnerBootstrap+RunnerUser.swift`), from its own copy of the installed package and JDK in
+    /// `directory(N)`. The copy is per runner because `runner.sh` names its install directory, and the one in the
+    /// SSH user's home cannot be entered by a runner user. `templateDirectory` is where the bake put them
+    /// (`~/bitbucket-runner` in a Tart guest, `/opt/bitbucket-runner` in a container). `sudo` is `runner_user_sudo`.
+    ///
+    /// The credential bundle reaches the runner user's shell by file (`RunnerUserSecret`) and is unset before the
+    /// runner starts, so job steps do not inherit it. The OAuth client secret is still an argument of the runner
+    /// process, so `ps` shows it to every user of the guest, other runners' jobs included: the users separate the
+    /// runners' files, not this secret.
+    static func isolatedBitbucketRegistrationScript(
+        runners: [(name: String, bundle: String)], runtime: String, templateDirectory: String,
+        expectedPlatform: String? = nil, sudo: Bool = false, startupGrace: Int = 5,
+        directory: (Int) -> String = { "/opt/bitbucket-runners/run-\($0)" }
+    ) -> String {
+        var setups: [String] = []
+        var starts: [String] = []
+        var agents: [StartedRunnerUserAgent] = []
+        for (offset, runner) in runners.enumerated() {
+            let user = RunnerUser(index: offset + 1)
+            let dir = directory(user.index)
+            setups.append(
+                runnerDirectorySetupScript(
+                    user: user, directory: dir, template: templateDirectory, workDirectory: dir + "/work",
+                    sudo: sudo, templateMarker: "bin/start.sh"))
+            let command = """
+                IFS="|" read -r WORKSPACE_UUID REPOSITORY_UUID RUNNER_UUID OAUTH_CLIENT_ID OAUTH_CLIENT_SECRET <<< "$KINHIN_BITBUCKET_BUNDLE"
+                unset KINHIN_BITBUCKET_BUNDLE
+                \(bitbucketLauncherScript(root: guestPathWord(dir)))
+                runtime="$1"
+                if [ "$runtime" = auto ]; then
+                  case "$(uname -s)" in Darwin) runtime=macos ;; *) runtime=linux-shell ;; esac
+                fi
+                set -- ./runner.sh --accountUuid "$WORKSPACE_UUID" --runnerUuid "$RUNNER_UUID" \\
+                  --OAuthClientId "$OAUTH_CLIENT_ID" --OAuthClientSecret "$OAUTH_CLIENT_SECRET" \\
+                  --workingDirectory "$PWD/work" --runtime "$runtime"
+                if [ -n "$REPOSITORY_UUID" ]; then set -- "$@" --repositoryUuid "$REPOSITORY_UUID"; fi
+                exec "$@"
+                """
+            starts.append(
+                runnerUserStartScript(
+                    user: user, directory: dir, command: command, arguments: [runtime],
+                    secret: RunnerUserSecret(variable: "KINHIN_BITBUCKET_BUNDLE", value: runner.bundle),
+                    log: "runner.log", pidFile: "runner.pid"))
+            agents.append(
+                StartedRunnerUserAgent(
+                    user: user, label: "bitbucket runner '\(runner.name)'", directory: dir, log: "runner.log"))
+        }
+        return """
+            set -euo pipefail
+
+            \(bitbucketGuestGuardScript(expectedPlatform: expectedPlatform))\(runnerUserPrelude)
+            \(setups.joined(separator: "\n"))
+            \(starts.joined(separator: "\n"))
+            \(runnerUserStartCheckScript(agents, settleSeconds: startupGrace))
             echo "\(runners.count) bitbucket runner(s) started"
             """
     }
