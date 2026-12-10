@@ -4,15 +4,16 @@ The main window, launch modes, Siri & Shortcuts, and how the app coexists with t
 
 [← Back to README](../README.md)
 
-Install kinhin (see [Install](install.md)), then launch **kinhin** from Applications. Setup opens on a choice between
-two ways to run jobs, with a **Compare** section that opens a table of the differences:
+Install kinhin (see [Install](install.md)), then launch **kinhin** from Applications. Setup opens on a welcome with
+two ways to run jobs, each card listing what it means for machines, failover, forge tokens and cost:
 
 - **Single host** runs jobs on this Mac with a token for each forge, as kinhin always has. It goes straight into the
   three-step wizard below.
 - **Multi-host** signs this Mac in to a [Kinhin Relay](relay.md), so several Macs and other providers share the work.
-  **Use the hosted service** (a 7-day free trial) signs in to `relay.kinhin.dev`; **Self-host with one-click deploy**
-  opens the alchemy.new deploy, asks for your relay's address, checks it, then signs in. Either way the app shows a
-  code to approve in your browser. Step 1 then shows the Relay account in place of forge tokens.
+  **Try Kinhin Relay free for 7 days** signs in to the hosted relay at `relay.kinhin.dev`; **Self-host with one-click
+  deploy** opens the alchemy.new deploy, asks for your relay's address, checks it, then signs in; **Already run a
+  relay?** takes the address of one you already run (`http://localhost:3000` works too). Each way the app shows a code
+  to approve in your browser. Step 1 then shows the Relay account in place of forge tokens.
 
 Relay is opt-in: single host stays fully usable, and you can add a relay later from Accounts. **Setup…** in the menu bar
 opens the choice again. The three-step setup wizard covers what the CLI quick start does:
@@ -86,7 +87,7 @@ Additional accounts (another org, a second server) are not part of first-run set
 
 With a Relay account (see [Kinhin Relay](relay.md)) the app shows it in four places:
 
-- **Accounts** has a **Kinhin Relay** card. Signed out it offers the hosted service or your own relay. Signed in it
+- **Accounts** has a **Kinhin Relay** card. Signed out it offers **Try Kinhin Relay free for 7 days** or your own relay. Signed in it
   shows the server and machine name, the days left in a hosted trial when the relay reports one, the workspaces this
   Mac takes jobs from (tick or untick each) and **Sharing**: only your jobs, or anyone in those workspaces. **Remove**
   deletes the account and its token.
