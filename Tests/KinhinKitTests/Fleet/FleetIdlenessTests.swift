@@ -21,6 +21,10 @@ final class FleetIdlenessTests: XCTestCase {
         }
     }
 
+    func testATeardownInFlightMakesTheFleetBusy() {
+        XCTAssertFalse(FleetIdleness.isIdle(phases: [.ready, .deleting], queuedJobs: 0))
+    }
+
     func testQueuedWorkMakesTheFleetBusy() {
         XCTAssertFalse(FleetIdleness.isIdle(phases: [.ready], queuedJobs: 3))
     }

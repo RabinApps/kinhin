@@ -654,6 +654,7 @@ extension FleetEngine {
             // untracked instance eating disk. The reconcile pass retries it.
             let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             Log.error(id, "teardown failed; will retry: \(message)")
+            deletes.withLock { _ = $0.failed.insert(id) }
             updateRecord(id) { $0.error = "teardown failed: \(message)" }
             return
         }
@@ -662,6 +663,7 @@ extension FleetEngine {
         guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
         store.remove(id: id)
         instanceLedger?.release(id)
+        deletes.withLock { _ = $0.failed.remove(id) }
         Log.info(id, "VM deleted")
     }
 
