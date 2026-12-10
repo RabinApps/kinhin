@@ -31,19 +31,29 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         }
     }
 
+    /// Appends one line to the call log under a lock. The runner starts run in the background, and their lines are
+    /// long enough for bash to write them in pieces, which two writers interleave.
+    private func logged(_ line: String) -> String {
+        """
+        until mkdir "$KH_LOG.lock" 2>/dev/null; do :; done
+        echo "\(line)" >> "$KH_LOG"
+        rmdir "$KH_LOG.lock"
+        """
+    }
+
     private func makeHarness() throws -> Harness {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-harness-\(UUID().uuidString)")
         let harness = Harness(root: root)
         let bin = root.appendingPathComponent("bin")
         let stubs: [String: String] = [
             "sudo": """
-            echo "sudo $*" >> "$KH_LOG"
+            \(logged("sudo $*"))
             while [ $# -gt 0 ]; do
               case "$1" in -H|-n) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac
             done
             exec "$@"
             """,
-            "launchctl": "echo \"launchctl $*\" >> \"$KH_LOG\"\nshift 2\nexec \"$@\"",
+            "launchctl": logged("launchctl $*") + "\nshift 2\nexec \"$@\"",
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
             "id": """
             case "${1:-}" in
@@ -118,7 +128,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
 
             """, to: harness.template.appendingPathComponent("config.sh"))
         try write(
-            "#!/bin/bash\necho \"run.sh $PWD\" >> \"$KH_LOG\"\n", to: harness.template.appendingPathComponent("run.sh"))
+            "#!/bin/bash\n" + logged("run.sh $PWD") + "\n", to: harness.template.appendingPathComponent("run.sh"))
         try write("cargo", to: harness.admin.appendingPathComponent(".cargo/bin/cargo"))
         for dir in ["state/users", "state/groups", "homes"] {
             try FileManager.default.createDirectory(
