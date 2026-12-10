@@ -13,8 +13,9 @@ struct RelaunchBlockers: Equatable {
     }
 
     init(records: [VMRecord]) {
-        // A many-to-one VM runs several jobs; a busy one the forge hasn't attributed still counts as one.
-        jobs = records.filter { $0.phase == .busy }.reduce(0) { $0 + max(1, $1.runningJobs?.count ?? 0) }
+        // A persistent runner stays ready while it works, so attributed jobs count in any phase. A many-to-one VM
+        // runs several; a busy one the forge hasn't attributed still counts as one.
+        jobs = records.reduce(0) { $0 + max($1.phase == .busy ? 1 : 0, $1.runningJobs?.count ?? 0) }
         starting = records.filter { [.cloning, .booting, .registering].contains($0.phase) }.count
     }
 

@@ -63,6 +63,12 @@ final class UpdateWaitTests: XCTestCase {
         XCTAssertEqual(RelaunchBlockers(records: records), RelaunchBlockers(jobs: 3, starting: 1))
     }
 
+    func testBlockersCountAPersistentRunnersJobWhileItStaysReady() {
+        var working = VMRecord(id: "a", phase: .ready)
+        working.runningJobs = [RunningJobStamp(runner: "a-r1", job: "build")]
+        XCTAssertEqual(RelaunchBlockers(records: [working]), RelaunchBlockers(jobs: 1))
+    }
+
     func testWithoutAnInProcessEngineSparkleRelaunchesAtOnce() {
         updates.drainTarget = { nil }  // a daemon runs the fleet, or nothing does
         XCTAssertFalse(postpone())

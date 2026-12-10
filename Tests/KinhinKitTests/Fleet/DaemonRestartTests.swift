@@ -112,8 +112,24 @@ final class DaemonRestartTests: XCTestCase {
         XCTAssertNil(RestartHandoff.take(from: url), "a handoff is read once")
     }
 
+    func testAStopOrPauseDuringTheDrainIsHandedOver() async throws {
+        let daemon = FakeDaemon([booting(), booting(), FleetStatus(running: false, paused: true)])
+        let url = handoffURL()
+        defer { RestartHandoff.remove(at: url) }
+
+        try await Daemon.restart(
+            drainTimeout: .seconds(30), shell: FakeShell(), link: daemon.link, handoffURL: url,
+            pollInterval: .milliseconds(1))
+
+        let handoff = RestartHandoff.take(from: url)
+        XCTAssertEqual(handoff?.paused, true)
+        XCTAssertEqual(handoff?.stopped, true)
+    }
+
     func testADaemonThatCannotDrainIsPausedButNotHandedOverAsPaused() async throws {
-        let daemon = FakeDaemon([FleetStatus(running: true)], rejecting: [.drain])
+        // The status after the pause reports it.
+        let daemon = FakeDaemon(
+            [FleetStatus(running: true), FleetStatus(running: true, paused: true)], rejecting: [.drain])
         let url = handoffURL()
         defer { RestartHandoff.remove(at: url) }
 

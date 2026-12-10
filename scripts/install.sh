@@ -280,6 +280,18 @@ quit_app() {
 }
 
 # --- CLI only ----------------------------------------------------------------
+# One install at a time may switch versions and prune old ones: two at once could remove the one left current. The
+# kernel drops the lock when this process ends, however it ends, so a killed run leaves nothing to clean up. macOS
+# has no `flock` command, so Perl takes the lock on the shell's own descriptor, handed to it as stdin.
+lock_install() {
+    exec 9>>"$DATA_DIR/.install.lock"
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        /usr/bin/perl -e 'flock(STDIN, 6) or exit 1' <&9
+    else
+        flock -n 9
+    fi || die "another kinhin install is running; run this again when it is done. Nothing was changed."
+}
+
 # install_cli <tag>
 install_cli() {
     local tag="$1" version="${1#v}" arch asset previous="" reported dir name
@@ -329,6 +341,7 @@ install_cli() {
     }
     [[ "$reported" == "kinhin $version" ]] || die "$asset reports '$reported', expected 'kinhin $version'"
 
+    lock_install
     if [[ -L "$DATA_DIR/current" ]]; then previous="$(basename "$(readlink "$DATA_DIR/current")")"; fi
     info "Installing kinhin $version to $DATA_DIR/versions/$version"
     mkdir -p "$DATA_DIR/versions/$version" "$BIN_DIR"
@@ -431,6 +444,7 @@ uninstall() {
         # Only what this script made: the data dir may hold other files.
         rm -rf "$DATA_DIR/versions"
         [[ ! -L "$DATA_DIR/current" ]] || rm -f "$DATA_DIR/current"
+        rm -f "$DATA_DIR/.install.lock"
         rmdir "$DATA_DIR" 2>/dev/null || true
     fi
     # Sweep every candidate bin dir; only remove kinhin links that the removals above left dangling, so a

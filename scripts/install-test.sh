@@ -188,6 +188,21 @@ succeeds "rollback" cli v1.1.0
 check "rollback: version" installed 1.1.0
 check "rollback keeps the newer one" has_versions "1.1.0 1.2.0-beta-2"
 
+# --- One install at a time --------------------------------------------------
+# Holds the installer's lock from another process, as a running install would.
+(
+    exec 9>>"$DATA/.install.lock"
+    if [[ "$OS" == Darwin ]]; then perl -e 'flock(STDIN, 6) or exit 1' <&9; else flock -n 9; fi
+    exec sleep 30
+) &
+holder=$!
+sleep 1
+refused "a second install waits its turn" "another kinhin install is running" run -- v1.0.0 --cli-only
+check "locked out: unchanged" installed 1.1.0
+kill "$holder" 2>/dev/null
+wait "$holder" 2>/dev/null
+succeeds "a lock file left behind does not block" run -- v1.1.0 --cli-only
+
 # --- Verification failures leave the installed version alone ----------------
 unchanged() { installed 1.1.0 && has_versions "1.1.0 1.2.0-beta-2"; }
 release 1.3.0

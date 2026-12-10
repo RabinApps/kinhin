@@ -70,7 +70,6 @@ extension Daemon {
         } catch {
             Log.info("daemon", "no daemon answers; restarting without a drain (\(error.localizedDescription))")
         }
-        // What the user set, read before the drain below changes anything.
         var release: RPCMethod?
         do {
             if let before {
@@ -79,10 +78,17 @@ extension Daemon {
                     try await waitForStartingInstances(
                         link: link, renewing: release == .undrain, timeout: drainTimeout, pollInterval: pollInterval)
                 }
+                // The wait can be long and the user may stop or pause meanwhile, so hand over what is set now.
+                var latest = before
+                await bestEffortAsync("daemon", "re-read the fleet before the restart") {
+                    latest = try await link.status()
+                }
                 // A fleet that could not start is not one the user stopped: the new daemon tries again.
-                let failedToStart = before.alerts?.contains { $0.source == "startup" } ?? false
-                try RestartHandoff(paused: before.paused, stopped: !before.running && !failedToStart)
-                    .write(to: handoffURL)
+                let failedToStart = latest.alerts?.contains { $0.source == "startup" } ?? false
+                // A pause this restart applied itself, to a daemon that cannot drain, is not the user's.
+                try RestartHandoff(
+                    paused: release == .resume ? false : latest.paused, stopped: !latest.running && !failedToStart
+                ).write(to: handoffURL)
             }
             #if os(Linux)
                 let command = systemctl + ["restart", systemdUnitName]
