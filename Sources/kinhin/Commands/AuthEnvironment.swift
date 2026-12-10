@@ -50,17 +50,22 @@ struct AuthEnvironment: Sendable {
     var loadAccount: @Sendable (ForgeID, String) throws -> String? = {
         try KeychainTokenStore.load(forge: $0, name: $1)
     }
-    /// Reads a token with the macOS Keychain prompt allowed. Only `auth repair`
-    /// uses this; every other path must stay fail-fast.
-    var loadAllowingPrompt: @Sendable (ForgeID, String) throws -> String? = {
-        try KeychainTokenStore.loadAllowingPrompt(forge: $0, name: $1)
+    /// Every Keychain account under kinhin's service. Repair uses this to
+    /// cover forge, alerts and telemetry tokens in one pass.
+    var listAccounts: @Sendable () throws -> [String] = {
+        try KeychainTokenStore.accounts()
     }
-    /// True when a *new* process reads the account's token through the
-    /// daemon's fail-fast path. macOS remembers the prompt answer for the
-    /// process that asked, so a read here cannot tell **Always Allow** from a
-    /// one-time **Allow**; only a fresh process shows which one the click was.
-    var verifyFreshProcessRead: @Sendable (ForgeID, String) throws -> Bool = {
-        try Self.readInFreshProcess(forge: $0, name: $1)
+    /// Reads a raw token account with the macOS Keychain prompt allowed.
+    /// Only `auth repair` uses this; every other path must stay fail-fast.
+    var loadAllowingPrompt: @Sendable (String) throws -> String? = {
+        try KeychainTokenStore.loadAllowingPrompt(account: $0)
+    }
+    /// True when a *new* process reads this raw account through the fail-fast
+    /// path. macOS remembers the prompt answer for the process that asked, so
+    /// a read here cannot tell **Always Allow** from a one-time **Allow**;
+    /// only a fresh process shows which one the click was.
+    var verifyFreshProcessRead: @Sendable (String) throws -> Bool = {
+        try Self.readInFreshProcess(account: $0)
     }
     var deleteAccount: @Sendable (ForgeID, String) -> Void = { KeychainTokenStore.delete(forge: $0, name: $1) }
     /// Best-effort live-swap notification for a named account: (account, token).
@@ -84,21 +89,20 @@ struct AuthEnvironment: Sendable {
         Foundation.exit(Int32(code))
     }
 
-    /// Runs `kinhin auth list --json` in a child process and reports whether
-    /// that process read the account's token. `auth list` uses the daemon's
-    /// fail-fast read, and the child shares no Keychain grant with this
-    /// process, so `true` means the daemon's read works too.
-    static func readInFreshProcess(forge: ForgeID, name: String) throws -> Bool {
+    /// Runs `kinhin --keychain-verify` in a child process and reports whether
+    /// that process read the account through the fail-fast path. The child
+    /// shares no Keychain grant with this process, so `true` means the daemon's
+    /// read works too.
+    static func readInFreshProcess(account: String) throws -> Bool {
         guard let executable = Bundle.main.executablePath else {
             throw CLIError("could not find the kinhin executable to re-check the Keychain")
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = ["auth", "list", "--json"]
+        process.arguments = ["--keychain-verify"]
         let output = Pipe()
         process.standardOutput = output
-        // Error rows carry their reason in the JSON; a stray warning must not
-        // fill the pipe and block the child.
+        // Stderr is not the answer; a stray warning must not fill the pipe.
         process.standardError = FileHandle.nullDevice
         do {
             try process.run()
@@ -107,11 +111,14 @@ struct AuthEnvironment: Sendable {
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        // Unparseable output means "could not verify" (thrown below), never "restored".
-        guard let rows = try? JSONDecoder().decode([AuthCommand.ListedAccount].self, from: data) else {
-            throw CLIError("the new process returned no account list")
+        // Unparseable or empty output means "could not verify", never "restored".
+        guard let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data), !rows.isEmpty else {
+            throw CLIError("the new process returned no verification result")
         }
-        return rows.contains { $0.name == name && $0.forge == forge.rawValue && $0.token == "stored" }
+        guard let row = rows.first(where: { $0.account == account }) else {
+            throw CLIError("the new process did not report account \(account)")
+        }
+        return row.ok
     }
 
     /// `auth status --json` works without a config file — the report's

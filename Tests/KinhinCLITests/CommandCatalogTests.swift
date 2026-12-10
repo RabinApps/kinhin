@@ -109,6 +109,9 @@ final class CommandCatalogTests: XCTestCase {
                 let literal = String(text[Range(match.range(at: 1), in: text)!])
                 // Command spellings that happen to start with a dash.
                 if ["--version", "-v"].contains(literal) { continue }
+                // A headless entry point for parents, not a user flag: the
+                // entry point handles it before the catalog ever resolves.
+                if literal == "--keychain-verify" { continue }
                 // `--FORGE` style flags are generated from ForgeID in the catalog.
                 if declared.contains(literal) { continue }
                 XCTFail("\(file.lastPathComponent) reads \(literal), which CommandCatalog does not declare")

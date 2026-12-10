@@ -15,30 +15,39 @@ final class KeychainRepairTests: XCTestCase {
 
     func testRepairKeychainAccessIgnoresSecondCallWhileRunning() async {
         let model = DiagnosticsModel()
-        // An impl that yields control so a second call can arrive mid-flight.
+        // The first call yields control so a second call arrives mid-flight.
         model.repairKeychainAccessImpl = {
             try? await Task.sleep(for: .milliseconds(50))
             return "first"
         }
         async let first: Void = model.repairKeychainAccess()
-        // Give the first call time to set isRepairing.
-        try? await Task.sleep(for: .milliseconds(10))
-        await model.repairKeychainAccess()  // should be ignored
+        // Poll for the flag the first call sets; never assume a fixed delay
+        // is long enough under load.
+        while !model.isRepairing {
+            await Task.yield()
+        }
+        await model.repairKeychainAccess()  // should be ignored: still running
         await first
         XCTAssertEqual(model.repairResult, "first")
     }
 
     // MARK: - Fresh-process verification result handling
 
-    func testVerificationLineReportsRestoredOnZeroExit() {
-        let line = DiagnosticsModel.keychainVerificationLine(data: Data(), exitStatus: 0)
-        XCTAssertEqual(line, " Verified in a new process: access restored.")
+    func testVerificationLineReportsRestoredWhenEveryRowReads() {
+        let rows = [
+            KeychainVerifyRow(account: "github-pat", ok: true),
+            KeychainVerifyRow(account: "gitea-pat", ok: true),
+        ]
+        let data = try! JSONEncoder().encode(rows)
+        XCTAssertEqual(
+            DiagnosticsModel.keychainVerificationLine(data: data, exitStatus: 0),
+            " Verified in a new process: access restored.")
     }
 
     func testVerificationLineReportsBlockedAccounts() {
         let rows = [
-            KeychainVerifyRow(account: "github-pat", ok: false, error: "denied"),
-            KeychainVerifyRow(account: "gitea-pat", ok: true, error: nil),
+            KeychainVerifyRow(account: "github-pat", ok: false),
+            KeychainVerifyRow(account: "gitea-pat", ok: true),
         ]
         let data = try! JSONEncoder().encode(rows)
         let line = DiagnosticsModel.keychainVerificationLine(data: data, exitStatus: 1)
@@ -47,8 +56,17 @@ final class KeychainRepairTests: XCTestCase {
             " Still blocked in a new process: github-pat. Click Always Allow on each prompt and run again.")
     }
 
-    func testVerificationLineReportsCouldNotVerifyOnUnparseableOutput() {
-        let line = DiagnosticsModel.keychainVerificationLine(data: Data("garbage".utf8), exitStatus: 1)
-        XCTAssertEqual(line, " Could not verify in a new process.")
+    /// Exit 0 with no proof is not success: the helper may have printed
+    /// nothing usable, and "restored" must never be guessed from that.
+    func testVerificationLineDoesNotReportRestoredOnEmptyOrUnparseableOutput() {
+        XCTAssertEqual(
+            DiagnosticsModel.keychainVerificationLine(data: Data(), exitStatus: 0),
+            " Could not verify in a new process.")
+        XCTAssertEqual(
+            DiagnosticsModel.keychainVerificationLine(data: Data("[]".utf8), exitStatus: 0),
+            " Could not verify in a new process.")
+        XCTAssertEqual(
+            DiagnosticsModel.keychainVerificationLine(data: Data("garbage".utf8), exitStatus: 1),
+            " Could not verify in a new process.")
     }
 }

@@ -130,7 +130,7 @@ A locally built copy is ad-hoc signed by default (`scripts/build-app.sh`), and m
 kinhin auth repair
 ```
 
-Run it in Terminal.app, click **Always Allow** at the macOS prompt, then restart the daemon. The command reads each configured token with the prompt allowed, then reads it again from a new process: macOS remembers an **Allow** click only for the process that asked, so a one-time **Allow** is reported as still blocked and exits 1. It never changes a token.
+Run it in Terminal.app, click **Always Allow** at the macOS prompt, then restart the daemon. The command reads every token in the store (forge, alerts and telemetry) with the prompt allowed, then reads each again from a new process: macOS remembers an **Allow** click only for the process that asked, so a one-time **Allow** is reported as still blocked and exits 1. It never changes a token.
 
 The menu bar app approves its own binary separately: open **Diagnostics → Restore Keychain access** and click **Always Allow** on every prompt. It reads every item under kinhin's Keychain service with the prompt allowed, then verifies in a fresh process, the same way `kinhin auth repair` does. The daemon's repair (above) does not cover the app's signature.
 

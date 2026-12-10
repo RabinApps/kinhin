@@ -19,6 +19,13 @@ struct KinhinCLI {
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
 
+        // Headless Keychain re-check: parents use it to tell Always Allow
+        // from a one-time Allow (a new process shares no prompt grant).
+        if args == ["--keychain-verify"] {
+            runKeychainVerify()
+            return
+        }
+
         // Bare `kinhin`: where setup stands and the next step. `kinhin help`
         // prints the full screen.
         if args.isEmpty {
@@ -72,6 +79,12 @@ struct KinhinCLI {
         } catch {
             fail(error)
         }
+    }
+
+    /// Delegates to the shared implementation in KinhinKit: both binaries
+    /// verify every item the same way, in a new process with no prompt.
+    private static func runKeychainVerify() {
+        KeychainTokenStore.runVerifyAndExit()
     }
 
     /// The routing table's bodies, extracted so the Ctrl-C bridge can run them

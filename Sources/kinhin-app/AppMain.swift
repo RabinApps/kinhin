@@ -54,37 +54,10 @@ struct kinhinApp {
 }
 
 /// Headless Keychain verification helper invoked by `--keychain-verify`.
-/// Reads every item under kinhin's service with the fail-fast path (no
-/// prompt) and prints a JSON array of results; exits 0 only when all are
-/// readable. Used by "Restore Keychain access" to confirm a fresh process
-/// can read without a prompt (distinguishing Always Allow from a one-time
-/// Allow).
+/// Delegates to the shared implementation in KinhinKit so the app binary
+/// verifies exactly the way the CLI binary does: every item under kinhin's
+/// service is read with the fail-fast path (no prompt) in a new process,
+/// which distinguishes Always Allow from a one-time Allow.
 private func runKeychainVerify() {
-    if ProcessInfo.processInfo.environment["KINHIN_TOKEN_STORE"] == "env" {
-        print("[]")
-        exit(0)
-    }
-    let rows: [KeychainVerifyRow]
-    do {
-        let accounts = try KeychainTokenStore.accounts()
-        rows = accounts.map { account in
-            do {
-                _ = try KeychainTokenStore.load(account: account)
-                return KeychainVerifyRow(account: account, ok: true, error: nil)
-            } catch {
-                return KeychainVerifyRow(account: account, ok: false, error: error.localizedDescription)
-            }
-        }
-    } catch {
-        fputs("keychain enumerate failed: \(error.localizedDescription)\n", stderr)
-        exit(2)
-    }
-    // Encoding the result rows is infallible in practice; a failure just skips printing.
-    if let data = try? JSONEncoder().encode(rows),
-        let text = String(data: data, encoding: .utf8)
-    {
-        print(text)
-    }
-    let allOk = rows.allSatisfy { $0.ok }
-    exit(allOk ? 0 : 1)
+    KeychainTokenStore.runVerifyAndExit()
 }

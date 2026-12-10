@@ -2,13 +2,6 @@ import Foundation
 import KinhinKit
 import Observation
 
-/// One row reported by the app's headless `--keychain-verify` helper.
-struct KeychainVerifyRow: Codable {
-    let account: String
-    let ok: Bool
-    let error: String?
-}
-
 /// State behind the Diagnostics sheet: the doctor report flattened into
 /// display rows. Kept separate from the view so tests can pin the report
 /// layout without loading any UI.
@@ -390,21 +383,20 @@ extension DiagnosticsModel {
     }
 
     /// Turns a `--keychain-verify` subprocess result into the status line
-    /// appended to the repair outcome.
+    /// appended to the repair outcome. Success requires rows that say every
+    /// item read, no matter the exit status: an exit of 0 with no rows (or
+    /// empty output) proves nothing, so it never reports "restored".
     nonisolated static func keychainVerificationLine(data: Data, exitStatus: Int32) -> String {
-        if exitStatus == 0 {
-            return " Verified in a new process: access restored."
+        // Unparseable or empty output means "could not verify", never "restored".
+        guard let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data), !rows.isEmpty else {
+            return " Could not verify in a new process."
         }
-        // Unparseable output means "could not verify"; never report restored.
-        if let rows = try? JSONDecoder().decode([KeychainVerifyRow].self, from: data) {
-            let stillBlocked = rows.filter { !$0.ok }.map(\.account)
-            if !stillBlocked.isEmpty {
-                return
-                    " Still blocked in a new process: \(stillBlocked.joined(separator: ", ")). Click Always Allow on each prompt and run again."
-            }
-            return " Verified in a new process: access restored."
+        let stillBlocked = rows.filter { !$0.ok }.map(\.account)
+        if !stillBlocked.isEmpty {
+            return
+                " Still blocked in a new process: \(stillBlocked.joined(separator: ", ")). Click Always Allow on each prompt and run again."
         }
-        return " Could not verify in a new process."
+        return " Verified in a new process: access restored."
     }
 
     /// A model holding fixed rows, for a `#Preview`; no probe runs.

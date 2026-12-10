@@ -167,42 +167,39 @@ enum AuthCommand {
         print("account '\(name)' removed (config entry and Keychain token)")
     }
 
-    /// `auth repair`: restores this build's access to tokens saved by an
-    /// earlier ad-hoc build. macOS ties a Keychain ACL to the binary's code
-    /// signature, so a rebuilt binary must be approved again. This command
-    /// reads every configured token with the prompt allowed, then verifies in
-    /// a new process that the daemon's fail-fast path works — the process that
-    /// asked keeps the answer even for a one-time Allow. It never changes a
-    /// token.
+    /// `auth repair`: restores this build's access to every token saved by an
+    /// earlier ad-hoc build (forge, alerts and telemetry alike). macOS ties a
+    /// Keychain ACL to the binary's code signature, so a rebuilt binary must
+    /// be approved again. This command reads every item with the prompt
+    /// allowed, then verifies in a new process that the daemon's fail-fast path
+    /// works — the process that asked keeps the answer even for a one-time
+    /// Allow. It never changes a token.
     private static func repair(environment: AuthEnvironment) throws {
-        let accounts = environment.lookupConfig?.allAccounts ?? []
+        let accounts: [String]
+        do {
+            // Enumerate first: no configured account means no forge token, but
+            // alert or telemetry tokens may still exist and still be blocked.
+            accounts = try environment.listAccounts()
+        } catch {
+            try environment.fail("could not list Keychain items: \(error.localizedDescription)")
+        }
         guard !accounts.isEmpty else {
-            print("no accounts configured; store a token first: kinhin auth set")
+            print("no Keychain items stored; store a token first: kinhin auth set")
             try environment.exit(1)
         }
+        print("approve the macOS Keychain prompt(s) and click Always Allow (Allow lasts for one read only)…")
+        print("")
         var repaired: [String] = []
         var blocked: [String] = []
         for account in accounts {
+            // macOS remembers the prompt answer for this process, so a
+            // fail-fast pre-check here would hide which items are blocked.
+            // Read with the prompt allowed; let it prompt for every item.
             do {
-                if try environment.loadAccount(account.forge, account.name) != nil {
-                    print("\(account.name): already readable by this build")
-                    continue
-                }
-                print("\(account.name): no token stored")
-                continue
+                _ = try environment.loadAllowingPrompt(account)
             } catch {
-                print("\(account.name): Keychain access is blocked for this build")
-            }
-
-            print("  approve the macOS Keychain prompt now and click Always Allow (Allow lasts for one read)…")
-            do {
-                guard try environment.loadAllowingPrompt(account.forge, account.name) != nil else {
-                    print("\(account.name): no token stored")
-                    continue
-                }
-            } catch {
-                print("\(account.name): still blocked — \(error.localizedDescription)")
-                blocked.append(account.name)
+                print("\(account): still blocked — \(error.localizedDescription)")
+                blocked.append(account)
                 continue
             }
 
@@ -210,18 +207,18 @@ enum AuthCommand {
             // the process that asked, so this process's fail-fast read would
             // report success after an Allow click the daemon cannot use.
             do {
-                if try environment.verifyFreshProcessRead(account.forge, account.name) {
-                    print("\(account.name): access restored")
-                    repaired.append(account.name)
+                if try environment.verifyFreshProcessRead(account) {
+                    print("\(account): access restored")
+                    repaired.append(account)
                 } else {
                     print(
-                        "\(account.name): the prompt did not grant lasting access; run again and click Always Allow"
+                        "\(account): the prompt did not grant lasting access; run again and click Always Allow"
                     )
-                    blocked.append(account.name)
+                    blocked.append(account)
                 }
             } catch {
-                print("\(account.name): could not verify the access — \(error.localizedDescription)")
-                blocked.append(account.name)
+                print("\(account): could not verify the access — \(error.localizedDescription)")
+                blocked.append(account)
             }
         }
 
