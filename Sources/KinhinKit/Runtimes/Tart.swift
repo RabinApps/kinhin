@@ -160,8 +160,7 @@ public struct TartController: TartControlling {
         try self.init(configuredPath: nil, shell: shell, softnet: softnet)
     }
 
-    /// The `tart run` argument list; separate from `run` so it can be tested
-    /// without launching a VM.
+    /// The `tart run` argument list; separate from `run` so it can be tested without launching a VM.
     static func runArguments(name: String, mounts: [String], softnet: Bool) -> [String] {
         // `--dir name:hostpath` shares: macOS guests auto-mount them under
         // "/Volumes/My Shared Files/<name>" (tart's documented directory-sharing flag).
