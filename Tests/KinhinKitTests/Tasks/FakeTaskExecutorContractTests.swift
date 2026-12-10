@@ -114,7 +114,8 @@ final class FakeTaskExecutorContractTests: XCTestCase {
         let execution = try await HostTaskExecutor(shell: Shell(), workRoot: root).start(
             secretRequest(
                 """
-                stat -f %Lp "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/API_KEY"
+                stat -c %a "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/API_KEY" 2>/dev/null \\
+                    || stat -f %Lp "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/API_KEY"
                 cat "$KINHIN_SECRETS_DIR/API_KEY"; echo
                 env | grep -c decoy-secret
                 ln -s "$KINHIN_SECRETS_DIR/API_KEY" link

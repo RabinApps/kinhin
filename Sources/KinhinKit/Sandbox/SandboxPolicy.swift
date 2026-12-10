@@ -74,7 +74,7 @@ public struct SandboxPolicy: Sendable, Equatable {
         let secrets = ["\(host.home)/.ssh", "\(host.home)/Library/Keychains", "/private/tmp/claude"]
         return SandboxPolicy(
             profile: profile, unreadable: secrets + [host.supportDirectory] + isolatedFrom,
-            readable: [directory.root.path], writable: writable, unwritable: sharedScratch,
+            readable: [directory.root.path], writable: writable.filter { !$0.isEmpty }, unwritable: sharedScratch,
             allowsGitConfig: true, allowedDomains: domains, environmentAllowList: defaultEnvironmentAllowList)
     }
 }

@@ -35,7 +35,9 @@ final class SharedSlotsEngineTests: XCTestCase {
     /// A task still waiting for its slot, as one in another process would be.
     private func waitingTask() async throws -> Task<Void, Error> {
         let (tasks, tart) = (self.tasks, self.tart)
-        let waiting = Task { try await Self.acquire("t", tasks: tasks, tart: tart, macOS: true, timeout: 20) }
+        let waiting = Task { @Sendable in
+            try await Self.acquire("t", tasks: tasks, tart: tart, macOS: true, timeout: 20)
+        }
         try await waitUntil { ((try? tasks.ledger.firstWaitingTask(listed: [])) ?? nil) != nil }
         return waiting
     }

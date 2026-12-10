@@ -54,7 +54,9 @@ final class RunnerSandboxScriptTests: XCTestCase {
 
     func testAMacOSGuestFailsClosedBeforeAnythingIsStarted() async throws {
         let script = try XCTUnwrap(sandboxedScripts()["buildkite"])
-        let result = try await Shell().run(["/bin/bash", "-c", script], cwd: nil, timeout: 20)
+        // The script asks the guest for its OS, so the host running the test must not answer.
+        let result = try await Shell().run(
+            ["/bin/bash", "-c", "uname() { echo Darwin; }\n" + script], cwd: nil, timeout: 20)
         XCTAssertFalse(result.succeeded)
         XCTAssertTrue(result.stderr.contains("needs a Linux guest"), result.stderr)
     }

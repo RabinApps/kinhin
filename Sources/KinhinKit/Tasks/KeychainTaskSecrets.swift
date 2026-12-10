@@ -1,10 +1,14 @@
 import Foundation
-import Security
+
+#if canImport(Security)
+    import Security
+#endif
 
 /// Task secrets in the login Keychain, under kinhin's service and the account `task:<item>`. The config names the
 /// item (`secrets: {API_KEY: my-api-key}`); the value is stored with `kinhin task set-secret my-api-key` and read only
 /// when a run starts. In the debug environment mode (`KINHIN_TOKEN_STORE=env`) it comes from
-/// `KINHIN_TOKEN_TASK_<ITEM>`, like the other tokens, and the Keychain is not touched.
+/// `KINHIN_TOKEN_TASK_<ITEM>`, like the other tokens, and the Keychain is not touched. Linux has no Keychain: the
+/// value is kept in the token file, and the same variable wins over it.
 public struct KeychainTaskSecrets: TaskSecretResolving {
     public init() {}
 
@@ -16,23 +20,38 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
             if let value { LogRedactor.registerSecret(value) }
             return value
         }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Paths.keychainService,
-            kSecAttrAccount as String: Self.account(item),
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var found: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &found)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = found as? Data else {
-            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            throw TaskError.store("could not read Keychain item '\(item)': \(reason)")
-        }
-        let value = String(decoding: data, as: UTF8.self)
-        LogRedactor.registerSecret(value)
-        return value
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Paths.keychainService,
+                kSecAttrAccount as String: Self.account(item),
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            var found: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &found)
+            if status == errSecItemNotFound { return nil }
+            guard status == errSecSuccess, let data = found as? Data else {
+                let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+                throw TaskError.store("could not read Keychain item '\(item)': \(reason)")
+            }
+            let value = String(decoding: data, as: UTF8.self)
+            LogRedactor.registerSecret(value)
+            return value
+        #else
+            if let value = KeychainTokenStore.injectedToken(name: "task-\(item)") {
+                LogRedactor.registerSecret(value)
+                return value
+            }
+            let value: String?
+            do {
+                value = try TokenFile.forService(KeychainTokenStore.service).entries()[Self.account(item)]
+            } catch {
+                throw TaskError.store("could not read '\(item)' from the token file: \(error.localizedDescription)")
+            }
+            if let value { LogRedactor.registerSecret(value) }
+            return value
+        #endif
     }
 
     /// Stores (or replaces) the value, readable only on this Mac after first unlock.
@@ -42,22 +61,26 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
             KeychainTokenStore.saveForSession(value, name: "task-\(item)")
             return
         }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Paths.keychainService,
-            kSecAttrAccount as String: account(item),
-        ]
-        let attributes: [String: Any] = [
-            kSecValueData as String: Data(value.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
-        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else {
-            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            throw TaskError.store("could not store Keychain item '\(item)': \(reason)")
-        }
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Paths.keychainService,
+                kSecAttrAccount as String: account(item),
+            ]
+            let attributes: [String: Any] = [
+                kSecValueData as String: Data(value.utf8),
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+            if status == errSecItemNotFound {
+                status = SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+            }
+            guard status == errSecSuccess else {
+                let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+                throw TaskError.store("could not store Keychain item '\(item)': \(reason)")
+            }
+        #else
+            try TokenFile.forService(KeychainTokenStore.service).set(value, account: account(item))
+        #endif
     }
 }

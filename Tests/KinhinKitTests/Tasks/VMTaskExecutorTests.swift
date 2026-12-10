@@ -76,7 +76,9 @@ final class VMTaskExecutorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }  // temp files
         var lines = TaskSecretFiles.guestLines(["TOKEN": "decoy 'one'\n$(echo no)", "OTHER": "two"])
         lines += [
-            #"stat -f %Lp "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/TOKEN""#,
+            // GNU `stat` first: its `-f` means the filesystem and prints before it fails.
+            #"stat -c %a "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/TOKEN" 2>/dev/null"#
+                + #" || stat -f %Lp "$KINHIN_SECRETS_DIR" "$KINHIN_SECRETS_DIR/TOKEN""#,
             #"cat "$KINHIN_SECRETS_DIR/TOKEN" "$KINHIN_SECRETS_DIR/OTHER""#,
             "umask",
         ]

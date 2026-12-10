@@ -25,7 +25,7 @@ final class FileLock: Sendable {
 
     /// `O_CLOEXEC`: a child that outlives this process must not keep the lock.
     static func open(_ url: URL) throws -> Int32 {
-        let descriptor = Darwin.open(url.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        let descriptor = systemOpen(url.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         return descriptor
     }
@@ -33,7 +33,7 @@ final class FileLock: Sendable {
     /// Whether anyone holds a lock on the existing file at `url`. A file that cannot be opened reads as held, so
     /// nothing is deleted on a guess.
     static func isHeld(_ url: URL) -> Bool {
-        let descriptor = Darwin.open(url.path, O_RDONLY | O_CLOEXEC)
+        let descriptor = systemOpen(url.path, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else { return true }
         defer { close(descriptor) }
         return flock(descriptor, LOCK_SH | LOCK_NB) != 0

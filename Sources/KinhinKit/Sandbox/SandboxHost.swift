@@ -19,17 +19,26 @@ public struct SandboxHost: Sendable, Equatable {
         self.supportDirectory = supportDirectory
     }
 
-    /// This Mac. `confstr` answers what `getconf` prints.
+    /// This host. `confstr` answers what `getconf` prints. Linux has no per-user Darwin directories, so both are
+    /// empty there, and the policy leaves them out rather than open the shared `/tmp`.
     public static func current() -> SandboxHost {
-        SandboxHost(
-            home: NSHomeDirectory(), darwinTemp: darwinDirectory(_CS_DARWIN_USER_TEMP_DIR),
-            darwinCache: darwinDirectory(_CS_DARWIN_USER_CACHE_DIR), supportDirectory: Paths.appSupport.path)
+        #if canImport(Darwin)
+            let temp = darwinDirectory(_CS_DARWIN_USER_TEMP_DIR)
+            let cache = darwinDirectory(_CS_DARWIN_USER_CACHE_DIR)
+        #else
+            let temp = ""
+            let cache = ""
+        #endif
+        return SandboxHost(
+            home: NSHomeDirectory(), darwinTemp: temp, darwinCache: cache, supportDirectory: Paths.appSupport.path)
     }
 
-    private static func darwinDirectory(_ name: Int32) -> String {
-        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
-        guard confstr(name, &buffer, buffer.count) > 0 else { return NSTemporaryDirectory() }
-        let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
-    }
+    #if canImport(Darwin)
+        private static func darwinDirectory(_ name: Int32) -> String {
+            var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+            guard confstr(name, &buffer, buffer.count) > 0 else { return NSTemporaryDirectory() }
+            let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+        }
+    #endif
 }

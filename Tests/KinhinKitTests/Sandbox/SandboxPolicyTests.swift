@@ -65,7 +65,13 @@ final class SandboxPolicyTests: XCTestCase {
 
     func testHostPathsAreAbsoluteOnThisMac() {
         let host = SandboxHost.current()
-        for path in [host.home, host.darwinTemp, host.darwinCache, host.supportDirectory] {
+        #if canImport(Darwin)
+            let paths = [host.home, host.darwinTemp, host.darwinCache, host.supportDirectory]
+        #else
+            let paths = [host.home, host.supportDirectory]
+            XCTAssertEqual([host.darwinTemp, host.darwinCache], ["", ""])
+        #endif
+        for path in paths {
             XCTAssertTrue(path.hasPrefix("/"), path)
             XCTAssertFalse(path.hasSuffix("/"), path)
         }
