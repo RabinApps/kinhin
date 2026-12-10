@@ -18,7 +18,9 @@ extension RunnerBootstrap {
     /// when available (the curated images' `admin` user has it) and plain
     /// apt otherwise (root shells). Idempotent: a no-op once everything is
     /// present.
-    static func tartLinuxPrerequisitesScript(tools: [(command: String, package: String)]) -> String {
+    static func tartLinuxPrerequisitesScript(
+        tools: [(command: String, package: String)], libraries: [String] = []
+    ) -> String {
         let checks = tools.map { "command -v \($0.command) >/dev/null 2>&1 || need=\"$need \($0.package)\"" }
         return
             ([
@@ -28,7 +30,7 @@ extension RunnerBootstrap {
                 "if [ \"$(id -u)\" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then",
                 "  SUDO=\"sudo\"",
                 "fi",
-            ] + checks + [
+            ] + checks + libraryPrerequisiteChecks(libraries) + [
                 "[ -e /etc/ssl/certs/ca-certificates.crt ] || need=\"$need ca-certificates\"",
                 "if [ -n \"$need\" ]; then",
                 "  export DEBIAN_FRONTEND=noninteractive",
