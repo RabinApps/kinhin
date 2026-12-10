@@ -4,11 +4,25 @@ import Foundation
 enum RunnerBootstrap {
     /// The tools every baked image needs that no agent download installs:
     /// `actions/checkout` and `git ls-files` run git, workflow scripts pipe
-    /// through jq. Both Linux bake paths install them before any agent —
+    /// through jq, setup actions unpack with unzip, and `runner_user_sudo`
+    /// needs sudo (and its `visudo`). Both Linux bake paths install them before any agent —
     /// `LinuxImageBaker` for the containers (plain apt, root) and the tart
     /// Linux guest in `ImagePreparer` (passwordless sudo, admin user) — so
     /// parity between the two lives in this one list.
-    static let ciPrerequisiteTools: [(command: String, package: String)] = [("git", "git"), ("jq", "jq")]
+    static let ciPrerequisiteTools: [(command: String, package: String)] = [
+        ("git", "git"), ("jq", "jq"), ("sudo", "sudo"), ("unzip", "unzip"),
+    ]
+
+    /// Libraries every baked Linux image needs. They have no command to look for, so dpkg is asked. The pnpm
+    /// binary `pnpm/action-setup` downloads does not load without libatomic1.
+    static let ciPrerequisiteLibraries = ["libatomic1"]
+
+    /// One shell line per package in `libraries` that adds it to `need` unless dpkg has it installed.
+    static func libraryPrerequisiteChecks(_ libraries: [String]) -> [String] {
+        libraries.map {
+            "dpkg-query -W -f='${Status}' \($0) 2>/dev/null | grep -q 'ok installed' || need=\"$need \($0)\""
+        }
+    }
 
     /// POSIX single-quote escaping for values interpolated into the scripts
     /// below (config-supplied URLs, names and labels, and the token). A value

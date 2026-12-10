@@ -20,15 +20,28 @@ extension RunnerBootstrap {
     /// shared guest (sudo's `env_reset` would drop them on macOS). `KINHIN_CACHE_MOUNT` names the share, so
     /// `kinhin_as` and `kinhin_cache_dirs` give each runner user its own subdirectory of each cache: the
     /// directories here are made by the SSH user (or root) with mode 0755, which another user cannot write.
-    static func cacheEnvExports(cacheEnvs: [ToolchainCacheEnv], mountPath: String) -> String {
+    ///
+    /// `onlyIfWritable` is for the per-job helper, which runs as the job's user: a baked image keeps an empty,
+    /// root-owned mount point, and a non-root install pointed there fails with "Permission denied".
+    static func cacheEnvExports(
+        cacheEnvs: [ToolchainCacheEnv], mountPath: String, onlyIfWritable: Bool = false
+    ) -> String {
         guard !cacheEnvs.isEmpty else { return "" }
         let lines = cacheEnvs.map { env -> String in
-            """
-            if [ -d "\(mountPath)" ]; then
-              export \(env.variable)="\(mountPath)/\(env.subdirectory)"
-              mkdir -p "\(mountPath)/\(env.subdirectory)" 2>/dev/null || true
-            fi
-            """
+            let directory = "\(mountPath)/\(env.subdirectory)"
+            if onlyIfWritable {
+                return """
+                    if [ -d "\(mountPath)" ] && mkdir -p "\(directory)" 2>/dev/null && [ -w "\(directory)" ]; then
+                      export \(env.variable)="\(directory)"
+                    fi
+                    """
+            }
+            return """
+                if [ -d "\(mountPath)" ]; then
+                  export \(env.variable)="\(directory)"
+                  mkdir -p "\(directory)" 2>/dev/null || true
+                fi
+                """
         }
         let names = cacheEnvs.map(\.variable).joined(separator: " ")
         return "# Shared toolchain cache (skipped gracefully when the host share is absent)\n"
@@ -223,7 +236,9 @@ extension RunnerBootstrap {
         }
         var lines: [String] = ["set -euo pipefail", prerequisites]
         if let mountPath {
-            lines.append(Self.cacheEnvExports(cacheEnvs: selection.cacheEnvs, mountPath: mountPath))
+            lines.append(
+                Self.cacheEnvExports(
+                    cacheEnvs: selection.cacheEnvs, mountPath: mountPath, onlyIfWritable: runsAsRoot == nil))
         }
         if !selection.aptPackages.isEmpty {
             let packages = selection.aptPackages.map(shellQuote).joined(separator: " ")
@@ -320,7 +335,8 @@ extension RunnerBootstrap {
         }
         let epilogue: String
         if let mountPath {
-            epilogue = Self.cacheEnvExports(cacheEnvs: selection.cacheEnvs, mountPath: mountPath)
+            epilogue = Self.cacheEnvExports(
+                cacheEnvs: selection.cacheEnvs, mountPath: mountPath, onlyIfWritable: runsAsRoot == nil)
         } else {
             epilogue = ""
         }

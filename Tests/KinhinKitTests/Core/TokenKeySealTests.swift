@@ -1,0 +1,133 @@
+import XCTest
+
+@testable import KinhinKit
+
+/// `TokenKeySeal` and its use by `TokenFile`, against a fake `systemd-creds` that "seals" by base64 so it runs anywhere.
+final class TokenKeySealTests: XCTestCase {
+    private var directory = URL(fileURLWithPath: NSTemporaryDirectory())
+    private var bin = URL(fileURLWithPath: NSTemporaryDirectory())
+
+    override func setUpWithError() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+        directory = root.appendingPathComponent("data")
+        bin = root.appendingPathComponent("bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: directory.deletingLastPathComponent())
+    }
+
+    /// A stand-in for `systemd-creds` that logs its arguments and, like the real one, wants `--user` on version 256+
+    /// only. `encrypt IN OUT` and `decrypt IN OUT` use `-` for standard input and output.
+    private func installFake(version: Int = 256, failEncrypt: Bool = false) throws {
+        let log = bin.appendingPathComponent("calls.log").path
+        let script = """
+            #!/bin/sh
+            echo "$*" >> '\(log)'
+            case "$1" in
+              --version) echo 'systemd \(version) (\(version).1)' ;;
+              encrypt)
+                \(failEncrypt ? "echo 'Failed to determine local credential key: Permission denied' >&2; exit 1" : "")
+                for last; do :; done
+                (printf 'SEALED:'; cat) > "$last" ;;
+              decrypt)
+                for a; do case "$a" in --*) ;; decrypt) ;; *) [ -z "$in" ] && in="$a" ;; esac; done
+                tail -c +8 "$in" ;;
+            esac
+            """
+        let url = bin.appendingPathComponent("systemd-creds")
+        try script.write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    }
+
+    private func environment(extra: [String: String] = [:]) -> [String: String] {
+        ["PATH": bin.path + ":/usr/bin:/bin"].merging(extra) { $1 }
+    }
+
+    private func calls() throws -> [String] {
+        let text = try String(contentsOf: bin.appendingPathComponent("calls.log"), encoding: .utf8)
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    private func file(_ extra: [String: String] = [:]) -> TokenFile {
+        var file = TokenFile.forService("test", directory: directory)
+        file.environment = environment(extra: extra)
+        return file
+    }
+
+    func testSealsOnTheOptedInWriteAndReopensItLater() throws {
+        try installFake()
+        let sealed = file([TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue])
+        XCTAssertEqual(sealed.keySource, .none)
+        try sealed.set("hunter2", account: "github-pat")
+        XCTAssertEqual(sealed.keySource, .sealed)
+        let text = try String(contentsOf: sealed.url, encoding: .utf8)
+        XCTAssertTrue(text.contains("AES-256-GCM") && !text.contains("hunter2"), text)
+
+        // A later process without the opt-in still opens it, because the sealed file exists.
+        XCTAssertEqual(try file().entries(), ["github-pat": "hunter2"])
+        let permissions =
+            try FileManager.default.attributesOfItem(
+                atPath: directory.appendingPathComponent(TokenKeySeal.fileName).path)[.posixPermissions] as? NSNumber
+        XCTAssertEqual(permissions?.intValue, 0o600)
+    }
+
+    func testUserScopeOnlyFromSystemd256AndTheKeyIsNeverAnArgument() throws {
+        try installFake(version: 256)
+        try file([TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue]).set("secret", account: "a")
+        var lines = try calls()
+        XCTAssertTrue(lines.contains { $0.hasPrefix("encrypt") && $0.contains("--user") }, "\(lines)")
+        XCTAssertTrue(lines.allSatisfy { !$0.contains("secret") }, "\(lines)")
+
+        try FileManager.default.removeItem(at: directory)
+        try installFake(version: 255)
+        try FileManager.default.removeItem(at: bin.appendingPathComponent("calls.log"))
+        try file([TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue]).set("secret", account: "a")
+        lines = try calls()
+        XCTAssertTrue(lines.contains { $0.hasPrefix("encrypt") && !$0.contains("--user") }, "\(lines)")
+    }
+
+    func testAFailingOrMissingToolLeavesThePlainFile() throws {
+        let optIn = [TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue]
+        try installFake(failEncrypt: true)
+        let failing = file(optIn)
+        try failing.set("one", account: "a")
+        XCTAssertEqual(failing.keySource, .none)
+        XCTAssertTrue(try String(contentsOf: failing.url, encoding: .utf8).contains("\"one\""))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("token-key.cred").path))
+
+        try FileManager.default.removeItem(at: bin.appendingPathComponent("systemd-creds"))
+        try failing.set("two", account: "b")
+        XCTAssertEqual(try failing.entries(), ["a": "one", "b": "two"])
+    }
+
+    func testASealedKeyThatWillNotOpenThrowsInsteadOfWritingPlain() throws {
+        try installFake()
+        let optIn = [TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue]
+        try file(optIn).set("one", account: "a")
+        try FileManager.default.removeItem(at: bin.appendingPathComponent("systemd-creds"))
+        XCTAssertThrowsError(try file().entries())
+        XCTAssertThrowsError(try file().set("two", account: "b"))
+    }
+
+    /// Against the host's real `systemd-creds`, for a container or VM run (`KINHIN_REAL_SYSTEMD_CREDS=1`); skipped
+    /// elsewhere because sealing with the host key writes `/var/lib/systemd/credential.secret` and needs root.
+    func testRealSystemdCredsRoundTrip() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["KINHIN_REAL_SYSTEMD_CREDS"] == "1")
+        var real = TokenFile.forService("real", directory: directory)
+        real.environment = ProcessInfo.processInfo.environment.merging([
+            TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue
+        ]) { $1 }
+        XCTAssertNotNil(real.seal.version(), "systemd-creds must be installed")
+        try real.set("hunter2", account: "github-pat")
+        XCTAssertEqual(real.keySource, .sealed)
+        XCTAssertFalse(try String(contentsOf: real.url, encoding: .utf8).contains("hunter2"))
+        var reader = real
+        reader.environment = ProcessInfo.processInfo.environment
+        XCTAssertEqual(try reader.entries(), ["github-pat": "hunter2"])
+        // The sealed file exists and is not empty.
+        let sealed = try Data(contentsOf: real.seal.fileURL)
+        XCTAssertFalse(sealed.isEmpty)
+    }
+}

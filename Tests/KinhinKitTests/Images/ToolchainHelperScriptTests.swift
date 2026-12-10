@@ -124,33 +124,63 @@ final class ToolchainHelperScriptTests: XCTestCase {
     func testLinuxHelperRefusesToInstallWithoutRootOrSudo() {
         let script = RunnerBootstrap.toolchainHelperScript(platform: .linux, mountPath: "/var/kinhin-cache")
         XCTAssertTrue(script.contains("kt_require_privilege() {"), "the guard is defined")
-        XCTAssertTrue(script.contains(#"if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then"#), script)
-        XCTAssertTrue(script.contains("neither root nor sudo"), "the message names the cause")
+        XCTAssertTrue(script.contains(#"if [ "$(id -u)" -ne 0 ] && ! sudo -n true >/dev/null 2>&1; then"#), script)
+        XCTAssertTrue(script.contains("neither root nor passwordless sudo"), "the message names the cause")
         XCTAssertTrue(script.contains("kinhin image prepare"), "the message names the fix")
         XCTAssertTrue(
             script.contains("docs/toolchains.md#which-install-path-fits-your-runner"), "the message links the docs")
         XCTAssertNotNil(script.range(of: "install)\n  kt_require_privilege"), "the guard runs before any install")
     }
 
+    /// A baked image keeps an empty, root-owned mount point when no cache is shared: the helper must not use it.
+    func testHelperCacheExportsSkipAMountItCannotWrite() async throws {
+        try XCTSkipIf(getuid() == 0, "root writes into a read-only directory")
+        let fm = FileManager.default
+        let mount = workDir.appendingPathComponent("cache")
+        try fm.createDirectory(at: mount, withIntermediateDirectories: true)
+        let script =
+            RunnerBootstrap.cacheEnvExports(
+                cacheEnvs: [.init(variable: "KT_CACHE", subdirectory: "npm")], mountPath: mount.path,
+                onlyIfWritable: true) + "\necho \"cache=${KT_CACHE:-unset}\""
+
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: mount.path)
+        let readOnly = try await Shell().run(["/bin/bash", "-c", "set -euo pipefail\n" + script])
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: mount.path)
+        let writable = try await Shell().run(["/bin/bash", "-c", "set -euo pipefail\n" + script])
+
+        XCTAssertTrue(readOnly.stdout.contains("cache=unset"), readOnly.stdout + readOnly.stderr)
+        XCTAssertTrue(writable.stdout.contains("cache=\(mount.path)/npm"), writable.stdout + writable.stderr)
+    }
+
     func testMacOSHelperHasNoLinuxGuard() {
         let script = RunnerBootstrap.toolchainHelperScript(platform: .macOS, mountPath: "/mnt/cache")
         XCTAssertFalse(script.contains("kt_require_privilege"))
-        XCTAssertFalse(script.contains("neither root nor sudo"))
+        XCTAssertFalse(script.contains("neither root nor passwordless sudo"))
     }
 
     func testLinuxHelperStopsBeforeInstallingWithoutRootOrSudo() async throws {
+        try await assertLinuxHelperRefuses(sudoStub: nil)
+    }
+
+    /// A `kinhin-rN` user without `runner_user_sudo`: the image has `sudo`, but it asks for a password.
+    func testLinuxHelperStopsBeforeInstallingWhenSudoNeedsAPassword() async throws {
+        try await assertLinuxHelperRefuses(sudoStub: "exit 1\n")
+    }
+
+    private func assertLinuxHelperRefuses(sudoStub: String?) async throws {
         let fm = FileManager.default
         let stubDir = workDir.appendingPathComponent("stub")
         let home = workDir.appendingPathComponent("home")
         let log = workDir.appendingPathComponent("calls.log")
         try fm.createDirectory(at: stubDir, withIntermediateDirectories: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
-        // A non-root uid, and installers that would log if the helper reached them. No sudo on this PATH.
-        let stubs: [(String, String)] = [
-            ("id", "echo 1000\n"),
-            ("apt-get", "echo \"apt-get $*\" >> '\(log.path)'\n"),
-            ("mise", "echo \"mise $*\" >> '\(log.path)'\n"),
-        ]
+        // A non-root uid, and installers that would log if the helper reached them. No real sudo on this PATH.
+        let stubs: [(String, String)] =
+            (sudoStub.map { [("sudo", $0)] } ?? []) + [
+                ("id", "echo 1000\n"),
+                ("apt-get", "echo \"apt-get $*\" >> '\(log.path)'\n"),
+                ("mise", "echo \"mise $*\" >> '\(log.path)'\n"),
+            ]
         for (name, body) in stubs {
             let path = stubDir.appendingPathComponent(name)
             try ("#!/bin/bash\n" + body).write(to: path, atomically: true, encoding: .utf8)
@@ -165,7 +195,7 @@ final class ToolchainHelperScriptTests: XCTestCase {
                 "install", "jq",
             ])
         XCTAssertFalse(result.succeeded)
-        XCTAssertTrue(result.stderr.contains("neither root nor sudo"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("neither root nor passwordless sudo"), result.stderr)
         XCTAssertTrue(result.stderr.contains("kinhin image prepare"), result.stderr)
         XCTAssertFalse(result.stderr.contains("installing"), "no install step started: \(result.stderr)")
         XCTAssertFalse(fm.fileExists(atPath: log.path), "no installer ran")

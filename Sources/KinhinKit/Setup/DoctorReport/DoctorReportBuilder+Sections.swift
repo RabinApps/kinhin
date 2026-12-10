@@ -84,7 +84,7 @@ extension DoctorReportBuilder {
     /// and whether the shared cache is writable by every job.
     public static func securitySection(
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
-        hostKeyUnpinned: String? = nil
+        hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         let enabled = config.tartSoftnet == true
@@ -101,6 +101,12 @@ extension DoctorReportBuilder {
         if let hostKeyUnpinned {
             warnings.append(
                 "the last runner VM's SSH host key could not be pinned (\(hostKeyUnpinned)): the host connected without host key verification, so a hostile VM on a shared network could impersonate it. Re-run `kinhin image prepare` to refresh the image's guest agent, or set tart_softnet: true (docs/security.md)"
+            )
+        }
+        // Only Linux hosts keep tokens in a file; the caller passes false elsewhere.
+        if tokenFileIsPlain {
+            warnings.append(
+                "tokens are stored in a plain owner-only file: set KINHIN_TOKEN_KEY, KINHIN_TOKEN_KEY_FILE or KINHIN_TOKEN_SEAL=systemd-creds to encrypt it (docs/security.md)"
             )
         }
         let insecure = config.accounts.filter(\.sendsTokenOverPlainHTTP).map(\.name)
