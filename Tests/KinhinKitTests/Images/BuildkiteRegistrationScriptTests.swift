@@ -145,6 +145,7 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
             "sudo": """
             echo "sudo $*" >> "$KH_LOG"
             while [ $# -gt 0 ]; do case "$1" in -H) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac; done
+            case "$*" in "rm -f /etc/sudoers.d/"*) exit 0 ;; esac
             exec "$@"
             """,
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",

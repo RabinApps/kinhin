@@ -263,6 +263,7 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
             while [ $# -gt 0 ]; do
               case "$1" in -H|-n) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac
             done
+            case "$*" in "rm -f /etc/sudoers.d/"*) exit 0 ;; esac
             exec "$@"
             """,
             "runuser": "echo \"runuser $*\" >> \"$KTEST_HOME/calls\"\nshift 3\nexec \"$@\"",

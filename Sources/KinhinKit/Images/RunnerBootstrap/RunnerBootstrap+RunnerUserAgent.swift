@@ -100,13 +100,22 @@ extension RunnerBootstrap {
         // Signalling `kinhin_pid_N` reaches only the shell that wraps `kinhin_as`, and its children survive. So each
         // agent's own process tree is stopped, from the pid it recorded, as its own user.
         let stopTree = """
-            stop_tree() {
+            tree() {
               for child in $(ps -A -o pid= -o ppid= | awk -v parent="$1" '$2 == parent { print $1 }'); do
-                stop_tree "$child"
+                tree "$child"
               done
-              kill "$1"
+              echo "$1"
             }
-            pid="$(cat "$1")" && [ "$pid" -gt 1 ] && stop_tree "$pid"
+            pid="$(cat "$1")" && [ "$pid" -gt 1 ] || exit 0
+            pids="$(tree "$pid")"
+            kill $pids
+            for second in 1 2 3 4 5; do
+              alive=""
+              for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+              [ -n "$alive" ] || exit 0
+              sleep 1
+            done
+            kill -9 $alive
             """
         let stops = agents.map { agent in
             "kinhin_as \(agent.user.name) /bin/sh -c \(shellQuote(stopTree)) sh "
@@ -121,8 +130,8 @@ extension RunnerBootstrap {
                   wait \(pid) || kinhin_status=$?
                   if \(failed); then
                     echo \(shellQuote("\(agent.label) exited during start-up, status "))"$kinhin_status"
-                    cd \(guestPathWord(agent.directory))
-                    kinhin_as \(agent.user.name) tail -n 20 \(shellQuote(agent.log))
+                    cd \(guestPathWord(agent.directory)) || true
+                    kinhin_as \(agent.user.name) tail -n 20 \(shellQuote(agent.log)) || true
                     kinhin_stop_agents
                     exit 1
                   fi

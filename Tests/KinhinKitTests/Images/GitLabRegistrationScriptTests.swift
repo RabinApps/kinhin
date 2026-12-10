@@ -93,7 +93,11 @@ final class GitLabRegistrationScriptTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
         }
         let stubs = [
-            "bin/sudo": "echo \"sudo $*\" >> \"$KH_ROOT/calls\"\nexec \"$@\"",
+            "bin/sudo": """
+            echo "sudo $*" >> "$KH_ROOT/calls"
+            case "$*" in "rm -f /etc/sudoers.d/"*) exit 0 ;; esac
+            exec "$@"
+            """,
             "bin/runuser": "echo \"runuser $*\" >> \"$KH_ROOT/calls\"\nshift 3\nexec \"$@\"",
             "bin/id": """
             case "${1:-}" in

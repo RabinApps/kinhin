@@ -281,6 +281,30 @@ final class GuestLogBufferTests: XCTestCase {
         XCTAssertTrue(raw.text.contains("ok ✓ done"))
     }
 
+    /// Two Azure agents on one guest keep their own runner number, so one's page does not drop the other's.
+    func testTailScriptKeepsTwoAzureRunnersApart() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("tail-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        for (runner, job) in [(1, "jobone"), (2, "jobtwo")] {
+            let pages = home.appendingPathComponent("azure-agents/kinhin-1-r\(runner)/_diag/pages")
+            try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: true)
+            try "output of runner \(runner)\n".write(
+                to: pages.appendingPathComponent("\(job)_a_1.log"), atomically: true, encoding: .utf8)
+        }
+
+        let buffer = GuestLogBuffer()
+        let run = Task {
+            try await Shell().run(
+                ["/usr/bin/env", "HOME=\(home.path)", "/bin/bash", "-s"], input: Data(StepLogTail.script.utf8),
+                cwd: nil, timeout: 30, onStdout: { buffer.append($0) })
+        }
+        defer { run.cancel() }
+        try await waitFor {
+            buffer.text(runner: 1, currentOnly: false)?.contains("output of runner 1") == true
+                && buffer.text(runner: 2, currentOnly: false)?.contains("output of runner 2") == true
+        }
+    }
+
     private final class RawCollector: @unchecked Sendable {
         private let lock = NSLock()
         private var value = ""
