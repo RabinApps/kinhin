@@ -247,7 +247,8 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 ## Demand and label matching
 
-- `queuedJobs(matching:)` and `runningJobs(matching:)` count a job only when the fleet's labels are a subset of `job.labels` and `status` is `queued` or `in_progress`.
+- Queued demand counts a job only when the fleet's labels are a subset of `job.labels` and `status` is `queued`.
+- Running jobs are not filtered by labels: every `in_progress` job is read, and the ones whose `runner_name` maps to one of the fleet's VMs are attributed to it.
 - A running job maps back to a VM through `runner_name`.
 - The client reads workflow _runs_ first (`status=queued` and `status=in_progress`), then each run's jobs. It reads at most 50 runs per poll (`maxRunsPerPoll`).
 
