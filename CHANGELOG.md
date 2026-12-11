@@ -12,6 +12,8 @@
 
 **Added**
 
+- `examples/linux-web-ci/provision-web-ci.sh` bakes PostgreSQL and Playwright's system libraries (Chromium, Firefox, WebKit) into a Linux image, for jobs on a no-sudo runner that cannot `apt-get` or run `playwright install-deps`. Rebuild an existing image with `kinhin image prepare --container` (add `--pool NAME` for a pool's own image)
+
 - `kinhin update` updates kinhin (`--check`, `--force`, `--version vX`). A script or CLI-only install runs the new release's `install.sh`, after checking it against the release's signed file list; a Homebrew or global npm install is handed to brew or npm; a source build or anything else is left alone. An installed daemon is then restarted. Neither it nor `install.sh` quits or replaces a running app that may be running the fleet itself, unless you pass `--force`. `kinhin doctor` gains an `install:` row with where this copy came from and whether a newer release exists. See [Updating](docs/install.md#updating).
 - When the app runs the fleet itself (no daemon), an app update waits for running jobs and starting instances before it relaunches, and starts no new ones meanwhile. **Update now** relaunches at once, which stops running jobs.
 - **Settings → Command line tool** links the `kinhin` command to the CLI inside the app, for installs that made no link such as the DMG. It never replaces another `kinhin` that is not a link into a kinhin.app.
