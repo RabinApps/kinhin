@@ -20,6 +20,9 @@
 #        CODESIGN_IDENTITY  signing identity (default: first "Apple Development"
 #                           identity in your keychain; see
 #                           `security find-identity -v -p codesigning`)
+#        KINHIN_LOCAL_SIGNING=1  sign with the self-signed local certificate
+#                           from scripts/local-signing-setup.sh instead of an
+#                           Apple Development one (no Apple account needed)
 #        KINHIN_BUNDLE_ID   signing identifier (default com.RabinApps.kinhin)
 #
 # WARNING: do not run this script via `launchctl submit` or any other
@@ -56,14 +59,32 @@ if [ "${1:-}" = "--env-tokens" ]; then
     export KINHIN_TOKEN_STORE=env
 fi
 
+# "-" (ad-hoc) counts as unset, as in build-app.sh.
 IDENTITY="${CODESIGN_IDENTITY:-}"
+[ "$IDENTITY" = "-" ] && IDENTITY=""
+# shellcheck disable=SC1091
+source "$(dirname "$0")/local-signing.sh"
 if [ "$ENV_TOKENS" = 1 ]; then
     IDENTITY=""
+elif [ -n "${KINHIN_LOCAL_SIGNING:-}" ] && [ "$KINHIN_LOCAL_SIGNING" != "1" ]; then
+    echo "FATAL: KINHIN_LOCAL_SIGNING must be 1 (or unset)." >&2
+    exit 1
+elif [ "${KINHIN_LOCAL_SIGNING:-}" = "1" ]; then
+    if [ -n "$IDENTITY" ]; then
+        echo "FATAL: set only one of KINHIN_LOCAL_SIGNING and CODESIGN_IDENTITY." >&2
+        exit 1
+    fi
+    IDENTITY="$(local_signing_id)"
+    if [ -z "$IDENTITY" ]; then
+        echo "FATAL: local signing identity '$LOCAL_SIGNING_NAME' not found. Run scripts/local-signing-setup.sh first." >&2
+        exit 1
+    fi
 elif [ -z "$IDENTITY" ]; then
     IDENTITY="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)"
 fi
 if [ -z "$IDENTITY" ] && [ "$ENV_TOKENS" = 0 ]; then
-    echo "No 'Apple Development' signing identity found; running unsigned (Keychain will prompt after every rebuild)." >&2
+    echo "No signing identity found; running unsigned (Keychain will prompt after every rebuild)." >&2
+    echo "  Run scripts/local-signing-setup.sh once, then KINHIN_LOCAL_SIGNING=1 scripts/dev-run.sh." >&2
 fi
 
 # KINHIN_APP_BIN=<path>: the caller already built the app (the `swift package dev`

@@ -64,8 +64,13 @@ import Foundation
 
         /// `SecItemCopyMatching` with the fail-fast timeout above. A timed-out
         /// call reports `errSecInteractionNotAllowed` and no item, like a locked
-        /// keychain that cannot answer a prompt.
-        static func secItemCopyMatching(_ query: CFDictionary) -> (OSStatus, CFTypeRef?) {
+        /// keychain that cannot answer a prompt. With the prompt allowed
+        /// (repair), the timeout bounds how long the caller waits: a prompt the
+        /// user answers late still lands on the worker, and its answer is simply
+        /// never read — the user sees one unexplained prompt with no effect. The
+        /// repair flow re-verifies in a new process, so that orphaned answer can
+        /// never be mistaken for lasting access.
+        static func secItemCopyMatching(_ query: CFDictionary, timeout: TimeInterval = 5) -> (OSStatus, CFTypeRef?) {
             let query = ImmutableSecItemQuery(dictionary: query)
             let result = Locked<ImmutableSecItemResult?>(nil)
             let worker = Thread {
@@ -75,7 +80,7 @@ import Foundation
                 result.withLock { $0 = ImmutableSecItemResult(status: status, item: captured) }
             }
             worker.start()
-            let deadline = Date().addingTimeInterval(5)
+            let deadline = Date().addingTimeInterval(timeout)
             while true {
                 if let value = result.withLock({ $0 }) {
                     return (value.status, value.item?.value)
