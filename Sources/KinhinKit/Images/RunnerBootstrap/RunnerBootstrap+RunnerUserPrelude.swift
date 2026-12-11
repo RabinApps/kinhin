@@ -320,9 +320,9 @@ extension RunnerBootstrap {
                   || { echo "kinhin: could not copy the Flutter SDK for \(user.name)" >&2; exit 1; }
                 $kinhin_sudo rm -rf "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
                 if $kinhin_sudo test -e \(flutterCopy); then
-                  $kinhin_sudo mv "$kinhin_user_home/\(linuxFlutterRunnerCopy)" "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
+                  $kinhin_sudo mv -T "$kinhin_user_home/\(linuxFlutterRunnerCopy)" "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
                 fi
-                $kinhin_sudo mv "$kinhin_user_home/\(linuxFlutterRunnerCopy).new" "$kinhin_user_home/\(linuxFlutterRunnerCopy)"
+                $kinhin_sudo mv -T "$kinhin_user_home/\(linuxFlutterRunnerCopy).new" "$kinhin_user_home/\(linuxFlutterRunnerCopy)"
                 $kinhin_sudo rm -rf "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
                 # Root writes the revision into a directory no runner user can write, so no symlink can redirect it.
                 if [ -n "$kinhin_sdk_rev" ]; then
