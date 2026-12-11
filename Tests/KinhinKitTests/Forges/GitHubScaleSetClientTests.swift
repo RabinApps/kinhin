@@ -72,7 +72,7 @@ final class GitHubScaleSetClientTests: XCTestCase {
         XCTAssertEqual(scaleSet.id, 17)
         let captured = requests.withLock { $0 }
         XCTAssertEqual(captured.count, 4)
-        XCTAssertEqual(captured[0].url?.host, "actions.example.invalid")
+        XCTAssertEqual(captured[0].url?.host, "pipelines.actions.githubusercontent.com")
         XCTAssertEqual(captured[0].url?.path, "/prefix/_apis/runtime/runnergroups")
         let query = URLComponents(url: try XCTUnwrap(captured[0].url), resolvingAgainstBaseURL: false)?.queryItems
         XCTAssertTrue(query?.contains(URLQueryItem(name: "groupName", value: "default")) == true)
@@ -215,7 +215,7 @@ final class GitHubScaleSetClientTests: XCTestCase {
 
     private func makeClient(
         instance: String? = nil,
-        actionsServiceURL: URL = URL(string: "https://actions.example.invalid/prefix")!
+        actionsServiceURL: URL = URL(string: "https://pipelines.actions.githubusercontent.com/prefix")!
     ) -> GitHubScaleSetClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
@@ -375,7 +375,7 @@ final class GitHubScaleSetClientTests: XCTestCase {
         XCTAssertEqual(acquired, [17])
         let request = try XCTUnwrap(requests.withLock { $0 }.first)
         XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.url?.host, "actions.example.invalid")
+        XCTAssertEqual(request.url?.host, "pipelines.actions.githubusercontent.com")
         XCTAssertEqual(request.url?.path, "/prefix/_apis/runtime/runnerscalesets/4/acquirejobs")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer queue-token")
         XCTAssertEqual(String(decoding: request.bodyStreamData(), as: UTF8.self), "[17,18]")
@@ -409,7 +409,8 @@ final class GitHubScaleSetClientTests: XCTestCase {
 
     private func testSession() -> GitHubScaleSetSession {
         GitHubScaleSetSession(
-            sessionId: "session-1", messageQueueUrl: URL(string: "https://queue.example.invalid/messages")!,
+            sessionId: "session-1",
+            messageQueueUrl: URL(string: "https://pipelines.actions.githubusercontent.com/messages")!,
             messageQueueAccessToken: "queue-token")
     }
 }
