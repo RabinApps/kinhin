@@ -124,7 +124,7 @@ Bake it into the image your jobs run on, so every job has it without downloading
 
 ```yaml
 images:
-  - name: kinhin-ci
+  - name: ci-tools
     toolchains:
       specs: ["trimtest@v0.1.8"]
       releases:
