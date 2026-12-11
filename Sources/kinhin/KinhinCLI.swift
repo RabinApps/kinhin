@@ -167,6 +167,7 @@ struct KinhinCLI {
 
         case .toolchains:
             switch invocation.subcommand {
+            case "add": await ToolchainsCommand.add(rest)
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)

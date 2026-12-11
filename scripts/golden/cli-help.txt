@@ -41,6 +41,8 @@ IMAGES AND TOOLCHAINS:
     image update                            Check images for a newer version, or rebuild them
     image rollback                          Rebuild an image from its previous digest
     toolchains                              Toolchain catalog, project selections and cache state
+    toolchains add <id[@version]>...        Add tools to an image and its running instances, no
+                                            rebake
     toolchains detect [path]                Scan a checkout for the toolchains it needs
     toolchains list-images                  Derived per-project images: size and last used
     toolchains prune                        Expire stale cache entries and unused derived images

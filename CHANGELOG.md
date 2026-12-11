@@ -12,6 +12,7 @@
 
 **Added**
 
+- `kinhin toolchains add <id[@version]>... [--pool NAME]` adds catalog tools without a rebake: it writes them into that image's `toolchains:` and installs them on its running instances as the guest's own user, then lists any instance it could not update. Instances started afterwards still come from the unchanged image until `kinhin image prepare`. See [Add a tool to running runners](docs/toolchains.md#add-a-tool-to-running-runners).
 - `kinhin update` updates kinhin (`--check`, `--force`, `--version vX`). A script or CLI-only install runs the new release's `install.sh`, after checking it against the release's signed file list; a Homebrew or global npm install is handed to brew or npm; a source build or anything else is left alone. An installed daemon is then restarted. Neither it nor `install.sh` quits or replaces a running app that may be running the fleet itself, unless you pass `--force`. `kinhin doctor` gains an `install:` row with where this copy came from and whether a newer release exists. See [Updating](docs/install.md#updating).
 - When the app runs the fleet itself (no daemon), an app update waits for running jobs and starting instances before it relaunches, and starts no new ones meanwhile. **Update now** relaunches at once, which stops running jobs.
 - **Settings → Command line tool** links the `kinhin` command to the CLI inside the app, for installs that made no link such as the DMG. It never replaces another `kinhin` that is not a link into a kinhin.app.
@@ -36,6 +37,8 @@
 
 **Fixed**
 
+- `kinhin-toolchain install` of a Homebrew tool by a runner user that cannot write Homebrew (`kinhin-rN` on macOS) now fails at once and names `kinhin toolchains add`, instead of failing on a lock file.
+- `elixir` now lists `erlang` as a requirement, since it does not run without it. A `toolchains:` block, repo file or `kinhin-toolchain install` that names `elixir` alone is rejected with the fix: add `erlang`.
 - Live step output now reads Azure DevOps agents in Tart VMs and Linux containers: it looked in `azure-agent`, but the agents run from `azure-agents`.
 - `kinhin-toolchain install` no longer fails with "Permission denied" for a non-root job user in a Linux image without a shared cache: it uses the cache only where it can write ([#192](https://github.com/RabinApps/kinhin/issues/192)).
 - Linux runner images now include `sudo`, `unzip` and `libatomic1`, so setup actions that unpack with `unzip` or load pnpm's binary work, and `runner_user_sudo: true` takes effect (before, a stock image had no `visudo`, so it only warned). It stays off by default: jobs on a guest with several runners have no sudo unless you set it (sibling runners' credentials then become readable) or use `runners_per_vm: 1`. `kinhin-toolchain install` now treats a `sudo` that needs a password as no sudo. Rebuild existing images with `kinhin image prepare` (add `--image NAME` or `--all` for a named Tart image; `--container`, `--container --pool NAME` or `--docker` for a container image) ([#192](https://github.com/RabinApps/kinhin/issues/192)).
