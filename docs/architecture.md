@@ -163,6 +163,8 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 | `stop` | — |
 | `pause` | — |
 | `resume` | — |
+| `drain` | Start no new instances until `undrain`, ahead of a restart. |
+| `undrain` | — |
 | `delete_vm` | — |
 | `pipeline_detail` | The live pipeline (jobs and steps) one VM is running. |
 | `pipeline_log` | The output of one step (or job) of that pipeline. |
@@ -213,8 +215,9 @@ These tests use fakes and stubbed HTTP; they do not exercise live forge servers,
 
 `.github/workflows/ci.yml` lints, builds (debug and release), and tests on a self-hosted macOS
 runner, plus a docs lint on Linux; a scheduled/manual workflow runs the ThreadSanitizer suite.
-`release.yml` runs the tests, publishes the DMG, CLI zip, installer, and checksums to GitHub
-Releases on `v*` tags, and verifies the stamped version inside the DMG.
+`release.yml` runs the tests, publishes the DMG, the macOS and Linux CLI archives, the installer and the signed
+checksums to GitHub Releases on `v*` tags, and verifies the stamped version inside the DMG. `publish-channels.yml`
+then republishes those files to Homebrew and npm ([Cutting a release](releasing.md#homebrew-tap-and-npm)).
 
 ## Debugging races with ThreadSanitizer
 

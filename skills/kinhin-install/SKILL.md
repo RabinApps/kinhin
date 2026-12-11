@@ -43,6 +43,22 @@ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.
   `~/.local/bin`. Overrides: `REPO`, `INSTALL_DIR`, `BIN_DIR`.
 - Old or locally built copies may need `xattr -cr /Applications/kinhin.app`. Official releases are notarized.
 
+### Other routes (from the next release)
+
+No release up to v0.0.1-beta-9 has these. Until one does, use the command above.
+
+- CLI only: `... | bash -s -- --cli-only`, or `npx kinhin --cli-only`.
+- `npx kinhin` (app and CLI), `npm i -g @kinhin/cli` (CLI owned by npm).
+- Homebrew: `brew trust rabinapps/tap`, then `brew install --cask rabinapps/tap/kinhin` (app and CLI) or
+  `brew install rabinapps/tap/kinhin-cli` (CLI).
+- Linux (preview, CLI only, jobs in Docker): the same install command. It needs glibc 2.35+, libstdc++, libcurl4,
+  zlib, curl and OpenSSL 3.
+
+Use one route per machine; the installer refuses to replace a copy that Homebrew or npm owns.
+It also refuses to quit a running app that may be running the fleet; have the user quit it when idle, and do not pass
+`--force` without their confirmation (running jobs would be lost).
+Details: `docs/install.md#ways-to-install`.
+
 ### Optional: a Linux runtime
 
 Only needed for Linux jobs. Use apple/container first; choose Docker only if the user already runs a Docker provider.
@@ -97,10 +113,14 @@ Then, on the Mac:
 
 ## Update and uninstall
 
-- Update: re-run the install command (the CLI has no update command), then re-run `kinhin image prepare`.
+- Update: `kinhin update` (`--check` only reports). It uses brew or npm when they own the install, and restarts an
+  installed daemon. If `kinhin help` does not list it, this copy is older: re-run the install command. Either way,
+  re-run `kinhin image prepare` afterwards. Update from v0.0.1-beta-9 while no job is running.
+- After a `brew upgrade` or `npm` update done by hand, run `kinhin daemon restart` (`kinhin status` warns when the
+  daemon is on another version).
 - Uninstall, in this order: stop the fleet, `kinhin cleanup --all --yes`, `kinhin daemon uninstall`, then
-  `bash install.sh --uninstall`. The config and Keychain token are kept. Delete the config directory and the Keychain
-  entries by hand if the user wants them gone.
+  `bash install.sh --uninstall`, or `brew uninstall` / `npm rm -g @kinhin/cli` for those installs. The config and
+  Keychain token are kept. Delete the config directory and the Keychain entries by hand if the user wants them gone.
 
 ## More
 

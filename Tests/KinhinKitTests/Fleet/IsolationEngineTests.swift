@@ -145,4 +145,18 @@ final class IsolationEngineTests: XCTestCase {
         XCTAssertTrue(FleetEngine.restartRequired(from: old, to: new))
         XCTAssertFalse(FleetEngine.restartRequired(from: old, to: old))
     }
+
+    func testARouteMovingToTheHostUnderStrictNeedsARebuild() {
+        // No `isolation:` line changes, but the host route now inherits `strict`, so host jobs must be refused.
+        var old = config(.strict)
+        old.runtimes = KinhinConfig.RuntimeConfig(routes: [
+            .init(pattern: "acme/tools", runtime: .host, isolation: .off),
+            .init(pattern: "acme/widgets", runtime: .tart),
+        ])
+        var new = old
+        new.runtimes?.routes[1].runtime = .host
+        XCTAssertEqual(old.hostSandboxMode, .unisolated)
+        XCTAssertNotEqual(new.hostSandboxMode, .unisolated)
+        XCTAssertTrue(FleetEngine.restartRequired(from: old, to: new))
+    }
 }

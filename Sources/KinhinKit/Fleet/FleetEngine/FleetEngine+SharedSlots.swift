@@ -87,6 +87,8 @@ extension FleetEngine {
         let limits = TaskSlotLimits(
             total: capacity.maxConcurrent, isMacOS: await isMacOS(record, cache: &pass.macOSImages),
             totalOnlyWithTasks: true)
+        // A drain may have begun during the await above; checked before the ledger records anything.
+        guard !runState.withLock({ $0.draining }) else { return false }
         var ticket: String?
         if queueing {
             ticket = "\(InstanceLedger.fleetTicketPrefix)\(pass.ticketed)"

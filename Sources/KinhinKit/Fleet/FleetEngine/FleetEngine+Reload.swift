@@ -18,6 +18,9 @@ extension FleetEngine {
         if old.tartEnabled != new.tartEnabled { return true }
         // Route and project `isolation:` is read from the frozen config, so an edit to it needs a rebuild.
         if isolationOverrides(old) != isolationOverrides(new) { return true }
+        // The host runtime is built with its sandbox mode, which a route moving to `host` can change by inheritance
+        // without editing any `isolation:`.
+        if old.hostSandboxMode != new.hostSandboxMode { return true }
         var a = old
         var b = new
         a.runtimes = nil
@@ -128,6 +131,7 @@ extension FleetEngine {
         let previous = await status()
         let wasRunning = previous.running
         let wasPaused = previous.paused
+        let drainHold = runState.withLock { $0.drainHold }
         if wasRunning {
             replacement.markRunning()
             guard await replacement.prepareStart() else {
@@ -137,6 +141,7 @@ extension FleetEngine {
         }
         await detachKeepingInstances()
         if wasRunning {
+            replacement.runState.withLock { $0.drainHold = drainHold }
             await replacement.launch()
             if wasPaused { await replacement.setPaused(true) }
         }

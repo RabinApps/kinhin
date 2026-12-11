@@ -265,6 +265,8 @@ struct KinhinCLI {
         case .video:
             try await VideoCommand.run(path: invocation.path, rest)
 
+        case .update:
+            try await UpdateCommand.run(args)
         case .keychainVerify:
             runKeychainVerify()
 

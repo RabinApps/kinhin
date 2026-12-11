@@ -223,7 +223,8 @@ extension FleetEngine {
         let outcome = PassOutcome(idle: !state.paused && demand.queueDepth == 0 && plan.active == 0)
         // A task waiting for room gets an idle instance's slot, paused or not.
         await yieldToWaitingTask()
-        guard !state.paused else {
+        // `draining` is read again: a drain may have begun while this pass was asking the forges.
+        guard !state.paused, !runState.withLock({ $0.draining }) else {
             instanceLedger?.withdrawFleetTickets()
             return outcome
         }
@@ -571,6 +572,8 @@ extension FleetEngine {
         }
         var shared = await sharedSlotPass(for: slots)
         defer { instanceLedger?.withdrawFleetTickets(from: shared.ticketed) }
+        // Nor may a drain that began during the awaits above get instances behind its back.
+        if runState.withLock({ $0.draining }) { return }
         for id in plan.evict {
             let attributes = metricAttributes(of: id)
             if scheduleDelete(id: id, reason: "warm instance evicted") { telemetry.add(.warmEvictions, 1, attributes) }
@@ -688,8 +691,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
-        // The listing above suspends: pressure, or a reclaim, that started during it must still stop the refill.
-        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }) else { return }
+        // The awaits above suspend: pressure, a reclaim or a drain that started during them must still stop the refill.
+        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }), !runState.withLock({ $0.draining }) else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)
@@ -764,6 +767,31 @@ extension FleetEngine {
     }
 
     // MARK: - Running-job attribution
+
+    /// Jobs running on this fleet's VMs, asked of every forge now, or nil when that cannot be known. For a caller about
+    /// to delete the VMs: the records may be behind (attribution follows the queue read, and a paused pass clears it),
+    /// and no answer is not "idle".
+    public func runningJobCount() async -> Int? {
+        let attached = forgeState.withLock { Array($0.byPlatform.values) }
+        guard !attached.isEmpty else { return nil }
+        let ids = Set(store.all.map(\.id))
+        var running: [RunningJob] = []
+        for forge in attached {
+            do {
+                running += try await forge.runningJobs().map {
+                    RunningJob(
+                        name: $0.name, runnerName: $0.runnerName, repository: $0.repository,
+                        correlation: $0.correlation)
+                }
+            } catch {
+                Log.warn("engine", "could not fetch \(forge.name) running jobs: \(error)")
+                return nil
+            }
+        }
+        return Self.deduplicated(running).count {
+            $0.runnerName.flatMap { Self.vmID(forRunnerName: $0, among: ids) } != nil
+        }
+    }
 
     /// Stamp each VM with the repos of the jobs its runners are currently
     /// executing (attribution where the forge exposes it). Runner names are

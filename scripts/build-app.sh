@@ -235,6 +235,8 @@ else
         SIGN_ARGS+=(--options runtime --timestamp)
     fi
     echo "==> codesign ($CODESIGN_IDENTITY)"
+    # Spelled out: Keychain access follows the identifier, so every release copy of the CLI must carry the same one.
+    CLI_ID_ARGS=(--identifier kinhin)
 fi
 # The guarded form: macOS bash 3.2 fails on an empty array under `set -u`.
 codesign "${SIGN_ARGS[@]}" ${CLI_ID_ARGS[@]+"${CLI_ID_ARGS[@]}"} "$APP/Contents/Resources/bin/kinhin"

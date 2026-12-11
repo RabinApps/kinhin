@@ -48,6 +48,9 @@ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.
 
 Pinned versions, uninstall and updates: [Install](docs/install.md).
 
+From the next release, kinhin also installs with `npx` or Homebrew, or as the command line alone, and updates itself
+with `kinhin update`. See [Ways to install](docs/install.md#ways-to-install).
+
 ## Quick start
 
 ```bash

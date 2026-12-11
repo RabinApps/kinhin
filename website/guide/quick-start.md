@@ -37,6 +37,11 @@ to /Applications, and symlinks the `kinhin` CLI into your bin dir. Release artif
 Developer ID signed and notarized, so the app launches with **no Gatekeeper prompts** — the
 Open-Anyway dance only applies to old releases or locally built copies.
 
+::: tip From the next release
+kinhin will also install with `npx` or Homebrew, or as the command line alone, and update itself with
+`kinhin update`. See [Ways to install](/guide/install#ways-to-install).
+:::
+
 ## Pick your forge
 
 One fleet can serve several forges at once. Start with one; you can add more later.

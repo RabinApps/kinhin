@@ -71,7 +71,11 @@ let package = Package(
         .target(name: "CLinuxTestWake", path: "Tests/CLinuxTestWake"),
         .testTarget(
             name: "KinhinKitTests",
-            dependencies: ["KinhinKit", "KinhinTestSupport"],
+            dependencies: [
+                "KinhinKit", "KinhinTestSupport",
+                // The update tests sign their own file lists.
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ],
             path: "Tests/KinhinKitTests"
         ),
        // Executable targets are importable from tests when their entry

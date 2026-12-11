@@ -9,6 +9,9 @@ public enum RPCMethod: String, Codable, Sendable {
     case stop
     case pause
     case resume
+    /// Start no new instances until `undrain`, ahead of a restart.
+    case drain
+    case undrain
     case deleteVM = "delete_vm"
     /// The live pipeline (jobs and steps) one VM is running.
     case pipelineDetail = "pipeline_detail"
@@ -50,7 +53,8 @@ public enum RPCMethod: String, Codable, Sendable {
     /// Methods that change fleet state; the daemon runs them one at a time.
     var mutatesFleet: Bool {
         switch self {
-        case .start, .stop, .pause, .resume, .deleteVM, .requeueQueuedJobs, .skipQueuedJobs, .pinQueuedJob,
+        case .start, .stop, .pause, .resume, .drain, .undrain, .deleteVM, .requeueQueuedJobs, .skipQueuedJobs,
+            .pinQueuedJob,
             .unpinQueuedJob,
             .replaceToken, .replaceGiteaToken, .replaceForgejoToken, .replaceAccountToken, .reloadConfig,
             .benchStart, .healingApprove, .healingDismiss:

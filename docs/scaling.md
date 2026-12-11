@@ -288,8 +288,8 @@ VM" action pauses first so autoscaling can't recreate what you just deleted. If 
 the engine stays paused rather than treat silence as "nothing to do".
 
 Every status surface (menu bar, Fleet tab, `kinhin status`, Siri) shows how old the queue numbers are, so a paused
-snapshot never looks fresh during an outage. `kinhin status --json` exposes `paused`, `autoResume`, `pollInterval` and
-`queueAgeSeconds`.
+snapshot never looks fresh during an outage. `kinhin status --json` exposes `paused`, `autoResume`, `draining`,
+`pollInterval` and `queueAgeSeconds`.
 
 ## Job density
 
