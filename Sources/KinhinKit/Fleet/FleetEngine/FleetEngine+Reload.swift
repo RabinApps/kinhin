@@ -18,6 +18,9 @@ extension FleetEngine {
         if old.tartEnabled != new.tartEnabled { return true }
         // Route and project `isolation:` is read from the frozen config, so an edit to it needs a rebuild.
         if isolationOverrides(old) != isolationOverrides(new) { return true }
+        // The host runtime's sandbox mode is fixed at build time and inherits from the project and fleet, so an
+        // edit that moves it (a route's own `isolation:` is unchanged) still needs a rebuild.
+        if old.hostSandboxMode != new.hostSandboxMode { return true }
         var a = old
         var b = new
         a.runtimes = nil

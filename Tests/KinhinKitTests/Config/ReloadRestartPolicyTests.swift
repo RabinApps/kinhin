@@ -6,6 +6,22 @@ import XCTest
 /// The pure restart policy: routing-only changes are the live-reload set;
 /// everything else in the frozen engine config requires a rebuild.
 final class ReloadRestartPolicyTests: XCTestCase {
+    func testInheritedHostSandboxModeChangeRestarts() {
+        // A host route with no `isolation:` of its own inherits the project's, so moving it onto a `strict`
+        // project changes the host runtime's mode without touching any route or project override list.
+        var old = makeTestConfig()
+        old.isolation = .strict
+        old.runtimes = .init(
+            defaultRuntime: .tart, budget: [:],
+            routes: [
+                .init(pattern: "acme/a", runtime: .host, isolation: .off), .init(pattern: "acme/b", runtime: .tart),
+            ])
+        var new = old
+        new.runtimes?.routes[1] = .init(pattern: "acme/b", runtime: .host)
+        XCTAssertNotEqual(old.hostSandboxMode, new.hostSandboxMode)
+        XCTAssertTrue(FleetEngine.restartRequired(from: old, to: new))
+    }
+
     func testRestartPolicyMatrix() {
         let base = makeTestConfig()
 

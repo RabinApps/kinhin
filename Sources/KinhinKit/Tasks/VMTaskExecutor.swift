@@ -203,9 +203,11 @@ public struct VMTaskExecutor: TaskExecutor {
                 try await cli.containerIDs(all: false).map { TaskSlotOccupant(name: $0, isMacOS: false) }
             },
             stream: { _, script, onOutput in
-                try await shell.run(
+                try await Shell.$retainedOutputLimit.withValue(TaskOutput.retainedLimit) {
+try await shell.run(
                     [cli.bin, "exec", "-i", name, "/bin/bash", "-ls"], input: Data(script.utf8), cwd: nil,
                     timeout: TimeInterval(Int32.max), onStdout: onOutput)
+}
             })
     }
 

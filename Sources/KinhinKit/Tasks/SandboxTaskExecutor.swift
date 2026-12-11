@@ -49,12 +49,14 @@ public struct SandboxTaskExecutor: TaskExecutor {
             defer { continuation.finish() }
             let blocked = Locked<String?>(nil)
             // No timeout of its own: the runner enforces the task's timeout and cancels.
-            let result = try await shell.run(
+            let result = try await Shell.$retainedOutputLimit.withValue(TaskOutput.retainedLimit) {
+try await shell.run(
                 launch.argv, input: Data(), cwd: work, timeout: TimeInterval(Int32.max),
                 onStdout: { chunk in
                     if let line = SandboxLimit.explanation(forOutput: chunk) { blocked.withLock { $0 = line } }
                     continuation.yield(chunk)
                 })
+}
             if result.exitCode != 0 {
                 // The script's stderr is in stdout; what is left here is `srt` itself failing to start it.
                 if !result.stderr.isEmpty { continuation.yield(result.stderr) }

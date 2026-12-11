@@ -103,6 +103,11 @@ public struct Shell: ShellRunning {
     /// whose output is not trusted: all of it is held in memory.
     @TaskLocal static var outputLimit: Int?
 
+    /// The most bytes of each stream a call returns in its `ShellResult`; the rest is still delivered to `onStdout`
+    /// but not kept. Set it around a call whose output streams elsewhere (a task's log), so a chatty child cannot
+    /// grow the host's memory.
+    @TaskLocal static var retainedOutputLimit: Int?
+
     /// Seconds a child gets to honour SIGTERM before it is killed outright.
     let killGracePeriod: TimeInterval
     /// Stop the child's whole process group, not only the child: for commands that start processes of their own
@@ -169,8 +174,8 @@ public struct Shell: ShellRunning {
         // Accumulate concurrently so large outputs cannot deadlock the pipes. Each reader signals at end-of-file, and the result
         // is read only after both have. Without that, a reader still holding its last chunk could run after the
         // snapshot, losing the output.
-        let outData = DataAccumulator()
-        let errData = DataAccumulator()
+        let outData = DataAccumulator(limit: Self.retainedOutputLimit)
+        let errData = DataAccumulator(limit: Self.retainedOutputLimit)
         let outDecoder = UTF8ChunkDecoder()
         let outEOF = OneShotSignal()
         let errEOF = OneShotSignal()

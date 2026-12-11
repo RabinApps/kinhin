@@ -47,9 +47,11 @@ public struct HostTaskExecutor: TaskExecutor {
         let process = Task<Int32, Error> {
             defer { continuation.finish() }
             // No timeout of its own: the runner enforces the task's timeout and cancels.
-            let result = try await shell.run(
+            let result = try await Shell.$retainedOutputLimit.withValue(TaskOutput.retainedLimit) {
+try await shell.run(
                 Self.argv(), input: Data(script.utf8), cwd: workDirectory, timeout: TimeInterval(Int32.max),
                 onStdout: { continuation.yield($0) })
+}
             return result.exitCode
         }
         return HostTaskExecution(

@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 
 @testable import KinhinKit
@@ -148,5 +149,16 @@ final class ShellTests: XCTestCase {
             XCTAssertEqual(limit, 100_000)
         }
         XCTAssertLessThan(Date().timeIntervalSince(started), 20)
+    }
+
+    func testRetainedOutputLimitStreamsEverythingButKeepsOnlyTheCap() async throws {
+        let streamed = Mutex(0)
+        let result = try await Shell.$retainedOutputLimit.withValue(1_000) {
+            try await Shell().run(
+                ["/bin/sh", "-c", "head -c 50000 /dev/zero | tr '\\0' a"], input: Data(), cwd: nil, timeout: 60,
+                onStdout: { chunk in streamed.withLock { $0 += chunk.utf8.count } })
+        }
+        XCTAssertEqual(streamed.withLock { $0 }, 50_000)
+        XCTAssertEqual(result.stdout.utf8.count, 1_000)
     }
 }
