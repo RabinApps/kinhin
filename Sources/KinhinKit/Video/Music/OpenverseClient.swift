@@ -145,11 +145,16 @@ public struct OpenverseClient: Sendable {
         return body.access_token
     }
 
-    public static func makeSession() -> URLSession {
+    /// Refuses redirects to another host or port and https-to-http downgrades (`ForgeHTTP.RedirectGuard`): the sign-in
+    /// POSTs the client secret, and a 307 would resend it. `protocolClasses` lets a test stand in for the network.
+    public static func makeSession() -> URLSession { makeSession(protocolClasses: nil) }
+
+    static func makeSession(protocolClasses: [AnyClass]?) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 60
-        return URLSession(configuration: config)
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
     }
 
     static var userAgent: String { "kinhin/\(kinhinVersion.current) (+https://github.com/RabinApps/kinhin)" }

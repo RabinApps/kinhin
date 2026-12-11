@@ -1,0 +1,226 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
+/// A hostile or broken server cannot make kinhin buffer an unbounded body: a declared length over the cap is refused
+/// before the body arrives, and an endless (or understated) body is cut off and its transfer cancelled.
+final class BoundedResponseTests: XCTestCase {
+    private let megabyte = 1_048_576
+    private let kilobyte = Data(repeating: 0x41, count: 1024)
+
+    override func tearDown() {
+        HostileProtocol.reset()
+        super.tearDown()
+    }
+
+    private func endless(chunk: Data? = nil, headers: [String: String] = [:]) {
+        let chunk = chunk ?? Data(repeating: 0x41, count: 64 * 1024)
+        HostileProtocol.install { _ in .endless(chunk: chunk, hardStop: 256 * 1_048_576, headers: headers) }
+    }
+
+    private func assertCutOff(
+        under limit: Int, file: StaticString = #filePath, line: UInt = #line, _ operation: () async throws -> Void
+    ) async {
+        do {
+            try await operation()
+            XCTFail("an endless body must fail", file: file, line: line)
+        } catch is ResponseTooLarge {
+        } catch {
+            XCTFail("expected ResponseTooLarge, got \(error)", file: file, line: line)
+        }
+        XCTAssertFalse(HostileProtocol.endlessRanToTheEnd, "the transfer must be cancelled", file: file, line: line)
+        // Some slack: chunks already in flight when the cut-off happens still arrive.
+        XCTAssertLessThan(HostileProtocol.bytesSent, limit + 32 * megabyte, file: file, line: line)
+    }
+
+    // MARK: - The helper
+
+    func testAnEndlessBodyIsCutOffAtTheCap() async {
+        endless()
+        await assertCutOff(under: megabyte) {
+            _ = try await HostileProtocol.session().boundedData(
+                for: URLRequest(url: URL(string: "https://x.test/")!), maxBytes: megabyte)
+        }
+    }
+
+    func testADeclaredLengthOverTheCapIsRefusedBeforeTheBody() async {
+        HostileProtocol.install { _ in
+            .respond(status: 200, headers: ["Content-Length": "\(100 * 1_048_576)"], body: Data("tiny".utf8))
+        }
+        do {
+            _ = try await HostileProtocol.session().boundedData(
+                for: URLRequest(url: URL(string: "https://x.test/")!), maxBytes: megabyte)
+            XCTFail("expected a refusal")
+        } catch let error as ResponseTooLarge {
+            XCTAssertEqual(error.limit, megabyte)
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
+    func testABodyWithinTheCapIsReturnedWhole() async throws {
+        let body = Data(repeating: 0x42, count: 5000)
+        HostileProtocol.install { _ in .respond(status: 200, body: body) }
+        let (data, response) = try await HostileProtocol.session().boundedData(
+            for: URLRequest(url: URL(string: "https://x.test/")!), maxBytes: 5000)
+        XCTAssertEqual(data, body)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+    }
+
+    // MARK: - Forge transport (GitLab, Gitea, Bitbucket, ...)
+
+    func testForgeTransportCutsOffAnEndlessBodyWithoutRetrying() async {
+        endless()
+        var transport = ForgeTransport(
+            session: HostileProtocol.session(), forge: .gitlab, authorization: .privateToken("t"))
+        transport.maxResponseBytes = megabyte
+        transport.sleep = { _ in }
+        await assertCutOff(under: megabyte) {
+            _ = try await transport.send("GET", URL(string: "https://gitlab.example.com/api/v4/projects")!)
+        }
+        XCTAssertEqual(HostileProtocol.requests.count, 1, "a body that is too large is not a transient failure")
+    }
+
+    func testAPerCallCapCannotRaiseTheTransportCap() async {
+        endless()
+        var transport = ForgeTransport(
+            session: HostileProtocol.session(), forge: .gitea, authorization: .giteaToken("t"))
+        transport.maxResponseBytes = megabyte
+        await assertCutOff(under: megabyte) {
+            _ = try await transport.send(
+                "GET", URL(string: "https://gitea.example.com/api/v1/x")!, maxBytes: 1_000 * megabyte)
+        }
+    }
+
+    // MARK: - GitHub
+
+    private func gitHub(scope: String = "acme/api") -> GitHubClient {
+        // The production session settings, so redirects meet the real guard.
+        var client = GitHubClient(
+            credentials: GitHubCredentials(token: "t", scope: scope),
+            session: ForgeHTTP.makeSession(
+                requestTimeout: 20, resourceTimeout: 40, protocolClasses: [HostileProtocol.self]))
+        client.retryPolicy = ForgeRetryPolicy(retries: 0, baseDelay: 0, sleep: { _ in })
+        return client
+    }
+
+    func testGitHubCutsOffAnEndlessBody() async throws {
+        endless()
+        let client = gitHub()
+        let request = try client.request(method: "GET", path: "/repos/acme/api/actions/runs")
+        await assertCutOff(under: megabyte) {
+            _ = try await client.send(request, maxBytes: megabyte)
+        }
+    }
+
+    func testAJobLogIsCutOffAtItsCap() async {
+        endless()
+        var client = gitHub()
+        client.maxLogBytes = megabyte
+        await assertCutOff(under: megabyte) {
+            _ = try await client.jobLog(repository: "acme/api", jobID: 1)
+        }
+    }
+
+    func testTheSignedLogDownloadOnAnotherHostIsCutOffToo() async {
+        HostileProtocol.install { request in
+            request.url?.host == "blob.example.net"
+                ? .endless(chunk: Data(repeating: 0x41, count: 64 * 1024), hardStop: 256 * 1_048_576)
+                : .respond(status: 302, headers: ["Location": "https://blob.example.net/log?sig=x"])
+        }
+        var client = gitHub()
+        client.maxLogBytes = megabyte
+        await assertCutOff(under: megabyte) {
+            _ = try await client.jobLog(repository: "acme/api", jobID: 1)
+        }
+        // The by-hand fetch carries no credential.
+        XCTAssertNil(HostileProtocol.requests.last?.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    // MARK: - The repo's .kinhin file
+
+    private func assertProjectFileCutOff(_ read: () async throws -> Data?) async {
+        do {
+            _ = try await read()
+            XCTFail("an oversize file must fail")
+        } catch let error as ConfigError {
+            XCTAssertTrue("\(error)".contains("16 KB") || error.localizedDescription.contains("16 KB"), "\(error)")
+        } catch {
+            XCTFail("\(error)")
+        }
+        XCTAssertFalse(HostileProtocol.endlessRanToTheEnd)
+        XCTAssertLessThan(
+            HostileProtocol.bytesSent, 2 * megabyte, "the read stops just past \(ProjectFileLoader.maxBytes) bytes")
+        XCTAssertEqual(HostileProtocol.requests.count, 1)
+    }
+
+    func testAnEndlessRepoFileIsAbortedPastTheLimit_github() async {
+        endless(chunk: kilobyte)
+        let client = gitHub()
+        await assertProjectFileCutOff { try await client.projectFile(repository: "acme/api", ref: "abc") }
+    }
+
+    func testAnEndlessRepoFileIsAbortedPastTheLimit_gitea() async {
+        endless(chunk: kilobyte)
+        let client = GiteaClient(
+            credentials: GiteaCredentials(token: "t", scope: "acme/api", instance: "https://gitea.example.com"),
+            session: HostileProtocol.session())
+        await assertProjectFileCutOff { try await client.projectFile(repository: "acme/api", ref: "abc") }
+    }
+
+    func testAnEndlessRepoFileIsAbortedPastTheLimit_gitlab() async {
+        endless(chunk: kilobyte)
+        let client = GitLabClient(
+            credentials: GitLabCredentials(token: "t", scope: "acme/api", instance: "https://gitlab.example.com"),
+            session: HostileProtocol.session())
+        await assertProjectFileCutOff { try await client.projectFile(repository: "acme/api", ref: "abc") }
+    }
+
+    func testAFileJustOverTheCapStillGetsTheLoadersMessage() async {
+        HostileProtocol.install { _ in
+            .respond(status: 200, body: Data(repeating: 0x23, count: ProjectFileLoader.maxBytes + 10))
+        }
+        let client = gitHub()
+        do {
+            let data = try await client.projectFile(repository: "acme/api", ref: "abc")
+            XCTAssertThrowsError(try ProjectFileLoader.parse(try XCTUnwrap(data)))
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
+    func testAnOversizeFileFromAnyForgeIsNotCached() async throws {
+        let github = FakeGitHub()
+        github.projectFiles["acme/api@abc"] = Data(repeating: 0x23, count: ProjectFileLoader.fetchLimit + 1)
+        let source = ProjectToolchainSource()
+        let project = KinhinConfig.ProjectConfig(pattern: "acme/api", repoFile: true)
+        let job = ForgeJob(
+            name: "j", runnerName: nil, repository: "acme/api", sha: "abc", isFork: false, forkKnown: true)
+        for _ in 0..<2 {
+            let resolution = await source.resolve(job: job, forge: github, projects: [project])
+            XCTAssertNotNil(resolution.warning, "the file is refused, with a warning")
+        }
+        XCTAssertEqual(github.projectFileCalls.count, 2, "a refused read is not remembered as an answer")
+    }
+
+    // MARK: - Ollama
+
+    func testOllamaCutsOffAnEndlessReply() async {
+        endless()
+        let client = OllamaClient(host: URL(string: "http://127.0.0.1:11434")!, session: HostileProtocol.session())
+        do {
+            _ = try await client.post("api/chat", body: Data("{}".utf8), timeout: 20)
+            XCTFail("an endless reply must fail")
+        } catch is ResponseTooLarge {
+        } catch {
+            XCTFail("\(error)")
+        }
+        // (A debug build reads slower than this stub writes, so how far the stub got says nothing here.)
+        XCTAssertFalse(HostileProtocol.endlessRanToTheEnd, "the transfer must be cancelled")
+    }
+}

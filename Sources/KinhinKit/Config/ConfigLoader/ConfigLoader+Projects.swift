@@ -50,6 +50,14 @@ public enum ProjectFileLoader {
     /// How the file is named in messages (it may be either of the two).
     static let label = ".kinhin config file"
     public static let maxBytes = 16 * 1024
+    /// How much of the file a forge client reads before giving up: the cap plus slack, so a file just over
+    /// `maxBytes` still reaches `parse` and gets its precise message, while a hostile or runaway answer
+    /// (a repo can make this path any size, a server any body) is cut off long before it fills memory.
+    static let fetchLimit = maxBytes + 1024
+    /// What a file too large to read reports, the same error `parse` gives.
+    static var tooLargeError: ConfigError {
+        ConfigError.invalid("\(label) is larger than \(maxBytes / 1024) KB")
+    }
 
     /// Nodes (aliases counted once per use) and nesting depth a repo file may have.
     static let maxNodes = 2000

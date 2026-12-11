@@ -223,6 +223,10 @@ extension GitHubClient {
             completedAt: PipelineParsing.date(job.completedAt), steps: steps)
     }
 
+    /// The most of one job's log kinhin reads: 64 MB, well past what a real job writes (GitHub caps a log far below
+    /// that) and enough that a hostile blob host cannot make the app buffer an endless stream.
+    static let defaultMaxLogBytes = 64 * 1_048_576
+
     /// One job's log so far. The endpoint answers with a redirect to a signed
     /// URL on another host, which the session refuses to follow with
     /// credentials; the signed URL is fetched by hand, without them.
@@ -232,7 +236,7 @@ extension GitHubClient {
             throw GitHubError.http(0, "invalid repository \(repository)")
         }
         let req = try request(method: "GET", path: "/repos/\(repository)/actions/jobs/\(jobID)/logs")
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await session.boundedData(for: req, maxBytes: maxLogBytes)
         guard let http = response as? HTTPURLResponse else { throw GitHubError.http(0, "non-HTTP response") }
         switch http.statusCode {
         case 200: return String(decoding: data, as: UTF8.self)
@@ -248,7 +252,7 @@ extension GitHubClient {
             // Authorization header, so no credential rides along. Every other
             // endpoint still goes through the shared session, whose
             // RedirectGuard refuses cross-host redirects.
-            let (body, bodyResponse) = try await session.data(for: signed)
+            let (body, bodyResponse) = try await session.boundedData(for: signed, maxBytes: maxLogBytes)
             switch (bodyResponse as? HTTPURLResponse)?.statusCode {
             case 200: break
             case 404, 410: return nil  // not available yet, or expired (e.g. a live job whose log blob is not written)

@@ -161,6 +161,8 @@ struct ForgeTransport: Sendable {
     var baseDelay: TimeInterval = 1
     /// How the retry loop waits (tests record the delays instead of sleeping).
     var sleep: ForgeRetryPolicy.Sleep = ForgeRetryPolicy().sleep
+    /// The default ceiling on a response body (`ForgeHTTP.maxResponseBytes`); a call may pass a tighter one.
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
 
     var policy: ForgeRetryPolicy {
         ForgeRetryPolicy(retries: retries, baseDelay: baseDelay, sleep: sleep)
@@ -175,11 +177,13 @@ struct ForgeTransport: Sendable {
     /// with a JSON content type; `accept` overrides the Accept header.
     func send(
         _ method: String, _ url: URL, body: Data? = nil, accept: String = "application/json",
-        classify: Classifier? = nil
+        classify: Classifier? = nil, maxBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         let policy = policy
+        let limit = min(maxBytes ?? maxResponseBytes, maxResponseBytes)
         return try await policy.run {
-            try await sendOnce(method, url, body: body, accept: accept, classify: classify, policy: policy)
+            try await sendOnce(
+                method, url, body: body, accept: accept, classify: classify, policy: policy, maxBytes: limit)
         }
     }
 
@@ -201,7 +205,8 @@ struct ForgeTransport: Sendable {
     }
 
     private func sendOnce(
-        _ method: String, _ url: URL, body: Data?, accept: String, classify: Classifier?, policy: ForgeRetryPolicy
+        _ method: String, _ url: URL, body: Data?, accept: String, classify: Classifier?, policy: ForgeRetryPolicy,
+        maxBytes: Int
     ) async throws -> ForgeRetryPolicy.Attempt<(Data, HTTPURLResponse)> {
         var req = URLRequest(url: url)
         req.httpMethod = method
@@ -215,7 +220,7 @@ struct ForgeTransport: Sendable {
         }
         let (data, response): (Data, URLResponse)
         do {
-            (data, response) = try await session.data(for: req)
+            (data, response) = try await session.boundedData(for: req, maxBytes: maxBytes)
         } catch {
             ForgeRequestMetrics.record(forge: forge, status: nil)
             throw error

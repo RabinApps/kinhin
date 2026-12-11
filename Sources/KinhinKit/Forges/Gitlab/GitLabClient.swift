@@ -358,9 +358,10 @@ public struct GitLabClient: Sendable {
     /// errors, 429, 5xx) and the common status→error mapping.
     func send(
         _ method: String, _ path: String, _ query: [URLQueryItem] = [], body: Data? = nil,
-        accept: String = "application/json"
+        accept: String = "application/json", maxBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
-        let result = try await transport.send(method, try url(path, query), body: body, accept: accept)
+        let result = try await transport.send(
+            method, try url(path, query), body: body, accept: accept, maxBytes: maxBytes)
         if let limit = ForgeRateLimit(headers: result.1) { rateLimits.record(limit) }
         return result
     }
