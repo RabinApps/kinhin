@@ -153,12 +153,14 @@ extension RunnerBootstrap {
         }
 
         if !selection.npmPackages.isEmpty {
-            lines.append("# npm globals (guarded so re-runs no-op)")
+            // The guard tests the pinned spec, not just the name: `npm ls -g <name>@<version>` passes only for a
+            // version the install would accept, so a version change reinstalls and a re-run still no-ops.
+            lines.append("# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)")
             for package in selection.npmPackages {
                 let spec = shellQuote(package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
                 lines.append(
                     """
-                    if ! npm ls -g --depth=0 \(shellQuote(package.name)) >/dev/null 2>&1; then
+                    if ! npm ls -g --depth=0 \(spec) >/dev/null 2>&1; then
                       npm install -g \(spec)
                     fi
                     """
@@ -322,12 +324,14 @@ extension RunnerBootstrap {
             }
         }
         if !selection.npmPackages.isEmpty {
-            lines.append("# npm globals (guarded so re-runs no-op)")
+            // The guard tests the pinned spec, not just the name: `npm ls -g <name>@<version>` passes only for a
+            // version the install would accept, so a version change reinstalls and a re-run still no-ops.
+            lines.append("# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)")
             for package in selection.npmPackages {
                 let spec = shellQuote(package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
                 lines.append(
                     """
-                    if ! npm ls -g --depth=0 \(shellQuote(package.name)) >/dev/null 2>&1; then
+                    if ! npm ls -g --depth=0 \(spec) >/dev/null 2>&1; then
                       \(s)npm install -g \(spec)
                     fi
                     """)

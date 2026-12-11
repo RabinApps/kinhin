@@ -280,7 +280,10 @@ public struct ToolchainAdd: Sendable {
         let store = bakedImages()
         let record = store.record(for: target.recordKey)
         let baked = record?.toolchains ?? []
-        let missing = requested.entries.filter { !baked.contains($0) }
+        // Compare with the version each tool is at, not with every entry: a record written before entries were
+        // replaced can list several versions of one tool, and the last one is the one the image runs.
+        let latest = Self.latestByTool(baked)
+        let missing = requested.entries.filter { latest[ToolchainStack.splitSpec($0).id] != $0 }
         guard !missing.isEmpty else { return .alreadyThere }
         progress("adding to \(target.title) (no rebake)")
         do {
@@ -289,8 +292,24 @@ public struct ToolchainAdd: Sendable {
             return .failed(LogRedactor.redact(error.localizedDescription))
         }
         store.recordToolchains(
-            image: target.recordKey, source: record?.source ?? target.imageName, toolchains: baked + missing)
+            image: target.recordKey, source: record?.source ?? target.imageName,
+            toolchains: Self.replacing(baked, with: missing))
         return .updated
+    }
+
+    /// The record after `added` went into the image: each added entry takes the place of the entry for the same tool,
+    /// so the record lists what the image runs, not every version it was ever given.
+    /// The entry each tool is at in a record: the last one listed, since records are written in the order versions
+    /// were added.
+    static func latestByTool(_ baked: [String]) -> [String: String] {
+        var latest: [String: String] = [:]
+        for entry in baked { latest[ToolchainStack.splitSpec(entry).id] = entry }
+        return latest
+    }
+
+    static func replacing(_ baked: [String], with added: [String]) -> [String] {
+        let ids = Set(added.map { ToolchainStack.splitSpec($0).id })
+        return baked.filter { !ids.contains(ToolchainStack.splitSpec($0).id) } + added
     }
 }
 

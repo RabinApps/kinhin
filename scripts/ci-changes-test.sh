@@ -68,6 +68,33 @@ expect false "" true docs/forges/azuredevops.md
 # website-check script itself.
 expect false "" true scripts/website-check.sh
 
+expect_jobs() { # expect_jobs <video> <npm> <scripts> <path>...
+    local want="video=$1 npm=$2 scripts=$3"
+    shift 3
+    local out got
+    out=$(printf '%s\n' "$@" | bash scripts/ci-changes.sh --stdin)
+    got="video=$(sed -n 's/^video=//p' <<<"$out") npm=$(sed -n 's/^npm=//p' <<<"$out") scripts=$(sed -n 's/^scripts=//p' <<<"$out")"
+    if [[ $got != "$want" ]]; then
+        echo "FAIL: $* -> $got (want $want)"
+        failures=$((failures + 1))
+    fi
+}
+
+# Which of the non-Swift jobs a change needs: a website edit runs none of them.
+expect_jobs false false false website/src/app/globals.css
+expect_jobs false false false website/package.json skills/kinhin-x/SKILL.md README.md
+expect_jobs true false false docs/guide.md
+expect_jobs true false false video/script/launch.json
+expect_jobs false true false npm/cli/bin/kinhin.js
+expect_jobs false true false packaging/homebrew/Casks/kinhin.rb
+expect_jobs false true false LICENSE
+expect_jobs false false false Sources/kinhin/Main.swift
+expect_jobs true true true Sources/KinhinKit/Core/Thing.swift
+expect_jobs true true true .github/workflows/ci.yml
+expect_jobs true true true scripts/ci-changes.sh
+expect_jobs true true true some-new-top-level-file.txt
+expect_jobs true false false video/themes/dark.json
+
 if [[ $failures -ne 0 ]]; then
     echo "ci-changes test: $failures case(s) failed" >&2
     exit 1
