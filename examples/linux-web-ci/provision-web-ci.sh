@@ -8,8 +8,9 @@
 # system libraries need root.
 #
 # Point `container.provision_script` (or a pool's `provision_script`) at this file, or run
-# `kinhin image prepare --container --provision-script FILE`. It runs once, as root, in a Debian/Ubuntu image
-# after the runner agents install, and is safe to run again. If you already have a provision script, copy the
+# `kinhin image prepare --container --provision-script FILE`. It runs once, as root, in an Ubuntu 24.04 image
+# after the runner agents install, and is safe to run again. Its package names are Ubuntu 24.04's (the `t64`
+# library names and `libavif16`), so it refuses any other release before it installs anything. If you already have a provision script, copy the
 # `apt-get install` list, `PLAYWRIGHT_VERSION` assignment and `npx ... install-deps` command into it: a pool takes one script.
 # See docs/runner-images.md ("Image recipes") and docs/toolchains.md ("What a no-sudo Linux runner must have baked").
 # kinhin runs this file as is and does not pass your shell's environment into the image.
@@ -20,6 +21,14 @@ set -euo pipefail
 # changes little between releases, and projects on a newer Playwright keep working with it.
 PLAYWRIGHT_VERSION=1.55.0
 export DEBIAN_FRONTEND=noninteractive
+
+# The final check names Ubuntu 24.04 packages, so fail here, before anything is installed, on any other release
+# (Debian 12 has no t64 names and no libavif16) rather than after a bake that then cannot pass.
+. /etc/os-release
+if [ "${ID:-}" != ubuntu ] || [ "${VERSION_ID:-}" != 24.04 ]; then
+  echo "provision-web-ci.sh needs Ubuntu 24.04; this image is ${PRETTY_NAME:-unknown}." >&2
+  exit 1
+fi
 
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends ca-certificates curl unzip postgresql postgresql-client nodejs npm
