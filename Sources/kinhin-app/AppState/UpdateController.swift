@@ -119,6 +119,11 @@ final class UpdateController {
             var confirmed = !status.records.contains { $0.phase.isActive }
             if blockers.isEmpty && !confirmed {
                 if asked.map({ ContinuousClock.now - $0 >= jobCheckInterval }) ?? true {
+                    // A slow forge must not hide the wait, or "Update now" with it.
+                    if wait == nil {
+                        wait = UpdateWait(version: version, blockers: nil)
+                        onWaitStarted()
+                    }
                     running = await engine.runningJobCount()
                     guard !Task.isCancelled else { return }
                     asked = .now

@@ -17,7 +17,14 @@ final class UpdateWaitTests: XCTestCase {
             self.running = running
         }
 
-        func runningJobCount() async -> Int? { running }
+        private var forgeIsSlow = false
+        func holdAnswers() { forgeIsSlow = true }
+
+        func runningJobCount() async -> Int? {
+            // Long enough to outlast the test; cancelling the wait ends it.
+            if forgeIsSlow { try? await Task.sleep(for: .seconds(60)) }
+            return running
+        }
 
         func setDraining(_ value: Bool) async { draining = value }
         func status(includeUsage: Bool) async -> FleetStatus { current }
@@ -132,6 +139,18 @@ final class UpdateWaitTests: XCTestCase {
 
         await fleet.set([VMRecord(id: "a", phase: .ready)])
         try await until { installs == 1 }
+    }
+
+    func testTheWaitShowsWhileASlowForgeIsStillAnswering() async throws {
+        await fleet.set([VMRecord(id: "a", phase: .ready)])
+        await fleet.holdAnswers()
+        XCTAssertTrue(postpone())
+        try await until { updates.wait != nil }
+        XCTAssertNil(updates.wait?.blockers)
+        XCTAssertEqual(shown, 1)
+
+        updates.updateNow()
+        XCTAssertEqual(installs, 1)
     }
 
     func testAnInstallThatFailsLiftsTheDrain() async throws {
