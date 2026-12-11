@@ -499,7 +499,8 @@ kinhin toolchains add go@1.23.4 --pool big          # a container.pools: entry
   and the same checks apply as when you edit the file (a tool's runtime must be listed too, such as `erlang` for
   `elixir`).
 - It installs them on the instances that are running, as the guest's own user, so Homebrew works. mise tools, npm globals
-  and, on macOS, gems are also installed for each `kinhin-rN` runner user.
+  and, on macOS, gems are also installed for each `kinhin-rN` runner user. A new version replaces the old one: an npm
+  global is reinstalled at the pinned version, and a Linux Flutter SDK is copied again into each runner user's home.
 - It then adds the tools **on top of the prepared image**, so instances started afterwards have them. This is not a
   rebake: a Tart image is cloned, booted, given the new tools and swapped in; a container or Docker image gets one build
   layer. The base is not pulled, and the agents, other toolchains and `provision_script` are not run again.
