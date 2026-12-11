@@ -4,6 +4,7 @@ import Foundation
 ///
 ///     schedule.json            next/last run per task          (written by the daemon)
 ///     disabled.json            tasks switched off              (written by `task enable|disable`)
+///     queue.json               runs waiting to start           (written by the daemon)
 ///     history/<task>.json      the last `historyLimit` runs    (written by whoever runs the task)
 ///     logs/<run>.log           one bounded log per run
 ///     triggers/<id>.json       `task run` requests for the daemon
@@ -29,6 +30,7 @@ public actor TaskStore {
     // MARK: - Layout
 
     private var scheduleFile: URL { root.appendingPathComponent("schedule.json") }
+    private var queueFile: URL { root.appendingPathComponent("queue.json") }
     private var disabledFile: URL { root.appendingPathComponent("disabled.json") }
     private func historyFile(_ task: String) -> URL { dir("history").appendingPathComponent("\(task).json") }
     private func logFile(_ runID: String) -> URL { dir("logs").appendingPathComponent("\(runID).log") }
@@ -48,6 +50,16 @@ public actor TaskStore {
 
     public func saveScheduleStates(_ states: [String: TaskScheduleState]) throws {
         try write(states, to: scheduleFile)
+    }
+
+    // MARK: - Queue
+
+    func queuedRuns() -> [String: [TaskScheduler.Pending]] {
+        load(queueFile) ?? [:]
+    }
+
+    func saveQueuedRuns(_ queue: [String: [TaskScheduler.Pending]]) throws {
+        try write(queue, to: queueFile)
     }
 
     // MARK: - Enabled flag

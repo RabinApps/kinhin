@@ -158,6 +158,9 @@ A Mac sleeps, restarts and gets updated. kinhin stores each task's next slot, so
 slot noticed more than two minutes late counts as missed: `missed: skip` records it and waits for the next one,
 `missed: run-once` runs the task once, however many slots passed.
 
+A daemon restart (`kinhin daemon restart`, `kinhin update` or the app) waits for the tasks that are running. Runs that
+come due meanwhile are held and start once the new daemon is up. `--force` restarts at once and loses the running ones.
+
 ## What tasks do not do
 
 - **No dependencies between tasks.** There are no DAGs or "run after" rules.

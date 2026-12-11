@@ -11,6 +11,9 @@ import Foundation
 /// 4. applies `concurrency` when a run is still going, and
 /// 5. hands the tasks that are failing or missed to the alert relay.
 ///
+/// While draining (a restart is waited for) no run starts: due slots and queued runs are held in the persisted queue,
+/// which this daemon or the next one starts, and `task run` requests stay on disk.
+///
 /// The clock, the sleep and the executor are injected, so the policies are tested without waiting.
 public actor TaskScheduler {
     public struct Settings: Sendable {
@@ -26,7 +29,7 @@ public actor TaskScheduler {
         public init() {}
     }
 
-    struct Pending: Sendable {
+    struct Pending: Codable, Sendable, Equatable {
         var trigger: TaskRunTrigger
         var scheduledFor: Date?
     }
@@ -46,7 +49,9 @@ public actor TaskScheduler {
     private var states: [String: TaskScheduleState] = [:]
     private var statesLoaded = false
     private var active: [String: [UUID: Task<Void, Never>]] = [:]
+    /// Runs waiting for an earlier one or for a drain to end. Persisted: their slots have already advanced.
     private var queue: [String: [Pending]] = [:]
+    private var drainHold: DrainHold?
     private var loop: Task<Void, Never>?
     private var lastDefinitionError: String?
 
@@ -94,6 +99,18 @@ public actor TaskScheduler {
         for task in running { await task.value }
     }
 
+    // MARK: - Drain
+
+    /// Holds back new runs, or lifts that hold. A hold with a `lease` lifts itself unless this is called again.
+    func setDraining(_ value: Bool, lease: Duration? = nil) {
+        drainHold = value ? DrainHold(expires: lease.map { SuspendingClock.now + $0 }) : nil
+    }
+
+    private var isDraining: Bool { drainHold?.isActive ?? false }
+
+    /// The runs in flight, which a restart would lose.
+    var runningCount: Int { active.values.reduce(0) { $0 + $1.count } }
+
     /// The tasks with a run in flight, for tests and diagnostics.
     public var runningTaskNames: [String] { active.filter { !$0.value.isEmpty }.keys.sorted() }
 
@@ -116,8 +133,10 @@ public actor TaskScheduler {
         refreshDefinitions()
         await loadStatesIfNeeded()
         let disabled = await store.disabledTasks()
+        await startQueued()
 
-        for request in await store.drainTriggers() {
+        // While draining, requests stay on disk for whoever takes over.
+        for request in isDraining ? [] : await store.drainTriggers() {
             guard let task = known.first(where: { $0.name == request.task }) else {
                 Log.warn("tasks", "ignoring a request to run unknown task '\(request.task)'")
                 continue
@@ -211,6 +230,7 @@ public actor TaskScheduler {
     @discardableResult
     public func runNow(_ name: String) async throws -> Bool {
         refreshDefinitions()
+        await loadStatesIfNeeded()
         guard let task = known.first(where: { $0.name == name }) else { throw TaskError.unknownTask(name) }
         if task.concurrency == .forbid, !(active[name]?.isEmpty ?? true) { throw TaskError.alreadyRunning(name) }
         await start(task, Pending(trigger: .manual, scheduledFor: nil))
@@ -219,22 +239,52 @@ public actor TaskScheduler {
 
     private func start(_ task: TaskDefinition, _ pending: Pending) async {
         let running = !(active[task.name]?.isEmpty ?? true)
-        if running {
-            switch task.concurrency {
-            case .forbid:
-                await skip(task, pending, "an earlier run is still going (concurrency: forbid)")
+        if running, task.concurrency == .forbid {
+            await skip(task, pending, "an earlier run is still going (concurrency: forbid)")
+            return
+        }
+        if isDraining || (running && task.concurrency == .queue) {
+            // `forbid` never lines runs up: one held through a drain is enough.
+            let limit = task.concurrency == .forbid ? 1 : settings.maxQueued
+            guard queue[task.name, default: []].count < limit else {
+                await skip(task, pending, "the queue of waiting runs is full")
                 return
-            case .queue:
-                guard queue[task.name, default: []].count < settings.maxQueued else {
-                    await skip(task, pending, "the queue of waiting runs is full (concurrency: queue)")
-                    return
-                }
-                queue[task.name, default: []].append(pending)
-                return
-            case .allow: break
             }
+            queue[task.name, default: []].append(pending)
+            await saveQueue()
+            return
         }
         spawn(task, pending)
+    }
+
+    /// Starts what a drain, or the daemon before this one, left waiting.
+    private func startQueued() async {
+        guard !isDraining else { return }
+        var changed = false
+        for name in queue.keys.sorted() {
+            guard var waiting = queue[name], !waiting.isEmpty else { continue }
+            guard let task = known.first(where: { $0.name == name }) else {
+                // An unusable task list says nothing about which tasks exist.
+                if lastDefinitionError == nil {
+                    Log.warn("tasks", "dropping the queued runs of '\(name)', which is no longer configured")
+                    queue[name] = nil
+                    changed = true
+                }
+                continue
+            }
+            if task.concurrency == .allow {
+                queue[name] = nil
+                for pending in waiting { spawn(task, pending) }
+            } else if active[name]?.isEmpty ?? true {
+                let pending = waiting.removeFirst()
+                queue[name] = waiting
+                spawn(task, pending)
+            } else {
+                continue
+            }
+            changed = true
+        }
+        if changed { await saveQueue() }
     }
 
     private func spawn(_ task: TaskDefinition, _ pending: Pending) {
@@ -258,12 +308,13 @@ public actor TaskScheduler {
         if record.status == .succeeded { state.lastSuccessAt = state.lastRunAt }
         states[task.name] = state
         // A cancelled run is the daemon stopping: do not start the queue behind it.
-        if record.status != .cancelled, var waiting = queue[task.name], !waiting.isEmpty,
+        if record.status != .cancelled, !isDraining, var waiting = queue[task.name], !waiting.isEmpty,
             let current = known.first(where: { $0.name == task.name })
         {
             let pending = waiting.removeFirst()
             queue[task.name] = waiting
             spawn(current, pending)
+            await saveQueue()
         }
         await saveStates()
         await relayAlerts()
@@ -303,8 +354,19 @@ public actor TaskScheduler {
 
     private func loadStatesIfNeeded() async {
         guard !statesLoaded else { return }
-        states = await store.scheduleStates()
+        let savedStates = await store.scheduleStates()
+        let savedQueue = await store.queuedRuns()
+        // Another caller may have loaded, and changed, them during those reads.
+        guard !statesLoaded else { return }
+        states = savedStates
+        queue = savedQueue
         statesLoaded = true
+    }
+
+    private func saveQueue() async {
+        let snapshot = queue.filter { !$0.value.isEmpty }
+        let store = self.store
+        await bestEffortAsync("tasks", "saving the queued runs") { try await store.saveQueuedRuns(snapshot) }
     }
 
     private func saveStates() async {

@@ -227,6 +227,83 @@ final class TaskSchedulerTests: XCTestCase {
         await scheduler.waitForRuns()
     }
 
+    // MARK: - Drain
+
+    func testADrainHoldsADueSlotForTheNextDaemon() async throws {
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+        let clock = TestClock(TaskTestDates.utc("2026-06-10T12:00:00Z"))
+        let old = rig([try hourly()], store: store, clock: clock)
+        await old.scheduler.tick()
+        await old.scheduler.setDraining(true)
+        clock.set(TaskTestDates.utc("2026-06-10T13:00:03Z"))
+        await old.scheduler.tick()
+        await old.scheduler.waitForRuns()
+        XCTAssertTrue(old.executor.requests.isEmpty)
+        let advanced = await store.scheduleStates()["t"]?.nextRun
+        XCTAssertEqual(advanced, TaskTestDates.utc("2026-06-10T14:00:00Z"))
+
+        // Far past `missedGrace`: a held slot is still run, not recorded as missed.
+        clock.set(TaskTestDates.utc("2026-06-10T13:20:00Z"))
+        let new = rig([try hourly()], store: store, clock: clock)
+        await new.scheduler.tick()
+        await new.scheduler.waitForRuns()
+        let history = await runs(new)
+        XCTAssertEqual(history.map(\.status), [.succeeded])
+        XCTAssertEqual(history.first?.scheduledFor, TaskTestDates.utc("2026-06-10T13:00:00Z"))
+        let left = await store.queuedRuns()
+        XCTAssertTrue(left.isEmpty)
+    }
+
+    func testLiftingADrainStartsWhatItHeldAndForbidHoldsOnlyOne() async throws {
+        let rig = rig([try hourly()])
+        await rig.scheduler.tick()
+        await rig.scheduler.setDraining(true)
+        for hour in [13, 14] {
+            rig.clock.set(TaskTestDates.utc("2026-06-10T\(hour):00:01Z"))
+            await rig.scheduler.tick()
+        }
+        let skipped = await runs(rig).filter { $0.status == .skipped }
+        XCTAssertEqual(skipped.count, 1)
+        await rig.scheduler.setDraining(false)
+        await rig.scheduler.tick()
+        await rig.scheduler.waitForRuns()
+        XCTAssertEqual(rig.executor.requests.count, 1)
+    }
+
+    func testADrainLeavesRunRequestsOnDisk() async throws {
+        let rig = rig([TaskDefinition(name: "adhoc", run: "x", isolation: .none)])
+        await rig.scheduler.setDraining(true)
+        try await rig.store.enqueueTrigger(task: "adhoc")
+        await rig.scheduler.tick()
+        XCTAssertTrue(rig.executor.requests.isEmpty)
+        await rig.scheduler.setDraining(false)
+        await rig.scheduler.tick()
+        await rig.scheduler.waitForRuns()
+        XCTAssertEqual(rig.executor.requests.count, 1)
+    }
+
+    func testADrainNobodyRenewsLapses() async throws {
+        let rig = rig([TaskDefinition(name: "adhoc", run: "x", isolation: .none)])
+        await rig.scheduler.setDraining(true, lease: .zero)
+        try await rig.scheduler.runNow("adhoc")
+        await rig.scheduler.waitForRuns()
+        XCTAssertEqual(rig.executor.requests.count, 1)
+    }
+
+    func testARunEndingDuringADrainLeavesTheQueueSaved() async throws {
+        let rig = try await twoSlotsWhileFirstRuns(.queue)
+        await rig.scheduler.setDraining(true)
+        let busy = await rig.scheduler.runningCount
+        XCTAssertEqual(busy, 1)
+        rig.executor.release()
+        await rig.scheduler.waitForRuns()
+        XCTAssertEqual(rig.executor.requests.count, 1)
+        let idle = await rig.scheduler.runningCount
+        XCTAssertEqual(idle, 0)
+        let queued = await rig.store.queuedRuns()
+        XCTAssertEqual(queued["t"]?.map(\.scheduledFor), [TaskTestDates.utc("2026-06-10T14:00:00Z")])
+    }
+
     // MARK: - Leftovers
 
     func testLeftoversAreSweptOnTheFirstTickAndThenAtTheInterval() async throws {

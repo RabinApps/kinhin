@@ -18,6 +18,7 @@ extension Daemon {
         configURL: URL = Paths.config,
         engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)? = nil,
         benchmarks: BenchmarkRegistry = .shared,
+        tasks: TaskScheduler? = nil,
         holdsGate: Bool = false
     ) async -> RPCResponse {
         // Everything that changes the fleet runs through the same FIFO gate
@@ -28,7 +29,7 @@ extension Daemon {
             return await engineRef.serialized {
                 await handle(
                     request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory,
-                    benchmarks: benchmarks, holdsGate: true)
+                    benchmarks: benchmarks, tasks: tasks, holdsGate: true)
             }
         }
         let encoder = JSONEncoder()
@@ -56,7 +57,8 @@ extension Daemon {
             case .status:
                 // No payload (older clients) means the full status with usage.
                 let includeUsage = decodePayload(StatusRequest.self)?.includeUsage ?? true
-                let status = await engine.status(includeUsage: includeUsage)
+                var status = await engine.status(includeUsage: includeUsage)
+                status.runningTasks = await tasks?.runningCount
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(status))
             case .start:
                 await engine.start()
@@ -70,13 +72,16 @@ extension Daemon {
             case .resume:
                 // Also the way out of a drain whose waiter is gone; one still waiting takes it again.
                 await engine.setDraining(false)
+                await tasks?.setDraining(false)
                 await engine.setPaused(false)
                 return RPCResponse(id: request.id, ok: true)
             case .drain:
                 await engine.setDraining(true, lease: DrainHold.lease)
+                await tasks?.setDraining(true, lease: DrainHold.lease)
                 return RPCResponse(id: request.id, ok: true)
             case .undrain:
                 await engine.setDraining(false)
+                await tasks?.setDraining(false)
                 return RPCResponse(id: request.id, ok: true)
             case .deleteVM:
                 guard let id = decodePayload(VMDeleteRequest.self)?.id else {

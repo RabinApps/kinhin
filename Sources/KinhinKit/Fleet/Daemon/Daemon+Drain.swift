@@ -54,8 +54,9 @@ extension Daemon {
         status.records.contains { [.cloning, .booting, .registering].contains($0.phase) }
     }
 
-    /// Restarts the installed agent or unit. Unless `drainTimeout` is nil, it first holds back new instances and
-    /// waits that long for the ones starting up. Pause and stop survive the restart.
+    /// Restarts the installed agent or unit. Unless `drainTimeout` is nil, it first holds back new instances and task
+    /// runs and waits that long for the instances starting up and the tasks running. A task still running then fails
+    /// the restart, which would lose it. Pause and stop survive the restart.
     public static func restart(drainTimeout: Duration?, shell: ShellRunning = Shell()) async throws {
         try await restart(drainTimeout: drainTimeout, shell: shell, link: .rpc, handoffURL: RestartHandoff.url)
     }
@@ -75,7 +76,7 @@ extension Daemon {
             if let before {
                 if let drainTimeout {
                     release = await holdNewInstances(link: link, wasPaused: before.paused)
-                    try await waitForStartingInstances(
+                    try await waitForDrain(
                         link: link, renewing: release == .undrain, timeout: drainTimeout, pollInterval: pollInterval)
                 }
                 // The wait can be long and the user may stop or pause meanwhile, so hand over what is set now.
@@ -129,10 +130,11 @@ extension Daemon {
         }
     }
 
-    private static func waitForStartingInstances(
+    private static func waitForDrain(
         link: RestartLink, renewing: Bool, timeout: Duration, pollInterval: Duration
     ) async throws {
         let deadline = ContinuousClock.now + timeout
+        var tasks = 0
         while ContinuousClock.now < deadline {
             let status: FleetStatus
             do {
@@ -141,13 +143,19 @@ extension Daemon {
                 Log.warn("daemon", "lost the daemon while draining: \(error.localizedDescription)")
                 return
             }
-            guard isStillStarting(status) else { return }
+            let running = status.runningTasks ?? 0
+            if running != tasks, running > 0 {
+                Log.info("daemon", "waiting for \(running) running task(s); --force restarts without waiting")
+            }
+            tasks = running
+            guard tasks > 0 || isStillStarting(status) else { return }
             try await Task.sleep(for: pollInterval)
             // The daemon drops a drain nobody renews.
             if renewing {
                 await bestEffortAsync("daemon", "renew the drain") { try await link.send(.drain) }
             }
         }
+        guard tasks == 0 else { throw DaemonError.tasksStillRunning(tasks) }
         Log.warn("daemon", "instances are still starting after \(timeout); restarting anyway")
     }
 }

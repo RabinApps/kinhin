@@ -112,6 +112,55 @@ final class DaemonRestartTests: XCTestCase {
         XCTAssertNil(RestartHandoff.take(from: url), "a handoff is read once")
     }
 
+    private func busy(tasks: Int) -> FleetStatus {
+        var status = FleetStatus(running: true)
+        status.runningTasks = tasks
+        return status
+    }
+
+    func testRestartWaitsForRunningTasks() async throws {
+        let daemon = FakeDaemon([busy(tasks: 2), busy(tasks: 1), busy(tasks: 0)])
+        let shell = FakeShell()
+        let url = handoffURL()
+        defer { RestartHandoff.remove(at: url) }
+
+        try await Daemon.restart(
+            drainTimeout: .seconds(30), shell: shell, link: daemon.link, handoffURL: url,
+            pollInterval: .milliseconds(1))
+
+        XCTAssertEqual(daemon.sent, [.drain, .drain])
+        XCTAssertEqual(shell.calls.count, 1)
+    }
+
+    func testATaskOutlastingTheDrainStopsTheRestart() async throws {
+        let daemon = FakeDaemon([busy(tasks: 1)])
+        let shell = FakeShell()
+        let url = handoffURL()
+
+        do {
+            try await Daemon.restart(
+                drainTimeout: .milliseconds(20), shell: shell, link: daemon.link, handoffURL: url,
+                pollInterval: .milliseconds(5))
+            XCTFail("a restart that would lose a task must throw")
+        } catch Daemon.DaemonError.tasksStillRunning(let count) {
+            XCTAssertEqual(count, 1)
+        }
+        XCTAssertEqual(daemon.sent.last, .undrain)
+        XCTAssertTrue(shell.calls.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testAForcedRestartDoesNotWaitForTasks() async throws {
+        let shell = FakeShell()
+        let url = handoffURL()
+        defer { RestartHandoff.remove(at: url) }
+
+        try await Daemon.restart(
+            drainTimeout: nil, shell: shell, link: FakeDaemon([busy(tasks: 1)]).link, handoffURL: url)
+
+        XCTAssertEqual(shell.calls.count, 1)
+    }
+
     func testAStopOrPauseDuringTheDrainIsHandedOver() async throws {
         let daemon = FakeDaemon([booting(), booting(), FleetStatus(running: false, paused: true)])
         let url = handoffURL()
