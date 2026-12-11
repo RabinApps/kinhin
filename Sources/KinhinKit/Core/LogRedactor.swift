@@ -57,6 +57,34 @@ enum LogRedactor {
 
     private static let rules: [Rule] = {
         let specs: [(String, String)] = [
+            // A PEM private key, across lines when the text holds them; a block cut short is masked to the end.
+            (
+                #"(?s)-----BEGIN [A-Z0-9 ]{0,30}PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]{0,30}PRIVATE KEY(?: BLOCK)?-----|\z)"#,
+                mask
+            ),
+            // Webhook URLs whose path is the secret: Slack, Discord, Teams and other `/webhook…/` paths, and the
+            // hosted topic/catch-hook services where the first path segment is the secret.
+            (#"(?i)(https?://hooks\.slack\.com/(?:services|workflows|triggers)/)[^\s'"<>)]+"#, "$1" + mask),
+            (
+                #"(?i)(https?://(?:[a-z0-9-]+\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/)[^\s'"<>)]+"#,
+                "$1" + mask
+            ),
+            (#"(?i)(https?://[^\s'"<>/]+/(?:[^\s'"<>]{0,200}?/)?webhooks?[a-z0-9]*/)[^\s'"<>)]+"#, "$1" + mask),
+            (
+                #"(?i)(https?://(?:ntfy\.sh|webhook\.site|hc-ping\.com|hooks\.zapier\.com|hooks\.airtable\.com)/)[^\s'"<>?#)]+"#,
+                "$1" + mask
+            ),
+            (#"(?i)(api\.telegram\.org/bot)[^/\s'"]+"#, "$1" + mask),
+            // Signed-URL query parameters (Azure Logic Apps `sig=`).
+            (#"(?i)([?&](?:sig|signature|auth)=)[^&\s'"<>]+"#, "$1" + mask),
+            // JWTs (header and payload both start `eyJ`), AWS access key ids, `sk-` API keys (OpenAI, Anthropic),
+            // Stripe keys, npm tokens and Slack tokens.
+            (#"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]+)?"#, mask),
+            (#"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#, mask),
+            (#"\bsk-[A-Za-z0-9_-]{20,}"#, mask),
+            (#"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"#, mask),
+            (#"\bnpm_[A-Za-z0-9]{30,}"#, mask),
+            (#"\bxox[abposr]-[A-Za-z0-9-]{10,}"#, mask),
             // GitHub token families: ghp_, gho_, ghu_, ghs_, ghr_ and fine-grained PATs.
             (#"\bgh[pousr]_[A-Za-z0-9]{20,}"#, mask),
             (#"\bgithub_pat_[A-Za-z0-9_]{20,}"#, mask),
@@ -75,19 +103,34 @@ enum LogRedactor {
             // Bitbucket app passwords and GitLab legacy runner registration tokens.
             (#"\bATBB[A-Za-z0-9]{20,}"#, mask),
             (#"\bGR1[0-9a-f]{20,}"#, mask),
-            // Credentials embedded in a URL: scheme://user:secret@host.
-            (#"(://[^/\s:@]+:)[^@\s/]+(@)"#, "$1" + mask + "$2"),
+            // Credentials embedded in a URL: scheme://user:secret@host. The password may hold "/"; the lookahead keeps
+            // a port plus path ("host:443/org/repo@v1") from reading as one, and the bound and the stop at the next
+            // "://" keep a long run of "://a:" from rescanning the rest of the line at every start.
+            (#"(://[^/\s:@]{1,128}:)(?!\d+(?:/|$|\s))(?:(?!://)[^@\s]){1,1024}(@)"#, "$1" + mask + "$2"),
             // key=value / key: value style secrets, including JSON-quoted keys
             // ("token": "x") and environment-style names (GITHUB_TOKEN=x).
             // The name may end a longer one (GITHUB_TOKEN), but the words before it are only looked behind at:
             // matching them backtracks super-linearly on a long "a-a-a-…" line.
             (
-                #"(?i)((?:\b|(?<=[A-Za-z0-9][_-]))(?:access_?token|api_?key|password|secret|token|pat)["']?\s*[=:]\s*)(?:'[^']*'|"[^"]*"|[^\s,;'"}]+)"#,
+                #"(?i)((?:\b|(?<=[A-Za-z0-9][_-]))(?:access_?token|api_?key|password|secret_?(?:access_?)?key|secret|token|pat)["']?\s*[=:]\s*)(?:'[^']*'|"[^"]*"|[^\s,;'"}]+)"#,
                 "$1" + mask
             ),
         ]
         // Literals any match of the rule (same order as `specs`) must contain.
         let triggers: [(literals: [String], caseInsensitive: Bool)] = [
+            (["-----BEGIN"], false),
+            (["hooks.slack.com"], true),
+            (["discord"], true),
+            (["webhook"], true),
+            (["ntfy.sh", "webhook.site", "hc-ping.com", "hooks.zapier.com", "hooks.airtable.com"], true),
+            (["api.telegram.org"], true),
+            (["sig=", "signature=", "auth="], true),
+            (["eyJ"], false),
+            (["AKIA", "ASIA"], false),
+            (["sk-"], false),
+            (["k_live_", "k_test_"], false),
+            (["npm_"], false),
+            (["xox"], false),
             (["ghp_", "gho_", "ghu_", "ghs_", "ghr_"], false),
             (["github_pat_"], false),
             (["glpat-", "glrt-", "glcbt-", "glptt-", "gloas-"], false),
