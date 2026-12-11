@@ -316,7 +316,7 @@ final class ToolchainCacheHostileTests: XCTestCase {
         let s = socket(AF_UNIX, SOCK_STREAM, 0)
         let bound = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.bind(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                hostileBind(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         XCTAssertEqual(bound, 0)

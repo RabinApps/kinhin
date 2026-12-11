@@ -3,6 +3,15 @@ import XCTest
 
 @testable import KinhinKit
 
+/// The C calls under their own names: `RPCHostile` has methods called `bind` and `connect`, which shadow them inside it.
+func hostileBind(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
+    bind(fd, address, length)
+}
+
+func hostileConnect(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
+    connect(fd, address, length)
+}
+
 /// Helpers for the hostile RPC suites: real unix sockets in a short temp directory (sun_path holds 104 bytes).
 enum RPCHostile {
     static func shortDirectory() throws -> URL {
@@ -44,7 +53,7 @@ enum RPCHostile {
         withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: bytes) }
         let result = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                hostileConnect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         if result != 0 {
@@ -62,7 +71,7 @@ enum RPCHostile {
         withUnsafeMutableBytes(of: &addr.sun_path) { $0.copyBytes(from: Array(path.utf8)) }
         let bound = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                hostileBind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         guard bound == 0, !listening || listen(fd, 8) == 0 else {
@@ -77,8 +86,7 @@ enum RPCHostile {
     static func writeAll(_ fd: Int32, _ data: Data) -> Bool {
         // A peer that hung up must give EPIPE, not kill the test process: the default SIGPIPE only stays ignored
         // once a real RPCServer has run in this process, and an isolated run has none.
-        var on: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        signal(SIGPIPE, SIG_IGN)
         var offset = 0
         while offset < data.count {
             let n = data.withUnsafeBytes { write(fd, $0.baseAddress! + offset, data.count - offset) }

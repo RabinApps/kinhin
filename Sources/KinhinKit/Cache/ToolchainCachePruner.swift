@@ -368,9 +368,13 @@ public struct ToolchainCachePruner {
             guard fstatat(directory, last, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
+            #if canImport(Darwin)
+                let modified = info.st_mtimespec
+            #else
+                let modified = info.st_mtim  // Linux names the field differently
+            #endif
             let mtime = Date(
-                timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)
-                    + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9)
+                timeIntervalSince1970: TimeInterval(modified.tv_sec) + TimeInterval(modified.tv_nsec) / 1e9)
             if Int64(info.st_size) != expecting.size || abs(mtime.timeIntervalSince(expecting.walkedMtime)) > 0.001 {
                 throw ChangedSinceWalk()
             }
