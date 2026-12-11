@@ -19,8 +19,42 @@ struct Invocation: Equatable, Sendable {
     /// The canonical subcommand (`prune` in `toolchains prune`), if one was named.
     var subcommand: String? { path.dropFirst().first }
 
-    var json: Bool { rest.contains("--json") }
-    var quiet: Bool { rest.contains("--quiet") || rest.contains("-q") }
+    /// `--json` / `--quiet` given as flags: not after a bare `--`, and not as the value of a flag that takes one
+    /// (`--job --json` names a job).
+    var json: Bool
+    var quiet: Bool
+
+    init(
+        path: [String], command: CLICommand, args: [String], rest: [String], wantsHelp: Bool, helpSpec: CommandSpec,
+        helpPath: [String], valueFlags: Set<String> = []
+    ) {
+        self.path = path
+        self.command = command
+        self.args = args
+        self.rest = rest
+        self.wantsHelp = wantsHelp
+        self.helpSpec = helpSpec
+        self.helpPath = helpPath
+        let flags = Self.flagTokens(in: rest, valueFlags: valueFlags)
+        json = flags.contains("--json")
+        quiet = flags.contains("--quiet") || flags.contains("-q")
+    }
+
+    /// The tokens of `rest` that stand as flags (or operands): up to a bare `--`, minus each value-taking flag's value.
+    static func flagTokens(in rest: [String], valueFlags: Set<String>) -> [String] {
+        var out: [String] = []
+        var skipNext = false
+        for token in rest {
+            if token == "--" { break }
+            if skipNext {
+                skipNext = false
+                continue
+            }
+            out.append(token)
+            if valueFlags.contains(token) { skipNext = true }
+        }
+        return out
+    }
 }
 
 enum CommandResolver {
@@ -98,7 +132,8 @@ enum CommandResolver {
         }
         return Invocation(
             path: path, command: effectiveCommand, args: argv, rest: Array(argv.dropFirst(index)),
-            wantsHelp: wantsHelp, helpSpec: spec, helpPath: path)
+            wantsHelp: wantsHelp, helpSpec: spec, helpPath: path,
+            valueFlags: Set(flagSpecs.filter { $0.arity == .value }.flatMap(\.names)))
     }
 
     /// Validates the tokens after the command path against `flags`; true
@@ -189,11 +224,15 @@ enum CommandResolver {
 
     // MARK: - Did you mean
 
+    /// The longest input `suggestion` considers (characters).
+    static let maxSuggestionInput = 64
+
     /// The closest candidate within a small edit distance, or a candidate the
     /// input is a prefix of. Nil when nothing is plausibly what was meant.
     static func suggestion(for input: String, among candidates: [String]) -> String? {
         let bare = input.drop { $0 == "-" }.lowercased()
-        guard bare.count >= 2 else { return nil }
+        // The distance table is input length times candidate length: no real command or flag name is this long.
+        guard bare.count >= 2, bare.count <= maxSuggestionInput else { return nil }
         var best: (candidate: String, distance: Int)?
         for candidate in candidates {
             let target = candidate.drop { $0 == "-" }.lowercased()
