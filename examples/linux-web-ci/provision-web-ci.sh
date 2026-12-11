@@ -10,8 +10,9 @@
 # Point `container.provision_script` (or a pool's `provision_script`) at this file, or run
 # `kinhin image prepare --container --provision-script FILE`. It runs once, as root, in an Ubuntu 24.04 image
 # after the runner agents install, and is safe to run again. Its package names are Ubuntu 24.04's (the `t64`
-# library names and `libavif16`), so it refuses any other release before it installs anything. If you already have a provision script, copy the
-# `apt-get install` list, `PLAYWRIGHT_VERSION` assignment and `npx ... install-deps` command into it: a pool takes one script.
+# library names and `libavif16`), so it refuses any other release before it installs anything.
+# If you already have a provision script, copy the `apt-get install` list, `PLAYWRIGHT_VERSION` assignment and
+# `npx ... install-deps` command into it: a pool takes one script.
 # See docs/runner-images.md ("Image recipes") and docs/toolchains.md ("What a no-sudo Linux runner must have baked").
 # kinhin runs this file as is and does not pass your shell's environment into the image.
 set -euo pipefail
