@@ -26,6 +26,7 @@ struct RelaunchBlockers: Equatable {
 protocol DrainingFleet: AnyObject, Sendable {
     func setDraining(_ value: Bool) async
     func status(includeUsage: Bool) async -> FleetStatus
+    func runningJobCount() async -> Int?
 }
 
 extension FleetEngine: DrainingFleet {}

@@ -348,6 +348,7 @@ From the next release, an app that runs the fleet itself (no daemon) waits befor
 deletes its VMs: it starts no new instances and lets running jobs and starting instances finish. Settings → Updates
 shows what it is waiting for. **Update now** relaunches at once and stops those jobs. With a daemon there is nothing to
 wait for.
+It asks each forge whether a job is running; while a forge cannot answer, it keeps waiting.
 
 Any build, including a release build, honors `KINHIN_UPDATE_FEED=https://…/appcast.xml` to point the updater at another appcast. The feed only supplies candidates: each archive must still be signed with the build's `SUPublicEDKey`, so a redirected feed cannot install unsigned code.
 

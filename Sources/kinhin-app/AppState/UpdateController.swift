@@ -22,8 +22,8 @@ final class UpdateController {
     /// A relaunch started waiting, so the app can show where.
     @ObservationIgnored var onWaitStarted: () -> Void = {}
     @ObservationIgnored var waitPollInterval: Duration = .seconds(2)
-    /// How long to wait for the engine to read the queue again before trusting that nothing is busy.
-    @ObservationIgnored var queueFreshnessTimeout: Duration = .seconds(90)
+    /// How often the forges are asked again whether a job is running.
+    @ObservationIgnored var jobCheckInterval: Duration = .seconds(15)
     @ObservationIgnored private var heldInstall: (() -> Void)?
     @ObservationIgnored private(set) var waitTask: Task<Void, Never>?
     /// The engine the wait drained, kept until the app quits: an install that fails must lift the drain.
@@ -101,8 +101,8 @@ final class UpdateController {
     }
 
     private func drainThenInstall(version: String) async {
-        let started = Date()
-        let deadline = ContinuousClock.now + queueFreshnessTimeout
+        var asked: ContinuousClock.Instant?
+        var running: Int?
         var held: (any DrainingFleet)?
         // The engine is looked up on each pass: a config change can rebuild it.
         while !Task.isCancelled, let engine = drainTarget() {
@@ -113,12 +113,19 @@ final class UpdateController {
             }
             let status = await engine.status(includeUsage: false)
             guard !Task.isCancelled else { return }
-            let blockers = RelaunchBlockers(records: status.records)
-            // A runner can pick up a job between two queue reads, so with VMs up, "idle" needs a read made since the
-            // drain began.
-            let confirmed =
-                !status.records.contains { $0.phase.isActive }
-                || (status.queuePolledAt ?? .distantPast) > started || ContinuousClock.now >= deadline
+            var blockers = RelaunchBlockers(records: status.records)
+            // The records can lag behind the forge, so with VMs up only its own answer, made since the drain began,
+            // counts as idle. No answer keeps waiting: "Update now" is the way past it.
+            var confirmed = !status.records.contains { $0.phase.isActive }
+            if blockers.isEmpty && !confirmed {
+                if asked.map({ ContinuousClock.now - $0 >= jobCheckInterval }) ?? true {
+                    running = await engine.runningJobCount()
+                    guard !Task.isCancelled else { return }
+                    asked = .now
+                }
+                blockers.jobs = running ?? 0
+                confirmed = running == 0
+            }
             if blockers.isEmpty && confirmed { break }
             let next = UpdateWait(version: version, blockers: blockers.isEmpty ? nil : blockers)
             if wait != next {

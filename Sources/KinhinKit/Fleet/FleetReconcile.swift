@@ -677,8 +677,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
-        // The listing above suspends: pressure, or a reclaim, that started during it must still stop the refill.
-        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }) else { return }
+        // The awaits above suspend: pressure, a reclaim or a drain that started during them must still stop the refill.
+        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }), !runState.withLock({ $0.draining }) else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)
@@ -749,6 +749,31 @@ extension FleetEngine {
     }
 
     // MARK: - Running-job attribution
+
+    /// Jobs running on this fleet's VMs, asked of every forge now, or nil when that cannot be known. For a caller about
+    /// to delete the VMs: the records may be behind (attribution follows the queue read, and a paused pass clears it),
+    /// and no answer is not "idle".
+    public func runningJobCount() async -> Int? {
+        let attached = forgeState.withLock { Array($0.byPlatform.values) }
+        guard !attached.isEmpty else { return nil }
+        let ids = Set(store.all.map(\.id))
+        var running: [RunningJob] = []
+        for forge in attached {
+            do {
+                running += try await forge.runningJobs().map {
+                    RunningJob(
+                        name: $0.name, runnerName: $0.runnerName, repository: $0.repository,
+                        correlation: $0.correlation)
+                }
+            } catch {
+                Log.warn("engine", "could not fetch \(forge.name) running jobs: \(error)")
+                return nil
+            }
+        }
+        return Self.deduplicated(running).count {
+            $0.runnerName.flatMap { Self.vmID(forRunnerName: $0, among: ids) } != nil
+        }
+    }
 
     /// Stamp each VM with the repos of the jobs its runners are currently
     /// executing (attribution where the forge exposes it). Runner names are

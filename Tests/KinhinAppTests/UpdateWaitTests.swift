@@ -10,10 +10,14 @@ final class UpdateWaitTests: XCTestCase {
         private var current = FleetStatus()
         private(set) var draining = false
 
-        func set(_ records: [VMRecord], queuePolledAt: Date? = .distantFuture) {
+        private var running: Int? = 0
+
+        func set(_ records: [VMRecord], running: Int? = 0) {
             current.records = records
-            current.queuePolledAt = queuePolledAt
+            self.running = running
         }
+
+        func runningJobCount() async -> Int? { running }
 
         func setDraining(_ value: Bool) async { draining = value }
         func status(includeUsage: Bool) async -> FleetStatus { current }
@@ -33,6 +37,7 @@ final class UpdateWaitTests: XCTestCase {
         updates.drainTarget = { [fleet] in fleet }
         updates.onWaitStarted = { [weak self] in self?.shown += 1 }
         updates.waitPollInterval = .milliseconds(5)
+        updates.jobCheckInterval = .zero
     }
 
     override func tearDown() async throws {
@@ -108,11 +113,21 @@ final class UpdateWaitTests: XCTestCase {
         XCTAssertNil(updates.wait)
     }
 
-    func testIdleVMsAreOnlyTrustedAfterTheQueueIsReadAgain() async throws {
-        await fleet.set([VMRecord(id: "a", phase: .ready)], queuePolledAt: .distantPast)
+    func testIdleVMsAreNotTrustedWhileTheForgeCannotSayWhatRuns() async throws {
+        await fleet.set([VMRecord(id: "a", phase: .ready)], running: nil)
         XCTAssertTrue(postpone())
         try await until { updates.wait != nil }
         XCTAssertNil(updates.wait?.blockers, "checking, with nothing known to be running")
+        XCTAssertEqual(installs, 0)
+
+        await fleet.set([VMRecord(id: "a", phase: .ready)])
+        try await until { installs == 1 }
+    }
+
+    func testAJobTheRecordsDoNotShowYetStillHoldsTheRelaunch() async throws {
+        await fleet.set([VMRecord(id: "a", phase: .ready)], running: 1)
+        XCTAssertTrue(postpone())
+        try await until { updates.wait?.blockers == RelaunchBlockers(jobs: 1) }
         XCTAssertEqual(installs, 0)
 
         await fleet.set([VMRecord(id: "a", phase: .ready)])

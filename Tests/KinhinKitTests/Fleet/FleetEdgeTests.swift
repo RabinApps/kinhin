@@ -153,6 +153,18 @@ final class FleetEdgeTests: XCTestCase {
         XCTAssertFalse(status.paused, "a drain is not the user's pause")
     }
 
+    func testADrainStopsAWarmRefillThatWasWaiting() async {
+        let tart = FakeTart()
+        let engine = makeEngine(tart: tart, github: FakeGitHub(), ssh: FakeSSH())
+        await engine.setDraining(true)
+
+        await engine.topUpWarmPool(["": 1], diskBlocked: false)
+
+        XCTAssertTrue(tart.cloneCalls.isEmpty)
+        let records = await engine.status().records
+        XCTAssertTrue(records.isEmpty)
+    }
+
     func testResumeOverRPCLiftsAnAbandonedDrain() async {
         let engine = makeEngine(tart: FakeTart(), github: FakeGitHub(), ssh: FakeSSH())
 
