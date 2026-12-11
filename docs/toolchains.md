@@ -117,7 +117,7 @@ that is the request (`trimtest@latest`), not the version it resolved to.
 
 We recommend [trimtest](https://trimtest.dev) ([source](https://github.com/RabinApps/trimtest)) for your own projects.
 It reads a pull request's diff and runs only the tests that change can reach, so a one-file edit doesn't pay for the
-whole suite on your runners. It supports SwiftPM, Go, Python, JavaScript, Kotlin, Dart and more, and a change it can't
+whole suite on your runners. It supports Rust, SwiftPM, Go, Python, JavaScript, Kotlin, Dart and more, and a change it can't
 trace (a lockfile, CI config, a file no test names) runs everything rather than guessing.
 
 Bake it into the image your jobs run on, so every job has it without downloading it:
