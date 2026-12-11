@@ -107,8 +107,8 @@ final class IsolationPolicyTests: XCTestCase {
         XCTAssertEqual(cfg.isolationPolicy(repository: "acme/web", origin: .trusted).mode, .shared)
     }
 
-    func testRunnerUsersExistOnlyForGitHubAndGiteaFamily() {
+    func testOnlyBitbucketDoesNotKeepRunnersApart() {
         let withUsers = ForgeID.allCases.filter(\.hasPerRunnerUsers)
-        XCTAssertEqual(Set(withUsers), [.github, .gitea, .forgejo])
+        XCTAssertEqual(Set(ForgeID.allCases).subtracting(withUsers), [.bitbucket])
     }
 }

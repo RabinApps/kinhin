@@ -204,12 +204,13 @@ final class DoctorSecuritySectionTests: XCTestCase {
     }
 
     func testPostureFlagsSharedGuestsOnForgesWithoutRunnerUsers() throws {
-        var cfg = config(softnet: true, accounts: [AccountConfig(name: "ci", forge: .gitlab, scope: "g/p")])
+        var cfg = config(softnet: true, accounts: [AccountConfig(name: "ci", forge: .bitbucket, scope: "acme")])
         cfg.runnersPerVM = 2
         cfg.isolation = .shared
         let section = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true))
         XCTAssertEqual(section.isolation?.sharedGuestsWithoutRunnerUsers, ["ci"])
-        XCTAssertTrue(section.warnings.contains { $0.contains("account 'ci'") && $0.contains("no per-runner users") })
+        XCTAssertTrue(
+            section.warnings.contains { $0.contains("account 'ci'") && $0.contains("does not keep them apart") })
         cfg.isolation = .strict
         let strict = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true))
         XCTAssertEqual(strict.isolation?.sharedGuestsWithoutRunnerUsers, [], "strict runs one runner per VM")

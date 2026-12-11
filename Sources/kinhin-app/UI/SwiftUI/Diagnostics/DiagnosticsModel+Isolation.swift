@@ -19,7 +19,8 @@ extension DiagnosticsModel {
                     detail: shared.isEmpty
                         ? none
                         : String(
-                            localized: "runners share one user per VM: \(shared.formatted(.list(type: .and)))",
+                            localized:
+                                "runners can read each other's credentials: \(shared.formatted(.list(type: .and)))",
                             bundle: .l10n, comment: "Diagnostics isolation row; %@ lists account names"),
                     ok: shared.isEmpty))
             let unisolated = posture.unisolated + unisolatedTasks

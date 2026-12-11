@@ -9,8 +9,8 @@ extension DoctorReport.SecuritySection {
         public let untrustedDefault: String
         /// `runners_per_vm` as configured.
         public let runnersPerVM: Int
-        /// Accounts whose forge has no per-runner users while `runners_per_vm > 1`: their runners share one user
-        /// per VM. Only possible with `isolation: shared` (or `none`).
+        /// Accounts whose forge cannot keep runners apart while `runners_per_vm > 1`: runners in one VM can read
+        /// each other's credentials. Only possible with `isolation: shared` (or `none`).
         public let sharedGuestsWithoutRunnerUsers: [String]
         /// Projects and routes that choose a mode, as `"project acme/web": "strict"`.
         public let overrides: [String: String]

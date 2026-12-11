@@ -87,43 +87,29 @@ final class IsolationConfigTests: XCTestCase {
 
     // MARK: - runners_per_vm on forges without runner users
 
-    func testSharedGuestsAreRefusedOnForgesWithoutRunnerUsers() {
-        for (forge, scope) in [
-            ("gitlab", "acme/web"), ("buildkite", "acme/ci"), ("bitbucket", "acme"), ("azuredevops", "Default"),
-        ] {
-            let top = forge == "azuredevops" ? "runners_per_vm: 2" : "runners_per_vm: 2"
-            let instance = forge == "azuredevops" ? "\n    instance: https://dev.azure.com/acme" : ""
-            let text = """
-                accounts:
-                  - name: main
-                    forge: \(forge)
-                    scope: "\(scope)"\(instance)
-                labels: [x]
-                \(top)
-                """
-            let result = message(text)
-            XCTAssertTrue(result?.contains("no per-runner users") == true, "\(forge): \(result ?? "accepted")")
-            XCTAssertTrue(result?.contains("isolation: shared") == true, result ?? "")
-        }
+    func testSharedGuestsAreRefusedWhereAForgeCannotKeepRunnersApart() {
+        let result = message(yaml(forge: "bitbucket", top: "runners_per_vm: 2"))
+        XCTAssertTrue(result?.contains("does not keep runners apart") == true, result ?? "accepted")
+        XCTAssertTrue(result?.contains("isolation: shared") == true, result ?? "")
     }
 
     func testSharedOrNoneOrStrictOptsOutOfTheRefusal() throws {
         for mode in ["shared", "none", "strict"] {
             let cfg = try ConfigLoader.parse(
-                yaml(forge: "gitlab", top: "runners_per_vm: 2\nisolation: \(mode)"))
+                yaml(forge: "bitbucket", top: "runners_per_vm: 2\nisolation: \(mode)"))
             XCTAssertEqual(cfg.isolation?.rawValue, mode)
         }
     }
 
     func testAProjectLevelModeDoesNotOptTheFleetOut() {
         let text = yaml(
-            forge: "gitlab", top: "runners_per_vm: 2", projects: "  - pattern: acme/web\n    isolation: shared")
+            forge: "bitbucket", top: "runners_per_vm: 2", projects: "  - pattern: acme/web\n    isolation: shared")
         XCTAssertNotNil(message(text), "runners_per_vm is fleet-wide, so the opt-in must be too")
     }
 
     func testOneRunnerPerVMAndRunnerUserForgesAreNeverRefused() throws {
         _ = try ConfigLoader.parse(yaml(forge: "gitlab", top: "runners_per_vm: 1"))
-        for forge in ["github", "gitea", "forgejo"] {
+        for forge in ["github", "gitea", "forgejo", "gitlab"] {
             let instance = forge == "github" ? "" : "\n    instance: https://git.example.com"
             let text = """
                 accounts:

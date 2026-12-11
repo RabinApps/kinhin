@@ -362,7 +362,7 @@ and it decides whether a job can install anything itself:
 Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
 work for that runner.
 
-With `runners_per_vm` above 1 on GitHub, Gitea or Forgejo, jobs run as `kinhin-rN` and have no sudo by default. To let
+With `runners_per_vm` above 1 (Tart VMs and Linux containers), jobs run as `kinhin-rN` and have no sudo by default. To let
 them use `sudo`, set `runner_user_sudo: true` (each runner can then read its siblings' credentials) or
 `runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Linux images that kinhin bakes include
 `sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare`

@@ -133,7 +133,7 @@ extension DoctorReportBuilder {
         }
         for name in posture.sharedGuestsWithoutRunnerUsers {
             warnings.append(
-                "account '\(name)' shares VMs between runners (runners_per_vm \(posture.runnersPerVM)) and its forge has no per-runner users: runners in one VM can read each other's tokens and files"
+                "account '\(name)' shares VMs between runners (runners_per_vm \(posture.runnersPerVM)) and its forge does not keep them apart: runners in one VM can read each other's credentials"
             )
         }
         return DoctorReport.SecuritySection(

@@ -156,12 +156,13 @@ extension KinhinConfig {
 // MARK: - Forges
 
 extension ForgeID {
-    /// Whether kinhin gives each runner process of a shared guest its own OS user. The other forges' runners all run as
-    /// the guest's one user, so `runners_per_vm > 1` there shares tokens and workdirs (`IsolationValidation`).
+    /// Whether kinhin keeps the runner processes of a shared guest apart. Every forge gives each runner its own OS
+    /// user, but Bitbucket's OAuth secret is a process argument its siblings can read, so `runners_per_vm > 1` there
+    /// still shares credentials (`IsolationValidation`).
     public var hasPerRunnerUsers: Bool {
         switch self {
-        case .github, .gitea, .forgejo: return true
-        case .gitlab, .buildkite, .azuredevops, .bitbucket: return false
+        case .github, .gitea, .forgejo, .gitlab, .buildkite, .azuredevops: return true
+        case .bitbucket: return false
         }
     }
 }

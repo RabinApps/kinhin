@@ -33613,7 +33613,7 @@
         }
       }
     },
-    "runners share one user per VM: %@" : {
+    "runners can read each other's credentials: %@" : {
       "comment" : "Diagnostics isolation row; %@ lists account names"
     },
     "running" : {

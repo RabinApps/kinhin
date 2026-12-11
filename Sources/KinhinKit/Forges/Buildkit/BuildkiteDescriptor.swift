@@ -28,12 +28,20 @@ struct BuildkiteDescriptor: ForgeDescriptor {
                 token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
                 binary: template)
         }
+        // Several runners in one shared guest each run as their own Unix user.
+        let isolated = { (agentSource: String) in
+            RunnerBootstrap.isolatedBuildkiteRegistrationScript(
+                token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
+                agentSource: agentSource, runnerUserSudo: request.route.runnerUserSudo)
+        }
         switch guest {
         case .tartVM:
+            if request.runnerCount > 1 { return isolated("~/buildkite-agent/buildkite-agent") }
             return RunnerBootstrap.buildkiteRegistrationScript(
                 token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
                 binary: "\"$HOME/buildkite-agent/buildkite-agent\"", baseDir: "\"$HOME/buildkite-agent\"")
         case .linuxContainer:
+            if request.runnerCount > 1 { return isolated("/opt/buildkite-agent/buildkite-agent") }
             return RunnerBootstrap.buildkiteRegistrationScript(
                 token: request.token, tags: tags, runnerNames: runnerNames, ephemeral: request.route.ephemeral,
                 binary: "/opt/buildkite-agent/buildkite-agent", baseDir: "/opt/buildkite-agent")

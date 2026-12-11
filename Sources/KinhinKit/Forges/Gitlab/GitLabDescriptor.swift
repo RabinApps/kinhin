@@ -31,25 +31,36 @@ struct GitLabDescriptor: ForgeDescriptor {
         }
         switch guest {
         case .tartVM:
-            return RunnerBootstrap.gitlabRegistrationScript(
-                instance: forge.registrationURL(),
-                runners: try RunnerBootstrap.gitlabRunners(
-                    name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens),
-                binary: "\"$HOME/gitlab-runner/gitlab-runner\"",
-                baseDir: "\"$HOME/gitlab-runner\""
-            )
+            return try sharedGuestScript(
+                request, installedBinary: "~/gitlab-runner/gitlab-runner",
+                binary: "\"$HOME/gitlab-runner/gitlab-runner\"", baseDir: "\"$HOME/gitlab-runner\"")
         case .linuxContainer:
-            return RunnerBootstrap.gitlabRegistrationScript(
-                instance: forge.registrationURL(),
-                runners: try RunnerBootstrap.gitlabRunners(
-                    name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens),
-                binary: "/opt/gitlab-runner/gitlab-runner",
-                baseDir: "/opt/gitlab-runner")
+            return try sharedGuestScript(
+                request, installedBinary: "/opt/gitlab-runner/gitlab-runner",
+                binary: "/opt/gitlab-runner/gitlab-runner", baseDir: "/opt/gitlab-runner")
         case .host(let host):
             return try host.gitlabRegistrationScript(
                 forge: forge, runnerTokens: request.runnerTokens, name: request.name,
                 runnerCount: request.runnerCount)
         }
+    }
+
+    /// The script of a Tart VM or Linux container: one Unix user per runner when the guest runs several.
+    /// `installedBinary` is the baked binary's guest path; `binary` and `baseDir` are the shell words of the
+    /// single-runner script.
+    private func sharedGuestScript(
+        _ request: RegistrationRequest, installedBinary: String, binary: String, baseDir: String
+    ) throws -> String {
+        let instance = request.forge.registrationURL()
+        let runners = try RunnerBootstrap.gitlabRunners(
+            name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens)
+        guard request.runnerCount > 1 else {
+            return RunnerBootstrap.gitlabRegistrationScript(
+                instance: instance, runners: runners, binary: binary, baseDir: baseDir)
+        }
+        return RunnerBootstrap.isolatedGitLabRegistrationScript(
+            instance: instance, runners: runners, installedBinary: installedBinary,
+            runnerUserSudo: request.route.runnerUserSudo)
     }
 
     func makeForge(_ build: ForgeBuild) async throws -> any Forge {

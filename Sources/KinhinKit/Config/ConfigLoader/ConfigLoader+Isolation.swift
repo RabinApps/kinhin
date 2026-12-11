@@ -16,10 +16,10 @@ extension ConfigLoader {
         return mode
     }
 
-    /// Shared guests need a runner user per runner process, and only some forges get one. On the others every runner
-    /// in a guest runs as the same user and can read its siblings' tokens and workdirs, so `runners_per_vm > 1` there
-    /// must be chosen on purpose: the fleet-level `isolation:` is `shared` (or the explicit opt-out `none`). A fleet
-    /// that says `strict` runs one runner per VM whatever `runners_per_vm` says, so it needs no opt-in either.
+    /// Runners that share a guest must not read each other's credentials. Where a forge cannot keep them apart
+    /// (`ForgeID.hasPerRunnerUsers`), `runners_per_vm > 1` must be chosen on purpose: the fleet-level `isolation:` is
+    /// `shared` (or the explicit opt-out `none`). A fleet that says `strict` runs one runner per VM whatever
+    /// `runners_per_vm` says, so it needs no opt-in either.
     static func validateSharedGuests(_ cfg: KinhinConfig) throws {
         guard cfg.runnersPerVM > 1 else { return }
         guard cfg.isolation != .strict, cfg.isolation != .shared, cfg.isolation != .off else { return }
@@ -27,8 +27,8 @@ extension ConfigLoader {
         guard let first = exposed.first else { return }
         let kinds = Set(exposed.map(\.forge.rawValue)).sorted().joined(separator: ", ")
         throw ConfigError.invalid(
-            "runners_per_vm is \(cfg.runnersPerVM) but account '\(first.name)' (\(kinds)) has no per-runner users: "
-                + "its runners would share one user in each VM and could read each other's tokens and files. "
+            "runners_per_vm is \(cfg.runnersPerVM) but account '\(first.name)' (\(kinds)) does not keep runners apart: "
+                + "runners in one VM could read each other's credentials. "
                 + "Set runners_per_vm: 1, or accept the sharing with isolation: shared")
     }
 }
