@@ -293,8 +293,8 @@ snapshot never looks fresh during an outage. `kinhin status --json` exposes `pau
 ## Job density
 
 `runners_per_vm` is the density knob: with the default `1`, each job gets its own VM (most
-isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. On GitHub, Gitea and Forgejo, each of those runners
-runs as its own Unix user, with its own copy of the toolchain state ([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)); GitLab, Buildkite, Azure DevOps and Bitbucket runners share one user, so their jobs can read each other's credentials. Small
+isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. In a Tart VM or Linux container, each of those runners
+runs as its own Unix user, with its own copy of the toolchain state ([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)); Bitbucket's OAuth secret stays readable by sibling runners' jobs. Small
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`
 cover the _sum_ of the jobs you expect on one VM.
 

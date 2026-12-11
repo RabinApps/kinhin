@@ -23,14 +23,23 @@ struct AzureDevOpsDescriptor: ForgeDescriptor {
         // next to the account's own, so a job's demands can route to the pool.
         let capabilities = AzureDevOpsForge.capabilityEnvironment(forge.labels, poolLabels: request.labels)
         let ephemeral = request.route.ephemeral
+        // Several runners in a guest each get their own Unix user. Host mode runs as the Mac's own user.
+        let isolated = { (template: String) in
+            RunnerBootstrap.isolatedAzureRegistrationScript(
+                organization: forge.registrationURL(), token: request.token, pool: forge.scope,
+                runnerNames: runnerNames, capabilities: capabilities, templateDirectory: template,
+                ephemeral: ephemeral, runnerUserSudo: request.route.runnerUserSudo)
+        }
         switch guest {
         case .tartVM:
+            if request.runnerCount > 1 { return isolated("~/azure-agent") }
             return RunnerBootstrap.azureRegistrationScript(
                 organization: forge.registrationURL(), token: request.token, pool: forge.scope,
                 runnerNames: runnerNames, capabilities: capabilities,
                 template: "\"$HOME/azure-agent\"", baseDir: "\"$HOME/azure-agents\"", copy: .vmGuest,
                 ephemeral: ephemeral)
         case .linuxContainer:
+            if request.runnerCount > 1 { return isolated("/opt/azure-agent") }
             // Containers run as root, which the agent refuses unless allowed.
             return RunnerBootstrap.azureRegistrationScript(
                 organization: forge.registrationURL(), token: request.token, pool: forge.scope,
