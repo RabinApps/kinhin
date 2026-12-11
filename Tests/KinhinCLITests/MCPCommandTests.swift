@@ -223,8 +223,11 @@ final class MCPCommandTests: XCTestCase {
     }
 
     func testArgumentTypeConfusionIsAnInBandErrorNotACrash() async throws {
-        for limit in [#""5""#, "5.5", "1e999", "1e300", "-1e300", "true", "null", "[1]", #"{"a":1}"#, "9223372036854775808"] {
-            let line = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"logs","arguments":{"limit":\#(limit)}}}"#
+        for limit in [
+            #""5""#, "5.5", "1e999", "1e300", "-1e300", "true", "null", "[1]", #"{"a":1}"#, "9223372036854775808",
+        ] {
+            let line =
+                #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"logs","arguments":{"limit":\#(limit)}}}"#
             let response = try await handleRaw(line, tools: MCPTool.all)
             XCTAssertNotNil(response, limit)
             if let result = response?["result"] as? [String: Any], limit != "null" {
@@ -235,14 +238,16 @@ final class MCPCommandTests: XCTestCase {
 
     func testArgumentsThatAreNotAnObjectAreRejected() async throws {
         for arguments in ["[]", "null", #""x""#, "5", "true", "[1,2]"] {
-            let line = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"logs","arguments":\#(arguments)}}"#
+            let line =
+                #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"logs","arguments":\#(arguments)}}"#
             let response = try await handleRaw(line, tools: MCPTool.all)
             XCTAssertNotNil(response, arguments)
         }
     }
 
     func testControlCharactersInVMAndJobArgumentsAreHandled() async throws {
-        let line = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pipeline","arguments":{"vm":"a\u001b[2Jb","job":"\u009b\u0000"}}}"#
+        let line =
+            #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pipeline","arguments":{"vm":"a\u001b[2Jb","job":"\u009b\u0000"}}}"#
         let response = try await handleRaw(line, tools: MCPTool.all)
         let payload = try text(of: response)
         XCTAssertFalse(payload.contains("\u{1B}") || payload.contains("\u{9B}"))
@@ -256,7 +261,9 @@ final class MCPCommandTests: XCTestCase {
         let nestedResponse = try await handleRaw(nested)
         XCTAssertEqual(errorCode(nestedResponse), -32600)
         // Brackets inside strings are not nesting.
-        let quoted = #"{"jsonrpc":"2.0","id":1,"method":"ping","x":"\"#+"\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"}"
+        let quoted =
+            #"{"jsonrpc":"2.0","id":1,"method":"ping","x":"\"#
+            + "\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"}"
         let quotedResponse = try await handleRaw(quoted)
         XCTAssertNotNil(quotedResponse?["result"])
     }

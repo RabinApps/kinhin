@@ -69,7 +69,8 @@ final class RotatingLogFile {
         do {
             if fm.fileExists(atPath: archive(keep).path) { try fm.removeItem(at: archive(keep)) }
             if keep > 1 {
-                for index in stride(from: keep - 1, through: 1, by: -1) where fm.fileExists(atPath: archive(index).path) {
+                for index in stride(from: keep - 1, through: 1, by: -1) where fm.fileExists(atPath: archive(index).path)
+                {
                     try fm.moveItem(at: archive(index), to: archive(index + 1))
                 }
             }

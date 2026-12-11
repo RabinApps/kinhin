@@ -90,7 +90,8 @@ extension MCPTool {
     static let status = MCPTool(
         name: "status",
         description:
-            "Fleet status as the JSON document `kinhin status --json` prints: daemon reachability, running/paused/autoResume, queue depth and its freshness." + untrustedNote,
+            "Fleet status as the JSON document `kinhin status --json` prints: daemon reachability, running/paused/autoResume, queue depth and its freshness."
+            + untrustedNote,
         inputSchema: InputSchema(),
         run: { _ in try mcpEncode(await RunCommands.statusDocument()) }
     )
@@ -165,7 +166,8 @@ extension MCPTool {
     static let pipeline = MCPTool(
         name: "pipeline",
         description:
-            "The live pipeline (jobs and steps) the busy VMs are running — the `kinhin pipeline --json` document. Needs a running daemon." + untrustedNote,
+            "The live pipeline (jobs and steps) the busy VMs are running — the `kinhin pipeline --json` document. Needs a running daemon."
+            + untrustedNote,
         inputSchema: .only([
             "vm": .init(type: "string", description: "Only this VM's pipeline (its id, e.g. kinhin-1)."),
             "job": .init(type: "string", description: "Only this job's steps (name or id)."),
@@ -186,7 +188,8 @@ extension MCPTool {
     static let logs = MCPTool(
         name: "logs",
         description:
-            "Recent lines from the log file (…/Kinhin/logs/kinhin.log), redacted for tokens — the history behind `kinhin logs`." + untrustedNote,
+            "Recent lines from the log file (…/Kinhin/logs/kinhin.log), redacted for tokens — the history behind `kinhin logs`."
+            + untrustedNote,
         inputSchema: .only([
             "limit": .init(type: "integer", description: "Trailing lines to return (default 50, max 5000).")
         ]),

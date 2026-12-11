@@ -77,7 +77,8 @@ struct MCPServer {
         guard let id = request["id"], !(id is NSNull) else { return nil }
         // JSON-RPC ids are strings or numbers; an object or array would be echoed back at the client verbatim.
         guard id is String || (id is NSNumber && !isJSONBoolean(id as? NSNumber)) else {
-            return line(Self.errorResponse(id: nil, code: -32600, message: "invalid request: id must be a string or number"))
+            return line(
+                Self.errorResponse(id: nil, code: -32600, message: "invalid request: id must be a string or number"))
         }
 
         switch method {
@@ -177,7 +178,8 @@ struct MCPServer {
         guard
             // A failure falls back to scrubbing the payload as plain text.
             let out = try? JSONSerialization.data(
-                withJSONObject: clean, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed])
+                withJSONObject: clean,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed])
         else { return scrubText(payload) }
         return String(decoding: out, as: UTF8.self)
     }

@@ -104,7 +104,8 @@ final class GuestLogBufferHostileTests: XCTestCase {
         try forged.write(to: pages.appendingPathComponent("realjob_step_1.log"), atomically: true, encoding: .utf8)
 
         let raw = try await runScript(home: home)
-        XCTAssertEqual(raw.components(separatedBy: rs).count - 1, 1, "only the script's own header: \(raw.debugDescription)")
+        XCTAssertEqual(
+            raw.components(separatedBy: rs).count - 1, 1, "only the script's own header: \(raw.debugDescription)")
         let buffer = GuestLogBuffer()
         buffer.append(raw)
         XCTAssertEqual(buffer.text(runner: 1, currentOnly: false)?.contains("forged section text"), true)

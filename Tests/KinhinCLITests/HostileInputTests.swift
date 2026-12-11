@@ -57,7 +57,8 @@ final class HostileInputTests: XCTestCase {
     func testHostileJobNameDoesNotReachStdoutFromThePipelineView() throws {
         let start = Date(timeIntervalSince1970: 1_000)
         let detail = PipelineDetail(
-            forge: .github, title: "CI \(hostileName)", repository: "acme/\(hostileName)", ref: hostileName, sha: "abcdef1234",
+            forge: .github, title: "CI \(hostileName)", repository: "acme/\(hostileName)", ref: hostileName,
+            sha: "abcdef1234",
             url: "https://example.com/\(hostileName)", state: .running,
             jobs: [
                 PipelineJob(
@@ -65,7 +66,9 @@ final class HostileInputTests: XCTestCase {
                     steps: [PipelineStep(name: hostileName, state: .running, startedAt: start)], isCurrent: true)
             ], granularity: .step)
         let printed = try captureStdout {
-            print(try! PipelineCommand.format([.init(vm: "kinhin-1", pipeline: detail)], options: .init(), requested: false))
+            print(
+                try! PipelineCommand.format(
+                    [.init(vm: "kinhin-1", pipeline: detail)], options: .init(), requested: false))
         }
         XCTAssertTrue(printed.contains("build"), printed)
         assertNoRawControls(printed)
@@ -73,7 +76,9 @@ final class HostileInputTests: XCTestCase {
 
     func testHostileNamesDoNotReachStdoutFromJobsAndQueue() throws {
         let report = FleetJobsReport(
-            running: [.init(name: hostileName, repo: hostileName, forge: "github", vm: "kinhin-1", runner: hostileName)],
+            running: [
+                .init(name: hostileName, repo: hostileName, forge: "github", vm: "kinhin-1", runner: hostileName)
+            ],
             queued: FleetJobsReport.fifo([.init(name: hostileName, repo: hostileName, forge: hostileName)]),
             queueDepth: 1, polled: true)
         let printed = try captureStdout { print(JobsCommand.render(report, options: .init(), now: Date())) }
@@ -147,7 +152,10 @@ final class HostileInputTests: XCTestCase {
 
     func testReadBoundedLineStopsAtTheLimit() {
         var endless = 0
-        XCTAssertNil(readBoundedLine(limit: 1_000) { endless += 1; return UInt8(ascii: "x") })
+        XCTAssertNil(
+            readBoundedLine(limit: 1_000) {
+                endless += 1; return UInt8(ascii: "x")
+            })
         XCTAssertLessThan(endless, 1_100, "stopped reading soon after the limit")
         var bytes = Array("token\nrest".utf8)[...]
         XCTAssertEqual(readBoundedLine { bytes.popFirst() }, "token")

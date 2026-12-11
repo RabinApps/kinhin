@@ -320,7 +320,8 @@ actor DockerRegistryCache {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
         return parts.count == 4
             && parts.allSatisfy { part in
-                (1...3).contains(part.count) && part.utf8.allSatisfy { (48...57).contains($0) } && Int(part).map { $0 <= 255 } == true
+                (1...3).contains(part.count) && part.utf8.allSatisfy { (48...57).contains($0) }
+                    && Int(part).map { $0 <= 255 } == true
             }
     }
 

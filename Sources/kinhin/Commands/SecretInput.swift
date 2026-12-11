@@ -19,7 +19,9 @@ func readSecretLine() -> String? {
             print("")  // the Enter keypress was not echoed
         }
     }
-    return readBoundedLine { let byte = getchar(); return byte == EOF ? nil : UInt8(truncatingIfNeeded: byte) }
+    return readBoundedLine {
+        let byte = getchar(); return byte == EOF ? nil : UInt8(truncatingIfNeeded: byte)
+    }
 }
 
 /// The most a secret line may hold (bytes); a token, password or webhook URL is far shorter.

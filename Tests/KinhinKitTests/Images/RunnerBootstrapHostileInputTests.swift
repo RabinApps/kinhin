@@ -114,11 +114,14 @@ final class RunnerBootstrapHostileInputTests: XCTestCase {
 
     private func assertInert(_ script: String, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let live = Self.unquoted(script)
-        XCTAssertFalse(live.contains("PWN"), "\(label): a hostile value is live outside single quotes", file: file, line: line)
+        XCTAssertFalse(
+            live.contains("PWN"), "\(label): a hostile value is live outside single quotes", file: file, line: line)
         XCTAssertTrue(script.contains("PWN"), "\(label): the value is not in the script at all", file: file, line: line)
     }
 
-    private func assertParses(_ script: String, _ label: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    private func assertParses(_ script: String, _ label: String, file: StaticString = #filePath, line: UInt = #line)
+        throws
+    {
         for shell in ["/bin/bash"] {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: shell)
@@ -331,7 +334,9 @@ final class RunnerBootstrapHostileInputTests: XCTestCase {
     /// The install scripts echo `v<version> installed` inside double quotes; the version comes from a release feed,
     /// so only a plain dotted version may reach them.
     func testAHostileReleaseTagIsRejectedBeforeItReachesAnInstallScript() {
-        for tag in ["v1.2.3\";touch PWN;\"", "v1.2.3$(id)", "v1.2.3`id`", "v1.2.3\n", "v1.2.3 rm", "$(id)", "v1.2.3\";"] {
+        for tag in [
+            "v1.2.3\";touch PWN;\"", "v1.2.3$(id)", "v1.2.3`id`", "v1.2.3\n", "v1.2.3 rm", "$(id)", "v1.2.3\";",
+        ] {
             let data = Data("{\"tag_name\": \(String(decoding: try! JSONEncoder().encode(tag), as: UTF8.self))}".utf8)
             XCTAssertThrowsError(try RunnerVersionResolver.stableTag(from: data, feed: "x", fallback: "1.0.0"), tag)
         }

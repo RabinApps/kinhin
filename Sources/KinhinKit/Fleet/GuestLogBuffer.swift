@@ -284,7 +284,8 @@ final class GuestLogBuffer: Sendable {
         // controls (one of which, 0x9B, is a CSI on its own) mean nothing in a log and can confuse a terminal. A carriage return stays: progress bars rewrite their line with it.
         line.unicodeScalars.removeAll { scalar in
             let value = scalar.value
-            return (value < 0x20 && value != 0x09 && value != 0x0D && value != 0x1B) || value == 0x7F || (0x80...0x9F).contains(value)
+            return (value < 0x20 && value != 0x09 && value != 0x0D && value != 0x1B) || value == 0x7F
+                || (0x80...0x9F).contains(value)
         }
         return LogRedactor.redact(line)
     }

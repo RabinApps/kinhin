@@ -97,20 +97,20 @@ final class RotatingLogFileTests: XCTestCase {
         #if !canImport(Darwin)
             throw XCTSkip("needs chflags")
         #else
-        let path = dir.appendingPathComponent("kinhin.log")
-        // An immutable file squatting on the oldest archive makes the rotation fail on its first step.
-        let squatter = dir.appendingPathComponent("kinhin.log.1")
-        try Data("old\n".utf8).write(to: squatter)
-        XCTAssertEqual(chflags(squatter.path, UInt32(UF_IMMUTABLE)), 0)
-        defer { _ = chflags(squatter.path, 0) }
-        let log = try RotatingLogFile(url: path, maxBytes: 10, keep: 1)
-        try log.append(Data("aaaaaa\n".utf8))
-        XCTAssertNoThrow(try log.append(Data("bbbbbb\n".utf8)))  // rotation fails; must not wedge
-        XCTAssertNoThrow(try log.append(Data("cccccc\n".utf8)))
-        XCTAssertTrue(read("kinhin.log")?.hasSuffix("cccccc\n") == true)
-        XCTAssertLessThanOrEqual(read("kinhin.log")?.count ?? 0, 14, "the cap still holds")
-        let mode = try FileManager.default.attributesOfItem(atPath: path.path)[.posixPermissions] as? Int
-        XCTAssertEqual(mode.map { $0 & 0o777 }, 0o600)
+            let path = dir.appendingPathComponent("kinhin.log")
+            // An immutable file squatting on the oldest archive makes the rotation fail on its first step.
+            let squatter = dir.appendingPathComponent("kinhin.log.1")
+            try Data("old\n".utf8).write(to: squatter)
+            XCTAssertEqual(chflags(squatter.path, UInt32(UF_IMMUTABLE)), 0)
+            defer { _ = chflags(squatter.path, 0) }
+            let log = try RotatingLogFile(url: path, maxBytes: 10, keep: 1)
+            try log.append(Data("aaaaaa\n".utf8))
+            XCTAssertNoThrow(try log.append(Data("bbbbbb\n".utf8)))  // rotation fails; must not wedge
+            XCTAssertNoThrow(try log.append(Data("cccccc\n".utf8)))
+            XCTAssertTrue(read("kinhin.log")?.hasSuffix("cccccc\n") == true)
+            XCTAssertLessThanOrEqual(read("kinhin.log")?.count ?? 0, 14, "the cap still holds")
+            let mode = try FileManager.default.attributesOfItem(atPath: path.path)[.posixPermissions] as? Int
+            XCTAssertEqual(mode.map { $0 & 0o777 }, 0o600)
         #endif
     }
 
