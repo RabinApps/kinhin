@@ -62,13 +62,18 @@ function launcher() {
 function waitFor(args, signal) {
     return new Promise((resolve) => {
         // Pipes, not a terminal: every signal sent to the launcher alone must reach the child.
-        const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+        // Its own process group, so a launcher that loses its child fails the test instead of hanging the run.
+        const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+        const deadline = setTimeout(() => process.kill(-child.pid, 'SIGKILL'), 10_000);
         let output = '';
         child.stdout.on('data', (data) => {
             output += data;
             if (output === 'ready\n') child.kill(signal);
         });
-        child.on('close', (code) => resolve({ code, output }));
+        child.on('close', (code) => {
+            clearTimeout(deadline);
+            resolve({ code, output });
+        });
     });
 }
 

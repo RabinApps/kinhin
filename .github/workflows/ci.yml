@@ -296,6 +296,7 @@ jobs:
     # The npm packages (npm/), built from a fake release and run. Not behind `changes`: npm/ needs no Swift, and the
     # run takes seconds. A throwaway runner, so fork PRs are safe; it has the zip and unzip the test needs.
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
