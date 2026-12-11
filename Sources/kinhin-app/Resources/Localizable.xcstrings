@@ -283,6 +283,194 @@
         }
       }
     },
+    "Could not list Keychain items: %@" : {
+      "comment" : "Diagnostics Keychain repair status; %@ is the error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر سرد عناصر Keychain: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundobjekte konnten nicht aufgelistet werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron listar los elementos del Llavero: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de répertorier les éléments du trousseau : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן היה להציג את פריטי Keychain: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile elencare gli elementi del Portachiavi: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目を一覧表示できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Environment mode: no Keychain access to repair." : {
+      "comment" : "Diagnostics Keychain repair status",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وضع متغيرات البيئة: لا يوجد وصول إلى Keychain لإصلاحه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umgebungsmodus: Es gibt keinen Schlüsselbundzugriff zu reparieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de entorno: no hay acceso al Llavero que reparar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode environnement : aucun accès au trousseau à réparer."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצב משתני סביבה: אין גישה ל-Keychain לתקן."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modalità ambiente: nessun accesso al Portachiavi da riparare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環境変数モード: 修復するキーチェーンアクセスはありません。"
+          }
+        }
+      }
+    },
+    "Keychain access" : {
+      "comment" : "Diagnostics Keychain repair card title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوصول إلى Keychain"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundzugriff"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso al Llavero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès au trousseau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גישה ל-Keychain"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesso al Portachiavi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンへのアクセス"
+          }
+        }
+      }
+    },
+    "No Keychain items found." : {
+      "comment" : "Diagnostics Keychain repair status",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم العثور على عناصر في Keychain."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Schlüsselbundobjekte gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron elementos en el Llavero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun élément trouvé dans le trousseau."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא נמצאו פריטים ב-Keychain."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun elemento trovato nel Portachiavi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目が見つかりません。"
+          }
+        }
+      }
+    },
     "No longer in the Keychain: %@." : {
       "comment" : "Diagnostics Keychain repair status; %@ lists deleted accounts",
       "localizations" : {
@@ -518,6 +706,100 @@
         }
       }
     },
+    "Restore Keychain access" : {
+      "comment" : "Button in DiagnosticsView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة الوصول إلى Keychain"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundzugriff wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar el acceso al Llavero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablir l’accès au trousseau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שחזור הגישה ל-Keychain"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristina l’accesso al Portachiavi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンアクセスを復元"
+          }
+        }
+      }
+    },
+    "Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt." : {
+      "comment" : "Text in DiagnosticsView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعد وصول هذا الإصدار إلى الرموز المحفوظة بواسطة إصدار سابق. انقر على «السماح دائمًا» في كل مطالبة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stelle den Zugriff dieses Builds auf Tokens wieder her, die ein früherer Build gespeichert hat. Klicke bei jeder Abfrage auf „Immer erlauben“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaura el acceso de esta compilación a los tokens guardados por una compilación anterior. Haz clic en «Permitir siempre» en cada solicitud."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablissez l’accès de cette version aux jetons enregistrés par une version précédente. Cliquez sur « Toujours autoriser » à chaque demande."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שחזרו את הגישה של גרסה זו לאסימונים ששמרה גרסה קודמת. לחצו על ״אפשר תמיד״ בכל בקשה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristina l’accesso di questa build ai token salvati da una build precedente. Fai clic su “Consenti sempre” in ogni richiesta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のビルドが保存したトークンへの、このビルドのアクセスを復元します。すべての確認ダイアログで「常に許可」をクリックしてください。"
+          }
+        }
+      }
+    },
     "Restored %lld of %lld; still blocked: %@. Click Always Allow on each prompt and run again." : {
       "comment" : "Diagnostics Keychain repair status; verified counts and blocked accounts",
       "localizations" : {
@@ -608,6 +890,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%2$lld 件中 %1$lld 件へのアクセスを復元しました。新しいプロセスで検証済みです。"
+          }
+        }
+      }
+    },
+    "Restoring Keychain access…" : {
+      "comment" : "Diagnostics Keychain repair status while running",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ استعادة الوصول إلى Keychain…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundzugriff wird wiederhergestellt …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurando el acceso al Llavero…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablissement de l’accès au trousseau…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משחזר את הגישה ל-Keychain…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristino dell’accesso al Portachiavi…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンアクセスを復元中…"
+          }
+        }
+      }
+    },
+    "Restoring…" : {
+      "comment" : "Button in DiagnosticsView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاستعادة…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird wiederhergestellt …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablissement…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משחזר…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristino…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元中…"
           }
         }
       }
@@ -917,6 +1293,53 @@
     },
     "%@ · unisolated" : {
       "comment" : "Host runtime card subtitle: the summary, then that jobs run without isolation"
+    },
+    "%@ (%@). kinhin leaves it as it is." : {
+      "comment" : "Settings → Command line tool; a file path, then who installed it (brew formula, npm)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@). يترك kinhin الملف كما هو."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@). kinhin lässt es unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@). kinhin no lo modifica."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@). kinhin le laisse tel quel."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@‏ (%2$@). ‏kinhin משאיר אותו כפי שהוא."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@). kinhin non lo modifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）。kinhin は変更しません。"
+          }
+        }
+      }
     },
     "%@ (default)" : {
       "comment" : "Base-image popup entry; first is the image's title",
@@ -1344,6 +1767,203 @@
         }
       }
     },
+    "%lld instances still starting" : {
+      "comment" : "Settings → Updates waiting; plural by instances",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيل ما زال يبدأ"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مثيل واحد ما زال يبدأ"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مثيلان ما زالا يبدآن"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيلات ما زالت تبدأ"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيلًا ما زال يبدأ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيل ما زال يبدأ"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Instanz startet noch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Instanzen starten noch"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instance still starting"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instances still starting"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instancia todavía arrancando"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instancias todavía arrancando"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instancias todavía arrancando"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instance encore en démarrage"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instances encore en démarrage"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instances encore en démarrage"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "מופע אחד עדיין בהפעלה"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld מופעים עדיין בהפעלה"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld מופעים עדיין בהפעלה"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld מופעים עדיין בהפעלה"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld istanza ancora in avvio"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld istanze ancora in avvio"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld istanze ancora in avvio"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個のインスタンスが起動中"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%@ isn't installed on this Mac. Install Docker Desktop, OrbStack or colima, or Apple's container CLI." : {
       "comment" : "Containers tab status; %@ is the container tool name",
       "localizations" : {
@@ -1387,6 +2007,203 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ がこの Mac にインストールされていません。Docker Desktop、OrbStack、colima、または Apple の container CLI をインストールしてください。"
+          }
+        }
+      }
+    },
+    "%lld jobs still running" : {
+      "comment" : "Settings → Updates waiting; plural by jobs",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهمة ما زالت قيد التشغيل"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مهمة واحدة ما زالت قيد التشغيل"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مهمتان ما زالتا قيد التشغيل"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهام ما زالت قيد التشغيل"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهمة ما زالت قيد التشغيل"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهمة ما زالت قيد التشغيل"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Job läuft noch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Jobs laufen noch"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job still running"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs still running"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld trabajo todavía en curso"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld trabajos todavía en curso"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld trabajos todavía en curso"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job encore en cours"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs encore en cours"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs encore en cours"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "משימה אחת עדיין רצה"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld משימות עדיין רצות"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld משימות עדיין רצות"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld משימות עדיין רצות"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job ancora in esecuzione"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job ancora in esecuzione"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job ancora in esecuzione"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 件のジョブが実行中"
+                }
+              }
+            }
           }
         }
       }
@@ -1722,6 +2539,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %@ (ほか %lld 件)"
+          }
+        }
+      }
+    },
+    "%@. kinhin leaves it as it is." : {
+      "comment" : "Settings → Command line tool; %@ is a file path",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. يترك kinhin الملف كما هو."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. kinhin lässt es unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. kinhin no lo modifica."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. kinhin le laisse tel quel."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. ‏kinhin משאיר אותו כפי שהוא."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. kinhin non lo modifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。kinhin は変更しません。"
           }
         }
       }
@@ -3840,6 +4704,53 @@
         }
       }
     },
+    "Add ~/.local/bin to your PATH if Terminal can't find kinhin." : {
+      "comment" : "HintText in AppSectionView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا لم يعثر الطرفية على kinhin، فأضف ~/.local/bin إلى PATH."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falls Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Terminal no encuentra kinhin, añade ~/.local/bin a tu PATH."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Terminal ne trouve pas kinhin, ajoutez ~/.local/bin à votre PATH."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se Terminale non trova kinhin, aggiungi ~/.local/bin al tuo PATH."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。"
+          }
+        }
+      }
+    },
     "Add account" : {
       "comment" : "Button in MoreAccountsCard",
       "localizations" : {
@@ -4621,6 +5532,53 @@
     },
     "Another change is still being saved — try again in a moment." : {
       "comment" : "Settings → App → Alerts status when an edit is refused because one is being written"
+    },
+    "Another kinhin is already installed" : {
+      "comment" : "Settings → Command line tool row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوجد kinhin آخر مثبّت بالفعل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderes kinhin ist bereits installiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya hay otro kinhin instalado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre kinhin est déjà installé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבר מותקן kinhin אחר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È già installato un altro kinhin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の kinhin がすでにインストールされています"
+          }
+        }
+      }
     },
     "Apple container" : {
       "comment" : "Linux runtime option name",
@@ -5799,6 +6757,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動再開をオンにしました。一時停止中のフリートは、キューが空になると自動的に解放されます。"
+          }
+        }
+      }
+    },
+    "Available in the installed kinhin.app." : {
+      "comment" : "Settings → Command line tool, when running unbundled",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متاح في تطبيق kinhin.app المثبّت."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der installierten kinhin.app verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible en la app kinhin.app instalada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible dans l’app kinhin.app installée."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זמין ב-kinhin.app המותקן."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponibile nell'app kinhin.app installata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みの kinhin.app で利用できます。"
           }
         }
       }
@@ -8030,6 +9035,53 @@
         }
       }
     },
+    "Checking that no job is running…" : {
+      "comment" : "Settings → Updates while confirming the fleet is idle before updating",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق من عدم وجود مهمة قيد التشغيل…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen, ob keine Jobs mehr laufen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando que no haya ningún trabajo en curso…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification qu’aucun job n’est en cours…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בודק שאין משימה שרצה…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica che non ci siano job in esecuzione…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のジョブがないことを確認しています…"
+          }
+        }
+      }
+    },
     "Checking the fleet…" : {
       "comment" : "Status line while the first poll is pending",
       "localizations" : {
@@ -8596,6 +9648,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "折りたたみ済み"
+          }
+        }
+      }
+    },
+    "Command line tool" : {
+      "comment" : "Card in AppSectionView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أداة سطر الأوامر"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehlszeilenwerkzeug"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herramienta de línea de comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outil en ligne de commande"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כלי שורת פקודה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strumento da riga di comando"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドラインツール"
           }
         }
       }
@@ -9711,53 +10810,6 @@
         }
       }
     },
-    "Could not list Keychain items: %@" : {
-      "comment" : "Diagnostics Keychain repair status; %@ is the error",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر سرد عناصر Keychain: %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schlüsselbundobjekte konnten nicht aufgelistet werden: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron listar los elementos del Llavero: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de répertorier les éléments du trousseau : %@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן היה להציג את פריטי Keychain: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile elencare gli elementi del Portachiavi: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーチェーン項目を一覧表示できませんでした: %@"
-          }
-        }
-      }
-    },
     "Could not read that report — %@" : {
       "comment" : "Benchmarks status line; %@ is the error's description",
       "localizations" : {
@@ -9848,6 +10900,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修正 %@ を承認できませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't create the link: %@" : {
+      "comment" : "Settings → Command line tool error; %@ is the reason",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر إنشاء الرابط: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link konnte nicht erstellt werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el enlace: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de créer le lien : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן היה ליצור את הקישור: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile creare il collegamento: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクを作成できませんでした：%@"
           }
         }
       }
@@ -10224,6 +11323,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "待機中のジョブを再キューできませんでした"
+          }
+        }
+      }
+    },
+    "Couldn't restart the daemon: %@" : {
+      "comment" : "Settings → daemon version notice error; %@ is the reason",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت إعادة تشغيل الخدمة: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Daemon konnte nicht neu gestartet werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido reiniciar el daemon: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de redémarrer le démon : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן היה להפעיל מחדש את הדמון: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile riavviare il daemon: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デーモンを再起動できませんでした：%@"
           }
         }
       }
@@ -13691,53 +14837,6 @@
     },
     "entries intact ✓" : {
       "comment" : "Diagnostics Docker Hub cache row"
-    },
-    "Environment mode: no Keychain access to repair." : {
-      "comment" : "Diagnostics Keychain repair status",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "وضع متغيرات البيئة: لا يوجد وصول إلى Keychain لإصلاحه."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umgebungsmodus: Es gibt keinen Schlüsselbundzugriff zu reparieren."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modo de entorno: no hay acceso al Llavero que reparar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mode environnement : aucun accès au trousseau à réparer."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מצב משתני סביבה: אין גישה ל-Keychain לתקן."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modalità ambiente: nessun accesso al Portachiavi da riparare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "環境変数モード: 修復するキーチェーンアクセスはありません。"
-          }
-        }
-      }
     },
     "Erase" : {
       "comment" : "Final reset alert destructive button",
@@ -17741,6 +18840,53 @@
     "Install Apple container to turn this on." : {
       "comment" : "Text in ContainerRuntimeCard"
     },
+    "Install command line tool" : {
+      "comment" : "Settings → Command line tool button",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت أداة سطر الأوامر"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehlszeilenwerkzeug installieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar herramienta de línea de comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer l’outil en ligne de commande"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התקנת כלי שורת הפקודה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installa strumento da riga di comando"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドラインツールをインストール"
+          }
+        }
+      }
+    },
     "Install daemon…" : {
       "comment" : "Settings → App button",
       "localizations" : {
@@ -18705,53 +19851,6 @@
     "Keep idle" : {
       "comment" : "StepperRow in DockerRuntimeCard"
     },
-    "Keychain access" : {
-      "comment" : "Diagnostics Keychain repair card title",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الوصول إلى Keychain"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schlüsselbundzugriff"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acceso al Llavero"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès au trousseau"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "גישה ל-Keychain"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accesso al Portachiavi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーチェーンへのアクセス"
-          }
-        }
-      }
-    },
     "Keychain error — %@" : {
       "comment" : "Forge card status; %@ is the Keychain error",
       "localizations" : {
@@ -19077,6 +20176,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin %@ は最新です — 最終確認 %@"
+          }
+        }
+      }
+    },
+    "kinhin %@ is waiting to restart" : {
+      "comment" : "Settings → Updates while an update waits for running jobs; %@ is the new version",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ في انتظار إعادة التشغيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ wartet auf den Neustart"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ está esperando para reiniciarse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ attend de redémarrer"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ ממתין להפעלה מחדש"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ è in attesa del riavvio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin %@ は再起動を待っています"
           }
         }
       }
@@ -21182,6 +22328,53 @@
         }
       }
     },
+    "Links the command into %@." : {
+      "comment" : "Settings → Command line tool; %@ is a folder path",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يربط الأمر في %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verknüpft den Befehl in %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlaza el comando en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée un lien vers la commande dans %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפקודה תקושר אל %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collega il comando in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドを %@ にリンクします。"
+          }
+        }
+      }
+    },
     "Linux (Apple container)" : {
       "comment" : "Runtime card title and split row"
     },
@@ -22775,6 +23968,53 @@
         }
       }
     },
+    "Move kinhin to your Applications folder first." : {
+      "comment" : "Settings → Command line tool, when the app runs from a disk image or download location",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل kinhin إلى مجلد التطبيقات أولاً."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege kinhin zuerst in den Ordner „Programme“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero mueve kinhin a la carpeta Aplicaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacez d’abord kinhin dans le dossier Applications."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יש להעביר קודם את kinhin לתיקיית היישומים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta prima kinhin nella cartella Applicazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に kinhin を「アプリケーション」フォルダに移動してください。"
+          }
+        }
+      }
+    },
     "Move up" : {
       "comment" : "Text in FleetQueueRow",
       "localizations" : {
@@ -23921,53 +25161,6 @@
         }
       }
     },
-    "No Keychain items found." : {
-      "comment" : "Diagnostics Keychain repair status",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يتم العثور على عناصر في Keychain."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Schlüsselbundobjekte gefunden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se encontraron elementos en el Llavero."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun élément trouvé dans le trousseau."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא נמצאו פריטים ב-Keychain."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun elemento trovato nel Portachiavi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーチェーン項目が見つかりません。"
-          }
-        }
-      }
-    },
     "no limit" : {
       "comment" : "Placeholder of the container pool Max runners field: blank sets no max",
       "localizations" : {
@@ -24152,6 +25345,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名前付きプールはありません。すべてのコンテナジョブは container: が表す単一のプールで実行されます。"
+          }
+        }
+      }
+    },
+    "No new instances start meanwhile. Updating now stops running jobs: this app's VMs are deleted when it quits." : {
+      "comment" : "HintText in AppSectionView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لن تبدأ مثيلات جديدة في هذه الأثناء. التحديث الآن يوقف المهام الجارية: تُحذف الأجهزة الافتراضية لهذا التطبيق عند إغلاقه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis dahin starten keine neuen Instanzen. Sofortiges Aktualisieren bricht laufende Jobs ab: Die VMs dieser App werden beim Beenden gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras tanto no se inician instancias nuevas. Actualizar ahora detiene los trabajos en curso: las VM de esta app se eliminan al cerrarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune nouvelle instance ne démarre entre-temps. Mettre à jour maintenant arrête les jobs en cours : les VM de cette app sont supprimées à sa fermeture."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בינתיים לא יופעלו מופעים חדשים. עדכון עכשיו עוצר משימות שרצות: המכונות הווירטואליות של היישום נמחקות כשהוא נסגר."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel frattempo non si avviano nuove istanze. Aggiornando ora si interrompono i job in corso: le VM di questa app vengono eliminate alla chiusura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待機中は新しいインスタンスを起動しません。今すぐアップデートすると実行中のジョブは停止します。このアプリの VM は終了時に削除されます。"
           }
         }
       }
@@ -24773,6 +26013,53 @@
     "No webhooks yet. Add one to start receiving alerts." : {
       "comment" : "HintText in AlertsCard"
     },
+    "No writable folder: /opt/homebrew/bin, /usr/local/bin or ~/.local/bin." : {
+      "comment" : "Settings → Command line tool; the paths stay verbatim",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد مجلد قابل للكتابة: ‎/opt/homebrew/bin أو ‎/usr/local/bin أو ‎~/.local/bin."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein beschreibbarer Ordner: /opt/homebrew/bin, /usr/local/bin oder ~/.local/bin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede escribir en ninguna carpeta: /opt/homebrew/bin, /usr/local/bin ni ~/.local/bin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun dossier accessible en écriture : /opt/homebrew/bin, /usr/local/bin ou ~/.local/bin."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין תיקייה שניתן לכתוב אליה: ‎/opt/homebrew/bin, ‎/usr/local/bin או ‎~/.local/bin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna cartella scrivibile: /opt/homebrew/bin, /usr/local/bin o ~/.local/bin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書き込めるフォルダがありません：/opt/homebrew/bin、/usr/local/bin、~/.local/bin。"
+          }
+        }
+      }
+    },
     "Not added — %@" : {
       "comment" : "Add-account status; %@ is the reason",
       "localizations" : {
@@ -25048,6 +26335,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "non installato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未インストール"
+          }
+        }
+      }
+    },
+    "Not installed" : {
+      "comment" : "Settings → Command line tool row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مثبّتة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht installiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No instalada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non installé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא מותקן"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non installato"
           }
         },
         "ja" : {
@@ -27646,6 +28980,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "pnpm と Playwright には Node が必要なため、node も記載されています。"
+          }
+        }
+      }
+    },
+    "Points to another copy of kinhin" : {
+      "comment" : "Settings → Command line tool row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يشير إلى نسخة أخرى من kinhin"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verweist auf eine andere Kopie von kinhin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apunta a otra copia de kinhin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pointe vers une autre copie de kinhin"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצביע על עותק אחר של kinhin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punta a un'altra copia di kinhin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の kinhin を指しています"
           }
         }
       }
@@ -30914,190 +32295,96 @@
         }
       }
     },
-    "Restore Keychain access" : {
-      "comment" : "Button in DiagnosticsView",
+    "Restart daemon" : {
+      "comment" : ".action in AppSectionView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "استعادة الوصول إلى Keychain"
+            "value" : "إعادة تشغيل الخدمة"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schlüsselbundzugriff wiederherstellen"
+            "value" : "Daemon neu starten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurar el acceso al Llavero"
+            "value" : "Reiniciar daemon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rétablir l’accès au trousseau"
+            "value" : "Redémarrer le démon"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שחזור הגישה ל-Keychain"
+            "value" : "הפעלה מחדש של הדמון"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ripristina l’accesso al Portachiavi"
+            "value" : "Riavvia daemon"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーチェーンアクセスを復元"
+            "value" : "デーモンを再起動"
           }
         }
       }
     },
-    "Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt." : {
-      "comment" : "Text in DiagnosticsView",
+    "Restarting the daemon…" : {
+      "comment" : "Banner in AppSectionView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "استعد وصول هذا الإصدار إلى الرموز المحفوظة بواسطة إصدار سابق. انقر على «السماح دائمًا» في كل مطالبة."
+            "value" : "جارٍ إعادة تشغيل الخدمة…"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stelle den Zugriff dieses Builds auf Tokens wieder her, die ein früherer Build gespeichert hat. Klicke bei jeder Abfrage auf „Immer erlauben“."
+            "value" : "Daemon wird neu gestartet …"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaura el acceso de esta compilación a los tokens guardados por una compilación anterior. Haz clic en «Permitir siempre» en cada solicitud."
+            "value" : "Reiniciando el daemon…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rétablissez l’accès de cette version aux jetons enregistrés par une version précédente. Cliquez sur « Toujours autoriser » à chaque demande."
+            "value" : "Redémarrage du démon…"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שחזרו את הגישה של גרסה זו לאסימונים ששמרה גרסה קודמת. לחצו על ״אפשר תמיד״ בכל בקשה."
+            "value" : "מפעיל מחדש את הדמון…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ripristina l’accesso di questa build ai token salvati da una build precedente. Fai clic su “Consenti sempre” in ogni richiesta."
+            "value" : "Riavvio del daemon…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以前のビルドが保存したトークンへの、このビルドのアクセスを復元します。すべての確認ダイアログで「常に許可」をクリックしてください。"
-          }
-        }
-      }
-    },
-    "Restoring Keychain access…" : {
-      "comment" : "Diagnostics Keychain repair status while running",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جارٍ استعادة الوصول إلى Keychain…"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schlüsselbundzugriff wird wiederhergestellt …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurando el acceso al Llavero…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rétablissement de l’accès au trousseau…"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "משחזר את הגישה ל-Keychain…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ripristino dell’accesso al Portachiavi…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーチェーンアクセスを復元中…"
-          }
-        }
-      }
-    },
-    "Restoring…" : {
-      "comment" : "Button in DiagnosticsView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جارٍ الاستعادة…"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird wiederhergestellt …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurando…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rétablissement…"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "משחזר…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ripristino…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復元中…"
+            "value" : "デーモンを再起動しています…"
           }
         }
       }
@@ -36973,6 +38260,100 @@
         }
       }
     },
+    "The background daemon runs %@, this app is %@." : {
+      "comment" : "Warning that the daemon and the app differ; the daemon's version, then the app's",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعمل خدمة الخلفية بالإصدار %1$@، وهذا التطبيق بالإصدار %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hintergrunddienst läuft mit %1$@, diese App ist %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El daemon en segundo plano ejecuta la versión %1$@ y esta app es la %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le démon en arrière-plan exécute la version %1$@, cette app est en %2$@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הדמון ברקע מריץ את %1$@, והיישום הוא %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il daemon in background esegue la versione %1$@, questa app è la %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドデーモンは %1$@ を実行中ですが、このアプリは %2$@ です。"
+          }
+        }
+      }
+    },
+    "The background daemon runs an older build than this app (%@)." : {
+      "comment" : "Warning that the daemon is out of date; %@ is the app's version",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعمل خدمة الخلفية بإصدار أقدم من هذا التطبيق (%@)."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hintergrunddienst läuft mit einem älteren Build als diese App (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El daemon en segundo plano ejecuta una versión anterior a la de esta app (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le démon en arrière-plan exécute une version plus ancienne que cette app (%@)."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הדמון ברקע מריץ גרסה ישנה יותר מהיישום (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il daemon in background esegue una versione precedente a questa app (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドデーモンはこのアプリ（%@）より古いビルドを実行中です。"
+          }
+        }
+      }
+    },
     "The benchmark creates temporary VMs and containers and removes them when it ends." : {
       "comment" : "Benchmarks confirmation body",
       "localizations" : {
@@ -40255,6 +41636,100 @@
         }
       }
     },
+    "Update now" : {
+      "comment" : "Button in AppSectionView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحديث الآن"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour maintenant"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לעדכן עכשיו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐアップデート"
+          }
+        }
+      }
+    },
+    "Update Now — kinhin %@ is waiting" : {
+      "comment" : "Status-bar menu item while an update waits for running jobs; %@ is the new version",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحديث الآن — kinhin %@ في الانتظار"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt aktualisieren – kinhin %@ wartet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar ahora: kinhin %@ está esperando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour maintenant — kinhin %@ est en attente"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לעדכן עכשיו — kinhin %@ ממתין"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna ora — kinhin %@ è in attesa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐアップデート — kinhin %@ が待機中"
+          }
+        }
+      }
+    },
     "Updates" : {
       "comment" : "FormCard in AppSectionView",
       "localizations" : {
@@ -40304,6 +41779,53 @@
     },
     "URL" : {
       "comment" : "SecureField in AlertsCard"
+    },
+    "Use `kinhin` in Terminal." : {
+      "comment" : "Card in AppSectionView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم `kinhin` في الطرفية."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`kinhin` im Terminal verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa `kinhin` en Terminal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez `kinhin` dans Terminal."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שימוש ב-`kinhin` במסוף."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa `kinhin` nel Terminale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルで `kinhin` を使えるようにします。"
+          }
+        }
+      }
     },
     "Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in your Keychain, never in a file." : {
       "comment" : "HintText in ForgeCard",
@@ -40442,6 +41964,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 つのリポジトリには owner/name を、組織内のすべてのリポジトリを処理する場合は組織名のみを使用します。トークンはファイルではなくキーチェーンに保存されます。GitHub はデフォルトで github.com にホストされています。エンタープライズホストは、GHES (https://github.example.com) または GHEC のデータレジデンシー (https://acme.ghe.com) の場合のみ追加してください。"
+          }
+        }
+      }
+    },
+    "Use this app’s copy" : {
+      "comment" : ".action in AppSectionView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام نسخة هذا التطبيق"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie dieser App verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar la copia de esta app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser la copie de cette app"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להשתמש בעותק של היישום"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa la copia di questa app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリのコピーを使う"
+          }
+        }
+      }
+    },
+    "Use this copy" : {
+      "comment" : "Settings → Command line tool button: repoint the link at this app",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام هذه النسخة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Kopie verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar esta copia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser cette copie"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להשתמש בעותק הזה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa questa copia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコピーを使う"
           }
         }
       }

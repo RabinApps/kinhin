@@ -56,6 +56,8 @@ public struct DoctorReportBuilder: Sendable {
     /// `kinhin doctor --check-tokens`: probe every configured account's token
     /// against its forge (network). Off by default, so doctor stays offline.
     public var checkTokens: Bool
+    /// The install row's probe (`InstallSection.probe` for the CLI). nil leaves the row out, and the report offline.
+    public var installProbe: (@Sendable () async -> DoctorReport.InstallSection?)?
     /// The per-account token probe (`TokenHealthCheck.account` live); tests
     /// substitute a fixture.
     let tokenCheck: @Sendable (AccountConfig, String) async -> TokenHealthCheck.Report
@@ -174,6 +176,11 @@ public struct DoctorReportBuilder: Sendable {
         async let tartProbe: TartHealth = {
             if let injectedTart { return injectedTart }
             return await TartHealthProbe(configuredPath: tartPath).check()
+        }()
+        let installProbe = self.installProbe
+        async let install: DoctorReport.InstallSection? = {
+            guard let installProbe else { return nil }
+            return await installProbe()
         }()
         async let containerProbe: RuntimeHealth? = {
             guard wantsContainer else { return nil }
@@ -329,7 +336,7 @@ public struct DoctorReportBuilder: Sendable {
         let alertsSection = Self.alertsSection(config: parsed, tokenStored: alertsTokenStored)
         let storageSection = Self.storageSection(config: parsed, preflight: storagePreflight)
 
-        return DoctorReport(
+        var report = DoctorReport(
             host: resolvedHost,
             clt: Self.cltSection(from: resolvedCLT),
             tart: Self.tartSection(from: resolvedTart),
@@ -351,5 +358,7 @@ public struct DoctorReportBuilder: Sendable {
             tokenChecks: tokenChecks, alerts: alertsSection, storage: storageSection,
             imageToolchains: images.toolchains
         )
+        report.install = await install
+        return report
     }
 }

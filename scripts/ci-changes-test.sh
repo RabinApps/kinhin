@@ -30,6 +30,9 @@ expect false "" true docs/a.md
 expect false "" false skills/kinhin-x/SKILL.md
 expect false "" false video/script/launch.json
 expect false "" false design/kinhin-app.fig
+expect false "" false npm/cli/bin/kinhin.js npm/test/launcher.test.js
+expect false "" false packaging/homebrew/Casks/kinhin.rb packaging/verify-signature.sh
+expect true "" false npm/build.sh scripts/install.sh
 expect false "" false README.md
 expect false "" false CHANGELOG.md
 expect false "" false CONTRIBUTING.md

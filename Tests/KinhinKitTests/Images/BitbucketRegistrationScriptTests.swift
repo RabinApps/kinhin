@@ -376,7 +376,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
                 route: route, labels: nil)
             XCTAssertEqual(tart.contains("kinhin-r2"), count == 2, tart)
             XCTAssertEqual(docker.contains("kinhin-r2"), count == 2, docker)
-            XCTAssertFalse(host.contains("kinhin-r1"), host)
+            XCTAssertEqual(tart.contains("kinhin_as "), count == 2, tart)
+            // Not by user name: the host's paths hold the Mac user's home, and CI's own user is a `kinhin-r1`.
+            XCTAssertFalse(host.contains("kinhin_as "), host)
         }
     }
 

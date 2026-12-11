@@ -6,6 +6,8 @@
 #                  scripts/warnings-check.sh
 #                  swift build -c release --product kinhin-app --product kinhin
 #                  swift test --build-system swiftbuild --parallel
+#                  bash scripts/install-test.sh               (also in the linux job)
+#   npm job      : node --test npm/test/*.test.js             (Blacksmith Ubuntu runner)
 #   docs job     : bash scripts/changelog.sh check    (Blacksmith Ubuntu runner)
 #                  bash scripts/docs-lint.sh
 #                  bash scripts/docs-sync.sh --check
@@ -76,6 +78,15 @@ done
 stage() {
     echo ""
     echo "==> $1"
+}
+
+# The same places scripts/install-test.sh looks.
+has_openssl3() {
+    local candidate
+    for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+        [[ "$("$candidate" version 2>/dev/null || true)" =~ ^OpenSSL\ [3-9]\. ]] && return 0
+    done
+    return 1
 }
 
 # Path-aware gating: ask ci-changes.sh which Swift work this change needs.
@@ -175,6 +186,14 @@ if [[ $swift == 1 ]]; then
 
     stage "rules lint (try!, as!, force unwraps, locks, try?, file length)"
     bash scripts/rules-lint.sh
+
+    # The signature cases need OpenSSL 3, which macOS does not ship.
+    if has_openssl3; then
+        stage "installer tests (fake signed release)"
+        bash scripts/install-test.sh
+    else
+        stage "installer tests (SKIPPED: no OpenSSL 3; brew install openssl@3. CI runs them)"
+    fi
 else
     stage "Swift gates (skipped: no Swift changes per ci-changes.sh)"
 fi
@@ -197,6 +216,9 @@ fi
 
 stage "skills lint"
 bash scripts/skills-lint.sh
+
+stage "npm package tests"
+node --test npm/test/*.test.js
 
 stage "video suite (claims, ci.json, unit tests)"
 bash scripts/video-check.sh

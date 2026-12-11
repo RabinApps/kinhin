@@ -56,6 +56,7 @@ RUNNING:
     start                                   Start the fleet in this terminal (Ctrl-C to stop)
     daemon                                  Run the headless daemon in this terminal
     daemon install                          Install and start a LaunchAgent daemon
+    daemon restart                          Restart the installed daemon, draining first
     daemon uninstall                        Stop and remove the LaunchAgent
     status                                  Show fleet status (attaches to the daemon)
     pause                                   Hold the fleet: no new runners start
@@ -89,8 +90,7 @@ OTHER:
     video validate [name]                   Check a video's config without rendering it
     video theme list                        List the built-in themes and yours
     video theme new <name>                  Write a starter theme file
-    video record <app or title>             Record one app window as a clip, without the mouse
-                                            pointer
+    video record <app or title>             Record one app window as a clip, no pointer
     video music search <words>              Search openly licensed music
     video music preview <number|id>         Listen to a search result
     video music add <number|id|name>        Download a track into the repository and use it
@@ -98,6 +98,7 @@ OTHER:
     support                                 Show ways to donate or sponsor kinhin
     issue                                   Submit an issue on GitHub
     mcp                                     Serve MCP over stdio for AI agents
+    update                                  Update kinhin itself to the latest release
     version                                 Print the version
     help [command]                          Show this help, or `help <command>` for one command
 

@@ -47,7 +47,7 @@ the exception: until the three-step setup wizard finishes, the window shows only
 | **Accounts**    | Connect your forges (GitHub, GitLab, Gitea and Forgejo — select every one to serve; the others carry an **experimental** badge) and pick each account's repo, org, project or group (its `scope` in `accounts:`). |
 | **Toolchains**  | Read-only: **Repos** with each project's source and derived images, **Available toolchains**, **Examples**. |
 | **Diagnostics** | A segmented control: **Health** (the doctor report and the healing card), **Logs**, **Benchmarks**, **Containers** (containers and volumes, with each runner's container pool) and **Tools** (Test Workflow and Make a Video). |
-| **Settings**    | Launch options, updates, **Telemetry**, **Alerts**, config file, daemon mode, reset. |
+| **Settings**    | Launch options, updates, [command line tool](install.md#the-apps-command-line-tool-and-daemon), **Telemetry**, **Alerts**, config file, daemon mode, reset. |
 
 The menu bar's **Settings…** opens Settings, **Setup…** opens the wizard (Accounts once setup is done) and **Open Logs**
 opens Diagnostics → Logs.

@@ -406,6 +406,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     /// Configured storage paths and their mount/ownership preflight — present only when a path is configured. A
     /// failed path makes `ready` false.
     public let storage: StorageSection?
+    /// Install source, version and newer release; present only where the caller asked for it (the CLI's doctor).
+    public var install: InstallSection? = nil
 
     public init(
         host: HostResources, clt: CLTSection, tart: TartSection, container: ContainerSection?,

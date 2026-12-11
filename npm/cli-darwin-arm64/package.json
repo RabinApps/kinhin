@@ -1,0 +1,23 @@
+{
+  "name": "@kinhin/cli-darwin-arm64",
+  "version": "@VERSION@",
+  "description": "The kinhin binary for macOS (Apple Silicon); install @kinhin/cli instead",
+  "license": "Apache-2.0",
+  "homepage": "https://kinhin.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RabinApps/kinhin.git",
+    "directory": "npm/cli-darwin-arm64"
+  },
+  "files": [
+    "bin",
+    "NOTICE"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "preferUnplugged": true
+}

@@ -41,6 +41,38 @@ final class AppSectionModel {
         launchMode = AppPreferences.launchMode(in: prefs)
         launchAtLogin = AppPreferences.launchAtLogin(in: prefs)
         autoStartFleet = AppPreferences.autoStartFleet(in: prefs)
+        commandLineState = commandLineTool.state()
+    }
+
+    // MARK: - Command line tool
+
+    /// Replaceable so tests work in scratch folders, never the real PATH ones.
+    @ObservationIgnored var commandLineTool = CommandLineTool() {
+        didSet { refreshCommandLineTool() }
+    }
+    private(set) var commandLineState = CommandLineTool.State.notBundled
+    private(set) var commandLineError: String?
+
+    /// Reads the folders again; also clears the last failure.
+    func refreshCommandLineTool() {
+        commandLineError = nil
+        commandLineState = commandLineTool.state()
+    }
+
+    func installCommandLineTool() {
+        var failure: String?
+        do {
+            try commandLineTool.install()
+        } catch CommandLineTool.InstallError.notInstallable {
+            Log.info("app", "command line tool not installed: what is on disk changed")
+        } catch {
+            Log.error("app", "could not install the command line tool: \(error.localizedDescription)")
+            failure = String(
+                localized: "Couldn't create the link: \(error.localizedDescription)", bundle: .l10n,
+                comment: "Settings → Command line tool error; %@ is the reason")
+        }
+        refreshCommandLineTool()
+        commandLineError = failure
     }
 
     // MARK: - Launch
@@ -146,7 +178,10 @@ final class AppSectionModel {
         guard !Task.isCancelled else { return }
         let shell = daemonShell
         do {
-            guard let kinhin = Paths.findExecutable(named: "kinhin") else {
+            let kinhin = BundledCLI.daemonInstaller(
+                bundled: BundledCLI.url, isBundledApp: LaunchAtLoginService.isBundled,
+                search: { Paths.findExecutable(named: "kinhin") })
+            guard let kinhin else {
                 daemonLine = StatusLine(
                     text:
                         String(

@@ -41,6 +41,7 @@ enum CLICommand: Equatable, Hashable {
     case support
     case issue
     case version
+    case update
     case keychainVerify
     case help
     case workflow
@@ -67,7 +68,7 @@ enum CLICommand: Equatable, Hashable {
         if command == .toolchains, args.dropFirst().first == "detect" { return false }
         if command == .workflow || command == .video || command == .mobile { return false }
         switch command {
-        case .help, .version, .support, .issue, .configInit, .keychainVerify:
+        case .help, .version, .update, .support, .issue, .configInit, .keychainVerify:
             return false
         case .reset:  // Auto-creating a starter config seconds before deleting it would
             // be absurd (and would print the creation note mid-reset).

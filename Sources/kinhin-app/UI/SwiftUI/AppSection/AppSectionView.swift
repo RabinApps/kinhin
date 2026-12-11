@@ -16,10 +16,12 @@ struct AppSectionView: View {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 launchCard
                 updatesCard
+                commandLineCard
                 filesCard
                 TelemetryCard(model: telemetry)
                 AlertsCard(model: alerts)
                 if let notice = model.daemonNotice { Banner(verbatim: notice, kind: .warn) }
+                daemonVersionNotice
                 DaemonCard(model: model)
                 resetCard
                 feedbackCard
@@ -77,19 +79,105 @@ struct AppSectionView: View {
 
     private var updatesCard: some View {
         Card(title: "Updates", layout: .fill) {
+            if model.updates.wait != nil {
+                updateWaiting
+            } else {
+                InsetRow(
+                    content: {
+                        Text(verbatim: model.updateText)
+                            .typeStyle(.body)
+                            .fontWeight(.medium)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("update-status")
+                    },
+                    trailing: {
+                        Button(model.updateButtonTitle) { model.updateButtonClicked() }
+                            .disabled(!model.updateButtonEnabled)
+                            .accessibilityIdentifier("check-for-updates")
+                    })
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var updateWaiting: some View {
+        InsetRow(
+            content: {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(verbatim: model.updateWaitTitle).typeStyle(.body).fontWeight(.medium)
+                    ForEach(model.updateWaitLines, id: \.self) { HintText(verbatim: $0) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("update-waiting")
+            },
+            trailing: {
+                Button("Update now") { model.updates.updateNow() }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("update-now")
+            })
+        HintText(
+            "No new instances start meanwhile. Updating now stops running jobs: this app's VMs are deleted when it quits."
+        )
+    }
+
+    // MARK: - Command line tool
+
+    private var commandLineCard: some View {
+        Card(title: "Command line tool", subtitle: "Use `kinhin` in Terminal.", layout: .fill) {
             InsetRow(
                 content: {
-                    Text(verbatim: model.updateText)
-                        .typeStyle(.body)
-                        .fontWeight(.medium)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("update-status")
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                        Text(verbatim: model.commandLineTitle).typeStyle(.body).fontWeight(.medium)
+                        HintText(verbatim: model.commandLineDetail).textSelection(.enabled)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("command-line-tool-status")
                 },
                 trailing: {
-                    Button(model.updateButtonTitle) { model.updateButtonClicked() }
-                        .disabled(!model.updateButtonEnabled)
-                        .accessibilityIdentifier("check-for-updates")
+                    if let title = model.commandLineButtonTitle {
+                        Button(title) { model.installCommandLineTool() }
+                            .controlSize(.small)
+                            .accessibilityIdentifier("install-command-line-tool")
+                    }
                 })
+            if model.commandLineShowsPathHint {
+                HintText("Add ~/.local/bin to your PATH if Terminal can't find kinhin.")
+            }
+            if let error = model.commandLineError {
+                StatusText(verbatim: error, style: .error).textSelection(.enabled)
+            }
+        }
+    }
+
+    // MARK: - Daemon version
+
+    @ViewBuilder
+    private var daemonVersionNotice: some View {
+        if let fleet = model.fleetController {
+            if fleet.daemonRestart == .restarting {
+                Banner("Restarting the daemon…", kind: .warn)
+            } else if let mismatch = fleet.daemonMismatch {
+                switch mismatch.action {
+                case .restart:
+                    Banner(verbatim: mismatch.message, kind: .warn)
+                        .action("Restart daemon") { Task { await fleet.fixDaemonMismatch() } }
+                case .repoint:
+                    Banner(verbatim: mismatch.message, kind: .warn)
+                        .action("Use this app’s copy") { Task { await fleet.fixDaemonMismatch() } }
+                case nil:
+                    Banner(verbatim: mismatch.message, kind: .warn)
+                }
+            }
+            if case .failed(let reason) = fleet.daemonRestart {
+                StatusText(
+                    verbatim: String(
+                        localized: "Couldn't restart the daemon: \(reason)", bundle: .l10n,
+                        comment: "Settings → daemon version notice error; %@ is the reason"),
+                    style: .error
+                )
+                .textSelection(.enabled)
+            }
         }
     }
 

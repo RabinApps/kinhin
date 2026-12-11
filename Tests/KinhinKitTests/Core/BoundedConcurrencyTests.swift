@@ -34,7 +34,8 @@ final class BoundedConcurrencyTests: XCTestCase {
         do {
             _ = try await boundedMap(Array(0..<8), limit: 4) { value -> Int in
                 if value == 2 || value == 3 {
-                    try await Task.sleep(for: .milliseconds(5))
+                    // Both must fail for real: whichever fails first cancels the other, so ignore cancellation.
+                    try? await Task.sleep(for: .milliseconds(5))
                     throw Bad(index: value)
                 }
                 try await Task.sleep(for: .milliseconds(200))

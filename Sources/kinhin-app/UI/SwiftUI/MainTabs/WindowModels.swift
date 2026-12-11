@@ -250,6 +250,7 @@ final class WindowModels {
         case .toolchains: toolchainsModel?.reload()
         case .diagnostics: reloadDiagnosticsPane(pane)
         case .settings:
+            appModel.refreshCommandLineTool()
             telemetryModel.reload()
             alertsModel.reload()
         }

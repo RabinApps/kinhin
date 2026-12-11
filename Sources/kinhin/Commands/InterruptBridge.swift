@@ -39,10 +39,10 @@ final class InterruptBridge: Sendable {
     /// own SIGINT handler (dispatchMain + engine stop) and is excluded by the
     /// caller.
     @discardableResult
-    static func install(cancel: @escaping @Sendable () -> Void) -> DispatchSourceSignal? {
-        signal(SIGINT, SIG_IGN)
+    static func install(on number: Int32 = SIGINT, cancel: @escaping @Sendable () -> Void) -> DispatchSourceSignal? {
+        signal(number, SIG_IGN)
         let bridge = InterruptBridge(cancel: cancel)
-        let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
         source.setEventHandler { bridge.fire() }
         source.resume()
         return source

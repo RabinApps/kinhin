@@ -109,6 +109,9 @@ public enum FleetStatusFormatter {
     public static func report(_ status: FleetStatus, now: Date = Date()) -> String {
         var lines: [String] = []
         lines.append("engine:    \(state(status))")
+        if status.draining == true {
+            lines.append("draining:  no new instances while a restart waits (`kinhin resume` lifts it)")
+        }
         if status.paused, status.autoResume == true {
             let release = status.autoResumeCadence ?? "the fleet releases itself when the queue is empty"
             lines.append("auto-resume: on — \(release)")

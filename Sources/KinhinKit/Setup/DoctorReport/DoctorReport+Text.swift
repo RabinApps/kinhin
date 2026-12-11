@@ -122,6 +122,10 @@ extension DoctorReport {
         row("cores", "\(host.logicalCores)")
         row("memory", "\(host.memoryGB) GB")
         row("free disk", "\(host.freeDiskGB) GB")
+        if let install {
+            row("install", install.summaryLine)
+            for warning in install.warnings { more("⚠ \(warning)") }
+        }
 
         // Command Line Tools and Tart exist only on macOS.
         if RuntimeID.tart.runsOnThisHost {
