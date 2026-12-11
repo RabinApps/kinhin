@@ -48,6 +48,10 @@ extension RunnerBootstrap {
     /// Where runner N's private Flutter SDK lives, relative to its home (see `linuxFlutterSDK`).
     static let linuxFlutterRunnerCopy = ".kinhin-flutter"
 
+    /// The SDK revision a runner's Flutter copy was made from, beside the copy (so it survives the copy's removal).
+    /// A copy whose revision differs from the SDK's is replaced, so `toolchains add flutter@…` reaches runner users.
+    static let linuxFlutterRunnerRevision = ".kinhin-flutter.rev"
+
     /// Variables the SSH session may carry from the image that a job expects, forwarded by `kinhin_as` when set,
     /// because sudo's `env_reset` drops them. A value under the template home is rewritten to the runner's home.
     static let runnerForwardedSessionEnv = ["LANG", "LC_ALL", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT"]
@@ -300,9 +304,17 @@ extension RunnerBootstrap {
                   "$kinhin_template_home" "$kinhin_user_home"
               fi
             done
-            if [ "$(uname -s)" = Linux ] && [ -x "$kinhin_flutter_sdk/bin/flutter" ] && ! $kinhin_sudo test -e \(flutterCopy); then
-              kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerCopy)
-              kinhin_copy_private "$kinhin_flutter_sdk" \(flutterCopy) \(owner)
+            if [ "$(uname -s)" = Linux ] && [ -x "$kinhin_flutter_sdk/bin/flutter" ]; then
+              kinhin_sdk_rev="$(git -c safe.directory='*' -C "$kinhin_flutter_sdk" rev-parse HEAD 2>/dev/null || true)"
+              kinhin_copy_rev="$($kinhin_sudo cat "$kinhin_user_home/\(linuxFlutterRunnerRevision)" 2>/dev/null || true)"
+              if ! $kinhin_sudo test -e \(flutterCopy) || { [ -n "$kinhin_sdk_rev" ] && [ "$kinhin_copy_rev" != "$kinhin_sdk_rev" ]; }; then
+                kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerCopy)
+                kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerRevision)
+                $kinhin_sudo rm -rf \(flutterCopy)
+                if kinhin_copy_private "$kinhin_flutter_sdk" \(flutterCopy) \(owner) && [ -n "$kinhin_sdk_rev" ]; then
+                  $kinhin_sudo sh -c 'printf "%s\\n" "$1" > "$2"' sh "$kinhin_sdk_rev" "$kinhin_user_home/\(linuxFlutterRunnerRevision)"
+                fi
+              fi
             fi
             """
     }

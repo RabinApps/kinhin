@@ -129,12 +129,17 @@ final class RunnerUserHardeningTests: XCTestCase {
         let script = RunnerBootstrap.toolchainHomeCopyScript(user: .init(index: 2))
         XCTAssertTrue(
             script.contains(
-                "if [ \"$(uname -s)\" = Linux ] && [ -x \"$kinhin_flutter_sdk/bin/flutter\" ]"
-                    + " && ! $kinhin_sudo test -e \"$kinhin_user_home/.kinhin-flutter\"; then"), script)
+                "if [ \"$(uname -s)\" = Linux ] && [ -x \"$kinhin_flutter_sdk/bin/flutter\" ]; then"), script)
+        // Missing, or copied from another SDK revision: replaced, and the revision recorded beside it.
         XCTAssertTrue(
             script.contains(
-                "kinhin_copy_private \"$kinhin_flutter_sdk\" \"$kinhin_user_home/.kinhin-flutter\""
-                    + " kinhin-r2:\"$runner_group\""), script)
+                "if ! $kinhin_sudo test -e \"$kinhin_user_home/.kinhin-flutter\""
+                    + " || { [ -n \"$kinhin_sdk_rev\" ] && [ \"$kinhin_copy_rev\" != \"$kinhin_sdk_rev\" ]; }; then"),
+            script)
+        XCTAssertTrue(
+            script.contains(
+                "if kinhin_copy_private \"$kinhin_flutter_sdk\" \"$kinhin_user_home/.kinhin-flutter\""
+                    + " kinhin-r2:\"$runner_group\" && [ -n \"$kinhin_sdk_rev\" ]; then"), script)
         XCTAssertTrue(RunnerBootstrap.runnerUserPrelude.contains("kinhin_flutter_sdk=/opt/flutter"))
         // The path is the one the catalog's Linux Flutter bake clones into.
         let flutter = try XCTUnwrap(ToolchainCatalog.stack(id: "flutter"))

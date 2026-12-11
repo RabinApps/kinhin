@@ -211,6 +211,36 @@ final class ToolchainAddTests: XCTestCase {
         XCTAssertEqual(record?.source, "src")
     }
 
+    func testAVersionChangeIsAppliedToTheImageAfterAnEarlierVersion() async throws {
+        let url = workDir.appendingPathComponent("config.yaml")
+        try base.write(to: url, atomically: true, encoding: .utf8)
+        let added = Locked<[String]>([])
+        let service = service(
+            url,
+            updateImage: { _, requested in added.withLock { $0.append(contentsOf: requested.entries) } })
+        _ = try await service.run(ids: ["node@22"], pool: nil)
+        _ = try await service.run(ids: ["node@24"], pool: nil)
+        // The image still lists node@22 from the first add: going back to it must still update the image.
+        let back = try await service.run(ids: ["node@22"], pool: nil)
+        XCTAssertEqual(back.image, .updated)
+        XCTAssertEqual(added.withLock { $0 }, ["node@22", "node@24", "node@22"])
+        XCTAssertEqual(BakedImageStore(directory: workDir).record(for: "tahoe-base")?.toolchains, ["node@22"])
+    }
+
+    func testTheRecordHoldsOneEntryPerToolAfterAVersionChange() {
+        XCTAssertEqual(ToolchainAdd.replacing(["node@24", "jq"], with: ["node@22"]), ["jq", "node@22"])
+        XCTAssertEqual(ToolchainAdd.replacing([], with: ["jq", "yamllint"]), ["jq", "yamllint"])
+        XCTAssertEqual(ToolchainAdd.replacing(["pnpm@9"], with: ["pnpm@10"]), ["pnpm@10"])
+    }
+
+    func testAPinnedNpmGlobalIsCheckedAgainstItsVersion() throws {
+        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base))
+        let mac = ToolchainAdd.installScript(requested: .init(specs: ["pnpm@10"]), target: target)
+        XCTAssertTrue(mac.contains("npm ls -g --depth=0 'pnpm@10' >/dev/null 2>&1"), mac)
+        XCTAssertFalse(mac.contains("npm ls -g --depth=0 'pnpm' >/dev/null"), mac)
+        XCTAssertTrue(mac.contains("npm install -g 'pnpm@10'"), mac)
+    }
+
     func testAFailedImageUpdateIsReportedAndNotRecorded() async throws {
         let url = workDir.appendingPathComponent("config.yaml")
         try base.write(to: url, atomically: true, encoding: .utf8)

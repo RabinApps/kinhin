@@ -289,8 +289,16 @@ public struct ToolchainAdd: Sendable {
             return .failed(LogRedactor.redact(error.localizedDescription))
         }
         store.recordToolchains(
-            image: target.recordKey, source: record?.source ?? target.imageName, toolchains: baked + missing)
+            image: target.recordKey, source: record?.source ?? target.imageName,
+            toolchains: Self.replacing(baked, with: missing))
         return .updated
+    }
+
+    /// The record after `added` went into the image: each added entry takes the place of the entry for the same tool,
+    /// so the record lists what the image runs, not every version it was ever given.
+    static func replacing(_ baked: [String], with added: [String]) -> [String] {
+        let ids = Set(added.map { ToolchainStack.splitSpec($0).id })
+        return baked.filter { !ids.contains(ToolchainStack.splitSpec($0).id) } + added
     }
 }
 
