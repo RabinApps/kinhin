@@ -108,6 +108,16 @@ public enum ProjectFileLoader {
                     "\(label): '\(root)' is not in the kinhin toolchain catalog (run `kinhin toolchains` to list it)"
                 )
             }
+            // The version part is installed as `name@version` by npm, gem and brew installers, so a URL, alias
+            // (`npm:`, `git+`), path or option there would pull code the catalog never named.
+            if spec.contains("@") {
+                let version = String(spec[spec.index(after: spec.firstIndex(of: "@")!)...])
+                guard version.range(of: #"^[A-Za-z0-9][A-Za-z0-9._+-]*\z"#, options: .regularExpression) != nil else {
+                    throw ConfigError.invalid(
+                        "\(label): '\(spec)' has a version that is not allowed in a repo file (letters, digits and . _ + - only)"
+                    )
+                }
+            }
         }
         if (toolchains.specs ?? []).isEmpty && (toolchains.stacks ?? []).isEmpty { return nil }
         return toolchains
