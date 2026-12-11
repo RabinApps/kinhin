@@ -67,4 +67,30 @@ final class ConfigTransferCommandTests: XCTestCase {
         XCTAssertTrue(lines[1].contains("--yes"))
         XCTAssertFalse(lines.contains { $0.contains("auth set") }, "every token is already here")
     }
+
+    func testInvalidUTF8OnStdinIsRefusedNotImported() throws {
+        var bytes = Data(yaml.utf8)
+        bytes.append(0xFF)
+        XCTAssertThrowsError(
+            try ConfigCommands.importConfig(
+                ["-"], configURL: configURL, readStdin: { bytes }, daemonRunning: { false }))
+        XCTAssertNil(current)
+    }
+
+    func testAnOversizedStdinIsRefusedNotImported() {
+        let big = Data(repeating: 0x23, count: ConfigTransfer.maxImportBytes + 1)  // '#'
+        XCTAssertThrowsError(
+            try ConfigCommands.importConfig(["-"], configURL: configURL, readStdin: { big }, daemonRunning: { false }))
+        XCTAssertNil(current)
+    }
+
+    func testTheReportListsCodeCapableKeysBeforeTheyAreApplied() throws {
+        try "labels: [old]\n".write(to: configURL, atomically: true, encoding: .utf8)
+        let plan = try ConfigTransfer.plan(
+            incoming: yaml + "provision_script: /Users/me/bake.sh\n", configURL: configURL,
+            tokenStored: { _, _ in true }, fileExists: { _ in true })
+        let lines = ConfigCommands.importReport(plan, applied: false, daemonRunning: false)
+        XCTAssertTrue(lines.contains { $0.hasPrefix("review:") }, lines.joined(separator: "\n"))
+        XCTAssertTrue(lines.contains("  provision_script = /Users/me/bake.sh"), lines.joined(separator: "\n"))
+    }
 }

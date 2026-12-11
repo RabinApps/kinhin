@@ -216,28 +216,33 @@ extension ConfigLoader {
     }
 
     /// Shared list parsing: every entry non-empty, no duplicates, list must
-    /// not be all-whitespace. Returns [] for an absent list.
+    /// not be all-whitespace. Returns [] for an absent list. Entries come back trimmed of ASCII whitespace, so
+    /// what is validated is what is stored (config, labels, install scripts); other Unicode whitespace
+    /// (U+00A0, U+2028) is not trimmed and fails the allowlist in `requireSafeEntries`.
     static func parseList(_ raw: [String]?, key: String) throws -> [String] {
         guard let raw else { return [] }
         var seen = Set<String>()
+        var result: [String] = []
         for entry in raw {
-            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = entry.trimmingCharacters(in: asciiWhitespace)
             guard !trimmed.isEmpty else {
                 throw ConfigError.invalid("\(key) entries must not be empty")
             }
             guard seen.insert(trimmed).inserted else {
                 throw ConfigError.invalid("\(key): duplicate entry '\(trimmed)'")
             }
+            result.append(trimmed)
         }
-        return raw
+        return result
     }
+
+    private static let asciiWhitespace = CharacterSet(charactersIn: " \t\n\r")
 
     static func requireSafeEntries(_ entries: [String], key: String) throws {
         for entry in entries {
-            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard isSafeToolchainEntry(trimmed) else {
+            guard isSafeToolchainEntry(entry) else {
                 throw ConfigError.invalid(
-                    "\(key): '\(trimmed)' contains characters that are not allowed (letters, digits and . _ + : / @ = ~ ^ * , - only; no leading '-')"
+                    "\(key): '\(entry)' contains characters that are not allowed (letters, digits and . _ + : / @ = ~ ^ * , - only; no leading '-')"
                 )
             }
         }

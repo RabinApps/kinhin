@@ -35,4 +35,26 @@ final class ToolchainEntryValidationTests: XCTestCase {
             XCTAssertTrue(message.contains("wget; id"), message)
         }
     }
+
+    func testEntriesAreStoredTrimmed() throws {
+        var partial = PartialConfig.PartialToolchains()
+        partial.specs = ["  node@22\n", "\tpython@3.13 \r\n"]
+        partial.brew = ["\nwget "]
+        let result = try ConfigLoader.parseToolchains(partial)
+        XCTAssertEqual(result.specs, ["node@22", "python@3.13"])
+        XCTAssertEqual(result.brew, ["wget"])
+    }
+
+    func testUnicodeWhitespaceAtTheEdgesIsRejectedNotStored() {
+        for odd in ["\u{00A0}", "\u{2028}", "\u{2029}", "\u{3000}", "\u{200B}"] {
+            XCTAssertThrowsError(try parse(specs: ["node@22\(odd)"]), "trailing \(odd.unicodeScalars.first!.value)")
+            XCTAssertThrowsError(try parse(brew: ["\(odd)wget"]), "leading \(odd.unicodeScalars.first!.value)")
+            XCTAssertThrowsError(try parse(stacks: ["web\(odd)"]), "stacks \(odd.unicodeScalars.first!.value)")
+        }
+    }
+
+    func testTrailingNewlineVariantsDoNotSlipPastTheAllowlist() {
+        XCTAssertFalse(ConfigLoader.isSafeToolchainEntry("node@22\n"))
+        XCTAssertFalse(ConfigLoader.isSafeToolchainEntry("node@22\r\n"))
+    }
 }

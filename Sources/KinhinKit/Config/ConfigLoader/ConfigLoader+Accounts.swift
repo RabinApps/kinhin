@@ -101,9 +101,9 @@ extension ConfigLoader {
         }
         let scaleSet: AccountConfig.ScaleSetConfig?
         if let raw = entry.scaleSet, !raw.isEmpty {
-            let doc = try YAMLDecoder().decode(
-                PartialScaleSet.self,
-                from: raw.map { "\($0.key): \($0.value)" }.joined(separator: "\n"))
+            // Built from the values themselves, never re-serialized as "key: value" text: a value with a
+            // newline would otherwise be parsed as further keys.
+            let doc = PartialScaleSet(name: raw["name"], runnerGroup: raw["runner_group"])
             scaleSet = try parseScaleSet(doc, account: name)
         } else {
             scaleSet = nil
