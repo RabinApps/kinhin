@@ -79,7 +79,7 @@ enum GuestHostKeyPinning {
 }
 
 /// The known-hosts files `SSHExecutor` writes, one per instance, in a private
-/// directory that is removed entry by entry at teardown.
+/// directory below kinhin's state, removed entry by entry at teardown.
 final class GuestHostKeyPins: Sendable {
     private struct State {
         var files: [String: URL] = [:]
@@ -101,13 +101,18 @@ final class GuestHostKeyPins: Sendable {
             return [
                 "-o", "StrictHostKeyChecking=yes",
                 "-o", "HostKeyAlias=\(vm)",
-                "-o", "UserKnownHostsFile=\(file.path)",
+                "-o", "UserKnownHostsFile=\(Self.optionValue(file.path))",
                 "-o", "GlobalKnownHostsFile=/dev/null",
                 "-o", "HostKeyAlgorithms=ssh-ed25519",
                 "-o", "UpdateHostKeys=no",
             ]
         }
         return ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+    }
+
+    /// ssh splits this option's value on spaces, and the support directory has one.
+    private static func optionValue(_ path: String) -> String {
+        path.contains(" ") ? "\"\(path)\"" : path
     }
 
     func pin(vm: String, publicKey: String) throws {
@@ -153,10 +158,8 @@ final class GuestHostKeyPins: Sendable {
 
     private func knownHostsDirectory() throws -> URL {
         try state.withLock { state -> URL in
-            let made =
-                state.directory
-                ?? FileManager.default.temporaryDirectory
-                .appendingPathComponent("kinhin-known-hosts-\(UUID().uuidString)", isDirectory: true)
+            // Not the temporary directory: sandboxed tasks of some profiles can write it.
+            let made = state.directory ?? Paths.stateDirectory.appendingPathComponent("known-hosts", isDirectory: true)
             try Paths.createPrivateDirectory(made)
             state.directory = made
             return made

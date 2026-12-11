@@ -3,8 +3,10 @@ import Foundation
 // MARK: - Shared cache mount
 
 /// Where the shared toolchain cache lives on the host and inside guests.
-/// `image prepare` always mounts it (faster re-prepares); runner VMs mount
-/// it when the project sets `share_cache`.
+/// `image prepare` always mounts it (faster re-prepares, and the only writer of
+/// the cache); runner VMs and containers get a private copy-on-write clone of it
+/// when the project sets `share_cache` (`ToolchainCacheLayers`), the cache itself
+/// only under `isolation: none`.
 public enum ToolchainCacheMount {
     /// tart auto-mounts virtiofs shares under this path inside macOS guests.
     static let guestSharesRoot = "/Volumes/My Shared Files"
@@ -25,6 +27,12 @@ public enum ToolchainCacheMount {
     /// directory is created on demand.
     public static func tartDirectorySpec(scope: String?) -> String {
         guestDirectoryName + ":" + hostDirectory(scope: scope).path
+    }
+
+    /// The `--dir` spec sharing `host`, a directory the runner owns outright (its private cache layer,
+    /// `ToolchainCacheLayers`), under the same guest name as the shared cache so the guest side is unchanged.
+    static func tartDirectorySpec(host: URL) -> String {
+        guestDirectoryName + ":" + host.path
     }
 
     /// The host cache directory a runner gets: the whole cache, or with a

@@ -11,6 +11,8 @@ extension Daemon {
         case bootoutFailed(String)
         /// `launchctl kickstart` failed, so a daemon from an older build keeps running after an upgrade.
         case restartFailed(String)
+        /// The drain ended with tasks a restart would lose.
+        case tasksStillRunning(Int)
         /// `launchctl bootstrap` returned success but the daemon exited or is not running.
         case agentStartFailed(String)
 
@@ -23,6 +25,9 @@ extension Daemon {
             case .lockFailed(let why): return "could not take the daemon lock: \(why)"
             case .restartFailed(let why):
                 return "could not restart the daemon for this build (launchctl kickstart failed: \(why))"
+            case .tasksStillRunning(let count):
+                return "\(count) task run(s) are still going, so the daemon was not restarted — try again when "
+                    + "they end, or `kinhin daemon restart --force` to cancel them"
             case .agentStartFailed(let why):
                 return "launchctl bootstrapped the daemon but it is not healthy: \(why)"
             case .bootoutFailed(let why):

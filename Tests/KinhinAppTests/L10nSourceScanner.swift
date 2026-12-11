@@ -316,7 +316,7 @@ struct L10nSourceScanner {
     static let numericNames: Set<String> = [
         "count", "cap", "n", "logicalCores", "memoryGB", "freeDiskGB", "activeCount", "capacityCap", "queueDepth",
         "maxConcurrent", "jobSlots", "macOSDiskGB", "failed", "size", "instanceCount", "busyCount", "cpus", "minIdle",
-        "poolMax",
+        "poolMax", "missed", "succeeded", "runningSandboxed", "runningInVM", "runningUnisolated", "done", "active",
     ]
 
     /// Whether an interpolated expression is a number (so its catalog placeholder is `%lld`).

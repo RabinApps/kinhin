@@ -69,7 +69,8 @@ final class SelfUpdateTests: XCTestCase {
                 return exit
             },
             installedVersion: { _ in installed }, findExecutable: { "/found/\($0)" },
-            say: { line in log.lines.withLock { $0.append(line) } })
+            say: { line in log.lines.withLock { $0.append(line) } },
+            stagingDirectory: root)
     }
 
     private var managed: InstallSource { .managed(dataDirectory: "/data/kinhin") }

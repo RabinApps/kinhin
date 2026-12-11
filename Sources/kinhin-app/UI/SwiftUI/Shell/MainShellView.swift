@@ -70,6 +70,10 @@ private struct SectionPage: View {
         switch model.selectedSection {
         case .fleet:
             FleetView(model: models.fleetModel)
+        case .tasks:
+            TasksView(model: models.ensureTasksModel())
+        case .isolation:
+            IsolationView(model: models.ensureIsolationModel())
         case .runtimes:
             if let capacity = models.capacityModel, let mac = models.macToolsModel,
                 let runtimes = models.runtimesModel

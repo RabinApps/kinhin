@@ -20,6 +20,13 @@ final class DiagnosticsModel {
     }
 
     fileprivate(set) var rows: [Row] = []
+    /// Diagnostics → Isolation.
+    private(set) var isolationRows: [Row] = []
+    /// Tasks with `isolation: none`, which the doctor's posture does not list.
+    @ObservationIgnored var unisolatedTasks: () -> [String] = {
+        // An unreadable config is reported by the Health rows.
+        ((try? ConfigLoader.load(from: Paths.config))?.tasks ?? []).filter { $0.runMode == .unisolated }.map(\.name)
+    }
     /// The fleet's current image-bake notice, when one is showing.
     @ObservationIgnored var fleetImageNotice: () -> String? = { nil }
     var status = String(
@@ -76,6 +83,7 @@ final class DiagnosticsModel {
     }
 
     func render(_ report: DoctorReport) {
+        isolationRows = Self.isolationRows(report, unisolatedTasks: unisolatedTasks())
         var rows: [Row] = []
 
         rows.append(
@@ -236,23 +244,7 @@ final class DiagnosticsModel {
         }
 
         if let security = report.security {
-            let detail: String
-            if security.softnetEnabled {
-                detail =
-                    security.softnetInstalled
-                    ? String(
-                        localized: "Softnet on — runner VMs are isolated from each other and the LAN", bundle: .l10n,
-                        comment: "Diagnostics security row")
-                    : String(
-                        localized:
-                            "Softnet is on but not installed — \(security.fix ?? "install softnet"). The fleet will not start.",
-                        bundle: .l10n, comment: "Diagnostics security row; %@ is the fix command")
-
-            } else {
-                detail = String(
-                    localized: "Softnet off — runner VMs share one network", bundle: .l10n,
-                    comment: "Diagnostics security row")
-            }
+            let detail = Self.softnetSummary(security)
             rows.append(
                 Row(
                     title: String(localized: "Isolation & transport", bundle: .l10n, comment: "Diagnostics row title"),

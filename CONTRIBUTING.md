@@ -179,7 +179,7 @@ docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src 
 
 - One primary type per file, named after the file. Small, tightly related types (an error enum, a DTO) may share it. Extensions that add a concern go in `Type+Concern.swift`.
 - Files over ~400 lines are a smell: split by responsibility (model / parsing / IO / UI), not by line count.
-- `KinhinKit` is grouped by domain (`Core`, `Config`, `Fleet`, `Forges`, `Runtimes`, `Images`, `Setup`, `Update`, `Cache`, `Benchmarks`). It has no AppKit dependency. UI code lives only in `kinhin-app`.
+- `KinhinKit` is grouped by domain (`Core`, `Config`, `Fleet`, `Forges`, `Runtimes`, `Sandbox`, `Images`, `Setup`, `Update`, `Cache`, `Benchmarks`). It has no AppKit dependency. UI code lives only in `kinhin-app`.
 - Docs: `docs/` is the single source for the guides and for the website. The site (`website/`, a Next.js app served by a Cloudflare Worker through OpenNext) reads `docs/` in place at build time (`website/scripts/content/`; the route table is `routes.ts`) and rewrites GitHub-style relative links (`links.ts`). Edit a guide once, in `docs/`. `website/` holds only site-only pages (quick start, config, troubleshooting, CLI, home). A new `docs/` page is published by default (add it to the sidebar), or add it to `unpublished` in `website/scripts/content/routes.ts` to keep it GitHub-only. The sidebar lives in `website/site.config.ts`. Check with `scripts/website-check.sh`, which fails on dead links. The content step also writes a markdown copy of every page plus `llms.txt` and `llms-full.txt` (into `website/.generated/`, never committed). They are served as `<page>.md`, as `Accept: text/markdown` on the page URL, and at `/llms.txt`, and follow the sidebar, so a new page shows up once it is listed there. Per-forge API notes live in `docs/forges/`. Adding a forge? Follow [docs/adding-a-forge.md](docs/adding-a-forge.md).
 - Kit tests mirror the source folders (`Tests/KinhinKitTests/Config/…`); one test class per file, named after its subject (no grab-bag `MiscTests`).
 - Shared doubles live in the `KinhinTestSupport` target (`Tests/KinhinTestSupport`): `FakeShell` (queued responses, `failOn`/`failAll`, records `calls`), `FakeTart`, `FakeGitHub`, `FakeGitea`, `FakeGitLab`, `FakeSSH`, `DockerFakingShell` (stateful `docker ps/run/start/rm`, queued `ps`/`exec` answers), `StubProtocol`, `makeTestStore()`/`makeTestConfig()`. Import it with `@testable import KinhinTestSupport`. Only keep a private double in a test file when it models behavior specific to that test (e.g. `KeygenShell`, the recording shell `GuestSSHKeyTests` needs).
@@ -252,6 +252,7 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
     `BitbucketError` for each forge's non-HTTP problems (bad instance URL or scope, missing token scopes, unknown pool).
   - Fleet: `EngineError` (also the app's fleet-access errors), `RPCError`, `Daemon.DaemonError` (nested in `Daemon`,
     declared in `Daemon+Error.swift`), `BenchmarkError`.
+  - Sandbox: `SandboxError`.
   - Core: `ShellError`, `KeychainTokenStore.TokenError` (`Core/TokenStore.swift`), `StorageProblem` (a configured
     storage path whose volume is not ready, `Core/StoragePreflight.swift`), `SelfUpdate.UpdateError` (`kinhin update`,
     declared in `Core/SelfUpdate.swift`).
@@ -397,9 +398,10 @@ below. Edit frames in the app, or change `design/src/` and rebuild the page (the
 
 **Without the app (headless).** The CLI also edits a `.fig` file directly. Run everything from the repository root:
 
-1. Delete the page's old frames, because a headless redraw does not clear them (ids renumber after every write, so
-   re-read the tree between deletes):
-   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`.
+1. A page script's `clear()` deletes the page's old frames. To delete one by hand, use
+   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`. Ids renumber after every
+   write and headless `get_page_tree` only reads the first page, so to delete several, remove them all in one
+   `openpencil tool call eval` (as `_remove` in `design/src/lib.py` does).
 2. Redraw the page: `(cd design/src && KFILE=../kinhin-app.fig python3 <page>.py)` (`KFILE` is resolved from the
    current directory, hence `../`).
 3. Bind the tokens by running `design/src/bind.js` through `openpencil tool call eval design/kinhin-app.fig --write`.

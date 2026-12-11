@@ -53,7 +53,15 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             done
             exec "$@"
             """,
-            "launchctl": logged("launchctl $*") + "\nshift 2\nexec \"$@\"",
+            // Only `asuser` runs its command. The pasteboard job is loaded per user domain, kept in KH_STATE.
+            "launchctl": """
+            \(logged("launchctl $*"))
+            case "$1" in
+              asuser) shift 2; exec "$@" ;;
+              print) [ -e "$KH_STATE/pboard-$(echo "$2" | cut -d/ -f2)" ] ;;
+              bootstrap) touch "$KH_STATE/pboard-${2#user/}" ;;
+            esac
+            """,
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
             "id": """
             case "${1:-}" in
@@ -151,6 +159,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
         body = body.replacingOccurrences(
             of: "kinhin_h=\"$(eval \"printf '%s' ~$1\")\"", with: "kinhin_h=\"$KH_HOMES/$1\"")
         body = body.replacingOccurrences(of: "$kinhin_sudo mkdir -p /Users/", with: "$kinhin_sudo mkdir -p $KH_HOMES/")
+        body = body.replacingOccurrences(
+            of: RunnerBootstrap.runnerUserPasteboardPlist,
+            with: harness.root.appendingPathComponent("pboard.plist").path)
         try? FileManager.default.removeItem(at: harness.log)  // A first run has no log yet.
         let q = RunnerBootstrap.shellQuote
         let script = """
@@ -201,6 +212,21 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 XCTAssertFalse(calls.contains { $0.hasPrefix("useradd") }, "\(calls)")
             }
 
+            // Pasteboard: each macOS runner user's own launchd domain gets one pboard server.
+            let bootstraps = calls.filter { $0.hasPrefix("launchctl bootstrap ") }
+            XCTAssertEqual(bootstraps.count, os == "Linux" ? 0 : 2, "\(os): \(bootstraps)")
+            if os == "Darwin" {
+                let loaded = try index(calls) { $0.hasPrefix("launchctl bootstrap user/601 ") }
+                let started = try index(calls) { $0.hasPrefix("run.sh ") }
+                XCTAssertLessThan(loaded, started, "the clipboard is there before any runner starts")
+                let plist = harness.root.appendingPathComponent("pboard.plist")
+                let definition = try XCTUnwrap(
+                    PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil)
+                        as? [String: Any])
+                XCTAssertEqual(definition["ProgramArguments"] as? [String], ["/usr/libexec/pboard"])
+                XCTAssertEqual(definition["LimitLoadToSessionType"] as? String, "Background")
+            }
+
             // Keychain: macOS runner users get an unlocked default keychain before any runner starts.
             let keychainCalls = calls.filter { $0.hasPrefix("security ") }
             if os == "Linux" {
@@ -222,7 +248,10 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             }
 
             // macOS reaches each runner user, the start included, through its own launchd context; Linux never does.
-            let launchd = calls.filter { $0.hasPrefix("launchctl ") }
+            let launchd = calls.filter {
+                $0.hasPrefix("launchctl ") && !$0.hasPrefix("launchctl print ")
+                    && !$0.hasPrefix("launchctl bootstrap ")
+            }
             if os == "Linux" {
                 XCTAssertTrue(launchd.isEmpty, "\(launchd)")
             } else {
@@ -359,7 +388,8 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
     }
 
     /// The shared layout (host mode), with `~/actions-runner` in the scratch home. `hostMode` drops runner 1's `cd`
-    /// as `HostRuntime` does, so the script starts in the agent directory.
+    /// as `HostRuntime` does, so the script starts in the agent directory. `nohup` is a shell function here: the real
+    /// one exits 127 under `sudo` on macOS, as in a kinhin runner user's CI job, and `run.sh` would never start.
     func testSharedLayoutSkipsAFailedSlotAndFailsOnlyWhenAllFail() async throws {
         for (hostMode, failing) in [(false, [1]), (false, [2]), (true, [2]), (false, [1, 2])] {
             let harness = try makeHarness()
@@ -383,6 +413,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
                 cd \(q(agent.path))
+                nohup() { trap '' HUP; exec "$@"; }
                 \(body)
                 wait
                 """

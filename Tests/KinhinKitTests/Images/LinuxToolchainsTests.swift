@@ -323,7 +323,9 @@ final class LinuxToolchainsTests: XCTestCase {
         XCTAssertFalse(runArgv.contains("--volume"), "no cacheMount → no bind mount")
         try await runtime.provision(
             id: "kinhin-b",
-            route: RepoRoute(repo: "r", image: "img", ephemeral: true, bootTimeout: 30, cacheMount: true))
+            route: RepoRoute(
+                repo: "r", image: "img", ephemeral: true, bootTimeout: 30, cacheMount: true,
+                isolation: .make(.off, explicit: true)))
         runArgv = try XCTUnwrap(shell.calls.last { $0.contains("run") })
         XCTAssertTrue(runArgv.contains("--volume"))
         XCTAssertTrue(runArgv.contains(ToolchainCacheMount.volumeSpec(host: Paths.toolchainCache.path)))
@@ -336,7 +338,8 @@ final class LinuxToolchainsTests: XCTestCase {
         try await runtime.provision(
             id: "kinhin-s",
             route: RepoRoute(
-                repo: "r", image: "img", ephemeral: true, bootTimeout: 30, cacheMount: true, cacheScope: "proj-key"))
+                repo: "r", image: "img", ephemeral: true, bootTimeout: 30, cacheMount: true, cacheScope: "proj-key",
+                isolation: .make(.off, explicit: true)))
         let runArgv = try XCTUnwrap(shell.calls.last { $0.contains("run") })
         let scoped = Paths.toolchainCache.appendingPathComponent("proj-key", isDirectory: true).path
         XCTAssertTrue(runArgv.contains(ToolchainCacheMount.volumeSpec(host: scoped)))

@@ -47,6 +47,11 @@ extension ConfigLoader {
         cfg.warmPool = warmPool
         cfg.warmMaxAgeMinutes = warmMaxAge
         cfg.runnersPerVM = runnersPerVM
+        cfg.isolation = try parseIsolation(partial.isolation, key: "isolation")
+        // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: one runner per VM.
+        if cfg.isolation == .strict {
+            cfg.runnersPerVM = IsolationPolicy.make(.strict, explicit: true).maxRunnersPerVM ?? 1
+        }
         cfg.pollInterval = poll
         cfg.autoResume = partial.autoResume ?? defaults.autoResume
         if let ttl = partial.tokenTTL {
@@ -75,8 +80,10 @@ extension ConfigLoader {
     }
 
     /// `image`, `base_image`, `images`, `image_labels`, `image_min_idle`, `vm_boot_timeout`, `disk_gb`,
-    /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `provision_script`: everything about the Tart VM images, plus
-    /// whether a shared guest's runner users get sudo.
+    /// `tart_path`, `tart_softnet`, `runner_user_sudo`, `runner_sandbox`,
+    /// `provision_script`: everything about the Tart VM images, plus
+    /// how a shared guest's
+    /// runners are walled off from each other.
     static func parseImageSettings(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
         if let image = partial.image {
             guard !image.isEmpty else { throw ConfigError.invalid("image must not be empty") }
@@ -126,6 +133,8 @@ extension ConfigLoader {
         if let tartPath = partial.tartPath { cfg.tartPath = tartPath }
         if let softnet = partial.tartSoftnet { cfg.tartSoftnet = softnet }
         if let sudo = partial.runnerUserSudo { cfg.runnerUserSudo = sudo }
+        if let sandbox = partial.runnerSandbox { cfg.runnerSandbox = sandbox }
+        if cfg.isolation == .strict { cfg.tartSoftnet = true }
         if let provision = partial.provisionScript {
             guard !provision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ConfigError.invalid(

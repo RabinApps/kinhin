@@ -19,6 +19,16 @@ struct GitLabDescriptor: ForgeDescriptor {
 
     func registrationScript(for guest: RegistrationGuest, _ request: RegistrationRequest) throws -> String {
         let forge = request.forge
+        if request.route.runnerSandbox,
+            let template = guest.sandboxTemplate(
+                vm: "\"$HOME/gitlab-runner/gitlab-runner\"", container: "/opt/gitlab-runner/gitlab-runner")
+        {
+            return RunnerBootstrap.sandboxedGitLabScript(
+                instance: forge.registrationURL(),
+                runners: try RunnerBootstrap.gitlabRunners(
+                    name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens),
+                binary: template)
+        }
         switch guest {
         case .tartVM:
             return try sharedGuestScript(

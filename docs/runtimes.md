@@ -186,7 +186,9 @@ doctor never offers a sweep the command would refuse).
 ### Isolating runner VMs from each other
 
 By default Tart puts every VM on one shared network, so a job can reach other runner VMs and your LAN. If jobs can
-include code you don't fully trust (fork PRs, outside contributors), turn on Softnet:
+include code you don't fully trust (fork PRs, outside contributors), turn on Softnet. `isolation: strict`, the default
+when `isolation:` is unset (unreleased, see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
+`none`, you choose:
 
 ```yaml
 tart_softnet: true # boots runner VMs with `tart run --net-softnet`
@@ -201,7 +203,7 @@ sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlin
 
 Repeat the `chown`/`chmod` after `brew upgrade softnet`. (A passwordless-sudo rule for the resolved binary path also
 works.) kinhin refuses to start with `tart_softnet: true` if `softnet` isn't installed, rather than silently using the
-shared network. Baked images also disable SSH password login; re-run `kinhin image prepare` to apply that to an existing
+shared network. A `strict` VM likewise does not boot without it. Baked images also disable SSH password login; re-run `kinhin image prepare` to apply that to an existing
 image.
 
 ### Pointing kinhin at a custom tart binary
@@ -392,7 +394,8 @@ container:
 
 Like the shared toolchain cache (`share_cache`), this is a writable cache that later jobs trust: a job can leave an
 image or a cache layer behind that a later job on the same pool then uses. Turn it on only for pools whose jobs you
-trust alike, never on a pool that runs pull requests from forks. Images baked into the runner image's own
+trust alike, never on a pool that runs pull requests from forks. Apple container runners under `isolation: strict`, the
+default, do not use the volume: set `isolation: shared` for pools that should ([Isolation](isolation.md)). Images baked into the runner image's own
 `/var/lib/docker` are hidden by the volume.
 
 #### Extra `container run` flags
@@ -810,7 +813,8 @@ Windows CI jobs cannot run locally on a Mac through kinhin's container runtimes,
 Host mode runs a job as an ephemeral runner process **on your Mac itself**: no VM, no container. It's fast and sees
 your real toolchains, but has **no isolation**: the job runs with your user's privileges and can read your files and
 reach your network. Use it only for repositories you fully trust, never a public repo that accepts pull requests from
-strangers.
+strangers. kinhin does not sandbox host jobs, and `isolation: strict` on the project or fleet refuses to start a host
+runner ([Isolation](isolation.md#ci-jobs-on-host-routes)).
 
 It is opt-in per route and needs explicit consent:
 

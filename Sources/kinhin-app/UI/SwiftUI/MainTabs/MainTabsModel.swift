@@ -50,6 +50,7 @@ final class MainTabsModel {
         models.fleetModel.onShowPipeline = { [weak self] in self?.present(.pipeline(vmID: $0)) }
         models.fleetModel.onShowWorkflowTest = { [weak self] in self?.present(.workflowTest) }
         models.fleetModel.onShowVideos = { [weak self] in self?.present(.videos) }
+        models.onShowDaemonSettings = { [weak self] in self?.showSettings() }
         models.fleetModel.onShowBenchmarks = { [weak self] in self?.showDiagnostics(.benchmarks) }
     }
 
@@ -92,6 +93,8 @@ final class MainTabsModel {
     /// A click on the sidebar.
     func userSelected(_ section: MainSection) {
         Log.info("app", "section → \(section.rawValue)")
+        // Clicking Tasks again goes back to the list.
+        if section == .tasks { models.tasksModel?.select(nil) }
         select(section)
     }
 
@@ -148,6 +151,8 @@ final class MainTabsModel {
         guard !isGatedBySetup else { return }
         switch selectedSection {
         case .fleet, .settings: break
+        case .tasks: Task { await models.tasksModel?.reload() }
+        case .isolation: Task { await models.isolationModel?.reload() }
         case .accounts:
             models.connectModel?.reload()
         case .runtimes:
@@ -175,7 +180,9 @@ final class MainTabsModel {
     /// The health report runs its probes when its pane is opened (the page says "probes run when you open
     /// Diagnostics"), not on every refresh.
     private func probeHealthIfShown() {
-        guard selectedSection == .diagnostics, diagnosticsPane == .health else { return }
+        guard selectedSection == .diagnostics, diagnosticsPane == .health || diagnosticsPane == .isolation else {
+            return
+        }
         let model = models.ensureDiagnosticsModel()
         Task { await model.load() }
     }

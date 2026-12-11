@@ -165,6 +165,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 | `resume` | — |
 | `drain` | Start no new instances until `undrain`, ahead of a restart. |
 | `undrain` | — |
+| `cancel_tasks` | Cancel the task runs in flight, ahead of a forced restart. |
 | `delete_vm` | — |
 | `pipeline_detail` | The live pipeline (jobs and steps) one VM is running. |
 | `pipeline_log` | The output of one step (or job) of that pipeline. |

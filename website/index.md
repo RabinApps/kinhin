@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "kinhin ○"
-  text: "Commit it. Screenshot it. Ship it."
-  tagline: "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark."
+  text: "Every job on your Mac, in its own clean room."
+  tagline: "Ephemeral runners that scale to your queue, with scheduled and ad-hoc tasks coming in the next release. Plus store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
   actions:
     - theme: brand
       text: Get started
@@ -27,6 +27,16 @@ features:
     details: Every job gets a fresh VM or container, deleted when the job ends. Nothing leaks between jobs.
     link: /guide/security
     linkText: Security
+  - icon: { src: /icons/clean.svg }
+    title: Scheduled tasks (unreleased)
+    details: Cron jobs and one-off commands, by default each in its own fresh VM. Not in a release yet.
+    link: /guide/tasks
+    linkText: Tasks
+  - icon: { src: /icons/clean.svg }
+    title: Isolation you can choose (unreleased)
+    details: A VM per job by default, a task sandbox or none, with the limits of each written down. Not tested against hostile code.
+    link: /guide/isolation
+    linkText: Isolation
   - icon: { src: /icons/forge.svg }
     title: Multi-forge, multi-runtime
     details: GitHub, Gitea, Forgejo and GitLab served from one pool, on Tart, apple/container, Docker or host mode.

@@ -110,8 +110,9 @@ public enum FleetStatusFormatter {
         var lines: [String] = []
         lines.append("engine:    \(state(status))")
         if status.draining == true {
-            lines.append("draining:  no new instances while a restart waits (`kinhin resume` lifts it)")
+            lines.append("draining:  no new instances or task runs while a restart waits (`kinhin resume` lifts it)")
         }
+        if let tasks = status.runningTasks, tasks > 0 { lines.append("tasks:     \(tasks) running") }
         if status.paused, status.autoResume == true {
             let release = status.autoResumeCadence ?? "the fleet releases itself when the queue is empty"
             lines.append("auto-resume: on — \(release)")

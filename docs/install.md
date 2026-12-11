@@ -260,18 +260,19 @@ An installed daemon is then restarted with the new binary. If the restart fails,
 
 ### The daemon after an update
 
-The restart first holds back new instances and waits for those still starting: up to ten minutes, or two when the app
-restarts the daemon at launch. It does not stop VMs; the new daemon takes them over. A paused or stopped fleet stays
-that way across the restart.
+The restart first holds back new instances and [task](tasks.md) runs, and waits for the instances still starting and
+the tasks running: up to ten minutes, or two when the app restarts the daemon. It does not stop VMs; the new daemon
+takes them over. A task cannot be taken over, so the restart is refused if one is still running after the wait. A paused
+or stopped fleet stays that way across the restart.
 
-`kinhin status` shows `draining` while new instances are held back. If the waiting command is killed, the daemon lifts
-the hold itself within five minutes, and `kinhin resume` lifts it at once.
+`kinhin status` shows `draining` while new work is held back, and how many tasks are running. If the waiting command is
+killed, the daemon lifts the hold itself within five minutes, and `kinhin resume` lifts it at once.
 
 If you updated with brew or npm yourself, nothing restarts the daemon. `kinhin status` warns when the daemon runs
 another version than the CLI:
 
 ```bash
-kinhin daemon restart          # waits for starting instances; --force does not
+kinhin daemon restart          # waits for starting instances and tasks; --force does not
 ```
 
 > **First update from v0.0.1-beta-9.** The app that installs this update is the old one, so it does not wait for

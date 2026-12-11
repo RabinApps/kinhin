@@ -16,6 +16,8 @@ every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure De
 - **Never put tokens in the config.** Tokens live in the Keychain: `kinhin auth set [--account NAME]`.
 - Every forge goes under `accounts:`. The old top-level `repo:`, `gitea:` and `forgejo:` keys are rejected.
 - After every edit run `kinhin config validate`. It exits 3 when the config is invalid.
+- `isolation:` (builds newer than `v0.0.1-beta-9`): unset means `strict` (one runner per VM, Tart Softnet required, no
+  shared cache). `runners_per_vm` above 1 and `share_cache` in runners need `isolation: shared`; ask the user first.
 - Prefer `kinhin help` and `kinhin config init` output over this page if they disagree.
 - **Public repository?** Fork pull requests must not reach the fleet: follow `docs/open-source.md` (runner group
   without public repos, fork PRs routed to hosted runners, approval for external contributors). For such a fleet set

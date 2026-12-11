@@ -141,6 +141,7 @@ extension FleetEngine {
             return
         }
         await deleteAllActiveVMs()
+        instanceLedger?.withdrawFleetTickets()
     }
 
     // MARK: - Cache maintenance

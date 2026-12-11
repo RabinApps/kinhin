@@ -117,10 +117,12 @@ public struct ConfigLoader {
         if let telemetry = partial.telemetry { cfg.telemetry = try parseTelemetry(telemetry) }
         if let alerts = partial.alerts { cfg.alerts = try parseAlerts(alerts) }
         if let imageUpdates = partial.imageUpdates { cfg.imageUpdates = try parseImageUpdates(imageUpdates) }
+        if let tasks = partial.tasks { cfg.tasks = try parseTasks(tasks) }
         if let placement = partial.placement { cfg.placement = try parsePlacement(placement) }
         cfg.storage = try parseStorage(partial)
         try validateHostScopes(cfg)
         try validateEphemeralForges(cfg)
+        try validateSharedGuests(cfg)
         try validateMinIdle(cfg)
         return cfg
     }
