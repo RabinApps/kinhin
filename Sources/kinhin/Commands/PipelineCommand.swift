@@ -83,7 +83,7 @@ enum PipelineCommand {
             } catch {
                 fail(error)
             }
-            if options.watch { print("\u{1B}[2J\u{1B}[H") }
+            if options.watch { printRaw("\u{1B}[2J\u{1B}[H") }
             print(output)
             if options.watch {
                 print("(refreshing every 2s — Ctrl-C to exit)")

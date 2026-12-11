@@ -6,14 +6,10 @@ enum PipelineLogText {
     /// The most recent characters kept of a log.
     static let limit = 200_000
 
-    private static let escapes: [NSRegularExpression] = [
-        // CSI (colors, cursor), OSC and APC strings (Buildkite's `_bk;t=…` timestamps), single-char escapes.
-        #"\x{1B}\[[0-9;?]*[ -/]*[@-~]"#,
-        #"\x{1B}[\]_^P][^\x{07}\x{1B}]*(\x{07}|\x{1B}\\)"#,
-        #"\x{1B}[@-Z\\-_]"#,
+    private static let sectionMarkers: [NSRegularExpression] = [
         // GitLab section markers: section_start:1700000000:name[options]
-        #"section_(start|end):\d+:[^\r\n]*\r?"#,
-        // Constant patterns pinned by tests; a bad one would only leave its escapes in the log text.
+        #"section_(start|end):\d+:[^\r\n]*\r?"#
+        // Constant pattern pinned by tests; a bad one would only leave its markers in the log text.
     ].compactMap { try? NSRegularExpression(pattern: $0) }
 
     /// How much of the raw log's end is cleaned at all (UTF-8 bytes). The
@@ -39,7 +35,11 @@ enum PipelineLogText {
             }
             trimmedHead = true
         }
-        for expression in escapes {
+        // Escape sequences (CSI, OSC, APC such as Buildkite's `_bk;t=…` timestamps), C0 and C1 controls, bidi
+        // overrides: the shared terminal sanitizer; carriage returns stay for the rewrite pass below.
+        var sanitizer = TerminalSanitizer(keepingColors: false, keepingCarriageReturn: true)
+        text = sanitizer.append(text) + sanitizer.finish()
+        for expression in sectionMarkers {
             text = expression.stringByReplacingMatches(
                 in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
         }

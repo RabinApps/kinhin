@@ -192,7 +192,7 @@ enum TaskCommand {
             shown = text.split(separator: "\n", omittingEmptySubsequences: false).suffix(tail).joined(separator: "\n")
         }
         printError("run \(run.id) of \(name): \(run.status.rawValue), started \(shortDate(run.startedAt))")
-        print(TaskTerminalOutput.display(shown), terminator: shown.hasSuffix("\n") || shown.isEmpty ? "" : "\n")
+        printRaw(TaskTerminalOutput.display(shown), terminator: shown.hasSuffix("\n") || shown.isEmpty ? "" : "\n")
     }
 
     // MARK: - enable, disable

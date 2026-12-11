@@ -1,12 +1,17 @@
 import Foundation
 import KinhinKit
 
-// A tiny flag parser: --key value / --flag.
+// A tiny flag parser: --key value / --flag. Like `scanFlags`, it stops at a bare `--`: what follows is operands.
+private func flagTokens(_ args: [String]) -> ArraySlice<String> {
+    args.prefix { $0 != "--" }
+}
+
 func flag(_ name: String, in args: [String]) -> String? {
-    guard let idx = args.firstIndex(of: name), idx + 1 < args.count else { return nil }
-    return args[idx + 1]
+    let tokens = flagTokens(args)
+    guard let idx = tokens.firstIndex(of: name), idx + 1 < tokens.endIndex else { return nil }
+    return tokens[idx + 1]
 }
 
 func hasFlag(_ name: String, in args: [String]) -> Bool {
-    args.contains(name)
+    flagTokens(args).contains(name)
 }

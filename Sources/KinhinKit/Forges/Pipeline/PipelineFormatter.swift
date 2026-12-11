@@ -108,6 +108,7 @@ public enum PipelineFormatter {
             }
             if only != nil, let hint = stepsHint(for: job, forge: detail.forge) { lines.append("    \(hint)") }
         }
-        return lines.joined(separator: "\n")
+        // Titles, job and step names and the URL come from the forge.
+        return TerminalText.sanitize(lines.joined(separator: "\n"))
     }
 }
