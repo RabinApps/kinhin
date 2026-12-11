@@ -136,9 +136,13 @@ public enum Daemon {
             Log.error("daemon", "engine did not start: \(error)")
         }
 
+        // Scheduled and ad-hoc tasks (`tasks:` in the config) run beside the fleet and pick up config edits on their own.
+        let taskScheduler = TaskService.makeScheduler()
+        await taskScheduler.start()
+
         Log.info("daemon", "serving RPC on \(RPCPaths.socket.path)")
         try await RPCServer.serve(socketURL: RPCPaths.socket) { request in
-            await Self.handle(request, engineRef: engineRef)
+            await Self.handle(request, engineRef: engineRef, tasks: taskScheduler)
         }
     }
 

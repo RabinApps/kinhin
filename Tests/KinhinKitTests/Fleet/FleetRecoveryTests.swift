@@ -300,6 +300,8 @@ final class FleetRecoveryTests: XCTestCase {
         var config = makeTestConfig()
         config.vm.ephemeral = true
         config.runnersPerVM = 2
+        // An adopted VM has no record of its settings: without this it is retired as one that may have given sudo.
+        config.runnerUserSudo = true
         let ssh = FakeSSH()
         let engine = FleetEngine(
             config: config, github: github, tart: tart, store: store, ssh: ssh, host: host,

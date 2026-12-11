@@ -166,9 +166,10 @@ extension RunnerBootstrap {
         name: String,
         runnerCount: Int = 1,
         isolatedUsers: Bool = true,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
-        if isolatedUsers && runnerCount > 1 {
+        if isolatedUsers && (runnerCount > 1 || sandbox) {
             // Same cleanup as the shared layout; the runner users are created by the isolated body.
             return """
                 set -euo pipefail
@@ -179,7 +180,7 @@ extension RunnerBootstrap {
                     configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
                     runnerCount: runnerCount, templateDirectory: "/opt/actions-runner",
                     directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" },
-                    runnerUserSudo: runnerUserSudo))
+                    runnerUserSudo: runnerUserSudo, sandbox: sandbox))
                 """
         }
         let labelList = labels.joined(separator: ",")
@@ -235,16 +236,17 @@ extension RunnerBootstrap {
         runnerCount: Int = 1,
         agentDirectory: String = "/opt/gitea-runner",
         isolatedUsers: Bool = true,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
-        if isolatedUsers && runnerCount > 1 {
+        if isolatedUsers && (runnerCount > 1 || sandbox) {
             return """
                 set -euo pipefail
                 \(stopLeftoverAgentScript(executable: "gitea-runner", arguments: ["daemon"]))
 
                 \(isolatedGiteaRegistrationBody(
                     instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
-                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo))
+                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo, sandbox: sandbox))
                 """
         }
         let labelList = labels.joined(separator: ",")

@@ -246,11 +246,11 @@ extension FleetEngine {
             guard let pool = config.container?.enabledPools.first(where: { $0.name == name }) else { return 0 }
             return snapshot.jobCapacity(
                 forContainerPool: pool, maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent,
-                runnersPerVM: config.runnersPerVM)
+                runnersPerVM: effectiveRunnersPerVM)
         }
         return snapshot.jobCapacity(
             for: runtime, maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent,
-            runnersPerVM: config.runnersPerVM)
+            runnersPerVM: effectiveRunnersPerVM)
     }
 
     /// Mint and exchange a registration token, caching the Actions JWT until

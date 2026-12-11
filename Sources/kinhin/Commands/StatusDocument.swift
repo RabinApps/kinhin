@@ -15,6 +15,7 @@ struct StatusDocument: Codable, Equatable, Sendable {
     var paused: Bool?
     var autoResume: Bool?
     var draining: Bool?
+    var runningTasks: Int?
     var pollInterval: Int?
     /// Seconds since a forge last answered a queue poll — the freshness of
     /// `fleet.queueDepth`. Absent when never polled or unknown.
@@ -27,6 +28,7 @@ struct StatusDocument: Codable, Equatable, Sendable {
         self.paused = fleet?.paused
         self.autoResume = fleet?.autoResume
         self.draining = fleet?.draining
+        self.runningTasks = fleet?.runningTasks
         self.pollInterval = fleet?.pollInterval
         self.queueAgeSeconds = fleet?.queueAgeSeconds
     }

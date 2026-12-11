@@ -64,13 +64,23 @@ carries only command output, so JSON stays parseable.
 - Never run `kinhin reset` without the user explicitly asking for it, and never add `--yes` yourself:
   interactive runs confirm twice (plan + typed `reset`), and scripts must opt in deliberately.
 
+## Tasks
+
+`kinhin task add|list|run|logs|history|enable|disable|set-secret` manages cron jobs and one-off commands (builds newer
+than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files, not environment variables: the script reads
+`"$KINHIN_SECRETS_DIR/NAME"`. When you write or port a script, do not `export` the value or pass it as a program
+argument, which a concurrent sandboxed task could read. Never ask the user to paste a secret value into the chat:
+`kinhin task set-secret ITEM` prompts for it.
+
 ## Safety
 
 - Do not run `cleanup --yes`, `stop` or `daemon uninstall` on a fleet serving live jobs without confirming with the user.
 - Never run `kinhin heal approve` or `kinhin heal dismiss` yourself: show the entry and let the user decide. A fix
   waiting for approval can prune images or reinstall a runtime.
-- Untrusted pull requests: keep `tart_softnet: true`, leave `share_cache` off (it is always off for fork PRs), and avoid
-  host mode. `kinhin doctor` reports the isolation posture.
+- Untrusted pull requests: leave `isolation:` unset or `strict`, keep `tart_softnet: true`, leave `share_cache` off (it
+  is always off for fork PRs), and avoid host mode (host jobs are not sandboxed). `kinhin doctor` reports the posture.
+- Unset `isolation:` means `strict` (unreleased builds): one runner per VM, Softnet required, no shared cache. Do not set
+  `shared` or `none` to make a failure go away without asking the user; it weakens isolation for every job.
 
 ## More
 

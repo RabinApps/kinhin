@@ -9,7 +9,10 @@ extension AppDelegate: MainTabsWindowDelegate, NSMenuItemValidation, NSMenuDeleg
 
     /// An open menu shows live fleet data (CPU/RAM included): poll at the
     /// fast cadence while it is up.
-    func menuWillOpen(_ menu: NSMenu) { fleet.setMenuOpen(true) }
+    func menuWillOpen(_ menu: NSMenu) {
+        fleet.setMenuOpen(true)
+        refreshTaskMenu()
+    }
 
     func menuDidClose(_ menu: NSMenu) { fleet.setMenuOpen(false) }
 

@@ -94,11 +94,12 @@ public struct ContainerImagePreparer {
         // Validated before the context is written or anything is pulled.
         let provision = try LinuxImageBaker.resolveProvisionScript(options.provisionScriptPath, tag: tag)
 
-        // `/var` is a symlink to `/private/var`, and `container build` before 1.5.0 silently drops
-        // context files under a symlinked path.
-        let context = FileManager.default.temporaryDirectory
-            .appendingPathComponent("kinhin-container-build-\(UUID().uuidString)").resolvingSymlinksInPath()
+        // `container build` before 1.5.0 silently drops context files under a symlinked path. Not the temporary
+        // directory: sandboxed tasks of some profiles can write it, and these scripts run as root in the image.
+        let context = Paths.stateDirectory
+            .appendingPathComponent("container-build-\(UUID().uuidString)").resolvingSymlinksInPath()
         let scripts = context.appendingPathComponent(Self.scriptsDir)
+        try Paths.createPrivateDirectory(context)
         try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
         defer {
             bestEffort(tag, "removing build context") { try FileManager.default.removeItem(at: context) }

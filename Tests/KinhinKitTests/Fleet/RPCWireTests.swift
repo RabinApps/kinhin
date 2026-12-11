@@ -29,6 +29,7 @@ final class RPCWireTests: XCTestCase {
         case .resume: return "resume"
         case .drain: return "drain"
         case .undrain: return "undrain"
+        case .cancelTasks: return "cancel_tasks"
         case .deleteVM: return "delete_vm"
         case .pipelineDetail: return "pipeline_detail"
         case .pipelineLog: return "pipeline_log"

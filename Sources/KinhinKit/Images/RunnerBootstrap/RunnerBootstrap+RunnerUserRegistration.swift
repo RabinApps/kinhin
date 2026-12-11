@@ -24,7 +24,8 @@ extension RunnerBootstrap {
         templateDirectory: String,
         directory: (Int) -> String,
         workDirectory: (Int) -> String,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
         let labelList = labels.joined(separator: ",")
         let ephemeralFlag = ephemeral ? "--ephemeral " : ""
@@ -39,6 +40,8 @@ extension RunnerBootstrap {
                 user: user, directory: dir, template: templateDirectory,
                 workDirectory: work.hasPrefix("/") ? work : nil, sudo: runnerUserSudo)
             setup += directorySetup + "\n\n"
+            // A single runner (`runner_sandbox` isolates even one) keeps the bare name: the fleet looks for it.
+            let runnerName = runnerCount == 1 ? name : "\(name)-r\(index)"
             // Both calls read the token from the file: `remove` leaves it for `register`, which removes it.
             let tokenFile = guestPathWord(dir + "/.kinhin-token")
             let remove =
@@ -56,10 +59,10 @@ extension RunnerBootstrap {
                   kinhin_as \(user.name) sh -c \(shellQuote(remove)) sh \(tokenFile) >/dev/null 2>&1 || true
                 fi
                 \(slotRegistrationScript(
-                    index: index, runnerName: "\(name)-r\(index)",
+                    index: index, runnerName: runnerName,
                     register: """
                         kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
-                          \(shellQuote(labelList)) \(shellQuote("\(name)-r\(index)")) \(shellQuote(work)) >/dev/null
+                          \(shellQuote(labelList)) \(shellQuote(runnerName)) \(shellQuote(work)) >/dev/null
                         """,
                     registered: credentialLockdownScript(user: user)))
 
@@ -68,12 +71,13 @@ extension RunnerBootstrap {
                 index: index,
                 start: """
                     cd \(guestPathWord(dir))
-                    kinhin_as \(user.name) sh -c 'trap "" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null' \\
+                    \(startCommand(sandbox)) \(user.name) sh -c 'trap "" HUP; ./run.sh > run-\(index).log 2>&1 </dev/null' \\
                       >/dev/null 2>&1 </dev/null &
                     """)
         }
         return """
             \(runnerUserPrelude)
+            \(sandbox ? sandboxPrelude : "")
 
             # One Unix user per runner: its agent directory, _work and credentials are its own.
             \(setup)# Register every runner before any starts serving jobs.
@@ -94,6 +98,7 @@ extension RunnerBootstrap {
         let pidFile: String?
         var runnerVersion: String? = nil
         var runnerUserSudo: Bool = false
+        var sandbox: Bool = false
     }
 
     /// The JIT blocks for isolated runners, in one script. Every runner's directory is prepared before any runner
@@ -110,9 +115,10 @@ extension RunnerBootstrap {
                 sudo: runner.runnerUserSudo)
         }
         let starts = runners.map(isolatedJitStartScript)
+        let sandbox = runners.contains(where: \.sandbox) ? "\n" + sandboxPrelude : ""
         return """
             set -euo pipefail
-            \(runnerUserPrelude)
+            \(runnerUserPrelude)\(sandbox)
             # Prepare every runner's directory before any runner starts.
             \(setups.joined(separator: "\n"))
             \(starts.joined(separator: "\n"))
@@ -155,7 +161,7 @@ extension RunnerBootstrap {
             cd \(guestPathWord(runner.directory))
             \(secretFileScript(value: runner.encodedJitConfig, path: configFile, user: runner.user))
             # JIT runners are already registered by the scale-set API; config.sh does not take a JIT config.
-            kinhin_as \(runner.user.name) sh -c \(shellQuote(inner)) sh \(configFile) >/dev/null 2>&1 </dev/null &
+            \(startCommand(runner.sandbox)) \(runner.user.name) sh -c \(shellQuote(inner)) sh \(configFile) >/dev/null 2>&1 </dev/null &
             runner_pid=$!
             \(pidSetup)
             sleep 2
@@ -182,7 +188,8 @@ extension RunnerBootstrap {
         name: String,
         runnerCount: Int,
         agentDirectory: String,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
         let base = "/opt/gitea-runner"
         let binary = "\(base)/gitea-runner"
@@ -226,13 +233,13 @@ extension RunnerBootstrap {
             starts += """
                 cd \(shellQuote(dir))
                 # Keep a copy of each task's log in joblogs/ as the job runs (the Gitea API has no log).
-                kinhin_as \(user.name) sh -c \(shellQuote("trap '' HUP; \(binary) daemon --config config.yaml > daemon.log 2>&1 </dev/null")) \\
+                \(startCommand(sandbox)) \(user.name) sh -c \(shellQuote("trap '' HUP; \(binary) daemon --config config.yaml > daemon.log 2>&1 </dev/null")) \\
                     >/dev/null 2>&1 </dev/null &
 
                 """
         }
         return """
-            \(runnerUserPrelude)
+            \(runnerUserPrelude)\(sandbox ? "\n" + sandboxPrelude : "")
             \(copyBinary)\(blocks)# All registered; now start serving jobs.
             \(starts)
             """

@@ -38,10 +38,13 @@ public struct ShellResult: Sendable {
 
 enum ShellError: LocalizedError {
     case launchFailed(String)
+    /// The child wrote more than `Shell.outputLimit` allows. It was stopped and its output dropped.
+    case outputLimitExceeded(Int)
 
     var errorDescription: String? {
         switch self {
         case .launchFailed(let why): return "Failed to launch process: \(why)"
+        case .outputLimitExceeded(let limit): return "The process wrote more than \(limit) bytes and was stopped"
         }
     }
 }
@@ -96,16 +99,33 @@ public extension ShellRunning {
 /// drained. A command that finished before cancellation landed returns its
 /// normal result. The per-call timeout watchdog (exit 124) is unchanged.
 public struct Shell: ShellRunning {
+    /// The most bytes (stdout and stderr together) a child run by the current task may write. Set it around a call
+    /// whose output is not trusted: all of it is held in memory.
+    @TaskLocal static var outputLimit: Int?
+
+    /// When set, a result holds only this much of the end of stdout and of stderr. For a long-running child whose
+    /// stdout is read as it is written, so that nothing needs all of it afterwards.
+    @TaskLocal static var retainedOutputBytes: Int?
+
     /// Seconds a child gets to honour SIGTERM before it is killed outright.
     let killGracePeriod: TimeInterval
+    /// Stop the child's whole process group, not only the child: for commands that start processes of their own
+    /// (a task's script), which would otherwise live on and hold the output pipes open.
+    let killsProcessGroup: Bool
+    /// Seconds the pipes get to reach end-of-file after the child has exited, before they are given up on.
+    let drainPeriod: TimeInterval = 5
 
     public init() {
         self.init(killGracePeriod: 5)
     }
 
-    init(killGracePeriod: TimeInterval) {
+    init(killGracePeriod: TimeInterval, killsProcessGroup: Bool = false) {
         self.killGracePeriod = killGracePeriod
+        self.killsProcessGroup = killsProcessGroup
     }
+
+    /// The shell tasks run on this Mac with.
+    public static let processGroup = Shell(killGracePeriod: 5, killsProcessGroup: true)
 
     public func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
         try await execute(argv, input: nil, cwd: cwd, timeout: timeout)
@@ -155,18 +175,31 @@ public struct Shell: ShellRunning {
         // Accumulate concurrently so large outputs cannot deadlock the pipes. Each reader signals at end-of-file, and the result
         // is read only after both have. Without that, a reader still holding its last chunk could run after the
         // snapshot, losing the output.
-        let outData = DataAccumulator()
-        let errData = DataAccumulator()
+        let outData = DataAccumulator(tailBytes: Self.retainedOutputBytes)
+        let errData = DataAccumulator(tailBytes: Self.retainedOutputBytes)
         let outDecoder = UTF8ChunkDecoder()
         let outEOF = OneShotSignal()
         let errEOF = OneShotSignal()
-        readPipe(outPipe.fileHandleForReading) { chunk in
+        let limit = Self.outputLimit
+        let received = Mutex(0)
+        let overLimit: @Sendable (Int) -> Bool = { count in
+            guard let limit else { return false }
+            let over = received.withLock { total -> Bool in
+                total += count
+                return total > limit
+            }
+            if over { terminate(process) }
+            return over
+        }
+        let outReader = readPipe(outPipe.fileHandleForReading) { chunk in
+            guard !overLimit(chunk.count) else { return }
             outData.append(chunk)
             if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
         } onEnd: {
             outEOF.fire()
         }
-        readPipe(errPipe.fileHandleForReading) { chunk in
+        let errReader = readPipe(errPipe.fileHandleForReading) { chunk in
+            guard !overLimit(chunk.count) else { return }
             errData.append(chunk)
         } onEnd: {
             errEOF.fire()
@@ -182,6 +215,15 @@ public struct Shell: ShellRunning {
         } catch {
             throw ShellError.launchFailed("\(first): \(error.localizedDescription)")
         }
+        // The status, where Linux saw the exit before Foundation did; `terminationStatus` cannot be read until then.
+        let seenStatus = Mutex<Int32?>(nil)
+        #if !canImport(Darwin)
+            let exitWatch = watchExit(of: process.processIdentifier) { status in
+                seenStatus.withLock { $0 = status }
+                exit.fire()
+            }
+            defer { exitWatch.cancel() }
+        #endif
         if let input, let inPipe {
             // Off the caller's task: a script larger than the pipe buffer
             // blocks until the child reads, and must not stall the wait below.
@@ -219,20 +261,33 @@ public struct Shell: ShellRunning {
         // so without this a cancelled caller would wait out the child's own
         // timeout (up to the 600s registration script). Terminating the child
         // unblocks the wait immediately; we still reap it and drain the pipes
-        // before throwing, so nothing leaks. The wait itself is never aborted —
-        // only the child's death ends it.
+        // before throwing, so nothing leaks. The wait for the child is never
+        // aborted — only the child's death ends it.
+        //
+        // Both pipes normally reach end-of-file as the child exits. A grandchild that keeps one open gets
+        // `drainPeriod`; with `killsProcessGroup`, cancellation reaches it at once. A process that left the group
+        // cannot be reached, so the readers are then abandoned rather than waited for.
         let wasCancelled = Mutex(false)
         await withTaskCancellationHandler {
             await exit.wait()
+            // Detached: a cancelled caller must not cut the drain short, and lose output.
+            let giveUp = Task.detached {
+                do {
+                    try await Task.sleep(for: .seconds(drainPeriod))
+                } catch {
+                    return  // cancelled: both pipes ended
+                }
+                if killsProcessGroup { terminate(process) }
+                outReader.abandon()
+                errReader.abandon()
+            }
+            await outEOF.wait()
+            await errEOF.wait()
+            giveUp.cancel()
         } onCancel: {
             wasCancelled.withLock { $0 = true }
             terminate(process)
         }
-
-        // Both pipes must reach end-of-file before their output is read. A grandchild that keeps a pipe open holds this
-        // wait, as it always has with the blocking read it replaces.
-        await outEOF.wait()
-        await errEOF.wait()
 
         // A command that finished before cancellation landed keeps its normal
         // result; one cut short by it surfaces as CancellationError, which the
@@ -240,8 +295,11 @@ public struct Shell: ShellRunning {
         if wasCancelled.withLock({ $0 }) {
             throw CancellationError()
         }
+        if let limit, received.withLock({ $0 }) > limit {
+            throw ShellError.outputLimitExceeded(limit)
+        }
 
-        let code = process.terminationStatus
+        let code = seenStatus.withLock { $0 } ?? process.terminationStatus
         let timedOut = didTimeOut.withLock { $0 }
         let actual = timedOut ? Int32(124) : code  // 124 = timeout convention
         return ShellResult(
@@ -254,13 +312,16 @@ public struct Shell: ShellRunning {
     /// SIGTERM a still-running child, then SIGKILL it if it ignores that: a
     /// child that traps SIGTERM would otherwise hang the caller forever.
     private func terminate(_ process: Process) {
-        guard process.isRunning else { return }
-        process.terminate()
         let pid = process.processIdentifier
+        // Foundation starts the child as the leader of its own group, which outlives it while it has members.
+        let group = killsProcessGroup && pid > 0 && kill(-pid, SIGTERM) == 0
+        guard group || process.isRunning else { return }
+        if process.isRunning { process.terminate() }
         let grace = killGracePeriod
         Task.detached {
             // This detached task is never cancelled; an early wake only sends SIGKILL sooner.
             try? await Task.sleep(for: .seconds(grace))
+            if group { kill(-pid, SIGKILL) }
             if process.isRunning { kill(pid, SIGKILL) }
         }
     }

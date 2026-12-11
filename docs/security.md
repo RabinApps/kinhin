@@ -6,7 +6,12 @@ What kinhin protects, what it leaves to you, and the settings to turn on if your
 
 ## The threat model
 
-Every job runs in a fresh VM or container that is deleted afterwards, but VMs run on the same Mac and (for Tart) the same virtual network. The risks that matter are a job reaching another job's VM, your LAN or your Mac; a job reading the credentials its runner registered with; and a job leaving something behind for a later job. Host mode (`runtime: host`) has no isolation at all: use it for repositories you fully trust.
+By default every job runs in a fresh VM or container that is deleted afterwards, but VMs run on the same Mac and (for Tart) the same virtual network. The risks that matter are a job reaching another job's VM, your LAN or your Mac; a job reading the credentials its runner registered with; and a job leaving something behind for a later job. Host mode (`runtime: host`) has no isolation at all: use it for repositories you fully trust.
+
+The [`isolation:` setting](isolation.md) decides how much a job gets. It is unreleased, and **unset it means `strict`**:
+one runner per VM, Softnet required for Tart VMs, no shared toolchain cache and `runner_user_sudo` ignored.
+`isolation: shared` keeps the old behaviour; the settings below that concern shared guests and the cache then matter.
+See [Isolation](isolation.md) for what each tier does and does not protect, including [tasks](tasks.md).
 
 ## If you run untrusted PRs: turn these on
 
@@ -15,6 +20,7 @@ requests off kinhin matters more than any setting below.
 
 | Setting                                    | Why                                                                                                                                                       |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isolation: strict` (default)              | Do not set `shared` or `none` for a fleet that runs untrusted code ([Isolation](isolation.md)).                                                           |
 | `tart_softnet: true`                       | Runner VMs reach the internet but not each other or your LAN ([setup](runtimes.md#isolating-runner-vms-from-each-other)).                                 |
 | `projects[].share_cache: false` (default)   | The shared cache is writable and holds code other jobs execute ([why](toolchains.md)).                                                                    |
 | Re-run `kinhin image prepare`              | Images baked by older builds still accept the default `admin` SSH password; a fresh prepare turns password login off.                                     |
@@ -23,7 +29,7 @@ requests off kinhin matters more than any setting below.
 
 ## Check your settings with doctor
 
-`kinhin doctor` (and the app's Diagnostics tab) reports the isolation posture: whether `tart_softnet` is on and `softnet` is installed, which accounts send a token over plain http, and which projects have `share_cache` on. Advisories are warnings and never make the report not-ready; the one hard failure is `tart_softnet: true` without `softnet` installed, because the fleet refuses to start in that state. `kinhin doctor --json` carries the same data under `security` (`softnetEnabled`, `softnetInstalled`, `ok`, `fix`, `insecureHTTPAccounts`, `sharedCacheWritable`, `warnings`).
+`kinhin doctor` (and the app's Diagnostics tab) reports the isolation posture: the `isolation:` setting in force, whether runner VMs boot behind Softnet and `softnet` is installed, which accounts send a token over plain http, and which projects have `share_cache` on. Advisories are warnings and never make the report not-ready; the one hard failure is Softnet that is required and not installed, whether by `tart_softnet: true` or because `strict` (the default) applies to a Tart VM, since those VMs would not boot. A fleet that runs no Tart VMs does not need it. `kinhin doctor --json` carries the same data under `security` (`softnetEnabled`, `softnetRequired`, `softnetInstalled`, `ok`, `fix`, `insecureHTTPAccounts`, `sharedCacheWritable`, `warnings`).
 
 ## What kinhin enforces
 
@@ -93,9 +99,19 @@ A runtime install you approve in
 - **Registration tokens can be seen by job code in some paths.** In a GitHub, Gitea or Forgejo guest with `runners_per_vm > 1`, every runner is registered before any starts, and the registration token (or a scale set's JIT config) reaches each runner through an owner-only file. GitHub runners read it into an environment variable, so it is in no process's arguments. Gitea and Forgejo's `register` still takes it as `--token`, so `ps` shows it while that runner registers, before any job runs. Single-runner guests and host-mode registrations pass the token as an argument while they register, and a single-runner scale-set runner keeps its JIT config in `run.sh`'s arguments while it runs. The Buildkite agent token and the GitLab runner token are not in arguments, but stay in the agent's environment for its whole life, and a GitLab job inherits it; with runner users, only that runner's own jobs can read it. Bitbucket starts each runner with its OAuth client secret in the arguments (`--OAuthClientSecret`), so a job can read it with `ps`; with `runners_per_vm > 1` that includes every sibling runner's secret. The Azure DevOps PAT is in the guest only while `config.sh` registers the agent. Scope those tokens narrowly.
 - **Runners that share an instance can read each other's credentials unless they run as separate users.** In a Tart VM or Linux container with `runners_per_vm > 1`, each runner runs as its own Unix user (`kinhin-rN`), and no sibling runner user can read its agent directory, work directory or credential files (`.credentials`, `.runner`), so a job cannot read a sibling runner's registration or take over its later jobs. The guest's SSH user can still read the agent and work directories, through their group on Linux and an ACL on macOS. Bitbucket is the exception for credentials: its OAuth client secret is a process argument, so a sibling runner's job can read it with `ps`. The user boundary does not cover everything either: jobs still share the guest's network and can see each other's processes, `runner_user_sudo: true` or access to the guest's Docker socket lets a job become root and read anything, and a single-runner guest or a host-mode runner runs every job as one user. Use `runners_per_vm: 1` for repositories whose code you do not trust. See [Runner users in shared guests](#runner-users-in-shared-guests).
 - **A macOS runner user's keychain lasts as long as its guest.** kinhin gives each `kinhin-rN` user in a macOS guest an unlocked keychain with an empty password, because a user with no keychain makes every Keychain write hang. An item a job saves there stays until the guest is deleted, so a later job that runs as the same user can read it. Use `runners_per_vm: 1` or delete what you import, such as a signing certificate, in the job that imported it.
-- **Docker runners keep Docker's default capabilities** (jobs commonly `apt-get` and `sudo`). kinhin adds a pids limit; for stronger isolation prefer Tart VMs.
-- **The toolchain cache is shared, writable and trusted by later jobs** when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
+- **Docker runners share one Linux kernel.** Under `strict` they drop all but a short list of capabilities and set `no-new-privileges`; under `shared` or `none` they keep Docker's defaults. A pool that runs Docker inside the container keeps its capabilities either way. For stronger isolation prefer Tart VMs.
+- **Gitea, Forgejo and Bitbucket `strict` runners can take a second job.** They do not deregister after a job, and the instance is deleted only after a short idle grace period.
+- **The task sandbox lets a task read most of your files**, and its denial of git hooks can be bypassed by renaming `.git` inside the task's `work/` directory, so never run git from outside on anything a task touched ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **A sandboxed task can read other processes' environment variables and arguments**, for your other programs such as `node`, Python and Homebrew tools (system binaries hide their variables). A concurrent task's `env`, tokens your programs inherited (the shell you start `kinhin task run` from without a daemon included), and the registration token a [host-route runner](isolation.md#ci-jobs-on-host-routes) takes as an argument while it registers are readable this way, and `network:` hosts give it somewhere to send them. `srt` offers no setting that closes this. A task's `secrets` are not exposed like this: each is an owner-only [file](tasks.md#secrets) in the run's own directory, removed after the run, and kinhin puts no value in a variable or an argument. A task whose script does is exposed again.
+- **A sandboxed task's `node` or `xcode` profile can poison shared caches**, a process that starts its own session outlives its run (still sandboxed), and a `network:` entry opens every port of that host. A name that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **Apple containers share a virtual network, under `strict` too.** One instance can connect to another's listening ports, and to your LAN.
+- **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)).
+- **Task VMs and containers:** one left by a crashed process runs until the next sweep (the daemon sweeps every minute), and Apple containers can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
+- **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
+- **Isolation is only partly verified against hostile jobs.** The task sandbox, `runner_sandbox` and strict Apple
+  containers were attacked on one Mac. Tart VMs, Softnet, Docker, host routes and the LAN were not
+  ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 
 ## What stays your responsibility
@@ -107,7 +123,8 @@ A runtime install you approve in
 
 ## Runner users in shared guests
 
-With `runners_per_vm` above 1 (on Tart VMs and Linux containers), each runner runs as its own
+Runners share a guest only under `isolation: shared` or `none` ([Isolation](isolation.md)). Then, with `runners_per_vm`
+above 1 (on Tart VMs and Linux containers), each runner runs as its own
 Unix user, `kinhin-r1`, `kinhin-r2`, and so on. This is on by default. Each user has its own primary group and a home
 directory only it can read; its agent and work directories are mode 0750 and no other runner user is in their group.
 The guest's SSH user keeps read access to them (on macOS through an ACL entry), so kinhin can still stream logs. See
@@ -144,6 +161,35 @@ jobs. Single-runner guests and host-mode runners are not affected by either sett
 
 If jobs need `sudo`, you can instead use `runners_per_vm: 1`, which gives each guest one runner, so no sibling's
 credentials are there to read. Later jobs can still reuse the guest and its files when `vm.ephemeral` is `false`.
+
+### Sandboxed runners
+
+`runner_sandbox: true` (top level of `config.yaml`; default off) puts each runner of a Linux guest in its own sandbox, so
+several jobs can share a VM with more between them than a Unix user. It applies only where the isolation mode is not
+`strict`, so set `isolation: shared`; the default (`strict`) already runs one job per VM and ignores it.
+
+- Every forge gives each runner its own user (`kinhin-rN`). GitLab, Buildkite, Azure DevOps and Bitbucket runners get a
+  private copy of their agent in `/opt/kinhin-runners/<runner>`.
+- Each runner has its own PID, mount and IPC namespaces and a private `/tmp`, `/var/tmp`, `/dev/shm` and `/run/lock`,
+  so it cannot list or signal another runner's processes or leave it a file or shared memory.
+- It has no supplementary groups, no capabilities and `no_new_privs` set, so `sudo` fails and `runner_user_sudo` is
+  ignored. The Docker, containerd and Podman sockets are masked. Jobs that need `apt-get` or Docker will fail.
+- It cannot log in again as its own user. A guest with `sshd` gets `DenyUsers kinhin-r*`
+  (`/etc/ssh/sshd_config.d/001-kinhin-runners.conf`), so a key a job adds to `authorized_keys` is of no use;
+  registration fails if kinhin cannot reload `sshd` and confirm the rule. The system D-Bus socket and `/run/user` are
+  hidden, so a job cannot start work under a `systemd --user` manager. `cron` and `at` need their set-user-ID or
+  set-group-ID helpers, which `no_new_privs` disables.
+
+**This is weaker than one VM per job.** All runners share the guest's kernel and network: a kernel exploit defeats the
+sandbox, and runners can reach each other's listening ports and any network service in the guest. A service that runs
+commands for whoever connects (an SSH server other than OpenSSH's `sshd`, or a daemon with a local socket that your image
+adds) is a way out of the sandbox. Keep `strict` for code
+you do not trust, including fork pull requests: with `isolation: shared`, a fork's job can be handed to a shared guest.
+A runner that serves more than one job keeps its work directory between them; nothing is wiped per job.
+
+It needs a Linux guest with util-linux and `CAP_SYS_ADMIN`: a Tart Linux VM, or an Apple container (kinhin adds the
+capability). Elsewhere, including macOS guests and Docker containers, registration fails rather than running without a
+sandbox. Host mode ignores the setting.
 
 ## For maintainers: CI and releases
 

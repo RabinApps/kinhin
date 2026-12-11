@@ -149,7 +149,8 @@ of them together (every container pool's counted) must fit in `max_runners`.
 
 Apple's limit of two macOS VMs per Mac covers idle runners too, so the `min_idle` values of macOS Tart images (the
 top-level image and every `images:` entry, unless their `base_image` is a curated Linux image) must add up to 2 or
-less; the loader rejects more. On most Macs `runtimes.budget` gives Tart a `pool_cap` of 2 as well.
+less; the loader rejects more. On most Macs `runtimes.budget` gives Tart a `pool_cap` of 2 as well. [Task](tasks.md#sharing-the-mac-with-ci)
+VMs share the limit, and the fleet gives an idle runner up to a waiting task.
 
 That limit is the trade-off. With one idle runner for `macos-27` and one for `macos-27-xcode`, both macOS slots are
 taken by idle runners:
@@ -288,11 +289,12 @@ the engine stays paused rather than treat silence as "nothing to do".
 
 Every status surface (menu bar, Fleet tab, `kinhin status`, Siri) shows how old the queue numbers are, so a paused
 snapshot never looks fresh during an outage. `kinhin status --json` exposes `paused`, `autoResume`, `draining`,
-`pollInterval` and `queueAgeSeconds`.
+`runningTasks`, `pollInterval` and `queueAgeSeconds`.
 
 ## Job density
 
-`runners_per_vm` is the density knob: with the default `1`, each job gets its own VM (most
+`runners_per_vm` is the density knob. It takes effect under `isolation: shared` or `none`: `strict`, the default when
+`isolation:` is unset, runs one runner per VM ([Isolation](isolation.md)). With the default `1`, each job gets its own VM (most
 isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. In a Tart VM or Linux container, each of those runners
 runs as its own Unix user, with its own copy of the toolchain state ([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)); Bitbucket's OAuth secret stays readable by sibling runners' jobs. Small
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`

@@ -25,10 +25,11 @@ extension ConfigLoader {
                 throw ConfigError.invalid("duplicate projects pattern '\(pattern)'")
             }
             let toolchains = try partial.toolchains.map { try Self.parseToolchains($0) }
+            let isolation = try parseIsolation(partial.isolation, key: "projects '\(pattern)' isolation")
             projects.append(
                 KinhinConfig.ProjectConfig(
                     pattern: pattern, repoFile: partial.repoFile ?? false, toolchains: toolchains,
-                    shareCache: partial.shareCache == true ? true : nil))
+                    shareCache: partial.shareCache == true ? true : nil, isolation: isolation))
         }
         return projects
     }

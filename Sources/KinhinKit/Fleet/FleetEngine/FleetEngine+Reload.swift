@@ -16,6 +16,11 @@ extension FleetEngine {
     public static func restartRequired(from old: KinhinConfig, to new: KinhinConfig) -> Bool {
         // The Tart switch lives in `runtimes:` but feeds the frozen config's warm and `min_idle` floors.
         if old.tartEnabled != new.tartEnabled { return true }
+        // Route and project `isolation:` is read from the frozen config, so an edit to it needs a rebuild.
+        if isolationOverrides(old) != isolationOverrides(new) { return true }
+        // The host runtime is built with its sandbox mode, which a route moving to `host` can change by inheritance
+        // without editing any `isolation:`.
+        if old.hostSandboxMode != new.hostSandboxMode { return true }
         var a = old
         var b = new
         a.runtimes = nil
@@ -38,6 +43,16 @@ extension FleetEngine {
         a.telemetry = .default
         b.telemetry = .default
         return a != b
+    }
+
+    private static func isolationOverrides(_ config: KinhinConfig) -> [String] {
+        let routes = (config.runtimes?.routes ?? []).compactMap { route in
+            route.isolation.map { "route \(route.pattern) \($0.rawValue)" }
+        }
+        let projects = config.projects.compactMap { project in
+            project.isolation.map { "project \(project.pattern) \($0.rawValue)" }
+        }
+        return (routes + projects).sorted()
     }
 
     /// The frozen config this engine instance was built with — read live
@@ -66,6 +81,8 @@ extension FleetEngine {
             reconcile.cancel()
             await drain([reconcile], timeout: lifecycleDrainTimeout)
         }
+        // The replacement asks for its own places in line.
+        instanceLedger?.withdrawFleetTickets()
         let tasks = lifecycleTasks.withLock { tasks -> [Task<Void, Never>] in
             defer { tasks.removeAll() }
             return Array(tasks.values)

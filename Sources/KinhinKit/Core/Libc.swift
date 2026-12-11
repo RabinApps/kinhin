@@ -5,6 +5,7 @@ import Foundation
     import Darwin
 
     let streamSocketType = SOCK_STREAM
+    func systemOpen(_ path: String, _ flags: Int32, _ mode: mode_t = 0) -> Int32 { Darwin.open(path, flags, mode) }
     func systemClose(_ fd: Int32) -> Int32 { Darwin.close(fd) }
     func systemBind(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
         Darwin.bind(fd, address, length)
@@ -23,6 +24,7 @@ import Foundation
     import Glibc
 
     let streamSocketType = Int32(SOCK_STREAM.rawValue)
+    func systemOpen(_ path: String, _ flags: Int32, _ mode: mode_t = 0) -> Int32 { Glibc.open(path, flags, mode) }
     func systemClose(_ fd: Int32) -> Int32 { Glibc.close(fd) }
     func systemBind(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
         Glibc.bind(fd, address, length)

@@ -142,8 +142,12 @@ final class MacToolchainsTests: XCTestCase {
         // Opt-in route: mount.
         try await runtime.provision(
             id: "kinhin-b",
-            route: RepoRoute(repo: "r", image: "tahoe-base", ephemeral: true, bootTimeout: 300, cacheMount: true))
-        XCTAssertEqual(tart.runMounts.last, [ToolchainCacheMount.tartDirectorySpec], "share_cache on → cache mounted")
+            route: RepoRoute(
+                repo: "r", image: "tahoe-base", ephemeral: true, bootTimeout: 300, cacheMount: true,
+                isolation: .make(.off, explicit: true)))
+        XCTAssertEqual(
+            tart.runMounts.last, [ToolchainCacheMount.tartDirectorySpec],
+            "isolation: none → the shared cache itself is mounted")
     }
 
     func testSharesToolchainCacheComesFromProjects() throws {
@@ -178,7 +182,8 @@ final class MacToolchainsTests: XCTestCase {
         try await runtime.provision(
             id: "kinhin-c",
             route: RepoRoute(
-                repo: "r", image: "p-img", ephemeral: true, bootTimeout: 300, cacheMount: true, cacheScope: "p-img"))
+                repo: "r", image: "p-img", ephemeral: true, bootTimeout: 300, cacheMount: true, cacheScope: "p-img",
+                isolation: .make(.off, explicit: true)))
         XCTAssertEqual(tart.runMounts.last, [ToolchainCacheMount.tartDirectorySpec(scope: "p-img")])
     }
 

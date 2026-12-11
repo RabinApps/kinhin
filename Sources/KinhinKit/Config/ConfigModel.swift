@@ -89,6 +89,8 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Nil/false = job users get no sudo (see docs/security.md). Single-runner guests and host mode are unaffected:
     /// their jobs run as the guest's or the Mac's own user.
     public var runnerUserSudo: Bool?
+    /// `runner_sandbox`: sandbox each runner of a Linux guest that is not `strict` (`RunnerBootstrap+Sandbox.swift`).
+    public var runnerSandbox: Bool?
     /// Reserve headroom on the host so your Mac stays responsive.
     public var reserve: Reserve
     /// Apple-container runtime settings (nil → feature off; VMs always used).
@@ -129,6 +131,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var alerts: AlertsConfig = .default
     /// Whether and how prepared images follow their registry (`image_updates:`): notify by default.
     public var imageUpdates: ImageUpdatesConfig = .default
+    /// Scheduled and ad-hoc tasks (`tasks:`): run by the daemon's task scheduler, see `Tasks/`.
+    public var tasks: [TaskDefinition] = []
     /// General `runs-on:` names (`placement:`): off unless `enabled: true`.
     public var placement: PlacementConfig = .off
     /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
@@ -136,6 +140,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Where Tart, Apple container and kinhin's caches keep their data (`tart_home:`, `container_app_root:`,
     /// `registry_cache_path:`, `toolchain_cache_path:`). Empty = every default location.
     public var storage: StorageConfig = .init()
+
+    /// Fleet-wide `isolation:` (`strict`, `shared` or `none`); nil = decided per job by its origin. A project or a
+    /// `runtimes.routes` entry may override it. See `IsolationPolicy`.
+    public var isolation: IsolationMode? = nil
 
     /// True when any project mounts the host toolchain cache into its runners.
     public var sharesToolchainCache: Bool { projects.contains { $0.shareCache == true } }
@@ -400,6 +408,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
         case runnerUserSudo = "runner_user_sudo"
+        case runnerSandbox = "runner_sandbox"
         case reserve
         case container
         case docker
@@ -413,8 +422,10 @@ public struct KinhinConfig: Sendable, Equatable {
         case telemetry
         case alerts
         case imageUpdates = "image_updates"
+        case tasks
         case placement
         case toolchains
+        case isolation
     }
 
     public static let `default` = KinhinConfig(

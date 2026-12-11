@@ -359,7 +359,8 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
     }
 
     /// The shared layout (host mode), with `~/actions-runner` in the scratch home. `hostMode` drops runner 1's `cd`
-    /// as `HostRuntime` does, so the script starts in the agent directory.
+    /// as `HostRuntime` does, so the script starts in the agent directory. `nohup` is a shell function here: the real
+    /// one exits 127 under `sudo` on macOS, as in a kinhin runner user's CI job, and `run.sh` would never start.
     func testSharedLayoutSkipsAFailedSlotAndFailsOnlyWhenAllFail() async throws {
         for (hostMode, failing) in [(false, [1]), (false, [2]), (true, [2]), (false, [1, 2])] {
             let harness = try makeHarness()
@@ -383,6 +384,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
                 export KH_FAIL_NAMES=\(q(failing.map { "n-r\($0)" }.joined(separator: " ")))
                 cd \(q(agent.path))
+                nohup() { trap '' HUP; exec "$@"; }
                 \(body)
                 wait
                 """

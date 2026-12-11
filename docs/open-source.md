@@ -75,6 +75,7 @@ someone can still open a pull request from a branch of your own repository once 
 dependencies can be compromised.
 
 ```yaml
+isolation: strict    # the default when unset (unreleased)
 tart_softnet: true   # runner VMs reach the internet, not each other or your LAN
 runners_per_vm: 1    # one job per VM: jobs never share a filesystem
 vm:

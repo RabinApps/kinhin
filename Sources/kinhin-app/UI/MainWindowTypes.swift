@@ -38,9 +38,11 @@ func shouldQuitOnMainWindowClose(launchMode: LaunchMode) -> Bool {
 /// wizard, with no sidebar (`MainTabsModel.isGatedBySetup`).
 enum MainSection: String, CaseIterable {
     case fleet
+    case tasks
     case runtimes
     case accounts
     case toolchains
+    case isolation
     case diagnostics
     case settings
 
@@ -48,6 +50,8 @@ enum MainSection: String, CaseIterable {
     var symbol: String {
         switch self {
         case .fleet: return "server.rack"
+        case .tasks: return "clock"
+        case .isolation: return "lock.shield"
         case .runtimes: return "cpu"
         case .accounts: return "person.2"
         case .toolchains: return "wrench.and.screwdriver"
@@ -59,6 +63,8 @@ enum MainSection: String, CaseIterable {
     var label: String {
         switch self {
         case .fleet: return String(localized: "Fleet", bundle: .l10n, comment: "Sidebar section title")
+        case .tasks: return String(localized: "Tasks", bundle: .l10n, comment: "Sidebar section title")
+        case .isolation: return String(localized: "Isolation", bundle: .l10n, comment: "Sidebar section title")
         case .runtimes: return String(localized: "Runtimes", bundle: .l10n, comment: "Sidebar section title")
         case .accounts: return String(localized: "Accounts", bundle: .l10n, comment: "Sidebar section title")
         case .toolchains: return String(localized: "Toolchains", bundle: .l10n, comment: "Sidebar section title")
@@ -76,6 +82,7 @@ enum DiagnosticsPane: String, CaseIterable {
     case benchmarks
     case containers
     case tools
+    case isolation
 
     var label: String {
         switch self {
@@ -85,6 +92,8 @@ enum DiagnosticsPane: String, CaseIterable {
             return String(localized: "Benchmarks", bundle: .l10n, comment: "Diagnostics sub-section title")
         case .containers:
             return String(localized: "Containers", bundle: .l10n, comment: "Diagnostics sub-section title")
+        case .isolation:
+            return String(localized: "Isolation", bundle: .l10n, comment: "Diagnostics sub-section title")
         case .tools: return String(localized: "Tools", bundle: .l10n, comment: "Diagnostics sub-section title")
         }
     }

@@ -45,6 +45,9 @@ extension SelfUpdate {
         var installedVersion: @Sendable (String) async -> String?
         var findExecutable: @Sendable (String) -> String? = { Paths.findExecutable(named: $0) }
         var say: @Sendable (String) -> Void
+        /// Where the verified installer waits to be run: not the temporary directory, which sandboxed tasks of some
+        /// profiles can write.
+        var stagingDirectory: URL = Paths.stateDirectory
 
         public static func live(say: @escaping @Sendable (String) -> Void) throws -> Context {
             let executable = try InstallSource.currentExecutable()
@@ -138,7 +141,7 @@ extension SelfUpdate {
             }
         }
         let script = try await installScript(of: release)
-        let folder = FileManager.default.temporaryDirectory
+        let folder = context.stagingDirectory
             .appendingPathComponent("kinhin-update-\(UUID().uuidString)", isDirectory: true)
         try Paths.createPrivateDirectory(folder)
         defer {
@@ -152,6 +155,8 @@ extension SelfUpdate {
         var environment = context.environment
         for name in ["INSTALL_DIR", "BIN_DIR", "KINHIN_DATA_DIR", "KINHIN_VERSION"] { environment[name] = nil }
         environment["BIN_DIR"] = context.binDirectory
+        // install.sh downloads and checks the release below `TMPDIR`, before it installs it.
+        environment["TMPDIR"] = folder.path
         var argv = ["/bin/bash", file.path, release.version.tag]
         switch context.source {
         case .app(let app):
