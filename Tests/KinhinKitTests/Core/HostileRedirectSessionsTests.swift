@@ -10,6 +10,14 @@ import XCTest
 /// http) on its production session. Each test builds the session the way the client builds it for production and
 /// hands it a hostile 3xx.
 final class HostileRedirectSessionsTests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        #if canImport(FoundationNetworking)
+            throw XCTSkip(
+                "swift-corelibs-foundation traps on a URLProtocol redirect, so the guard cannot be driven here")
+        #endif
+    }
+
     override func tearDown() {
         HostileProtocol.reset()
         super.tearDown()

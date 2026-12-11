@@ -69,7 +69,10 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
                 var next = URLRequest(url: target)
                 next.httpMethod = (status == 307 || status == 308) ? request.httpMethod : "GET"
                 next.allHTTPHeaderFields = request.allHTTPHeaderFields
-                client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+                #if !canImport(FoundationNetworking)
+                    // swift-corelibs-foundation traps on a protocol-reported redirect, so Linux gets the 3xx as is.
+                    client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+                #endif
                 // A session that refuses the redirect carries on with this 3xx as the answer; one that follows
                 // it stops this load first, so the rest is ignored.
             }

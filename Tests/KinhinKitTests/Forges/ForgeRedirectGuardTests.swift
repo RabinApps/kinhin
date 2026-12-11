@@ -10,6 +10,14 @@ import XCTest
 /// same host, or https down to http. Runs through a real URLSession built the way production builds it, so the
 /// delegate (`ForgeHTTP.RedirectGuard`) is the one that decides.
 final class ForgeRedirectGuardTests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        #if canImport(FoundationNetworking)
+            throw XCTSkip(
+                "swift-corelibs-foundation traps on a URLProtocol redirect, so the guard cannot be driven here")
+        #endif
+    }
+
     override func tearDown() {
         HostileProtocol.reset()
         super.tearDown()

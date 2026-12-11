@@ -18,7 +18,8 @@ final class BoundedResponseTests: XCTestCase {
     private static let needsStreaming = [
         "testAnEndlessBodyIsCutOffAtTheCap", "testADeclaredLengthOverTheCapIsRefusedBeforeTheBody",
         "testForgeTransportCutsOffAnEndlessBodyWithoutRetrying", "testAPerCallCapCannotRaiseTheTransportCap",
-        "testGitHubCutsOffAnEndlessBody", "testAJobLogIsCutOffAtItsCap", "testAnEndlessRepoFileIsAbortedPastTheLimit_",
+        "testGitHubCutsOffAnEndlessBody", "testAJobLogIsCutOffAtItsCap",
+        "testTheSignedLogDownloadOnAnotherHostIsCutOffToo", "testAnEndlessRepoFileIsAbortedPastTheLimit_",
         "testOllamaCutsOffAnEndlessReply",
     ]
 
