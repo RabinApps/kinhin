@@ -227,6 +227,31 @@ final class ToolchainAddTests: XCTestCase {
         XCTAssertEqual(BakedImageStore(directory: workDir).record(for: "tahoe-base")?.toolchains, ["node@22"])
     }
 
+    func testAnOldMultiVersionRecordIsUpdatedWhenItIsNotAtTheRequestedVersion() async throws {
+        let url = workDir.appendingPathComponent("config.yaml")
+        try base.write(to: url, atomically: true, encoding: .utf8)
+        // Written by the code before entries were replaced: the image runs node@24, the last one listed.
+        BakedImageStore(directory: workDir).recordToolchains(
+            image: "tahoe-base", source: "src", toolchains: ["node@22", "node@24"])
+        let added = Locked<[String]>([])
+        let service = service(
+            url, updateImage: { _, requested in added.withLock { $0.append(contentsOf: requested.entries) } })
+        let back = try await service.run(ids: ["node@22"], pool: nil)
+        XCTAssertEqual(back.image, .updated)
+        XCTAssertEqual(added.withLock { $0 }, ["node@22"])
+        XCTAssertEqual(BakedImageStore(directory: workDir).record(for: "tahoe-base")?.toolchains, ["node@22"])
+    }
+
+    func testAnOldMultiVersionRecordAtItsLastVersionIsLeftAlone() async throws {
+        let url = workDir.appendingPathComponent("config.yaml")
+        try base.write(to: url, atomically: true, encoding: .utf8)
+        BakedImageStore(directory: workDir).recordToolchains(
+            image: "tahoe-base", source: "src", toolchains: ["node@22", "node@24"])
+        let service = service(url, updateImage: { _, _ in XCTFail("the image is already at node@24") })
+        let report = try await service.run(ids: ["node@24"], pool: nil)
+        XCTAssertEqual(report.image, .alreadyThere)
+    }
+
     func testTheRecordHoldsOneEntryPerToolAfterAVersionChange() {
         XCTAssertEqual(ToolchainAdd.replacing(["node@24", "jq"], with: ["node@22"]), ["jq", "node@22"])
         XCTAssertEqual(ToolchainAdd.replacing([], with: ["jq", "yamllint"]), ["jq", "yamllint"])
