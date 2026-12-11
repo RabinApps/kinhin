@@ -29,17 +29,19 @@ struct VMTaskExecution: TaskExecution {
     static func start(
         guest: TaskGuest, address: String?, request: TaskExecutionRequest, slots: TaskInstanceSlots
     ) -> VMTaskExecution {
-        let (stream, continuation) = AsyncStream<String>.makeStream()
+        let output = TaskOutputQueue()
         let script = script(for: request)
         let process = Task<Int32, Error> {
-            defer { continuation.finish() }
-            let result = try await guest.stream(address, script) { continuation.yield($0) }
+            defer { output.finish() }
+            let result = try await Shell.$retainedOutputBytes.withValue(TaskOutputQueue.retainedBytes) {
+                try await guest.stream(address, script) { output.append($0) }
+            }
             try Task.checkCancellation()
             // The script's stderr is in stdout; what is left here is the transport itself failing.
-            if result.exitCode != 0, !result.stderr.isEmpty { continuation.yield(result.stderr) }
+            if result.exitCode != 0, !result.stderr.isEmpty { output.appendLast(result.stderr) }
             return result.exitCode
         }
-        return VMTaskExecution(output: stream, process: process, guest: guest, address: address, slots: slots)
+        return VMTaskExecution(output: output.stream, process: process, guest: guest, address: address, slots: slots)
     }
 
     /// The program the guest shell reads on stdin. The braces make it read all of it first, so a command in `run`

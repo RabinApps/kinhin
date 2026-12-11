@@ -39,29 +39,29 @@ public struct TaskLogBuffer: Sendable, Equatable {
     }
 
     private mutating func trimTail() {
-        var drop = tailCount - tailBytes
-        var removed = 0
-        while drop > 0, let first = tail.first {
-            let size = String(first).utf8.count
-            tail.removeFirst()
-            removed += size
-            drop -= size
+        let cut = Self.cut(tail, dropping: tailCount - tailBytes)
+        tail.removeSubrange(..<cut.end)
+        tailCount -= cut.bytes
+        droppedBytes += cut.bytes
+    }
+
+    /// Where the first `count` or more bytes of `text` end, on a character boundary, and how many bytes that is.
+    /// Found first and removed once: removing a character at a time moves the rest of the string every time.
+    private static func cut(_ text: String, dropping count: Int) -> (end: String.Index, bytes: Int) {
+        var end = text.startIndex
+        var bytes = 0
+        while bytes < count, end < text.endIndex {
+            bytes += text[end].utf8.count
+            text.formIndex(after: &end)
         }
-        tailCount -= removed
-        droppedBytes += removed
+        return (end, bytes)
     }
 
     /// The log as it reads: head, a marker when something was dropped, then tail.
     public var text: String {
-        var shown = tail
-        var dropped = droppedBytes
-        var extra = tailCount
-        while extra > tailBytes, let first = shown.first {
-            let size = String(first).utf8.count
-            shown.removeFirst()
-            extra -= size
-            dropped += size
-        }
+        let cut = Self.cut(tail, dropping: tailCount - tailBytes)
+        let shown = tail[cut.end...]
+        let dropped = droppedBytes + cut.bytes
         guard dropped > 0 else { return head + shown }
         return head + "\n… \(dropped) bytes of output omitted …\n" + shown
     }

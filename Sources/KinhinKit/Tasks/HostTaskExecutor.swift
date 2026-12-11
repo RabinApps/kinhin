@@ -41,19 +41,21 @@ public struct HostTaskExecutor: TaskExecutor {
             TaskSecretFiles.remove(secrets)
             throw error
         }
-        let (stream, continuation) = AsyncStream<String>.makeStream()
+        let output = TaskOutputQueue()
         let script = Self.script(for: request)
         let shell = self.shell
         let process = Task<Int32, Error> {
-            defer { continuation.finish() }
+            defer { output.finish() }
             // No timeout of its own: the runner enforces the task's timeout and cancels.
-            let result = try await shell.run(
-                Self.argv(), input: Data(script.utf8), cwd: workDirectory, timeout: TimeInterval(Int32.max),
-                onStdout: { continuation.yield($0) })
+            let result = try await Shell.$retainedOutputBytes.withValue(TaskOutputQueue.retainedBytes) {
+                try await shell.run(
+                    Self.argv(), input: Data(script.utf8), cwd: workDirectory, timeout: TimeInterval(Int32.max),
+                    onStdout: { output.append($0) })
+            }
             return result.exitCode
         }
         return HostTaskExecution(
-            output: stream, process: process, workDirectory: workDirectory, scratch: scratch, owner: owner)
+            output: output.stream, process: process, workDirectory: workDirectory, scratch: scratch, owner: owner)
     }
 
     /// `/usr/bin/env -i PATH=… HOME=… LANG=… /bin/sh -s`: nothing secret, nothing the task's author wrote.

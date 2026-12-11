@@ -42,12 +42,13 @@ public enum Paths {
             }
         } catch {
             // The temp file exists but is unusable; nothing else can have opened it.
-            bestEffort("paths", "removing \(temp.lastPathComponent)") { try FileManager.default.removeItem(at: temp) }
+            // Not named in the log: the name carries that of the file, which may be a secret's.
+            bestEffort("paths", "removing a temporary file") { try FileManager.default.removeItem(at: temp) }
             throw error
         }
         guard rename(temp.path, url.path) == 0 else {
             let code = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            bestEffort("paths", "removing \(temp.lastPathComponent)") { try FileManager.default.removeItem(at: temp) }
+            bestEffort("paths", "removing a temporary file") { try FileManager.default.removeItem(at: temp) }
             throw code
         }
     }

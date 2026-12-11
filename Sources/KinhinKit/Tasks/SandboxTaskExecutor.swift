@@ -42,27 +42,29 @@ public struct SandboxTaskExecutor: TaskExecutor {
             directory.remove()
             throw error
         }
-        let (stream, continuation) = AsyncStream<String>.makeStream()
+        let output = TaskOutputQueue()
         let shell = self.shell
         let work = directory.work
         let process = Task<Int32, Error> {
-            defer { continuation.finish() }
+            defer { output.finish() }
             let blocked = Locked<String?>(nil)
             // No timeout of its own: the runner enforces the task's timeout and cancels.
-            let result = try await shell.run(
-                launch.argv, input: Data(), cwd: work, timeout: TimeInterval(Int32.max),
-                onStdout: { chunk in
-                    if let line = SandboxLimit.explanation(forOutput: chunk) { blocked.withLock { $0 = line } }
-                    continuation.yield(chunk)
-                })
+            let result = try await Shell.$retainedOutputBytes.withValue(TaskOutputQueue.retainedBytes) {
+                try await shell.run(
+                    launch.argv, input: Data(), cwd: work, timeout: TimeInterval(Int32.max),
+                    onStdout: { chunk in
+                        if let line = SandboxLimit.explanation(forOutput: chunk) { blocked.withLock { $0 = line } }
+                        output.append(chunk)
+                    })
+            }
             if result.exitCode != 0 {
                 // The script's stderr is in stdout; what is left here is `srt` itself failing to start it.
-                if !result.stderr.isEmpty { continuation.yield(result.stderr) }
-                if let line = blocked.withLock({ $0 }) { continuation.yield("\(line)\n") }
+                if !result.stderr.isEmpty { output.appendLast(result.stderr) }
+                if let line = blocked.withLock({ $0 }) { output.appendLast("\(line)\n") }
             }
             return result.exitCode
         }
         return HostTaskExecution(
-            output: stream, process: process, workDirectory: work, scratch: directory.root, owner: owner)
+            output: output.stream, process: process, workDirectory: work, scratch: directory.root, owner: owner)
     }
 }
