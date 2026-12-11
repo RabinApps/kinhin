@@ -160,6 +160,9 @@ public enum RPCError: LocalizedError {
     case connectionFailed(String)
     case timeout
     case rejected(String)
+    case responseTooLarge
+    case alreadyServing(String)
+    case unsafeSocketPath(String)
 
     public var errorDescription: String? {
         switch self {
@@ -171,6 +174,9 @@ public enum RPCError: LocalizedError {
         case .connectionFailed(let path): return "could not connect to daemon at \(path) — is `kinhin daemon` running?"
         case .timeout: return "daemon did not answer in time"
         case .rejected(let why): return "daemon rejected the request: \(why)"
+        case .responseTooLarge: return "daemon answered with more data than a response may hold"
+        case .alreadyServing(let path): return "another daemon is already serving \(path)"
+        case .unsafeSocketPath(let path): return "\(path) is not a socket directory or socket owned by this user"
         }
     }
 }
