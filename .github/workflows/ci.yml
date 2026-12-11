@@ -101,7 +101,7 @@ jobs:
         # request can reach (`[runner] swift` in trimtest.toml gives it the swiftbuild flags), so a change that touches
         # one target runs only what it can affect. Pushes, the nightly run and manual dispatches run the whole package.
         run: |
-          curl -fsSL https://raw.githubusercontent.com/RabinApps/trimtest/v0.1.6/install.sh | TRIMTEST_VERSION=v0.1.6 sh
+          curl -fsSL https://raw.githubusercontent.com/RabinApps/trimtest/v0.1.8/install.sh | TRIMTEST_VERSION=v0.1.8 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Run tests
