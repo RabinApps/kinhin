@@ -119,13 +119,15 @@ jobs:
         # blocked test and frame instead of dying at the timeout with no diagnosis.
         env:
           EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # The commit the pull request run started from, not the base branch, which moves: a PR merged while its job
+          # was queued would otherwise have nothing left to compare.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -o pipefail
           swift package clean
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
-              "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2700
+              "$HOME/.local/bin/trimtest" run --base "$BASE_SHA" --timeout 2700
           else
             bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
               "$HOME/.local/bin/trimtest" run --full --timeout 2700
