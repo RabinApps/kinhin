@@ -41,12 +41,38 @@ public enum ToolchainCacheMount {
     /// project's downloads whichever runtime it runs on. Best-effort: the
     /// directory is created on demand so a fresh install cannot fail the run.
     static func hostDirectory(scope: String?) -> URL {
-        let directory =
-            scope.map { Paths.toolchainCache.appendingPathComponent($0, isDirectory: true) } ?? Paths.toolchainCache
+        hostDirectory(scope: scope, in: Paths.toolchainCache)
+    }
+
+    /// `hostDirectory(scope:)` under an explicit cache `root` (tests).
+    static func hostDirectory(scope: String?, in root: URL) -> URL {
+        let directory = scope.map { root.appendingPathComponent(safeScopeName($0), isDirectory: true) } ?? root
         bestEffort("cache", "creating the cache directory \(directory.path)") {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         return directory
+    }
+
+    /// A scope as exactly one safe directory name. Real scopes are image keys (letters, digits, `-`), but the value is
+    /// joined onto a host path that a guest-writable tree sits under and that goes into a `name:path` mount spec, so
+    /// anything else is escaped, never trusted: `/` or `..` would climb out of the cache, an empty scope would be the
+    /// whole cache, and `:` would split the spec. Every byte outside `[A-Za-z0-9._-]` becomes `%XX` (and `%` itself, so
+    /// two different scopes never share a directory); `.` and `..` and the empty scope are escaped too; a name too long
+    /// for a file name is cut and given a hash of the full value.
+    static func safeScopeName(_ scope: String) -> String {
+        let safe = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".utf8)
+        var name = ""
+        for byte in scope.utf8 {
+            name += safe.contains(byte) ? String(UnicodeScalar(byte)) : "%" + String(format: "%02X", byte)
+        }
+        if name.isEmpty { return "%" }
+        if name == "." || name == ".." { name = name.replacingOccurrences(of: ".", with: "%2E") }
+        if name.utf8.count > 128 {
+            var hash: UInt64 = 0xcbf2_9ce4_8422_2325  // FNV-1a
+            for byte in scope.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
+            name = String(name.prefix(100)) + "%" + String(hash, radix: 16)
+        }
+        return name
     }
 
     /// Absolute guest-side path of the shared cache in macOS guests.
