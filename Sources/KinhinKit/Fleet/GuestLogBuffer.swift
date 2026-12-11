@@ -41,6 +41,7 @@ enum StepLogTail {
         while [ "$SECONDS" -lt 21600 ]; do
           for f in "$HOME"/actions-runner*/_diag/pages/*.log /opt/actions-runner*/_diag/pages/*.log \
                    "$HOME"/azure-agent/*/_diag/pages/*.log /opt/azure-agent/*/_diag/pages/*.log \
+                   "$HOME"/azure-agents/*/_diag/pages/*.log /opt/azure-agents/*/_diag/pages/*.log \
                    "$HOME"/gitea-runner/run-*/joblogs/*.log /opt/gitea-runner/run-*/joblogs/*.log; do
             [ -f "$f" ] || continue
             k="$(printf '%s' "$f" | tr '/ ' '__')"
@@ -59,11 +60,14 @@ enum StepLogTail {
               # A header only when the file changes: one file's bytes stay contiguous, so a multi-byte
               # character split across two chunks is not cut by a header.
               if [ "$last" != "$f" ]; then
-                # The runner (actions-runner is 1, actions-runner-N is N; anything else 1) and the job the page
-                # belongs to (the page's name up to the first underscore: the job's timeline id), so several
+                # The runner (actions-runner is 1, actions-runner-N is N, an Azure agent <name>-rN is N; anything
+                # else 1) and the job the page belongs to (the page's name up to the first underscore: the job's timeline id), so several
                 # runners on one VM, and the successive jobs of a non-ephemeral runner, stay apart.
                 case "$f" in
                   */actions-runner-[0-9]*/*) r="${f#*/actions-runner-}"; r="${r%%/*}" ;;
+                  */azure-agent*/*-r[0-9]*/_diag/*)
+                    r="${f%/_diag/*}"; r="${r##*-r}"
+                    case "$r" in *[!0-9]*) r=1 ;; esac ;;
                   *) r=1 ;;
                 esac
                 b="${f##*/}"; b="${b%.log}"; b="${b%%_*}"

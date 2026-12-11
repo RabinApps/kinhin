@@ -254,6 +254,132 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         XCTAssertTrue(result.output.contains("JAVA_HOME=\(root.path)/jdk\n"), result.output)
     }
 
+    // MARK: - Several runners in one guest
+
+    /// Runs the isolated script for two runners with the privileged commands stubbed on PATH (each logs its argv),
+    /// homes and runner directories in the scratch directory. Not covered: real users, ownership and `ps`.
+    private func runIsolated(os: String, startScript: String) throws -> (outcome: Outcome, calls: [String]) {
+        let stubs: [String: String] = [
+            "sudo": """
+            echo "sudo $*" >> "$KTEST_HOME/calls"
+            while [ $# -gt 0 ]; do
+              case "$1" in -H|-n) shift ;; -u) shift 2 ;; --) shift; break ;; *) break ;; esac
+            done
+            case "$*" in "rm -f /etc/sudoers.d/"*) exit 0 ;; esac
+            exec "$@"
+            """,
+            "launchctl": "echo \"launchctl $*\" >> \"$KTEST_HOME/calls\"\nshift 2\nexec \"$@\"",
+            "runuser": "echo \"runuser $*\" >> \"$KTEST_HOME/calls\"\nshift 3\nexec \"$@\"",
+            "id": "case \"${1:-}\" in -u) echo 1000 ;; -un|-gn) echo admin ;; *) exit 1 ;; esac",
+            "uname": "echo \(os)",
+            "useradd": "for name; do :; done\nmkdir -p \"$KTEST_HOME/homes/$name\"",
+            "usermod": "exit 0",
+            "getent": "exit 2",
+            "dscl": "exit 0",
+            "chown": "exit 0",
+            "chmod": "case \"$1\" in +a|-N) exit 0 ;; esac\nexec /bin/chmod \"$@\"",
+            "security": "exit 0",
+        ]
+        let template = scratch.appendingPathComponent("home/bitbucket-runner")
+        for directory in ["stubs", "home/bitbucket-runner/bin", "homes"] {
+            try FileManager.default.createDirectory(
+                at: scratch.appendingPathComponent(directory), withIntermediateDirectories: true)
+        }
+        for (name, body) in stubs {
+            _ = try writeStubRunner("#!/bin/bash\n" + body + "\n", at: "stubs/\(name)")
+        }
+        _ = try writeStubRunner(startScript, at: "home/bitbucket-runner/bin/start.sh")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: template.path))
+        let runners = scratch.appendingPathComponent("runners")
+        let script = RunnerBootstrap.isolatedBitbucketRegistrationScript(
+            runners: [("kinhin-1-r1", "{ws}||{r1}|cli-1|sec'$1"), ("kinhin-1-r2", "{ws}|{repo}|{r2}|cli-2|sec-2")],
+            runtime: "auto", templateDirectory: "~/bitbucket-runner", startupGrace: 1,
+            directory: { runners.appendingPathComponent("kinhin-1-r\($0)").path }
+        )
+        .replacingOccurrences(
+            of: "kinhin_h=\"$(eval \"printf '%s' ~$1\")\"", with: "kinhin_h=\"$KTEST_HOME/homes/$1\""
+        )
+        .replacingOccurrences(of: "$kinhin_sudo mkdir -p /Users/", with: "$kinhin_sudo mkdir -p $KTEST_HOME/homes/")
+        let q = RunnerBootstrap.shellQuote
+        let home = q(scratch.appendingPathComponent("home").path)
+        let path = q(scratch.appendingPathComponent("stubs").path)
+        let outcome = try run("export HOME=\(home) PATH=\(path):/usr/bin:/bin\n" + script)
+        let calls = try String(contentsOf: scratch.appendingPathComponent("calls"), encoding: .utf8)
+        return (outcome, calls.split(separator: "\n").map(String.init))
+    }
+
+    func testSeveralRunnersEachStartAsTheirOwnUserFromTheirOwnCopy() throws {
+        for (os, runtime) in [("Linux", "linux-shell"), ("Darwin", "macos")] {
+            let (outcome, calls) = try runIsolated(
+                os: os,
+                startScript: """
+                    #!/bin/bash
+                    printf '%s\\n' "$@" > argv
+                    echo "$0" > launched
+                    echo "${KINHIN_BITBUCKET_BUNDLE:-unset}" > bundle
+                    exec sleep 4
+                    """)
+            XCTAssertEqual(outcome.status, 0, "\(os): \(outcome.output)")
+
+            for (runner, uuid, secret) in [(1, "{r1}", "sec'$1"), (2, "{r2}", "sec-2")] {
+                let directory = scratch.appendingPathComponent("runners/kinhin-1-r\(runner)")
+                let argv = try recordedArgv(runner: "kinhin-1-r\(runner)")
+                XCTAssertEqual(value(after: "--runnerUuid", in: argv), uuid)
+                XCTAssertEqual(value(after: "--OAuthClientSecret", in: argv), secret)
+                XCTAssertEqual(value(after: "--runtime", in: argv), runtime)
+                XCTAssertEqual(value(after: "--workingDirectory", in: argv), directory.path + "/work")
+                XCTAssertEqual(value(after: "--repositoryUuid", in: argv), runner == 2 ? "{repo}" : nil)
+                XCTAssertEqual(
+                    try String(contentsOf: directory.appendingPathComponent("launched"), encoding: .utf8),
+                    directory.path + "/bin/start.sh\n", "the runner starts from its own copy")
+                XCTAssertEqual(
+                    try String(contentsOf: directory.appendingPathComponent("bundle"), encoding: .utf8), "unset\n",
+                    "job steps must not inherit the credential bundle")
+                XCTAssertFalse(
+                    FileManager.default.fileExists(atPath: directory.path + "/.kinhin-secret"), "secret file left")
+                let prefix = os == "Linux" ? "runuser -u kinhin-r\(runner) --" : "sudo -H -u kinhin-r\(runner) --"
+                XCTAssertTrue(calls.contains { $0.hasPrefix(prefix) }, "\(calls)")
+            }
+            // `sudo` and `runuser` log their command lines: no secret may be in one.
+            XCTAssertFalse(calls.contains { $0.contains("sec'") || $0.contains("sec-2") }, "\(calls)")
+
+            try FileManager.default.removeItem(at: scratch.appendingPathComponent("runners"))
+            try FileManager.default.removeItem(at: scratch.appendingPathComponent("calls"))
+        }
+    }
+
+    func testSeveralRunnersFailRegistrationWithTheLogOfOneThatExits() throws {
+        let (outcome, _) = try runIsolated(
+            os: "Linux", startScript: "#!/bin/bash\necho \"java: command not found\"\nexit 127\n")
+
+        XCTAssertEqual(outcome.status, 1, outcome.output)
+        XCTAssertTrue(outcome.output.contains("bitbucket runner 'kinhin-1-r1' exited during start-up"), outcome.output)
+        XCTAssertTrue(outcome.output.contains("java: command not found"), outcome.output)
+        XCTAssertFalse(outcome.output.contains("runner(s) started"), outcome.output)
+    }
+
+    /// Only VMs and containers with several runners get users; one runner and the host keep the shared script.
+    func testOnlySharedGuestsIsolateTheirRunners() async throws {
+        let tokens = [
+            "kinhin-1": "{ws}||{r}|cli|sec", "kinhin-1-r1": "{ws}||{r1}|cli|sec", "kinhin-1-r2": "{ws}||{r2}|cli|sec",
+        ]
+        for count in 1...2 {
+            let tart = try await TartRuntime(tart: FakeTart(), bootTimeout: { 30 }).registrationScript(
+                forge: forge(), token: "", runnerTokens: tokens, name: "kinhin-1", runnerCount: count,
+                route: route, labels: nil)
+            let docker = try await DockerRuntime(shell: FakeShell(), image: "img", cpus: 2, memoryGB: 4)
+                .registrationScript(
+                    forge: forge(), token: "", runnerTokens: tokens, name: "kinhin-1", runnerCount: count,
+                    route: route, labels: nil)
+            let host = try await HostRuntime(shell: FakeShell(), agentDir: scratch).registrationScript(
+                forge: forge(), token: "", runnerTokens: tokens, name: "kinhin-1", runnerCount: count,
+                route: route, labels: nil)
+            XCTAssertEqual(tart.contains("kinhin-r2"), count == 2, tart)
+            XCTAssertEqual(docker.contains("kinhin-r2"), count == 2, docker)
+            XCTAssertFalse(host.contains("kinhin-r1"), host)
+        }
+    }
+
     // MARK: - Per-runtime wiring
 
     func testEachRuntimeUsesItsOwnRunnerPaths() async throws {
