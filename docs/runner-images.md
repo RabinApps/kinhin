@@ -270,7 +270,7 @@ want a newer one ([Linux images](upgrading-xcode-macos-images.md#linux-images)).
 | --- | --- | --- | --- |
 | `kinhin-ci-linux` | `ubuntu:24.04` | Nothing (the default) | Most jobs; install toolchains per job |
 | `kinhin-ci-linux-android` | `ubuntu:24.04` | JDK 17, Android SDK, NDK r26 | `./gradlew assembleDebug`, lint, unit tests |
-| `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system dependencies and browsers (pinned `playwright@1.65.2`) | Browser E2E without a per-job download, when the project uses that Playwright version |
+| `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system libraries and PostgreSQL ([`provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh)) | Browser E2E and database tests on a no-sudo runner |
 | `kinhin-ci-linux-docker` | `ubuntu:24.04` | Agents plus `docker: true` | `docker build`, `docker compose`, testcontainers |
 | `kinhin-ci-linux-x64` | `ubuntu:24.04`, `platform: linux/amd64` | Agents as x64 | x86_64-only toolchains, under Rosetta |
 
@@ -293,15 +293,11 @@ container:
 kinhin image prepare --container --pool linux-large-android
 ```
 
-A browser pool, baked once so no job downloads Chromium:
-
-```bash
-#!/bin/bash
-# container.provision_script — runs as root in a Debian/Ubuntu image
-apt-get update -qq
-apt-get install -y -qq --no-install-recommends ca-certificates curl nodejs npm
-npx --yes playwright@1.65.2 install --with-deps chromium firefox webkit
-```
+A web CI pool, baked once so no-sudo jobs need no `apt-get`: PostgreSQL (server binaries and `psql`), `unzip`, and the
+system libraries Playwright's Chromium, Firefox and WebKit need, from
+[`examples/linux-web-ci/provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh). The browsers themselves
+still download at job time into the runner user's cache; only the libraries need root. A missing WebKit library shows up
+in a job as `browserType.launch: Host system is missing dependencies to run browsers`.
 
 A Docker-in-Docker pool (testcontainers, `docker compose up`), which needs no script at all:
 

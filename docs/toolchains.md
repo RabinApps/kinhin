@@ -426,6 +426,11 @@ apt-get install -y --no-install-recommends curl xz-utils
 curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
 ```
 
+For web projects, [`examples/linux-web-ci/provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh) bakes
+what such jobs usually reach for next: the PostgreSQL server and client (`initdb` under `/usr/lib/postgresql/*/bin`,
+`psql`) and Playwright's system libraries for Chromium, Firefox and WebKit. Without them a job on a no-sudo runner fails
+at its own `apt-get` or `playwright install-deps` with `Permission denied`, or WebKit fails to launch.
+
 Put the toolchains themselves in `toolchains:` on the container section (or its pool), not in the script. That is the
 supported way to bake them, and it runs as root in the same bake. Then `kinhin image prepare --container`. Jobs on that
 image use the baked tools directly and do not need `kinhin-toolchain install`.
