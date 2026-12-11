@@ -59,7 +59,9 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             case "$1" in
               asuser) shift 2; exec "$@" ;;
               print) [ -e "$KH_STATE/pboard-$(echo "$2" | cut -d/ -f2)" ] ;;
-              bootstrap) touch "$KH_STATE/pboard-${2#user/}" ;;
+              bootstrap)
+                [ "${KH_LAUNCHCTL_BOOTSTRAP_FAIL:-}" != 1 ] || { echo "stubbed launchctl bootstrap failure" >&2; exit 5; }
+                touch "$KH_STATE/pboard-${2#user/}" ;;
             esac
             """,
             "runuser": "echo \"runuser $*\" >> \"$KH_LOG\"\nshift 3\nexec \"$@\"",
@@ -150,7 +152,8 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
     }
 
     private func run(
-        _ harness: Harness, os: String, failingSecurityCommand: String? = nil, failingRunners: [String] = []
+        _ harness: Harness, os: String, failingSecurityCommand: String? = nil, failingRunners: [String] = [],
+        failingPasteboard: Bool = false
     ) async throws -> (ShellResult, [String]) {
         var body = RunnerBootstrap.isolatedGitHubRegistrationBody(
             configureURL: "https://github.example/o/r", token: token, labels: ["a"], ephemeral: true, name: "n",
@@ -169,6 +172,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             export KH_LOG=\(q(harness.log.path)) KH_STATE=\(q(harness.root.appendingPathComponent("state").path))
             export KH_HOMES=\(q(harness.homes.path)) KH_OS=\(os)
             export KH_SECURITY_FAIL=\(q(failingSecurityCommand ?? ""))
+            export KH_LAUNCHCTL_BOOTSTRAP_FAIL=\(failingPasteboard ? 1 : 0)
             export KH_FAIL_NAMES=\(q(failingRunners.joined(separator: " ")))
             export HOME=\(q(harness.admin.path))
             export PATH=\(q(harness.root.appendingPathComponent("bin").path)):/usr/bin:/bin
@@ -300,6 +304,25 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 XCTAssertEqual(rerun.filter { $0.hasPrefix("security unlock-keychain") }.count, 2, "\(rerun)")
             }
         }
+    }
+
+    func testPasteboardSetupFailureWarnsButStillRegistersAndStartsRunners() async throws {
+        let harness = try makeHarness()
+        defer {
+            // Best-effort cleanup of the test's own temporary directory.
+            try? FileManager.default.removeItem(at: harness.root)
+        }
+
+        let (result, calls) = try await run(harness, os: "Darwin", failingPasteboard: true)
+
+        XCTAssertTrue(result.succeeded, "a pasteboard setup failure must not stop provisioning: \(result.stderr)")
+        XCTAssertTrue(result.stderr.contains("could not give kinhin-r1 a pasteboard"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("could not give kinhin-r2 a pasteboard"), result.stderr)
+        XCTAssertEqual(calls.filter { $0.hasPrefix("launchctl bootstrap ") }.count, 2, "\(calls)")
+        let registrations = calls.indices.filter { calls[$0].hasPrefix("config.sh --url") }
+        let starts = calls.indices.filter { calls[$0].hasPrefix("run.sh") }
+        XCTAssertEqual(registrations.count, 2, "Both runners still register: \(calls)")
+        XCTAssertEqual(starts.count, 2, "Both runners still start: \(calls)")
     }
 
     func testKeychainSetupFailureWarnsButStillRegistersAndStartsRunners() async throws {
