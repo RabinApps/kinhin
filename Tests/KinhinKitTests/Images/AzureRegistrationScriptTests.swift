@@ -397,6 +397,7 @@ final class AzureRegistrationScriptTests: XCTestCase {
             labels: nil)
         XCTAssertTrue(several.contains("'/opt/azure-agent/.'"), several)
         XCTAssertTrue(several.contains("kinhin-r2"), several)
+        XCTAssertTrue(several.contains("kinhin_as "), several)
         XCTAssertFalse(several.contains("AGENT_ALLOW_RUNASROOT"), "runner users are not root")
         XCTAssertFalse(several.contains("NOPASSWD"), several)
 
@@ -409,7 +410,8 @@ final class AzureRegistrationScriptTests: XCTestCase {
             .registrationScript(
                 forge: forge(), token: "pat-secret", runnerTokens: [:], name: "kinhin-1", runnerCount: 2,
                 route: route, labels: nil)
-        XCTAssertFalse(host.contains("kinhin-r1"), "host mode runs as the Mac's own user")
+        // Not by user name: the host's paths hold the Mac user's home, and CI's own user is a `kinhin-r1`.
+        XCTAssertFalse(host.contains("kinhin_as "), "host mode runs as the Mac's own user")
     }
 
     /// A capability value must stay one literal value: it is single-quoted into an `export`, never evaluated.
