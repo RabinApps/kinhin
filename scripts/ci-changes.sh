@@ -76,9 +76,13 @@ while IFS= read -r path; do
         npm/* | packaging/*)
             npm=true
             ;;
+        # npm/build.sh copies LICENSE into every package, so a change to it needs the npm job.
+        LICENSE*)
+            npm=true
+            ;;
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
         # npm/ and packaging/ have their own tests, which CI's npm job runs on every pull request.
-        skills/* | design/* | Tests/E2E/* | LICENSE* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
+        skills/* | design/* | Tests/E2E/* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
         # The website-check script itself.
         scripts/website-check.sh)
             website=true

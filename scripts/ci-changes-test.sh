@@ -87,6 +87,7 @@ expect_jobs true false false docs/guide.md
 expect_jobs true false false video/script/launch.json
 expect_jobs false true false npm/cli/bin/kinhin.js
 expect_jobs false true false packaging/homebrew/Casks/kinhin.rb
+expect_jobs false true false LICENSE
 expect_jobs false false false Sources/kinhin/Main.swift
 expect_jobs true true true Sources/KinhinKit/Core/Thing.swift
 expect_jobs true true true .github/workflows/ci.yml
