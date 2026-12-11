@@ -48,9 +48,7 @@ struct ToolchainBenchPlan: Sendable {
 
     static func plan(for tool: ToolchainEntry, platform: ToolchainPlatform) -> ToolchainBenchPlan {
         let selection = ToolchainCatalog.selection(from: .init(specs: [tool.id]), platform: platform)
-        var requires = tool.requires.map(\.toolID)
-        // mise installs Elixir without an Erlang on Linux; it is a prerequisite there, not part of the timing.
-        if platform == .linux, tool.id == "elixir" { requires.append("erlang") }
+        let requires = tool.requires.map(\.toolID)
         return ToolchainBenchPlan(
             id: tool.id, isStack: false, platform: platform, installer: describe(tool.installer(for: platform), tool),
             category: tool.category, requires: requires, selection: selection,

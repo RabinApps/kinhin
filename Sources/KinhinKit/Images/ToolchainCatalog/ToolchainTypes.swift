@@ -79,9 +79,13 @@ public enum ToolchainRequirement: String, Sendable, CaseIterable {
     case node
     case dotnet
     case java
+    case erlang
 
     /// The catalog tool id that satisfies this requirement.
     public var toolID: String { rawValue }
+
+    /// The command that shows the requirement is already installed.
+    var command: String { self == .erlang ? "erl" : rawValue }
 
     /// A `toolchains.specs` entry that satisfies it, for error messages.
     public var example: String {
@@ -89,6 +93,7 @@ public enum ToolchainRequirement: String, Sendable, CaseIterable {
         case .node: return "node@22"
         case .dotnet: return "dotnet"
         case .java: return "java@temurin-21"
+        case .erlang: return "erlang"
         }
     }
 }
