@@ -75,6 +75,10 @@ enum RPCHostile {
     /// Writes all of `data`; false when the peer is gone.
     @discardableResult
     static func writeAll(_ fd: Int32, _ data: Data) -> Bool {
+        // A peer that hung up must give EPIPE, not kill the test process: the default SIGPIPE only stays ignored
+        // once a real RPCServer has run in this process, and an isolated run has none.
+        var on: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         var offset = 0
         while offset < data.count {
             let n = data.withUnsafeBytes { write(fd, $0.baseAddress! + offset, data.count - offset) }
