@@ -147,6 +147,7 @@ public actor TaskScheduler {
         refreshDefinitions()
         await loadStatesIfNeeded()
         let disabled = await store.disabledTasks()
+        await advancePastQueuedSlots(current)
         await startQueued(paused: disabled)
 
         // While draining, requests stay on disk for whoever takes over.
@@ -269,6 +270,24 @@ public actor TaskScheduler {
             return
         }
         spawn(task, pending)
+    }
+
+    /// A queued run has taken its slot. A daemon that stopped after saving the queue but before saving the schedule
+    /// would otherwise start that slot again. Saved before `startQueued` takes the run off the queue.
+    private func advancePastQueuedSlots(_ current: Date) async {
+        var changed = false
+        for task in known {
+            guard let schedule = task.schedule else { continue }
+            for pending in queue[task.name] ?? [] {
+                guard let slot = pending.scheduledFor, let next = states[task.name]?.nextRun, next <= slot else {
+                    continue
+                }
+                // A catch-up stands for every slot missed up to now.
+                states[task.name]?.nextRun = schedule.nextRun(after: pending.trigger == .catchUp ? current : slot)
+                changed = true
+            }
+        }
+        if changed { await saveStates() }
     }
 
     /// Starts what a drain, or the daemon before this one, left waiting.

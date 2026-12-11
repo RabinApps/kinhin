@@ -302,6 +302,32 @@ final class TaskSchedulerTests: XCTestCase {
         XCTAssertTrue(rig.executor.requests.isEmpty)
     }
 
+    /// The daemon can stop after a held run reaches `queue.json` but before `schedule.json` says its slot is taken.
+    func testASlotAlreadyHeldInTheQueueIsNotRunTwice() async throws {
+        for missed in [TaskMissedPolicy.skip, .runOnce] {
+            let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+            let clock = TestClock(TaskTestDates.utc("2026-06-10T12:00:00Z"))
+            let task = try hourly(concurrency: .queue, missed: missed)
+            let old = rig([task], store: store, clock: clock)
+            await old.scheduler.tick()
+            let before = await store.scheduleStates()
+            await old.scheduler.setDraining(true)
+            // On time for one policy, a catch-up for the other.
+            clock.set(TaskTestDates.utc(missed == .skip ? "2026-06-10T13:00:03Z" : "2026-06-10T13:30:00Z"))
+            await old.scheduler.tick()
+            try await store.saveScheduleStates(before)
+
+            let new = rig([task], store: store, clock: clock)
+            for _ in 0..<2 {
+                await new.scheduler.tick()
+                await new.scheduler.waitForRuns()
+            }
+            XCTAssertEqual(new.executor.requests.count, 1, "\(missed)")
+            let next = await store.scheduleStates()["t"]?.nextRun
+            XCTAssertEqual(next, TaskTestDates.utc("2026-06-10T14:00:00Z"), "\(missed)")
+        }
+    }
+
     func testADrainLeavesRunRequestsOnDisk() async throws {
         let rig = rig([TaskDefinition(name: "adhoc", run: "x", isolation: .none)])
         await rig.scheduler.setDraining(true)
