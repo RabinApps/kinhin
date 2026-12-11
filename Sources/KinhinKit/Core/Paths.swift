@@ -25,7 +25,8 @@ public enum Paths {
         guard stat(url.path, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         guard (info.st_mode & S_IFMT) == S_IFDIR else { throw POSIXError(.ENOTDIR) }
         guard isTrustedOwner(info.st_uid, effectiveUser: geteuid()) else {
-            Log.error("paths", "\(url.path) belongs to another user (uid \(info.st_uid)); not using it")
+            // Not named in the log: this runs for the directory of every private file, including a secret's.
+            Log.error("paths", "a private directory belongs to another user (uid \(info.st_uid)); not using it")
             throw POSIXError(.EPERM)
         }
     }

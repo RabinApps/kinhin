@@ -313,7 +313,7 @@ final class ToolchainCacheHostileTests: XCTestCase {
         withUnsafeMutableBytes(of: &addr.sun_path) { raw in
             for (i, b) in pathBytes.enumerated() { raw[i] = b }
         }
-        let s = socket(AF_UNIX, SOCK_STREAM, 0)
+        let s = hostileUnixSocket()
         let bound = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 hostileBind(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size))

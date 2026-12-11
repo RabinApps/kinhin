@@ -8,6 +8,15 @@ func hostileBind(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: sock
     bind(fd, address, length)
 }
 
+/// A unix stream socket; `SOCK_STREAM` is an Int32 on macOS and an enum on Linux.
+func hostileUnixSocket() -> Int32 {
+    #if canImport(Darwin)
+        socket(AF_UNIX, SOCK_STREAM, 0)
+    #else
+        socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
+    #endif
+}
+
 func hostileConnect(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
     connect(fd, address, length)
 }

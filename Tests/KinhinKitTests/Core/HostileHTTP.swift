@@ -80,23 +80,30 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
             let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             let stop = cancelled
-            Thread.detachNewThread { [weak self] in
+            let weakSelf = WeakProtocol(self)  // the thread closure is @Sendable, this instance is not
+            Thread.detachNewThread {
                 var sent = 0
                 while sent < hardStop, !stop.withLock({ $0 }) {
-                    guard let self else { return }
-                    self.client?.urlProtocol(self, didLoad: chunk)
+                    guard let proto = weakSelf.value else { return }
+                    proto.client?.urlProtocol(proto, didLoad: chunk)
                     sent += chunk.count
                     Self.state.withLock { $0.bytesSent += chunk.count }
                     usleep(200)  // let the reader (and its cancel) keep up
                 }
-                guard let self, !stop.withLock({ $0 }) else { return }
+                guard let proto = weakSelf.value, !stop.withLock({ $0 }) else { return }
                 Self.state.withLock { $0.finishedNormally = true }
-                self.client?.urlProtocolDidFinishLoading(self)
+                proto.client?.urlProtocolDidFinishLoading(proto)
             }
         }
     }
 
     override func stopLoading() { cancelled.withLock { $0 = true } }
+}
+
+/// A weak reference that may cross into a `@Sendable` closure; the protocol is only touched through its `client`.
+private final class WeakProtocol: @unchecked Sendable {
+    weak var value: HostileProtocol?
+    init(_ value: HostileProtocol) { self.value = value }
 }
 
 extension URLRequest {
