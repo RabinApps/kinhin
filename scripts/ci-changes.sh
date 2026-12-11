@@ -9,6 +9,10 @@
 #                        npm, packaging)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
+#   video=true|false     true when the video suite's inputs may have changed (video/, docs/, or anything Swift or unrecognized)
+#   npm=true|false       true when npm/ or packaging/ changed, or anything unrecognized
+#   scripts=true|false   true when scripts/ci-changes*.sh or a workflow may have changed (anything unrecognized), which
+#                        drives the script tests
 #
 # The test targets are independent (Package.swift): KinhinCLITests depends on `kinhin`, KinhinAppTests on `kinhin-app`,\n# KinhinKitTests on KinhinKit, and all three on KinhinTestSupport. So the suite narrows only when every Swift change is\n# confined to the CLI or the app. Anything shared, unrecognized or build-affecting (Package.swift, scripts, workflows,\n# KinhinKit, KinhinTestSupport, templates, fixtures) runs everything: an unknown path must never skip tests.
 #
@@ -33,6 +37,9 @@ cli=false
 app=false
 full=false
 website=false
+video=false
+npm=false
+scripts=false
 
 while IFS= read -r path; do
     [[ -z $path ]] && continue
@@ -46,19 +53,36 @@ while IFS= read -r path; do
         video/themes/* | video/music/* | video/adapters/kinhin/demos/*)
             swift=true
             full=true
+            video=true
             ;;
         docs/telemetry/*)
             swift=true
             full=true
             website=true
+            video=true
             ;;
-        # Docs/website content: outside Swift's reach, but drives website-check.sh.
-        docs/* | website/*)
+        # Docs content: outside Swift's reach, but drives website-check.sh, and the video suite reads some of it.
+        docs/*)
             website=true
+            video=true
+            ;;
+        # Website content: only website-check.sh (and the docs lint job's own scripts) need to run.
+        website/*)
+            website=true
+            ;;
+        video/*)
+            video=true
+            ;;
+        npm/* | packaging/*)
+            npm=true
+            ;;
+        # npm/build.sh copies LICENSE into every package, so a change to it needs the npm job.
+        LICENSE*)
+            npm=true
             ;;
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
         # npm/ and packaging/ have their own tests, which CI's npm job runs on every pull request.
-        skills/* | video/* | design/* | npm/* | packaging/* | Tests/E2E/* | LICENSE* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
+        skills/* | design/* | Tests/E2E/* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
         # The website-check script itself.
         scripts/website-check.sh)
             website=true
@@ -74,6 +98,9 @@ while IFS= read -r path; do
         *)
             swift=true
             full=true
+            video=true
+            npm=true
+            scripts=true
             ;;
     esac
 done <<<"$files"
@@ -92,3 +119,6 @@ fi
 echo "swift=$swift"
 echo "filter=$filter"
 echo "website=$website"
+echo "video=$video"
+echo "npm=$npm"
+echo "scripts=$scripts"

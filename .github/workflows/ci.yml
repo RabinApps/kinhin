@@ -17,13 +17,16 @@ permissions:
 
 jobs:
   changes:
-    # Decides how much Swift work a pull request needs (scripts/ci-changes.sh): none for docs/website/skills/video/design
+    # Decides how much work a pull request needs (scripts/ci-changes.sh). Swift: none for docs/website/skills/video/design
     # only, one test target for CLI-only or app-only changes, everything otherwise. Pushes, the nightly run and manual
     # dispatches always run everything. Plain bash and git on Linux or macOS; fork PRs run it on Blacksmith, never on the fleet.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       swift: ${{ steps.select.outputs.swift }}
       filter: ${{ steps.select.outputs.filter }}
+      video: ${{ steps.select.outputs.video }}
+      npm: ${{ steps.select.outputs.npm }}
+      scripts: ${{ steps.select.outputs.scripts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +42,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/ci-changes.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'swift=true\nfilter=\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'swift=true\nfilter=\nvideo=true\nnpm=true\nscripts=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -295,8 +298,11 @@ jobs:
         run: swift build --product kinhin
 
   npm:
-    # The npm packages (npm/), built from a fake release and run. Not behind `changes`: npm/ needs no Swift, and the
-    # run takes seconds. A throwaway runner, so fork PRs are safe; it has the zip and unzip the test needs.
+    # The npm packages (npm/), built from a fake release and run. Needs no Swift, so it runs when npm/ or packaging/
+    # changed (or `changes` cannot tell what a path affects), and on pushes. A throwaway runner, so fork PRs are safe; it
+    # has the zip and unzip the test needs.
+    needs: changes
+    if: needs.changes.outputs.npm == 'true'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
@@ -312,6 +318,9 @@ jobs:
         run: node --test npm/test/*.test.js
 
   docs:
+    # The cheap lints always run; the Swift-only, video and script-test steps run only when `changes` says the pull
+    # request can affect them, so a website edit runs just the lints.
+    needs: changes
     # Docs lint, docs-sync --check and skills lint are grep/sed/awk scripts with
     # no Swift or macOS dependency, so they run on any fleet target, Linux or
     # macOS. Fork PRs run them on Blacksmith instead (see `runs-on`), with read-only
@@ -334,9 +343,11 @@ jobs:
         run: bash scripts/skills-lint.sh
 
       - name: Rules lint (try!, as!, force unwraps, locks, try?, file length)
+        if: needs.changes.outputs.swift == 'true'
         run: bash scripts/rules-lint.sh
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.video == 'true'
         with:
           node-version: 22
           # video-check.sh installs video/ when node_modules is absent; keep both on the runner's npm cache.
@@ -344,9 +355,11 @@ jobs:
           cache-dependency-path: video/package-lock.json
 
       - name: Video suite (claims, ci.json, unit tests)
+        if: needs.changes.outputs.video == 'true'
         run: bash scripts/video-check.sh
 
       - name: Script tests (CI change selection)
+        if: needs.changes.outputs.scripts == 'true'
         run: bash scripts/ci-changes-test.sh
 
       - name: Script tests (e2e spec selection)
