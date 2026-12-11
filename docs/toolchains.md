@@ -356,7 +356,12 @@ and it decides whether a job can install anything itself:
 | **root** (the default container image) | Yes | Yes: apt, mise and the prerequisites all install |
 | **Non-root with passwordless `sudo`** (Tart Linux `admin`) | Yes | Yes: apt and `/usr/local/bin` go through `sudo` |
 | **Non-root, no `sudo` rights** (`kinhin-rN` by default) | Yes: the only path that works | **No.** Exits at once (see below) |
-| **macOS** (Tart `admin` or host) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+| **macOS, job runs as the guest's own user or the host's** (Tart `admin`, one runner per VM) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+| **macOS, `kinhin-rN`** (`runners_per_vm` above 1) | Yes | Only `mise` and npm tools. A Homebrew tool that is not already installed [cannot be](#add-a-tool-to-running-runners) |
+
+On macOS, Homebrew belongs to the guest's own user. Runner users can run what it installed but cannot write it, which is
+deliberate: one runner must not be able to change what its siblings run. `kinhin-toolchain install` of a Homebrew tool
+that is missing therefore fails at once and names the command below.
 
 **The rule for a runner without root or sudo: bake everything it needs into the image.** A bake runs as root in the
 Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
@@ -445,6 +450,34 @@ jobs:
 Bundlers like Vite, Next.js and Turbopack are project dependencies: they come from `node_modules` via `npm ci`, not
 from the image. The image provides node, `corepack enable` (so `packageManager` picks pnpm or yarn), and warm package
 caches.
+
+## Add a tool to running runners
+
+```bash
+kinhin toolchains add yamllint                      # the default image:
+kinhin toolchains add elixir erlang --pool xcode    # an images: entry
+kinhin toolchains add go@1.23.4 --pool big          # a container.pools: entry
+```
+
+`kinhin toolchains add <id[@version]>... [--pool NAME]` installs catalog tools without a rebake:
+
+- It writes them into that image's `toolchains:` in `config.yaml`, so later bakes keep them. Unknown ids are rejected,
+  and the same checks apply as when you edit the file (a tool's runtime must be listed too, such as `erlang` for
+  `elixir`).
+- It installs them on the instances that are running, as the guest's own user, so Homebrew works. mise tools, npm globals
+  and, on macOS, gems are also installed for each `kinhin-rN` runner user.
+- It then adds the tools **on top of the prepared image**, so instances started afterwards have them. This is not a
+  rebake: a Tart image is cloned, booted, given the new tools and swapped in; a container or Docker image gets one build
+  layer. The base is not pulled, and the agents, other toolchains and `provision_script` are not run again.
+- It lists every instance it could not update (still starting, a [per-project image](#per-project-toolchains), a failed
+  install) and then exits with status 1. Run it again to retry.
+
+`--pool` takes an `images:` entry's name, a `container.pools:` entry's name, `container` (without `pools:`) or `docker`.
+Without it, the tools go into the default `image:`. Pools that share an image get the same block.
+
+If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
+VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
 
 ## The shared download cache
 

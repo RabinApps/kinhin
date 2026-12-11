@@ -201,6 +201,69 @@ final class ToolchainHelperScriptTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: log.path), "no installer ran")
     }
 
+    func testElixirNeedsErlang() async throws {
+        let missing = try await runHelper(["install", "elixir"], stubs: ["mise", "elixir"])
+        XCTAssertFalse(missing.result.succeeded)
+        XCTAssertTrue(missing.result.stderr.contains("kinhin-toolchain install erlang elixir"), missing.result.stderr)
+        let present = try await runHelper(["install", "elixir"], stubs: ["mise", "elixir", "erl"])
+        XCTAssertTrue(present.result.succeeded, present.result.stderr)
+    }
+
+    // MARK: - Homebrew a runner user cannot write
+
+    func testBrewToolFailsAtOnceWhenHomebrewIsNotWritable() async throws {
+        let run = try await runBrewHelper(installed: false, writable: false)
+        XCTAssertFalse(run.result.succeeded)
+        XCTAssertTrue(run.result.stderr.contains("kinhin toolchains add yamllint"), run.result.stderr)
+        XCTAssertFalse(run.calls.contains("brew install"), run.calls)
+    }
+
+    func testAFormulaAlreadyInstalledNeedsNoWrite() async throws {
+        let run = try await runBrewHelper(installed: true, writable: false)
+        XCTAssertTrue(run.result.succeeded, run.result.stderr)
+    }
+
+    func testBrewToolInstallsWhenHomebrewIsWritable() async throws {
+        let run = try await runBrewHelper(installed: false, writable: true)
+        XCTAssertTrue(run.result.succeeded, run.result.stderr)
+        XCTAssertTrue(run.calls.contains("brew install yamllint"), run.calls)
+    }
+
+    private func runBrewHelper(installed: Bool, writable: Bool) async throws -> (result: ShellResult, calls: String) {
+        try XCTSkipIf(getuid() == 0, "root writes into a read-only directory")
+        let fm = FileManager.default
+        let stubDir = workDir.appendingPathComponent("stub")
+        let prefix = workDir.appendingPathComponent("prefix")
+        let log = workDir.appendingPathComponent("calls.log")
+        for dir in [stubDir, prefix] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        let brew = """
+            #!/bin/bash
+            echo "brew $*" >> '\(log.path)'
+            case "$1" in
+              --prefix) echo '\(prefix.path)' ;;
+              list) exit \(installed ? 0 : 1) ;;
+            esac
+            """
+        for (name, body) in [("brew", brew), ("yamllint", "#!/bin/bash\n")] {
+            let path = stubDir.appendingPathComponent(name)
+            try body.write(to: path, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path.path)
+        }
+        let script = workDir.appendingPathComponent("kinhin-toolchain")
+        try ToolchainCatalog.helperScript(for: .macOS).write(to: script, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: writable ? 0o755 : 0o555], ofItemAtPath: prefix.path)
+        defer {
+            // Restored so tearDown can delete it.
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: prefix.path)
+        }
+        let result = try await Shell().run(
+            [
+                "/usr/bin/env", "-i", "HOME=\(workDir.path)", "PATH=\(stubDir.path):/usr/bin:/bin", "/bin/bash",
+                script.path, "install", "yamllint",
+            ])
+        return (result, try String(contentsOf: log, encoding: .utf8))
+    }
+
     // MARK: - Baking
 
     func testInstallSnippetRoundTripsThroughGzip() async throws {

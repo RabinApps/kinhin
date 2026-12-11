@@ -389,6 +389,18 @@ enum CommandCatalog {
             ],
             subcommands: [
                 CommandSpec(
+                    name: "add",
+                    command: .toolchains,
+                    summary: "Add tools to an image and its running instances, no rebake",
+                    positionals: "<id[@version]>...",
+                    flags: [
+                        .value("--pool", "NAME", "An images: entry, a container.pools: entry, container or docker")
+                    ],
+                    details: [
+                        "Writes toolchains: in config.yaml and installs on the running instances as the guest's own user.",
+                        "Then adds them on top of the prepared image, so new instances have them without a rebake.",
+                    ]),
+                CommandSpec(
                     name: "detect",
                     command: .toolchains,
                     summary: "Scan a checkout for the toolchains it needs",

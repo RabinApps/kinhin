@@ -100,6 +100,12 @@ extension RunnerBootstrap {
             lines.append(Self.cacheEnvExports(cacheEnvs: selection.cacheEnvs, mountPath: mountPath))
         }
 
+        // A job step may run as a runner user (kinhin-rN) that cannot write Homebrew: stop before brew fails on
+        // a lock file, and say where the tool can be installed from.
+        if session == .job, !selection.brewFormulas.isEmpty {
+            lines.append(homebrewWritableCheck(formulas: selection.brewFormulas.map(\.name)))
+        }
+
         if !selection.brewTaps.isEmpty {
             let taps = selection.brewTaps.map(shellQuote).joined(separator: " ")
             lines.append(
@@ -190,6 +196,28 @@ extension RunnerBootstrap {
         }
 
         return lines.joined(separator: "\n\n")
+    }
+
+    /// Fails the helper's step when a formula still has to be installed and this user cannot write Homebrew's
+    /// prefix. A formula already there needs no write, so a tool added with `kinhin toolchains add` passes.
+    private static func homebrewWritableCheck(formulas: [String]) -> String {
+        let list = formulas.map(shellQuote).joined(separator: " ")
+        return """
+            # Homebrew belongs to the guest's own user: runner users can run its tools but not install them.
+            if command -v brew >/dev/null 2>&1; then
+              kt_prefix="$(brew --prefix)"
+              for f in \(list); do
+                if brew list --versions "$f" >/dev/null 2>&1; then continue; fi
+                if [ -w "$kt_prefix" ] && { [ ! -e "$kt_prefix/var/homebrew/locks" ] || [ -w "$kt_prefix/var/homebrew/locks" ]; }; then
+                  continue
+                fi
+                echo "kinhin-toolchain: '${KT_SPEC:-$f}' installs with Homebrew, and user $(id -un) cannot write $kt_prefix." >&2
+                echo "  On the kinhin host, run: kinhin toolchains add ${KT_SPEC:-$f}   (add --pool NAME for another pool or image)" >&2
+                echo "  See docs/toolchains.md#add-a-tool-to-running-runners" >&2
+                exit 1
+              done
+            fi
+            """
     }
 
     /// Base-image tweaks: disable sleep, enable SSH, autologin hint.

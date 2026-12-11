@@ -132,10 +132,16 @@ public struct ImagePreparer: Sendable {
     public func run(_ options: Options) async throws {
         await sweepLeftoverScratchVMs()
         let resolved = try await resolveSource(options)
+        try await withScratchVM { tmp in try await prepareScratchVM(resolved.options, scratch: tmp) }
+        recordBake(resolved, target: options.target, source: options.source, toolchains: options.toolchains)
+    }
+
+    /// Runs `body` with the name of a new scratch VM and removes that VM afterwards, however `body` ends.
+    private func withScratchVM(_ body: (String) async throws -> Void) async throws {
         let tmp = Self.scratchPrefix + String(Int(Date().timeIntervalSince1970))
         let tart = self.tart
         do {
-            try await prepareScratchVM(resolved.options, scratch: tmp)
+            try await body(tmp)
         } catch {
             // Clean up before the error reaches the caller — cancellation
             // included. The teardown runs in a fresh task: from a cancelled
@@ -161,7 +167,23 @@ public struct ImagePreparer: Sendable {
             await ssh.forgetHostKey(vm: tmp)
             await bestEffortAsync(tmp, "deleting scratch VM") { try await tart.delete(name: tmp) }
         }
-        recordBake(resolved, target: options.target, source: options.source, toolchains: options.toolchains)
+    }
+
+    // MARK: - Adding to a prepared image
+
+    /// Installs `options.toolchains` on top of the prepared image `options.target`, without a bake: no base pull, no
+    /// runner agents, no other toolchains and no provision script. The image is cloned, booted, given the tools and
+    /// swapped in; a failure leaves it as it was.
+    func addToolchains(_ options: Options) async throws {
+        guard let toolchains = options.toolchains else { return }
+        try await withScratchVM { tmp in
+            Log.info("image", "cloning \(options.target) to scratch VM \(tmp)")
+            try await tart.clone(source: options.target, to: tmp)
+            let session = try await bootScratchVM(options, scratch: tmp)
+            try await run(
+                toolchainProvisionStep(session, toolchains: toolchains, timeout: options.toolchainTimeout), in: session)
+            try await commitSwap(scratch: tmp, target: options.target, session: session)
+        }
     }
 
     // MARK: - Scratch sweep
