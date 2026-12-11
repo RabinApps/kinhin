@@ -42,6 +42,7 @@
 
 **Fixed**
 
+- The clipboard works again in a job on a macOS guest with several runners (`runners_per_vm`): `pbcopy` failed and `NSPasteboard` read back nothing. Each runner user now gets a pasteboard server of its own, so runners also no longer share one clipboard.
 - Live step output now reads Azure DevOps agents in Tart VMs and Linux containers: it looked in `azure-agent`, but the agents run from `azure-agents`.
 - `kinhin-toolchain install` no longer fails with "Permission denied" for a non-root job user in a Linux image without a shared cache: it uses the cache only where it can write ([#192](https://github.com/RabinApps/kinhin/issues/192)).
 - Linux runner images now include `sudo`, `unzip` and `libatomic1`, so setup actions that unpack with `unzip` or load pnpm's binary work, and `runner_user_sudo: true` takes effect (before, a stock image had no `visudo`, so it only warned). It stays off by default: jobs on a guest with several runners have no sudo unless you set it (sibling runners' credentials then become readable) or use `runners_per_vm: 1`. `kinhin-toolchain install` now treats a `sudo` that needs a password as no sudo. Rebuild existing images with `kinhin image prepare` (add `--image NAME` or `--all` for a named Tart image; `--container`, `--container --pool NAME` or `--docker` for a container image) ([#192](https://github.com/RabinApps/kinhin/issues/192)).
