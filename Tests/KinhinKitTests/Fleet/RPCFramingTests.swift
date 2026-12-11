@@ -40,13 +40,13 @@ final class RPCFramingTests: XCTestCase {
 
     /// A client that connects and never sends a line is dropped after the
     /// read timeout instead of holding its connection thread forever.
-    func testSilentClientIsDroppedAfterTheReadTimeout() throws {
+    func testSilentClientIsDroppedAfterTheRequestDeadline() throws {
         var fds: [Int32] = [0, 0]
         XCTAssertEqual(socketpair(AF_UNIX, streamSocketType, 0, &fds), 0)
         defer { close(fds[0]) }
 
         let started = Date()
-        RPCServer.handleConnection(fd: fds[1], readTimeout: 0.2) { request in
+        RPCServer.handleConnection(fd: fds[1], requestDeadline: 0.2) { request in
             XCTFail("no request was sent")
             return RPCResponse(id: request.id, ok: true)
         }

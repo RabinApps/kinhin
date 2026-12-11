@@ -5,9 +5,19 @@ import Foundation
 /// Client for talking to a running daemon.
 public struct RPCClient: Sendable {
     let socketURL: URL
+    /// Most bytes one response line may hold before the call fails.
+    let maxResponseBytes: Int
+
+    /// 16 MiB: far above the largest legitimate answer (status, pipeline logs).
+    static let defaultMaxResponseBytes = 16 * 1024 * 1024
 
     public init(socketURL: URL = RPCPaths.socket) {
+        self.init(socketURL: socketURL, maxResponseBytes: Self.defaultMaxResponseBytes)
+    }
+
+    init(socketURL: URL, maxResponseBytes: Int) {
         self.socketURL = socketURL
+        self.maxResponseBytes = maxResponseBytes
     }
 
     /// An unreachable or misbehaving daemon simply reads as "not alive";
@@ -206,20 +216,23 @@ public struct RPCClient: Sendable {
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
         try file.write(contentsOf: line)
 
-        // Blocking read with deadline via poll().
-        var deadline = Date().addingTimeInterval(timeout)
+        // Blocking read with a total deadline via poll(), and a cap on what a daemon may stream back.
+        let deadline = Date().addingTimeInterval(timeout)
         var buffer = Data()
+        var chunk = [UInt8](repeating: 0, count: 65536)
         while Date() < deadline {
             var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             let ready = poll(&pfd, 1, 1000)
-            if ready > 0 {
-                let chunk = file.availableData
-                if chunk.isEmpty { break }
-                buffer.append(chunk)
-                if buffer.last == 0x0A { break }
-            }
+            if ready < 0, errno == EINTR { continue }
+            if ready < 0 { break }
+            guard ready > 0 else { continue }
+            let count = chunk.withUnsafeMutableBytes { systemRead(fd, $0.baseAddress, $0.count) }
+            if count < 0, errno == EINTR { continue }
+            if count <= 0 { break }
+            buffer.append(contentsOf: chunk[0..<count])
+            if buffer.count > maxResponseBytes { throw RPCError.responseTooLarge }
+            if buffer.last == 0x0A { break }
         }
-        deadline = Date()
         guard buffer.last == 0x0A, !buffer.isEmpty else { throw RPCError.timeout }
 
         return try JSONDecoder().decode(RPCResponse.self, from: buffer)
