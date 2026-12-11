@@ -8,6 +8,26 @@ public enum Paths {
     static func createPrivateDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(
             at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try requireTrustedOwner(of: url)
+    }
+
+    /// Whether a directory with this owner is one kinhin may keep private files in: its owner is the user running
+    /// kinhin or root (a system-managed location), or kinhin itself runs as root. Anyone else owning the directory
+    /// can rename or replace what is inside it at will, so it is no place for logs, state or secrets.
+    static func isTrustedOwner(_ owner: uid_t, effectiveUser: uid_t) -> Bool {
+        effectiveUser == 0 || owner == effectiveUser || owner == 0
+    }
+
+    /// Throws unless `url` (a symlink is followed, as an ordinary override of the support folder may be one) is a
+    /// directory owned by a trusted user (`isTrustedOwner`).
+    static func requireTrustedOwner(of url: URL) throws {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { throw POSIXError(.ENOTDIR) }
+        guard isTrustedOwner(info.st_uid, effectiveUser: geteuid()) else {
+            Log.error("paths", "\(url.path) belongs to another user (uid \(info.st_uid)); not using it")
+            throw POSIXError(.EPERM)
+        }
     }
 
     /// Restricts an existing file to its owner (0600).
@@ -21,6 +41,7 @@ public enum Paths {
     /// renamed over `url`. A plain `write(atomically:)` creates the file with
     /// the default umask mode and a chmod afterwards leaves a window.
     public static func writePrivateFile(_ data: Data, to url: URL) throws {
+        try requireTrustedOwner(of: url.deletingLastPathComponent())
         let temp = url.deletingLastPathComponent()
             .appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
         let fd = open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
@@ -130,22 +151,29 @@ public enum Paths {
 
     public static func ensureSupportDirectories() {
         migrateLegacySupportDirectory()
-        // Best effort: a directory that cannot be created is logged here, and
-        // the first write into it fails with the real error. The private ones
-        // are 0700 (created that way, or tightened if an older build made them
-        // with the default umask); the toolchain cache is mounted into guests,
-        // so it keeps default permissions.
-        for directory in [appSupport, logsDirectory, stateDirectory] {
-            bestEffort("paths", "securing \(directory.path)") {
-                try createPrivateDirectory(directory)
-                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
-            }
-        }
+        secureSupportDirectories([appSupport, logsDirectory, stateDirectory])
         // Before the config is applied, `toolchainCache` is only the default path; creating it then would leave an
         // empty directory on the internal disk when `toolchain_cache_path:` moves the cache. `ConfigLoader.load()`
         // creates it once the config says where it lives.
         if StorageLocations.isApplied { ensureToolchainCache() }
         restrictExistingFiles()
+    }
+
+    /// Creates the private directories, owner-only (tightened if an older build made them with the default umask).
+    /// Best effort: one that cannot be created, or that belongs to someone else, is logged here and left alone, and
+    /// the first write into it fails with the real error.
+    static func secureSupportDirectories(_ directories: [URL]) {
+        // Best effort: a directory that cannot be created is logged here, and
+        // the first write into it fails with the real error. The private ones
+        // are 0700 (created that way, or tightened if an older build made them
+        // with the default umask); the toolchain cache is mounted into guests,
+        // so it keeps default permissions.
+        for directory in directories {
+            bestEffort("paths", "securing \(directory.path)") {
+                try createPrivateDirectory(directory)
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+            }
+        }
     }
 
     /// Creates the toolchain cache where the applied config puts it. A configured cache on a volume that is not
