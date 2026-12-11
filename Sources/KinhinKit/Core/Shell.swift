@@ -215,6 +215,15 @@ public struct Shell: ShellRunning {
         } catch {
             throw ShellError.launchFailed("\(first): \(error.localizedDescription)")
         }
+        // The status, where Linux saw the exit before Foundation did; `terminationStatus` cannot be read until then.
+        let seenStatus = Mutex<Int32?>(nil)
+        #if !canImport(Darwin)
+            let exitWatch = watchExit(of: process.processIdentifier) { status in
+                seenStatus.withLock { $0 = status }
+                exit.fire()
+            }
+            defer { exitWatch.cancel() }
+        #endif
         if let input, let inPipe {
             // Off the caller's task: a script larger than the pipe buffer
             // blocks until the child reads, and must not stall the wait below.
@@ -290,7 +299,7 @@ public struct Shell: ShellRunning {
             throw ShellError.outputLimitExceeded(limit)
         }
 
-        let code = process.terminationStatus
+        let code = seenStatus.withLock { $0 } ?? process.terminationStatus
         let timedOut = didTimeOut.withLock { $0 }
         let actual = timedOut ? Int32(124) : code  // 124 = timeout convention
         return ShellResult(
