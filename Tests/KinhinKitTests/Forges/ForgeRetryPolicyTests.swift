@@ -250,7 +250,7 @@ final class ForgeRetryPolicyTests: XCTestCase {
 
     private var queueSession: GitHubScaleSetSession {
         GitHubScaleSetSession(
-            sessionId: "s", messageQueueUrl: URL(string: "https://queue.example.invalid/messages")!,
+            sessionId: "s", messageQueueUrl: URL(string: "https://pipelines.actions.githubusercontent.com/messages")!,
             messageQueueAccessToken: "q")
     }
 

@@ -53,7 +53,7 @@ public struct GiteaCredentials: Sendable {
     static func validate(instance: String, allowInsecureHTTP: Bool = false) throws -> URL {
         guard let url = URL(string: instance),
             ForgeHTTP.permitsScheme(of: url, allowInsecureHTTP: allowInsecureHTTP),
-            let host = url.host, !host.isEmpty,
+            let host = url.host, !host.isEmpty, ForgeInstanceURL.isPlainBase(url),
             url.path.isEmpty || url.path == "/"
         else {
             throw GiteaError.invalidInstance(instance)
@@ -334,7 +334,10 @@ public struct GiteaClient: Sendable {
         if credentials.forge == .forgejo {
             let labels = Self.runnerLabelQuery(runnerLabels)
             guard !labels.isEmpty else { return [] }
-            let encoded = labels.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? labels
+            // `urlQueryAllowed` keeps `& = + ; #` literal, so a label could add or end a query parameter.
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._~,")
+            let encoded = labels.addingPercentEncoding(withAllowedCharacters: allowed) ?? labels
             let (data, _) = try await send(path: "\(credentials.actionsBase)/runners/jobs?labels=\(encoded)")
             do {
                 // `null` (nothing waiting) decodes as an empty list.
@@ -384,7 +387,8 @@ public struct GiteaClient: Sendable {
         // it to .path would percent-encode the '?'. Split at the first one.
         if let queryStart = path.firstIndex(of: "?") {
             components.path = String(path[..<queryStart])
-            components.query = String(path[path.index(after: queryStart)...])
+            // Callers percent-encode what they put in the query; the plain `query` setter would encode the `%` again.
+            components.percentEncodedQuery = String(path[path.index(after: queryStart)...])
         } else {
             components.path = path
         }
@@ -534,7 +538,9 @@ struct GiteaJob: Decodable {
     static func repository(fromJobURL url: String?) -> String? {
         guard let url, let path = URL(string: url)?.path else { return nil }
         let parts = path.split(separator: "/").map(String.init)
-        guard let repos = parts.firstIndex(of: "repos"), parts.count > repos + 3, parts[repos + 3] == "actions"
+        guard let repos = parts.firstIndex(of: "repos"), parts.count > repos + 3, parts[repos + 3] == "actions",
+            !parts[repos + 1].isEmpty, !parts[repos + 2].isEmpty,
+            ![parts[repos + 1], parts[repos + 2]].contains(where: { $0 == "." || $0 == ".." })
         else { return nil }
         return "\(parts[repos + 1])/\(parts[repos + 2])"
     }
