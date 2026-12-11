@@ -12,6 +12,8 @@ public enum RPCMethod: String, Codable, Sendable {
     /// Start no new instances until `undrain`, ahead of a restart.
     case drain
     case undrain
+    /// Cancel the task runs in flight, ahead of a forced restart.
+    case cancelTasks = "cancel_tasks"
     case deleteVM = "delete_vm"
     /// The live pipeline (jobs and steps) one VM is running.
     case pipelineDetail = "pipeline_detail"
@@ -59,7 +61,8 @@ public enum RPCMethod: String, Codable, Sendable {
             .replaceToken, .replaceGiteaToken, .replaceForgejoToken, .replaceAccountToken, .reloadConfig,
             .benchStart, .healingApprove, .healingDismiss:
             return true
-        case .status, .pipelineDetail, .pipelineLog, .logs, .ping, .benchStatus, .benchCancel, .healingStatus,
+        case .cancelTasks, .status, .pipelineDetail, .pipelineLog, .logs, .ping, .benchStatus, .benchCancel,
+            .healingStatus,
             .telemetryStatus:
             return false
         }

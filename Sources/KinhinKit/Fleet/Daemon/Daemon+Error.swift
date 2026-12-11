@@ -27,7 +27,7 @@ extension Daemon {
                 return "could not restart the daemon for this build (launchctl kickstart failed: \(why))"
             case .tasksStillRunning(let count):
                 return "\(count) task run(s) are still going, so the daemon was not restarted — try again when "
-                    + "they end, or `kinhin daemon restart --force` to stop waiting and lose them"
+                    + "they end, or `kinhin daemon restart --force` to cancel them"
             case .agentStartFailed(let why):
                 return "launchctl bootstrapped the daemon but it is not healthy: \(why)"
             case .bootoutFailed(let why):

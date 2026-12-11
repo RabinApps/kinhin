@@ -304,6 +304,19 @@ final class TaskSchedulerTests: XCTestCase {
         XCTAssertEqual(queued["t"]?.map(\.scheduledFor), [TaskTestDates.utc("2026-06-10T14:00:00Z")])
     }
 
+    func testCancellingRunsRecordsThemAndStartsNothingBehind() async throws {
+        let rig = try await twoSlotsWhileFirstRuns(.queue)
+        await rig.scheduler.setDraining(true)
+        await rig.scheduler.cancelRuns()
+        let running = await rig.scheduler.runningCount
+        XCTAssertEqual(running, 0)
+        XCTAssertEqual(rig.executor.requests.count, 1)
+        let statuses = await runs(rig).map(\.status)
+        XCTAssertEqual(statuses, [.cancelled])
+        let queued = await rig.store.queuedRuns()
+        XCTAssertEqual(queued["t"]?.count, 1)
+    }
+
     // MARK: - Leftovers
 
     func testLeftoversAreSweptOnTheFirstTickAndThenAtTheInterval() async throws {

@@ -150,14 +150,15 @@ final class DaemonRestartTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
-    func testAForcedRestartDoesNotWaitForTasks() async throws {
+    func testAForcedRestartCancelsTasksInsteadOfWaiting() async throws {
+        let daemon = FakeDaemon([busy(tasks: 1)])
         let shell = FakeShell()
         let url = handoffURL()
         defer { RestartHandoff.remove(at: url) }
 
-        try await Daemon.restart(
-            drainTimeout: nil, shell: shell, link: FakeDaemon([busy(tasks: 1)]).link, handoffURL: url)
+        try await Daemon.restart(drainTimeout: nil, shell: shell, link: daemon.link, handoffURL: url)
 
+        XCTAssertEqual(daemon.sent, [.drain, .cancelTasks])
         XCTAssertEqual(shell.calls.count, 1)
     }
 

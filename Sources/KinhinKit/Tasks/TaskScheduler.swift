@@ -111,6 +111,20 @@ public actor TaskScheduler {
     /// The runs in flight, which a restart would lose.
     var runningCount: Int { active.values.reduce(0) { $0 + $1.count } }
 
+    /// Cancels the runs in flight, which are recorded as cancelled and have their processes stopped, then waits at
+    /// most `limit` for them. The next daemon's sweep clears what is left.
+    func cancelRuns(waitingAtMost limit: Duration = .seconds(15)) async {
+        for task in active.values.flatMap({ $0.values }) { task.cancel() }
+        let deadline = ContinuousClock.now + limit
+        while runningCount > 0, ContinuousClock.now < deadline {
+            do {
+                try await Task.sleep(for: .milliseconds(50))
+            } catch {
+                return
+            }
+        }
+    }
+
     /// The tasks with a run in flight, for tests and diagnostics.
     public var runningTaskNames: [String] { active.filter { !$0.value.isEmpty }.keys.sorted() }
 

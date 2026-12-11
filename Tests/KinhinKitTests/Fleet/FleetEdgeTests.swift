@@ -201,6 +201,31 @@ final class FleetEdgeTests: XCTestCase {
         XCTAssertEqual(executor.requests.count, 1)
     }
 
+    func testARestartStillSeesTasksWhenThereIsNoEngine() async throws {
+        let store = TaskStore(root: TaskTestDates.temporaryDirectory())
+        let executor = FakeTaskExecutor(.init(holds: true))
+        let task = TaskDefinition(name: "adhoc", run: "x", isolation: .none)
+        let scheduler = TaskScheduler(
+            definitions: { [task] }, store: store,
+            runner: TaskRunner(executor: executor, store: store, secrets: FakeTaskSecrets()))
+        let ref = Daemon.EngineRef()
+
+        let idle = await Daemon.handle(RPCRequest(id: 1, method: .status), engineRef: ref, tasks: scheduler)
+        XCTAssertFalse(idle.ok, "with nothing running the error stands")
+
+        try await scheduler.runNow("adhoc")
+        let drain = await Daemon.handle(RPCRequest(id: 2, method: .drain), engineRef: ref, tasks: scheduler)
+        XCTAssertTrue(drain.ok)
+        let response = await Daemon.handle(RPCRequest(id: 3, method: .status), engineRef: ref, tasks: scheduler)
+        let status = try JSONDecoder().decode(FleetStatus.self, from: XCTUnwrap(response.payload))
+        XCTAssertEqual(status.runningTasks, 1)
+
+        let cancel = await Daemon.handle(RPCRequest(id: 4, method: .cancelTasks), engineRef: ref, tasks: scheduler)
+        XCTAssertTrue(cancel.ok)
+        let left = await scheduler.runningCount
+        XCTAssertEqual(left, 0)
+    }
+
     func testADrainThatBeginsDuringAPassStopsItsSpawns() async throws {
         let github = FakeGitHub()
         github.queueDepth = 2

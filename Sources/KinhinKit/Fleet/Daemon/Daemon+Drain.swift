@@ -56,7 +56,7 @@ extension Daemon {
 
     /// Restarts the installed agent or unit. Unless `drainTimeout` is nil, it first holds back new instances and task
     /// runs and waits that long for the instances starting up and the tasks running. A task still running then fails
-    /// the restart, which would lose it. Pause and stop survive the restart.
+    /// the restart, which would lose it; a restart without a drain cancels the runs first. Pause and stop survive the restart.
     public static func restart(drainTimeout: Duration?, shell: ShellRunning = Shell()) async throws {
         try await restart(drainTimeout: drainTimeout, shell: shell, link: .rpc, handoffURL: RestartHandoff.url)
     }
@@ -78,6 +78,10 @@ extension Daemon {
                     release = await holdNewInstances(link: link, wasPaused: before.paused)
                     try await waitForDrain(
                         link: link, renewing: release == .undrain, timeout: drainTimeout, pollInterval: pollInterval)
+                } else if (before.runningTasks ?? 0) > 0 {
+                    // Forced: the runs are lost either way. Cancelling records that and stops their processes.
+                    release = await holdNewInstances(link: link, wasPaused: before.paused)
+                    await bestEffortAsync("daemon", "cancel the running tasks") { try await link.send(.cancelTasks) }
                 }
                 // The wait can be long and the user may stop or pause meanwhile, so hand over what is set now.
                 var latest = before
