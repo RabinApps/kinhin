@@ -51,6 +51,26 @@ public enum ProjectFileLoader {
     static let label = ".kinhin config file"
     public static let maxBytes = 16 * 1024
 
+    /// Nodes (aliases counted once per use) and nesting depth a repo file may have.
+    static let maxNodes = 2000
+    static let maxDepth = 16
+
+    /// False when `node` has more than `budget` nodes in all, or nests deeper than `maxDepth`. Stops as soon as the
+    /// budget is spent, so the check itself is bounded however large the aliases would expand.
+    private static func fits(_ node: Node, depth: Int, budget: inout Int) -> Bool {
+        budget -= 1
+        guard budget >= 0, depth <= maxDepth else { return false }
+        if let sequence = node.sequence {
+            for child in sequence where !fits(child, depth: depth + 1, budget: &budget) { return false }
+        } else if let mapping = node.mapping {
+            for (key, value) in mapping {
+                guard fits(key, depth: depth + 1, budget: &budget), fits(value, depth: depth + 1, budget: &budget)
+                else { return false }
+            }
+        }
+        return true
+    }
+
     private static let allowedTopLevelKeys: Set<String> = ["toolchains"]
     private static let allowedToolchainKeys: Set<String> = ["specs", "stacks"]
 
@@ -70,6 +90,12 @@ public enum ProjectFileLoader {
             throw ConfigError.invalid("\(label) is not valid YAML: \(error.localizedDescription)")
         }
         guard let root else { return nil }  // empty file
+        // A 16 KB file of nested anchors and aliases ("billion laughs") is a tree of billions of nodes once the
+        // aliases resolve, and serializing it below would take minutes. A real file has a few dozen nodes.
+        var budget = maxNodes
+        guard fits(root, depth: 0, budget: &budget) else {
+            throw ConfigError.invalid("\(label) is too deeply nested or has too many entries (aliases count each use)")
+        }
         guard let mapping = root.mapping else {
             throw ConfigError.invalid("\(label) must be a mapping with a toolchains: section")
         }

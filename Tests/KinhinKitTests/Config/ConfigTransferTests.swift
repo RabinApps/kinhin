@@ -142,4 +142,86 @@ final class ConfigTransferTests: XCTestCase {
         XCTAssertEqual(plan.warnings.count, 1)
         XCTAssertTrue(plan.warnings[0].contains("/opt/elsewhere/tart"))
     }
+
+    // MARK: - Hostile input
+
+    func testImportTextRefusesAnOversizedConfig() throws {
+        XCTAssertNoThrow(try ConfigTransfer.importText(from: Data(count: ConfigTransfer.maxImportBytes)))
+        XCTAssertThrowsError(try ConfigTransfer.importText(from: Data(count: ConfigTransfer.maxImportBytes + 1)))
+    }
+
+    func testImportTextRefusesInvalidUTF8InsteadOfReplacingIt() {
+        // 0xFF is never valid UTF-8; a lossy decode would turn it into U+FFFD and import a config nobody wrote.
+        XCTAssertThrowsError(try ConfigTransfer.importText(from: Data("labels: [a\u{1}".utf8) + Data([0xFF]))) {
+            XCTAssertTrue("\($0)".contains("UTF-8"), "\($0)")
+        }
+        XCTAssertEqual(try ConfigTransfer.importText(from: Data("héllo".utf8)), "héllo")
+    }
+
+    func testReadCappedStopsJustPastTheCap() throws {
+        let file = scratch.appendingPathComponent("big")
+        try Data(count: ConfigTransfer.maxImportBytes * 2).write(to: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }  // read-only handle
+        XCTAssertEqual(ConfigTransfer.readCapped(handle).count, ConfigTransfer.maxImportBytes + 1)
+    }
+
+    func testThePlanListsEveryCodeCapableKeyTheConfigSets() throws {
+        let plan = try plan(
+            yaml + """
+                provision_script: /Users/me/bake.sh
+                tart_home: /Volumes/Fast/tart
+                base_image: ghcr.io/acme/base:latest
+                container:
+                  image: ci
+                  flags: ["--shm-size", "2g"]
+                  provision_script: /Users/me/c.sh
+                docker:
+                  image: ci
+                  provision_script: /Users/me/d.sh
+                tasks:
+                  - name: hello
+                    run: echo hi
+                """)
+        let text = plan.codeCapable.joined(separator: "\n")
+        for expected in [
+            "provision_script = /Users/me/bake.sh", "tart_home = /Volumes/Fast/tart",
+            "base_image = ghcr.io/acme/base:latest", "container.flags = --shm-size 2g",
+            "container.provision_script = /Users/me/c.sh", "docker.provision_script = /Users/me/d.sh",
+            "tasks = hello",
+        ] {
+            XCTAssertTrue(text.contains(expected), "missing \(expected) in:\n\(text)")
+        }
+    }
+
+    func testAPlainConfigListsNothing() throws {
+        XCTAssertEqual(try plan(yaml).codeCapable, [])
+    }
+
+    func testReplacingAnExistingBackupLeavesNoTemporaryFilesAndKeepsItPrivate() throws {
+        try writeConfig(yaml)
+        try "stale backup".write(
+            to: configURL.appendingPathExtension("bak"), atomically: true, encoding: .utf8)
+        let plan = try plan(yaml.replacingOccurrences(of: "max_runners: 4", with: "max_runners: 8"))
+        try ConfigTransfer.apply(plan)
+        XCTAssertEqual(try String(contentsOf: plan.backupURL, encoding: .utf8), yaml)
+        let attributes = try FileManager.default.attributesOfItem(atPath: plan.backupURL.path)
+        XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+        let names = try FileManager.default.contentsOfDirectory(atPath: configURL.deletingLastPathComponent().path)
+        XCTAssertEqual(Set(names), ["config.yaml", "config.yaml.bak"], "no temp files left: \(names)")
+    }
+
+    func testAFailedBackupLeavesTheEarlierBackupAndTheConfigUntouched() throws {
+        try writeConfig(yaml)
+        let backup = configURL.appendingPathExtension("bak")
+        try "earlier backup".write(to: backup, atomically: true, encoding: .utf8)
+        // Directory made unwritable: the temp file cannot be created, so nothing may change.
+        let directory = configURL.deletingLastPathComponent()
+        let plan = try plan(yaml.replacingOccurrences(of: "max_runners: 4", with: "max_runners: 8"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+        XCTAssertThrowsError(try ConfigTransfer.apply(plan))
+        XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), "earlier backup")
+        XCTAssertEqual(try String(contentsOf: configURL, encoding: .utf8), yaml)
+    }
 }

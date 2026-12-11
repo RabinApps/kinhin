@@ -177,7 +177,7 @@ enum ConfigCommands {
     /// compared, never touched.
     static func importConfig(
         _ args: [String], configURL: URL = Paths.config,
-        readStdin: () -> Data = { FileHandle.standardInput.readDataToEndOfFile() },
+        readStdin: () -> Data = { ConfigTransfer.readCapped(FileHandle.standardInput) },
         daemonRunning: () -> Bool = { RPCClient.isDaemonAlive() }
     ) throws {
         guard let path = positional(args) else {
@@ -188,12 +188,14 @@ enum ConfigCommands {
             data = readStdin()
         } else {
             let url = URL(fileURLWithPath: path)
-            guard let read = FileManager.default.contents(atPath: url.path) else {
+            // Any open failure is reported as one "cannot read" usage error.
+            guard let handle = try? FileHandle(forReadingFrom: url) else {
                 throw CLIError("cannot read \(url.path)", exit: .usage)
             }
-            data = read
+            defer { try? handle.close() }  // read-only handle
+            data = ConfigTransfer.readCapped(handle)
         }
-        let plan = try ConfigTransfer.plan(incoming: String(decoding: data, as: UTF8.self), configURL: configURL)
+        let plan = try ConfigTransfer.plan(incoming: try ConfigTransfer.importText(from: data), configURL: configURL)
         let apply = !plan.unchanged && (!plan.replacesExisting || args.contains("--yes"))
         if apply { try ConfigTransfer.apply(plan) }
         for line in importReport(plan, applied: apply, daemonRunning: apply && daemonRunning()) { print(line) }
@@ -213,6 +215,10 @@ enum ConfigCommands {
             lines.append("run again with --yes to replace it (the current one is kept as \(backup))")
         }
         for warning in plan.warnings { lines.append("warning: \(warning)") }
+        if !plan.codeCapable.isEmpty {
+            lines.append("review: this config sets keys that run code or choose what runs on this Mac:")
+            for setting in plan.codeCapable { lines.append("  \(setting)") }
+        }
         let missing = plan.accounts.filter { !$0.tokenStored }
         if !missing.isEmpty {
             lines.append("tokens to store on this Mac:")

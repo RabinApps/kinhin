@@ -20,22 +20,37 @@ final class ProjectToolchainResolverTests: XCTestCase {
         XCTAssertEqual(result.toolchains?.specs, ["go@1.22.5"])
     }
 
-    func testForkNeverHonorsRepoFile() {
-        // repo_file is opt-in, so a fork PR only uses the base repo's
-        // default-branch file by choice, and only when the matching project
-        // opts in. In that case the fork still falls back to global once
-        // the file is unusable (e.g. absent for the base repo), because
-        // honor-the-file paths skip the per-project share_cache toggle.
-        let on = [KinhinConfig.ProjectConfig(pattern: "acme/api", repoFile: true)]
+    func testForkResolvesTheSuppliedFileButNeverSharesTheHostCache() {
+        // The caller passes the base repo's default-branch file for a fork (never the fork's own), so the resolver
+        // honors what it is given; the one thing a fork must not get is the shared host cache.
+        let on = [KinhinConfig.ProjectConfig(pattern: "acme/api", repoFile: true, shareCache: true)]
         let result = ProjectToolchainResolver.resolve(
             repository: "acme/api", projects: on, repoFile: file, isFork: true)
-        if case .repoFile = result.source {
-            XCTAssertEqual(
-                result.shareCache, false,
-                "a fork should not mount the host cache when honoring a repo file")
-        } else {
-            XCTAssertEqual(result.source, .global)
-        }
+        XCTAssertEqual(result.source, .repoFile)
+        XCTAssertEqual(result.toolchains?.specs, ["go@1.22.5"])
+        XCTAssertFalse(result.shareCache, "a fork must not mount the host cache")
+        let trusted = ProjectToolchainResolver.resolve(
+            repository: "acme/api", projects: on, repoFile: file, isFork: false)
+        XCTAssertTrue(trusted.shareCache, "control: the same project shares its cache for a trusted job")
+    }
+
+    func testForkNeverSharesCacheOnTheFallbackPaths() {
+        var fallback = KinhinConfig.ToolchainsConfig()
+        fallback.specs = ["node@20"]
+        let projects = [
+            KinhinConfig.ProjectConfig(pattern: "acme/api", repoFile: true, toolchains: fallback, shareCache: true)
+        ]
+        // No file: the project's fallback toolchains, cache still off.
+        let absent = ProjectToolchainResolver.resolve(
+            repository: "acme/api", projects: projects, repoFile: nil, isFork: true)
+        XCTAssertEqual(absent.source, .project(pattern: "acme/api"))
+        XCTAssertFalse(absent.shareCache)
+        // A bad file: the fallback plus a warning, cache still off.
+        let bad = ProjectToolchainResolver.resolve(
+            repository: "acme/api", projects: projects, repoFile: Data("brew: [x]\n".utf8), isFork: true)
+        XCTAssertEqual(bad.source, .project(pattern: "acme/api"))
+        XCTAssertNotNil(bad.warning)
+        XCTAssertFalse(bad.shareCache)
     }
 
     func testBadRepoFileFallsBackToProjectToolchainsWithWarning() {
