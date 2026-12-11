@@ -120,6 +120,9 @@ struct VMTaskExecution: TaskExecution {
             // The listed sizes are the guest's word; this is the limit.
             guard bytes <= HostTaskExecutor.maxArtifactBytes else { break }
             let target = destination.appendingPathComponent(path)
+            guard Self.isInside(target, destination) else {
+                throw TaskError.runtime("the guest named an artifact outside the destination: \(path)")
+            }
             try Paths.createPrivateDirectory(target.deletingLastPathComponent())
             try Paths.writePrivateFile(data, to: target)
             copied.append(path)
@@ -170,16 +173,32 @@ struct VMTaskExecution: TaskExecution {
 
     static func parseListing(_ output: String, marker: String) -> [(path: String, size: Int)] {
         guard let start = output.range(of: marker) else { return [] }
-        return output[start.upperBound...].split(separator: "\0").compactMap { entry in
-            let fields = entry.split(separator: " ", maxSplits: 1)
-            guard fields.count == 2, let size = Int(fields[0]), size >= 0, fields[1].hasPrefix("./") else {
-                return nil
-            }
-            let path = String(fields[1].dropFirst(2))
-            let components = path.split(separator: "/", omittingEmptySubsequences: false)
-            guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        // A real listing names each file once; a repeat could carry another size past the checks on the first.
+        var seen: Set<String> = []
+        // Split on bytes, as the filesystem does: as a `Character`, a `/` joins a combining mark after it or a prepend
+        // scalar before it, and the `..` beside it goes unseen.
+        return output[start.upperBound...].utf8.split(separator: 0).compactMap { entry in
+            let fields = entry.split(separator: UInt8(ascii: " "), maxSplits: 1)
+            guard fields.count == 2, let size = Int(String(decoding: fields[0], as: UTF8.self)), size >= 0,
+                fields[1].starts(with: "./".utf8)
+            else { return nil }
+            let path = String(decoding: fields[1].dropFirst(2), as: UTF8.self)
+            guard isArtifactPath(path), seen.insert(path).inserted else { return nil }
             return (path, size)
         }
+    }
+
+    /// A relative path with no control characters and no empty, `.` or `..` component.
+    private static func isArtifactPath(_ path: String) -> Bool {
+        !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
+            && path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).allSatisfy {
+                !$0.isEmpty && !$0.elementsEqual(".".utf8) && !$0.elementsEqual("..".utf8)
+            }
+    }
+
+    /// Whether `target` is below `directory` once `.` and `..` are taken out, compared as bytes.
+    static func isInside(_ target: URL, _ directory: URL) -> Bool {
+        target.standardized.path.utf8.starts(with: (directory.standardized.path + "/").utf8)
     }
 
     /// The matching paths, sorted, within the same file and byte limits as `HostTaskExecution`.

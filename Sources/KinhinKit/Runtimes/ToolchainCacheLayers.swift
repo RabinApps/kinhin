@@ -83,7 +83,8 @@ struct ToolchainCacheLayers: Sendable {
     func prepare(id: String, scope: String?, origin: JobOrigin) async throws -> URL {
         let layer = layerURL(id: id)
         if FileManager.default.fileExists(atPath: layer.path) { return layer }
-        let source = seed(scope)
+        // `cp -R` copies a symlink as a link, which would make the "private" layer the shared cache itself.
+        let source = seed(scope).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: root(), withIntermediateDirectories: true)
         // A clone first (instant on APFS); a plain copy when the volume cannot clone.
         var result = try await shell.run(["/bin/cp", "-c", "-R", source.path, layer.path], cwd: nil, timeout: 600)

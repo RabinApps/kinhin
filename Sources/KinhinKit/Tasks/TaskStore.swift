@@ -177,7 +177,7 @@ public actor TaskStore {
         }
         let artifacts = artifactDirectory(task: record.task, runID: record.id)
         bestEffort("tasks", "removing the artifacts of run \(record.id)") {
-            if fileManager.fileExists(atPath: artifacts.path) { try fileManager.removeItem(at: artifacts) }
+            try RunDirectory.remove(artifacts)
         }
     }
 

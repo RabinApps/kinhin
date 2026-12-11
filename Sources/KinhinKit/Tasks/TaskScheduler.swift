@@ -147,7 +147,7 @@ public actor TaskScheduler {
         refreshDefinitions()
         await loadStatesIfNeeded()
         let disabled = await store.disabledTasks()
-        await startQueued()
+        await startQueued(paused: disabled)
 
         // While draining, requests stay on disk for whoever takes over.
         for request in isDraining ? [] : await store.drainTriggers() {
@@ -272,7 +272,7 @@ public actor TaskScheduler {
     }
 
     /// Starts what a drain, or the daemon before this one, left waiting.
-    private func startQueued() async {
+    private func startQueued(paused: Set<String>) async {
         guard !isDraining else { return }
         var changed = false
         for name in queue.keys.sorted() {
@@ -285,6 +285,16 @@ public actor TaskScheduler {
                     changed = true
                 }
                 continue
+            }
+            // A task paused while its run was held does not start it; a run asked for by hand still goes.
+            if paused.contains(name) {
+                let byHand = waiting.filter { $0.trigger == .manual }
+                if byHand.count < waiting.count {
+                    waiting = byHand
+                    queue[name] = byHand
+                    changed = true
+                }
+                if waiting.isEmpty { continue }
             }
             if task.concurrency == .allow {
                 queue[name] = nil
@@ -311,7 +321,14 @@ public actor TaskScheduler {
     }
 
     private func finished(_ task: TaskDefinition, token: UUID, record: TaskRunRecord) async {
+        // Read before the run stops counting as active: a start during this await must still see it.
+        let paused = await store.disabledTasks().contains(task.name)
         active[task.name]?[token] = nil
+        // Pausing drops the scheduled runs that were waiting; a run asked for by hand still goes.
+        if paused {
+            queue[task.name]?.removeAll { $0.trigger != .manual }
+            await saveQueue()
+        }
         // A run another process's run kept out says nothing about the task's health.
         guard record.status != .skipped else { return }
         var state = states[task.name] ?? TaskScheduleState()

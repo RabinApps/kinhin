@@ -50,6 +50,20 @@ final class IsolationEngineTests: XCTestCase {
         XCTAssertEqual(FleetEngine.requiredMode(config: tight, account: "github"), .strict)
     }
 
+    /// `acme/platform` may be a subgroup holding many projects, so no override may loosen it.
+    func testNoOverrideLoosensAGitLabScope() {
+        var cfg = config(nil)
+        cfg.accounts = [.init(name: "gitlab", forge: .gitlab, scope: "acme/platform")]
+        cfg.projects = [.init(pattern: "acme/*", isolation: .shared)]
+        XCTAssertEqual(FleetEngine.requiredMode(config: cfg, account: "gitlab"), .strict)
+        cfg.projects = [.init(pattern: "acme/platform", isolation: .off)]
+        XCTAssertEqual(FleetEngine.requiredMode(config: cfg, account: "gitlab"), .strict)
+        cfg.isolation = .shared
+        XCTAssertEqual(FleetEngine.requiredMode(config: cfg, account: "gitlab"), .shared)
+        cfg.projects = [.init(pattern: "acme/*", isolation: .strict)]
+        XCTAssertEqual(FleetEngine.requiredMode(config: cfg, account: "gitlab"), .strict)
+    }
+
     // MARK: - Spawning
 
     func testAnUnsetFleetBuildsStrictInstances() async throws {

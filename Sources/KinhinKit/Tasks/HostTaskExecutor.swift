@@ -103,44 +103,10 @@ struct HostTaskExecution: TaskExecution {
     }
 
     func collectArtifacts(matching patterns: [String], into destination: URL) async throws -> [String] {
-        try Self.copyArtifacts(from: workDirectory, matching: patterns, into: destination)
-    }
-
-    /// Synchronous: `FileManager.DirectoryEnumerator` cannot be iterated from an async context.
-    private static func copyArtifacts(from workDirectory: URL, matching patterns: [String], into destination: URL)
-        throws
-        -> [String]
-    {
-        let fileManager = FileManager.default
-        guard !patterns.isEmpty,
-            let walker = fileManager.enumerator(
-                at: workDirectory, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey])
-        else { return [] }
-        let base = workDirectory.resolvingSymlinksInPath().path + "/"
-        var copied: [String] = []
-        var bytes = 0
-        for case let url as URL in walker {
-            let resolved = url.resolvingSymlinksInPath()
-            // A symlink the task made to somewhere else would copy files from outside the working directory.
-            // Unreadable metadata: skip the entry, it is not a file we can copy.
-            let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
-            guard resolved.path.hasPrefix(base), isFile else { continue }
-            let relative = String(resolved.path.dropFirst(base.count))
-            guard patterns.contains(where: { fnmatch($0, relative, 0) == 0 }) else { continue }
-            // An unknown size counts as empty.
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-            guard copied.count < HostTaskExecutor.maxArtifactFiles, bytes + size <= HostTaskExecutor.maxArtifactBytes
-            else {
-                Log.warn("tasks", "artifact limit reached; \(relative) and later files were not collected")
-                break
-            }
-            let target = destination.appendingPathComponent(relative)
-            try Paths.createPrivateDirectory(target.deletingLastPathComponent())
-            try fileManager.copyItem(at: resolved, to: target)
-            copied.append(relative)
-            bytes += size
-        }
-        return copied.sorted()
+        guard !patterns.isEmpty else { return [] }
+        var copier = ArtifactCopier(patterns: patterns, destination: destination)
+        try copier.copy(from: workDirectory)
+        return copier.copied.sorted()
     }
 
     func destroy() async {

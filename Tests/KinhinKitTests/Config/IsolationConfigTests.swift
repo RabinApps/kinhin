@@ -59,6 +59,16 @@ final class IsolationConfigTests: XCTestCase {
         XCTAssertTrue(route?.contains("runtimes.routes entry 'acme/web' isolation") == true, route ?? "")
     }
 
+    /// Routes match a repository exactly, so a wildcard route would set no isolation at all.
+    func testAWildcardRouteCannotSetIsolation() throws {
+        for pattern in ["acme/*", "*/web", "acme/web-*", "acme/*@CI"] {
+            let text = yaml(routes: "    - pattern: \"\(pattern)\"\n      runtime: tart\n      isolation: strict")
+            let said = message(text) ?? ""
+            XCTAssertTrue(said.contains(pattern) && said.contains("projects:"), "\(pattern): \(said)")
+        }
+        XCTAssertNil(message(yaml(routes: "    - pattern: \"acme/*\"\n      runtime: tart")))
+    }
+
     func testAHostRouteCanOnlyBeUnisolated() throws {
         let host = "    - pattern: acme/web\n      runtime: host\n      consent: true\n"
         let strict = message(yaml(routes: host + "      isolation: strict"))

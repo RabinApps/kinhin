@@ -46,9 +46,17 @@ given, not for the job that caused it. That has two consequences:
 - For an account scoped to one repository, that repository's `projects:` or route setting applies.
 - For an account covering many repositories (an organisation, group or pool), any override can tighten it and none can
   loosen it. Only the top-level `isolation:` can.
+- A GitLab account is always treated that way, whatever its `scope:`, because a path such as `acme/platform` may be a
+  subgroup holding many projects. A `projects:` or route setting can tighten it; only the top-level `isolation:` loosens
+  it.
+
+A `runtimes.routes` entry that sets `isolation:` must name one repository: routes match exactly, so a pattern with `*`
+is refused. Use a `projects:` entry for `owner/*`.
 
 The strictest account also sets the runners per VM for the whole fleet. When a config edit makes an existing instance too
-weak, kinhin deletes it once it is idle.
+weak, kinhin deletes it once it is idle. That covers the mode, and also turning on `tart_softnet` or `runner_sandbox`,
+or turning off `runner_user_sudo` for guests with several runners. An instance kinhin has no record of these for (built
+by an older version) counts as built without them.
 
 ### One job per instance has an exception
 

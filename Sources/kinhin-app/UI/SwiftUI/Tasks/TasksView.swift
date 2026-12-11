@@ -202,7 +202,7 @@ struct TaskRowView: View {
             .accessibilityLabel("Schedule \(row.task.name)")
             Button("Run now") { Task { await model.runNow(row.id) } }
                 .controlSize(.small)
-                .disabled(!row.enabled || row.task.runMode == .unavailable)
+                .disabled(row.task.runMode == .unavailable)
                 .accessibilityLabel("Run \(row.task.name) now")
         }
         .padding(.horizontal, Spacing.sm)

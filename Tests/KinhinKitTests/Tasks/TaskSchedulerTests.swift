@@ -194,6 +194,25 @@ final class TaskSchedulerTests: XCTestCase {
         XCTAssertEqual(finished.count, 2)
     }
 
+    func testPausingATaskDropsItsQueuedScheduledRun() async throws {
+        let rig = try await twoSlotsWhileFirstRuns(.queue)
+        try await rig.store.setEnabled("t", false)
+        rig.executor.release()
+        await rig.scheduler.waitForRuns()
+        XCTAssertEqual(rig.executor.requests.count, 1)
+    }
+
+    func testPausingATaskKeepsARunAskedForByHand() async throws {
+        let rig = try await twoSlotsWhileFirstRuns(.queue)
+        try await rig.scheduler.runNow("t")
+        try await rig.store.setEnabled("t", false)
+        rig.executor.release()
+        await rig.scheduler.waitForRuns()
+        XCTAssertEqual(rig.executor.requests.count, 2)
+        let triggers = await runs(rig).filter { $0.status == .succeeded }.map(\.trigger)
+        XCTAssertEqual(triggers.filter { $0 == .manual }.count, 1)
+    }
+
     func testAllowStartsAnotherRunBesideTheFirst() async throws {
         let rig = try await twoSlotsWhileFirstRuns(.allow)
         while rig.executor.requests.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
@@ -268,6 +287,19 @@ final class TaskSchedulerTests: XCTestCase {
         await rig.scheduler.tick()
         await rig.scheduler.waitForRuns()
         XCTAssertEqual(rig.executor.requests.count, 1)
+    }
+
+    func testPausingATaskDropsTheRunADrainHeld() async throws {
+        let rig = rig([try hourly()])
+        await rig.scheduler.tick()
+        await rig.scheduler.setDraining(true)
+        rig.clock.set(TaskTestDates.utc("2026-06-10T13:00:01Z"))
+        await rig.scheduler.tick()
+        try await rig.store.setEnabled("t", false)
+        await rig.scheduler.setDraining(false)
+        await rig.scheduler.tick()
+        await rig.scheduler.waitForRuns()
+        XCTAssertTrue(rig.executor.requests.isEmpty)
     }
 
     func testADrainLeavesRunRequestsOnDisk() async throws {

@@ -112,6 +112,8 @@ public struct Shell: ShellRunning {
     /// Stop the child's whole process group, not only the child: for commands that start processes of their own
     /// (a task's script), which would otherwise live on and hold the output pipes open.
     let killsProcessGroup: Bool
+    /// Seconds the pipes get to reach end-of-file after the child has exited, before they are given up on.
+    let drainPeriod: TimeInterval = 5
 
     public init() {
         self.init(killGracePeriod: 5)
@@ -189,14 +191,14 @@ public struct Shell: ShellRunning {
             if over { terminate(process) }
             return over
         }
-        readPipe(outPipe.fileHandleForReading) { chunk in
+        let outReader = readPipe(outPipe.fileHandleForReading) { chunk in
             guard !overLimit(chunk.count) else { return }
             outData.append(chunk)
             if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
         } onEnd: {
             outEOF.fire()
         }
-        readPipe(errPipe.fileHandleForReading) { chunk in
+        let errReader = readPipe(errPipe.fileHandleForReading) { chunk in
             guard !overLimit(chunk.count) else { return }
             errData.append(chunk)
         } onEnd: {
@@ -250,25 +252,32 @@ public struct Shell: ShellRunning {
         // so without this a cancelled caller would wait out the child's own
         // timeout (up to the 600s registration script). Terminating the child
         // unblocks the wait immediately; we still reap it and drain the pipes
-        // before throwing, so nothing leaks. The wait itself is never aborted —
-        // only the child's death ends it.
+        // before throwing, so nothing leaks. The wait for the child is never
+        // aborted — only the child's death ends it.
         //
-        // Both pipes must reach end-of-file before their output is read. A grandchild that keeps a pipe open holds
-        // that wait; with `killsProcessGroup`, cancellation reaches the grandchild too, even after the child exited.
+        // Both pipes normally reach end-of-file as the child exits. A grandchild that keeps one open gets
+        // `drainPeriod`; with `killsProcessGroup`, cancellation reaches it at once. A process that left the group
+        // cannot be reached, so the readers are then abandoned rather than waited for.
         let wasCancelled = Mutex(false)
         await withTaskCancellationHandler {
             await exit.wait()
-            if killsProcessGroup {
-                await outEOF.wait()
-                await errEOF.wait()
+            // Detached: a cancelled caller must not cut the drain short, and lose output.
+            let giveUp = Task.detached {
+                do {
+                    try await Task.sleep(for: .seconds(drainPeriod))
+                } catch {
+                    return  // cancelled: both pipes ended
+                }
+                if killsProcessGroup { terminate(process) }
+                outReader.abandon()
+                errReader.abandon()
             }
+            await outEOF.wait()
+            await errEOF.wait()
+            giveUp.cancel()
         } onCancel: {
             wasCancelled.withLock { $0 = true }
             terminate(process)
-        }
-        if !killsProcessGroup {
-            await outEOF.wait()
-            await errEOF.wait()
         }
 
         // A command that finished before cancellation landed keeps its normal

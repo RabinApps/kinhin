@@ -95,8 +95,15 @@ public struct SSHExecutor: SSHExecuting {
         guard Self.isSafeUser(user) else {
             throw TartError.commandFailed(what: "ssh to \(vm)", stderr: "refusing unsafe ssh user '\(user)'")
         }
+        // The guest may be hostile: nothing from the user's ssh_config (agent or port forwarding, a shared control
+        // socket) applies to a connection into it.
         var argv =
-            [Self.sshPath] + pins.hostKeyOptions(vm: vm) + [
+            [Self.sshPath, "-F", "/dev/null"] + pins.hostKeyOptions(vm: vm) + [
+                "-o", "ForwardAgent=no",
+                "-o", "ForwardX11=no",
+                "-o", "ClearAllForwardings=yes",
+                "-o", "ControlMaster=no",
+                "-o", "ControlPath=none",
                 "-o", "BatchMode=yes",
                 "-o", "LogLevel=ERROR",
                 "-o", "ConnectTimeout=10",

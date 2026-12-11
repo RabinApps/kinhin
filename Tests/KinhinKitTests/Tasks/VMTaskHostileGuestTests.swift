@@ -12,6 +12,29 @@ final class VMTaskHostileGuestTests: XCTestCase {
         XCTAssertTrue(VMTaskExecution.parseListing("1 ./a\0", marker: "MARK").isEmpty, "output before the marker")
     }
 
+    /// A name listed twice, once with a huge size, must neither overflow the transfer limit nor be fetched twice.
+    func testAFileListedTwiceCountsOnce() {
+        let listing = "MARK0 ./a\0\(Int.max) ./a\0"
+        let files = VMTaskExecution.parseListing(listing, marker: "MARK")
+        XCTAssertEqual(files.map(\.path), ["a"])
+        let selected = VMTaskExecution.select(files, matching: ["*"])
+        XCTAssertEqual(selected, ["a"])
+        XCTAssertLessThan(VMTaskExecution.transferLimit(files, selected: selected, marker: "MARK"), 2 * 1_024 * 1_024)
+    }
+
+    /// Swift's `Character` joins a `/` to a combining mark after it or a prepend scalar before it, which hid the `..`
+    /// from a split on characters. The filesystem splits on the byte.
+    func testCombiningMarksCannotHideAParentComponent() {
+        let names = [
+            "dist/p\u{600}/../../\u{301}q\u{600}/../x", "a/\u{301}/../../x", "a\u{600}/../../x", "../\u{301}x/..",
+            "/\u{301}etc/x", "a//\u{301}b", "a\nb", "a\u{1}b", "a\u{7f}", "a\u{85}b",
+        ]
+        let listing = "MARK" + names.map { "1 ./\($0)\0" }.joined()
+        XCTAssertEqual(VMTaskExecution.parseListing(listing, marker: "MARK").map(\.path), [])
+        let fine = "MARK1 ./caf\u{e9}/\u{301}x\0"
+        XCTAssertEqual(VMTaskExecution.parseListing(fine, marker: "MARK").map(\.path), ["caf\u{e9}/\u{301}x"])
+    }
+
     /// File names go back into a script that runs in the guest; a name must stay a name.
     func testShellSyntaxInAFileNameIsNotRun() async throws {
         let home = TaskTestDates.temporaryDirectory()

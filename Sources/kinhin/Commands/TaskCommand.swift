@@ -192,7 +192,7 @@ enum TaskCommand {
             shown = text.split(separator: "\n", omittingEmptySubsequences: false).suffix(tail).joined(separator: "\n")
         }
         printError("run \(run.id) of \(name): \(run.status.rawValue), started \(shortDate(run.startedAt))")
-        print(shown, terminator: shown.hasSuffix("\n") || shown.isEmpty ? "" : "\n")
+        print(TaskTerminalOutput.display(shown), terminator: shown.hasSuffix("\n") || shown.isEmpty ? "" : "\n")
     }
 
     // MARK: - enable, disable
@@ -241,13 +241,15 @@ enum TaskCommand {
             return
         }
         let runner = TaskRunner(executor: DefaultTaskExecutor(), store: store)
-        let stream: (@Sendable (String) -> Void)? =
-            json ? nil : { @Sendable (text: String) in FileHandle.standardOutput.write(Data(text.utf8)) }
+        let output = TaskTerminalOutput()
+        let stream: (@Sendable (String) -> Void)? = json ? nil : { @Sendable (text: String) in output.append(text) }
         let record = await runner.run(task, trigger: .manual, onOutput: stream)
+        output.finish()
         if json {
             try emitJSON(record, dates: .iso8601)
         } else {
-            print("run \(record.id): \(record.status.rawValue)" + (record.message.map { " — \($0)" } ?? ""))
+            let note = record.message.map { " — \(TaskTerminalOutput.display($0))" } ?? ""
+            print("run \(record.id): \(record.status.rawValue)" + note)
         }
         if record.status != .succeeded { exit(CLIExit.general.rawValue) }
     }

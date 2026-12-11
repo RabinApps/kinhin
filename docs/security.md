@@ -174,9 +174,16 @@ several jobs can share a VM with more between them than a Unix user. It applies 
   so it cannot list or signal another runner's processes or leave it a file or shared memory.
 - It has no supplementary groups, no capabilities and `no_new_privs` set, so `sudo` fails and `runner_user_sudo` is
   ignored. The Docker, containerd and Podman sockets are masked. Jobs that need `apt-get` or Docker will fail.
+- It cannot log in again as its own user. A guest with `sshd` gets `DenyUsers kinhin-r*`
+  (`/etc/ssh/sshd_config.d/001-kinhin-runners.conf`), so a key a job adds to `authorized_keys` is of no use;
+  registration fails if kinhin cannot reload `sshd` and confirm the rule. The system D-Bus socket and `/run/user` are
+  hidden, so a job cannot start work under a `systemd --user` manager. `cron` and `at` need their set-user-ID or
+  set-group-ID helpers, which `no_new_privs` disables.
 
 **This is weaker than one VM per job.** All runners share the guest's kernel and network: a kernel exploit defeats the
-sandbox, and runners can reach each other's listening ports and any network service in the guest. Keep `strict` for code
+sandbox, and runners can reach each other's listening ports and any network service in the guest. A service that runs
+commands for whoever connects (an SSH server other than OpenSSH's `sshd`, or a daemon with a local socket that your image
+adds) is a way out of the sandbox. Keep `strict` for code
 you do not trust, including fork pull requests: with `isolation: shared`, a fork's job can be handed to a shared guest.
 A runner that serves more than one job keeps its work directory between them; nothing is wiped per job.
 

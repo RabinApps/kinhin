@@ -23,7 +23,9 @@ extension FleetEngine {
     private static func requiredMode(config: KinhinConfig, entry: AccountConfig) -> IsolationMode {
         let routes = config.runtimes?.routes ?? []
         let modes: [IsolationMode]
-        if entry.isSingleRepositoryScope {
+        // A GitLab path of two or more segments may be a subgroup holding many projects, and nothing tells which, so
+        // it is treated as covering many.
+        if entry.isSingleRepositoryScope, entry.forge != .gitlab {
             let prefix = entry.scope.lowercased() + "@"
             modes =
                 [config.configuredIsolation(repository: entry.scope) ?? .strict]
@@ -67,7 +69,20 @@ extension FleetEngine {
     func satisfiesIsolation(_ record: VMRecord, account: String?) -> Bool {
         if record.runtimeID == .host { return true }
         let required = Self.requiredMode(config: config, account: account)
-        return Self.strictness(Self.builtMode(record)) >= Self.strictness(required)
+        guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
+        return meetsSettings(record)
+    }
+
+    /// Whether `record`'s instance has what `tart_softnet`, `runner_sandbox` and `runner_user_sudo: false` now ask
+    /// for. A `strict` one needs none of them: it boots behind Softnet and serves one job, alone.
+    private func meetsSettings(_ record: VMRecord) -> Bool {
+        guard Self.builtMode(record) != .strict else { return true }
+        let isTart = (record.runtimeID ?? .tart) == .tart
+        if config.tartSoftnet == true, isTart, record.softnet != true { return false }
+        if config.runnerSandbox == true, record.sandbox != true { return false }
+        // A lone unsandboxed runner is the guest's own user, with sudo whatever the setting says.
+        let shared = (record.runners ?? config.runnersPerVM) > 1
+        return !shared || config.runnerUserSudo == true || record.runnerSudo == false
     }
 
     /// `runners_per_vm` after the cap of the strictest account: one figure for the whole scale plan.
@@ -81,7 +96,17 @@ extension FleetEngine {
         guard record.runtimeID != .host else { return }
         let mode = Self.requiredMode(config: config, account: record.platform)
         record.isolation = mode.rawValue
-        record.runners = IsolationPolicy.make(mode, explicit: false).effectiveRunnersPerVM(effectiveRunnersPerVM)
+        let policy = IsolationPolicy.make(mode, explicit: false)
+        record.runners = policy.effectiveRunnersPerVM(effectiveRunnersPerVM)
+        record.softnet = record.runtimeID == .tart && policy.effectiveSoftnet(config.tartSoftnet)
+        stampRunnerSettings(&record, route: RepoRoute.from(config: config, isolation: policy))
+    }
+
+    /// Records how `record`'s runners are registered. Done again at registration, which a warm instance reaches later
+    /// than it is built.
+    func stampRunnerSettings(_ record: inout VMRecord, route: RepoRoute) {
+        record.sandbox = route.runnerSandbox
+        record.runnerSudo = route.runnerUserSudo
     }
 
     /// How many runners the instance `id` registers: what it was stamped with, else the configured number.
@@ -92,8 +117,11 @@ extension FleetEngine {
     /// The policy `record`'s instance is provisioned and registered with. The origin is always unknown: the jobs it
     /// will be handed are not known when it is built, so its cache layer is never one a promotion could vouch for.
     static func policy(of record: VMRecord) -> IsolationPolicy {
-        guard record.isolation != nil else { return .standard }
-        return .make(builtMode(record), explicit: false, origin: .unknown)
+        guard record.isolation != nil else {
+            return record.softnet == true ? .standard.requiringSoftnet() : .standard
+        }
+        let policy = IsolationPolicy.make(builtMode(record), explicit: false, origin: .unknown)
+        return record.softnet == true ? policy.requiringSoftnet() : policy
     }
 
     /// A `strict` instance serves one job whatever `vm.ephemeral` says.

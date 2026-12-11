@@ -8,7 +8,7 @@ struct TaskDetailView: View {
     let row: TasksModel.Row
 
     private var task: TaskDefinition { row.task }
-    private var canRun: Bool { model.daemonRunning && row.enabled && task.runMode != .unavailable }
+    private var canRun: Bool { model.daemonRunning && task.runMode != .unavailable }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {

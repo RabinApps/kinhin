@@ -94,6 +94,12 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     public var isolation: String?
     /// How many runners the instance registers. Nil on older records and adopted instances.
     public var runners: Int?
+    /// What `tart_softnet`, `runner_sandbox` and `runner_user_sudo` came to for this instance: booted behind Softnet,
+    /// runners sandboxed, runner users given sudo. Nil on older records and adopted instances, which count as having
+    /// neither Softnet nor the sandbox, and as having sudo (`FleetEngine.meetsSettings`).
+    public var softnet: Bool?
+    public var sandbox: Bool?
+    public var runnerSudo: Bool?
     /// Repositories with a job currently executing on this VM (org scope
     /// attribution, stamped by the reconcile loop from in-progress jobs;
     /// nil when nothing is running or the scope is a single repo).

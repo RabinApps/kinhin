@@ -260,9 +260,11 @@ extension FleetEngine {
             // forge error body; most of it has no prefix the redaction rules know.
             for secret in [token] + runnerTokens.values { LogRedactor.registerRegistrationSecret(secret) }
             try Task.checkCancellation()
+            let registrationRoute = route(forRecord: id)
+            updateRecord(id) { stampRunnerSettings(&$0, route: registrationRoute) }
             let script = try await recordRuntime.registrationScript(
                 forge: forge, token: token, runnerTokens: runnerTokens, name: id,
-                runnerCount: runnerCount, route: route(forRecord: id),
+                runnerCount: runnerCount, route: registrationRoute,
                 labels: labels
             )
             result = try await timed(.registration, id: id) {

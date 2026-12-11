@@ -164,8 +164,9 @@ public struct TaskRunner: Sendable {
             var flushed = now()
             var live = LogRedactor.ChunkedOutput()
             for await chunk in execution.output {
-                buffer.append(chunk)
+                // The log gets the masked text only: bounding it first could cut a secret into unmasked pieces.
                 let shown = live.append(chunk)
+                buffer.append(shown)
                 if !shown.isEmpty { onOutput?(shown) }
                 if now().timeIntervalSince(flushed) >= 1 {
                     flushed = now()
@@ -175,6 +176,7 @@ public struct TaskRunner: Sendable {
                 }
             }
             let rest = live.finish()
+            buffer.append(rest)
             if !rest.isEmpty { onOutput?(rest) }
             return buffer
         }
@@ -230,9 +232,7 @@ public struct TaskRunner: Sendable {
         // A retry starts clean: an earlier attempt's files would stop the copy or pass for this one's.
         record.artifacts = []
         do {
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
-            }
+            try RunDirectory.remove(destination)
             record.artifacts = try await execution.collectArtifacts(matching: task.artifacts, into: destination)
         } catch {
             Log.warn("tasks", "collecting the artifacts of \(task.name) failed: \(error.localizedDescription)")

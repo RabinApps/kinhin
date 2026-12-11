@@ -91,6 +91,21 @@ final class ToolchainCacheLayersTests: XCTestCase {
         XCTAssertTrue(shell.calls.isEmpty, "nothing is cloned over a layer a booted guest may be using")
     }
 
+    /// `cp -R` copies a symlink as a link, which would hand the guest the shared cache itself.
+    func testASymlinkedSeedIsStillCopied() async throws {
+        let manager = FileManager.default
+        let real = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try manager.createDirectory(at: real, withIntermediateDirectories: true)
+        try "seeded".write(to: real.appendingPathComponent("tool"), atomically: true, encoding: .utf8)
+        try manager.createSymbolicLink(at: root.appendingPathComponent("seed"), withDestinationURL: real)
+        let store = layers(shell: Shell())
+
+        let layer = try await store.prepare(id: "kinhin-1", scope: nil, origin: .fork)
+        XCTAssertEqual(try manager.attributesOfItem(atPath: layer.path)[.type] as? FileAttributeType, .typeDirectory)
+        try "poisoned".write(to: layer.appendingPathComponent("tool"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(try String(contentsOf: real.appendingPathComponent("tool"), encoding: .utf8), "seeded")
+    }
+
     func testIdsCannotEscapeTheLayerDirectory() {
         let store = layers(shell: FakeShell())
         XCTAssertEqual(store.layerURL(id: "../../etc").deletingLastPathComponent().lastPathComponent, "layers")

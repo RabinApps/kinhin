@@ -141,6 +141,12 @@ extension ConfigLoader {
                 "runtimes.routes entry '\(pattern)': consent applies to host routes only")
         }
         let isolation = try parseIsolation(route.isolation, key: "runtimes.routes entry '\(pattern)' isolation")
+        // Routes match exactly, so a wildcard would silently set nothing.
+        if isolation != nil, pattern.contains("*") {
+            throw ConfigError.invalid(
+                "runtimes.routes entry '\(pattern)': a route that sets isolation must name one repository "
+                    + "(routes match exactly; for owner/* use a projects: entry)")
+        }
         // The host has no guest to wall a job into: a strict or shared route there would promise what it cannot do.
         if runtime == RuntimeID.host.rawValue, let isolation, isolation != .off {
             throw ConfigError.invalid(

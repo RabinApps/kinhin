@@ -100,6 +100,13 @@ public struct IsolationPolicy: Sendable, Equatable {
         }
     }
 
+    /// This policy for an instance that already boots behind Softnet: booting it again keeps it there.
+    func requiringSoftnet() -> IsolationPolicy {
+        IsolationPolicy(
+            mode: mode, explicit: explicit, origin: origin, maxRunnersPerVM: maxRunnersPerVM, requiresSoftnet: true,
+            cache: cache, runnerUserSudo: runnerUserSudo, dockerGroup: dockerGroup, hardenContainers: hardenContainers)
+    }
+
     /// What a route gets when nobody resolved a policy: trusted code, `shared` behaviour.
     public static let standard = make(.shared, explicit: false)
 
