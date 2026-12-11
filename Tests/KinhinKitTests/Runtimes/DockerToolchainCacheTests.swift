@@ -8,10 +8,13 @@ import XCTest
 final class DockerToolchainCacheTests: XCTestCase {
     private let bin = "/usr/local/bin/docker"
 
-    private func makeRoute(cacheMount: Bool = false, toolchains: KinhinConfig.ToolchainsConfig? = nil) -> RepoRoute {
+    private func makeRoute(
+        cacheMount: Bool = false, toolchains: KinhinConfig.ToolchainsConfig? = nil,
+        isolation: IsolationPolicy = .standard
+    ) -> RepoRoute {
         RepoRoute(
             repo: "acme/widgets", image: "tahoe-base", ephemeral: true, bootTimeout: 30, cacheMount: cacheMount,
-            toolchains: toolchains)
+            toolchains: toolchains, isolation: isolation)
     }
 
     func testProvisionMountsCacheOnlyWhenRouteSharesCache() async throws {
@@ -24,7 +27,8 @@ final class DockerToolchainCacheTests: XCTestCase {
         let runArgvA = try XCTUnwrap(shell.calls.first { $0.contains("run") && $0.contains("kinhin-a") })
         XCTAssertFalse(runArgvA.contains("--volume"), "no cacheMount → no bind mount")
 
-        try await runtime.provision(id: "kinhin-b", route: makeRoute(cacheMount: true))
+        try await runtime.provision(
+            id: "kinhin-b", route: makeRoute(cacheMount: true, isolation: .make(.off, explicit: true)))
         let runArgvB = try XCTUnwrap(shell.calls.first { $0.contains("run") && $0.contains("kinhin-b") })
         XCTAssertTrue(runArgvB.contains("--volume"))
         XCTAssertTrue(runArgvB.contains(ToolchainCacheMount.volumeSpec(host: Paths.toolchainCache.path)))
@@ -41,7 +45,7 @@ final class DockerToolchainCacheTests: XCTestCase {
         let runtime = DockerRuntime(shell: shell, image: "img", cpus: 2, memoryGB: 4, binPath: bin)
         let route = RepoRoute(
             repo: "acme/widgets", image: "tahoe-base", ephemeral: true, bootTimeout: 30, cacheMount: true,
-            cacheScope: "proj-key")
+            cacheScope: "proj-key", isolation: .make(.off, explicit: true))
         try await runtime.provision(id: "kinhin-s", route: route)
         let runArgv = try XCTUnwrap(shell.calls.first { $0.contains("run") && $0.contains("kinhin-s") })
         let scoped = Paths.toolchainCache.appendingPathComponent("proj-key", isDirectory: true).path

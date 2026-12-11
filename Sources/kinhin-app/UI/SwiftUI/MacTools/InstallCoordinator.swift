@@ -26,6 +26,11 @@ struct MissingBrewOffer: Identifiable {
 @MainActor
 final class MacToolsSeams {
     var installShell: ShellRunning = Shell()
+    /// Puts text on the clipboard. A seam because a CI runner's user may have no working clipboard.
+    var copyText: (String) -> Void = { text in
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
     /// Whether a tool is installed afterwards (real PATH lookup by default).
     var installedCheck: @Sendable (InstallableTool) -> Bool = { $0.isInstalled }
     var brewPath: () -> String? = { RuntimeInstaller.brewPath }
@@ -190,8 +195,7 @@ final class InstallCoordinator {
     /// the clipboard and nothing runs. The sheet closes (matching the alert
     /// it replaces); the copied command is the takeaway.
     func copyInstallCommand(_ option: InstallOption) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(option.commandLine, forType: .string)
+        seams.copyText(option.commandLine)
         installOffer = nil
     }
 

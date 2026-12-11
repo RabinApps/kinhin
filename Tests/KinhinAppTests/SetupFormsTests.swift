@@ -431,10 +431,12 @@ final class SetupFormsTests: XCTestCase {
     func testCopyCommandCopiesAndRunsNothing() {
         let shell = FakeShell()
         let model = installModel(shell: shell)
+        var copied: [String] = []
+        model.seams.copyText = { copied.append($0) }
         model.install(.docker)
         let choice = model.installOffer?.options.first { $0.id == "docker-colima" }
         model.installs.copyInstallCommand(choice!)
-        XCTAssertEqual(NSPasteboard.general.string(forType: .string), choice?.commandLine)
+        XCTAssertEqual(copied, [choice?.commandLine])
         XCTAssertNil(model.installOffer, "the sheet closes; the copied command is the takeaway")
         XCTAssertTrue(shell.calls.isEmpty, "copying never runs the install")
     }

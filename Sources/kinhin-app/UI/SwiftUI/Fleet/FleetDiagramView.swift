@@ -1,3 +1,4 @@
+import KinhinKit
 import SwiftUI
 
 /// The Fleet page's runtime cards: one `Card` per execution runtime (its identity mark and name, a dot in its color,
@@ -55,7 +56,11 @@ struct FleetDiagramView: View {
             content: {
                 if !lane.isIdle {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        ForEach(lane.instances) { instanceRow($0) }
+                        ForEach(lane.instances) { instanceRow($0, on: lane.id) }
+                        if lane.id == .host {
+                            StatusText(
+                                text: "These run unisolated on this Mac. Open Isolation for details.", style: .warn)
+                        }
                     }
                 }
             }
@@ -67,10 +72,11 @@ struct FleetDiagramView: View {
 
     /// One instance: glyph, name, phase word, detail, then Pipeline (only when it holds a job) and Delete. Tapping the
     /// text opens the pipeline when the instance can hold a job.
-    private func instanceRow(_ instance: FleetDiagramModel.Instance) -> some View {
+    private func instanceRow(_ instance: FleetDiagramModel.Instance, on runtime: RuntimeID) -> some View {
         HStack(spacing: Spacing.md - 2) {
             rowLead(instance)
             Spacer(minLength: Spacing.md)
+            boundaryBadge(runtime)
             if instance.opensPipeline {
                 Button("Pipeline") { onOpenPipeline(instance.id) }
                     .accessibilityLabel("Show pipeline of \(instance.id)")
@@ -83,6 +89,15 @@ struct FleetDiagramView: View {
         .padding(.vertical, Spacing.sm - 1)
         .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
         .accessibilityIdentifier("fleet-diagram-row-\(instance.id)")
+    }
+
+    /// What separates an instance on this runtime from this Mac.
+    private func boundaryBadge(_ runtime: RuntimeID) -> Chip {
+        switch runtime {
+        case .tart, .appleContainer: return Chip("VM", tone: .ok)
+        case .docker: return Chip("Container", tone: .accent)
+        case .host: return Chip("Unisolated", tone: .error)
+        }
     }
 
     /// The head of a row, announced as one element (tooltip text) and, when there is a pipeline to show, activatable

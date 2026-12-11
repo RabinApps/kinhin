@@ -155,7 +155,7 @@ def states():
         js(f'for (const f of [...{page_js("Settings")}.children]) if (f.name==={json.dumps(name)}) f.remove(); return 1')
         draw("Settings", jsx, x=x, y=y)
     js(f'for (const f of [...{page_js("Setup & Menu")}.children]) if (f.name==="Menu · update waiting") f.remove(); return 1')
-    draw("Setup & Menu", MENU, x=1260, y=1700)
+    draw("Setup & Menu", MENU, x=1680, y=1700)
 
 
 def full_page():

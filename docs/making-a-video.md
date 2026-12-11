@@ -94,7 +94,8 @@ Built-in scripts live in `DemoTimeline.builtIn`; add one there when a script sho
 
 On a Mac with a desktop: `video/adapters/kinhin/record-app.sh` (needs Screen Recording permission for your terminal once, and
 Accessibility if you want it to resize the window). Run it directly in a terminal: piping its output (`| tail`) removes the
-TTY that `scripts/dev-run.sh` insists on. The debug app's process and window are named `kinhin-app`.
+TTY that `scripts/dev-run.sh` insists on. The debug app's process and window are named `kinhin-app`. It is recorded in the light appearance
+whatever the system uses. Leave the window alone during a take: a click changes what is recorded.
 
 No spare desktop, or you want a clean repeatable one? `video/adapters/kinhin/record-app-in-tart.sh` records inside a throwaway
 Tart VM. The guest runs the same `record-app.sh`, which captures the window with `kinhin video record`, so the pointer is left out

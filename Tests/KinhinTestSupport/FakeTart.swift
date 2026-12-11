@@ -20,6 +20,7 @@ final class FakeTart: TartControlling, Sendable {
         var runCalls: [String] = []
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
+        var runSoftnetRequired: [Bool] = []
         var stopCalls: [String] = []
         var installKeyCalls: [(vm: String, user: String)] = []
         var createLinuxCalls: [String] = []
@@ -92,6 +93,8 @@ final class FakeTart: TartControlling, Sendable {
     var installKeyCalls: [(vm: String, user: String)] { state.withLock { $0.installKeyCalls } }
     /// Host directories shared into each booted VM, per run call.
     var runMounts: [[String]] { state.withLock { $0.runMounts } }
+    /// `requireSoftnet` of each `run`, in order (false for the plain `run(name:mounts:)`).
+    var runSoftnetRequired: [Bool] { state.withLock { $0.runSoftnetRequired } }
     var stopCalls: [String] { state.withLock { $0.stopCalls } }
     var createLinuxCalls: [String] { state.withLock { $0.createLinuxCalls } }
     var hardenCalls: [String] { state.withLock { $0.hardenCalls } }
@@ -319,6 +322,10 @@ final class FakeTart: TartControlling, Sendable {
     }
 
     func run(name: String, mounts: [String]) async throws {
+        try await run(name: name, mounts: mounts, requireSoftnet: false)
+    }
+
+    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
         try state.withLock { state in
             if let stderr = state.failNext.removeValue(forKey: "run") {
                 throw TartError.commandFailed(what: "run", stderr: stderr)
@@ -327,6 +334,7 @@ final class FakeTart: TartControlling, Sendable {
             state.events.append("run:\(name)")
             state.provisionEvents.append("run:\(name)")
             state.runMounts.append(mounts)
+            state.runSoftnetRequired.append(requireSoftnet)
             if let vm = state.vms[name] {
                 state.vms[name] = TartVM(
                     name: vm.name, source: vm.source, status: "running", cpu: vm.cpu, memoryMB: vm.memoryMB,

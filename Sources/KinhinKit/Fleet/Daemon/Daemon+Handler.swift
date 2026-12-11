@@ -18,6 +18,7 @@ extension Daemon {
         configURL: URL = Paths.config,
         engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)? = nil,
         benchmarks: BenchmarkRegistry = .shared,
+        tasks: TaskScheduler? = nil,
         holdsGate: Bool = false
     ) async -> RPCResponse {
         // Everything that changes the fleet runs through the same FIFO gate
@@ -28,7 +29,7 @@ extension Daemon {
             return await engineRef.serialized {
                 await handle(
                     request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory,
-                    benchmarks: benchmarks, holdsGate: true)
+                    benchmarks: benchmarks, tasks: tasks, holdsGate: true)
             }
         }
         let encoder = JSONEncoder()
@@ -47,16 +48,19 @@ extension Daemon {
             // Resolve the engine per request (a rebuild swaps the box's
             // contents mid-flight; every method reads it fresh).
             guard let engine = engineRef.engine else {
-                return RPCResponse(
-                    id: request.id, ok: false, error: "no engine (rebuild failed) — fix the config and edit again")
+                return try await answerWithoutEngine(request, tasks: tasks)
             }
             switch request.method {
+            case .cancelTasks:
+                await tasks?.cancelRuns()
+                return RPCResponse(id: request.id, ok: true)
             case .ping:
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(PingReply()))
             case .status:
                 // No payload (older clients) means the full status with usage.
                 let includeUsage = decodePayload(StatusRequest.self)?.includeUsage ?? true
-                let status = await engine.status(includeUsage: includeUsage)
+                var status = await engine.status(includeUsage: includeUsage)
+                status.runningTasks = await tasks?.runningCount
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(status))
             case .start:
                 await engine.start()
@@ -70,13 +74,16 @@ extension Daemon {
             case .resume:
                 // Also the way out of a drain whose waiter is gone; one still waiting takes it again.
                 await engine.setDraining(false)
+                await tasks?.setDraining(false)
                 await engine.setPaused(false)
                 return RPCResponse(id: request.id, ok: true)
             case .drain:
                 await engine.setDraining(true, lease: DrainHold.lease)
+                await tasks?.setDraining(true, lease: DrainHold.lease)
                 return RPCResponse(id: request.id, ok: true)
             case .undrain:
                 await engine.setDraining(false)
+                await tasks?.setDraining(false)
                 return RPCResponse(id: request.id, ok: true)
             case .deleteVM:
                 guard let id = decodePayload(VMDeleteRequest.self)?.id else {
@@ -239,5 +246,32 @@ extension Daemon {
         } catch {
             return RPCResponse(id: request.id, ok: false, error: "reload failed: \(error.localizedDescription)")
         }
+    }
+
+    /// After a failed rebuild there is no engine, but tasks still run and a restart must still wait for them.
+    private static func answerWithoutEngine(_ request: RPCRequest, tasks: TaskScheduler?) async throws -> RPCResponse {
+        let why = "no engine (rebuild failed) — fix the config and edit again"
+        switch request.method {
+        case .cancelTasks:
+            await tasks?.cancelRuns()
+            if tasks != nil { return RPCResponse(id: request.id, ok: true) }
+        case .drain:
+            await tasks?.setDraining(true, lease: DrainHold.lease)
+            if tasks != nil { return RPCResponse(id: request.id, ok: true) }
+        case .undrain, .resume:
+            await tasks?.setDraining(false)
+            if tasks != nil { return RPCResponse(id: request.id, ok: true) }
+        case .status:
+            // Only while a task runs: otherwise the error says more than an empty fleet would.
+            if let running = await tasks?.runningCount, running > 0 {
+                var status = FleetStatus(running: false)
+                // A startup alert keeps a restart from handing this over as a fleet the user stopped.
+                status.setAlert("startup", why)
+                status.runningTasks = running
+                return RPCResponse(id: request.id, ok: true, payload: try JSONEncoder().encode(status))
+            }
+        default: break
+        }
+        return RPCResponse(id: request.id, ok: false, error: why)
     }
 }

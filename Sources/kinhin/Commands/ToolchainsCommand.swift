@@ -92,8 +92,84 @@ enum ToolchainsCommand {
         print("Preview a repo: kinhin toolchains --project acme/api [--ref main]")
         print("Bake it now:    kinhin image prepare --project acme/api [--ref main]")
         print("")
+        print("Running runners: kinhin toolchains add <id>... [--pool NAME] installs without a rebake.")
         print("Per job: every prepared image also carries `kinhin-toolchain`, so a workflow step can install")
         print("only what it needs (`run: kinhin-toolchain install node@22 pnpm`). Inspect: kinhin toolchains helper")
+    }
+
+    private static let addUsage = "usage: kinhin toolchains add <id[@version]>... [--pool <name>]"
+
+    /// The tool ids and the pool `toolchains add` was given.
+    static func parseAdd(_ args: [String]) throws -> (ids: [String], pool: String?) {
+        var ids: [String] = []
+        var pool: String?
+        var rest = args[...]
+        while let arg = rest.popFirst() {
+            if arg == "--pool" {
+                guard let value = rest.popFirst() else { throw CLIError("--pool needs a value", exit: .usage) }
+                pool = value
+            } else if arg.hasPrefix("-") {
+                throw CLIError(addUsage, exit: .usage)
+            } else {
+                ids.append(arg)
+            }
+        }
+        guard !ids.isEmpty else { throw CLIError(addUsage, exit: .usage) }
+        return (ids, pool)
+    }
+
+    /// `kinhin toolchains add`: see `ToolchainAdd`. Exits "needs attention" when an instance was not updated.
+    static func add(_ args: [String]) async {
+        do {
+            let (ids, pool) = try parseAdd(args)
+            let config = try ConfigLoader.load()
+            let service = ToolchainAdd(
+                updateImage: ToolchainAdd.hostImageUpdate(config: config),
+                exec: ToolchainAdd.hostExec(tartPath: config.tartPath))
+            let report = try await service.run(ids: ids, pool: pool) { print("  \($0)…") }
+            for line in addSummary(report) { print(line) }
+            for skipped in report.skipped { printError("not updated: \(skipped.id): \(skipped.reason)") }
+            if report.configChanged { reloadDaemon() }
+            ExitRule.finish(healthy: report.isComplete)
+        } catch let error as ToolchainAddError {
+            fail(CLIError(error.localizedDescription, exit: .usage))
+        } catch {
+            fail(error)
+        }
+    }
+
+    /// What `toolchains add` prints about a finished run.
+    static func addSummary(_ report: ToolchainAdd.Report) -> [String] {
+        let target = report.target
+        var lines = [
+            report.configChanged
+                ? "✓ config.yaml: toolchains added to \(target.title)"
+                : "config.yaml already lists these for \(target.title)"
+        ]
+        if report.updated.isEmpty {
+            lines.append("No running instance was updated.")
+        } else {
+            lines.append("✓ installed on \(report.updated.count) running: \(report.updated.joined(separator: ", "))")
+        }
+        switch report.image {
+        case .updated: lines.append("✓ added to \(target.title): new instances have the tools")
+        case .alreadyThere: lines.append("\(target.title) already has them")
+        case .failed(let why):
+            lines.append(
+                "✗ \(target.title) was not updated (\(why)); new instances lack the tools until you run the command "
+                    + "again or `\(target.prepareCommand)`")
+        }
+        return lines
+    }
+
+    private static func reloadDaemon() {
+        guard RPCClient.isDaemonAlive() else { return }
+        do {
+            try RPCClient().reloadConfig()
+            print("daemon notified — config reloaded")
+        } catch {
+            printError("warning: saved, but the daemon did not accept the reload — \(error.localizedDescription)")
+        }
     }
 
     static func summary(of toolchains: KinhinConfig.ToolchainsConfig) -> String {

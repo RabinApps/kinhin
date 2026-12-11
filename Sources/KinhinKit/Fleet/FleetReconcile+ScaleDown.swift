@@ -12,11 +12,13 @@ extension FleetEngine {
     /// re-phases its record and is kept, and an unreadable list keeps it too.
     func confirmIdleForScaleDown(_ id: String) async -> Bool {
         guard let record = store.all.first(where: { $0.id == id }), record.phase == .ready else { return false }
-        // No account (never bound) or a detached forge: nothing can be running on its behalf.
-        guard let account = record.platform, let forge = forgeState.withLock({ $0.byPlatform[account] }) else {
+        // A detached forge: nothing can be running on its behalf. An adopted record has no account yet and is read
+        // against the default one, as its lifecycle is.
+        let account = record.platform ?? ForgeID.github.rawValue
+        guard let forge = forgeState.withLock({ $0.byPlatform[account] }) else {
             return true
         }
-        let expected = Self.runnerNames(for: id, count: config.runnersPerVM)
+        let expected = Self.runnerNames(for: id, count: runnerCount(of: id))
         do {
             let runners = try await observedRunners(of: forge, expected: expected, fresh: true)
             guard !runners.contains(where: \.busy) else {
@@ -49,12 +51,14 @@ extension FleetEngine {
             } else {
                 let account = record.platform ?? ForgeID.github.rawValue
                 // A watched runner's exit watch owns its phase; a detached forge is the adoption path's to settle.
-                guard let forge = forgeState.withLock({ $0.byPlatform[account] }), !watchesRunnerExit(on: forge) else {
+                guard let forge = forgeState.withLock({ $0.byPlatform[account] }),
+                    !watchesRunnerExit(of: record.id, on: forge)
+                else {
                     continue
                 }
                 forges = [forge]
             }
-            let expected = Self.runnerNames(for: record.id, count: config.runnersPerVM)
+            let expected = Self.runnerNames(for: record.id, count: runnerCount(of: record.id))
             var busy = false
             do {
                 for forge in forges where !busy {

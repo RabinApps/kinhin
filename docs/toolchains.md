@@ -248,7 +248,7 @@ For each job, the first level that yields toolchains wins:
 | `pattern`     | Required. `owner/name` or `owner/*`, case-insensitive, unique. |
 | `repo_file`   | Honor the repo's `.kinhin/config.yml` (default `false`). |
 | `toolchains`  | `specs`, `brew` and `stacks` for matching repos with no usable repo file. |
-| `share_cache` | Mount the [shared download cache](#the-shared-download-cache) for this project (default `false`; always off for fork PRs and jobs of unknown origin, which includes every GitHub scale-set, Gitea and Forgejo job). |
+| `share_cache` | Mount the [shared download cache](#the-shared-download-cache) for this project (default `false`; needs `isolation: shared` or `none` for runners; always off for fork PRs and jobs of unknown origin, which includes every GitHub scale-set, Gitea and Forgejo job). |
 
 Changes to `projects:` apply to a running fleet without a restart.
 
@@ -356,7 +356,12 @@ and it decides whether a job can install anything itself:
 | **root** (the default container image) | Yes | Yes: apt, mise and the prerequisites all install |
 | **Non-root with passwordless `sudo`** (Tart Linux `admin`) | Yes | Yes: apt and `/usr/local/bin` go through `sudo` |
 | **Non-root, no `sudo` rights** (`kinhin-rN` by default) | Yes: the only path that works | **No.** Exits at once (see below) |
-| **macOS** (Tart `admin` or host) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+| **macOS, job runs as the guest's own user or the host's** (Tart `admin`, one runner per VM) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+| **macOS, `kinhin-rN`** (`runners_per_vm` above 1) | Yes | Only `mise` and npm tools. A Homebrew tool that is not already installed [cannot be](#add-a-tool-to-running-runners) |
+
+On macOS, Homebrew belongs to the guest's own user. Runner users can run what it installed but cannot write it, which is
+deliberate: one runner must not be able to change what its siblings run. `kinhin-toolchain install` of a Homebrew tool
+that is missing therefore fails at once and names the command below.
 
 **The rule for a runner without root or sudo: bake everything it needs into the image.** A bake runs as root in the
 Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
@@ -451,6 +456,34 @@ Bundlers like Vite, Next.js and Turbopack are project dependencies: they come fr
 from the image. The image provides node, `corepack enable` (so `packageManager` picks pnpm or yarn), and warm package
 caches.
 
+## Add a tool to running runners
+
+```bash
+kinhin toolchains add yamllint                      # the default image:
+kinhin toolchains add elixir erlang --pool xcode    # an images: entry
+kinhin toolchains add go@1.23.4 --pool big          # a container.pools: entry
+```
+
+`kinhin toolchains add <id[@version]>... [--pool NAME]` installs catalog tools without a rebake:
+
+- It writes them into that image's `toolchains:` in `config.yaml`, so later bakes keep them. Unknown ids are rejected,
+  and the same checks apply as when you edit the file (a tool's runtime must be listed too, such as `erlang` for
+  `elixir`).
+- It installs them on the instances that are running, as the guest's own user, so Homebrew works. mise tools, npm globals
+  and, on macOS, gems are also installed for each `kinhin-rN` runner user.
+- It then adds the tools **on top of the prepared image**, so instances started afterwards have them. This is not a
+  rebake: a Tart image is cloned, booted, given the new tools and swapped in; a container or Docker image gets one build
+  layer. The base is not pulled, and the agents, other toolchains and `provision_script` are not run again.
+- It lists every instance it could not update (still starting, a [per-project image](#per-project-toolchains), a failed
+  install) and then exits with status 1. Run it again to retry.
+
+`--pool` takes an `images:` entry's name, a `container.pools:` entry's name, `container` (without `pools:`) or `docker`.
+Without it, the tools go into the default `image:`. Pools that share an image get the same block.
+
+If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
+VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
+
 ## The shared download cache
 
 A host-side cache at `~/Library/Application Support/Kinhin/toolchain-cache/` lets repeated bakes and installs skip
@@ -463,10 +496,12 @@ projects:
     share_cache: true
 ```
 
-The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. It is off by
+The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. Runners get it only
+under [`isolation: shared`](isolation.md#the-isolation-setting-for-ci-jobs) (a private copy per instance, whose writes
+are discarded) or `none` (the cache itself): under `strict`, the default when `isolation:` is unset, they do not. It is off by
 default and always off for fork PRs and jobs of unknown origin (GitHub scale-set, Gitea and Forgejo jobs). On Linux container runtimes it is bind-mounted at `/var/kinhin-cache` in runners. The Apple container bake is a `container build`, which cannot mount host folders, so it does not use the cache.
 
-> **Don't enable it for untrusted code.** The cache is writable and holds things later jobs _execute_ (Cargo's `bin/`,
+> **Don't enable it for untrusted code.** Under `isolation: none` the cache is writable by jobs and holds things later jobs _execute_ (Cargo's `bin/`,
 > Flutter SDKs, Playwright browsers, Gradle init scripts). A fork PR could plant a binary there that a later job runs,
 > and the next bake could carry it into an image. Per-project subdirectories keep repos from poisoning each other, but
 > leave `share_cache` off on a fleet that runs outside contributors' PRs.

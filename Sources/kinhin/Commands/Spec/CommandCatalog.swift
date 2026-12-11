@@ -389,6 +389,18 @@ enum CommandCatalog {
             ],
             subcommands: [
                 CommandSpec(
+                    name: "add",
+                    command: .toolchains,
+                    summary: "Add tools to an image and its running instances, no rebake",
+                    positionals: "<id[@version]>...",
+                    flags: [
+                        .value("--pool", "NAME", "An images: entry, a container.pools: entry, container or docker")
+                    ],
+                    details: [
+                        "Writes toolchains: in config.yaml and installs on the running instances as the guest's own user.",
+                        "Then adds them on top of the prepared image, so new instances have them without a rebake.",
+                    ]),
+                CommandSpec(
                     name: "detect",
                     command: .toolchains,
                     summary: "Scan a checkout for the toolchains it needs",
@@ -655,6 +667,100 @@ enum CommandCatalog {
                     + "an endpoint does not accept the message."
             ],
             docs: "docs/alerts.md"),
+        CommandSpec(
+            name: "task",
+            command: .task,
+            group: .running,
+            summary: "Scheduled and ad-hoc tasks: add, run, logs, history",
+            subcommands: [
+                CommandSpec(
+                    name: "add",
+                    command: .task,
+                    summary: "Add a task to the config",
+                    positionals: "NAME",
+                    flags: [
+                        .value("--run", "COMMAND", "The command line or script to run (required)"),
+                        .value("--cron", "EXPR", "Schedule as a cron expression, e.g. \"0 3 * * *\""),
+                        .value("--timezone", "ZONE", "IANA time zone for --cron (default: this Mac's)"),
+                        .value("--every", "DURATION", "Schedule as an interval, e.g. 6h (instead of --cron)"),
+                        .value("--isolation", "TIER", "strict (default), shared or none"),
+                        .value("--runtime", "NAME", "tart, container, docker or sandboxed"),
+                        .value("--image", "IMAGE", "The image to run in"),
+                        .value("--profile", "NAME", "Sandbox profile: generic (default), node or xcode"),
+                        .value("--timeout", "DURATION", "Stop a run after this long (default 1h)"),
+                        .value("--retries", "N", "Extra attempts after a failed one"),
+                        .value("--concurrency", "MODE", "forbid (default), queue or allow"),
+                        .value("--missed", "MODE", "skip (default) or run-once"),
+                        .value("--env", "NAME=VALUE", "An environment variable (repeatable)"),
+                        .value("--secret", "NAME=ITEM", "A secret file NAME from a Keychain item (repeatable)"),
+                        .value("--network", "HOST", "A host the task may reach (repeatable)"),
+                        .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
+                        .bool("--no-notify", "Do not alert when a run fails or is missed"),
+                        jsonFlag,
+                    ],
+                    details: [
+                        "A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. "
+                            + "The edit is validated like the whole config before it is written.",
+                        "Each secret is an owner-only file the run reads, not an environment variable: "
+                            + "cat \"$KINHIN_SECRETS_DIR/NAME\".",
+                    ]),
+                CommandSpec(
+                    name: "list", command: .task, summary: "Tasks, their schedules and last runs", flags: [jsonFlag]),
+                CommandSpec(
+                    name: "run",
+                    command: .task,
+                    summary: "Run a task now",
+                    positionals: "NAME",
+                    flags: [jsonFlag],
+                    details: [
+                        "With a daemon running, the request is queued and the daemon applies the task's concurrency "
+                            + "policy. Without one, the task runs in this process and its output streams here."
+                    ]),
+                CommandSpec(
+                    name: "logs",
+                    command: .task,
+                    summary: "The log of a task's latest (or chosen) run",
+                    positionals: "NAME",
+                    flags: [
+                        .value("--run", "ID", "A run id from task history (default: the latest)"),
+                        .value("--tail", "N", "Only the last N lines"),
+                        jsonFlag,
+                    ]),
+                CommandSpec(
+                    name: "history",
+                    command: .task,
+                    summary: "Recent runs of a task (or of every task)",
+                    positionals: "[NAME]",
+                    flags: [.value("--limit", "N", "How many runs (default 20)"), jsonFlag]),
+                CommandSpec(
+                    name: "enable",
+                    command: .task,
+                    summary: "Resume a task's schedule",
+                    positionals: "NAME",
+                    flags: [jsonFlag]),
+                CommandSpec(
+                    name: "disable",
+                    command: .task,
+                    summary: "Pause a task's schedule (keeps its history)",
+                    positionals: "NAME",
+                    flags: [jsonFlag]),
+                CommandSpec(
+                    name: "set-secret",
+                    command: .task,
+                    summary: "Store a task secret in the Keychain",
+                    positionals: "ITEM",
+                    flags: [tokenStdinFlag],
+                    details: [
+                        "ITEM is the Keychain item a task's secrets: entry names. The value is read from a hidden "
+                            + "prompt, or from stdin with --token-stdin; it never goes on a command line.",
+                        "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run.",
+                    ]),
+            ],
+            details: [
+                "The daemon runs scheduled tasks and keeps the last 50 runs of each, with their logs. Failed and "
+                    + "missed runs go through the configured alert webhooks."
+            ],
+            requiresSubcommand: true),
         CommandSpec(
             name: "cleanup",
             command: .cleanup,

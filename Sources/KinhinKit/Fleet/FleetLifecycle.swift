@@ -18,6 +18,10 @@ extension FleetEngine {
 
     /// Binds a warm instance to `account` and registers it: the clone and boot are already done.
     func claimWarm(id: String, account: String) {
+        if let record = store.all.first(where: { $0.id == id }), !satisfiesIsolation(record, account: account) {
+            Log.warn(id, "not claiming warm instance for \(account): its isolation is weaker than that account needs")
+            return
+        }
         var claimed: VMRecord?
         store.update(id: id) { record in
             guard record.phase == .warm else { return }
@@ -64,7 +68,7 @@ extension FleetEngine {
                 await adoptedRuntime.streamStepLogs(adoptedID, ip: adoptedIP, into: guestLogs.buffer(for: adoptedID))
             }
         }
-        guard watchesRunnerExit(on: forge) else {
+        guard watchesRunnerExit(of: record.id, on: forge) else {
             // A classic persistent runner is not tracked after registration, so nothing would ever move a busy
             // phase back. Scale-down confirms idleness against the forge before it removes one, so `ready` is safe.
             updateRecord(record.id) { $0.phase = .ready }
@@ -88,9 +92,9 @@ extension FleetEngine {
     }
 
     /// Whether a registered runner on `forge` is watched until it exits: ephemeral runners and scale-set (JIT) runners
-    /// are; a classic persistent runner is not tracked after registration.
-    func watchesRunnerExit(on forge: Forge) -> Bool {
-        if config.vm.ephemeral { return true }
+    /// (as `strict` instances' are) are; a classic persistent runner is not tracked after registration.
+    func watchesRunnerExit(of id: String, on forge: Forge) -> Bool {
+        if isEphemeral(id) { return true }
         if case .jitConfig = forge.registration { return true }
         return false
     }
@@ -147,6 +151,11 @@ extension FleetEngine {
             probe.image = stored?.image
             probe.pool = stored?.pool
             let recordRuntime = runtime(for: probe)
+            // Never register (or boot) an instance built with less isolation than its jobs need.
+            if let stored, !satisfiesIsolation(stored, account: stored.platform) {
+                await deleteVMRecord(id: id, reason: "isolation: built with less than its jobs need")
+                return
+            }
             let ip: String?
             if claimed {
                 // A claimed warm instance is booted and pinned; only registration is left.
@@ -200,7 +209,7 @@ extension FleetEngine {
                 throw EngineError.registrationFailed(
                     vm: id, stderr: "no \(account) forge attached (missing token?)")
             }
-            let runnerCount = max(1, config.runnersPerVM)
+            let runnerCount = runnerCount(of: id)
             let result: ShellResult
             // Registration: the runtime produces the script flavor for the
             // forge and executes it through its own transport (SSH for VMs,
@@ -251,9 +260,11 @@ extension FleetEngine {
             // forge error body; most of it has no prefix the redaction rules know.
             for secret in [token] + runnerTokens.values { LogRedactor.registerRegistrationSecret(secret) }
             try Task.checkCancellation()
+            let registrationRoute = route(forRecord: id)
+            updateRecord(id) { stampRunnerSettings(&$0, route: registrationRoute) }
             let script = try await recordRuntime.registrationScript(
                 forge: forge, token: token, runnerTokens: runnerTokens, name: id,
-                runnerCount: runnerCount, route: route(forRecord: id),
+                runnerCount: runnerCount, route: registrationRoute,
                 labels: labels
             )
             result = try await timed(.registration, id: id) {
@@ -282,7 +293,7 @@ extension FleetEngine {
 
             // Scale-set runners are always one-job ephemeral, independent of
             // the fleet-wide classic-runner setting.
-            if config.vm.ephemeral || isScaleSet {
+            if isEphemeral(id) || isScaleSet {
                 defer { guestLogs.remove(id) }
                 // The watch clears the spawn backoff once the runner is seen online.
                 try await awaitRunnerExit(id: id, forge: forge)
@@ -328,7 +339,7 @@ extension FleetEngine {
     /// runner list is retried: an API hiccup must never read as "runners
     /// deregistered", which would delete an instance mid-job.
     func awaitRunnerExit(id: String, forge: Forge) async throws {
-        let allRunners = Self.runnerNames(for: id, count: config.runnersPerVM)
+        let allRunners = Self.runnerNames(for: id, count: runnerCount(of: id))
         // The slots this instance still answers for: one that misses the registration deadline is dropped, and one
         // that comes online late is taken back. Every decision below reads this, so a failed slot can neither tear
         // the instance down nor hold it open.
@@ -653,6 +664,7 @@ extension FleetEngine {
         endJobTrace(id: id, result: Self.traceResult(forDeleteReason: reason), error: nil)
         guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
         store.remove(id: id)
+        instanceLedger?.release(id)
         deletes.withLock { _ = $0.failed.remove(id) }
         Log.info(id, "VM deleted")
     }

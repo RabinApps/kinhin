@@ -85,6 +85,7 @@ extension RunnerBootstrap {
             fi
             $kinhin_sudo chmod 0700 "$(kinhin_home_of \(name))"
             \(runnerUserKeychainScript(user))
+            \(runnerUserPasteboardScript(user))
             if [ "$(uname -s)" = Linux ]; then
               if getent group docker >/dev/null 2>&1; then
                 $kinhin_sudo usermod -aG docker \(name)
@@ -135,6 +136,40 @@ extension RunnerBootstrap {
               if $kinhin_sudo test -f "$kinhin_keychain" \\
                 && ! kinhin_as \(name) security unlock-keychain -p "" "$kinhin_keychain"; then
                 echo \(shellQuote(warning)) >&2
+              fi
+            fi
+            """
+    }
+
+    /// The launchd job definition of a macOS runner user's pasteboard server. Root-owned and outside every
+    /// LaunchAgents folder, so only the user domains kinhin loads it into run it.
+    static let runnerUserPasteboardPlist = "/private/var/db/dev.kinhin.pboard.plist"
+
+    /// Gives runner N's user (macOS only) a pasteboard. `launchctl asuser` puts a job in the user's own launchd
+    /// domain, which `nohup` needs, but a user that never logs in has no pasteboard server there, so `pbcopy` exits 1
+    /// and `NSPasteboard` reads back nil. This loads `/usr/libexec/pboard` into that domain under kinhin's own label:
+    /// the system's `com.apple.pboard.plist` does not name the Background session such a domain has, and
+    /// `launchctl bootstrap` refuses it. A server already loaded is left alone. A failure only warns: a job that
+    /// never uses the clipboard still works.
+    static func runnerUserPasteboardScript(_ user: RunnerUser) -> String {
+        let name = user.name
+        let label = "dev.kinhin.pboard"
+        let plist = runnerUserPasteboardPlist
+        let definition =
+            "<plist version=\"1.0\"><dict><key>Label</key><string>\(label)</string>"
+            + "<key>ProgramArguments</key><array><string>/usr/libexec/pboard</string></array>"
+            + "<key>MachServices</key><dict><key>com.apple.pasteboard.1</key><true/></dict>"
+            + "<key>LimitLoadToSessionType</key><string>Background</string></dict></plist>"
+        let warning = "kinhin: warning: could not give \(name) a pasteboard; a job that uses the clipboard will fail"
+        return """
+            if [ "$(uname -s)" != Linux ]; then
+              kinhin_uid="$(id -u \(name))"
+              if ! $kinhin_sudo launchctl print "user/$kinhin_uid/\(label)" >/dev/null 2>&1; then
+                if ! { $kinhin_sudo sh -c 'printf "%s" "$1" > "$2"' sh \(shellQuote(definition)) \(plist) \\
+                  && $kinhin_sudo chmod 0644 \(plist) \\
+                  && $kinhin_sudo launchctl bootstrap "user/$kinhin_uid" \(plist); }; then
+                  echo \(shellQuote(warning)) >&2
+                fi
               fi
             fi
             """

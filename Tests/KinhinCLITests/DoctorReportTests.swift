@@ -60,7 +60,8 @@ final class DoctorReportTests: XCTestCase {
                 return account.forge == forge ? stored[forge] : nil
             },
             containerHealth: containerHealth,
-            containerImages: containerImages
+            containerImages: containerImages,
+            softnetInstalled: true
         )
     }
 

@@ -247,45 +247,6 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         }
     }
 
-    /// Isolation and transport settings that decide how far a hostile job
-    /// can reach: Softnet, plain-http accounts, the shared toolchain cache.
-    /// Advisories (`warnings`) never make the report not-ready; only a
-    /// Softnet setting the fleet cannot honour does (`ok` false).
-    public struct SecuritySection: Codable, Equatable, Sendable {
-        /// `tart_softnet: true` in the config.
-        public let softnetEnabled: Bool
-        /// Whether the `softnet` binary was found.
-        public let softnetInstalled: Bool
-        /// False only when Softnet is enabled but not installed: the fleet
-        /// refuses to start rather than boot VMs on the shared network.
-        public let ok: Bool
-        /// Repair command for the not-ok state, null otherwise.
-        public let fix: String?
-        /// Accounts that opted in to a non-loopback `http://` instance.
-        public let insecureHTTPAccounts: [String]
-        /// `toolchains.share_cache` is on: the cache is writable by every job.
-        public let sharedCacheWritable: Bool
-        /// Human-readable advisories, ready to print.
-        public let warnings: [String]
-        /// Why the guest's SSH host key could not be pinned on the last VM boot
-        /// (connections then skip host key verification); null when pinning works.
-        public let hostKeyUnpinned: String?
-
-        public init(
-            softnetEnabled: Bool, softnetInstalled: Bool, ok: Bool, fix: String?, insecureHTTPAccounts: [String],
-            sharedCacheWritable: Bool, warnings: [String], hostKeyUnpinned: String? = nil
-        ) {
-            self.hostKeyUnpinned = hostKeyUnpinned
-            self.softnetEnabled = softnetEnabled
-            self.softnetInstalled = softnetInstalled
-            self.ok = ok
-            self.fix = fix
-            self.insecureHTTPAccounts = insecureHTTPAccounts
-            self.sharedCacheWritable = sharedCacheWritable
-            self.warnings = warnings
-        }
-    }
-
     /// Unused local images `kinhin image prune` would sweep in one confirmed
     /// pass — present only when something is actually wasting disk. Pure
     /// advice: it never affects `ready`. The selection is the prune plan's
@@ -368,6 +329,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     public let dockerAvailability: DockerAvailabilitySection?
     /// Host runtime — present only when a route targets `host`.
     public let hostRuntime: HostSection?
+    /// Sandbox prerequisites; null when nothing in the config would use the sandbox.
+    public var sandbox: SandboxSection? = nil
     /// Shared toolchain cache state.
     public let toolchainCache: ToolchainCacheSection
     /// Stored-token state for every forge (static, no network probes).

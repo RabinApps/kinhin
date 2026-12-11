@@ -1,0 +1,73 @@
+import XCTest
+
+@testable import KinhinKit
+
+final class TasksConfigEditorTests: XCTestCase {
+    private func task(_ name: String = "backup") throws -> TaskDefinition {
+        var draft = TaskDraft()
+        draft.name = name
+        draft.run = "echo \"hi\" && true"
+        draft.cron = "0 3 * * *"
+        draft.timezone = "UTC"
+        draft.retries = 2
+        draft.secrets = ["API_KEY": "my-key"]
+        draft.env = ["A": "b c"]
+        draft.network = ["example.com"]
+        return try draft.definition()
+    }
+
+    func testAddsASectionToAConfigWithoutOne() throws {
+        let added = try TasksConfigEditor.inserting(try task(), into: "labels: [self-hosted]\n")
+        let parsed = try ConfigLoader.parse(added).tasks
+        XCTAssertEqual(parsed, [try task()])
+        XCTAssertTrue(added.hasPrefix("labels: [self-hosted]\n"))
+    }
+
+    func testAppendsToAnExistingBlockAndKeepsCommentsAndNeighbours() throws {
+        let yaml = """
+            # my fleet
+            tasks:
+              - name: first
+                run: echo 1
+              # trailing note
+            alerts:
+              enabled: false
+            """
+        let added = try TasksConfigEditor.inserting(try task("second"), into: yaml)
+        let parsed = try ConfigLoader.parse(added).tasks
+        XCTAssertEqual(parsed.map(\.name), ["first", "second"])
+        XCTAssertTrue(added.contains("# my fleet"))
+        XCTAssertTrue(added.contains("# trailing note"))
+        XCTAssertTrue(added.contains("alerts:\n  enabled: false"))
+    }
+
+    func testReplacesAnEmptyInlineList() throws {
+        let added = try TasksConfigEditor.inserting(try task(), into: "tasks: []\nlabels: [a]\n")
+        XCTAssertEqual(try ConfigLoader.parse(added).tasks.map(\.name), ["backup"])
+    }
+
+    func testAddWritesTheFileAndRejectsADuplicate() throws {
+        let url = TaskTestDates.temporaryDirectory().appendingPathComponent("config.yaml")
+        try "labels: [self-hosted]\n".write(to: url, atomically: true, encoding: .utf8)
+        try TasksConfigEditor.add(try task(), to: url)
+        XCTAssertThrowsError(try TasksConfigEditor.add(try task(), to: url)) { error in
+            XCTAssertEqual(error as? TaskError, .duplicateTask("backup"))
+        }
+        XCTAssertEqual(try ConfigLoader.load(from: url).tasks.count, 1)
+    }
+
+    func testNothingIsWrittenWhenTheResultWouldNotLoad() throws {
+        let url = TaskTestDates.temporaryDirectory().appendingPathComponent("config.yaml")
+        let original = "tasks:\n  - name: ok\n    run: x\n"
+        try original.write(to: url, atomically: true, encoding: .utf8)
+        var bad = try task()
+        bad.isolation = .none  // contradicts the network list: the config validator refuses it
+        XCTAssertThrowsError(try TasksConfigEditor.add(bad, to: url))
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original)
+    }
+
+    func testRenderWritesOnlyNonDefaults() throws {
+        let minimal = TaskDefinition(name: "m", run: "x")
+        XCTAssertEqual(TasksConfigEditor.render(minimal, indent: 2), ["  - name: m", "    run: \"x\""])
+    }
+}

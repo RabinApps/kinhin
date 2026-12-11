@@ -50,3 +50,25 @@ the instance deleted. Nothing carries over between jobs, and nothing sits idle w
   and Linux jobs run in containers, microVMs, or full Tart Linux VMs, so you are not held to two simultaneous jobs.
 - **Never overcommits your Mac.** The cap is computed from your cores, RAM, and free disk after reserving
   host headroom (see [How scaling works](scaling.md)).
+
+## Isolation by default
+
+A CI job runs code you did not write, and so will the tasks you hand to kinhin. A runner that shares your user, your home
+folder and your Keychain turns every job into a risk. kinhin starts from the opposite end: each job gets a fresh
+linked-clone VM or container that is deleted afterwards, so one job cannot see another's files, processes or caches
+([Security](security.md)).
+
+There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and lets them
+read most of your files, and no isolation at all. [Isolation](isolation.md) says what each does not protect. The honest
+status: the choice between tiers is not in a release yet, and none of it has been tested against a deliberately hostile
+job.
+
+## Scheduled tasks
+
+Jobs are not only CI. The nightly backup, the report script and the agent you let loose on a repository all want a clean,
+disposable machine too. A `tasks:` section in the config gives each task a cron schedule or an interval, a timeout,
+retries, a policy for runs missed while the Mac slept, and an isolation tier. kinhin's daemon runs the scheduler, and by
+default each run gets a fresh VM ([Tasks](tasks.md)).
+
+macOS already has launchd for scheduling, but launchd starts a command as your user with no isolation of its own
+([compare](compare.md#launchd)). Tasks are not in a release yet.

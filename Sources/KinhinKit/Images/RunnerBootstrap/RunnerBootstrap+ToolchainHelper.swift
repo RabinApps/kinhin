@@ -182,6 +182,14 @@ extension RunnerBootstrap {
               esac
             }
 
+            # The command that shows requirement ID is already installed.
+            kt_command() {
+              case "$1" in
+              erlang) echo erl ;;
+              *) echo "$1" ;;
+              esac
+            }
+
             kt_cache_vars() {
               case "$1" in
             \(variableCases.joined(separator: "\n"))
@@ -234,7 +242,7 @@ extension RunnerBootstrap {
               fi
               state="$(mktemp -d)"
               echo "==> kinhin-toolchain: installing $spec"
-              if ! KT_STATE="$state" KT_VARS="$vars" bash -c "$body
+              if ! KT_STATE="$state" KT_VARS="$vars" KT_SPEC="$spec" bash -c "$body
             $KT_EPILOGUE"; then
                 rm -rf "$state"
                 kt_die "installing '$spec' failed"
@@ -262,7 +270,7 @@ extension RunnerBootstrap {
                 id="${spec%%@*}"
                 for req in $(kt_requires "$id"); do
                   case "$requested" in *" $req "*) continue ;; esac
-                  command -v "$req" >/dev/null 2>&1 \\
+                  command -v "$(kt_command "$req")" >/dev/null 2>&1 \\
                     || kt_die "'$id' needs $req: add it to the same install (e.g. kinhin-toolchain install $req $spec)"
                 done
               done
