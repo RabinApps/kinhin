@@ -115,7 +115,7 @@ extension RunnerBootstrap {
                   --pool \(shellQuote(pool)) --agent \(shellQuote(runner)) --replace --acceptTeeEula \\
                   --work "$PWD/_work" > agent.log 2>&1 < /dev/null || rc=$?
                 if [ "$rc" -ne 0 ]; then
-                  echo "error: azure pipelines agent \(shellQuote(runner)) failed to register (config.sh exit $rc):" >&2
+                  echo "error: azure pipelines agent '\(doubleQuoteSafe(runner))' failed to register (config.sh exit $rc):" >&2
                   tail -n 40 agent.log >&2
                   exit 1
                 fi

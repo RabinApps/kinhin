@@ -20,7 +20,7 @@ final class RotatingLogFile {
         self.url = url
         self.maxBytes = maxBytes
         self.keep = max(1, keep)
-        try open()
+        try openLive()
     }
 
     deinit {
@@ -29,40 +29,61 @@ final class RotatingLogFile {
 
     func append(_ data: Data) throws {
         if size > 0, size + UInt64(data.count) > maxBytes {
-            try rotate()
+            rotate()
         }
+        // A rotation that could not reopen the file leaves no handle; try again here so logging resumes as soon as
+        // the directory allows it instead of failing until restart.
+        if handle == nil { try openLive() }
         guard let handle else { throw CocoaError(.fileWriteUnknown) }
         try handle.write(contentsOf: data)
         size += UInt64(data.count)
     }
 
-    private func open() throws {
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: url.path) {
-            guard fm.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
-                throw CocoaError(.fileWriteNoPermission)
-            }
+    /// Opens the live file for appending. `O_NOFOLLOW` refuses a symlink planted at the path (the open, the mode
+    /// change and the writes would otherwise reach whatever it points at), `O_CREAT` makes the create and the open
+    /// one step, and `O_APPEND` makes every write land at the end, so two processes (the CLI and the daemon) logging
+    /// to one file never overwrite each other.
+    private func openLive() throws {
+        let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let opened = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        // A log left world-readable by an older build gets tightened on open (on the descriptor, not the path).
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, fchmod(fd, 0o600) == 0 else {
+            let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+            try? opened.close()  // the log is unusable anyway; the error below is the one to report
+            throw POSIXError(code)
         }
-        // A log left world-readable by an older build gets tightened on open.
-        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        let opened = try FileHandle(forWritingTo: url)
-        size = try opened.seekToEnd()
+        size = UInt64(info.st_size)
         handle = opened
     }
 
-    private func rotate() throws {
-        try handle?.close()
-        handle = nil
+    /// Shifts the archives and starts a fresh live file. Best effort: whatever step fails (an archive that cannot be
+    /// removed or moved, a directory that went read-only) is skipped, and when the live file could not be moved
+    /// aside it is emptied in place, so logging goes on either way and the size cap still holds.
+    private func rotate() {
         let fm = FileManager.default
         func archive(_ index: Int) -> URL { URL(fileURLWithPath: url.path + ".\(index)") }
         // Drop the oldest, then shift .n-1 -> .n ... .1 -> .2, then live -> .1.
-        if fm.fileExists(atPath: archive(keep).path) { try fm.removeItem(at: archive(keep)) }
-        if keep > 1 {
-            for index in stride(from: keep - 1, through: 1, by: -1) where fm.fileExists(atPath: archive(index).path) {
-                try fm.moveItem(at: archive(index), to: archive(index + 1))
+        var moved = true
+        do {
+            if fm.fileExists(atPath: archive(keep).path) { try fm.removeItem(at: archive(keep)) }
+            if keep > 1 {
+                for index in stride(from: keep - 1, through: 1, by: -1) where fm.fileExists(atPath: archive(index).path) {
+                    try fm.moveItem(at: archive(index), to: archive(index + 1))
+                }
             }
+            try fm.moveItem(at: url, to: archive(1))
+        } catch {
+            moved = false
         }
-        try fm.moveItem(at: url, to: archive(1))
-        try open()
+        if moved {
+            try? handle?.close()  // the descriptor follows the renamed file; reopen the live path
+            handle = nil
+            do { try openLive() } catch { handle = nil }  // append() retries
+        } else if let handle {
+            // Could not archive: keep the open descriptor and cut the file down so the cap still holds.
+            if ftruncate(handle.fileDescriptor, 0) == 0 { size = 0 }
+        }
     }
 }

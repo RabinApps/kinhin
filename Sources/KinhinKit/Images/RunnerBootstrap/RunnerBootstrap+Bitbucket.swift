@@ -174,7 +174,7 @@ extension RunnerBootstrap {
                 """
             checks += """
                 if ! kill -0 "$(cat \(dir)/runner.pid)" 2>/dev/null; then
-                  echo "bitbucket runner \(runner.name) exited during start-up:"
+                  echo "bitbucket runner \(doubleQuoteSafe(runner.name)) exited during start-up:"
                   tail -n 20 \(dir)/runner.log
                   failed=1
                 fi

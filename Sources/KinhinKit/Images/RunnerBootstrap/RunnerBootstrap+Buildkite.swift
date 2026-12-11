@@ -109,7 +109,7 @@ extension RunnerBootstrap {
                   status=0
                   wait "$pid_\(index)" || status=$?
                   if [ "$status" -ne 0 ]; then
-                    echo "buildkite agent '\(runner)' exited immediately (status $status):"
+                    echo "buildkite agent '\(doubleQuoteSafe(runner))' exited immediately (status $status):"
                     tail -n 20 \(baseDir)/\(shellQuote(runner))/agent.log
                     kill \(pids) 2>/dev/null || true
                     exit 1

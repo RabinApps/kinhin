@@ -31,6 +31,18 @@ enum RunnerBootstrap {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    /// `value` for use inside a double-quoted shell string (an `echo "…"` message): `$`, a backtick, `"` and `\`
+    /// are escaped so nothing in it expands. Single quotes do not protect a value there, so `shellQuote` is not
+    /// enough inside double quotes.
+    static func doubleQuoteSafe(_ value: String) -> String {
+        var out = ""
+        for character in value {
+            if "\\\"$`".contains(character) { out.append("\\") }
+            out.append(character)
+        }
+        return out
+    }
+
     /// Register and start one runner using an already-generated scale-set JIT config.
     /// The config is secret material and is shell-quoted so it never becomes executable syntax.
     ///

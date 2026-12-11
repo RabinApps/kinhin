@@ -16,8 +16,11 @@ import Synchronization
 /// host files them into `GuestLogBuffer`. The runner flushes a page in chunks and deletes it after upload, so the
 /// stream is near-live for chatty steps and a step's final chunk can be missed: the forge's log covers a finished job.
 enum StepLogTail {
-    /// Introduces a new page file in the stream: `RS`, `KINHIN-STEP <ordinal>`, newline. RS (0x1E) never occurs in
-    /// ordinary output, so job output cannot forge a header.
+    /// Introduces a new page file in the stream: `RS`, `KINHIN-STEP <ordinal>`, newline. Only the script writes RS
+    /// (0x1E) into the stream: it deletes the byte from everything it copies out of a page file and keeps the
+    /// header's fields to digits and letters, so a job that prints RS (or names a file with one) cannot forge a
+    /// header. The job runs as the same user as the script and could still write a genuine page file of its own;
+    /// what it cannot do is reach into a stream it does not write.
     static let marker: Character = "\u{1E}"
     static let markerWord = "KINHIN-STEP "
     /// How long the script runs before it exits on its own, in seconds.
@@ -67,15 +70,19 @@ enum StepLogTail {
                 case "$f" in
                   */actions-runner-[0-9]*/*) r="${f#*/actions-runner-}"; r="${r%%/*}" ;;
                   */azure-agent*/*-r[0-9]*/_diag/*)
-                    r="${f%/_diag/*}"; r="${r##*-r}"
-                    case "$r" in *[!0-9]*) r=1 ;; esac ;;
+                    r="${f%/_diag/*}"; r="${r##*-r}" ;;
                   *) r=1 ;;
                 esac
+                # A directory or file name is the job's to choose: only digits (and letters, dashes, dots for the
+                # job id) go into the header, never a space, newline or RS that could start another header.
+                case "$r" in ""|*[!0-9]*) r=1 ;; esac
                 b="${f##*/}"; b="${b%.log}"; b="${b%%_*}"
+                b="$(printf '%s' "$b" | LC_ALL=C tr -cd 'A-Za-z0-9.-' | LC_ALL=C cut -c1-64)"
+                [ -n "$b" ] || b=x
                 printf '\036KINHIN-STEP %s %s %s\n' "$(cat "$d/$k.ord")" "$r" "$b"
                 last="$f"
               fi
-              tail -c +$((off + 1)) "$f" | head -c $((size - off))
+              tail -c +$((off + 1)) "$f" | head -c $((size - off)) | LC_ALL=C tr -d '\036'
               echo "$size" > "$d/$k.off"
             fi
           done
@@ -157,6 +164,13 @@ final class GuestLogBuffer: Sendable {
         var partial = ""
     }
 
+    /// The longest header the script writes (`KINHIN-STEP <ordinal> <runner> <job>`) is under a hundred characters.
+    /// An RS followed by more than this with no newline is not a header, so it is output, not something to wait on.
+    static let maxHeader = 256
+    /// The longest unfinished line held. A line past it is filed as it stands, so a job printing a never-ending
+    /// line (no newline) cannot grow the buffer without bound.
+    static let maxLine = 16 * 1024
+
     private struct State {
         var sections: [Section] = []
         var stream = 0
@@ -196,8 +210,14 @@ final class GuestLogBuffer: Sendable {
                 let before = String(state.pending[..<marker])
                 let afterMarker = state.pending.index(after: marker)
                 guard let newline = state.pending[afterMarker...].firstIndex(of: "\n") else {
-                    // Header cut by the read boundary: keep it (and what follows) for the next chunk.
                     Self.file(before, at: stamp, into: &state)
+                    guard state.pending.distance(from: afterMarker, to: state.pending.endIndex) <= Self.maxHeader
+                    else {
+                        // Too long to be a header (the script never sends one): the byte is output, not a marker.
+                        state.pending = String(state.pending[afterMarker...])
+                        continue
+                    }
+                    // Header cut by the read boundary: keep it (and what follows) for the next chunk.
                     state.pending = String(state.pending[marker...])
                     break
                 }
@@ -244,6 +264,12 @@ final class GuestLogBuffer: Sendable {
         for line in lines {
             state.sections[last].text += Self.clean(line) + "\n"
         }
+        // A line that never ends is filed in pieces rather than held whole.
+        while state.sections[last].partial.count > maxLine {
+            let piece = String(state.sections[last].partial.prefix(maxLine))
+            state.sections[last].partial = String(state.sections[last].partial.dropFirst(maxLine))
+            state.sections[last].text += Self.clean(piece) + "\n"
+        }
         state.sections[last].updated = now
     }
 
@@ -253,6 +279,12 @@ final class GuestLogBuffer: Sendable {
         if line.hasSuffix("\r") { line.removeLast() }
         if let range = line.range(of: #"^\d{4}-\d{2}-\d{2}T[\d:.]+Z "#, options: .regularExpression) {
             line.removeSubrange(range)
+        }
+        // NUL, the other C0 controls (bar tab, CR and ESC, which the display's escape cleaning handles) and the C1
+        // controls (one of which, 0x9B, is a CSI on its own) mean nothing in a log and can confuse a terminal. A carriage return stays: progress bars rewrite their line with it.
+        line.unicodeScalars.removeAll { scalar in
+            let value = scalar.value
+            return (value < 0x20 && value != 0x09 && value != 0x0D && value != 0x1B) || value == 0x7F || (0x80...0x9F).contains(value)
         }
         return LogRedactor.redact(line)
     }
