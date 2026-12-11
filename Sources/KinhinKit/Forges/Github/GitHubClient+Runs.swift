@@ -35,8 +35,7 @@ extension GitHubClient {
     /// attaches attribution for per-repository reads.
     func pagedRuns(path: String, status: String, repository: String?) async throws -> [RunRef] {
         var runs: [RunRef] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let req = try request(method: "GET", path: "\(path)?status=\(status)&per_page=100&page=\(page)")
             let (data, _) = try await send(req)
             let decoded: RunsResponse
@@ -46,9 +45,8 @@ extension GitHubClient {
                 throw GitHubError.decoding("runs: \(error.localizedDescription)")
             }
             runs.append(contentsOf: decoded.workflow_runs.map { RunRef(summary: $0, repository: repository) })
-            let totalPages = (decoded.total_count + 99) / 100
-            if page >= max(totalPages, 1) || decoded.workflow_runs.isEmpty { break }
-            page += 1
+            let totalPages = ForgePagination.pageCount(total: decoded.total_count, perPage: 100)
+            if page >= totalPages || decoded.workflow_runs.isEmpty { break }
         }
         return runs
     }
@@ -104,8 +102,7 @@ extension GitHubClient {
     /// Names ("owner/repo") from a paginated repositories list.
     func pagedRepoNames(path: String) async throws -> [String] {
         var names: [String] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let separator = path.contains("?") ? "&" : "?"
             let req = try request(method: "GET", path: "\(path)\(separator)per_page=100&page=\(page)")
             let (data, _) = try await send(req)
@@ -116,9 +113,9 @@ extension GitHubClient {
             } catch {
                 throw GitHubError.decoding("repos: \(error.localizedDescription)")
             }
-            names.append(contentsOf: batch.map(\.full_name))
+            // `full_name` is spliced into later request paths: a hostile server's value must not steer them.
+            names.append(contentsOf: batch.map(\.full_name).filter(Self.isValidRepositoryName))
             if batch.count < 100 { break }
-            page += 1
         }
         return names
     }
@@ -126,6 +123,10 @@ extension GitHubClient {
     /// All jobs of one workflow run, following pagination (a large matrix has more than one page). In org scope the
     /// run's scoped repository supplies the repo-scoped jobs path.
     func fetchJobs(runID: Int, repository: String?) async throws -> [GHJob] {
+        // The repository can come from a run payload, so it is checked like the repo-list names.
+        if let repository, !Self.isValidRepositoryName(repository) {
+            throw GitHubError.http(0, "invalid repository \(repository)")
+        }
         let jobsPath =
             repository.map { "/repos/\($0)/actions/runs/\(runID)/jobs" }
             ?? "\(credentials.actionsBase)/runs/\(runID)/jobs"

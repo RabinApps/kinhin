@@ -113,8 +113,7 @@ public struct GiteaClient: Sendable {
     /// stays nil unless the instance provides it.
     public func listRepositories() async throws -> [RepoRef] {
         var refs: [RepoRef] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let (data, _) = try await send(
                 path: "/api/v1/repos/search?limit=50&private=true&sorted=updated&page=\(page)")
             struct SearchHit: Decodable { let ok: Bool? }
@@ -183,7 +182,6 @@ public struct GiteaClient: Sendable {
                     RepoRef(fullName: $0.full_name, isPrivate: $0.isPrivate, hasActionsEnabled: $0.has_actions)
                 })
             if batch.count < 50 { break }
-            page += 1
         }
         return refs.sorted {
             if ($0.hasActionsEnabled ?? true) != ($1.hasActionsEnabled ?? true) {
@@ -220,7 +218,7 @@ public struct GiteaClient: Sendable {
         struct TaskRef: Decodable {}
         struct Wrapper: Decodable { let total_count: Int; let entries: [TaskRef]? }
         do {
-            return try JSONDecoder().decode(Wrapper.self, from: data).total_count
+            return ForgePagination.clampedCount(try JSONDecoder().decode(Wrapper.self, from: data).total_count)
         } catch {
             throw ForgeAPIError.decoding(forge: .gitea, what: "tasks: \(error.localizedDescription)")
         }
@@ -488,7 +486,7 @@ struct TaskQueueWrapper: Decodable {
         }
         // When entries are absent but the instance reports a count (older
         // shapes), fall back to count-only placeholders so demand survives.
-        if decoded.isEmpty, let count = total_count, count > 0 {
+        if decoded.isEmpty, let count = total_count.map(ForgePagination.clampedCount), count > 0 {
             return (0..<count).map { _ in GiteaTask(id: nil, name: nil, repository: nil, status: nil) }
         }
         return decoded
