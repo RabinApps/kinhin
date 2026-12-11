@@ -52,6 +52,7 @@ struct CoverageTests {
         "auth add": "CLITests.accountLifecycle", "auth list": "CLITests.accountLifecycle",
         "auth remove": "CLITests.accountLifecycle", "auth status": "CLITests.accountLifecycle",
         "auth clear": "CLITests.accountLifecycle (clears the Keychain; e2e uses the environment token store)",
+        "auth repair": "waived: needs the login Keychain and macOS prompts (AuthRepairCommandTests)",
         "doctor": "CLITests.doctorJSON", "setup status": "CLITests.doctorJSON (same checklist)",
         "setup repair": "waived: installs software on the machine",
         "runtimes": "CLITests.runtimesAndRoutes", "runtimes route add": "CLITests.runtimesAndRoutes",

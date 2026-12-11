@@ -295,6 +295,335 @@
         }
       }
     },
+    "No longer in the Keychain: %@." : {
+      "comment" : "Diagnostics Keychain repair status; %@ lists deleted accounts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد موجودًا في Keychain: %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr im Schlüsselbund: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no están en el Llavero: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absents du trousseau désormais : %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבר לא נמצאים ב-Keychain: %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non più nel Portachiavi: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンに存在しなくなった項目: %@。"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s). Could not verify in a new process." : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification result",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر عبر مطالبة الوصول. تعذّر التحقق في عملية جديدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten über die Abfrage gelesen. Überprüfung in einem neuen Prozess nicht möglich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos mediante la solicitud. No se pudo verificar en un proceso nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus via la demande d’accès. Vérification impossible dans un nouveau processus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו דרך בקשת הגישה. לא ניתן היה לאמת בתהליך חדש."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi tramite la richiesta. Impossibile verificare in un nuovo processo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認ダイアログで %2$lld 件中 %1$lld 件を読み取りました。新しいプロセスで検証できませんでした。"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s). Could not verify in a new process: %@" : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر عبر مطالبة الوصول. تعذّر التحقق في عملية جديدة: %3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten über die Abfrage gelesen. Überprüfung in einem neuen Prozess nicht möglich: %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos mediante la solicitud. No se pudo verificar en un proceso nuevo: %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus via la demande d’accès. Vérification impossible dans un nouveau processus : %3$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו דרך בקשת הגישה. לא ניתן היה לאמת בתהליך חדש: %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi tramite la richiesta. Impossibile verificare in un nuovo processo: %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認ダイアログで %2$lld 件中 %1$lld 件を読み取りました。新しいプロセスで検証できませんでした: %3$@"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s); prompt failed for: %@. Could not verify in a new process. Click Always Allow on each prompt and run again." : {
+      "comment" : "Diagnostics Keychain repair status; counts and failed accounts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر؛ فشلت المطالبة لـ: %3$@. تعذّر التحقق في عملية جديدة. انقر على «السماح دائمًا» في كل مطالبة ثم أعد المحاولة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten gelesen; Abfrage fehlgeschlagen für: %3$@. Überprüfung in einem neuen Prozess nicht möglich. Klicke bei jeder Abfrage auf „Immer erlauben“ und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos; la solicitud falló para: %3$@. No se pudo verificar en un proceso nuevo. Haz clic en «Permitir siempre» en cada solicitud y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus ; la demande a échoué pour : %3$@. Vérification impossible dans un nouveau processus. Cliquez sur « Toujours autoriser » à chaque demande et recommencez."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו; בקשת הגישה נכשלה עבור: %3$@. לא ניתן היה לאמת בתהליך חדש. לחצו על ״אפשר תמיד״ בכל בקשה והפעילו שוב."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi; richiesta non riuscita per: %3$@. Impossibile verificare in un nuovo processo. Fai clic su “Consenti sempre” in ogni richiesta e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を読み取りました。確認に失敗した項目: %3$@。新しいプロセスで検証できませんでした。各ダイアログで「常に許可」をクリックして、もう一度実行してください。"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s); prompt failed for: %@. Could not verify in a new process: %@" : {
+      "comment" : "Diagnostics Keychain repair status; counts, failed accounts and verification error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر؛ فشلت المطالبة لـ: %3$@. تعذّر التحقق في عملية جديدة: %4$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten gelesen; Abfrage fehlgeschlagen für: %3$@. Überprüfung in einem neuen Prozess nicht möglich: %4$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos; la solicitud falló para: %3$@. No se pudo verificar en un proceso nuevo: %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus ; la demande a échoué pour : %3$@. Vérification impossible dans un nouveau processus : %4$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו; בקשת הגישה נכשלה עבור: %3$@. לא ניתן היה לאמת בתהליך חדש: %4$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi; richiesta non riuscita per: %3$@. Impossibile verificare in un nuovo processo: %4$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を読み取りました。確認に失敗した項目: %3$@。新しいプロセスで検証できませんでした: %4$@"
+          }
+        }
+      }
+    },
+    "Restored %lld of %lld; still blocked: %@. Click Always Allow on each prompt and run again." : {
+      "comment" : "Diagnostics Keychain repair status; verified counts and blocked accounts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت استعادة %1$lld من %2$lld؛ لا يزال محظورًا: %3$@. انقر على «السماح دائمًا» في كل مطالبة ثم أعد المحاولة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld wiederhergestellt; weiterhin blockiert: %3$@. Klicke bei jeder Abfrage auf „Immer erlauben“ und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurados %1$lld de %2$lld; siguen bloqueados: %3$@. Haz clic en «Permitir siempre» en cada solicitud y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld rétablis ; toujours bloqués : %3$@. Cliquez sur « Toujours autoriser » à chaque demande et recommencez."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld שוחזרו; עדיין חסומים: %3$@. לחצו על ״אפשר תמיד״ בכל בקשה והפעילו שוב."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristinati %1$lld di %2$lld; ancora bloccati: %3$@. Fai clic su “Consenti sempre” in ogni richiesta e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を復元しました。引き続きブロックされている項目: %3$@。各ダイアログで「常に許可」をクリックして、もう一度実行してください。"
+          }
+        }
+      }
+    },
+    "Restored access to %lld of %lld item(s). Verified in a new process." : {
+      "comment" : "Diagnostics Keychain repair status; verified counts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت استعادة الوصول إلى %1$lld من %2$lld من العناصر. تم التحقق في عملية جديدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf %1$lld von %2$lld Objekten wiederhergestellt. In einem neuen Prozess überprüft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró el acceso a %1$lld de %2$lld elementos. Verificado en un proceso nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès rétabli à %1$lld élément(s) sur %2$lld. Vérifié dans un nouveau processus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שוחזרה הגישה ל-%1$lld מתוך %2$lld פריטים. אומת בתהליך חדש."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesso ripristinato per %1$lld di %2$lld elementi. Verificato in un nuovo processo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件へのアクセスを復元しました。新しいプロセスで検証済みです。"
+          }
+        }
+      }
+    },
     "… and %lld more" : {
       "comment" : "Text in FleetView"
     },
@@ -9894,6 +10223,53 @@
         }
       }
     },
+    "Could not list Keychain items: %@" : {
+      "comment" : "Diagnostics Keychain repair status; %@ is the error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر سرد عناصر Keychain: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundobjekte konnten nicht aufgelistet werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron listar los elementos del Llavero: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de répertorier les éléments du trousseau : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן היה להציג את פריטי Keychain: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile elencare gli elementi del Portachiavi: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目を一覧表示できませんでした: %@"
+          }
+        }
+      }
+    },
     "Could not read that report — %@" : {
       "comment" : "Benchmarks status line; %@ is the error's description",
       "localizations" : {
@@ -13842,6 +14218,53 @@
     },
     "entries intact ✓" : {
       "comment" : "Diagnostics Docker Hub cache row"
+    },
+    "Environment mode: no Keychain access to repair." : {
+      "comment" : "Diagnostics Keychain repair status",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وضع متغيرات البيئة: لا يوجد وصول إلى Keychain لإصلاحه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umgebungsmodus: Es gibt keinen Schlüsselbundzugriff zu reparieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de entorno: no hay acceso al Llavero que reparar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode environnement : aucun accès au trousseau à réparer."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצב משתני סביבה: אין גישה ל-Keychain לתקן."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modalità ambiente: nessun accesso al Portachiavi da riparare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "環境変数モード: 修復するキーチェーンアクセスはありません。"
+          }
+        }
+      }
     },
     "Erase" : {
       "comment" : "Final reset alert destructive button",
@@ -18903,6 +19326,53 @@
     },
     "Keep idle" : {
       "comment" : "StepperRow in DockerRuntimeCard"
+    },
+    "Keychain access" : {
+      "comment" : "Diagnostics Keychain repair card title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوصول إلى Keychain"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundzugriff"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso al Llavero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès au trousseau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גישה ל-Keychain"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesso al Portachiavi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンへのアクセス"
+          }
+        }
+      }
     },
     "Keychain error — %@" : {
       "comment" : "Forge card status; %@ is the Keychain error",
@@ -24211,6 +24681,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行するジョブがありません"
+          }
+        }
+      }
+    },
+    "No Keychain items found." : {
+      "comment" : "Diagnostics Keychain repair status",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم العثور على عناصر في Keychain."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Schlüsselbundobjekte gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron elementos en el Llavero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun élément trouvé dans le trousseau."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא נמצאו פריטים ב-Keychain."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun elemento trovato nel Portachiavi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目が見つかりません。"
           }
         }
       }
@@ -31828,6 +32345,194 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コンテナ %@ を再起動"
+          }
+        }
+      }
+    },
+    "Restore Keychain access" : {
+      "comment" : "Button in DiagnosticsView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة الوصول إلى Keychain"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundzugriff wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar el acceso al Llavero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablir l’accès au trousseau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שחזור הגישה ל-Keychain"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristina l’accesso al Portachiavi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンアクセスを復元"
+          }
+        }
+      }
+    },
+    "Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt." : {
+      "comment" : "Text in DiagnosticsView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعد وصول هذا الإصدار إلى الرموز المحفوظة بواسطة إصدار سابق. انقر على «السماح دائمًا» في كل مطالبة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stelle den Zugriff dieses Builds auf Tokens wieder her, die ein früherer Build gespeichert hat. Klicke bei jeder Abfrage auf „Immer erlauben“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaura el acceso de esta compilación a los tokens guardados por una compilación anterior. Haz clic en «Permitir siempre» en cada solicitud."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablissez l’accès de cette version aux jetons enregistrés par une version précédente. Cliquez sur « Toujours autoriser » à chaque demande."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שחזרו את הגישה של גרסה זו לאסימונים ששמרה גרסה קודמת. לחצו על ״אפשר תמיד״ בכל בקשה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristina l’accesso di questa build ai token salvati da una build precedente. Fai clic su “Consenti sempre” in ogni richiesta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のビルドが保存したトークンへの、このビルドのアクセスを復元します。すべての確認ダイアログで「常に許可」をクリックしてください。"
+          }
+        }
+      }
+    },
+    "Restoring Keychain access…" : {
+      "comment" : "Diagnostics Keychain repair status while running",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ استعادة الوصول إلى Keychain…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbundzugriff wird wiederhergestellt …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurando el acceso al Llavero…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablissement de l’accès au trousseau…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משחזר את הגישה ל-Keychain…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristino dell’accesso al Portachiavi…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンアクセスを復元中…"
+          }
+        }
+      }
+    },
+    "Restoring…" : {
+      "comment" : "Button in DiagnosticsView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاستعادة…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird wiederhergestellt …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablissement…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משחזר…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristino…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元中…"
           }
         }
       }

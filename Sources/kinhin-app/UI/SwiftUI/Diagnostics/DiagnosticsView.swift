@@ -31,6 +31,31 @@ struct DiagnosticsView: View {
                         approve: { model.approveHealing(id: $0) },
                         dismiss: { model.dismissHealing(id: $0) })
                 }
+
+                Card(
+                    title: Text("Keychain access"), layout: .fill,
+                    content: {
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            Text(
+                                "Restore this build's access to tokens saved by an earlier build. Click Always Allow on every prompt."
+                            )
+                            .typeStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            Button(model.isRepairing ? "Restoring…" : "Restore Keychain access") {
+                                Task { await model.repairKeychainAccess() }
+                            }
+                            .controlSize(.small)
+                            .disabled(model.isRepairing)
+                            .accessibilityIdentifier("diagnostics-repair-keychain")
+                            if let result = model.repairResult {
+                                Text(verbatim: result)
+                                    .typeStyle(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    })
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Spacing.md)

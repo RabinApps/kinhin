@@ -46,6 +46,29 @@ final class DiagnosticsModel {
     /// A probe is running: the Re-check button disables.
     private(set) var isChecking = false
 
+    /// A Keychain repair is running: its button disables.
+    private(set) var isRepairing = false
+    /// The outcome of the last repair, shown under the button.
+    private(set) var repairResult: String? = nil
+
+    /// Repairs this build's Keychain access. Injectable so tests never touch
+    /// the real Keychain or spawn a helper process.
+    @ObservationIgnored var repairKeychainAccessImpl: @Sendable () async -> String = {
+        await DiagnosticsModel.defaultRepairKeychainAccess()
+    }
+
+    func repairKeychainAccess() async {
+        guard !isRepairing else { return }
+        isRepairing = true
+        repairResult = String(
+            localized: "Restoring Keychain access…", bundle: .l10n,
+            comment: "Diagnostics Keychain repair status while running")
+        let impl = repairKeychainAccessImpl
+        let result = await Task.detached { await impl() }.value
+        repairResult = result
+        isRepairing = false
+    }
+
     func load() async {
         guard !isChecking else { return }
         isChecking = true
@@ -286,9 +309,6 @@ final class DiagnosticsModel {
             busyHealingIDs.remove(id)
         }
     }
-}
-
-extension DiagnosticsModel {
     /// A model holding fixed rows, for a `#Preview`; no probe runs.
     static func previewModel() -> DiagnosticsModel {
         let model = DiagnosticsModel()

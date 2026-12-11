@@ -167,6 +167,84 @@ enum AuthCommand {
         print("account '\(name)' removed (config entry and stored token)")
     }
 
+    /// `auth repair`: restores this build's access to every token saved by an
+    /// earlier ad-hoc build (forge, alerts and telemetry alike, including
+    /// items left under the old `com.orchard.runner` service). macOS ties a
+    /// Keychain ACL to the binary's code signature, so a rebuilt binary must
+    /// be approved again. This command reads every item with the prompt
+    /// allowed, then verifies once in a new process that the daemon's fail-fast
+    /// path works — the process that asked keeps the answer even for a one-time
+    /// Allow. It never changes a token. Throws `CancellationError` when
+    /// the task is cancelled (first Ctrl-C), checked between blocking calls
+    /// so no further prompt starts.
+    private static func repair(environment: AuthEnvironment) async throws {
+        let accounts: [KeychainVerifyRow]
+        do {
+            // Enumerate first: no configured account means no forge token, but
+            // alert or telemetry tokens may still exist and still be blocked.
+            accounts = try environment.listAccounts()
+        } catch {
+            try environment.fail("could not list Keychain items: \(error.localizedDescription)")
+        }
+        guard !accounts.isEmpty else {
+            print("no Keychain items stored; store a token first: kinhin auth set")
+            try environment.exit(1)
+        }
+        print("approve the macOS Keychain prompt(s) and click Always Allow (Allow lasts for one read only)…")
+        print("")
+        for account in accounts {
+            try Task.checkCancellation()
+            // macOS remembers the prompt answer for this process, so a
+            // fail-fast pre-check here would hide which items are blocked.
+            // Read with the prompt allowed; let it prompt for every item.
+            do {
+                _ = try environment.loadAllowingPrompt(account)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                print("\(account.displayAccount): still blocked — \(error.localizedDescription)")
+            }
+            try Task.checkCancellation()
+        }
+
+        // Verify every original account in a fresh process. The process that
+        // showed the prompt keeps its answers (a one-time Allow), so a
+        // fail-fast read here would be wrong. Verify all accounts, including
+        // any that failed during prompting, because Always Allow updates the
+        // trusted list and a later click can grant access.
+        let rows: [KeychainVerifyRow]
+        do {
+            rows = try environment.verifyFreshProcessReads()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try environment.fail("could not verify the access in a new process: \(error.localizedDescription)")
+        }
+        try Task.checkCancellation()
+        let rowByName = Dictionary(uniqueKeysWithValues: rows.map { ($0.displayAccount, $0) })
+        var repaired: [KeychainVerifyRow] = []
+        var blocked: [KeychainVerifyRow] = []
+        for account in accounts {
+            if let row = rowByName[account.displayAccount], row.ok {
+                print("\(account.displayAccount): access restored")
+                repaired.append(account)
+            } else {
+                print(
+                    "\(account.displayAccount): the prompt did not grant lasting access; run again and click Always Allow"
+                )
+                blocked.append(account)
+            }
+        }
+
+        if !repaired.isEmpty {
+            print("")
+            print("restart the daemon: launchctl kickstart -k gui/$(id -u)/com.kinhin.daemon")
+        }
+        if !blocked.isEmpty {
+            try environment.exit(1)
+        }
+    }
+
     /// `environment` is injectable so tests can drive every flow with
     /// recording doubles — no real Keychain, stdin, or network.
     static func run(_ args: [String], environment: AuthEnvironment = .live) async throws {
@@ -175,8 +253,11 @@ enum AuthCommand {
         case "add": return try add(args, environment: environment)
         case "list": return try list(args: args, environment: environment)
         case "remove": return try remove(args, environment: environment)
+        case "repair": return try await repair(environment: environment)
         case "set", "status", "clear": break
-        default: try environment.fail("unknown auth subcommand '\(sub)' (use set|status|clear|list|add|remove)")
+        default:
+            try environment.fail(
+                "unknown auth subcommand '\(sub)' (use set|status|clear|list|add|remove|repair)")
         }
         let target = try resolveTarget(args, environment: environment)
         switch sub {

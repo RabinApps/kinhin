@@ -22,6 +22,7 @@ SETUP:
     auth add NAME                           Add an account to the config
     auth list                               List accounts and whether their tokens are stored
     auth remove NAME                        Remove an account and delete its token
+    auth repair                             Restore this build's access to the Keychain tokens
     auth status                             Check that stored tokens exist and work
     auth clear                              Remove a stored token
     doctor                                  Check prerequisites and the computed capacity
