@@ -13,10 +13,47 @@ final class BoundedResponseTests: XCTestCase {
     private let megabyte = 1_048_576
     private let kilobyte = Data(repeating: 0x41, count: 1024)
 
+    /// The tests that prove a transfer is cancelled while it streams. `FoundationNetworking` has no streaming read, so on
+    /// Linux `boundedData` caps the body only after reading it (see `testLinuxRefusesAnOverCapBodyAfterTheRead`).
+    private static let needsStreaming = [
+        "testAnEndlessBodyIsCutOffAtTheCap", "testADeclaredLengthOverTheCapIsRefusedBeforeTheBody",
+        "testForgeTransportCutsOffAnEndlessBodyWithoutRetrying", "testAPerCallCapCannotRaiseTheTransportCap",
+        "testGitHubCutsOffAnEndlessBody", "testAJobLogIsCutOffAtItsCap", "testAnEndlessRepoFileIsAbortedPastTheLimit_",
+        "testOllamaCutsOffAnEndlessReply",
+    ]
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        #if canImport(FoundationNetworking)
+            if Self.needsStreaming.contains(where: { name.contains($0) }) {
+                throw XCTSkip(
+                    "FoundationNetworking cannot cancel a transfer mid-stream; the cap applies after the read")
+            }
+        #endif
+    }
+
     override func tearDown() {
         HostileProtocol.reset()
         super.tearDown()
     }
+
+    #if canImport(FoundationNetworking)
+        /// What Linux does guarantee: a body over the cap is refused, though only once it has been read.
+        func testLinuxRefusesAnOverCapBodyAfterTheRead() async {
+            HostileProtocol.install { _ in
+                .respond(status: 200, headers: [:], body: Data(repeating: 0x41, count: 2 * 1_048_576))
+            }
+            do {
+                _ = try await HostileProtocol.session().boundedData(
+                    for: URLRequest(url: URL(string: "https://x.test/")!), maxBytes: 1_048_576)
+                XCTFail("expected a refusal")
+            } catch let error as ResponseTooLarge {
+                XCTAssertEqual(error.limit, 1_048_576)
+            } catch {
+                XCTFail("expected ResponseTooLarge, got \(error)")
+            }
+        }
+    #endif
 
     private func endless(chunk: Data? = nil, headers: [String: String] = [:]) {
         let chunk = chunk ?? Data(repeating: 0x41, count: 64 * 1024)
