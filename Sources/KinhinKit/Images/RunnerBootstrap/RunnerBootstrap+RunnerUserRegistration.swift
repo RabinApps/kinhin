@@ -40,6 +40,8 @@ extension RunnerBootstrap {
                 user: user, directory: dir, template: templateDirectory,
                 workDirectory: work.hasPrefix("/") ? work : nil, sudo: runnerUserSudo)
             setup += directorySetup + "\n\n"
+            // A single runner (`runner_sandbox` isolates even one) keeps the bare name: the fleet looks for it.
+            let runnerName = runnerCount == 1 ? name : "\(name)-r\(index)"
             // Both calls read the token from the file: `remove` leaves it for `register`, which removes it.
             let tokenFile = guestPathWord(dir + "/.kinhin-token")
             let remove =
@@ -57,10 +59,10 @@ extension RunnerBootstrap {
                   kinhin_as \(user.name) sh -c \(shellQuote(remove)) sh \(tokenFile) >/dev/null 2>&1 || true
                 fi
                 \(slotRegistrationScript(
-                    index: index, runnerName: "\(name)-r\(index)",
+                    index: index, runnerName: runnerName,
                     register: """
                         kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
-                          \(shellQuote(labelList)) \(shellQuote("\(name)-r\(index)")) \(shellQuote(work)) >/dev/null
+                          \(shellQuote(labelList)) \(shellQuote(runnerName)) \(shellQuote(work)) >/dev/null
                         """,
                     registered: credentialLockdownScript(user: user)))
 

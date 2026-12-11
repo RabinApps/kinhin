@@ -306,4 +306,43 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertEqual(
             parts.compactMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }, [Data([0, 255, 10])])
     }
+
+    /// Lists one tiny artifact, then answers the fetch without end.
+    private struct FloodingGuestShell: ShellRunning {
+        func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
+            ShellResult(exitCode: 0, stdout: "", stderr: "")
+        }
+
+        func run(_ argv: [String], input: Data, cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
+            let script = String(decoding: input, as: UTF8.self)
+            guard script.contains("find ."), let start = script.range(of: "kinhin-artifact-") else {
+                return try await Shell().run(["/bin/sh", "-c", "exec yes"], cwd: nil, timeout: 60)
+            }
+            let marker = script[start.lowerBound...].prefix { $0 != "'" }
+            return ShellResult(exitCode: 0, stdout: "\(marker)3 ./a\0", stderr: "")
+        }
+    }
+
+    func testAGuestThatSendsMoreThanItListedIsCutOff() async throws {
+        let runtime = AppleContainerRuntime(
+            shell: FloodingGuestShell(), image: "i", cpus: 1, memoryGB: 1, platform: .arm64,
+            binPath: "/fake/container")
+        let guest = TaskGuest(
+            name: "kinhintask-r1-1", runtime: runtime,
+            route: RepoRoute(
+                repo: "", image: "i", ephemeral: true, bootTimeout: 1,
+                isolation: VMTaskExecutor.policy(for: TaskDefinition(name: "t", run: "true"))),
+            limits: TaskSlotLimits(total: 1, isMacOS: false), running: { [] },
+            stream: { _, _, _ in ShellResult(exitCode: 0, stdout: "", stderr: "") })
+        let execution = VMTaskExecution(
+            output: AsyncStream { $0.finish() }, process: Task { 0 }, guest: guest, address: nil, slots: slots)
+        let destination = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: destination) }  // temp files
+        do {
+            _ = try await execution.collectArtifacts(matching: ["*"], into: destination)
+            XCTFail("expected the reply to be cut off")
+        } catch ShellError.outputLimitExceeded(let limit) {
+            XCTAssertLessThan(limit, 2 * 1_024 * 1_024)
+        }
+    }
 }

@@ -97,10 +97,13 @@ struct VMTaskExecution: TaskExecution {
     func collectArtifacts(matching patterns: [String], into destination: URL) async throws -> [String] {
         guard !patterns.isEmpty else { return [] }
         let marker = "kinhin-artifact-\(UUID().uuidString)"
-        let listing = try await guestOutput(Self.listScript(marker: marker))
-        let selected = Self.select(Self.parseListing(listing, marker: marker), matching: patterns)
+        let listing = try await guestOutput(Self.listScript(marker: marker), limit: Self.maxListingBytes)
+        let files = Self.parseListing(listing, marker: marker)
+        let selected = Self.select(files, matching: patterns)
         guard !selected.isEmpty else { return [] }
-        let transfer = try await guestOutput(Self.fetchScript(selected, marker: marker))
+        let transfer = try await guestOutput(
+            Self.fetchScript(selected, marker: marker),
+            limit: Self.transferLimit(files, selected: selected, marker: marker))
         let parts = transfer.components(separatedBy: marker).dropFirst().dropLast()
         guard parts.count == selected.count else {
             throw TaskError.runtime("the guest returned \(parts.count) of \(selected.count) artifacts")
@@ -122,8 +125,22 @@ struct VMTaskExecution: TaskExecution {
         return copied
     }
 
-    private func guestOutput(_ script: String) async throws -> String {
-        let result = try await guest.runtime.execRegistration(guest.name, ip: address, script, timeout: 600)
+    static let maxListingBytes = 16 * 1_024 * 1_024
+
+    /// What `fetchScript` prints when every file has its listed size (base64 in lines of 76, a marker before each),
+    /// plus room for noise from the transport. A guest that sends more is cut off before it fills this Mac's memory.
+    static func transferLimit(_ files: [(path: String, size: Int)], selected: [String], marker: String) -> Int {
+        let sizes = Dictionary(files.map { ($0.path, $0.size) }, uniquingKeysWith: max)
+        return selected.reduce(1_024 * 1_024) { total, path in
+            let encoded = ((sizes[path] ?? 0) + 2) / 3 * 4
+            return total + encoded + encoded / 76 + marker.utf8.count + 1
+        }
+    }
+
+    private func guestOutput(_ script: String, limit: Int) async throws -> String {
+        let result = try await Shell.$outputLimit.withValue(limit) {
+            try await guest.runtime.execRegistration(guest.name, ip: address, script, timeout: 600)
+        }
         guard result.succeeded else {
             throw TaskError.runtime("reading artifacts from the guest failed: \(result.failureExcerpt)")
         }

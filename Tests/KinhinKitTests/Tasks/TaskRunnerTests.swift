@@ -206,4 +206,79 @@ final class TaskRunnerTests: XCTestCase {
             XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation '\(isolation.rawValue)'"))
         }
     }
+
+    /// Two runners on one store stand for the daemon and a `kinhin task run` beside it.
+    func testForbidSkipsARunWhileAnotherProcessRunsTheTask() async throws {
+        let executor = FakeTaskExecutor(.init(holds: true))
+        let (first, store) = harness(executor)
+        let other = TaskRunner(
+            executor: FakeTaskExecutor(), store: TaskStore(root: store.root),
+            secrets: FakeTaskSecrets(values: [:]))
+        let started = expectation(description: "the first run started")
+        let definition = task()
+        let run = Task {
+            await first.run(definition, trigger: .manual, onStart: { _ in started.fulfill() })
+        }
+        await fulfillment(of: [started], timeout: 5)
+        let second = await other.run(definition, trigger: .manual)
+        XCTAssertEqual(second.status, .skipped)
+        // A live run is not mistaken for an abandoned one.
+        try await store.interruptAbandonedRuns()
+        let during = await store.history(of: "t").map(\.status)
+        XCTAssertEqual(during, [.skipped, .running])
+        run.cancel()
+        _ = await run.value
+        let third = await other.run(definition, trigger: .manual)
+        XCTAssertEqual(third.status, .succeeded)
+    }
+
+    func testQueueWaitsForTheRunOfAnotherProcess() async throws {
+        let (runner, store) = harness(FakeTaskExecutor())
+        let held = Locked<FileLock?>(try store.lockTask("t"))
+        let waiting = TaskRunner(
+            executor: FakeTaskExecutor(), store: store, secrets: FakeTaskSecrets(values: [:]),
+            // The wait for the lock ends it; the timeout's sleep is cancelled.
+            sleep: { seconds in
+                if seconds == 1 { held.withLock { $0 = nil } } else { try await Task.sleep(for: .seconds(seconds)) }
+            })
+        let record = await waiting.run(task { $0.concurrency = .queue }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertNil(held.withLock { $0 })
+        let next = await runner.run(task(), trigger: .manual)
+        XCTAssertEqual(next.status, .succeeded)
+    }
+
+    func testARetryReplacesTheFailedAttemptsArtifacts() async throws {
+        let executor = FakeTaskExecutor(
+            .init(exitCode: 1, files: ["report.txt": "bad", "only-first.txt": "x"]),
+            .init(files: ["report.txt": "good"]))
+        let (runner, store) = harness(executor)
+        let record = await runner.run(
+            task {
+                $0.retries = 1
+                $0.artifacts = ["*.txt"]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(record.artifacts, ["report.txt"])
+        let directory = await store.artifactDirectory(task: "t", runID: record.id)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["report.txt"])
+        XCTAssertEqual(
+            try String(contentsOf: directory.appendingPathComponent("report.txt"), encoding: .utf8), "good")
+    }
+
+    func testATimeoutStopsTheHostTasksChildProcesses() async throws {
+        let root = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }  // temp files
+        let runner = TaskRunner(
+            executor: HostTaskExecutor(workRoot: root.appendingPathComponent("work")),
+            store: TaskStore(root: root.appendingPathComponent("store")), secrets: FakeTaskSecrets(values: [:]))
+        let started = Date()
+        let record = await runner.run(
+            task {
+                $0.run = "sleep 60 & wait"
+                $0.timeout = 1
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .timedOut)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
+    }
 }

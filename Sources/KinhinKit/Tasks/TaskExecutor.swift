@@ -77,10 +77,14 @@ public struct DefaultTaskExecutor: TaskExecutor {
     private let virtualMachine: any TaskExecutor
     private let workRoot: URL?
 
-    public init(shell: any ShellRunning = Shell(), workRoot: URL = HostTaskExecutor.defaultWorkRoot) {
+    /// `processShell` runs the tasks that execute on this Mac (host and sandbox).
+    public init(
+        shell: any ShellRunning = Shell(), processShell: any ShellRunning = Shell.processGroup,
+        workRoot: URL = HostTaskExecutor.defaultWorkRoot
+    ) {
         self.init(
-            host: HostTaskExecutor(shell: shell, workRoot: workRoot),
-            sandbox: SandboxTaskExecutor(shell: shell, workRoot: workRoot),
+            host: HostTaskExecutor(shell: processShell, workRoot: workRoot),
+            sandbox: SandboxTaskExecutor(shell: processShell, workRoot: workRoot),
             virtualMachine: VMTaskExecutor(shell: shell), workRoot: workRoot)
     }
 

@@ -146,4 +146,18 @@ final class RunnerSandboxScriptTests: XCTestCase {
             .provision(id: "kinhin-1", route: route)
         XCTAssertFalse(docker.calls.joined().contains("SYS_ADMIN"))
     }
+
+    /// The fleet looks for a single runner under the instance's own name; `-r1` would read as never registered.
+    func testASingleSandboxedRunnerKeepsTheBareName() throws {
+        let scripts = sandboxedScripts()
+        for forge in ["github", "gitea"] {
+            let script = try XCTUnwrap(scripts[forge])
+            XCTAssertTrue(script.contains("'vm'"), forge)
+            XCTAssertFalse(script.contains("vm-r1"), forge)
+        }
+        let macOS = RunnerBootstrap.registrationScript(
+            configureURL: "https://github.com/acme/a", token: "t", labels: ["a"], ephemeral: true, name: "vm",
+            sandbox: true)
+        XCTAssertFalse(macOS.contains("vm-r1"))
+    }
 }

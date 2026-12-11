@@ -15,7 +15,11 @@ public enum TaskService {
         let runner = TaskRunner(executor: executor, store: store)
         return TaskScheduler(
             definitions: { try source.load().tasks }, store: store, runner: runner,
-            alerts: { await relay.observe($0) }, sweep: { await defaultExecutor?.sweepLeftovers() })
+            alerts: { await relay.observe($0) },
+            sweep: {
+                await bestEffortAsync("tasks", "marking interrupted runs") { try await store.interruptAbandonedRuns() }
+                await defaultExecutor?.sweepLeftovers()
+            })
     }
 
     /// Caches the parsed config by the file's modification time.

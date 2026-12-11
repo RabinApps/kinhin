@@ -143,6 +143,12 @@ enum TaskCommand {
         let limit = flag("--limit", in: rest).flatMap(Int.init) ?? 20
         let names = operands(rest).first.map { [$0] } ?? loadConfigOrExit().tasks.map(\.name)
         if let only = operands(rest).first { try requireKnown(only) }
+        // With no daemon to do it, a killed run would read as running forever.
+        do {
+            try await store.interruptAbandonedRuns()
+        } catch {
+            printError("could not mark interrupted runs: \(error.localizedDescription)")
+        }
         var runs: [TaskRunRecord] = []
         for name in names { runs += await store.history(of: name, limit: limit) }
         runs = Array(runs.sorted { $0.startedAt > $1.startedAt }.prefix(limit))

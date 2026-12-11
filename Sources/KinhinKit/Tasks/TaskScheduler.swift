@@ -248,6 +248,8 @@ public actor TaskScheduler {
 
     private func finished(_ task: TaskDefinition, token: UUID, record: TaskRunRecord) async {
         active[task.name]?[token] = nil
+        // A run another process's run kept out says nothing about the task's health.
+        guard record.status != .skipped else { return }
         var state = states[task.name] ?? TaskScheduleState()
         state.lastRunID = record.id
         state.lastStatus = record.status

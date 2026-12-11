@@ -113,6 +113,49 @@ final class TaskStoreTests: XCTestCase {
             atPath: store.root.appendingPathComponent("logs/r.log").path)
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
     }
+
+    /// Each store stands for a process: they share only the files.
+    func testStoresSharingADirectoryLoseNoRecords() async throws {
+        let root = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }  // temp files
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<20 {
+                group.addTask {
+                    let store = TaskStore(root: root)
+                    try await store.upsert(
+                        TaskRunRecord(
+                            id: "r\(index)", task: "t", trigger: .manual, startedAt: Date(), status: .succeeded))
+                    try await store.setEnabled("task\(index)", false)
+                }
+            }
+            try await group.waitForAll()
+        }
+        let store = TaskStore(root: root)
+        let runs = await store.history(of: "t")
+        let disabled = await store.disabledTasks()
+        XCTAssertEqual(runs.count, 20)
+        XCTAssertEqual(disabled.count, 20)
+    }
+
+    func testARunWhoseProcessIsGoneIsMarkedInterrupted() async throws {
+        let root = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }  // temp files
+        let store = TaskStore(root: root)
+        var live: FileLock? = try store.ownRun("live")
+        for id in ["dead", "live"] {
+            try await store.upsert(
+                TaskRunRecord(id: id, task: "t", trigger: .manual, startedAt: Date(), status: .running))
+        }
+        try await store.interruptAbandonedRuns()
+        let dead = await store.run(task: "t", id: "dead")
+        let kept = await store.run(task: "t", id: "live")
+        XCTAssertEqual(dead?.status, .failed)
+        XCTAssertNotNil(dead?.endedAt)
+        XCTAssertEqual(dead?.message, "interrupted: the process running it ended")
+        XCTAssertEqual(kept?.status, .running)
+        withExtendedLifetime(live) {}
+        live = nil
+    }
 }
 
 final class TaskLogBufferTests: XCTestCase {
@@ -140,4 +183,5 @@ final class TaskLogBufferTests: XCTestCase {
         XCTAssertNotNil(log.text.data(using: .utf8))
         XCTAssertFalse(log.text.contains("\u{FFFD}"))
     }
+
 }

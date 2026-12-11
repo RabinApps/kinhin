@@ -9,7 +9,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
     let workRoot: URL
 
     public init(
-        shell: any ShellRunning = Shell(), launcher: SrtLauncher? = nil,
+        shell: any ShellRunning = Shell.processGroup, launcher: SrtLauncher? = nil,
         workRoot: URL = HostTaskExecutor.defaultWorkRoot
     ) {
         self.shell = shell

@@ -19,7 +19,7 @@ public struct HostTaskExecutor: TaskExecutor {
     static let maxArtifactFiles = 1_000
     static let maxArtifactBytes = 256 * 1_024 * 1_024
 
-    public init(shell: any ShellRunning = Shell(), workRoot: URL = HostTaskExecutor.defaultWorkRoot) {
+    public init(shell: any ShellRunning = Shell.processGroup, workRoot: URL = HostTaskExecutor.defaultWorkRoot) {
         self.shell = shell
         self.workRoot = workRoot
     }

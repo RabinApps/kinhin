@@ -38,10 +38,13 @@ public struct ShellResult: Sendable {
 
 enum ShellError: LocalizedError {
     case launchFailed(String)
+    /// The child wrote more than `Shell.outputLimit` allows. It was stopped and its output dropped.
+    case outputLimitExceeded(Int)
 
     var errorDescription: String? {
         switch self {
         case .launchFailed(let why): return "Failed to launch process: \(why)"
+        case .outputLimitExceeded(let limit): return "The process wrote more than \(limit) bytes and was stopped"
         }
     }
 }
@@ -96,16 +99,27 @@ public extension ShellRunning {
 /// drained. A command that finished before cancellation landed returns its
 /// normal result. The per-call timeout watchdog (exit 124) is unchanged.
 public struct Shell: ShellRunning {
+    /// The most bytes (stdout and stderr together) a child run by the current task may write. Set it around a call
+    /// whose output is not trusted: all of it is held in memory.
+    @TaskLocal static var outputLimit: Int?
+
     /// Seconds a child gets to honour SIGTERM before it is killed outright.
     let killGracePeriod: TimeInterval
+    /// Stop the child's whole process group, not only the child: for commands that start processes of their own
+    /// (a task's script), which would otherwise live on and hold the output pipes open.
+    let killsProcessGroup: Bool
 
     public init() {
         self.init(killGracePeriod: 5)
     }
 
-    init(killGracePeriod: TimeInterval) {
+    init(killGracePeriod: TimeInterval, killsProcessGroup: Bool = false) {
         self.killGracePeriod = killGracePeriod
+        self.killsProcessGroup = killsProcessGroup
     }
+
+    /// The shell tasks run on this Mac with.
+    public static let processGroup = Shell(killGracePeriod: 5, killsProcessGroup: true)
 
     public func run(_ argv: [String], cwd: URL?, timeout: TimeInterval) async throws -> ShellResult {
         try await execute(argv, input: nil, cwd: cwd, timeout: timeout)
@@ -160,13 +174,26 @@ public struct Shell: ShellRunning {
         let outDecoder = UTF8ChunkDecoder()
         let outEOF = OneShotSignal()
         let errEOF = OneShotSignal()
+        let limit = Self.outputLimit
+        let received = Mutex(0)
+        let overLimit: @Sendable (Int) -> Bool = { count in
+            guard let limit else { return false }
+            let over = received.withLock { total -> Bool in
+                total += count
+                return total > limit
+            }
+            if over { terminate(process) }
+            return over
+        }
         readPipe(outPipe.fileHandleForReading) { chunk in
+            guard !overLimit(chunk.count) else { return }
             outData.append(chunk)
             if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
         } onEnd: {
             outEOF.fire()
         }
         readPipe(errPipe.fileHandleForReading) { chunk in
+            guard !overLimit(chunk.count) else { return }
             errData.append(chunk)
         } onEnd: {
             errEOF.fire()
@@ -221,24 +248,33 @@ public struct Shell: ShellRunning {
         // unblocks the wait immediately; we still reap it and drain the pipes
         // before throwing, so nothing leaks. The wait itself is never aborted —
         // only the child's death ends it.
+        //
+        // Both pipes must reach end-of-file before their output is read. A grandchild that keeps a pipe open holds
+        // that wait; with `killsProcessGroup`, cancellation reaches the grandchild too, even after the child exited.
         let wasCancelled = Mutex(false)
         await withTaskCancellationHandler {
             await exit.wait()
+            if killsProcessGroup {
+                await outEOF.wait()
+                await errEOF.wait()
+            }
         } onCancel: {
             wasCancelled.withLock { $0 = true }
             terminate(process)
         }
-
-        // Both pipes must reach end-of-file before their output is read. A grandchild that keeps a pipe open holds this
-        // wait, as it always has with the blocking read it replaces.
-        await outEOF.wait()
-        await errEOF.wait()
+        if !killsProcessGroup {
+            await outEOF.wait()
+            await errEOF.wait()
+        }
 
         // A command that finished before cancellation landed keeps its normal
         // result; one cut short by it surfaces as CancellationError, which the
         // engine's lifecycle treats as "exit without touching the store".
         if wasCancelled.withLock({ $0 }) {
             throw CancellationError()
+        }
+        if let limit, received.withLock({ $0 }) > limit {
+            throw ShellError.outputLimitExceeded(limit)
         }
 
         let code = process.terminationStatus
@@ -254,13 +290,16 @@ public struct Shell: ShellRunning {
     /// SIGTERM a still-running child, then SIGKILL it if it ignores that: a
     /// child that traps SIGTERM would otherwise hang the caller forever.
     private func terminate(_ process: Process) {
-        guard process.isRunning else { return }
-        process.terminate()
         let pid = process.processIdentifier
+        // Foundation starts the child as the leader of its own group, which outlives it while it has members.
+        let group = killsProcessGroup && pid > 0 && kill(-pid, SIGTERM) == 0
+        guard group || process.isRunning else { return }
+        if process.isRunning { process.terminate() }
         let grace = killGracePeriod
         Task.detached {
             // This detached task is never cancelled; an early wake only sends SIGKILL sooner.
             try? await Task.sleep(for: .seconds(grace))
+            if group { kill(-pid, SIGKILL) }
             if process.isRunning { kill(pid, SIGKILL) }
         }
     }

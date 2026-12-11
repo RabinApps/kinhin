@@ -8,6 +8,9 @@ import Foundation
 ///     logs/<run>.log           one bounded log per run
 ///     triggers/<id>.json       `task run` requests for the daemon
 ///     artifacts/<task>/<run>/  files collected from the run
+///     store.lock               held while history or the enabled flags are changed
+///     locks/<task>.lock        held by the run of a task that does not allow overlap
+///     running/<run>.lock       held by the process running that run
 ///
 /// Every write is a whole-file atomic replace, so the CLI can read while the daemon writes. History and logs are
 /// bounded: a task keeps `historyLimit` runs, and a run's log and artifacts go when its record does.
@@ -54,9 +57,11 @@ public actor TaskStore {
     }
 
     public func setEnabled(_ task: String, _ enabled: Bool) throws {
-        var disabled = disabledTasks()
-        if enabled { disabled.remove(task) } else { disabled.insert(task) }
-        try write(disabled.sorted(), to: disabledFile)
+        try locked {
+            var disabled = disabledTasks()
+            if enabled { disabled.remove(task) } else { disabled.insert(task) }
+            try write(disabled.sorted(), to: disabledFile)
+        }
     }
 
     // MARK: - History
@@ -71,6 +76,10 @@ public actor TaskStore {
     /// Adds `record`, or replaces the one with the same id (a run is recorded when it starts and again when it ends).
     /// Past `historyLimit` the oldest runs are dropped with their logs and artifacts.
     public func upsert(_ record: TaskRunRecord) throws {
+        try locked { try replace(record) }
+    }
+
+    private func replace(_ record: TaskRunRecord) throws {
         var records: [TaskRunRecord] = load(historyFile(record.task)) ?? []
         if let index = records.firstIndex(where: { $0.id == record.id }) {
             records[index] = record
@@ -89,6 +98,63 @@ public actor TaskStore {
         let runs = history(of: task)
         guard let id else { return runs.first }
         return runs.first { $0.id == id } ?? runs.first { $0.id.hasPrefix(id) }
+    }
+
+    // MARK: - Locks (shared by every process that uses this store)
+
+    /// The lock of a task that does not allow overlapping runs. Throws `POSIXError(.EWOULDBLOCK)` while another run,
+    /// of this process or another, holds it.
+    nonisolated func lockTask(_ task: String) throws -> FileLock {
+        try lock("locks/\(task).lock", wait: false)
+    }
+
+    /// Marks the run as alive for as long as the lock is held. Taken before the run is first recorded.
+    nonisolated func ownRun(_ runID: String) throws -> FileLock {
+        try lock("running/\(runID).lock", wait: false)
+    }
+
+    /// Removes the marker of a run that has recorded its end.
+    nonisolated func disownRun(_ runID: String) {
+        let file = root.appendingPathComponent("running/\(runID).lock")
+        bestEffort("tasks", "removing the marker of run \(runID)") {
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        }
+    }
+
+    /// Records as failed every run still `running` whose process died without saying how it ended.
+    public func interruptAbandonedRuns(now: Date = Date()) throws {
+        // No directory yet means no history.
+        let files = (try? fileManager.contentsOfDirectory(at: dir("history"), includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "json" {
+            try locked {
+                var records: [TaskRunRecord] = load(file) ?? []
+                var abandoned: [String] = []
+                for index in records.indices where records[index].status == .running {
+                    let marker = root.appendingPathComponent("running/\(records[index].id).lock")
+                    if fileManager.fileExists(atPath: marker.path), FileLock.isHeld(marker) { continue }
+                    records[index].status = .failed
+                    records[index].endedAt = now
+                    records[index].message = "interrupted: the process running it ended"
+                    abandoned.append(records[index].id)
+                }
+                guard !abandoned.isEmpty else { return }
+                try write(records, to: file)
+                abandoned.forEach(disownRun)
+            }
+        }
+    }
+
+    private nonisolated func lock(_ path: String, wait: Bool) throws -> FileLock {
+        let file = root.appendingPathComponent(path)
+        try Paths.createPrivateDirectory(file.deletingLastPathComponent())
+        return try FileLock(url: file, wait: wait)
+    }
+
+    /// Runs one read-and-write of a file no other process may be in the middle of.
+    private func locked<Result>(_ body: () throws -> Result) throws -> Result {
+        let held = try lock("store.lock", wait: true)
+        defer { withExtendedLifetime(held) {} }
+        return try body()
     }
 
     private func forget(_ record: TaskRunRecord) {

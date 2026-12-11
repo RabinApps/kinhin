@@ -20,7 +20,7 @@ final class FakeTaskExecutorContractTests: XCTestCase {
     }
 
     private func real() -> HostTaskExecutor {
-        HostTaskExecutor(shell: Shell(), workRoot: TaskTestDates.temporaryDirectory())
+        HostTaskExecutor(workRoot: TaskTestDates.temporaryDirectory())
     }
 
     private static func collect(_ execution: any TaskExecution) async -> String {

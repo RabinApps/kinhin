@@ -116,4 +116,37 @@ final class ShellTests: XCTestCase {
             XCTFail("wrong error type: \(error)")
         }
     }
+
+    /// A background child holds the pipes open after its parent is gone, or while the parent waits for it: cancelling
+    /// reaches the whole group.
+    func testCancellingAProcessGroupShellStopsTheChildsChildren() async throws {
+        for script in ["sleep 60 & wait", "sleep 60 &"] {
+            let started = Date()
+            let task = Task {
+                try await Shell.processGroup.run(["/bin/sh", "-c", script], cwd: nil, timeout: 120)
+            }
+            try await Task.sleep(for: .milliseconds(300))
+            task.cancel()
+            do {
+                _ = try await task.value
+                XCTFail("expected CancellationError: \(script)")
+            } catch is CancellationError {
+                // expected
+            }
+            XCTAssertLessThan(Date().timeIntervalSince(started), 10, script)
+        }
+    }
+
+    func testOutputPastTheLimitStopsTheChild() async throws {
+        let started = Date()
+        do {
+            _ = try await Shell.$outputLimit.withValue(100_000) {
+                try await Shell().run(["/bin/sh", "-c", "exec yes"], cwd: nil, timeout: 60)
+            }
+            XCTFail("expected the limit to be enforced")
+        } catch ShellError.outputLimitExceeded(let limit) {
+            XCTAssertEqual(limit, 100_000)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
+    }
 }

@@ -52,7 +52,7 @@ tasks:
 | `image` | Image for the VM or container. Needs `runtime` set to `tart` or `container`. | `tart`: the top-level `image:` |
 | `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
 | `retries` | Extra attempts after a failed one (0 to 10). | `0` |
-| `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. | `forbid` |
+| `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
 | `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets). Store the value with `kinhin task set-secret ITEM`. | none |
@@ -109,7 +109,8 @@ out by being quicker to ask. While a task waits, the fleet gives up one idle ins
 runner the forge reports idle) and replaces it after the task, `min_runners`, `min_idle` and `warm_pool` included. A
 busy runner is never stopped for a task, and neither is a VM kinhin did not create, so a task can still time out.
 
-If the process running a task is killed or crashes, its `kinhintask-*` instance stays behind until kinhin sweeps it:
+If the process running a task is killed or crashes, the daemon's sweep (and `kinhin task history`) records the run as
+failed, interrupted. Its `kinhintask-*` instance stays behind until kinhin sweeps it:
 the daemon does that when it starts and then every minute, and so does the next task run that uses a VM or container.
 Each instance has a record, held by the process that created it for as long as it lives, so a sweep never touches a run
 that is still going (another `kinhin task run` beside the daemon included) and never deletes anything kinhin did not

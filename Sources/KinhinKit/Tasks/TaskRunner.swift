@@ -44,9 +44,41 @@ public struct TaskRunner: Sendable {
         _ task: TaskDefinition, trigger: TaskRunTrigger, scheduledFor: Date? = nil,
         onStart: (@Sendable (TaskRunRecord) -> Void)? = nil, onOutput: (@Sendable (String) -> Void)? = nil
     ) async -> TaskRunRecord {
+        let runID = makeID()
+        // Held across processes until this returns: the daemon and every `kinhin task run` see the same lock.
+        var slot: FileLock?
+        defer { withExtendedLifetime(slot) {} }
+        var refused: (status: TaskRunStatus, message: String)?
+        do {
+            slot = try await taskSlot(task)
+            if slot == nil, task.concurrency == .forbid {
+                refused = (.skipped, "skipped: an earlier run is still going (concurrency: forbid)")
+            }
+        } catch is CancellationError {
+            refused = (.cancelled, "cancelled")
+        } catch {
+            refused = (.failed, "could not lock the task: \(error.localizedDescription)")
+        }
         var record = TaskRunRecord(
-            id: makeID(), task: task.name, trigger: trigger, scheduledFor: scheduledFor, startedAt: now(),
+            id: runID, task: task.name, trigger: trigger, scheduledFor: scheduledFor, startedAt: now(),
             status: .running, attempts: 0)
+        if let refused {
+            record.status = refused.status
+            record.message = refused.message
+            record.endedAt = record.startedAt
+            await persist(record)
+            return record
+        }
+        var owner: FileLock?
+        do {
+            owner = try store.ownRun(runID)
+        } catch {
+            Log.warn("tasks", "marking run \(runID) as running failed: \(error.localizedDescription)")
+        }
+        defer {
+            withExtendedLifetime(owner) {}
+            store.disownRun(runID)
+        }
         await persist(record)
         onStart?(record)
         var log = TaskLogBuffer()
@@ -83,6 +115,19 @@ public struct TaskRunner: Sendable {
         case .timedOut: return true
         case .failed(_, let retryable): return retryable
         case .cancelled: return false
+        }
+    }
+
+    /// nil when the task allows overlap, or forbids it and a run is going. `queue` waits for its turn.
+    private func taskSlot(_ task: TaskDefinition) async throws -> FileLock? {
+        guard task.concurrency != .allow else { return nil }
+        while true {
+            do {
+                return try store.lockTask(task.name)
+            } catch let error as POSIXError where error.code == .EWOULDBLOCK {
+                guard task.concurrency == .queue else { return nil }
+                try await sleep(1)
+            }
         }
     }
 
@@ -182,7 +227,12 @@ public struct TaskRunner: Sendable {
     private func collect(_ task: TaskDefinition, execution: any TaskExecution, record: inout TaskRunRecord) async {
         guard !task.artifacts.isEmpty else { return }
         let destination = await store.artifactDirectory(task: task.name, runID: record.id)
+        // A retry starts clean: an earlier attempt's files would stop the copy or pass for this one's.
+        record.artifacts = []
         do {
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
             record.artifacts = try await execution.collectArtifacts(matching: task.artifacts, into: destination)
         } catch {
             Log.warn("tasks", "collecting the artifacts of \(task.name) failed: \(error.localizedDescription)")
