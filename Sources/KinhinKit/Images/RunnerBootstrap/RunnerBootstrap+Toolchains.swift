@@ -213,7 +213,6 @@ extension RunnerBootstrap {
                 fi
                 echo "kinhin-toolchain: '${KT_SPEC:-$f}' installs with Homebrew, and user $(id -un) cannot write $kt_prefix." >&2
                 echo "  On the kinhin host, run: kinhin toolchains add ${KT_SPEC:-$f}   (add --pool NAME for another pool or image)" >&2
-                echo "  Then bake it with kinhin image prepare, so new runners have it too." >&2
                 echo "  See docs/toolchains.md#add-a-tool-to-running-runners" >&2
                 exit 1
               done

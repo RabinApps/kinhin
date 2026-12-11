@@ -398,7 +398,7 @@ enum CommandCatalog {
                     ],
                     details: [
                         "Writes toolchains: in config.yaml and installs on the running instances as the guest's own user.",
-                        "New instances get the tools once the image is baked again with kinhin image prepare.",
+                        "Then adds them on top of the prepared image, so new instances have them without a rebake.",
                     ]),
                 CommandSpec(
                     name: "detect",

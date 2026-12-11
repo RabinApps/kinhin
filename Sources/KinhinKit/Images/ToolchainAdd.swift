@@ -4,99 +4,6 @@ import Foundation
 /// are running, without rebaking. The install runs as the guest's own user (the one the bake runs as), so Homebrew
 /// works and runner users still cannot write it.
 public struct ToolchainAdd: Sendable {
-    // MARK: - Target
-
-    /// The image the tools go into, and which instances run it.
-    public struct Target: Sendable, Equatable {
-        enum Kind: Equatable, Sendable {
-            /// The top-level `image:`.
-            case defaultImage
-            /// An `images:` entry.
-            case image(String)
-            case containerSection
-            /// `container.pools:` entries sharing one image: they must declare the same toolchains.
-            case containerPools([String])
-            case docker
-        }
-
-        let kind: Kind
-        let platform: ToolchainPlatform
-        /// The guest user can write the system directories without sudo (Linux containers run as root).
-        var runsAsRoot: Bool { kind == .docker || isContainer }
-        var isContainer: Bool {
-            switch kind {
-            case .containerSection, .containerPools: return true
-            case .defaultImage, .image, .docker: return false
-            }
-        }
-        /// What the target is called in messages.
-        public let title: String
-        /// The command that bakes its image.
-        public let prepareCommand: String
-        /// The `toolchains:` it bakes today.
-        let existing: KinhinConfig.ToolchainsConfig
-    }
-
-    static func target(named pool: String?, in config: KinhinConfig) throws -> Target {
-        let images = config.images.map(\.name)
-        let pools = config.container?.pools.map(\.name) ?? []
-        func defaultImage() -> Target {
-            Target(
-                kind: .defaultImage,
-                platform: config.baseImage.map(TartBaseImage.isLinux) == true ? .linux : .macOS,
-                title: "image \(config.image)", prepareCommand: "kinhin image prepare",
-                existing: config.toolchains ?? .init())
-        }
-        var names = (config.tartEnabled ? [config.image] + images : []) + pools
-        if config.container != nil, pools.isEmpty { names.append("container") }
-        if config.docker != nil { names.append("docker") }
-        let choices = "the config has: \(names.joined(separator: ", "))"
-
-        guard let pool else {
-            guard config.tartEnabled else {
-                throw ToolchainAddError.usage("Tart is not enabled: name a pool with --pool (\(choices))")
-            }
-            return defaultImage()
-        }
-        var matches: [Target] = []
-        if config.tartEnabled, pool == config.image { matches.append(defaultImage()) }
-        if config.tartEnabled, let image = config.images.first(where: { $0.name == pool }) {
-            matches.append(
-                Target(
-                    kind: .image(pool), platform: image.toolPlatform, title: "image \(pool)",
-                    prepareCommand: "kinhin image prepare --image \(pool)", existing: image.toolchains ?? .init()))
-        }
-        if let container = config.container {
-            if let named = container.pools.first(where: { $0.name == pool }) {
-                let image = ImageInventory.ociRunnableReference(named.image)
-                let shared = container.pools.filter { ImageInventory.ociRunnableReference($0.image) == image }
-                matches.append(
-                    Target(
-                        kind: .containerPools(shared.map(\.name)), platform: .linux,
-                        title: "container pool\(shared.count > 1 ? "s" : "") "
-                            + shared.map(\.name).joined(separator: ", "),
-                        prepareCommand: "kinhin image prepare --container --pool \(pool)",
-                        existing: named.toolchains ?? .init()))
-            } else if pool == "container", container.pools.isEmpty {
-                matches.append(
-                    Target(
-                        kind: .containerSection, platform: .linux, title: "the container image",
-                        prepareCommand: "kinhin image prepare --container", existing: container.toolchains ?? .init()))
-            }
-        }
-        if let docker = config.docker, pool == "docker" {
-            matches.append(
-                Target(
-                    kind: .docker, platform: .linux, title: "the Docker image",
-                    prepareCommand: "kinhin image prepare --docker", existing: docker.toolchains ?? .init()))
-        }
-        guard let match = matches.first else { throw ToolchainAddError.usage("no pool '\(pool)': \(choices)") }
-        guard matches.count == 1 else {
-            throw ToolchainAddError.usage("'\(pool)' names both \(matches.map(\.title).joined(separator: " and "))")
-        }
-        return match
-    }
-
     // MARK: - Selection
 
     /// What the config holds afterwards, and the part of it to install now.
@@ -271,31 +178,51 @@ public struct ToolchainAdd: Sendable {
     /// Runs a script in one instance as the user its image was baked by.
     public typealias GuestExec = @Sendable (VMRecord, String) async throws -> ShellResult
 
+    /// Adds the tools to the target's prepared image, without a bake.
+    public typealias ImageUpdate = @Sendable (Target, KinhinConfig.ToolchainsConfig) async throws -> Void
+
+    /// What happened to the prepared image.
+    public enum ImageOutcome: Equatable, Sendable {
+        case updated
+        /// Its bake record already lists every tool.
+        case alreadyThere
+        case failed(String)
+    }
+
     public struct Report: Sendable {
         public let target: Target
         /// The config gained something (false when every id was already listed).
         public let configChanged: Bool
         public let updated: [String]
         public let skipped: [Skipped]
+        public let image: ImageOutcome
 
-        public var isComplete: Bool { skipped.isEmpty }
+        public var isComplete: Bool {
+            if case .failed = image { return false }
+            return skipped.isEmpty
+        }
     }
 
     let configURL: URL
     let exec: GuestExec
     let records: @Sendable () -> [VMRecord]
+    let updateImage: ImageUpdate
+    let bakedImages: @Sendable () -> BakedImageStore
 
     public init(
         configURL: URL = Paths.config, records: @escaping @Sendable () -> [VMRecord] = { FleetStore().all },
-        exec: @escaping GuestExec
+        bakedImages: @escaping @Sendable () -> BakedImageStore = { BakedImageStore() },
+        updateImage: @escaping ImageUpdate, exec: @escaping GuestExec
     ) {
         self.configURL = configURL
         self.records = records
+        self.bakedImages = bakedImages
+        self.updateImage = updateImage
         self.exec = exec
     }
 
-    /// Writes the config first (a rejected edit installs nothing), then installs on every running instance of the
-    /// target. `progress` names each instance as its install starts.
+    /// Writes the config first (a rejected edit installs nothing), installs on every running instance of the target,
+    /// then adds the tools to its image. `progress` is told what starts.
     public func run(
         ids: [String], pool: String?, progress: @Sendable (String) -> Void = { _ in }
     ) async throws -> Report {
@@ -308,34 +235,62 @@ public struct ToolchainAdd: Sendable {
             try ConfigFileEdit.apply(to: configURL) { _ in after }
         }
 
-        let found = Self.instances(of: target, records: records(), config: config)
         let script = Self.installScript(requested: plan.requested, target: target)
-        var updated: [String] = []
-        var skipped = found.skipped
+        var found = Self.instances(of: target, records: records(), config: config)
+        var results = await install(script, on: found.running, progress: progress)
+        let image = await updateImage(target, adding: plan.requested, progress: progress)
+        // Instances started while the image was being updated may have come from the old one.
+        found = Self.instances(of: target, records: records(), config: config)
+        let late = found.running.filter { results[$0.id] == nil }
+        results.merge(await install(script, on: late, progress: progress)) { first, _ in first }
+
+        let updated = results.filter { $0.value == nil }.map(\.key)
+        let failed = results.compactMap { id, failure in failure.map { Skipped(id: id, reason: $0) } }
+        return Report(
+            target: target, configChanged: after != before, updated: updated.sorted(),
+            skipped: (found.skipped.filter { results[$0.id] == nil } + failed).sorted { $0.id < $1.id }, image: image)
+    }
+
+    /// Runs `script` on each instance at once. The value is nil on success, else why it failed.
+    private func install(
+        _ script: String, on instances: [VMRecord], progress: @Sendable (String) -> Void
+    ) async -> [String: String?] {
         let exec = self.exec
-        await withTaskGroup(of: (String, String?).self) { group in
-            for record in found.running {
-                progress(record.id)
+        return await withTaskGroup(of: (String, String?).self) { group in
+            for record in instances {
+                progress("installing on \(record.id)")
                 group.addTask {
                     do {
                         let result = try await exec(record, script)
-                        return (record.id, result.succeeded ? nil : result.failureExcerpt)
+                        return (record.id, result.succeeded ? nil : LogRedactor.redact(result.failureExcerpt))
                     } catch {
-                        return (record.id, error.localizedDescription)
+                        return (record.id, LogRedactor.redact(error.localizedDescription))
                     }
                 }
             }
-            for await (id, failure) in group {
-                if let failure {
-                    skipped.append(Skipped(id: id, reason: LogRedactor.redact(failure)))
-                } else {
-                    updated.append(id)
-                }
-            }
+            var results: [String: String?] = [:]
+            for await (id, failure) in group { results.updateValue(failure, forKey: id) }
+            return results
         }
-        return Report(
-            target: target, configChanged: after != before, updated: updated.sorted(),
-            skipped: skipped.sorted { $0.id < $1.id })
+    }
+
+    private func updateImage(
+        _ target: Target, adding requested: KinhinConfig.ToolchainsConfig, progress: @Sendable (String) -> Void
+    ) async -> ImageOutcome {
+        let store = bakedImages()
+        let record = store.record(for: target.recordKey)
+        let baked = record?.toolchains ?? []
+        let missing = requested.entries.filter { !baked.contains($0) }
+        guard !missing.isEmpty else { return .alreadyThere }
+        progress("adding to \(target.title) (no rebake)")
+        do {
+            try await updateImage(target, requested)
+        } catch {
+            return .failed(LogRedactor.redact(error.localizedDescription))
+        }
+        store.recordToolchains(
+            image: target.recordKey, source: record?.source ?? target.imageName, toolchains: baked + missing)
+        return .updated
     }
 }
 
@@ -345,33 +300,6 @@ public enum ToolchainAddError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .usage(let message): return message
-        }
-    }
-}
-
-// MARK: - Production exec
-
-extension ToolchainAdd {
-    /// Longest one instance's install may take.
-    static let installTimeout: TimeInterval = 1800
-
-    /// Tart VMs are reached through the guest agent (`tart exec`), a host-to-VM channel that needs no SSH host key (the
-    /// daemon's pinned key must not be rotated under it); containers through their runtime's `exec`, as root.
-    public static func hostExec(tartPath: String?, shell: ShellRunning = Shell()) -> GuestExec {
-        { record, script in
-            let argv: [String]
-            switch record.runtimeID ?? .tart {
-            case .tart:
-                let tart = try TartController(configuredPath: tartPath)
-                argv = [tart.binary, "exec", "-i", record.id, "sudo", "-H", "-u", "admin", "/bin/bash", "-ls"]
-            case .appleContainer:
-                argv = [AppleContainerRuntime.resolvedBinaryPath, "exec", "-i", record.id, "/bin/bash", "-ls"]
-            case .docker:
-                argv = [DockerRuntime.resolvedBinaryPath, "exec", "-i", record.id, "/bin/bash", "-ls"]
-            case .host:
-                throw ToolchainAddError.usage("host runners use the Mac's own tools")
-            }
-            return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: installTimeout)
         }
     }
 }

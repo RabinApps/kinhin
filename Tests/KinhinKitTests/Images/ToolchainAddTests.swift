@@ -57,6 +57,16 @@ final class ToolchainAddTests: XCTestCase {
         return record
     }
 
+    private func service(
+        _ url: URL, records: [VMRecord] = [], updateImage: @escaping ToolchainAdd.ImageUpdate = { _, _ in },
+        exec: @escaping ToolchainAdd.GuestExec = { _, _ in ShellResult(exitCode: 0, stdout: "", stderr: "") }
+    ) -> ToolchainAdd {
+        let directory: URL = workDir
+        return ToolchainAdd(
+            configURL: url, records: { records }, bakedImages: { BakedImageStore(directory: directory) },
+            updateImage: updateImage, exec: exec)
+    }
+
     // MARK: - Config
 
     func testAddsATopLevelBlockAndKeepsEverythingElse() throws {
@@ -147,9 +157,11 @@ final class ToolchainAddTests: XCTestCase {
             record("kinhin-a"), record("kinhin-b", phase: .busy), record("kinhin-c", phase: .booting),
             record("kinhin-d", image: "kinhin-project-x"), record("kinhin-e", runtime: .docker),
         ]
-        let service = ToolchainAdd(configURL: url, records: { records }) { record, _ in
-            ShellResult(exitCode: record.id == "kinhin-b" ? 1 : 0, stdout: "", stderr: "disk full")
-        }
+        let service = service(
+            url, records: records,
+            exec: { record, _ in
+                ShellResult(exitCode: record.id == "kinhin-b" ? 1 : 0, stdout: "", stderr: "disk full")
+            })
         let report = try await service.run(ids: ["go@1.23"], pool: nil)
         XCTAssertEqual(report.updated, ["kinhin-a"])
         XCTAssertEqual(report.skipped.map(\.id), ["kinhin-b", "kinhin-c", "kinhin-d"])
@@ -162,10 +174,12 @@ final class ToolchainAddTests: XCTestCase {
         let url = workDir.appendingPathComponent("config.yaml")
         try base.write(to: url, atomically: true, encoding: .utf8)
         let records = [record("kinhin-a")]
-        let service = ToolchainAdd(configURL: url, records: { records }) { _, _ in
-            XCTFail("nothing may run")
-            return ShellResult(exitCode: 0, stdout: "", stderr: "")
-        }
+        let service = service(
+            url, records: records, updateImage: { _, _ in XCTFail("no image may change") },
+            exec: { _, _ in
+                XCTFail("nothing may run")
+                return ShellResult(exitCode: 0, stdout: "", stderr: "")
+            })
         do {
             _ = try await service.run(ids: ["elixir"], pool: nil)
             XCTFail("elixir needs erlang listed")
@@ -173,6 +187,75 @@ final class ToolchainAddTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("requires erlang"), error.localizedDescription)
         }
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), base)
+    }
+
+    // MARK: - Image
+
+    func testTheImageGetsOnlyTheNewToolsAndTheyAreRecorded() async throws {
+        let url = workDir.appendingPathComponent("config.yaml")
+        try (base + "toolchains:\n  specs: [\"jq\"]\n").write(to: url, atomically: true, encoding: .utf8)
+        BakedImageStore(directory: workDir).recordToolchains(image: "tahoe-base", source: "src", toolchains: ["jq"])
+        let added = Locked<[[String]]>([])
+        let service = service(
+            url,
+            updateImage: { target, requested in
+                added.withLock { $0.append([target.imageName] + requested.entries) }
+            })
+        let first = try await service.run(ids: ["jq", "yamllint"], pool: nil)
+        let again = try await service.run(ids: ["yamllint"], pool: nil)
+        XCTAssertEqual(first.image, .updated)
+        XCTAssertEqual(again.image, .alreadyThere)
+        XCTAssertEqual(added.withLock { $0 }, [["tahoe-base", "jq", "yamllint"]])
+        let record = BakedImageStore(directory: workDir).record(for: "tahoe-base")
+        XCTAssertEqual(record?.toolchains, ["jq", "yamllint"])
+        XCTAssertEqual(record?.source, "src")
+    }
+
+    func testAFailedImageUpdateIsReportedAndNotRecorded() async throws {
+        let url = workDir.appendingPathComponent("config.yaml")
+        try base.write(to: url, atomically: true, encoding: .utf8)
+        let service = service(url, updateImage: { _, _ in throw ToolchainAddError.usage("no free VM") })
+        let report = try await service.run(ids: ["yamllint"], pool: nil)
+        XCTAssertEqual(report.image, .failed("no free VM"))
+        XCTAssertFalse(report.isComplete)
+        XCTAssertNil(BakedImageStore(directory: workDir).record(for: "tahoe-base"))
+    }
+
+    func testATartImageIsClonedGivenTheToolsAndSwappedIn() async throws {
+        let tart = FakeTart()
+        let ssh = FakeSSH()
+        var options = ImagePreparer.Options(target: "tahoe-base")
+        options.toolchains = .init(specs: ["yamllint"])
+        options.shareCache = false
+        options.guestOS = .macOS
+        try await ImagePreparer(tart: tart, ssh: ssh).addToolchains(options)
+        XCTAssertEqual(ssh.scripts.count, 2, "the install and the disk flush, no agents: \(ssh.scripts)")
+        XCTAssertTrue(ssh.scripts[0].contains("brew install"), ssh.scripts[0])
+        let images = try await tart.list().map(\.name)
+        XCTAssertTrue(images.contains("tahoe-base"), "\(images)")
+        XCTAssertFalse(images.contains { $0.hasPrefix(ImagePreparer.scratchPrefix) }, "\(images)")
+    }
+
+    func testAContainerImageGetsOneLayerOnItself() async throws {
+        let shell = FakeShell()
+        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools))
+        try await ToolchainAdd.layerImage(
+            target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: .arm64, shell: shell)
+        XCTAssertEqual(shell.calls.first, ["/bin/container", "image", "inspect", "kinhin-ci-big"])
+        XCTAssertEqual(shell.calls.last?.prefix(4), ["/bin/container", "build", "--tag", "kinhin-ci-big"])
+    }
+
+    func testAnUnbuiltContainerImageIsNotBuiltFromTheRegistry() async throws {
+        let shell = FakeShell()
+        shell.failOn = "inspect"
+        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools))
+        do {
+            try await ToolchainAdd.layerImage(
+                target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: nil, shell: shell)
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertEqual(shell.calls.count, 1)
+        }
     }
 
     // MARK: - Guest script

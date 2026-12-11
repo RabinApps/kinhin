@@ -53,7 +53,7 @@ projects:
   GitHub, Gitea/Forgejo and GitLab. Other forges use `projects[].toolchains`.
 - Per-job install, and the only option on container and Docker runtimes: `run: kinhin-toolchain install node@22 pnpm`.
 - Add a tool without a rebake: `kinhin toolchains add <id[@version]>... [--pool NAME]` writes `toolchains:` and installs on
-  that image's running instances. New instances lack it until `kinhin image prepare`. On macOS, `kinhin-rN` job users
+  that image's running instances, then on top of the prepared image (no full bake; macOS needs a free VM slot). On macOS, `kinhin-rN` job users
   cannot `brew install`; this is the way to get a Homebrew tool onto a running runner.
 - Housekeeping: `kinhin toolchains list-images`, `kinhin toolchains prune [--dry-run]`. See every installed image
   (tart, container, docker) with `kinhin image list [--json]` — `--runtime tart|container|docker` narrows it to one —

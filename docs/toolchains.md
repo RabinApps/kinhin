@@ -466,16 +466,18 @@ kinhin toolchains add go@1.23.4 --pool big          # a container.pools: entry
   `elixir`).
 - It installs them on the instances that are running, as the guest's own user, so Homebrew works. mise tools, npm globals
   and, on macOS, gems are also installed for each `kinhin-rN` runner user.
+- It then adds the tools **on top of the prepared image**, so instances started afterwards have them. This is not a
+  rebake: a Tart image is cloned, booted, given the new tools and swapped in; a container or Docker image gets one build
+  layer. The base is not pulled, and the agents, other toolchains and `provision_script` are not run again.
 - It lists every instance it could not update (still starting, a [per-project image](#per-project-toolchains), a failed
   install) and then exits with status 1. Run it again to retry.
 
 `--pool` takes an `images:` entry's name, a `container.pools:` entry's name, `container` (without `pools:`) or `docker`.
 Without it, the tools go into the default `image:`. Pools that share an image get the same block.
 
-**It does not change the image.** An instance started afterwards, including the replacement of an ephemeral runner after
-its job, comes from the image as it is and does not have the tools until you run `kinhin image prepare` (the command
-prints the one to use). Tart VMs are reached through the guest agent (`tart exec`), so an image without it is reported
-as not updated.
+If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
+VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
 
 ## The shared download cache
 

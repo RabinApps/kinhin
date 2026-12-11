@@ -122,9 +122,11 @@ enum ToolchainsCommand {
     static func add(_ args: [String]) async {
         do {
             let (ids, pool) = try parseAdd(args)
-            let tartPath = try ConfigLoader.load().tartPath
-            let service = ToolchainAdd(exec: ToolchainAdd.hostExec(tartPath: tartPath))
-            let report = try await service.run(ids: ids, pool: pool) { print("  installing on \($0)…") }
+            let config = try ConfigLoader.load()
+            let service = ToolchainAdd(
+                updateImage: ToolchainAdd.hostImageUpdate(config: config),
+                exec: ToolchainAdd.hostExec(tartPath: config.tartPath))
+            let report = try await service.run(ids: ids, pool: pool) { print("  \($0)…") }
             for line in addSummary(report) { print(line) }
             for skipped in report.skipped { printError("not updated: \(skipped.id): \(skipped.reason)") }
             if report.configChanged { reloadDaemon() }
@@ -149,9 +151,14 @@ enum ToolchainsCommand {
         } else {
             lines.append("✓ installed on \(report.updated.count) running: \(report.updated.joined(separator: ", "))")
         }
-        lines.append(
-            "Instances started from now on come from the image as it is: bake the tools into it with "
-                + "`\(target.prepareCommand)`.")
+        switch report.image {
+        case .updated: lines.append("✓ added to \(target.title): new instances have the tools")
+        case .alreadyThere: lines.append("\(target.title) already has them")
+        case .failed(let why):
+            lines.append(
+                "✗ \(target.title) was not updated (\(why)); new instances lack the tools until you run the command "
+                    + "again or `\(target.prepareCommand)`")
+        }
         return lines
     }
 
