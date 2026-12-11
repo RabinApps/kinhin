@@ -48,6 +48,11 @@ extension RunnerBootstrap {
     /// Where runner N's private Flutter SDK lives, relative to its home (see `linuxFlutterSDK`).
     static let linuxFlutterRunnerCopy = ".kinhin-flutter"
 
+    /// Root-owned directory holding, per runner user, the SDK revision that user's Flutter copy was made from. Runner
+    /// users cannot write it, so a job cannot forge the revision or redirect the write. A copy whose revision differs
+    /// from the SDK's is replaced, so `toolchains add flutter@…` reaches runner users.
+    static let linuxFlutterRevisionDirectory = "/var/lib/kinhin/flutter-rev"
+
     /// Variables the SSH session may carry from the image that a job expects, forwarded by `kinhin_as` when set,
     /// because sudo's `env_reset` drops them. A value under the template home is rewritten to the runner's home.
     static let runnerForwardedSessionEnv = ["LANG", "LC_ALL", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT"]
@@ -300,9 +305,31 @@ extension RunnerBootstrap {
                   "$kinhin_template_home" "$kinhin_user_home"
               fi
             done
-            if [ "$(uname -s)" = Linux ] && [ -x "$kinhin_flutter_sdk/bin/flutter" ] && ! $kinhin_sudo test -e \(flutterCopy); then
-              kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerCopy)
-              kinhin_copy_private "$kinhin_flutter_sdk" \(flutterCopy) \(owner)
+            : "${kinhin_flutter_rev_dir:=\(linuxFlutterRevisionDirectory)}"
+            if [ "$(uname -s)" = Linux ] && [ -x "$kinhin_flutter_sdk/bin/flutter" ]; then
+              kinhin_sdk_rev="$(git -c safe.directory='*' -C "$kinhin_flutter_sdk" rev-parse HEAD 2>/dev/null || true)"
+              kinhin_rev_file="$kinhin_flutter_rev_dir/\(user.name)"
+              kinhin_copy_rev="$($kinhin_sudo cat "$kinhin_rev_file" 2>/dev/null || true)"
+              if ! $kinhin_sudo test -e \(flutterCopy) || { [ -n "$kinhin_sdk_rev" ] && [ "$kinhin_copy_rev" != "$kinhin_sdk_rev" ]; }; then
+                kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerCopy)
+                kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerCopy).new
+                kinhin_no_symlink "$kinhin_user_home" \(linuxFlutterRunnerCopy).old
+                # The new SDK is built beside the old one, so a job still using the old one keeps it until the swap.
+                $kinhin_sudo rm -rf "$kinhin_user_home/\(linuxFlutterRunnerCopy).new"
+                kinhin_copy_private "$kinhin_flutter_sdk" "$kinhin_user_home/\(linuxFlutterRunnerCopy).new" \(owner) \\
+                  || { echo "kinhin: could not copy the Flutter SDK for \(user.name)" >&2; exit 1; }
+                $kinhin_sudo rm -rf "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
+                if $kinhin_sudo test -e \(flutterCopy); then
+                  $kinhin_sudo mv -T "$kinhin_user_home/\(linuxFlutterRunnerCopy)" "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
+                fi
+                $kinhin_sudo mv -T "$kinhin_user_home/\(linuxFlutterRunnerCopy).new" "$kinhin_user_home/\(linuxFlutterRunnerCopy)"
+                $kinhin_sudo rm -rf "$kinhin_user_home/\(linuxFlutterRunnerCopy).old"
+                # Root writes the revision into a directory no runner user can write, so no symlink can redirect it.
+                if [ -n "$kinhin_sdk_rev" ]; then
+                  $kinhin_sudo mkdir -p "$kinhin_flutter_rev_dir"
+                  $kinhin_sudo sh -c 'printf "%s\\n" "$1" > "$2"' sh "$kinhin_sdk_rev" "$kinhin_rev_file"
+                fi
+              fi
             fi
             """
     }
