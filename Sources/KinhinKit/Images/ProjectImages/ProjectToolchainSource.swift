@@ -63,6 +63,8 @@ actor ProjectToolchainSource {
         inFlight[key] = task
         defer { inFlight[key] = nil }
         let data = try await task.value
+        // The forge clients stop reading at `fetchLimit`; a forge that hands back more anyway is not cached.
+        if let data, data.count > ProjectFileLoader.fetchLimit { throw ProjectFileLoader.tooLargeError }
         if cache.count >= Self.maxEntries { cache.removeAll(keepingCapacity: true) }
         cache[key] = Entry(data: data, at: stamp, permanent: sha != nil)
         return data

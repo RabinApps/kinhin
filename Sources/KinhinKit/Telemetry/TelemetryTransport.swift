@@ -25,10 +25,18 @@ final class TelemetryTransport: @unchecked Sendable {
     private let session: URLSession?
     private let queueRoot: URL
 
-    init(settings: TelemetrySettings, queueRoot: URL) throws {
+    /// `protocolClasses` lets a test stand in for the network; production never passes it.
+    init(settings: TelemetrySettings, queueRoot: URL, protocolClasses: [AnyClass]? = nil) throws {
         persist = settings.persist
         self.queueRoot = queueRoot
+        // Always our own session, never the SDK's default: it refuses every redirect (an export carries the batch and
+        // the configured auth headers, which a 307 would resend elsewhere) and, with a `ca_file`, trusts that bundle.
+        let configuration = URLSessionConfiguration.ephemeral
+        // Same as the SDK's default client: no cache, so request bodies are not retained.
+        configuration.urlCache = nil
+        if let protocolClasses { configuration.protocolClasses = protocolClasses }
         #if canImport(Security)
+            let delegate: any URLSessionTaskDelegate
             if let caFile = settings.caFile {
                 let anchors: [SecCertificate]
                 do {
@@ -36,23 +44,17 @@ final class TelemetryTransport: @unchecked Sendable {
                 } catch {
                     throw TelemetryError.badCAFile((error as? LocalizedError)?.errorDescription ?? "\(error)")
                 }
-                let configuration = URLSessionConfiguration.ephemeral
-                // Same as the SDK's default client: no cache, so request bodies are not retained.
-                configuration.urlCache = nil
-                let session = URLSession(
-                    configuration: configuration, delegate: TelemetryTrustDelegate(anchors: anchors), delegateQueue: nil
-                )
-                self.session = session
-                httpClient = BaseHTTPClient(session: session)
+                delegate = TelemetryTrustDelegate(anchors: anchors)
             } else {
-                session = nil
-                httpClient = BaseHTTPClient()
+                delegate = NoRedirects()
             }
         #else
             // The config load already rejects `ca_file` here (see `TelemetryCABundle.load`).
-            session = nil
-            httpClient = BaseHTTPClient()
+            let delegate: any URLSessionTaskDelegate = NoRedirects()
         #endif
+        let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        self.session = session
+        httpClient = BaseHTTPClient(session: session)
     }
 
     func invalidate() {

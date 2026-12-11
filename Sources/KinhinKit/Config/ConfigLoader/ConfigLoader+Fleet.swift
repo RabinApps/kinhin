@@ -246,14 +246,19 @@ extension ConfigLoader {
         }
         var host = KinhinConfig.HealingConfig.OllamaConfig.defaultHost
         if let raw = partial.host {
-            guard let url = URL(string: raw), let scheme = url.scheme?.lowercased(), url.host != nil,
-                scheme == "http" || scheme == "https"
-            else {
+            guard let url = URL(string: raw) else {
                 throw ConfigError.invalid("healing.ollama.host must be an http or https URL, got '\(raw)'")
             }
-            if scheme != "https" && !KinhinConfig.HealingConfig.OllamaConfig.isLoopback(url) {
+            switch KinhinConfig.HealingConfig.OllamaConfig.problem(with: url) {
+            case .notHTTP:
+                throw ConfigError.invalid("healing.ollama.host must be an http or https URL, got '\(raw)'")
+            case .hasCredentials:
+                throw ConfigError.invalid("healing.ollama.host must not contain a user name or password")
+            case .cleartextRemote:
                 throw ConfigError.invalid(
                     "healing.ollama.host must use https unless it is this Mac (localhost, 127.0.0.1 or ::1)")
+            case nil:
+                break
             }
             host = url
         }

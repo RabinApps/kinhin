@@ -15,6 +15,10 @@ enum ForgeHTTP {
         injected ?? shared
     }
 
+    /// The ceiling on one API response body. Generous for any real listing (a page of runs or jobs is well under 1 MB;
+    /// 32 MB leaves room for a very large pipeline payload) while keeping a hostile server from filling memory.
+    static let maxResponseBytes = 32 * 1_048_576
+
     /// Hosts that never leave this machine; plain http to them leaks nothing.
     static func isLoopback(host: String) -> Bool {
         let host = host.lowercased()
@@ -32,10 +36,21 @@ enum ForgeHTTP {
         }
     }
 
-    /// Whether a request may follow a redirect: same host, and never from
-    /// https down to http. Credentials ride on the original request's headers
-    /// (some, like GitLab's `PRIVATE-TOKEN`, are not stripped by Foundation on
-    /// a cross-host hop), so a redirect elsewhere would hand them over.
+    /// The port a URL reaches: the explicit one, else its scheme's default.
+    private static func effectivePort(_ url: URL) -> Int? {
+        if let port = url.port { return port }
+        switch url.scheme?.lowercased() {
+        case "https": return 443
+        case "http": return 80
+        default: return nil
+        }
+    }
+
+    /// Whether a request may follow a redirect: same host and same port, and never from https down to http.
+    /// Credentials ride on the original request's headers (some, like GitLab's `PRIVATE-TOKEN`, are not stripped by
+    /// Foundation on a cross-host hop), so a redirect to another host, or to another service on the same host
+    /// (`host:9999`), would hand them over. The one port change allowed is the plain upgrade from `http://host` to
+    /// `https://host`, where neither URL names a port.
     static func allowsRedirect(from original: URL?, to target: URL?) -> Bool {
         guard let original, let target,
             let fromHost = original.host?.lowercased(), let toHost = target.host?.lowercased(),
@@ -43,13 +58,20 @@ enum ForgeHTTP {
         else { return false }
         let fromScheme = original.scheme?.lowercased()
         let toScheme = target.scheme?.lowercased()
+        guard fromScheme == "http" || fromScheme == "https", toScheme == "http" || toScheme == "https" else {
+            return false
+        }
+        let samePort = effectivePort(original) == effectivePort(target)
+        let bothDefault = original.port == nil && target.port == nil
+        guard samePort || bothDefault else { return false }
         if fromScheme == "https" { return toScheme == "https" }
-        return toScheme == "http" || toScheme == "https"
+        return true
     }
 
     /// Refuses redirects that `allowsRedirect` rejects; the 3xx response then
-    /// reaches the client, which reports it as an HTTP error.
-    private final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    /// reaches the client, which reports it as an HTTP error. Also the guard for the
+    /// other clients that send credentials or a body (`SameOriginRedirects`).
+    final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         func urlSession(
             _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
@@ -57,7 +79,7 @@ enum ForgeHTTP {
             if ForgeHTTP.allowsRedirect(from: task.originalRequest?.url, to: request.url) {
                 completionHandler(request)
             } else {
-                Log.warn("forge", "refused a redirect to a different host or a downgrade to http")
+                Log.warn("forge", "refused a redirect to a different host or port or a downgrade to http")
                 completionHandler(nil)
             }
         }
@@ -76,8 +98,12 @@ enum ForgeHTTP {
     private static let shared: URLSession = makeSession(requestTimeout: 30, resourceTimeout: 60)
     private static let longPoll: URLSession = makeSession(requestTimeout: 90, resourceTimeout: 120)
 
-    private static func makeSession(requestTimeout: TimeInterval, resourceTimeout: TimeInterval) -> URLSession {
+    /// A session that refuses unsafe redirects (`RedirectGuard`). `protocolClasses` lets a test stand in for the network.
+    static func makeSession(
+        requestTimeout: TimeInterval, resourceTimeout: TimeInterval, protocolClasses: [AnyClass]? = nil
+    ) -> URLSession {
         let config = URLSessionConfiguration.default
+        if let protocolClasses { config.protocolClasses = protocolClasses }
         config.timeoutIntervalForRequest = requestTimeout
         config.timeoutIntervalForResource = resourceTimeout
         #if !os(Linux)  // get-only there, and already false

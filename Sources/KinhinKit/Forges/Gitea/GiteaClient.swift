@@ -368,8 +368,8 @@ public struct GiteaClient: Sendable {
 
     /// Sends with the shared transport: retry on transient failures (network
     /// errors, 429, 5xx), matching the GitHub client's resilience to blips.
-    func send(path: String, method: String = "GET") async throws -> (Data, HTTPURLResponse) {
-        try await transport.send(method, try url(path))
+    func send(path: String, method: String = "GET", maxBytes: Int? = nil) async throws -> (Data, HTTPURLResponse) {
+        try await transport.send(method, try url(path), maxBytes: maxBytes)
     }
 
     /// The request URL for an endpoint path. `validate()` already throws the

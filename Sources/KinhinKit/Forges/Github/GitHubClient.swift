@@ -50,6 +50,8 @@ public struct GitHubClient: GitHubServing {
     let session: URLSession
     /// The retry policy for every request (tests shorten the waits).
     var retryPolicy = ForgeRetryPolicy(retries: 3)
+    /// The most of one job's log read (`jobLog`); tests lower it.
+    var maxLogBytes = GitHubClient.defaultMaxLogBytes
 
     public var configureURL: String { credentials.configureURL }
 
@@ -126,10 +128,11 @@ public struct GitHubClient: GitHubServing {
     /// retried; a plain 403 is a permissions error and surfaces at once.
     /// GETs revalidate against `conditionalGets`: a 304 returns the cached
     /// body, so callers never see the difference.
-    func send(_ req: URLRequest, retries: Int? = nil) async throws -> (Data, HTTPURLResponse) {
+    func send(_ req: URLRequest, retries: Int? = nil, maxBytes: Int? = nil) async throws -> (Data, HTTPURLResponse) {
         var request = req
         var policy = retryPolicy
         if let retries { policy.retries = retries }
+        let limit = min(maxBytes ?? ForgeHTTP.maxResponseBytes, ForgeHTTP.maxResponseBytes)
         let conditionalKey = request.httpMethod == "GET" ? request.url?.absoluteString : nil
         if let conditionalKey, let etag = conditionalGets.etag(for: conditionalKey) {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
@@ -137,7 +140,7 @@ public struct GitHubClient: GitHubServing {
         return try await policy.run { () async throws -> ForgeRetryPolicy.Attempt<(Data, HTTPURLResponse)> in
             let (data, response): (Data, URLResponse)
             do {
-                (data, response) = try await session.data(for: request)
+                (data, response) = try await session.boundedData(for: request, maxBytes: limit)
             } catch let error where ForgeHTTP.isTransientNetworkError(error) {
                 ForgeRequestMetrics.record(forge: .github, status: nil)
                 return .retry(GitHubError.http(0, error.localizedDescription), after: nil)
