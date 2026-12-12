@@ -82,6 +82,26 @@ final class SandboxReaperTests: XCTestCase {
         for process in [older, plain, other] { XCTAssertTrue(process.isRunning) }
     }
 
+    /// Each of these is unsandboxed for a moment, then sandboxed like another run's process.
+    func testAProcessStillEnteringItsSandboxIsLeftAlone() async throws {
+        try reaper.prepare()
+        let reaper = try XCTUnwrap(reaper)
+        let reaping = Task.detached {
+            var ended: [pid_t] = []
+            while !Task.isCancelled { ended += reaper.reap() }
+            return ended
+        }
+        for _ in 0..<300 {
+            let (process, _) = try spawn(
+                denying: [reaper.inside, reaper.outside], ["/bin/sh", "-c", "echo up"])
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationReason, .exit)
+        }
+        reaping.cancel()
+        let ended = await reaping.value
+        XCTAssertEqual(ended, [])
+    }
+
     func testAProcessOlderThanTheRunIsLeftAlone() throws {
         try Data().write(to: reaper.outside)
         let (older, _) = try spawn(denying: [reaper.outside], sleeper)

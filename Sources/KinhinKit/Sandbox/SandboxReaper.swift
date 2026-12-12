@@ -10,6 +10,10 @@ import Foundation
 /// A process cannot leave its Seatbelt sandbox, so the sandbox identifies it: a process belongs to a run when it may
 /// read that run's `inside` marker, may not read the `outside` one, and started after the run did. An unsandboxed
 /// process may read both, and another run's process may read neither.
+///
+/// `outside` is asked first. A process can enter a sandbox between the two questions but never leaves or changes one,
+/// so only a denied first answer makes the second one about the same sandbox. The other order killed processes that
+/// were still entering one, any program's.
 struct SandboxReaper: Sendable, Equatable {
     /// Readable by this run's processes only. Its modification time is when the run began.
     let inside: URL
@@ -44,8 +48,8 @@ struct SandboxReaper: Sendable, Equatable {
                 emptyPasses += 1
                 // Newest first: the last link of a fork chain is the one still running.
                 for pid in Self.processes(since: since).sorted(by: >)
-                where !found.contains(pid) && kinhin_sandbox_may_read(pid, inside) == 1
-                    && kinhin_sandbox_may_read(pid, outside) == 0
+                where !found.contains(pid) && kinhin_sandbox_may_read(pid, outside) == 0
+                    && kinhin_sandbox_may_read(pid, inside) == 1
                 {
                     kill(pid, SIGSTOP)
                     found.append(pid)
