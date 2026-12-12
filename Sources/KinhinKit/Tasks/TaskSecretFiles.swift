@@ -16,8 +16,8 @@ enum TaskSecretFiles {
         try FileLock(url: runDirectory.appendingPathComponent(ownerLockName), wait: true)
     }
 
-    /// Removes the secrets of runs under `workRoot` whose process died before it could. The rest of the directory
-    /// stays: a command the dead process started may still be using it.
+    /// Removes the secrets of runs under `workRoot` whose process died before it could, and ends the processes its
+    /// sandboxed runs left. The rest of the directory stays: a command the dead process started may still be using it.
     static func sweep(_ workRoot: URL) {
         let fileManager = FileManager.default
         // No work directory yet: nothing was left behind.
@@ -25,10 +25,9 @@ enum TaskSecretFiles {
         for run in runs {
             let lock = run.appendingPathComponent(ownerLockName)
             let secrets = run.appendingPathComponent(directoryName, isDirectory: true)
-            guard fileManager.fileExists(atPath: secrets.path), fileManager.fileExists(atPath: lock.path),
-                !FileLock.isHeld(lock)
-            else { continue }
-            remove(secrets)
+            guard fileManager.fileExists(atPath: lock.path), !FileLock.isHeld(lock) else { continue }
+            SandboxReaper(directory: SandboxTaskDirectory(root: run)).reap()
+            if fileManager.fileExists(atPath: secrets.path) { remove(secrets) }
         }
     }
 

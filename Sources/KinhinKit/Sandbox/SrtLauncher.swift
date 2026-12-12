@@ -28,15 +28,20 @@ public struct SrtLauncher: Sendable {
     /// the script file, never onto a command line. `secrets` become files the run finds through `KINHIN_SECRETS_DIR`.
     public func prepare(
         script: String, environment: [String: String], profile: SandboxProfile, directory: SandboxTaskDirectory,
-        allowedDomains: [String] = [], isolatedFrom: [String] = [], secrets: [String: String] = [:]
+        allowedDomains: [String] = [], isolatedFrom: [String] = [], secrets: [String: String] = [:],
+        allowRead: [String] = []
     ) async throws -> Launch {
         if let limit = SandboxLimit.required(by: script) { throw SandboxError.unavailable(limit) }
         let tools = try await requirements.resolve()
         try directory.create()
+        try SandboxReaper(directory: directory).prepare()
         let policy = SandboxPolicy.make(
-            profile, directory: directory, host: host, allowedDomains: allowedDomains, isolatedFrom: isolatedFrom)
+            profile, directory: directory, host: host, allowedDomains: allowedDomains, isolatedFrom: isolatedFrom,
+            tools: [tools.node, tools.ripgrep, tools.srt], allowRead: allowRead)
         try Paths.writePrivateFile(try SrtSettings(policy: policy).encoded(), to: directory.settingsFile)
-        if profile == .xcode { try writeShims(into: directory) }
+        if profile == .xcode {
+            try writeShims(into: directory)
+        }
 
         var environment = environment
         if !secrets.isEmpty {
@@ -46,6 +51,16 @@ public struct SrtLauncher: Sendable {
 
         // Before the run's own variables, which win.
         var lines = ["exec 2>&1", "export GIT_TEMPLATE_DIR=\(Self.quoted(directory.gitTemplate.path))"]
+        if profile == .xcode {
+            let modules = Self.quoted(directory.derivedData.appendingPathComponent("ModuleCache").path)
+            lines += [
+                // Foundation takes the home folder from the account, not from `HOME`; `xcodebuild` keeps its manifest
+                // cache and preferences there.
+                "export CFFIXED_USER_HOME=\(Self.quoted(directory.home.path))",
+                "export CLANG_MODULE_CACHE_PATH=\(modules)",
+                "export SWIFTPM_MODULECACHE_OVERRIDE=\(modules)",
+            ]
+        }
         for (name, value) in environment.sorted(by: { $0.key < $1.key }) {
             lines.append("export \(name)=\(Self.quoted(value))")
         }
@@ -98,14 +113,20 @@ public struct SrtLauncher: Sendable {
         """
 
     /// `swift` and `xcodebuild` wrappers early on PATH. Both tools start a sandbox of their own, which cannot nest
-    /// inside this one, and `xcodebuild` writes DerivedData under the real home unless told otherwise.
+    /// inside this one, and both keep caches under the real home unless told otherwise.
     private func writeShims(into directory: SandboxTaskDirectory) throws {
         let derived = Self.quoted(directory.derivedData.path)
         let packages = Self.quoted(directory.derivedData.appendingPathComponent("SourcePackages").path)
+        let spm = { (name: String) in
+            Self.quoted(directory.derivedData.appendingPathComponent("swiftpm/\(name)").path)
+        }
         let swift = """
             #!/bin/sh
             case "$1" in
-            build|test|run|package) command="$1"; shift; exec /usr/bin/swift "$command" --disable-sandbox "$@" ;;
+            build|test|run|package)
+                command="$1"; shift
+                exec /usr/bin/swift "$command" --disable-sandbox --cache-path \(spm("cache")) \\
+                    --config-path \(spm("config")) --security-path \(spm("security")) "$@" ;;
             *) exec /usr/bin/swift "$@" ;;
             esac
 
@@ -116,7 +137,9 @@ public struct SrtLauncher: Sendable {
             *" -scheme "*)
                 case " $* " in *" -derivedDataPath "*) ;; *) set -- -derivedDataPath \(derived) "$@" ;; esac
                 case " $* " in *" -clonedSourcePackagesDirPath "*) ;;
-                *) set -- -clonedSourcePackagesDirPath \(packages) "$@" ;; esac ;;
+                *) set -- -clonedSourcePackagesDirPath \(packages) "$@" ;; esac
+                case " $* " in *" -packageCachePath "*) ;;
+                *) set -- -packageCachePath \(spm("cache")) "$@" ;; esac ;;
             esac
             exec /usr/bin/xcodebuild -IDEPackageSupportDisableManifestSandbox=1 \\
                 -IDEPackageSupportDisablePluginExecutionSandbox=1 "$@"

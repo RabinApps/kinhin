@@ -112,38 +112,49 @@ the task's own `env`; its `secrets` are [files](tasks.md#secrets) in that direct
 | `profile` | Writable beyond the run's own directory | Network |
 | --------- | --------------------------------------- | ------- |
 | `generic` (default) | nothing | only the task's `network:` hosts |
-| `node` | your user's temp directory | adds the npm registry |
-| `xcode` | your user's temp and cache directories, SwiftPM's caches | only the task's `network:` hosts |
+| `node` | nothing | adds the npm registry |
+| `xcode` | your user's temp directory | only the task's `network:` hosts |
+
+A run reads the system and its own directory, but nothing under `/Users`, `/Volumes`, `/private/tmp` or
+`/private/var/folders` apart from the tools it runs from there (`node`, ripgrep, `srt` and toolchains on the `PATH`) and
+the paths the task's [`allow_read:`](tasks.md#defining-a-task) names. `allow_read:` cannot open a home folder, `~/.ssh`,
+the Keychains or kinhin's support directory. SwiftPM's and `xcodebuild`'s caches are inside the run, so each run
+resolves and builds from nothing.
 
 **What it stops:**
 
 - Writing outside the paths above.
-- Reading `~/.ssh`, the Keychain files in `~/Library/Keychains`, kinhin's support directory and other runs' directories,
-  also through links, copies or renames.
-- Reaching hosts that are not allowed, other loopback ports, local sockets, or listening on a port.
+- Reading your home folder, other volumes and shared temp folders, `~/.ssh`, the Keychain files, kinhin's support
+  directory and other runs' directories, also through links, copies or renames.
+- Reaching hosts that are not allowed, loopback ports the task did not list, local sockets, or listening on a port.
 - Signalling other processes, submitting launchd jobs, opening apps and writing preferences.
 - A command that plainly needs the iOS Simulator or Keychain code signing is refused before it runs.
+- Reading the environment of `kinhin`, its daemon and the app. Programs they start are not covered.
+- Processes left behind, a child in its own session included: kinhin ends every process still in a run's sandbox when the
+  run ends, or at the next sweep if kinhin died.
 
 **What it does not stop:**
 
-- **Reading the rest of your Mac.** Reads are allowed unless denied, so a task can read your other files, including
-  credentials such as `~/.aws` or `~/.config/gh`. With any allowed host, it can send them there.
+- **Reading what is outside those folders,** such as `/Applications`, `/opt`, `/etc` and `/usr/local`, plus whatever
+  you name in `allow_read:`. With any allowed host, a task can send what it reads there.
 - **Reading other processes.** A task can list your processes and read their arguments and environment variables.
   System binaries such as `/bin/sh` hide their variables; `node`, Python and Homebrew tools do not. So it can read
   another task's `env` while such a tool runs, and tokens your own programs inherited. A task's `secrets` are
   [files](tasks.md#secrets) in its own run directory, which other runs cannot read, unless the task's own script puts
   a value into a variable or an argument. Do not run code you do not trust in the sandbox next to a process holding a
   secret that way.
-- **Local services on an allowed address.** `network:` names hosts, not ports: `localhost` or `127.0.0.1` opens every
-  service listening there. An allowed name that resolves to a private (LAN) address is also dialed.
-- **The `node` and `xcode` profiles write directories shared with you and other tasks,** so a task can poison a cache,
-  SwiftPM's configuration included. Use them only for code you trust.
-- **Processes left behind.** A process that starts its own session outlives its run. It stays sandboxed.
+- **The service on an allowed port.** A loopback entry names its port (`localhost:3000`) and opens that one only, to
+  clients that use the sandbox's proxy. It sets `NO_PROXY` for loopback, so tell such a client otherwise (`curl --noproxy ''`,
+  or unset `NO_PROXY`), and use the same name or address as the entry. An allowed name that resolves to a private (LAN)
+  address is also dialed.
+- **The `xcode` profile reads and writes your user's temp directory,** which your apps and other `xcode` tasks share.
+  Xcode needs it. Use that profile only for code you trust.
 - **The kernel is shared,** CPU, memory and disk are not limited, and it is not isolation from other local processes.
 
 **git** works in the sandbox, including `git clone` and `git commit`. Writing hooks is denied, but a task can get around
 that by renaming a `.git` directory inside its `work/` directory. Treat any repository a task has touched as hostile: do
-not run git in it from outside the sandbox, and that includes collected artifacts.
+not run git in it from outside the sandbox. Collected artifacts leave out everything named `.git`, on every tier, but
+other files of a task's choosing can still steer a tool run over them.
 
 `srt` is a beta research preview, so kinhin accepts one exact version (0.0.83). `sandbox-exec`, which it uses, is marked
 deprecated by Apple. kinhin's settings were checked on Apple Silicon with macOS 27 only.
@@ -177,7 +188,7 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 
 | Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
 | --- | --- | --- |
-| Task sandbox (`srt` 0.0.83) | Decoy SSH key, support directory, sibling run and its secret files, Keychain item; writes outside the run; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading unlisted files; reading other processes' environment (`env:`, not secrets); planting caches under `node` and `xcode`; the `.git` rename; a detached process; every port of an allowed loopback address |
+| Task sandbox (`srt` 0.0.83) | Decoy SSH key, unlisted home files, support directory, sibling run and its secret files, Keychain item; writes outside the run and to shared caches; detached processes; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading other processes' environment (`env:`, not secrets); the `.git` rename; reading and planting files in the temp directory under `xcode` |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | A port on this Mac through the gateway; that the internet and SSH from the Mac still work. Multicast was checked by hand | Not yet attacked: other VMs, the LAN, IPv6 |
 | `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching the Mac and your LAN |

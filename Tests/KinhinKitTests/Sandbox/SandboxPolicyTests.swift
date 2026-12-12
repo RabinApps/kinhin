@@ -20,27 +20,29 @@ final class SandboxPolicyTests: XCTestCase {
         XCTAssertEqual(
             policy.unreadable,
             [
-                "/Users/me/.ssh", "/Users/me/Library/Keychains", "/private/tmp/claude", "/Users/me/support", "/work",
+                "/Users", "/Volumes", "/private/tmp", "/private/var/folders", "/Users/me/.ssh",
+                "/Users/me/Library/Keychains", "/private/tmp/claude", "/Users/me/support", "/work",
+                "/work/.outside-marker",
             ])
-        XCTAssertEqual(policy.readable, ["/work/run1"], "its own run is readable inside the denied work root")
+        XCTAssertEqual(
+            policy.readable, ["/work/run1", "/var/f/T/xcrun_db"], "its own run is readable inside the denied work root")
     }
 
-    func testNodeAddsTheRegistryAndTheDarwinTemp() {
+    func testNodeAddsTheRegistryAndNoFolder() {
         let policy = policy(.node, domains: ["example.com", "registry.npmjs.org"])
         XCTAssertEqual(policy.allowedDomains, ["registry.npmjs.org", "example.com"])
-        XCTAssertTrue(policy.writable.contains("/var/f/T"))
-        XCTAssertFalse(policy.writable.contains("/var/f/C"))
+        XCTAssertEqual(policy.writable, self.policy(.generic).writable)
     }
 
-    func testXcodeOpensTheBuildCachesAndNoNetwork() {
+    func testXcodeOpensTheDarwinTempAndNoSharedCacheOrNetwork() {
         let policy = policy(.xcode)
         XCTAssertEqual(policy.allowedDomains, [])
-        for path in [
-            "/work/run1/dd", "/var/f/T", "/var/f/C", "/Users/me/Library/Caches/org.swift.swiftpm",
-            "/Users/me/Library/org.swift.swiftpm",
-        ] {
-            XCTAssertTrue(policy.writable.contains(path), path)
-        }
+        XCTAssertEqual(
+            policy.writable,
+            ["/work/run1/work", "/work/run1/home", "/work/run1/tmp", "/work/run1/dd", "/var/f/T"])
+        XCTAssertTrue(policy.readable.contains("/var/f/T"))
+        XCTAssertTrue(
+            policy.unwritable.contains("/var/f/T/xcrun_db"), "what the user's own git runs is looked up there")
     }
 
     func testSettingsAlwaysCarryDeniedDomains() throws {

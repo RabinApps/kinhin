@@ -10,8 +10,8 @@ public enum SandboxProfile: String, Codable, Sendable, CaseIterable {
     case xcode
 }
 
-/// What one sandboxed command may touch. Reads are allowed unless denied; writes and network are denied unless
-/// allowed. Every path is absolute.
+/// What one sandboxed command may touch. Reads are allowed outside the folders denied here; writes and network are
+/// denied unless allowed. Every path is absolute.
 public struct SandboxPolicy: Sendable, Equatable {
     public var profile: SandboxProfile
     /// Paths that may not be read.
@@ -51,30 +51,49 @@ public struct SandboxPolicy: Sendable, Equatable {
     static let sharedScratch = ["/tmp/claude", "/private/tmp/claude"]
 
     /// The policy of `profile` for the run in `directory`. `allowedDomains` adds to the profile's own;
-    /// `isolatedFrom` are directories holding other runs, unreadable except for this run's own.
+    /// `isolatedFrom` are directories holding other runs, unreadable except for this run's own. `tools` are the
+    /// programs the run needs to read and `allowRead` the task's `allow_read:` entries; an entry that would uncover
+    /// keys or a home folder is left out.
     public static func make(
         _ profile: SandboxProfile, directory: SandboxTaskDirectory, host: SandboxHost,
-        allowedDomains: [String] = [], isolatedFrom: [String] = []
+        allowedDomains: [String] = [], isolatedFrom: [String] = [], tools: [String] = [], allowRead: [String] = []
     ) -> SandboxPolicy {
         var writable = [directory.work.path, directory.home.path, directory.temporary.path]
         var domains: [String] = []
+        var darwin: [String] = []
+        var unwritable = sharedScratch
         switch profile {
         case .generic:
             break
         case .node:
             domains = ["registry.npmjs.org"]
-            writable.append(host.darwinTemp)
         case .xcode:
-            writable += [
-                directory.derivedData.path, host.darwinTemp, host.darwinCache,
-                "\(host.home)/Library/Caches/org.swift.swiftpm", "\(host.home)/Library/org.swift.swiftpm",
-            ]
+            // The build service starts the linker without the run's variables, and `xcodebuild` writes results there
+            // whatever `TMPDIR` says.
+            darwin = [host.darwinTemp].filter { !$0.isEmpty }
+            // Where `/usr/bin/git` and the other Xcode shims look up what to run, for the user too.
+            // Both spellings: `srt` does not resolve the `/var` link for a path that does not exist yet.
+            unwritable += darwin.flatMap { folder in
+                let file = "\(folder)/xcrun_db"
+                return file.hasPrefix("/var/") ? [file, "/private\(file)"] : [file]
+            }
+            writable += [directory.derivedData.path] + darwin
         }
         for domain in allowedDomains where !domains.contains(domain) { domains.append(domain) }
         let secrets = ["\(host.home)/.ssh", "\(host.home)/Library/Keychains", "/private/tmp/claude"]
+        let extra = allowRead.map { SandboxReadRules.expanded($0, home: host.home) }.filter {
+            SandboxReadRules.refusal(of: $0, home: host.home, supportDirectory: host.supportDirectory) == nil
+        }
+        // `/usr/bin/git` and the other Xcode shims look their tools up here, and complain on every call without it.
+        let toolCache = host.darwinTemp.isEmpty ? [] : ["\(host.darwinTemp)/xcrun_db"]
+        // The secrets stay listed by name: `srt` denies a path nested in a re-allowed one only when it is named.
         return SandboxPolicy(
-            profile: profile, unreadable: secrets + [host.supportDirectory] + isolatedFrom,
-            readable: [directory.root.path], writable: writable.filter { !$0.isEmpty }, unwritable: sharedScratch,
+            profile: profile,
+            unreadable: SandboxReadRules.denied + secrets + [host.supportDirectory] + isolatedFrom
+                + [directory.outsideMarker.path],
+            readable: [directory.root.path] + darwin + toolCache
+                + SandboxReadRules.toolRoots(of: tools, home: host.home) + extra,
+            writable: writable.filter { !$0.isEmpty }, unwritable: unwritable,
             allowsGitConfig: true, allowedDomains: domains, environmentAllowList: defaultEnvironmentAllowList)
     }
 }

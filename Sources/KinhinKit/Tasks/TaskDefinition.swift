@@ -56,6 +56,8 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
     public var secrets: [String: String]
     /// Hosts the task may reach (`example.com`, `*.example.com`); empty = no restriction stated.
     public var network: [String]
+    /// Folders and files a sandboxed task may read besides its run directory and tools, absolute or `~/…`.
+    public var allowRead: [String]
     /// Paths (globs) relative to the task's working directory, copied out of the instance after the run.
     public var artifacts: [String]
     /// Alert on a failed or missed run.
@@ -71,9 +73,10 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
         image: String? = nil, isolation: TaskIsolation = .strict, timeout: TimeInterval = defaultTimeout,
         retries: Int = 0, concurrency: TaskConcurrency = .forbid, missed: TaskMissedPolicy = .skip,
         env: [String: String] = [:], secrets: [String: String] = [:], network: [String] = [],
-        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic
+        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic, allowRead: [String] = []
     ) {
         self.profile = profile
+        self.allowRead = allowRead
         self.name = name
         self.run = run
         self.schedule = schedule

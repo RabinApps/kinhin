@@ -86,6 +86,10 @@ public enum TasksConfigEditor {
             lines.append("\(key)network:")
             lines += task.network.map { "\(key)  - \(YAMLText.quoted($0))" }
         }
+        if !task.allowRead.isEmpty {
+            lines.append("\(key)allow_read:")
+            lines += task.allowRead.map { "\(key)  - \(YAMLText.quoted($0))" }
+        }
         if !task.artifacts.isEmpty {
             lines.append("\(key)artifacts:")
             lines += task.artifacts.map { "\(key)  - \(YAMLText.quoted($0))" }

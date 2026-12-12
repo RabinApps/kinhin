@@ -12,7 +12,7 @@ tiers=card("Isolation level","What a job or task can see and touch. Set in confi
         ["Own kernel, disk and processes","One runner per VM under strict","Tart VMs boot behind Softnet"],
         ["Apple containers can reach your LAN","Only two macOS VMs run at once"]),
        tier("Sandboxed",False,chip("Tasks",ACC),"A task runs on this Mac in a sandbox with its own home and temp folders.",
-        ["Writes are limited to listed folders","Cannot read ~/.ssh or the Keychains folder","No network unless hosts are listed"],
+        ["Writes are limited to listed folders","Cannot read your home folder or other volumes","No network unless hosts are listed"],
         ["Shares the Mac's kernel: not a VM boundary","No iOS Simulator or login-Keychain signing"]),
        tier("None",False,chip("Unisolated",ERR),"Runs as your user with full access.",
         ["Xcode, simulators and Keychain work as for you"],["Anything it runs can read your files"]),gap=8,items="start"))
@@ -22,11 +22,11 @@ jobs=card("CI jobs","",
  +row("runner_sandbox",chip("Off",TX2),"Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
  +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
  +T("Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted.",12,400,TX2,fill=True))
-prof=card("Sandbox profile","A task picks one with profile: and adds hosts with network:.",
+prof=card("Sandbox profile","A task picks one with profile:, and adds hosts with network: and paths with allow_read:.",
   seg(["generic","node","xcode"],"generic")
  +hrow(vcol(T("Can write",12,600,TX2),T("‹run›/work · ‹run›/home · ‹run›/tmp",12),gap=4),
-       vcol(T("Cannot read",12,600,TX2),T("~/.ssh · ~/Library/Keychains",12),T("Other tasks' folders",12),gap=4),gap=24,items="start")
- +T("Everything else your user can read, including your documents, stays readable.",12,400,TX2,fill=True)
+       vcol(T("Cannot read",12,600,TX2),T("/Users · /Volumes · /private/tmp · /private/var/folders",12),T("Other tasks' folders",12),gap=4),gap=24,items="start")
+ +T("The run’s own folder, its tools and what allow_read: names can still be read.",12,400,TX2,fill=True)
  +T("Network allow-list",12,600,TX2)+T("No network.",12,400,TX2)
  +status("The iOS Simulator and code signing with the login Keychain are not available.","warn"))
 cache=card("Shared toolchain cache","",T("Only for projects that turn share_cache on. Strict instances don't mount it; shared ones get a private copy, seeded read-only.",12,400,TX2,fill=True))

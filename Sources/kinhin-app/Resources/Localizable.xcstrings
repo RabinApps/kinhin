@@ -4495,7 +4495,7 @@
     "A scheduled run was missed. %@ ran once to catch up." : {
       "comment" : "Tasks page banner; %@ is a task name"
     },
-    "A task picks one with `profile:` and adds hosts with `network:`." : {
+    "A task picks one with `profile:`, and adds hosts with `network:` and paths with `allow_read:`." : {
       "comment" : "Card in SandboxProfileCard"
     },
     "A task runs on this Mac in a sandbox with its own home and temp folders." : {
@@ -8621,7 +8621,7 @@
     "Cannot read" : {
       "comment" : "Text in SandboxProfileCard"
     },
-    "Cannot read ~/.ssh or the Keychains folder" : {
+    "Cannot read your home folder or other volumes" : {
       "comment" : "Text in IsolationView"
     },
     "cap %lld" : {
@@ -15239,7 +15239,7 @@
     "Every setting without a control lives in config.yaml." : {
       "comment" : "HintText in RoutesCard"
     },
-    "Everything else your user can read, including your documents, stays readable." : {
+    "The run’s own folder, its tools and what `allow_read:` names can still be read." : {
       "comment" : "HintText in SandboxProfileCard"
     },
     "Everything here is saved in config.yaml — open it for settings that have no control." : {
@@ -41839,7 +41839,7 @@
         }
       }
     },
-    "This profile opens folders shared by all your tasks and apps: use it for code you trust." : {
+    "This profile opens the temporary folder your apps share: use it for code you trust." : {
       "comment" : "HintText in SandboxProfileCard"
     },
     "This removes its account and token." : {

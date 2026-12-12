@@ -90,6 +90,16 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertTrue(xcodebuild.contains("-IDEPackageSupportDisableManifestSandbox=1"))
         XCTAssertTrue(xcodebuild.contains("-IDEPackageSupportDisablePluginExecutionSandbox=1"))
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: shims.appendingPathComponent("swift").path))
+        let caches = fixture.directory.derivedData.path
+        let swift = try text(shims.appendingPathComponent("swift"))
+        for flag in ["cache", "config", "security"] {
+            XCTAssertTrue(swift.contains("--\(flag)-path '\(caches)/swiftpm/\(flag)'"), swift)
+        }
+        XCTAssertTrue(
+            xcodebuild.contains("-packageCachePath \"'") || xcodebuild.contains("-packageCachePath '\(caches)"))
+        let script = try text(fixture.directory.script)
+        XCTAssertTrue(script.contains("export CFFIXED_USER_HOME='\(fixture.directory.home.path)'"), script)
+        XCTAssertTrue(script.contains("export CLANG_MODULE_CACHE_PATH='\(caches)/ModuleCache'"), script)
     }
 
     func testOtherProfilesGetNoShims() async throws {

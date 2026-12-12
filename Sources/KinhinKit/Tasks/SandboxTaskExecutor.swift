@@ -33,7 +33,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
             launch = try await launcher.prepare(
                 script: request.task.run, environment: environment, profile: request.task.profile,
                 directory: directory, allowedDomains: request.task.network, isolatedFrom: [workRoot.path],
-                secrets: request.secrets)
+                secrets: request.secrets, allowRead: request.task.allowRead)
         } catch let error as SandboxError {
             // A refusal: retrying cannot change it.
             directory.remove()
@@ -45,8 +45,11 @@ public struct SandboxTaskExecutor: TaskExecutor {
         let output = TaskOutputQueue()
         let shell = self.shell
         let work = directory.work
+        let reaper = SandboxReaper(directory: directory)
         let process = Task<Int32, Error> {
             defer { output.finish() }
+            // Before the caller collects artifacts, however the run ended.
+            defer { reaper.reap() }
             let blocked = Locked<String?>(nil)
             // No timeout of its own: the runner enforces the task's timeout and cancels.
             let result = try await Shell.$retainedOutputBytes.withValue(TaskOutputQueue.retainedBytes) {
@@ -65,6 +68,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
             return result.exitCode
         }
         return HostTaskExecution(
-            output: output.stream, process: process, workDirectory: work, scratch: directory.root, owner: owner)
+            output: output.stream, process: process, workDirectory: work, scratch: directory.root, owner: owner,
+            reaper: reaper)
     }
 }

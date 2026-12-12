@@ -17,6 +17,7 @@ import KinhinKit
 @main
 struct KinhinCLI {
     static func main() async {
+        ProcessHardening.markRestricted()
         let args = Array(CommandLine.arguments.dropFirst())
 
         // Headless Keychain re-check: parents use it to tell Always Allow

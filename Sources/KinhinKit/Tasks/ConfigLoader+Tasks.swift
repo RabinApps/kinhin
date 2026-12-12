@@ -36,6 +36,7 @@ extension PartialConfig {
         var secrets: [String: String]?
         var network: [String]?
         var artifacts: [String]?
+        var allowRead: [String]?
         var notify: Bool?
 
         init() {}
@@ -43,6 +44,7 @@ extension PartialConfig {
         enum CodingKeys: String, CodingKey, CaseIterable {
             case name, run, schedule, runtime, image, isolation, profile, timeout, retries, concurrency, missed
             case env, secrets, network, artifacts, notify
+            case allowRead = "allow_read"
         }
     }
 
@@ -120,6 +122,9 @@ extension ConfigLoader {
         }
         task.network = try (partial.network ?? []).map { try validateTaskHost($0, key: "\(key).network") }
         task.artifacts = try (partial.artifacts ?? []).map { try validateTaskArtifact($0, key: "\(key).artifacts") }
+        task.allowRead = try (partial.allowRead ?? []).map {
+            try validateTaskReadPath($0, key: "\(key).allow_read")
+        }
         task.notify = partial.notify ?? true
         try checkTaskCombination(task, key: key)
         return task
@@ -137,6 +142,9 @@ extension ConfigLoader {
             if !task.network.isEmpty {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")
             }
+        }
+        if !task.allowRead.isEmpty, !task.runsSandboxed {
+            throw ConfigError.invalid("\(key): allow_read applies to the sandbox; remove it")
         }
         if task.image != nil, task.runtime == nil || task.runtime == .sandboxed {
             throw ConfigError.invalid("\(key).image needs runtime tart, container or docker")
@@ -231,7 +239,8 @@ extension ConfigLoader {
         return result
     }
 
-    /// `example.com`, `*.example.com`, optionally `:port`.
+    /// `example.com`, `*.example.com`, optionally `:port`. A loopback name or address needs a port, and a private or
+    /// otherwise local address is refused. Only what is written is checked, not what a name resolves to.
     private static func validateTaskHost(_ raw: String, key: String) throws -> String {
         let host = raw.trimmingCharacters(in: .whitespaces).lowercased()
         let allowed = CharacterSet.lowercaseLetters.union(.decimalDigits).union(CharacterSet(charactersIn: ".-:"))
@@ -243,7 +252,54 @@ extension ConfigLoader {
         else {
             throw ConfigError.invalid("\(key) has '\(raw)': use a host name such as example.com or *.example.com[:443]")
         }
+        try checkLocalHost(String(hostPart[0]), hasPort: hostPart.count == 2, raw: raw, key: key)
         return host
+    }
+
+    private static func checkLocalHost(_ name: String, hasPort: Bool, raw: String, key: String) throws {
+        let labels = name.split(separator: ".")
+        var loopback = labels.last == "localhost"
+        var local = false
+        var address = in_addr()
+        // The end of an address, which a wildcard could match against one.
+        if raw.contains("*."), labels.allSatisfy({ Int($0) != nil }) {
+            local = true
+            // `inet_aton` also reads the short, octal and hexadecimal spellings (127.1, 0x7f000001, 2130706433).
+        } else if inet_aton(labels.joined(separator: "."), &address) != 0 {
+            let value = UInt32(bigEndian: address.s_addr)
+            let first = value >> 24
+            let second = (value >> 16) & 0xff
+            loopback = first == 127
+            local =
+                first == 0 || first == 10 || first >= 224 || (first == 100 && (64...127).contains(second))
+                || (first == 169 && second == 254) || (first == 172 && (16...31).contains(second))
+                || (first == 192 && second == 168)
+        }
+        if local {
+            throw ConfigError.invalid("\(key) has '\(raw)': private and local network addresses are not allowed")
+        }
+        if loopback && !hasPort {
+            throw ConfigError.invalid("\(key) has '\(raw)': a loopback host needs a port, such as localhost:3000")
+        }
+    }
+
+    /// An absolute path or `~/…` without wildcards, which `srt` would expand.
+    private static func validateTaskReadPath(_ raw: String, key: String) throws -> String {
+        let path = raw.trimmingCharacters(in: .whitespaces)
+        guard path.hasPrefix("/") || path == "~" || path.hasPrefix("~/"),
+            !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }),
+            !path.contains(where: { "*?[]".contains($0) })
+        else {
+            throw ConfigError.invalid("\(key) has '\(raw)': use an absolute path or ~/…, without '..' or wildcards")
+        }
+        let host = SandboxHost.current()
+        let expanded = SandboxReadRules.expanded(path, home: host.home)
+        if let why = SandboxReadRules.refusal(
+            of: expanded, home: host.home, supportDirectory: host.supportDirectory)
+        {
+            throw ConfigError.invalid("\(key) has '\(raw)': \(why)")
+        }
+        return path
     }
 
     /// A relative path or glob inside the task's working directory.

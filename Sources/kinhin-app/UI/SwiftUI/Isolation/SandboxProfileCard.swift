@@ -9,7 +9,8 @@ struct SandboxProfileCard: View {
         let policy = model.sandboxPolicy
         Card(
             title: "Sandbox profile",
-            subtitle: "A task picks one with `profile:` and adds hosts with `network:`.", layout: .fill
+            subtitle: "A task picks one with `profile:`, and adds hosts with `network:` and paths with `allow_read:`.",
+            layout: .fill
         ) {
             Picker("Sandbox profile", selection: $model.profile) {
                 ForEach(SandboxProfile.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
@@ -19,11 +20,11 @@ struct SandboxProfileCard: View {
             .fixedSize()
             HStack(alignment: .top, spacing: Spacing.lg) {
                 paths(Text("Can write"), policy.writable.map(display))
-                paths(Text("Cannot read"), policy.unreadable.map(display) + [otherRuns])
+                paths(Text("Cannot read"), unreadable(policy) + [otherRuns])
             }
-            HintText("Everything else your user can read, including your documents, stays readable.")
-            if model.profile != .generic {
-                HintText("This profile opens folders shared by all your tasks and apps: use it for code you trust.")
+            HintText("The run’s own folder, its tools and what `allow_read:` names can still be read.")
+            if model.profile == .xcode {
+                HintText("This profile opens the temporary folder your apps share: use it for code you trust.")
             }
             SectionHeader("Network allow-list")
             if policy.allowedDomains.isEmpty {
@@ -36,6 +37,14 @@ struct SandboxProfileCard: View {
             StatusText(
                 text: "The iOS Simulator and code signing with the login Keychain are not available.", style: .warn)
         }
+    }
+
+    /// Only the outermost folders, as designed, and not the marker `SandboxReaper` tells a run's processes by.
+    private func unreadable(_ policy: SandboxPolicy) -> [String] {
+        policy.unreadable.filter { path in
+            !path.hasSuffix("/.outside-marker")
+                && !policy.unreadable.contains { path.hasPrefix($0 + "/") || "/private\(path)".hasPrefix($0 + "/") }
+        }.map(display)
     }
 
     private var otherRuns: String {

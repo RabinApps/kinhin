@@ -1,0 +1,62 @@
+import XCTest
+
+@testable import KinhinKit
+
+/// `kinhin` marks itself restricted, which hides its environment from other processes of the same user.
+final class ProcessHardeningTests: XCTestCase {
+    func testMarkingSetsTheRestrictedFlag() throws {
+        #if !os(macOS)
+            throw XCTSkip("csops is macOS only")
+        #else
+            ProcessHardening.markRestricted()
+            XCTAssertTrue(ProcessHardening.isRestricted)
+        #endif
+    }
+
+    #if os(macOS)
+        /// The arguments and environment of `pid`, as `KERN_PROCARGS2` gives them to any process of this user.
+        private func procargs(of pid: pid_t) -> String {
+            var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+            var size = 1_048_576
+            var buffer = [UInt8](repeating: 0, count: size)
+            guard sysctl(&name, 3, &buffer, &size, nil, 0) == 0 else { return "" }
+            return String(decoding: buffer.prefix(size), as: UTF8.self)
+        }
+    #endif
+
+    /// The built `kinhin`, started with a decoy variable.
+    func testTheEnvironmentOfARunningKinhinCannotBeRead() throws {
+        #if !os(macOS)
+            throw XCTSkip("csops is macOS only")
+        #else
+            let binary = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("kinhin")
+            try XCTSkipUnless(
+                FileManager.default.isExecutableFile(atPath: binary.path), "kinhin is not built beside the tests")
+            let support = TaskTestDates.temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: support) }  // scratch directory
+            let process = Process()
+            process.executableURL = binary
+            // Waits for requests on stdin until it is closed.
+            process.arguments = ["mcp"]
+            process.environment = ["KINHIN_SUPPORT_DIR": support.path, "DECOY": "DECOY-ENVIRONMENT"]
+            let input = Pipe()
+            let output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            defer {
+                process.terminate()
+                process.waitUntilExit()
+            }
+            // An answer shows it is past startup. The padding fills the server's 64 KiB read, so it answers while stdin
+            // stays open.
+            let ping = #"{"jsonrpc":"2.0","id":1,"method":"ping"}"# + "\n"
+            input.fileHandleForWriting.write(Data((ping + String(repeating: " ", count: 65_536)).utf8))
+            XCTAssertFalse(output.fileHandleForReading.availableData.isEmpty)
+            let seen = procargs(of: process.processIdentifier)
+            XCTAssertTrue(seen.contains("mcp"), "positive control: the arguments are readable")
+            XCTAssertFalse(seen.contains("DECOY-ENVIRONMENT"))
+        #endif
+    }
+}

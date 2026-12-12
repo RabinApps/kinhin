@@ -35,10 +35,13 @@ let package = Package(
             ),
             path: "Plugins/Dev"
         ),
+        // `sandbox_check` and `csops`, which Swift cannot call. Stubs off macOS.
+        .target(name: "CKinhinSandbox", path: "Sources/CKinhinSandbox"),
         // Shared engine library (no UI).
         .target(
             name: "KinhinKit",
             dependencies: [
+                "CKinhinSandbox",
                 .product(name: "Yams", package: "Yams"),
                 .product(name: "OpenTelemetryApi", package: "opentelemetry-swift-core"),
                 .product(name: "OpenTelemetrySdk", package: "opentelemetry-swift-core"),

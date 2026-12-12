@@ -152,12 +152,13 @@ struct VMTaskExecution: TaskExecution {
         return result.stdout
     }
 
-    /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed).
+    /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed, and nothing
+    /// named `.git` is entered).
     static func listScript(marker: String) -> String {
         """
         cd \(TaskGuest.workDirectory) || exit 1
         printf '%s' '\(marker)'
-        find . -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
+        find . -iname .git -prune -o -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
         """
     }
 
@@ -188,11 +189,12 @@ struct VMTaskExecution: TaskExecution {
         }
     }
 
-    /// A relative path with no control characters and no empty, `.` or `..` component.
+    /// A relative path with no control characters and no empty, `.`, `..` or `.git` component.
     private static func isArtifactPath(_ path: String) -> Bool {
         !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
             && path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).allSatisfy {
                 !$0.isEmpty && !$0.elementsEqual(".".utf8) && !$0.elementsEqual("..".utf8)
+                    && !ArtifactCopier.isGit(String(decoding: $0, as: UTF8.self))
             }
     }
 

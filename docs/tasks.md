@@ -31,6 +31,7 @@ tasks:
     isolation: strict
     runtime: sandboxed        # the sandbox on this Mac; leave out for a fresh Tart VM
     network: [api.example.com]
+    allow_read: [~/Projects/site]
     timeout: 30m
     retries: 2
     missed: run-once
@@ -56,8 +57,9 @@ tasks:
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
 | `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets). Store the value with `kinhin task set-secret ITEM`. | none |
-| `network` | Hosts a sandboxed task may reach, on top of the profile's. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
-| `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). | none |
+| `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
+| `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
+| `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
 | `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
 
 ## Secrets

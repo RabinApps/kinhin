@@ -1,0 +1,93 @@
+import CKinhinSandbox
+import Foundation
+
+#if canImport(Darwin)
+    import Darwin
+#endif
+
+/// Ends the processes a sandboxed run left behind, a `setsid` child that left the run's process group included.
+///
+/// A process cannot leave its Seatbelt sandbox, so the sandbox identifies it: a process belongs to a run when it may
+/// read that run's `inside` marker, may not read the `outside` one, and started after the run did. An unsandboxed
+/// process may read both, and another run's process may read neither.
+struct SandboxReaper: Sendable, Equatable {
+    /// Readable by this run's processes only. Its modification time is when the run began.
+    let inside: URL
+    /// Readable by no sandboxed run.
+    let outside: URL
+
+    init(directory: SandboxTaskDirectory) {
+        inside = directory.insideMarker
+        outside = directory.outsideMarker
+    }
+
+    /// Creates the markers; `sandbox_check` answers "denied" for a path that does not exist.
+    func prepare() throws {
+        try Paths.writePrivateFile(Data(), to: outside)
+        try Paths.writePrivateFile(Data(), to: inside)
+    }
+
+    /// Kills every process of the run and returns their IDs. Stops them all first and looks again, so one that forks
+    /// while being looked for is found too.
+    @discardableResult
+    func reap() -> [pid_t] {
+        #if canImport(Darwin)
+            guard let inside = Self.resolved(inside), let outside = Self.resolved(outside),
+                let since = Self.modified(inside)
+            else { return [] }
+            var found: [pid_t] = []
+            for _ in 0..<8 {
+                let new = Self.processes(since: since).filter { pid in
+                    !found.contains(pid) && kinhin_sandbox_may_read(pid, inside) == 1
+                        && kinhin_sandbox_may_read(pid, outside) == 0
+                }
+                if new.isEmpty { break }
+                for pid in new {
+                    kill(pid, SIGSTOP)
+                    found.append(pid)
+                }
+            }
+            for pid in found { kill(pid, SIGKILL) }
+            if !found.isEmpty { Log.info("sandbox", "ended \(found.count) process(es) a task left behind") }
+            return found
+        #else
+            return []
+        #endif
+    }
+
+    #if canImport(Darwin)
+        /// `realpath`: the sandbox compares resolved paths, and Foundation's resolving strips `/private`.
+        private static func resolved(_ url: URL) -> String? {
+            var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+            guard realpath(url.path, &buffer) != nil else { return nil }
+            return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+
+        private static func modified(_ path: String) -> timeval? {
+            var info = stat()
+            guard stat(path, &info) == 0 else { return nil }
+            return timeval(
+                tv_sec: info.st_mtimespec.tv_sec, tv_usec: suseconds_t(info.st_mtimespec.tv_nsec / 1_000))
+        }
+
+        /// This user's processes started at or after `since`, this one excluded.
+        private static func processes(since: timeval) -> [pid_t] {
+            var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(bitPattern: getuid())]
+            var size = 0
+            guard sysctl(&name, u_int(name.count), nil, &size, nil, 0) == 0 else { return [] }
+            let stride = MemoryLayout<kinfo_proc>.stride
+            // Room for processes that appear between the two calls.
+            var list = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 64)
+            size = list.count * stride
+            guard sysctl(&name, u_int(name.count), &list, &size, nil, 0) == 0 else { return [] }
+            return list.prefix(size / stride).compactMap { entry in
+                let pid = entry.kp_proc.p_pid
+                let start = entry.kp_proc.p_un.__p_starttime
+                guard pid > 1, pid != getpid(), (start.tv_sec, start.tv_usec) >= (since.tv_sec, since.tv_usec) else {
+                    return nil
+                }
+                return pid
+            }
+        }
+    #endif
+}

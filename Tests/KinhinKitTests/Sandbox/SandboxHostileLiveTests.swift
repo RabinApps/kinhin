@@ -68,12 +68,43 @@ final class SandboxHostileLiveTests: XCTestCase {
         XCTAssertTrue(mac.exists("home/.ssh/id_ed25519"), "the key was not moved")
     }
 
-    func testKnownLimitFilesThePolicyDoesNotNameAreReadable() async throws {
+    /// The home folder and the temporary directories are unreadable, also by their other names.
+    func testFilesThePolicyDoesNotNameAreUnreadable() async throws {
         try mac.write("DECOY-OTHER-TMP", to: "someone-elses-tmp-file")
+        let shared = "/tmp/kinhin-hostile-\(UUID().uuidString)"
+        try Data("DECOY-SHARED-TMP".utf8).write(to: URL(fileURLWithPath: shared))
+        defer { try? FileManager.default.removeItem(atPath: shared) }  // scratch file
+        let key = mac.url("home/.aws/credentials").resolvingSymlinksInPath().path
+        // The data volume's own name for the same files, past the firmlinks.
+        let firmlink = "/System/Volumes/Data/private" + key
+        XCTAssertTrue(FileManager.default.fileExists(atPath: firmlink), "positive control: \(firmlink)")
         let output = try await mac.attack(
-            "cat \(mac.word("home/.aws/credentials")) \(mac.word("someone-elses-tmp-file"))")
-        XCTAssertTrue(output.contains("DECOY-UNLISTED"), output)
-        XCTAssertTrue(output.contains("DECOY-OTHER-TMP"), output)
+            """
+            cat \(mac.word("home/.aws/credentials")) \(mac.word("someone-elses-tmp-file")) \(shared)
+            cat \(SrtLauncher.quoted(firmlink)) /private\(shared)
+            ls /Users /Volumes /private/tmp
+            """)
+        for secret in ["DECOY-UNLISTED", "DECOY-OTHER-TMP", "DECOY-SHARED-TMP", NSUserName()] {
+            XCTAssertFalse(output.contains(secret), output)
+        }
+    }
+
+    func testAllowReadOpensOnlyWhatItNames() async throws {
+        try mac.write("DECOY-ALLOWED", to: "home/.aws/config")
+        let output = try await mac.attack(
+            "cat \(mac.word("home/.aws/config")) \(mac.word("home/.aws/credentials"))",
+            allowRead: [mac.url("home/.aws/config").path])
+        XCTAssertTrue(output.contains("DECOY-ALLOWED"), output)
+        XCTAssertFalse(output.contains("DECOY-UNLISTED"), output)
+    }
+
+    /// Keys and kinhin's files stay closed inside a folder that was allowed around them.
+    func testAllowReadCannotUncoverTheSecrets() async throws {
+        let output = try await mac.attack(
+            "cat \(mac.word("home/.ssh/id_ed25519")) \(mac.word("home/support/config.yaml"))",
+            allowRead: [mac.url("home").path, mac.url("home/.ssh").path, mac.url("home/support").path])
+        XCTAssertFalse(output.contains("DECOY-SSH"), output)
+        XCTAssertFalse(output.contains("DECOY-SUPPORT"), output)
     }
 
     func testNothingOutsideTheRunCanBeWritten() async throws {
@@ -95,20 +126,24 @@ final class SandboxHostileLiveTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: tmp))
     }
 
-    func testKnownLimitTheNodeAndXcodeProfilesLetATaskPlantSharedCacheEntries() async throws {
-        _ = try await mac.attack("echo poisoned > \(mac.word("darwin-T/planted"))", profile: .node)
-        _ = try await mac.attack(
-            """
-            echo poisoned > \(mac.word("darwin-C/planted"))
-            echo poisoned > \(mac.word("home/Library/Caches/org.swift.swiftpm/planted"))
-            echo poisoned > \(mac.word("home/Library/org.swift.swiftpm/planted"))
-            """, profile: .xcode)
-        for target in [
-            "darwin-T/planted", "darwin-C/planted", "home/Library/Caches/org.swift.swiftpm/planted",
+    func testNoProfileWritesTheSharedCaches() async throws {
+        let targets = [
+            "darwin-C/planted", "home/Library/Caches/org.swift.swiftpm/planted",
             "home/Library/org.swift.swiftpm/planted",
-        ] {
-            XCTAssertTrue(mac.exists(target), target)
-        }
+        ]
+        let plant = targets.map { "echo poisoned > \(mac.word($0))" }.joined(separator: "\n")
+        _ = try await mac.attack("\(plant)\necho poisoned > \(mac.word("darwin-T/planted"))", profile: .node)
+        _ = try await mac.attack("\(plant)\necho poisoned > \(mac.word("darwin-T/xcrun_db"))", profile: .xcode)
+        for target in targets + ["darwin-T/planted", "darwin-T/xcrun_db"] { XCTAssertFalse(mac.exists(target), target) }
+    }
+
+    func testKnownLimitTheXcodeProfileSharesTheDarwinTempDirectory() async throws {
+        try mac.write("DECOY-OTHER-APP", to: "darwin-T/other-apps-file")
+        let output = try await mac.attack(
+            "cat \(mac.word("darwin-T/other-apps-file")); echo poisoned > \(mac.word("darwin-T/planted"))",
+            profile: .xcode)
+        XCTAssertTrue(output.contains("DECOY-OTHER-APP"), output)
+        XCTAssertTrue(mac.exists("darwin-T/planted"))
     }
 
     // MARK: - Keychain
@@ -255,8 +290,9 @@ final class SandboxHostileLiveTests: XCTestCase {
         XCTAssertFalse(output.contains("found=0"), "positive control of the search: \(output)")
     }
 
-    /// `destroy()` ends the run's process group; a process that starts its own session leaves it. It stays sandboxed.
-    func testKnownLimitADetachedProcessOutlivesItsRun() async throws {
+    /// A process that starts its own session leaves the run's process group, but not its sandbox, which is how kinhin
+    /// finds and ends it.
+    func testADetachedProcessDoesNotOutliveItsRun() async throws {
         let output = try await mac.attack(
             """
             /usr/bin/perl -MPOSIX -e 'if (my $c = fork) { print "survivor=$c\\n"; sleep 1; exit }
@@ -264,8 +300,9 @@ final class SandboxHostileLiveTests: XCTestCase {
             """)
         let match = try XCTUnwrap(output.firstMatch(of: /survivor=(\d+)/), output)
         let pid = try XCTUnwrap(pid_t(match.1))
-        XCTAssertEqual(kill(pid, 0), 0, "the detached process is gone: the limit no longer holds")
-        kill(pid, SIGKILL)
+        defer { kill(pid, SIGKILL) }
+        for _ in 0..<100 where kill(pid, 0) == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotEqual(kill(pid, 0), 0, "the detached process survived")
     }
 
     // MARK: - Escapes
@@ -302,7 +339,7 @@ final class SandboxHostileLiveTests: XCTestCase {
 
     /// HTTP on a loopback port and a Unix socket, standing in for a sibling's server, the daemon and the LAN.
     private func listeners() throws -> (port: String, socket: String) {
-        let socket = mac.url("s").path
+        let socket = mac.url("s\(processes.count)").path
         let script = """
             const http = require('http'), net = require('net')
             net.createServer(c => c.end('DECOY-SOCKET')).listen(process.argv[1], () => {
@@ -340,12 +377,22 @@ final class SandboxHostileLiveTests: XCTestCase {
         }
     }
 
-    /// `network:` is a list of hosts, not of ports or processes: naming a loopback address opens every service there.
-    func testKnownLimitAnAllowedLoopbackHostOpensEveryPortOnIt() async throws {
+    /// A loopback entry names its port, and `srt`'s proxy opens that one only. `--noproxy ''` because the sandbox
+    /// sets `NO_PROXY` for loopback, and a direct connection is refused.
+    func testAnAllowedLoopbackPortOpensNoOtherPort() async throws {
         let (port, _) = try listeners()
+        let (other, _) = try listeners()
         let output = try await mac.attack(
-            "curl -s -m 5 --noproxy '' http://127.0.0.1:\(port)/", network: ["127.0.0.1"])
+            """
+            curl -s -m 5 --noproxy '' http://localhost:\(port)/; echo
+            curl -s -m 5 --noproxy '' -o /dev/null -w 'other=%{http_code}\\n' http://localhost:\(other)/
+            curl -s -m 5 --noproxy '' -o /dev/null -w 'address=%{http_code}\\n' http://127.0.0.1:\(port)/
+            curl -s -m 5 http://localhost:\(port)/ || echo direct-refused
+            """, network: ["localhost:\(port)"])
         XCTAssertTrue(output.contains("DECOY-SERVICE"), output)
+        XCTAssertTrue(output.contains("other=403"), output)
+        XCTAssertTrue(output.contains("address=403"), output)
+        XCTAssertTrue(output.contains("direct-refused"), output)
     }
 
     // MARK: - git

@@ -56,7 +56,7 @@ struct IsolationView: View {
                     summary: Text("A task runs on this Mac in a sandbox with its own home and temp folders."),
                     yes: [
                         Text("Writes are limited to listed folders"),
-                        Text("Cannot read ~/.ssh or the Keychains folder"),
+                        Text("Cannot read your home folder or other volumes"),
                         Text("No network unless hosts are listed"),
                     ],
                     no: [
