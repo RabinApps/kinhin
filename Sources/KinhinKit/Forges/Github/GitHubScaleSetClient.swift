@@ -131,7 +131,8 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
         if isAdminRequest, let actionsURL = baseURL {
             guard let actionsComponents = URLComponents(url: actionsURL, resolvingAgainstBaseURL: false),
                 let scheme = actionsComponents.scheme, let _ = actionsComponents.host,
-                scheme == "https"
+                scheme == "https",
+                GitHubScaleSetEndpointPolicy.permitsServiceURL(actionsURL, credentials: credentials)
             else {
                 throw GitHubError.http(0, "invalid Actions service URL")
             }
@@ -375,6 +376,23 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
 
     struct SessionCreate: Encodable { let ownerName: String }
 
+    /// A session id arrives from the server and is spliced into a path: only a plain identifier may be.
+    private func sessionPath(scaleSetId: Int, sessionId: String) throws -> String {
+        guard GitHubScaleSetEndpointPolicy.isSafeSegment(sessionId) else {
+            throw GitHubError.scaleSetMessageServiceFailure(reason: "invalid session id")
+        }
+        return "/_apis/runtime/runnerscalesets/\(scaleSetId)/sessions/\(sessionId)"
+    }
+
+    /// The queue URL is server-supplied and gets the queue token: refuse anything off GitHub's hosts.
+    private func checkedQueueURL(_ session: GitHubScaleSetSession) throws -> URL {
+        guard GitHubScaleSetEndpointPolicy.permitsQueueURL(session.messageQueueUrl, credentials: credentials) else {
+            throw GitHubError.scaleSetMessageServiceFailure(
+                reason: "message queue URL is not a GitHub Actions endpoint")
+        }
+        return session.messageQueueUrl
+    }
+
     public func createSession(
         scaleSetId: Int, ownerName: String
     ) async throws -> GitHubScaleSetSession {
@@ -390,14 +408,14 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
         scaleSetId: Int, sessionId: String
     ) async throws -> GitHubScaleSetSession {
         let request = try await adminRequest(
-            method: "PATCH", path: "/_apis/runtime/runnerscalesets/\(scaleSetId)/sessions/\(sessionId)")
+            method: "PATCH", path: try sessionPath(scaleSetId: scaleSetId, sessionId: sessionId))
         let (data, _) = try await send(request)
         return try JSONDecoder().decode(GitHubScaleSetSession.self, from: data)
     }
 
     public func deleteSession(scaleSetId: Int, sessionId: String) async throws {
         let request = try await adminRequest(
-            method: "DELETE", path: "/_apis/runtime/runnerscalesets/\(scaleSetId)/sessions/\(sessionId)")
+            method: "DELETE", path: try sessionPath(scaleSetId: scaleSetId, sessionId: sessionId))
         _ = try await send(request)
     }
 
@@ -406,7 +424,7 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
     public func pollMessages(
         session: GitHubScaleSetSession, lastMessageId: String?, maxCapacity: Int
     ) async throws -> [GitHubScaleSetMessage] {
-        guard var components = URLComponents(url: session.messageQueueUrl, resolvingAgainstBaseURL: false) else {
+        guard var components = URLComponents(url: try checkedQueueURL(session), resolvingAgainstBaseURL: false) else {
             throw GitHubError.scaleSetMessageServiceFailure(reason: "invalid message queue URL")
         }
         var queryItems = components.queryItems ?? []
@@ -462,10 +480,10 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
     }
 
     public func ackMessage(session: GitHubScaleSetSession, messageId: String) async throws {
-        guard var components = URLComponents(url: session.messageQueueUrl, resolvingAgainstBaseURL: false) else {
+        guard var components = URLComponents(url: try checkedQueueURL(session), resolvingAgainstBaseURL: false) else {
             throw GitHubError.scaleSetMessageServiceFailure(reason: "invalid ack URL for message \(messageId)")
         }
-        guard !messageId.contains("/") else {
+        guard GitHubScaleSetEndpointPolicy.isSafeSegment(messageId) else {
             throw GitHubError.scaleSetMessageServiceFailure(reason: "invalid ack message id")
         }
         if !components.path.hasSuffix("/") { components.path += "/" }

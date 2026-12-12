@@ -125,7 +125,7 @@ public struct SSHExecutor: SSHExecuting {
     static let sshPath = "/usr/bin/ssh"
 
     static func isSafeUser(_ user: String) -> Bool {
-        user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,63}$"#, options: .regularExpression) != nil
+        user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,63}\z"#, options: .regularExpression) != nil
     }
 
     static func tartHostKey() -> String? {

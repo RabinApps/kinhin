@@ -319,19 +319,31 @@ public struct GitLabClient: Sendable {
     /// Follows `X-Next-Page` through every page (bounded).
     private func paged<T: Decodable>(_ path: String, _ query: [URLQueryItem], what: String) async throws -> [T] {
         var all: [T] = []
-        var page = "1"
+        var page = 1
         for _ in 0..<50 {
             let (data, response) = try await send(
                 "GET", path,
-                query + [URLQueryItem(name: "per_page", value: "100"), URLQueryItem(name: "page", value: page)])
+                query + [URLQueryItem(name: "per_page", value: "100"), URLQueryItem(name: "page", value: String(page))])
             let batch: [T] = try decode(data, what)
             all.append(contentsOf: batch)
-            guard let next = response.value(forHTTPHeaderField: "X-Next-Page"), !next.isEmpty, !batch.isEmpty else {
+            // The header is server-supplied: only a plain, strictly increasing page number is followed, so
+            // garbage, a repeat or a step backwards ends the walk instead of injecting into the query or looping.
+            guard let header = response.value(forHTTPHeaderField: "X-Next-Page"), !batch.isEmpty,
+                let next = Self.pageNumber(header), next > page
+            else {
                 break
             }
             page = next
         }
         return all
+    }
+
+    /// A page number from `X-Next-Page`: 1 to 6 ASCII digits, nothing else.
+    static func pageNumber(_ header: String) -> Int? {
+        guard (1...6).contains(header.utf8.count), header.utf8.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }),
+            let number = Int(header), number > 0
+        else { return nil }
+        return number
     }
 
     private func decode<T: Decodable>(_ data: Data, _ what: String) throws -> T {
@@ -346,9 +358,10 @@ public struct GitLabClient: Sendable {
     /// errors, 429, 5xx) and the common status→error mapping.
     func send(
         _ method: String, _ path: String, _ query: [URLQueryItem] = [], body: Data? = nil,
-        accept: String = "application/json"
+        accept: String = "application/json", maxBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
-        let result = try await transport.send(method, try url(path, query), body: body, accept: accept)
+        let result = try await transport.send(
+            method, try url(path, query), body: body, accept: accept, maxBytes: maxBytes)
         if let limit = ForgeRateLimit(headers: result.1) { rateLimits.record(limit) }
         return result
     }

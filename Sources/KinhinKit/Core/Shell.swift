@@ -113,15 +113,16 @@ public struct Shell: ShellRunning {
     /// (a task's script), which would otherwise live on and hold the output pipes open.
     let killsProcessGroup: Bool
     /// Seconds the pipes get to reach end-of-file after the child has exited, before they are given up on.
-    let drainPeriod: TimeInterval = 5
+    let drainPeriod: TimeInterval
 
     public init() {
         self.init(killGracePeriod: 5)
     }
 
-    init(killGracePeriod: TimeInterval, killsProcessGroup: Bool = false) {
+    init(killGracePeriod: TimeInterval, killsProcessGroup: Bool = false, drainPeriod: TimeInterval = 5) {
         self.killGracePeriod = killGracePeriod
         self.killsProcessGroup = killsProcessGroup
+        self.drainPeriod = drainPeriod
     }
 
     /// The shell tasks run on this Mac with.
@@ -196,6 +197,8 @@ public struct Shell: ShellRunning {
             outData.append(chunk)
             if let onStdout, let text = outDecoder.decode(chunk) { onStdout(text) }
         } onEnd: {
+            // Bytes held back for a character that never completed still belong to the stream.
+            if let onStdout, let rest = outDecoder.flush() { onStdout(rest) }
             outEOF.fire()
         }
         let errReader = readPipe(errPipe.fileHandleForReading) { chunk in
@@ -331,6 +334,15 @@ public struct Shell: ShellRunning {
 /// an incomplete trailing sequence is held back until the next chunk completes it.
 final class UTF8ChunkDecoder: Sendable {
     private let held = Mutex(Data())
+
+    /// The held-back bytes, decoded as they are (an unfinished character becomes U+FFFD); nil when none are held.
+    func flush() -> String? {
+        held.withLock { held in
+            guard !held.isEmpty else { return nil }
+            defer { held = Data() }
+            return String(decoding: held, as: UTF8.self)
+        }
+    }
 
     /// The text of `chunk` (plus any held-back bytes) up to the last complete character; nil when nothing is
     /// complete yet.

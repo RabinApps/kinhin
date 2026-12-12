@@ -19,5 +19,22 @@ func readSecretLine() -> String? {
             print("")  // the Enter keypress was not echoed
         }
     }
-    return readLine(strippingNewline: true)
+    return readBoundedLine {
+        let byte = getchar(); return byte == EOF ? nil : UInt8(truncatingIfNeeded: byte)
+    }
+}
+
+/// The most a secret line may hold (bytes); a token, password or webhook URL is far shorter.
+let maxSecretLineBytes = 1_048_576
+
+/// One line (without its newline) from `next`, nil at the end of input or when the line passes `limit`: a stream
+/// that never ends its line cannot grow the process without bound.
+func readBoundedLine(limit: Int = maxSecretLineBytes, next: () -> UInt8?) -> String? {
+    var bytes: [UInt8] = []
+    while let byte = next() {
+        if byte == UInt8(ascii: "\n") { return String(decoding: bytes, as: UTF8.self) }
+        if bytes.count >= limit { return nil }
+        bytes.append(byte)
+    }
+    return bytes.isEmpty ? nil : String(decoding: bytes, as: UTF8.self)
 }

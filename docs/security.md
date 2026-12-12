@@ -34,11 +34,11 @@ requests off kinhin matters more than any setting below.
 ## What kinhin enforces
 
 - **Guest SSH is key-only.** `image prepare` turns off password login in the guest and fails the bake if sshd doesn't honour it.
-- **Tokens stay out of reach.** They live in the Keychain (this-device-only), never in `config.yaml`. Registration scripts travel over stdin, so tokens don't appear in `ps` on the host, and the log redactor masks every token format kinhin knows (plus any token it has loaded). `kinhin doctor --bundle` writes a redacted report for bug reports.
-- **Forge instances use https.** Gitea, Forgejo and GitLab instances must be `https://` unless the host is loopback or the account sets `allow_insecure_http: true` ([details](forges.md#plain-http-instances)). Redirects must stay on the same host.
+- **Tokens stay out of reach.** They live in the Keychain (this-device-only), never in `config.yaml`. Registration scripts travel over stdin, so tokens don't appear in `ps` on the host, and the log redactor masks every token format kinhin knows (plus any token it has loaded), webhook URLs, JWTs, cloud and API keys and PEM private keys. `kinhin doctor --bundle` writes a redacted report for bug reports.
+- **Forge instances use https.** Gitea, Forgejo and GitLab instances must be `https://` unless the host is loopback or the account sets `allow_insecure_http: true` ([details](forges.md#plain-http-instances)). Redirects must stay on the same host and port, and the runner-version, registry, Ollama, Openverse and telemetry requests follow none to another origin. Response bodies are capped.
 - **Config values can't inject shell.** Toolchain entries are limited to a strict character set and quoted again where they enter a script.
 - **Linux tokens are encrypted only when you give a key.** Without one, `tokens-*.json` is a plain owner-only file, as with `gh` or `docker login`. With `KINHIN_TOKEN_KEY`, `KINHIN_TOKEN_KEY_FILE` or a systemd credential (`LoadCredential=kinhin-token-key:/path`), the file is AES-256-GCM, and a plain file is encrypted on its next write. A key-less run refuses to read or overwrite an encrypted file. With `KINHIN_TOKEN_SEAL=systemd-creds`, the first encrypted write makes a random key and seals it with `systemd-creds` into `token-key.cred` beside the token files, so no key has to live in your environment: systemd 256 or later seals it for your user (`--user`); older systemd seals it with the host key, which only root can use, so a non-root run there stays on the plain file (`kinhin doctor` warns). The daemon opens the sealed key itself; a systemd *user* unit cannot hand it over with `LoadCredentialEncrypted=` (that fails with `status=243/CREDENTIALS`), so kinhin's unit does not use it. This protects a copied file or backup, not root or code running as your user with the key.
-- **The daemon socket and local files are private.** The socket is `0600` in a `0700` directory and only your user can connect. The support directory, logs and state are owner-only.
+- **The daemon socket and local files are private.** The socket is `0600` in a `0700` directory and only your user can connect. A client has 10 seconds to send its request, the daemon will not start over a live socket, a symlink or another file at the socket path, and `daemon.lock`, the log and state files do not follow a planted symlink. The support directory, logs and state are owner-only.
 - **Host mode is repo-scoped.** A config with a `runtime: host` route is refused unless every account is scoped to a single repository (`owner/name`).
 - **Updates are verified.** The updater (Sparkle) installs only archives signed with the release's EdDSA key, and a Developer ID build also needs a Gatekeeper-accepted signature; see [Updates and installs](install.md#how-updates-and-installs-are-verified).
 - **The shared cache is pruned safely.** A symlink planted by a job can't redirect a delete outside the cache.
@@ -51,10 +51,10 @@ treated as untrusted input and bounded ([how it works](toolchains.md#per-project
 - **Opt-in per repo.** The file is ignored unless a `projects:` entry matching the repo sets
   `repo_file: true` (default `false`).
 - **Catalog-only, toolchains-only.** The file may only carry `toolchains.specs` and
-  `toolchains.stacks`, and every spec must be a tool in kinhin's curated catalog. There is no
+  `toolchains.stacks`, and every spec must be a tool in kinhin's curated catalog, and its version may hold only letters, digits and `. _ + -` (no URLs, `git+`, `npm:` aliases, paths or options). There is no
   `brew`, no `provision_script`, no `base_image`, and no cache policy from a repo; free-form mise
   backends are rejected. Values pass the same character allowlist as `config.yaml`, and the file
-  is capped at 16 KB.
+  is capped at 16 KB, fetched with that cap (a larger body is not read to the end) and refused when its YAML aliases expand past 2000 nodes or 16 levels.
 - **Fork PRs ignore the file.** A pull request from a fork never gets its own `.kinhin/config.yml` (or `.kinhin.yml`)
   honored; the file is read from the base repo's default branch instead. A job whose forge does not
   say whether it is a fork's (GitHub scale-set jobs, Gitea and Forgejo) is treated the same way.

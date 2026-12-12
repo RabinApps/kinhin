@@ -314,6 +314,17 @@ actor DockerRegistryCache {
         return try Self.parseInspection(result.stdout)
     }
 
+    /// Whether `text` is a dotted-quad IPv4 address. The address is spliced into a guest shell script (`/dev/tcp/…`)
+    /// and a `registry-mirrors` URL, so nothing else (a hostname, a quote, `$(…)`) may pass.
+    static func isIPv4Address(_ text: String) -> Bool {
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4
+            && parts.allSatisfy { part in
+                (1...3).contains(part.count) && part.utf8.allSatisfy { (48...57).contains($0) }
+                    && Int(part).map { $0 <= 255 } == true
+            }
+    }
+
     /// `container inspect NAME` (a JSON array): the first entry's `status.state`, the IPv4 address of its first
     /// network, without the prefix length, and the `REGISTRY_PROXY_TTL` in its init process's environment
     /// (`configuration.initProcess.environment`, when shown). nil for an empty array (no such container); throws for
@@ -335,7 +346,7 @@ actor DockerRegistryCache {
         let networks = status["networks"] as? [[String: Any]] ?? []
         let address = networks.lazy.compactMap { $0["ipv4Address"] as? String }.first
             .map { String($0.split(separator: "/").first ?? Substring($0)) }
-            .flatMap { $0.isEmpty ? nil : $0 }
+            .flatMap { isIPv4Address($0) ? $0 : nil }
         let configuration = first["configuration"] as? [String: Any]
         let initProcess = configuration?["initProcess"] as? [String: Any]
         let environment = initProcess?["environment"] as? [String] ?? []

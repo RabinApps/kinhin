@@ -25,8 +25,10 @@ extension GiteaClient {
             path += "?ref=\(encoded)"
         }
         do {
-            let (data, _) = try await send(path: path)
+            let (data, _) = try await send(path: path, maxBytes: ProjectFileLoader.fetchLimit)
             return data
+        } catch is ResponseTooLarge {
+            throw ProjectFileLoader.tooLargeError
         } catch ForgeAPIError.notFound {
             return nil  // no file at this path and ref
         }

@@ -135,6 +135,23 @@ final class AccountsConfigTests: XCTestCase {
         }
     }
 
+    func testAScaleSetValueWithANewlineCannotInjectKeys() throws {
+        // `name` carries a newline then a `runner_group:` line. Re-parsed as "key: value" text this would have set
+        // runner_group to "injected" and left name valid.
+        let injected = "kinhin\\nrunner_group: injected"
+        let yaml = base.replacingOccurrences(
+            of: "scope: acme/widgets\n", with: "scope: acme/widgets\n    scale_set:\n      name: \"\(injected)\"\n")
+        do {
+            let cfg = try ConfigLoader.parse(yaml)
+            XCTAssertNil(cfg.accounts.first?.scaleSet?.runnerGroup, "the injected key must not take effect")
+            XCTFail(
+                "a name with a newline is not a valid runs-on label, got \(String(describing: cfg.accounts.first?.scaleSet))"
+            )
+        } catch {
+            XCTAssertTrue("\(error)".contains("scale_set.name"), "\(error)")
+        }
+    }
+
     func testEngineTokenCountsExtraAccountTokens() throws {
         let cfg = try ConfigLoader.parse(
             """

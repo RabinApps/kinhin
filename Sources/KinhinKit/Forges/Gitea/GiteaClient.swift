@@ -53,7 +53,7 @@ public struct GiteaCredentials: Sendable {
     static func validate(instance: String, allowInsecureHTTP: Bool = false) throws -> URL {
         guard let url = URL(string: instance),
             ForgeHTTP.permitsScheme(of: url, allowInsecureHTTP: allowInsecureHTTP),
-            let host = url.host, !host.isEmpty,
+            let host = url.host, !host.isEmpty, ForgeInstanceURL.isPlainBase(url),
             url.path.isEmpty || url.path == "/"
         else {
             throw GiteaError.invalidInstance(instance)
@@ -113,8 +113,7 @@ public struct GiteaClient: Sendable {
     /// stays nil unless the instance provides it.
     public func listRepositories() async throws -> [RepoRef] {
         var refs: [RepoRef] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let (data, _) = try await send(
                 path: "/api/v1/repos/search?limit=50&private=true&sorted=updated&page=\(page)")
             struct SearchHit: Decodable { let ok: Bool? }
@@ -183,7 +182,6 @@ public struct GiteaClient: Sendable {
                     RepoRef(fullName: $0.full_name, isPrivate: $0.isPrivate, hasActionsEnabled: $0.has_actions)
                 })
             if batch.count < 50 { break }
-            page += 1
         }
         return refs.sorted {
             if ($0.hasActionsEnabled ?? true) != ($1.hasActionsEnabled ?? true) {
@@ -220,7 +218,7 @@ public struct GiteaClient: Sendable {
         struct TaskRef: Decodable {}
         struct Wrapper: Decodable { let total_count: Int; let entries: [TaskRef]? }
         do {
-            return try JSONDecoder().decode(Wrapper.self, from: data).total_count
+            return ForgePagination.clampedCount(try JSONDecoder().decode(Wrapper.self, from: data).total_count)
         } catch {
             throw ForgeAPIError.decoding(forge: .gitea, what: "tasks: \(error.localizedDescription)")
         }
@@ -336,7 +334,10 @@ public struct GiteaClient: Sendable {
         if credentials.forge == .forgejo {
             let labels = Self.runnerLabelQuery(runnerLabels)
             guard !labels.isEmpty else { return [] }
-            let encoded = labels.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? labels
+            // `urlQueryAllowed` keeps `& = + ; #` literal, so a label could add or end a query parameter.
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._~,")
+            let encoded = labels.addingPercentEncoding(withAllowedCharacters: allowed) ?? labels
             let (data, _) = try await send(path: "\(credentials.actionsBase)/runners/jobs?labels=\(encoded)")
             do {
                 // `null` (nothing waiting) decodes as an empty list.
@@ -370,8 +371,8 @@ public struct GiteaClient: Sendable {
 
     /// Sends with the shared transport: retry on transient failures (network
     /// errors, 429, 5xx), matching the GitHub client's resilience to blips.
-    func send(path: String, method: String = "GET") async throws -> (Data, HTTPURLResponse) {
-        try await transport.send(method, try url(path))
+    func send(path: String, method: String = "GET", maxBytes: Int? = nil) async throws -> (Data, HTTPURLResponse) {
+        try await transport.send(method, try url(path), maxBytes: maxBytes)
     }
 
     /// The request URL for an endpoint path. `validate()` already throws the
@@ -386,7 +387,8 @@ public struct GiteaClient: Sendable {
         // it to .path would percent-encode the '?'. Split at the first one.
         if let queryStart = path.firstIndex(of: "?") {
             components.path = String(path[..<queryStart])
-            components.query = String(path[path.index(after: queryStart)...])
+            // Callers percent-encode what they put in the query; the plain `query` setter would encode the `%` again.
+            components.percentEncodedQuery = String(path[path.index(after: queryStart)...])
         } else {
             components.path = path
         }
@@ -488,7 +490,7 @@ struct TaskQueueWrapper: Decodable {
         }
         // When entries are absent but the instance reports a count (older
         // shapes), fall back to count-only placeholders so demand survives.
-        if decoded.isEmpty, let count = total_count, count > 0 {
+        if decoded.isEmpty, let count = total_count.map(ForgePagination.clampedCount), count > 0 {
             return (0..<count).map { _ in GiteaTask(id: nil, name: nil, repository: nil, status: nil) }
         }
         return decoded
@@ -536,7 +538,9 @@ struct GiteaJob: Decodable {
     static func repository(fromJobURL url: String?) -> String? {
         guard let url, let path = URL(string: url)?.path else { return nil }
         let parts = path.split(separator: "/").map(String.init)
-        guard let repos = parts.firstIndex(of: "repos"), parts.count > repos + 3, parts[repos + 3] == "actions"
+        guard let repos = parts.firstIndex(of: "repos"), parts.count > repos + 3, parts[repos + 3] == "actions",
+            !parts[repos + 1].isEmpty, !parts[repos + 2].isEmpty,
+            ![parts[repos + 1], parts[repos + 2]].contains(where: { $0 == "." || $0 == ".." })
         else { return nil }
         return "\(parts[repos + 1])/\(parts[repos + 2])"
     }

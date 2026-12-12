@@ -62,7 +62,7 @@ struct HealingJournal: Sendable, Equatable {
         if readOnly {
             guard FileManager.default.fileExists(atPath: url.path) else { return HealingJournal() }
             do {
-                events = try decode(Data(contentsOf: url))
+                events = try decode(StateFile.readBounded(url))
             } catch {
                 Log.warn("healing", "could not read \(url.path) (\(error.localizedDescription)); showing nothing")
                 return HealingJournal()

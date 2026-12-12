@@ -28,8 +28,10 @@ extension GitHubClient {
         var req = try request(method: "GET", path: path)
         req.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
         do {
-            let (data, _) = try await send(req)
+            let (data, _) = try await send(req, maxBytes: ProjectFileLoader.fetchLimit)
             return data
+        } catch is ResponseTooLarge {
+            throw ProjectFileLoader.tooLargeError
         } catch GitHubError.notFound {
             return nil  // no file at this path and ref
         }

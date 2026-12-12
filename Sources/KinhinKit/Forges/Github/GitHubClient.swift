@@ -50,6 +50,8 @@ public struct GitHubClient: GitHubServing {
     let session: URLSession
     /// The retry policy for every request (tests shorten the waits).
     var retryPolicy = ForgeRetryPolicy(retries: 3)
+    /// The most of one job's log read (`jobLog`); tests lower it.
+    var maxLogBytes = GitHubClient.defaultMaxLogBytes
 
     public var configureURL: String { credentials.configureURL }
 
@@ -87,6 +89,12 @@ public struct GitHubClient: GitHubServing {
             && segment.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_" || $0 == "-") }
     }
 
+    /// An "owner/repo" name safe to splice into a request path: exactly two valid segments.
+    static func isValidRepositoryName(_ name: String) -> Bool {
+        let segments = name.split(separator: "/", omittingEmptySubsequences: false)
+        return segments.count == 2 && segments.allSatisfy(isValidScopeSegment)
+    }
+
     func request(method: String, path: String, body: Data? = nil) throws -> URLRequest {
         let segments = credentials.scope.split(separator: "/")
         // A scope-less client is only for token-level calls (listing the repos
@@ -120,10 +128,11 @@ public struct GitHubClient: GitHubServing {
     /// retried; a plain 403 is a permissions error and surfaces at once.
     /// GETs revalidate against `conditionalGets`: a 304 returns the cached
     /// body, so callers never see the difference.
-    func send(_ req: URLRequest, retries: Int? = nil) async throws -> (Data, HTTPURLResponse) {
+    func send(_ req: URLRequest, retries: Int? = nil, maxBytes: Int? = nil) async throws -> (Data, HTTPURLResponse) {
         var request = req
         var policy = retryPolicy
         if let retries { policy.retries = retries }
+        let limit = min(maxBytes ?? ForgeHTTP.maxResponseBytes, ForgeHTTP.maxResponseBytes)
         let conditionalKey = request.httpMethod == "GET" ? request.url?.absoluteString : nil
         if let conditionalKey, let etag = conditionalGets.etag(for: conditionalKey) {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
@@ -131,7 +140,7 @@ public struct GitHubClient: GitHubServing {
         return try await policy.run { () async throws -> ForgeRetryPolicy.Attempt<(Data, HTTPURLResponse)> in
             let (data, response): (Data, URLResponse)
             do {
-                (data, response) = try await session.data(for: request)
+                (data, response) = try await session.boundedData(for: request, maxBytes: limit)
             } catch let error where ForgeHTTP.isTransientNetworkError(error) {
                 ForgeRequestMetrics.record(forge: .github, status: nil)
                 return .retry(GitHubError.http(0, error.localizedDescription), after: nil)
@@ -184,8 +193,7 @@ public struct GitHubClient: GitHubServing {
     /// list siblings of that repo; org scopes list the org's repos. Actions-enabled repos sort first, then by name.
     public func listRepositories() async throws -> [RepoRef] {
         var refs: [RepoRef] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let path: String
             if credentials.scope.isEmpty {
                 // No scope yet (onboarding): list every repo the token can
@@ -226,7 +234,6 @@ public struct GitHubClient: GitHubServing {
                     RepoRef(fullName: $0.full_name, isPrivate: $0.isPrivate, hasActionsEnabled: $0.has_actions)
                 })
             if batch.count < 100 { break }
-            page += 1
         }
         return refs.sorted {
             if ($0.hasActionsEnabled ?? true) != ($1.hasActionsEnabled ?? true) {
@@ -242,16 +249,14 @@ public struct GitHubClient: GitHubServing {
 
     func fetchRunners() async throws -> [GHRunner] {
         var all: [GHRunner] = []
-        var page = 1
-        while true {
+        for page in 1...ForgePagination.maxPages {
             let req = try request(method: "GET", path: "\(credentials.actionsBase)/runners?per_page=100&page=\(page)")
             let (data, _) = try await send(req)
             do {
                 let decoded = try JSONDecoder().decode(RunnerListResponse.self, from: data)
                 all.append(contentsOf: decoded.runners)
-                let totalPages = (decoded.total_count + 99) / 100
-                if page >= max(totalPages, 1) || decoded.runners.isEmpty { break }
-                page += 1
+                let totalPages = ForgePagination.pageCount(total: decoded.total_count, perPage: 100)
+                if page >= totalPages || decoded.runners.isEmpty { break }
             } catch {
                 throw GitHubError.decoding("runners: \(error.localizedDescription)")
             }

@@ -119,7 +119,8 @@ enum HealCommand {
         if snapshot.events.isEmpty {
             lines.append("nothing to heal")
         }
-        return lines.joined(separator: "\n")
+        // Event details and the advisor's explanation come from logs and a model.
+        return TerminalText.sanitize(lines.joined(separator: "\n"))
     }
 
     static func line(_ event: HealingEvent, now: Date? = nil) -> String {

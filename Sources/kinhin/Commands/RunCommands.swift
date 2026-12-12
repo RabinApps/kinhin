@@ -247,7 +247,7 @@ enum RunCommands {
     static func watch(_ args: [String]) async {
         while true {
             // The status call itself tells whether a daemon answers (no ping first).
-            print("\u{1B}[2J\u{1B}[H")  // clear screen
+            printRaw("\u{1B}[2J\u{1B}[H")  // clear screen
             print(watchFrame(Result { try RPCClient().status() }))
             do {
                 try await Task.sleep(for: .seconds(2))

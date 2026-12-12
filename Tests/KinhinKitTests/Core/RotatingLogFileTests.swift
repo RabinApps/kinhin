@@ -68,4 +68,62 @@ final class RotatingLogFileTests: XCTestCase {
         let missingDirectory = dir.appendingPathComponent("nope/kinhin.log")
         XCTAssertThrowsError(try RotatingLogFile(url: missingDirectory))
     }
+
+    // MARK: hostile filesystem
+
+    func testSymlinkPlantedAtTheLogPathIsNotFollowed() throws {
+        let victim = dir.appendingPathComponent("victim.txt")
+        try Data("precious\n".utf8).write(to: victim)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: victim.path)
+        let path = dir.appendingPathComponent("kinhin.log")
+        try FileManager.default.createSymbolicLink(at: path, withDestinationURL: victim)
+        XCTAssertThrowsError(try RotatingLogFile(url: path))
+        XCTAssertEqual(read("victim.txt"), "precious\n", "the victim must not be written")
+        let mode = try FileManager.default.attributesOfItem(atPath: victim.path)[.posixPermissions] as? Int
+        XCTAssertEqual(mode, 0o644, "the victim's permissions must not be changed")
+    }
+
+    func testTwoWritersToOneFileDoNotOverwriteEachOther() throws {
+        let path = dir.appendingPathComponent("kinhin.log")
+        let first = try RotatingLogFile(url: path)
+        let second = try RotatingLogFile(url: path)
+        try first.append(Data("first-1\n".utf8))
+        try second.append(Data("second-1\n".utf8))
+        try first.append(Data("first-2\n".utf8))
+        XCTAssertEqual(read("kinhin.log"), "first-1\nsecond-1\nfirst-2\n")
+    }
+
+    func testLoggingRecoversWhenTheArchiveCannotBeRemoved() throws {
+        #if !canImport(Darwin)
+            throw XCTSkip("needs chflags")
+        #else
+            let path = dir.appendingPathComponent("kinhin.log")
+            // An immutable file squatting on the oldest archive makes the rotation fail on its first step.
+            let squatter = dir.appendingPathComponent("kinhin.log.1")
+            try Data("old\n".utf8).write(to: squatter)
+            XCTAssertEqual(chflags(squatter.path, UInt32(UF_IMMUTABLE)), 0)
+            defer { _ = chflags(squatter.path, 0) }
+            let log = try RotatingLogFile(url: path, maxBytes: 10, keep: 1)
+            try log.append(Data("aaaaaa\n".utf8))
+            XCTAssertNoThrow(try log.append(Data("bbbbbb\n".utf8)))  // rotation fails; must not wedge
+            XCTAssertNoThrow(try log.append(Data("cccccc\n".utf8)))
+            XCTAssertTrue(read("kinhin.log")?.hasSuffix("cccccc\n") == true)
+            XCTAssertLessThanOrEqual(read("kinhin.log")?.count ?? 0, 14, "the cap still holds")
+            let mode = try FileManager.default.attributesOfItem(atPath: path.path)[.posixPermissions] as? Int
+            XCTAssertEqual(mode.map { $0 & 0o777 }, 0o600)
+        #endif
+    }
+
+    func testLoggingRecoversWhenTheDirectoryIsReadOnlyDuringRotation() throws {
+        let path = dir.appendingPathComponent("kinhin.log")
+        let log = try RotatingLogFile(url: path, maxBytes: 10, keep: 1)
+        try log.append(Data("aaaaaa\n".utf8))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+        guard access(dir.path, W_OK) != 0 else { throw XCTSkip("running with privileges that ignore directory modes") }
+        XCTAssertNoThrow(try log.append(Data("bbbbbb\n".utf8)))
+        XCTAssertNoThrow(try log.append(Data("cccccc\n".utf8)))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        XCTAssertTrue(read("kinhin.log")?.contains("cccccc") == true)
+    }
 }
