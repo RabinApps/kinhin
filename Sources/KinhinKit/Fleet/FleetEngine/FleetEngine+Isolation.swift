@@ -86,8 +86,11 @@ extension FleetEngine {
     }
 
     /// `runners_per_vm` after the cap of the strictest account: one figure for the whole scale plan.
-    var effectiveRunnersPerVM: Int {
-        let mode = Self.requiredMode(config: config, account: nil)
+    var effectiveRunnersPerVM: Int { Self.effectiveRunnersPerVM(config: config) }
+
+    /// The same figure from a config alone, so `kinhin doctor` reports what `status` and the scaler enforce.
+    static func effectiveRunnersPerVM(config: KinhinConfig) -> Int {
+        let mode = requiredMode(config: config, account: nil)
         return IsolationPolicy.make(mode, explicit: false).effectiveRunnersPerVM(max(1, config.runnersPerVM))
     }
 
