@@ -5,7 +5,7 @@ import Foundation
 #endif
 
 /// Whether `isolation: strict` tasks with `runtime: sandboxed` can run, for `kinhin sandbox status` and
-/// `kinhin doctor`. Reads only, plus one `sudo -n` per user that runs `exit 0`.
+/// `kinhin doctor`. Reads only, plus one `sudo -n` per user that runs `exit 0` (the desktop app skips that one).
 public struct SandboxUserStatus: Codable, Sendable, Equatable {
     public struct User: Codable, Sendable, Equatable {
         public var name: String
@@ -15,6 +15,13 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
     }
 
     public static let installCommand = "sudo \"$(command -v kinhin)\" sandbox install"
+
+    /// Installs Node, ripgrep and `srt` where the sandbox users can reach them. Every path is spelled out: a Homebrew,
+    /// Node or npm in the installing user's home (nvm, `n`, `~/.homebrew`) would install them out of reach.
+    public static let toolsInstallCommand =
+        "/opt/homebrew/bin/brew install node ripgrep && PATH=\"/opt/homebrew/bin:$PATH\" "
+        + "/opt/homebrew/bin/npm install -g --prefix /opt/homebrew "
+        + "@anthropic-ai/sandbox-runtime@\(SandboxRequirements.srtVersion)"
 
     public var installed: Bool
     /// Installed and nothing in `problems`.
@@ -53,16 +60,20 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
         }
     }
 
-    /// This Mac.
-    public static func probe(shell: any ShellRunning = Shell()) async throws -> SandboxUserStatus {
+    /// This Mac. With `checkingSudo` false nothing is run through `sudo`, so a sudoers rule that no longer works
+    /// goes unnoticed.
+    public static func probe(
+        shell: any ShellRunning = Shell(), checkingSudo: Bool = true
+    ) async throws -> SandboxUserStatus {
         try await probe(
             system: LiveSandboxUserSystem(), layout: .standard, shell: shell, currentUID: getuid(),
-            tools: .live, requirements: SandboxRequirements(shell: shell, locate: SandboxUserTools.locate))
+            tools: .live, requirements: SandboxRequirements(shell: shell, locate: SandboxUserTools.locate),
+            checkingSudo: checkingSudo)
     }
 
     static func probe(
         system: any SandboxUserSystem, layout: SandboxUserLayout, shell: any ShellRunning, currentUID: UInt32,
-        tools: SandboxUserTools, requirements: SandboxRequirements
+        tools: SandboxUserTools, requirements: SandboxRequirements, checkingSudo: Bool = true
     ) async throws -> SandboxUserStatus {
         let manifest: SandboxUserManifest?
         do {
@@ -101,7 +112,7 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
             if lock?.kind != .file || lock?.owner != manifest.ownerUID {
                 problems.append("\(account.lockFile) is missing or not yours")
             }
-            if problems.isEmpty {
+            if problems.isEmpty, checkingSudo {
                 let probe = try await shell.run(
                     SandboxSudoers.argv(user: account.name), input: Data("exit 0\n".utf8),
                     cwd: URL(fileURLWithPath: "/"), timeout: 30)

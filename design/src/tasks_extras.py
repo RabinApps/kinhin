@@ -34,7 +34,7 @@ page("Fleet")
 def inst_row(n,src,kind,state,sc): return row(n,hrow(trig(src),iso(kind),chip(state,sc),fill=False,gap=6),"")
 fl=head("Fleet","Instances now running",sbtn("Pause"))+card("Instances","Each row shows where the work came from and how it is isolated.",
   inst_row("vm-a1","CI job · acme/api","vm","running",OK)+inst_row("vm-a2","CI job · acme/web","vm","warm",TX2)
- +inst_row("task-91c2","task · sync-assets","vm","running",OK)+inst_row("sbx-7f10","task · nightly-backup","sandbox","running",OK)
+ +inst_row("task-91c2","task · sync-assets","vm","running",OK)+inst_row("sbx-7f10","task · nightly-backup","sandbox-user","running",OK)
  +inst_row("host-3","CI job · acme/legacy","none","running",WARN)+status("host-3 runs unisolated. Open Isolation to move it into a sandbox.","warn"))
 render(window(0,"Fleet · isolation badges",fl,h=520),0,8300,"fleet iso")
 dedupe("Fleet")

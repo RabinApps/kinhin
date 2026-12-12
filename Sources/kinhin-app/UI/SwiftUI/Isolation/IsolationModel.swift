@@ -11,12 +11,17 @@ final class IsolationModel {
     @ObservationIgnored var probe: @Sendable () async throws -> [SandboxRequirements.Check] = {
         try await SandboxRequirements().probe().checks
     }
+    @ObservationIgnored var sandboxUserProbe: @Sendable () async throws -> SandboxUserReadiness = {
+        try await SandboxUserReadiness.probe()
+    }
     @ObservationIgnored var onOpenConfig: () -> Void = {}
 
     private(set) var config: KinhinConfig?
     private(set) var configError: String?
     /// Nil while the sandbox requirements are being probed.
     private(set) var checks: [SandboxRequirements.Check]?
+    /// Nil while the sandbox users are being looked for.
+    private(set) var sandboxUser: SandboxUserReadiness?
     var profile = SandboxProfile.generic
 
     var engineMissing: Bool { checks?.contains { !$0.ok } ?? false }
@@ -36,6 +41,17 @@ final class IsolationModel {
         } catch {
             // Only cancellation throws; the next load probes again.
             checks = nil
+        }
+        await checkSandboxUser()
+    }
+
+    /// Again whenever the app comes back to the front, which is after a command was run in Terminal.
+    func checkSandboxUser() async {
+        do {
+            sandboxUser = try await sandboxUserProbe()
+        } catch {
+            // Only cancellation throws; the next load probes again.
+            sandboxUser = nil
         }
     }
 

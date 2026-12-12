@@ -6,30 +6,51 @@ struct NewTaskSheet: View {
     @Bindable var form: NewTaskForm
     let add: () -> Void
     let cancel: () -> Void
+    /// The fields' natural height, so the sheet is only as tall as they are, up to what the screen holds.
+    @State private var fieldsHeight: CGFloat = 640
+
+    /// The sheet's title, footer and padding, and the window chrome above it.
+    private static let chromeHeight: CGFloat = 180
+
+    private var fieldsLimit: CGFloat {
+        (NSScreen.main?.visibleFrame.height ?? 900) - Self.chromeHeight
+    }
 
     var body: some View {
         SheetScaffold(title: "New task") {
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                field(Text("Name")) {
-                    TextField("Name", text: $form.name).accessibilityIdentifier("task-form-name")
-                }
-                field(Text("Command or script")) {
-                    TextField("Command or script", text: $form.command)
-                        .accessibilityIdentifier("task-form-command")
-                }
-                schedule
-                policies
-                isolation
-                HStack(alignment: .top, spacing: Spacing.xl) {
-                    StepperRow("Timeout (min)", value: $form.timeoutMinutes, in: 1...10_080)
-                    StepperRow("Retries", value: $form.retries, in: 0...TaskDefinition.maxRetries)
-                }
-                if let error = form.saveError ?? form.problem { StatusText(verbatim: error, style: .error) }
+            ScrollView {
+                fields
+                    .padding(.horizontal, Spacing.xs)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { fieldsHeight = $0 }
             }
+            .padding(.horizontal, -Spacing.xs)
+            .frame(height: min(fieldsHeight, fieldsLimit))
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(fieldsHeight > fieldsLimit ? .visible : .automatic)
         } footer: {
             SheetConfirmFooter("Add Task", canConfirm: form.canAdd, confirm: add, cancel: cancel)
         }
         .onChange(of: form.draft()) { form.saveError = nil }
+    }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            field(Text("Name")) {
+                TextField("Name", text: $form.name).accessibilityIdentifier("task-form-name")
+            }
+            field(Text("Command or script")) {
+                TextField("Command or script", text: $form.command)
+                    .accessibilityIdentifier("task-form-command")
+            }
+            schedule
+            policies
+            isolation
+            HStack(alignment: .top, spacing: Spacing.xl) {
+                StepperRow("Timeout (min)", value: $form.timeoutMinutes, in: 1...10_080)
+                StepperRow("Retries", value: $form.retries, in: 0...TaskDefinition.maxRetries)
+            }
+            if let error = form.saveError ?? form.problem { StatusText(verbatim: error, style: .error) }
+        }
     }
 
     private func field(_ label: Text, @ViewBuilder _ control: () -> some View) -> some View {
@@ -119,7 +140,29 @@ struct NewTaskSheet: View {
                 "A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts."
             )
         } else {
-            HintText("No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts.")
+            sandbox
+        }
+    }
+
+    /// "Sandboxed" from this sheet leaves `isolation:` strict, so it runs as a sandbox user and is refused without one.
+    private var sandbox: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HintText(
+                "Runs as a separate sandbox user, not as you, so it can't read your processes. No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. To run it as you instead, set `isolation: shared` in config.yaml."
+            )
+            if let readiness = form.sandboxUser {
+                if readiness.state == .ready {
+                    StatusText(text: "The sandbox users are installed.", style: .ok)
+                } else {
+                    SandboxUserNotice(readiness: readiness)
+                }
+            } else {
+                StatusText(text: "Checking the sandbox users…")
+            }
+        }
+        .task { await form.checkSandboxUser() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await form.checkSandboxUser() }
         }
     }
 }

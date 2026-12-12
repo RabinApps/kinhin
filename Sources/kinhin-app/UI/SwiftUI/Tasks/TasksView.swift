@@ -186,7 +186,7 @@ struct TaskRowView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("task-row-\(row.id)")
-            IsolationBadge(mode: row.task.runMode).frame(width: 96, alignment: .leading)
+            IsolationBadge(task: row.task).frame(width: 112, alignment: .leading)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 HintText(verbatim: row.nextRun.map { AppFormat.relative($0) } ?? "—")
             }

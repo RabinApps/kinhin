@@ -34,9 +34,45 @@ eng=card("Sandbox engine","kinhin uses Anthropic's open-source sandbox-runtime (
   row("srt","0.0.83 ✓")+row("Node.js","22.14 ✓","Needs 22.12 or newer")+row("ripgrep","14.1 ✓")
  +T("Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships.",12,400,TX2,fill=True))
 host=card("Host (this Mac)","Tasks and routes that run directly on your Mac.",row("legacy-script",chip("Unisolated",ERR)))
+# The sandbox users card, and the notice it shares with the New Task sheet (sandbox_user.py).
+INSTALL='sudo "$(command -v kinhin)" sandbox install'
+TOOLS='/opt/homebrew/bin/brew install node ripgrep && PATH="/opt/homebrew/bin:$PATH" /opt/homebrew/bin/npm install -g --prefix /opt/homebrew @anthropic-ai/sandbox-runtime@0.0.83'
+UNREACHABLE=["node is not installed where the sandbox users can reach it (/usr/local or /opt/homebrew)",
+             "srt is not installed where the sandbox users can reach it (/usr/local or /opt/homebrew)"]
+def shell(cmd):  # like code(), but a long command wraps
+    return f'<Frame flex="col" w="fill" p={{10}} rounded={{6}} bg="{BG}" stroke="{BOR}">{T(cmd,12,400,TX2,fill=True)}</Frame>'
+def command(caption,cmd):
+    return vcol(hrow(T(caption,12,400,TX2,fill=True),sbtn("Copy command")),shell(cmd),gap=4)
+def notice(state):
+    missing=state in ("missing","tools","de")
+    if state=="de":
+        return vcol(banner("warn","Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt."),
+            hrow(T("Im Terminal installieren:",12,400,TX2,fill=True),sbtn("Befehl kopieren")),shell(INSTALL),gap=8)
+    text=("The sandbox users aren't installed. Strict sandboxed tasks are refused until they are." if missing
+          else "The sandbox users aren't ready. Strict sandboxed tasks may be refused.")
+    problems={"tools":UNREACHABLE,"broken":["the user _kinhinsb2 is missing or changed"],
+              "unreachable":UNREACHABLE[1:],"other":["the sandbox users are installed for sam, not for you"]}.get(state,[])
+    parts=[banner("warn",text)]+[status(p,"error") for p in problems]
+    if state in ("tools","unreachable"): parts.append(command("First, install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):" if missing else "Install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):",TOOLS))
+    if missing: parts.append(command("Install the sandbox users in Terminal:",INSTALL))
+    if state=="broken": parts.append(command("Repair them in Terminal:",INSTALL))
+    return vcol(*parts,gap=8)
+def users_card(state):
+    chips={"ready":chip("Installed",OK),"missing":chip("Not installed",TX2),"tools":chip("Not installed",TX2),
+           "de":chip("Nicht installiert",TX2)}
+    if state=="checking": body=T("Checking the sandbox users…",12,400,TX2)
+    else:
+        body=row("Status",chips.get(state,chip("Needs attention",WARN)))
+        if state=="ready":
+            body+=row("_kinhinsb1",chip("Idle",TX2),"uid 450")+row("_kinhinsb2",chip("Busy",ACC),"uid 451")
+            body+=T("The app never runs sudo. kinhin sandbox status also checks that sudo lets you run as them.",12,400,TX2,fill=True)
+        else:
+            body+=notice(state)+T("The app never runs sudo. Run these commands yourself.",12,400,TX2,fill=True)
+    about=T("Tasks with isolation: strict and runtime: sandboxed run as one of these macOS users, not as you, so they can't read your processes.",12,400,TX2,fill=True)
+    return card("Sandbox users","",about+body)
 BLOCKS=[head("Isolation","How jobs and tasks are kept apart from your Mac and from each other."),
   banner("warn","Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed."),
-  tiers,jobs,prof,cache,eng,host]
+  tiers,jobs,prof,cache,eng,users_card("ready"),host]
 if __name__=="__main__":
     page("Isolation");clear("Isolation")
     render(window("Isolation","Isolation · full page","".join(BLOCKS),h=1700),0,0,"isolation")

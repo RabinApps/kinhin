@@ -17,13 +17,13 @@ final class SandboxUserStatusTests: XCTestCase {
         tools.remove()
     }
 
-    private func status(uid: UInt32 = 501) async throws -> SandboxUserStatus {
+    private func status(uid: UInt32 = 501, checkingSudo: Bool = true) async throws -> SandboxUserStatus {
         try await SandboxUserStatus.probe(
             system: pool.system, layout: pool.layout, shell: tools.shell, currentUID: uid,
             tools: SandboxUserTools(
                 item: { _ in SandboxFileItem(kind: .directory, owner: 0, group: 0, mode: 0o755) },
                 resolve: { $0 }, unreachable: []),
-            requirements: tools.requirements())
+            requirements: tools.requirements(), checkingSudo: checkingSudo)
     }
 
     func testReportsNotInstalledThenInstalledThenBroken() async throws {
@@ -51,5 +51,20 @@ final class SandboxUserStatusTests: XCTestCase {
         XCTAssertTrue(broken.problems.joined().contains("a password is required"), "\(broken.problems)")
         XCTAssertTrue(broken.problems.joined().contains("_kinhinsb2 is missing"), "\(broken.problems)")
         XCTAssertEqual(broken.fix, SandboxUserStatus.installCommand)
+    }
+
+    func testWithoutTheSudoCheckNothingRunsThroughSudo() async throws {
+        try pool.install()
+        let found = try await status(checkingSudo: false)
+        XCTAssertTrue(found.ok, "\(found.problems)")
+        XCTAssertEqual(found.users.count, 2)
+        XCTAssertFalse(tools.shell.calls.flatMap { $0 }.contains { $0.contains("sudo") }, "\(tools.shell.calls)")
+    }
+
+    func testTheToolsCommandInstallsThePinnedSrtOutsideTheHomeFolder() {
+        let command = SandboxUserStatus.toolsInstallCommand
+        XCTAssertTrue(command.hasPrefix("/opt/homebrew/bin/brew "), command)
+        XCTAssertTrue(command.contains("/opt/homebrew/bin/npm install -g --prefix /opt/homebrew "), command)
+        XCTAssertTrue(command.hasSuffix("sandbox-runtime@\(SandboxRequirements.srtVersion)"), command)
     }
 }

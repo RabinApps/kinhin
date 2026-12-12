@@ -24,6 +24,7 @@ struct IsolationView: View {
                     SandboxProfileCard(model: model)
                     cache
                     engine
+                    SandboxUsersCard(model: model)
                     host
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,6 +33,9 @@ struct IsolationView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task { await model.reload() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.checkSandboxUser() }
+        }
     }
 
     // MARK: - Levels
