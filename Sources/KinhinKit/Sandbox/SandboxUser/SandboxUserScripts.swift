@@ -1,0 +1,126 @@
+import Foundation
+
+/// The scripts a sandbox user's shell reads on stdin. Each begins by checking that it is that user, so a mistake
+/// about who runs it can end no processes and remove no files.
+enum SandboxUserScripts {
+    static let darwinTempPrefix = "kinhin-darwin-temp="
+
+    static func workDirectory(_ account: SandboxUserAccount) -> String { "\(runDirectory(account))/work" }
+    static func runDirectory(_ account: SandboxUserAccount) -> String { "\(account.home)/run" }
+
+    static func quoted(_ value: String) -> String { SrtLauncher.quoted(value) }
+
+    static func guardLines(_ account: SandboxUserAccount) -> [String] {
+        [
+            "[ \"$(/usr/bin/id -u)\" = \(quoted(String(account.uid))) ] && "
+                + "[ \"$(/usr/bin/id -un)\" = \(quoted(account.name)) ] || "
+                + "{ echo 'kinhin: not the sandbox user' >&2; exit 97; }",
+            "cd / || exit 96",
+            // `sudo` is started with an empty environment.
+            "export PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+        ]
+    }
+
+    /// Ends every process of the user except this shell. Twice, for one that was being started during the first.
+    static let killLines = ["kill -9 -1 2>/dev/null", "/bin/sleep 0.2", "kill -9 -1 2>/dev/null"]
+
+    /// Removes what is in `directory`, leaving it. Links are removed, never followed: `-P` throughout, and `find`
+    /// without `-L`. A run may have set flags, ACLs and modes to keep a file, so those are taken off first, the
+    /// folders' before `find` goes into them.
+    static func emptyLines(_ directory: String) -> [String] {
+        let path = quoted(directory)
+        return [
+            "/usr/bin/find -P \(path) -type d -exec /usr/bin/chflags nouchg,nouappnd {} \\; "
+                + "-exec /bin/chmod -N {} \\; -exec /bin/chmod u+rwx {} \\;",
+            "/usr/bin/chflags -R -P nouchg,nouappnd \(path) 2>/dev/null",
+            "/bin/chmod -R -P -N \(path) 2>/dev/null",
+            "/bin/chmod -R -P u+rwX \(path) 2>/dev/null",
+            "/usr/bin/find -P \(path) -mindepth 1 -delete",
+        ]
+    }
+
+    static func endProcesses(_ account: SandboxUserAccount) -> String {
+        program(guardLines(account) + killLines + ["exit 0"])
+    }
+
+    /// Run before and after every run: ends the user's processes and removes its files. Exits 95 when the home is
+    /// not empty afterwards, and the user is then not used. Prints the user's Darwin temp directory.
+    static func clean(_ account: SandboxUserAccount) -> String {
+        var lines = guardLines(account)
+        // Only when there is one: neither may be left to start something after this.
+        lines.append("if [ -n \"$(/usr/bin/crontab -l 2>/dev/null)\" ]; then /usr/bin/crontab -r; fi")
+        lines += killLines
+        lines += emptyLines(account.home)
+        lines.append(
+            "/usr/bin/find -P /private/tmp /private/var/tmp /Users/Shared -mindepth 1 "
+                + "-user \(account.uid) -delete 2>/dev/null")
+        lines += [
+            "for name in DARWIN_USER_TEMP_DIR DARWIN_USER_CACHE_DIR; do",
+            "  dir=\"$(/usr/bin/getconf \"$name\")\"",
+            "  case \"$dir\" in /var/folders/?*|/private/var/folders/?*) "
+                + "/usr/bin/find -P \"$dir\" -mindepth 1 -delete 2>/dev/null ;; esac",
+            "done",
+            "printf '\(darwinTempPrefix)%s\\n' \"$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)\"",
+            "[ -z \"$(/usr/bin/find -P \(quoted(account.home)) -mindepth 1 -print -quit)\" ] || exit 95",
+            "exit 0",
+        ]
+        return program(lines)
+    }
+
+    /// The Darwin temp directory `clean` printed, without a trailing slash, when it looks like one.
+    static func darwinTemp(in output: String) -> String? {
+        guard let line = output.split(separator: "\n").last(where: { $0.hasPrefix(darwinTempPrefix) }) else {
+            return nil
+        }
+        var path = String(line.dropFirst(darwinTempPrefix.count))
+        if path.hasSuffix("/") { path.removeLast() }
+        guard path.range(of: #"^(/private)?/var/folders/[A-Za-z0-9_+./-]+$"#, options: .regularExpression) != nil,
+            !path.split(separator: "/").contains("..")
+        else { return nil }
+        return path
+    }
+
+    /// Writes the run's files as the sandbox user and starts `srt` on them. Every value arrives in this text, read
+    /// from stdin, and is written with the shell's own `printf`, so none is an argument or a variable of a process
+    /// outside the sandbox.
+    static func run(
+        _ account: SandboxUserAccount, plan: SrtLauncher.Plan, directory: SandboxTaskDirectory,
+        secrets: [String: String], allowRead: [String]
+    ) -> String {
+        var lines = ["exec 2>&1"] + guardLines(account) + ["umask 077"]
+        for path in allowRead {
+            let message =
+                "kinhin: the sandbox user cannot read the allow_read path \(path); it can read no home "
+                + "folder. Move the files, or use isolation: shared"
+            lines.append("[ -r \(quoted(path)) ] || { printf '%s\\n' \(quoted(message)); exit 125; }")
+        }
+        let folders =
+            [
+                directory.root, directory.work, directory.home, directory.temporary, directory.derivedData,
+                directory.shims, directory.gitTemplate,
+            ] + (secrets.isEmpty ? [] : [directory.secrets])
+        lines.append("/bin/mkdir -p \(folders.map { quoted($0.path) }.joined(separator: " ")) || exit 125")
+        var files = [(directory.settingsFile, plan.settings), (directory.script, plan.script)]
+        files.append((directory.supervisor, plan.supervisor))
+        files += plan.shims.map { (directory.shims.appendingPathComponent($0.name), $0.contents) }
+        files += secrets.sorted { $0.key < $1.key }.map {
+            (directory.secrets.appendingPathComponent($0.key), Data($0.value.utf8))
+        }
+        for (url, contents) in files {
+            let text = String(decoding: contents, as: UTF8.self)
+            lines.append("printf '%s' \(quoted(text)) > \(quoted(url.path)) || exit 125")
+        }
+        for shim in plan.shims {
+            lines.append("/bin/chmod 700 \(quoted(directory.shims.appendingPathComponent(shim.name).path)) || exit 125")
+        }
+        lines.append(plan.argv.map(quoted).joined(separator: " "))
+        lines.append("exit $?")
+        return program(lines)
+    }
+
+    /// The braces make the shell read the whole program before it runs any of it, so a command that reads stdin
+    /// gets nothing instead of the rest of the script.
+    private static func program(_ lines: [String]) -> String {
+        "{\n" + lines.joined(separator: "\n") + "\n} </dev/null\n"
+    }
+}

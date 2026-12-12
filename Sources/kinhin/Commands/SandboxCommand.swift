@@ -1,0 +1,112 @@
+import Foundation
+import KinhinKit
+
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
+/// `kinhin sandbox install|uninstall|status`: the separate macOS user `isolation: strict` tasks with
+/// `runtime: sandboxed` run as. `install` and `uninstall` are run once with sudo; they read no config, write no log
+/// and run no program the caller can write.
+enum SandboxCommand {
+    static let usage = "usage: kinhin sandbox install|uninstall|status (see kinhin sandbox --help)"
+
+    static func run(_ rest: [String], subcommand: String?) async throws {
+        switch subcommand {
+        case "install": try install(rest)
+        case "uninstall": try uninstall(rest)
+        case "status": try await status(rest)
+        default: fail(usage, exit: .usage)
+        }
+    }
+
+    /// Who the command is for and what it is allowed to do; tests replace it.
+    struct Host {
+        var system: any SandboxUserSystem = LiveSandboxUserSystem()
+        var effectiveUID: UInt32 = geteuid()
+        var environment: [String: String] = ProcessInfo.processInfo.environment
+        var current = SandboxInstallOwner(name: NSUserName(), uid: getuid())
+        var lookup: (String) -> UInt32? = { name in getpwnam(name).map { $0.pointee.pw_uid } }
+        /// What the sandbox users would not be able to run.
+        var toolProblems: () -> [String] = { SandboxUserStatus.toolProblems() }
+        var say: (String) -> Void = { print($0) }
+    }
+
+    static func install(_ rest: [String], host: Host = Host()) throws {
+        let count: Int
+        if let raw = flag("--users", in: rest) {
+            guard let number = Int(raw) else { fail("--users takes a number, got '\(raw)'", exit: .usage) }
+            count = number
+        } else {
+            count = SandboxUserLayout.defaultPoolSize
+        }
+        try requireMac()
+        let owner = try SandboxInstallOwner.resolve(
+            effectiveUID: host.effectiveUID, environment: host.environment, current: host.current,
+            lookup: host.lookup)
+        let installer = SandboxUserInstaller(system: host.system)
+        let plan = try installer.installPlan(owner: owner, users: count)
+        try carryOut(plan, with: installer, rest, host: host, command: "install")
+        for problem in host.toolProblems() { host.say("warning: \(problem)") }
+        if !hasFlag("--dry-run", in: rest) {
+            host.say("installed \(count) sandbox users for \(owner.name); check with `kinhin sandbox status`")
+        }
+    }
+
+    static func uninstall(_ rest: [String], host: Host = Host()) throws {
+        try requireMac()
+        let installer = SandboxUserInstaller(system: host.system)
+        let plan = try installer.uninstallPlan()
+        try carryOut(plan, with: installer, rest, host: host, command: "uninstall")
+    }
+
+    private static func carryOut(
+        _ plan: SandboxUserInstaller.Plan, with installer: SandboxUserInstaller, _ rest: [String], host: Host,
+        command: String
+    ) throws {
+        if hasFlag("--dry-run", in: rest) {
+            if !plan.steps.isEmpty { host.say("`sudo kinhin sandbox \(command)` would do this, as root:") }
+            for step in plan.steps { host.say(step.description) }
+        } else if !plan.steps.isEmpty {
+            guard host.effectiveUID == 0 else {
+                fail(
+                    "this needs root: sudo \"$(command -v kinhin)\" sandbox \(command) (--dry-run shows what it does)",
+                    exit: .general)
+            }
+            try installer.run(plan) { host.say($0.description) }
+        }
+        for note in plan.notes { host.say("note: \(note)") }
+    }
+
+    static func status(_ rest: [String]) async throws {
+        try requireMac()
+        let status = try await SandboxUserStatus.probe()
+        if hasFlag("--json", in: rest) {
+            try emitJSON(status)
+        } else if !hasFlag("--quiet", in: rest), !hasFlag("-q", in: rest) {
+            print(text(for: status))
+        }
+        ExitRule.finish(healthy: status.ok)
+    }
+
+    static func text(for status: SandboxUserStatus) -> String {
+        var lines: [String] = []
+        if status.installed {
+            lines.append("sandbox users installed for \(status.owner ?? "?")\(status.ok ? "" : ", with problems")")
+            lines += status.users.map { "  \($0.name) (uid \($0.uid))\($0.busy ? ", running a task" : "")" }
+        } else {
+            lines.append("sandbox users not installed: isolation: strict tasks with runtime: sandboxed are refused")
+        }
+        lines += status.problems.map { "problem: \($0)" }
+        if let fix = status.fix { lines.append("install with: \(fix)") }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func requireMac() throws {
+        #if !canImport(Darwin)
+            fail("the sandbox users exist on macOS only", exit: .general)
+        #endif
+    }
+}

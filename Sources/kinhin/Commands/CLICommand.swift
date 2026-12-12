@@ -39,6 +39,7 @@ enum CLICommand: Equatable, Hashable {
     case telemetry
     case alerts
     case task
+    case sandbox
     case support
     case issue
     case version
@@ -68,6 +69,8 @@ enum CLICommand: Equatable, Hashable {
         // command rather than auto-creating a starter the route couldn't use).
         if command == .toolchains, args.dropFirst().first == "detect" { return false }
         if command == .workflow || command == .video || command == .mobile { return false }
+        // Run with sudo: it must not leave a root-owned config in the caller's folders.
+        if command == .sandbox { return false }
         switch command {
         case .help, .version, .update, .support, .issue, .configInit, .keychainVerify:
             return false

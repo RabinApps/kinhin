@@ -249,6 +249,9 @@ struct KinhinCLI {
         case .task:
             try await TaskCommand.run(invocation.rest, subcommand: invocation.subcommand)
 
+        case .sandbox:
+            try await SandboxCommand.run(invocation.rest, subcommand: invocation.subcommand)
+
         case .support:
             print(SupportLinks.summary())
 

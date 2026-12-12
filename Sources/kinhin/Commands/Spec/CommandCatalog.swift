@@ -668,6 +668,41 @@ enum CommandCatalog {
             ],
             docs: "docs/alerts.md"),
         CommandSpec(
+            name: "sandbox",
+            command: .sandbox,
+            group: .running,
+            summary: "A separate macOS user for strict sandboxed tasks",
+            subcommands: [
+                CommandSpec(
+                    name: "install",
+                    command: .sandbox,
+                    summary: "Create the sandbox users (run with sudo)",
+                    flags: [
+                        .value("--users", "N", "How many tasks can run at once (default 2, at most 8)"),
+                        .bool("--dry-run", "Print what it would do as root, and change nothing"),
+                    ],
+                    details: [
+                        "Creates hidden users with no password, their own group, and a sudoers rule that lets you "
+                            + "run a shell as them and as nobody else. --dry-run needs no sudo."
+                    ]),
+                CommandSpec(
+                    name: "uninstall",
+                    command: .sandbox,
+                    summary: "Remove what install created (run with sudo)",
+                    flags: [.bool("--dry-run", "Print what it would do as root, and change nothing")]),
+                CommandSpec(
+                    name: "status",
+                    command: .sandbox,
+                    summary: "Whether the sandbox users are usable",
+                    flags: [jsonFlag, quietFlag]),
+            ],
+            details: [
+                "isolation: strict tasks with runtime: sandboxed run as these users, so they cannot read your "
+                    + "processes, environment or home. Exits 1 from status when they are missing or broken."
+            ],
+            docs: "docs/isolation.md",
+            requiresSubcommand: true),
+        CommandSpec(
             name: "task",
             command: .task,
             group: .running,

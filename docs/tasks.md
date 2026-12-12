@@ -48,7 +48,7 @@ tasks:
 | `run` | A shell command line. Each run starts in an empty working directory, so use absolute paths (`none`) or fetch what you need. | required |
 | `schedule` | `cron:` (five fields) with an optional IANA `timezone:`, or `every: 6h` (at least `1m`). Leave it out for a task you start by hand. | none |
 | `isolation` | `strict`, `shared` or `none`; see [where a task runs](#where-a-task-runs). | `strict` |
-| `runtime` | `tart`, `container` or `sandboxed`. `docker` is accepted by validation but refused when the task runs. | see below |
+| `runtime` | `tart`, `container` or `sandboxed` (under `strict` it needs the [sandbox users](isolation.md#a-separate-macos-user)). `docker` is accepted by validation but refused when the task runs. | see below |
 | `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. | `generic` |
 | `image` | Image for the VM or container. Needs `runtime` set to `tart` or `container`. | `tart`: the top-level `image:` |
 | `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
@@ -75,8 +75,9 @@ The directory is `0700` and each file `0600`. A file holds the Keychain value by
 The files are removed when the run ends. Every tier works this way, so a script that read `$API_TOKEN` has to read the
 file instead; there is no variable with the value. Names you set under `env:` are ordinary variables.
 
-A sandboxed task can read the [environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox),
-other tasks' included, so keep the value out of both:
+A sandboxed task that runs as your own user can read the
+[environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox), other tasks' included, so keep the
+value out of both:
 
 - Do not `export` it, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts it in `ps`).
 - Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
@@ -88,12 +89,15 @@ other tasks' included, so keep the value out of both:
 | ----------- | --------- | ------------- |
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
 | `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
-| `strict` | `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac |
-| `shared` | unset or `sandboxed` | in the task sandbox on this Mac |
+| `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox install` has made one |
+| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac, as your user |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
 | `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
 
-kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why.
+kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why. So a
+`strict` task with `runtime: sandboxed` fails, naming the install command, until the sandbox users are installed. That
+tier has not been [verified on a real Mac](isolation.md#a-separate-macos-user). `kinhin task list` shows where each task
+runs (`sandbox user`, `sandbox`, `VM`, `container`); the app shows both sandbox kinds as **Sandboxed**.
 
 ### VM and container runs
 
@@ -134,7 +138,8 @@ The sandbox needs Node.js 22.12 or later, ripgrep and one exact release of Anthr
 brew install node ripgrep && npm install -g @anthropic-ai/sandbox-runtime@0.0.83
 ```
 
-`kinhin doctor` checks these when a task or host route needs them. What the sandbox protects, and what it does not, is
+`kinhin doctor` checks these when a task or host route needs them. A task that runs as a sandbox user needs them
+installed system-wide, not under your home. What the sandbox protects, and what it does not, is
 in [Isolation](isolation.md#tier-b-the-task-sandbox). Read it before running anything you do not trust there.
 
 ## Running and watching tasks

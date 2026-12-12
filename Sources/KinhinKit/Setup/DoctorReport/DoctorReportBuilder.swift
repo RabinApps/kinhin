@@ -27,6 +27,8 @@ public struct DoctorReportBuilder: Sendable {
     /// The sandbox prerequisites (fixture). nil probes them when the config would use the sandbox, but only when the
     /// host health is live too, so a test that injects the health never runs `node`.
     let sandboxChecks: [SandboxRequirements.Check]?
+    /// The sandbox user's state (fixture). nil probes it, under the same condition as `sandboxChecks`.
+    let sandboxUserStatus: SandboxUserStatus?
     /// Whether the docker CLI is installed (fixture). nil infers it from an
     /// injected `dockerHealth`, else looks it up on PATH.
     let dockerInstalled: Bool?
@@ -86,6 +88,7 @@ public struct DoctorReportBuilder: Sendable {
         dockerImages: ImageInventory.RuntimeImages? = nil,
         hostHealth: RuntimeHealth? = nil,
         sandboxChecks: [SandboxRequirements.Check]? = nil,
+        sandboxUserStatus: SandboxUserStatus? = nil,
         dockerInstalled: Bool? = nil,
         osVersion: OperatingSystemVersion? = nil,
         softnetInstalled: Bool? = nil,
@@ -121,6 +124,7 @@ public struct DoctorReportBuilder: Sendable {
         self.dockerImages = dockerImages
         self.hostHealth = hostHealth
         self.sandboxChecks = sandboxChecks
+        self.sandboxUserStatus = sandboxUserStatus
         self.dockerInstalled = dockerInstalled
         self.osVersion = osVersion
         self.softnetInstalled = softnetInstalled
@@ -319,6 +323,12 @@ public struct DoctorReportBuilder: Sendable {
             resolvedSandboxChecks = try? await SandboxRequirements().probe().checks
         }
         let sandboxSection = Self.sandboxSection(config: parsed, checks: resolvedSandboxChecks)
+        var resolvedSandboxUser = sandboxUserStatus
+        if resolvedSandboxUser == nil, hostHealth == nil, sandboxChecks == nil {
+            // Throws only CancellationError, as above.
+            resolvedSandboxUser = try? await SandboxUserStatus.probe()
+        }
+        let sandboxUserSection = Self.sandboxUserSection(config: parsed, status: resolvedSandboxUser)
         // Shared toolchain cache — directory state only (no live mounts probed).
         let cacheSection = Self.toolchainCacheSection(config: parsed)
 
@@ -373,7 +383,8 @@ public struct DoctorReportBuilder: Sendable {
             checks: status.checks,
             ready: status.ready && authReport.allGood && (security?.ok ?? true) && (alertsSection?.ok ?? true)
                 && (storageSection?.ok ?? true) && (tokenChecks?.allSatisfy(\.ok) ?? true)
-                && (sandboxSection.map { !$0.required || $0.ok } ?? true),
+                && (sandboxSection.map { !$0.required || $0.ok } ?? true)
+                && (sandboxUserSection.map { !$0.required || $0.status.ok } ?? true),
             capacity: capacitySection,
             tartBaseImage: tartBaseImageSection,
             security: security,
@@ -384,6 +395,7 @@ public struct DoctorReportBuilder: Sendable {
             imageToolchains: images.toolchains
         )
         report.sandbox = sandboxSection
+        report.sandboxUser = sandboxUserSection
         report.install = await install
         return report
     }

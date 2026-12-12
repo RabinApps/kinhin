@@ -14,4 +14,16 @@ extension DoctorReport {
         /// For host routes still in the warn-only release: what the sandbox would block. Empty otherwise.
         public let hostWouldBlock: [String]
     }
+
+    /// The separate sandbox user (`kinhin sandbox install`), present when it is installed or a task needs it.
+    public struct SandboxUserSection: Codable, Equatable, Sendable {
+        /// A task runs as it, so that task cannot start while `status.ok` is false (and the report is not `ready`).
+        public let required: Bool
+        public let status: SandboxUserStatus
+
+        public init(required: Bool, status: SandboxUserStatus) {
+            self.required = required
+            self.status = status
+        }
+    }
 }

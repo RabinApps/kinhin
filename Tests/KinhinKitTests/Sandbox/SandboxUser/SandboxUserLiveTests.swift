@@ -1,0 +1,71 @@
+import XCTest
+
+@testable import KinhinKit
+
+/// Runs a real task as a sandbox user. Skipped unless `KINHIN_LIVE_SANDBOX_USER=1` and the users are installed for
+/// you (`kinhin sandbox install`).
+final class SandboxUserLiveTests: XCTestCase {
+    func testARealRunCannotReadYourProcessesOrHomeAndIsWipedAfterwards() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(environment["KINHIN_LIVE_SANDBOX_USER"] == "1", "set KINHIN_LIVE_SANDBOX_USER=1")
+        let status = try await SandboxUserStatus.probe()
+        try XCTSkipUnless(status.installed, "the sandbox users are not installed")
+        XCTAssertTrue(status.ok, "\(status.problems)")
+
+        // A process of yours with a variable in its environment. Node, because system programs hide theirs.
+        let node = try XCTUnwrap(SandboxUserTools.locate("node"))
+        let marker = "kinhin-live-\(UUID().uuidString)"
+        let bystander = Process()
+        bystander.executableURL = URL(fileURLWithPath: node)
+        bystander.arguments = ["-e", "setTimeout(() => {}, 120000)"]
+        bystander.environment = ["KINHIN_MARKER": marker]
+        try bystander.runWithClearSignalMask()
+        defer { bystander.terminate() }
+        let mine = try await Shell().run(["/bin/ps", "eww", "-p", String(bystander.processIdentifier)])
+        XCTAssertTrue(mine.stdout.contains(marker), "the control: you can read it")
+
+        let task = TaskDefinition(
+            name: "live",
+            run: """
+                id -un
+                KINHIN_CONTROL=kinhin-own \(node) -e 'setTimeout(() => {}, 5000)' &
+                sleep 1
+                echo "own=$(ps eww -ax | grep -c 'KINHIN_CONTROL=[k]inhin-own')"
+                echo "yours=$(ps eww -ax | grep -c 'KINHIN_MARKER=[k]inhin-live')"
+                ls \(SrtLauncher.quoted(NSHomeDirectory())) >/dev/null 2>&1 && echo home-readable || echo home-denied
+                cat "$KINHIN_SECRETS_DIR/TOKEN"; echo
+                echo "clipboard=$(pbpaste 2>/dev/null | wc -c | tr -d ' ')"
+                echo kept > report.txt
+                nohup sleep 300 >/dev/null 2>&1 &
+                """,
+            runtime: .sandboxed)
+        let executor = SandboxUserTaskExecutor()
+        let execution = try await executor.start(
+            TaskExecutionRequest(
+                task: task, runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:],
+                secrets: ["TOKEN": "live-secret"]))
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        let code = try await execution.wait()
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent(marker, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: destination) }
+        let copied = try await execution.collectArtifacts(matching: ["report.txt"], into: destination)
+        await execution.destroy()
+
+        XCTAssertEqual(code, 0, output)
+        let lines = output.split(separator: "\n").map(String.init)
+        XCTAssertTrue(lines.first?.hasPrefix("_kinhinsb") == true, output)
+        XCTAssertFalse(lines.contains("own=0"), "the control: the task can read its own user's variables: \(output)")
+        XCTAssertTrue(lines.contains("yours=0"), "your variables are not readable: \(output)")
+        XCTAssertTrue(lines.contains("home-denied"), output)
+        XCTAssertTrue(lines.contains("live-secret"), output)
+        XCTAssertTrue(lines.contains("clipboard=0"), output)
+        XCTAssertEqual(copied, ["report.txt"])
+        let accounts = try executor.installedAccounts()
+        XCTAssertFalse(accounts.contains(where: SandboxUserSlot.isDirty), "every user was cleaned")
+        for account in accounts {
+            let left = try await Shell().run(["/usr/bin/pgrep", "-U", String(account.uid), "-x", "sleep"])
+            XCTAssertEqual(left.exitCode, 1, "a background process survived: \(left.stdout)")
+        }
+    }
+}

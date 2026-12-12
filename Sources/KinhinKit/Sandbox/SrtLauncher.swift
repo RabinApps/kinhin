@@ -24,6 +24,22 @@ public struct SrtLauncher: Sendable {
         self.callerEnvironment = callerEnvironment
     }
 
+    /// A run's files and command line, not yet written anywhere.
+    struct Plan: Sendable, Equatable {
+        var policy: SandboxPolicy
+        var settings: Data
+        var script: Data
+        var supervisor: Data
+        /// Wrappers to put in `directory.shims`, executable.
+        var shims: [Shim]
+        var argv: [String]
+    }
+
+    struct Shim: Sendable, Equatable {
+        var name: String
+        var contents: Data
+    }
+
     /// Prepares `script` (shell text) to run in `directory`. `environment` is the run's own variables, which go into
     /// the script file, never onto a command line. `secrets` become files the run finds through `KINHIN_SECRETS_DIR`.
     public func prepare(
@@ -35,19 +51,34 @@ public struct SrtLauncher: Sendable {
         let tools = try await requirements.resolve()
         try directory.create()
         try SandboxReaper(directory: directory).prepare()
+        let plan = try plan(
+            script: script, environment: environment, profile: profile, directory: directory, tools: tools,
+            allowedDomains: allowedDomains, isolatedFrom: isolatedFrom, hasSecrets: !secrets.isEmpty,
+            allowRead: allowRead)
+        try Paths.writePrivateFile(plan.settings, to: directory.settingsFile)
+        for shim in plan.shims {
+            let url = directory.shims.appendingPathComponent(shim.name)
+            try Paths.writePrivateFile(shim.contents, to: url)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        }
+        if !secrets.isEmpty { try TaskSecretFiles.write(secrets, to: directory.secrets) }
+        try Paths.writePrivateFile(plan.script, to: directory.script)
+        try Paths.writePrivateFile(plan.supervisor, to: directory.supervisor)
+        return Launch(argv: plan.argv, policy: plan.policy)
+    }
+
+    /// What `prepare` writes, for a caller that has to write it as another user.
+    func plan(
+        script: String, environment: [String: String], profile: SandboxProfile, directory: SandboxTaskDirectory,
+        tools: SandboxRequirements.Tools, allowedDomains: [String], isolatedFrom: [String], hasSecrets: Bool,
+        allowRead: [String]
+    ) throws -> Plan {
         let policy = SandboxPolicy.make(
             profile, directory: directory, host: host, allowedDomains: allowedDomains, isolatedFrom: isolatedFrom,
             tools: [tools.node, tools.ripgrep, tools.srt], allowRead: allowRead)
-        try Paths.writePrivateFile(try SrtSettings(policy: policy).encoded(), to: directory.settingsFile)
-        if profile == .xcode {
-            try writeShims(into: directory)
-        }
 
         var environment = environment
-        if !secrets.isEmpty {
-            try TaskSecretFiles.write(secrets, to: directory.secrets)
-            environment[TaskSecretFiles.variable] = directory.secrets.path
-        }
+        if hasSecrets { environment[TaskSecretFiles.variable] = directory.secrets.path }
 
         // Before the run's own variables, which win.
         var lines = ["exec 2>&1", "export GIT_TEMPLATE_DIR=\(Self.quoted(directory.gitTemplate.path))"]
@@ -65,9 +96,11 @@ public struct SrtLauncher: Sendable {
             lines.append("export \(name)=\(Self.quoted(value))")
         }
         lines.append(script)
-        try Paths.writePrivateFile(Data((lines.joined(separator: "\n") + "\n").utf8), to: directory.script)
-        try Paths.writePrivateFile(Data(Self.supervisorScript.utf8), to: directory.supervisor)
-        return Launch(argv: argv(tools: tools, policy: policy, directory: directory), policy: policy)
+        return Plan(
+            policy: policy, settings: try SrtSettings(policy: policy).encoded(),
+            script: Data((lines.joined(separator: "\n") + "\n").utf8), supervisor: Data(Self.supervisorScript.utf8),
+            shims: profile == .xcode ? shims(for: directory) : [],
+            argv: argv(tools: tools, policy: policy, directory: directory))
     }
 
     /// `env -i` with the run's HOME and a PATH that has Node's directory (launchd's PATH does not, and `srt` starts
@@ -114,7 +147,7 @@ public struct SrtLauncher: Sendable {
 
     /// `swift` and `xcodebuild` wrappers early on PATH. Both tools start a sandbox of their own, which cannot nest
     /// inside this one, and both keep caches under the real home unless told otherwise.
-    private func writeShims(into directory: SandboxTaskDirectory) throws {
+    private func shims(for directory: SandboxTaskDirectory) -> [Shim] {
         let derived = Self.quoted(directory.derivedData.path)
         let packages = Self.quoted(directory.derivedData.appendingPathComponent("SourcePackages").path)
         let spm = { (name: String) in
@@ -145,11 +178,7 @@ public struct SrtLauncher: Sendable {
                 -IDEPackageSupportDisablePluginExecutionSandbox=1 "$@"
 
             """
-        for (name, text) in [("swift", swift), ("xcodebuild", xcodebuild)] {
-            let url = directory.shims.appendingPathComponent(name)
-            try Paths.writePrivateFile(Data(text.utf8), to: url)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
-        }
+        return [("swift", swift), ("xcodebuild", xcodebuild)].map { Shim(name: $0.0, contents: Data($0.1.utf8)) }
     }
 
     static func quoted(_ value: String) -> String {

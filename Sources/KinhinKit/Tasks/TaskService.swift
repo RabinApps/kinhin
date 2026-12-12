@@ -62,6 +62,8 @@ public struct TaskOverview: Codable, Sendable, Equatable {
     public var run: String
     public var schedule: String?
     public var isolation: TaskIsolation
+    /// `TaskDefinition.runsIn`.
+    public var runsIn: String
     public var enabled: Bool
     public var nextRun: Date?
     public var lastStatus: TaskRunStatus?
@@ -76,7 +78,7 @@ public struct TaskOverview: Codable, Sendable, Equatable {
             let enabled = !disabled.contains(task.name)
             return TaskOverview(
                 name: task.name, run: task.run, schedule: task.schedule?.summary, isolation: task.isolation,
-                enabled: enabled, nextRun: enabled && task.schedule != nil ? state?.nextRun : nil,
+                runsIn: task.runsIn, enabled: enabled, nextRun: enabled && task.schedule != nil ? state?.nextRun : nil,
                 lastStatus: state?.lastStatus, lastRunAt: state?.lastRunAt, lastRunID: state?.lastRunID)
         }
     }

@@ -14,6 +14,7 @@ How strongly kinhin separates one job or task from another and from your Mac: wh
 | ---- | -------- | -------------- | ---------- |
 | **A. VM** | A Tart VM (macOS or Linux) or an Apple `container` microVM | A read-only base image | Code you do not trust |
 | **B. Sandbox** | A macOS Seatbelt sandbox around one task, with private HOME, temp and working directories | The kernel, your user account and everything the policy does not deny | Tasks and scripts you mostly trust. Tasks only, not CI jobs |
+| **B, separate user** | The same sandbox, run as a [sandbox user](#a-separate-macos-user) of its own | The kernel and what any user of this Mac can read | Strict tasks without a VM slot |
 | **C. None** | The user that runs kinhin | Everything | Code you fully trust |
 
 ## The `isolation:` setting for CI jobs
@@ -107,7 +108,8 @@ Apple's license allows only two macOS VMs at a time on a Mac ([why this matters]
 A [task](tasks.md) runs as a process on your Mac under Anthropic's
 [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) (`srt`), which generates a Seatbelt profile.
 Each run gets a private directory, deleted afterwards, and an environment holding only locale and terminal variables plus
-the task's own `env`; its `secrets` are [files](tasks.md#secrets) in that directory. There is no separate macOS user.
+the task's own `env`; its `secrets` are [files](tasks.md#secrets) in that directory. Under `isolation: shared` it runs as
+your own user; `isolation: strict` with `runtime: sandboxed` runs it as a [separate one](#a-separate-macos-user).
 
 | `profile` | Writable beyond the run's own directory | Network |
 | --------- | --------------------------------------- | ------- |
@@ -137,7 +139,7 @@ resolves and builds from nothing.
 
 - **Reading what is outside those folders,** such as `/Applications`, `/opt`, `/etc` and `/usr/local`, plus whatever
   you name in `allow_read:`. With any allowed host, a task can send what it reads there.
-- **Reading other processes.** A task can list your processes and read their arguments and environment variables.
+- **Reading other processes (as your own user).** A task can list your processes and read their arguments and environment variables.
   System binaries such as `/bin/sh` hide their variables; `node`, Python and Homebrew tools do not. So it can read
   another task's `env` while such a tool runs, and tokens your own programs inherited. A task's `secrets` are
   [files](tasks.md#secrets) in its own run directory, which other runs cannot read, unless the task's own script puts
@@ -159,6 +161,53 @@ other files of a task's choosing can still steer a tool run over them.
 `srt` is a beta research preview, so kinhin accepts one exact version (0.0.83). `sandbox-exec`, which it uses, is marked
 deprecated by Apple. kinhin's settings were checked on Apple Silicon with macOS 27 only.
 
+### A separate macOS user
+
+> **Not verified on a real Mac yet.** The install, the sudoers rule and a run as a sandbox user have unit tests against a
+> fake system only (`visudo -cf` accepts the rule). Nothing below has been attacked live.
+
+A task that Seatbelt confines but that runs as you can still read the environment and arguments of your other processes.
+Only another user, or a VM, stops that. `isolation: strict` with `runtime: sandboxed` therefore runs the task under `srt`
+as a user of its own, and is refused until you have installed those users once:
+
+```sh
+sudo "$(command -v kinhin)" sandbox install --dry-run   # what it would do; needs no sudo
+sudo "$(command -v kinhin)" sandbox install             # two users; --users N for up to 8
+kinhin sandbox status                                   # also part of `kinhin doctor`
+sudo "$(command -v kinhin)" sandbox uninstall
+```
+
+`install` runs as root, so it runs the `kinhin` binary you give `sudo`, which your own user may be able to change. No
+other kinhin code runs as root. It creates:
+
+- a group `_kinhinsb` and hidden users `_kinhinsb1`, `_kinhinsb2`, …, not in `staff`, with no password, no login shell
+  and so no login keychain, with ids between 450 and 499;
+- `/private/var/kinhin-sandbox`: a root-owned record of what it made, one home per user (mode 0700) and one lock file per
+  user that only you can open;
+- `/private/etc/sudoers.d/kinhin-sandbox`, checked with `visudo` before it is put in place. It lets you, and only you,
+  run `/bin/bash --noprofile --norc -s` as those users and nobody else, without a password.
+
+It refuses to go on if a user, group or rule of those names exists that kinhin did not create, and `uninstall` removes
+only what is still as `install` made it.
+
+The sandbox users cannot read your home folder, so **Node, ripgrep and `srt` must be installed system-wide**, in
+`/usr/local` or `/opt/homebrew`. One under your home (nvm, mise, fnm, `n`, a Homebrew in `~`) is not used, and neither is
+an Xcode kept there. `allow_read:` and local repositories under your home do not work for these tasks either: use
+`isolation: shared`, or keep the files somewhere every user can read.
+
+Each run takes one user, so no more tasks of this kind run at once than there are users. The script, variables and
+secrets reach the user on stdin, never as arguments, and artifacts come back the way they do from a VM. Before and after
+every run kinhin ends all of the user's processes and removes its files; a user that cannot be cleaned is not used, and
+what a killed kinhin left is cleaned at the daemon's next sweep.
+
+Limits of this tier:
+
+- The kernel is shared, and whatever every user of the Mac can read is readable, subject to the sandbox's own rules.
+- A run started with `sudo` stays in your login session's service namespace. Seatbelt limits which services a task can
+  look up; whether the clipboard and other per-session services are all out of reach has not been checked.
+- Any program running as you can use the sudoers rule to run a shell as a sandbox user. That user has no rights of its
+  own, but such a program can read what a running task holds.
+
 ## CI jobs on host routes
 
 `runtime: host` runs a job as your user, and **host jobs are never sandboxed**:
@@ -175,7 +224,8 @@ kinhin also refuses a host route unless every account is scoped to a single repo
 - Code you do not trust: leave `isolation:` unset (or `strict`), use Tart VMs, keep `share_cache` off, and read
   [Open-source projects](open-source.md) first.
 - Your own CI, where you want several runners per VM or a warm toolchain cache: `isolation: shared`.
-- Your own scheduled scripts: a VM if you have a slot free, otherwise the sandbox.
+- Your own scheduled scripts: a VM if you have a slot free, otherwise the sandbox (`strict` with a sandbox user, or
+  `shared` as yourself).
 - Work that needs your real home folder or signing identities: `none`, knowingly.
 
 `kinhin doctor` and the app report the posture ([Security](security.md#check-your-settings-with-doctor)). Neither yet
@@ -189,6 +239,7 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
 | --- | --- | --- |
 | Task sandbox (`srt` 0.0.83) | Decoy SSH key, unlisted home files, support directory, sibling run and its secret files, Keychain item; writes outside the run and to shared caches; detached processes; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading other processes' environment (`env:`, not secrets); the `.git` rename; reading and planting files in the temp directory under `xcode` |
+| Task sandbox as a sandbox user | Not attacked yet: unit tests with a fake system only | Unknown |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | A port on this Mac through the gateway; that the internet and SSH from the Mac still work. Multicast was checked by hand | Not yet attacked: other VMs, the LAN, IPv6 |
 | `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching the Mac and your LAN |
