@@ -211,13 +211,12 @@ handshake over stdio.
 socket are owner-only; plain http to a remote forge is refused unless opted in (loopback is allowed); a host route
 needs `--consent`; tokens never appear in command output or the log.
 
-**`OneJobGiteaTests`** (Gitea 1.23/1.24/1.26, Forgejo 11/15, Apple container or `KINHIN_E2E_LINUX_HOST=1` Docker):
-`isolation: strict` always registers with `--ephemeral`, and `gitea-runner`/`forgejo-runner` delete their own
-`.runner` registration file the moment they are handed a task, before the job's own script starts — on every server
-version, whatever the server actually honored. So a job cannot read that credential from disk on any of these
-versions (checked on every run), and with `max_runners: 1` a second queued job never lands on the first job's own
-instance either, enforced or not. The version-sensitive part is the warning: an unenforced server (Gitea < 1.24,
-Forgejo < 15) logs "one job per runner is not enforced" and `doctor --json` reports it; an enforced one does neither.
+**`OneJobGiteaTests`** (Gitea 1.23/1.24/1.26, Forgejo 11/15): registers under `isolation: strict` with
+`max_runners: 1` and runs two jobs from one workflow. It checks that the job's script finds no `.runner` registration
+file and that the second job does not land on the first job's instance. On an unenforced server (Gitea < 1.24,
+Forgejo < 15) the log and `doctor --json` must also report that one job per runner is not enforced; an enforced one
+reports neither. It does not check other places a credential could be read from, and it does not replay one. It has
+been run on Docker from a Linux host (`KINHIN_E2E_LINUX_HOST=1`), not yet on Apple container.
 
 **`OneJobGitLabTests`** (GitLab CE, gated like GitLab's own lifecycle lane on `KINHIN_E2E_HEAVY=1` or naming `gitlab`
 in `KINHIN_E2E_FORGES`): written and compiles; **not run** — this pass skipped it when the Mac's free memory was too
@@ -305,7 +304,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Healing on Gitea × Docker (`HealingTests`, 6 scenarios)   | Run, passing (2026-10-14)                                                  |
 | Healing, live on-device advisor (`KINHIN_E2E_AI=1`)       | Run, passing on macOS 27 with Apple Intelligence (2026-10-14)              |
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
-| One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`) | Run, passing (2026-12-12): the credential is unreadable and no second job reuses an instance on any version; only the unenforced-server warning differs |
+| One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`) | Run, passing (2026-12-12, Docker from a Linux host): no `.runner` file visible to the job, second job on another instance, warning only on unenforced servers |
 | One job per runner, GitLab CE (`OneJobGitLabTests`)       | Written, compiles, **not run**: skipped on a Mac too low on free memory for a second GitLab CE container at the time |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
 
