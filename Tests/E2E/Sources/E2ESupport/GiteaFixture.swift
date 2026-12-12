@@ -27,11 +27,11 @@ public actor GiteaFixture: ForgeFixture {
     /// `image` overrides the pinned (or `KINHIN_E2E_*_IMAGE`) default.
     public init(kind: ForgeKind, image: String? = nil) throws {
         guard kind == .gitea || kind == .forgejo else { throw E2EError.failed("\(kind) is not a Gitea-family forge") }
-        guard let address = E2E.lanAddress else { throw E2EError.unavailable("no LAN address for containers to reach") }
+        guard let address = E2E.forgeHost else { throw E2EError.unavailable("no LAN address for containers to reach") }
         self.kind = kind
         host = address
         port = try E2E.freePort()
-        containerName = "ke2e-\(kind.rawValue)-\(E2E.randomID())"
+        containerName = "\(E2E.namePrefix)-\(kind.rawValue)-\(E2E.randomID())"
         if kind == .gitea {
             self.image = image ?? E2E.flag("KINHIN_E2E_GITEA_IMAGE") ?? "gitea/gitea:1.24"
             binary = "gitea"
@@ -65,8 +65,8 @@ public actor GiteaFixture: ForgeFixture {
     public var token: String { adminToken }
 
     public func start() async throws {
-        var args = [
-            "run", "-d", "--name", containerName, "-p", "\(port):3000",
+        var args = ["run", "-d", "--name", containerName] + E2E.publish(port, to: 3000)
+        args += [
             "-e", "\(envPrefix)__security__INSTALL_LOCK=true",
             "-e", "\(envPrefix)__server__ROOT_URL=\(base)/",
             "-e", "\(envPrefix)__server__DOMAIN=\(host)",
@@ -128,23 +128,32 @@ public actor GiteaFixture: ForgeFixture {
     public nonisolated func jobLabels(for runtime: RuntimeKind) -> [String] { [runtime.runsOn] }
 
     public func pushWorkflow(name: String, labels: [String], nonce: String, script: String) async throws {
-        let indented = script.split(separator: "\n", omittingEmptySubsequences: false)
-            .map { "          \($0)" }.joined(separator: "\n")
-        let yaml = """
-            name: \(name)
-            on: [push]
-            jobs:
-              prove:
-                runs-on: \(labels.count == 1 ? labels[0] : "[" + labels.joined(separator: ", ") + "]")
-                steps:
-                  - name: run
-                    env:
-                      E2E_TOKEN: ${{ secrets.E2E_TOKEN }}
-                      E2E_NONCE: \(nonce)
-                      E2E_API: \(base)/api/v1/repos/\(owner)/\(repo)
-                    run: |
-            \(indented)
-            """
+        try await pushJobs(name: name, labels: labels, jobs: [(id: "prove", nonce: nonce, script: script)])
+    }
+
+    /// One workflow with a job per entry, so one push queues them all, in this order.
+    public func pushJobs(name: String, labels: [String], jobs: [(id: String, nonce: String, script: String)])
+        async throws
+    {
+        let runsOn = labels.count == 1 ? labels[0] : "[" + labels.joined(separator: ", ") + "]"
+        var yaml = "name: \(name)\non: [push]\njobs:\n"
+        for job in jobs {
+            let indented = job.script.split(separator: "\n", omittingEmptySubsequences: false)
+                .map { "          \($0)" }.joined(separator: "\n")
+            yaml += """
+                  \(job.id):
+                    runs-on: \(runsOn)
+                    steps:
+                      - name: run
+                        env:
+                          E2E_TOKEN: ${{ secrets.E2E_TOKEN }}
+                          E2E_NONCE: \(job.nonce)
+                          E2E_API: \(base)/api/v1/repos/\(owner)/\(repo)
+                        run: |
+                \(indented)
+
+                """
+        }
         let created = try await call(
             "POST", "/repos/\(owner)/\(repo)/contents/.gitea/workflows/\(name).yml",
             body: try Http.encode(["content": Data(yaml.utf8).base64EncodedString(), "message": "workflow \(name)"]))
@@ -177,6 +186,9 @@ public actor GiteaFixture: ForgeFixture {
         if let runners = response.json as? [[String: Any]] { return runners.compactMap { $0["name"] as? String } }
         return []
     }
+
+    /// The web port on this Mac, for requests a test makes itself (a replayed runner credential).
+    public nonisolated var localURL: String { "http://localhost:\(port)" }
 
     public func debugState() async -> String {
         var lines: [String] = []

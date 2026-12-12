@@ -17,7 +17,7 @@ public actor ImageBaker {
         if let tag = baked[key] { return tag }
         if let task = inFlight[key] { return try await task.value }
         // Image references must be lowercase ("appleContainer" in a tag made `container build` reject it).
-        let tag = "ke2e-\(key.replacingOccurrences(of: "+", with: "-"))-\(E2E.randomID())".lowercased()
+        let tag = "\(E2E.namePrefix)-\(key.replacingOccurrences(of: "+", with: "-"))-\(E2E.randomID())".lowercased()
         let task = Task { try await Self.bake(runtime, accounts: accounts, tag: tag) }
         inFlight[key] = task
         defer { inFlight[key] = nil }
@@ -36,11 +36,34 @@ public actor ImageBaker {
         config.minRunners = 0
         try sandbox.writeConfig(config.yaml())
         guard !runtime.isTart else { return try await bakeTart(runtime, sandbox: sandbox, tag: tag) }
+        // `KINHIN_E2E_BAKE_VIA_DOCKER=1`: bake an Apple container image with Docker and load it, so a Mac whose
+        // `container` builder is someone else's is left alone.
+        if runtime == .appleContainer, E2E.flag("KINHIN_E2E_BAKE_VIA_DOCKER") != nil {
+            config.runtime = .docker
+            try sandbox.writeConfig(config.yaml())
+            return try await bakeViaDocker(sandbox: sandbox, tag: tag)
+        }
         let result = try await sandbox.kinhin(
             ["image", "prepare"] + runtime.imageFlags + ["--target", tag], timeout: 1200)
         guard result.ok else {
             throw E2EError.failed(
                 "image prepare for \(runtime) failed (\(result.status)):\n\(result.output.suffix(2000))")
+        }
+        return tag
+    }
+
+    private static func bakeViaDocker(sandbox: Sandbox, tag: String) async throws -> String {
+        let baked = try await sandbox.kinhin(["image", "prepare", "--docker", "--target", tag], timeout: 1800)
+        guard baked.ok else {
+            throw E2EError.failed("image prepare --docker failed (\(baked.status)):\n\(baked.output.suffix(2000))")
+        }
+        let archive = sandbox.supportDirectory.appendingPathComponent("image.tar").path
+        for (tool, arguments) in [
+            ("docker", ["save", "-o", archive, tag]), ("container", ["image", "load", "--input", archive]),
+            ("docker", ["rmi", "-f", tag]),
+        ] {
+            let result = try await Shell.run(tool, arguments, timeout: 900)
+            guard result.ok else { throw E2EError.failed("\(tool) \(arguments[0]) failed: \(result.output)") }
         }
         return tag
     }
