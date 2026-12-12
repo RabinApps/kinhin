@@ -66,11 +66,23 @@ final class DaemonRestartTests: XCTestCase {
         private let statuses: Mutex<[FleetStatus]>
         private let log = Mutex<[RPCMethod]>([])
         private let rejected: Set<RPCMethod>
+        private let pings: Mutex<[Result<PingReply, RPCError>]>
+        private let lastError: String?
+        private let pinged = Mutex(0)
 
-        init(_ statuses: [FleetStatus], rejecting: Set<RPCMethod> = []) {
+        /// `pings` are the answers after the restart, in turn, the last repeating; the default is a daemon that
+        /// answers at once. `lastError` is the newest error line in the daemon log.
+        init(
+            _ statuses: [FleetStatus], rejecting: Set<RPCMethod> = [],
+            pings: [Result<PingReply, RPCError>] = [.success(PingReply(version: "9.9.9"))], lastError: String? = nil
+        ) {
             self.statuses = Mutex(statuses)
             self.rejected = rejecting
+            self.pings = Mutex(pings)
+            self.lastError = lastError
         }
+
+        var pingCount: Int { pinged.withLock { $0 } }
 
         var sent: [RPCMethod] { log.withLock { $0 } }
 
@@ -82,7 +94,12 @@ final class DaemonRestartTests: XCTestCase {
                 send: { method in
                     self.log.withLock { $0.append(method) }
                     if self.rejected.contains(method) { throw RPCError.rejected("unknown method") }
-                })
+                },
+                ping: {
+                    self.pinged.withLock { $0 += 1 }
+                    return try self.pings.withLock { $0.count > 1 ? $0.removeFirst() : $0[0] }.get()
+                },
+                lastError: { self.lastError })
         }
     }
 
@@ -249,6 +266,90 @@ final class DaemonRestartTests: XCTestCase {
             drainTimeout: nil, shell: FakeShell(), link: FakeDaemon([failed]).link, handoffURL: url)
 
         XCTAssertEqual(RestartHandoff.take(from: url)?.stopped, false)
+    }
+
+    // MARK: - The new daemon must come up
+
+    private let down = Result<PingReply, RPCError>.failure(.connectionFailed("no socket"))
+
+    func testRestartReportsTheVersionTheNewDaemonAnswersWith() async throws {
+        let daemon = FakeDaemon(
+            [FleetStatus(running: true)], pings: [down, down, .success(PingReply(version: "2.0.0"))])
+        let url = handoffURL()
+        defer { RestartHandoff.remove(at: url) }
+
+        let version = try await Daemon.restart(
+            drainTimeout: nil, shell: FakeShell(), link: daemon.link, handoffURL: url,
+            pollInterval: .milliseconds(1))
+
+        XCTAssertEqual(version, "2.0.0")
+        XCTAssertEqual(daemon.pingCount, 3, "it keeps asking until the new daemon answers")
+    }
+
+    func testADaemonThatNeverAnswersFailsTheRestartWithItsLastError() async throws {
+        let keychain = "couldn't read the github-pat token from the Keychain: User interaction is not allowed"
+        let daemon = FakeDaemon([FleetStatus(running: true)], pings: [down], lastError: keychain)
+        let url = handoffURL()
+        defer { RestartHandoff.remove(at: url) }
+
+        do {
+            try await Daemon.restart(
+                drainTimeout: nil, shell: FakeShell(), link: daemon.link, handoffURL: url,
+                pollInterval: .milliseconds(1), verifyTimeout: .milliseconds(30))
+            XCTFail("a restart whose daemon never comes up must throw")
+        } catch let error as Daemon.DaemonError {
+            XCTAssertEqual(error, .notAnswering(lastError: keychain))
+            let text = try XCTUnwrap(error.errorDescription)
+            XCTAssertTrue(text.contains("did not answer"), text)
+            XCTAssertTrue(text.contains(keychain), text)
+            XCTAssertTrue(text.contains("kinhin auth repair"), text)
+            XCTAssertEqual(ErrorCategory(error), .runtime)
+        }
+    }
+
+    func testAnUnansweredRestartWithNoLogLineStillSaysHowToRepair() async throws {
+        let daemon = FakeDaemon([FleetStatus(running: true)], pings: [down])
+        let url = handoffURL()
+        defer { RestartHandoff.remove(at: url) }
+
+        do {
+            try await Daemon.restart(
+                drainTimeout: nil, shell: FakeShell(), link: daemon.link, handoffURL: url,
+                pollInterval: .milliseconds(1), verifyTimeout: .milliseconds(30))
+            XCTFail("a restart whose daemon never comes up must throw")
+        } catch let error as Daemon.DaemonError {
+            XCTAssertEqual(error, .notAnswering(lastError: nil))
+            XCTAssertTrue(try XCTUnwrap(error.errorDescription).contains("kinhin auth repair"))
+        }
+    }
+
+    func testARefusedKickstartIsNotWaitedOn() async throws {
+        let daemon = FakeDaemon([FleetStatus(running: true)])
+        let shell = FakeShell()
+        shell.failAll = "no such service"
+        let url = handoffURL()
+
+        do {
+            try await Daemon.restart(drainTimeout: nil, shell: shell, link: daemon.link, handoffURL: url)
+            XCTFail("a refused restart must throw")
+        } catch {
+            XCTAssertEqual(error as? Daemon.DaemonError, .restartFailed("no such service"))
+        }
+        XCTAssertEqual(daemon.pingCount, 0)
+    }
+
+    func testTheLastErrorIsTheNewestErrorLineOfTheLog() {
+        let log = """
+            2026-12-12T10:00:00Z [error] [daemon] old failure
+            2026-12-12T10:00:01Z [info] [daemon] starting
+            2026-12-12T10:00:02Z [error] [daemon] couldn't read the github-pat token from the Keychain
+            2026-12-12T10:00:03Z [info] [daemon] exiting
+            """
+        XCTAssertEqual(
+            Daemon.lastErrorLine(inLog: log),
+            "[daemon] couldn't read the github-pat token from the Keychain")
+        XCTAssertNil(Daemon.lastErrorLine(inLog: "2026-12-12T10:00:03Z [info] [daemon] fine"))
+        XCTAssertNil(Daemon.lastErrorLine(inLog: ""))
     }
 
     func testAnOldHandoffIsIgnored() throws {
