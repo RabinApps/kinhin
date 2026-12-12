@@ -53,7 +53,7 @@ enum DockerRegistryCacheStorage {
         for blob in blobDirectories(under: root) {
             report.blobs += 1
             let data = blob.directory.appendingPathComponent("data")
-            let size = fileSize(data)
+            let size = fileSize(data, within: root)
             if size == nil || (size == 0 && blob.digest != emptyDigest) {
                 report.brokenBlobs.append(relative(blob.directory, to: root))
                 bad.insert(blob.digest)
@@ -69,7 +69,7 @@ enum DockerRegistryCacheStorage {
                 continue
             }
             let data = blobDirectory(for: digest, in: root).appendingPathComponent("data")
-            if bad.contains(digest) || fileSize(data) == nil {
+            if bad.contains(digest) || fileSize(data, within: root) == nil {
                 report.danglingLinks.append(relative(link, to: root))
             }
         }
@@ -161,9 +161,13 @@ enum DockerRegistryCacheStorage {
         (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
     }
 
-    private static func fileSize(_ url: URL) -> Int64? {
+    /// The size of `url`, or nil when it is missing, unreadable or not under `root` (a path that escapes the storage
+    /// root is never followed, whatever a link file or directory name says).
+    private static func fileSize(_ url: URL, within root: URL) -> Int64? {
+        let path = url.standardizedFileURL.path
+        guard path.hasPrefix(root.standardizedFileURL.path + "/") else { return nil }
         // Missing or unreadable: the caller treats the blob as gone.
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
         return (attributes[.size] as? NSNumber)?.int64Value
     }
 
