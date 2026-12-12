@@ -21,7 +21,7 @@ jobs=card("CI jobs","",
  +row("Project acme/web",chip("shared",TX2))
  +row("runner_sandbox",chip("Off",TX2),"Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
  +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
- +T("Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted.",12,400,TX2,fill=True))
+ +T("Bitbucket runners, and Gitea or Forgejo runners on older servers, can take a second job before they are deleted.",12,400,TX2,fill=True))
 prof=card("Sandbox profile","A task picks one with profile:, and adds hosts with network: and paths with allow_read:.",
   seg(["generic","node","xcode"],"generic")
  +hrow(vcol(T("Can write",12,600,TX2),T("‹run›/work · ‹run›/home · ‹run›/tmp",12),gap=4),
