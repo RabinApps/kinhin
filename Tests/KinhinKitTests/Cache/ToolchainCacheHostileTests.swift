@@ -169,10 +169,19 @@ final class ToolchainCacheHostileTests: XCTestCase {
         let config = support.appendingPathComponent("config.yaml")
         try "accounts: []\n".write(to: config, atomically: true, encoding: .utf8)
 
+        // A fake tart and a throwaway Keychain service: `tart: nil` meant the user's real tart (every `kinhin-*` VM it
+        // listed was stopped and deleted) and the wipe emptied the user's real Keychain tokens (issue #240).
+        KeychainTokenStore.serviceOverride = "com.kinhin.runner.tests.\(UUID().uuidString)"
+        defer {
+            _ = try? KeychainTokenStore.deleteAll(service: KeychainTokenStore.service)
+            KeychainTokenStore.serviceOverride = nil
+        }
+        let tart = FakeTart()
         let plan = try await ResetEverything.plan(
-            scope: .all, configURL: config, supportRoot: support, isDaemonAlive: { false }, tart: nil)
+            scope: .all, configURL: config, supportRoot: support, isDaemonAlive: { false }, tart: tart,
+            keychainAccounts: { [] })
         _ = try await ResetEverything.execute(
-            plan, tart: nil, shell: FakeShell(), stopFleet: {}, uninstallDaemon: {}, ensureDirs: {})
+            plan, tart: tart, shell: FakeShell(), stopFleet: {}, uninstallDaemon: {}, ensureDirs: {})
 
         XCTAssertTrue(exists(victims.inner))
         XCTAssertTrue(exists(victims.file))

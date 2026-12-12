@@ -64,9 +64,13 @@ let package = Package(
         // release scripts build products explicitly (`--product`).
         .target(
             name: "KinhinTestSupport",
-            dependencies: ["KinhinKit", .target(name: "CLinuxTestWake", condition: .when(platforms: [.linux]))],
+            dependencies: [
+                "KinhinKit", "CTestSandbox", .target(name: "CLinuxTestWake", condition: .when(platforms: [.linux])),
+            ],
             path: "Tests/KinhinTestSupport"
         ),
+        // Points every test process at a private support folder and Tart home. See sandbox.c.
+        .target(name: "CTestSandbox", path: "Tests/CTestSandbox"),
         // Empty off Linux. See wake.c.
         .target(name: "CLinuxTestWake", path: "Tests/CLinuxTestWake"),
         .testTarget(
