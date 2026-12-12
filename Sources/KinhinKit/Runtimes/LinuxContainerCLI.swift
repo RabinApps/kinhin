@@ -52,6 +52,10 @@ struct LinuxContainerCLI: Sendable {
     var keepsDockerState = false
     /// The image copes with a read-only root filesystem (`ContainerHardening.readOnlyRoot`). No baked image does yet.
     var readOnlyRootSupported = false
+    /// Set when this pool may not start a `strict` container at all.
+    var strictRefusal: StrictRefusal?
+    /// Gives each `strict` container a network of its own; nil = this CLI's containers stay on its default network.
+    var networks: ContainerNetworks?
     /// Private cache layers; nil = live ones over `shell`.
     var cacheLayerStore: ToolchainCacheLayers?
 
@@ -63,6 +67,8 @@ struct LinuxContainerCLI: Sendable {
 
     /// Starts the runner container (or restarts an existing one: recovery).
     func provision(id: String, route: RepoRoute, extraRunFlags: [String] = []) async throws {
+        let isStrict = route.isolation.mode == .strict
+        if isStrict, let strictRefusal { throw strictRefusal }
         if try await containerIDs(all: true).contains(id) {
             Log.info(id, "container already exists; starting it (recovery)")
             try await require(run([bin, "start", id]), "starting container \(id)")
@@ -91,17 +97,24 @@ struct LinuxContainerCLI: Sendable {
         let hardening = ContainerHardening.resolve(
             policy: route.isolation, startsDocker: startsDocker, readOnlyRootSupported: readOnlyRootSupported,
             extraFlags: dialect.hardeningFlags)
-        if let hardening {
-            argv += hardening.arguments
-        } else if route.isolation.hardenContainers {
-            Log.warn(id, "isolation: strict, but this pool runs Docker inside the container: it keeps its capabilities")
-        }
+        if let hardening { argv += hardening.arguments }
+        // Before the container: without its own network a strict one does not start.
+        let network = isStrict ? networks : nil
+        if let network { argv += ["--network", try await network.create(for: id)] }
         argv += [
             "--rm",  // a container that stops (crash, engine kill) removes itself
             image,
             "/bin/bash", "-lc", "while true; do sleep 3600; done",
         ]
-        try await require(run(argv), "starting a container from \(image)")
+        do {
+            try await require(run(argv), "starting a container from \(image)")
+        } catch {
+            // Teardown and the orphan sweep come back to one this cannot remove (a half-made container holds it).
+            await bestEffortAsync(id, "removing its network") {
+                try await withoutCancellation { try await network?.remove(for: id) }
+            }
+            throw error
+        }
     }
 
     // MARK: - Registration
@@ -171,6 +184,7 @@ struct LinuxContainerCLI: Sendable {
                 || result.stderr.localizedCaseInsensitiveContains("not found")
             if !gone { try require(result, "removing container \(id)") }
             await cacheLayers.discard(id: id)
+            try await networks?.remove(for: id)
         } catch is CancellationError {
             return
         } catch {

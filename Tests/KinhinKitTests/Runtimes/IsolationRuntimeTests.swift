@@ -144,7 +144,7 @@ final class IsolationRuntimeTests: XCTestCase {
         try XCTSkipIf(Paths.findExecutable(named: "softnet", override: nil) != nil, "softnet is installed here")
         let controller = try TartController(configuredPath: "/usr/bin/true", shell: FakeShell(), softnet: false)
         do {
-            try await controller.run(name: "kinhin-1", mounts: [], requireSoftnet: true)
+            try await controller.run(name: "kinhin-1", mounts: [], network: .sealed)
             XCTFail("a strict VM must never boot on the shared network")
         } catch let error as TartError {
             XCTAssertTrue(error.localizedDescription.contains("softnet"), error.localizedDescription)
@@ -173,7 +173,9 @@ final class IsolationRuntimeTests: XCTestCase {
 
     func testAStrictContainerDropsCapabilitiesAndHasNoCache() async throws {
         let shell = FakeShell()
-        try await dockerRuntime(shell).provision(id: "kinhin-1", route: route(strict))
+        var runtime = dockerRuntime(shell)
+        runtime.isMacOSHost = false  // a Mac refuses Docker under strict
+        try await runtime.provision(id: "kinhin-1", route: route(strict))
         let argv = try runArgv(shell, "kinhin-1")
         XCTAssertFalse(argv.contains("--volume"))
         let drop = try XCTUnwrap(argv.firstIndex(of: "--cap-drop"))
@@ -200,15 +202,6 @@ final class IsolationRuntimeTests: XCTestCase {
         let argv = try runArgv(shell, "kinhin-1")
         XCTAssertTrue(argv.contains("--cap-drop"))
         XCTAssertFalse(argv.contains("--security-opt"))
-    }
-
-    func testDockerInsideTheContainerKeepsItsCapabilities() async throws {
-        let shell = FakeShell()
-        var runtime = AppleContainerRuntime(
-            shell: shell, image: "img", cpus: 2, memoryGB: 4, docker: true, binPath: "/usr/local/bin/container")
-        runtime.cacheLayers = layers(shell)
-        try await runtime.provision(id: "kinhin-1", route: route(strict))
-        XCTAssertFalse(try runArgv(shell, "kinhin-1").contains("--cap-drop"))
     }
 
     func testTeardownDiscardsAContainersLayer() async throws {

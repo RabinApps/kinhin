@@ -88,7 +88,18 @@ public struct AppleContainerRuntime: Runtime {
             image: image, cpus: cpus, memoryBytes: memoryBytes,
             poolRunFlags: Self.poolRunFlags(docker: docker, flags: flags), startsDocker: docker,
             buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil,
-            cacheLayerStore: cacheLayers)
+            strictRefusal: strictRefusal, networks: networks, cacheLayerStore: cacheLayers)
+    }
+
+    /// Why this pool starts no `strict` container; nil when it can.
+    var strictRefusal: StrictRefusal? { StrictRefusal.containerPool(docker: docker, flags: flags) }
+
+    /// The private networks `strict` containers run on.
+    var networks: ContainerNetworks { ContainerNetworks(shell: shell, bin: bin) }
+
+    /// Removes the networks left by instances that no longer exist (`ContainerNetworks.sweep`).
+    func sweepOrphanNetworks(grace: TimeInterval, now: Date = Date(), owns: (String) -> Bool) async throws {
+        try await networks.sweep(grace: grace, now: now, owns: owns) { try await existingInstanceIDs() }
     }
 
     /// The runtime for one Apple container pool: its image, shape, Docker, flags and platform, the engine's shared

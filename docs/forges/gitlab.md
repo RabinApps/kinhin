@@ -55,10 +55,15 @@ Output is the job trace, `GET /projects/{id}/jobs/{job}/trace` (live while the j
 
 ## Registration flow
 
-- Registration mode `perRunner`: one runner is created per VM runner name (`GitLabForge.swift:75,96`). Exit semantics `deregisters`.
+- Registration mode `perRunner`: one runner is created per VM runner name (`GitLabForge.swift:80,101`). Exit semantics `deregisters`.
 - `tag_list` is the pool's labels (fleet labels plus the runtime marker, minus what the pool's platform cannot serve). When the engine names no pool it falls back to the account's labels. The two are not unioned, because that re-added labels routing had removed (`macos` on a Linux VM).
 - `vm.ephemeral: false` is rejected at config load for a GitLab account: the runner takes one job (`run-single --max-builds 1`) and deletes itself, so a persistent VM would sit idle after its first job.
-- Each runner runs `gitlab-runner run-single --description ... --executor shell` and removes itself afterwards (`RunnerBootstrap+GitLab.swift:67`).
+- Each runner runs `gitlab-runner run-single --description ... --executor shell` and removes itself afterwards (`RunnerBootstrap+GitLab.swift:83`).
+- Under `strict`, `run-single` starts each stage through a `bash` stand-in that resets the runner token
+  (`POST /api/v4/runners/reset_authentication_token`) before the first one and discards the new token. kinhin deletes the
+  runner by ID once every job GitLab gave it has finished, instead of the runner removing itself. A stage does not run if
+  the reset cannot be confirmed, and the step-runner feature flags are pinned off. Host routes are unchanged. Not yet
+  checked against a live GitLab.
 - `mintRegistrationToken` throws: kinhin never uses GitLab's legacy shared registration tokens.
 - The authentication token is returned once. GitLab's docs: it "cannot be retrieved again".
 

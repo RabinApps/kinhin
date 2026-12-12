@@ -153,12 +153,15 @@ final class DockerBuildCacheVolumesTests: XCTestCase {
         let shell = FakeShell()
         let runtime = AppleContainerRuntime(
             shell: shell, pool: pool(buildCache: true), buildCacheVolumes: DockerBuildCacheVolumes(shell: shell))
-        try await runtime.provision(
-            id: "kinhin-abc",
-            route: RepoRoute(
-                repo: "acme/widgets", image: "kinhin-ci-linux", ephemeral: true, bootTimeout: 30,
-                isolation: .make(.strict, explicit: false, origin: .unknown)))
-        XCTAssertFalse(shell.calls.contains { $0.contains("volume") || $0.contains("--volume") }, "\(shell.calls)")
+        do {
+            try await runtime.provision(
+                id: "kinhin-abc",
+                route: RepoRoute(
+                    repo: "acme/widgets", image: "kinhin-ci-linux", ephemeral: true, bootTimeout: 30,
+                    isolation: .make(.strict, explicit: false, origin: .unknown)))
+            XCTFail("strict refuses Docker in a container")
+        } catch is StrictRefusal {}
+        XCTAssertTrue(shell.calls.isEmpty, "\(shell.calls)")
     }
 
     private func registrationScript(buildCache: Bool) async throws -> String {
@@ -191,11 +194,11 @@ final class DockerBuildCacheVolumesTests: XCTestCase {
         let runtime = AppleContainerRuntime(
             shell: shell, pool: pool(buildCache: true), buildCacheVolumes: DockerBuildCacheVolumes(shell: shell))
         try await runtime.teardown(id: "kinhin-abc")
-        XCTAssertEqual(shell.calls.map { Array($0.dropFirst().prefix(1)) }, [["exec"], ["delete"]])
+        XCTAssertEqual(shell.calls.map { Array($0.dropFirst().prefix(1)) }, [["exec"], ["delete"], ["network"]])
 
         let plain = FakeShell()
         try await AppleContainerRuntime(shell: plain, pool: pool(buildCache: false)).teardown(id: "kinhin-abc")
-        XCTAssertEqual(plain.calls.map { Array($0.dropFirst().prefix(1)) }, [["delete"]])
+        XCTAssertEqual(plain.calls.map { Array($0.dropFirst().prefix(1)) }, [["delete"], ["network"]])
     }
 
     func testTheStopScriptStopsContainersThenDockerdThenSyncs() {

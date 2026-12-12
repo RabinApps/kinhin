@@ -26,7 +26,7 @@ Microsoft's OAuth scopes line up: `vso.agentpools` for reading pools, agents and
 
 | | We send | Documented (verified 2026-10-01) |
 |---|---|---|
-| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,119`) | The version **must** be sent on every request. |
+| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,128`) | The version **must** be sent on every request. |
 | Current | n/a | 7.1 is the stable reference version in the docs; 7.2 reference pages also exist. |
 
 Which products accept which version (Microsoft's REST API versioning page):
@@ -47,8 +47,8 @@ Per-operation reference pages for Azure DevOps Server exist for 6.0, 7.0 and 7.1
 | GET | `/_apis/distributedtask/pools?poolName=X&actionFilter=manage` | Resolve the pool and check manage rights; falls back to no `actionFilter` to tell "not found" from "cannot manage" | `AzureDevOpsClient.swift:33,40` |
 | GET | `/_apis/distributedtask/pools?actionFilter=manage` | Pool picker | `AzureDevOpsClient.swift:51` |
 | GET | `/_apis/distributedtask/pools/{id}/agents?includeAssignedRequest=true` | List agents | `AzureDevOpsClient.swift:62` |
-| DELETE | `/_apis/distributedtask/pools/{id}/agents/{aid}` | Remove an agent (a 404 is treated as already gone) | `AzureDevOpsClient.swift:70` |
-| GET | `/_apis/distributedtask/pools/{id}/jobrequests?completedRequestCount=0` | Demand and running jobs | `AzureDevOpsClient.swift:82` |
+| DELETE | `/_apis/distributedtask/pools/{id}/agents/{aid}` | Remove an agent (a 404 is treated as already gone) | `AzureDevOpsClient.swift:73` |
+| GET | `/_apis/distributedtask/pools/{id}/jobrequests?completedRequestCount=0` | Demand and running jobs | `AzureDevOpsClient.swift:85` |
 
 ## Pipeline view
 
@@ -71,6 +71,9 @@ Output is `GET /{project}/_apis/build/builds/{id}/logs/{logId}`, with the log id
 - Queued means `assignTime == nil` with no result **and no reserved agent**: a request already reserved for an agent is not demand for another. A request demanding `Agent.OS -equals` something other than Darwin or Linux (Windows) is not demand either, since no guest could take it.
 - Running means `assignTime != nil` with no result and a reserved agent.
 - An agent seen online that then goes offline is reported gone and its record deleted by the host. This is how a finished agent leaves the pool, and the "finished" signal the instance's exit watch waits for. An idle offline agent (its one job done) is reaped after 15 s; one still holding a job (a heartbeat blip) gets 60 s.
+- Under `strict`, the agent is disabled once seen running its job, and deleted once it has no job. A job that finishes
+  between two polls can still hand a second listener one more job. Keep the placeholder agent enabled: with no enabled
+  agent carrying the labels, Azure rejects jobs instead of queueing them.
 
 ## Pagination, rate limits, retries
 

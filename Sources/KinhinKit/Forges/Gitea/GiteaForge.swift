@@ -83,6 +83,9 @@ struct GiteaForge: Forge {
     var poolLabels: [String] = []
     let registration: ForgeRegistration = .sharedLongLived
     let exitSemantics: ForgeExitSemantics = .idleGrace
+    /// Gitea 1.24+ and Forgejo 15+ do. Older servers never do, and the ones with no runner list report every runner
+    /// as present, so there this changes nothing.
+    let removesOneJobRunners = true
     let client: GiteaClient
     /// Demand floor: when the task-count endpoint reports 0 but the instance
     /// has busy runners, wait on the floor instead of scaling to zero.

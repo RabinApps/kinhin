@@ -147,7 +147,9 @@ public struct FleetConfig: Sendable {
         ]
         switch runtime {
         case .docker:
+            // The lane runs on a Mac, where `isolation: strict` (the default) refuses the Docker runtime.
             lines += [
+                "isolation: shared",
                 "runtimes:", "  default: docker", "docker:", "  image: \"\(image)\"", "  base_image: \"ubuntu:24.04\"",
                 "  cpus: 2", "  memory_gb: 2", "  max_slots: \(max(1, maxRunners))",
             ]

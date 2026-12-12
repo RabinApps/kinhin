@@ -191,15 +191,32 @@ public struct GiteaClient: Sendable {
         }
     }
 
+    /// Every runner of the scope. The server pages the list (30 by default, usually 50 at most), and the exit watch
+    /// reads "not listed" as "gone", so one page is not enough.
     public func listRunners() async throws -> [GiteaRunner] {
-        let (data, _) = try await send(path: "\(credentials.actionsBase)/runners")
+        var runners: [GiteaRunner] = []
+        var seen = Set<Int>()
+        for page in 1...ForgePagination.maxPages {
+            let (batch, total) = try await runnerPage(page)
+            let fresh = batch.filter { seen.insert($0.id).inserted }
+            runners += fresh
+            // A bare array names no total: a short page is the last one.
+            if fresh.isEmpty || runners.count >= total ?? (batch.count < Self.pageSize ? 0 : .max) { break }
+        }
+        return runners
+    }
+
+    private func runnerPage(_ page: Int) async throws -> (runners: [GiteaRunner], total: Int?) {
+        let (data, _) = try await send(
+            path: "\(credentials.actionsBase)/runners?page=\(page)&limit=\(Self.pageSize)")
         do {
             struct Wrapper: Decodable { let total_count: Int; let runners: [GiteaRunner] }
-            return try JSONDecoder().decode(Wrapper.self, from: data).runners
+            let wrapper = try JSONDecoder().decode(Wrapper.self, from: data)
+            return (wrapper.runners, wrapper.total_count)
         } catch {
             // Some Gitea versions return a bare array.
             do {
-                return try JSONDecoder().decode([GiteaRunner].self, from: data)
+                return (try JSONDecoder().decode([GiteaRunner].self, from: data), nil)
             } catch {
                 throw ForgeAPIError.decoding(forge: .gitea, what: "runners: \(error.localizedDescription)")
             }

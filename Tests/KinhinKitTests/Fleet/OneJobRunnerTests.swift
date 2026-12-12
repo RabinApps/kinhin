@@ -1,0 +1,138 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
+/// A `strict` Gitea runner is registered ephemeral: the server removes it when its job ends, and the engine says so
+/// when a server cannot.
+final class OneJobRunnerTests: XCTestCase {
+    override func tearDown() {
+        StubProtocol.handler = nil
+        super.tearDown()
+    }
+
+    private func makeForge(listed: [String], busy: Bool = false) -> GiteaForge {
+        let items = listed.enumerated().map {
+            "{\"id\":\($0.offset + 1),\"name\":\"\($0.element)\",\"status\":\"online\",\"busy\":\(busy)}"
+        }
+        let body = Data("{\"total_count\":\(items.count),\"runners\":[\(items.joined(separator: ","))]}".utf8)
+        StubProtocol.handler = { _ in (200, body, [:]) }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let credentials = GiteaCredentials(token: "gt", scope: "acme/api", instance: "https://gitea.example.com")
+        return GiteaForge(
+            credentials: .gitea(token: "gt", scope: "acme/api", instance: "https://gitea.example.com"),
+            labels: ["kinhin"],
+            client: GiteaClient(credentials: credentials, session: URLSession(configuration: config)),
+            registrationToken: "rt")
+    }
+
+    private func makeEngine(oneJobDirectory: URL? = nil) -> FleetEngine {
+        var dependencies = FleetEngine.Dependencies(
+            tokenLoader: { _, _ in "t" }, exitWatchInterval: .milliseconds(20),
+            watchdog: Watchdog(livenessInterval: .seconds(3600), idleGrace: .milliseconds(100)),
+            runnerCacheTTL: .zero)
+        dependencies.oneJobDirectory = oneJobDirectory
+        return FleetEngine(
+            config: makeTestConfig(), github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            host: testHost, dependencies: dependencies)
+    }
+
+    private func add(_ id: String, isolation: IsolationMode, to engine: FleetEngine) {
+        var record = VMRecord(id: id, phase: .ready)
+        record.runtimeID = .tart
+        record.isolation = isolation.rawValue
+        engine.store.upsert(record)
+    }
+
+    private func isGone(_ id: String, engine: FleetEngine) -> Bool {
+        !engine.store.all.contains { $0.id == id }
+    }
+
+    /// The whole job can fit between two polls: the server has already removed the runner when the watch first looks.
+    func testStrictRunnerGoneBeforeAnyPollSawItFinishesTheInstance() async throws {
+        let engine = makeEngine()
+        let forge = makeForge(listed: [])
+        add("kinhin-one", isolation: .strict, to: engine)
+        let task = Task { try await engine.awaitRunnerExit(id: "kinhin-one", forge: forge) }
+        defer { task.cancel() }
+
+        try await waitUntil(timeout: 10) { self.isGone("kinhin-one", engine: engine) }
+    }
+
+    /// Only a one-job runner reads "not listed" as finished; a shared one waits for the registration deadline.
+    func testSharedRunnerNeverSeenIsNotReadAsFinished() async throws {
+        let engine = makeEngine()
+        let forge = makeForge(listed: [])
+        add("kinhin-shared", isolation: .shared, to: engine)
+        let task = Task { try await engine.awaitRunnerExit(id: "kinhin-shared", forge: forge) }
+        defer { task.cancel() }
+
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertFalse(isGone("kinhin-shared", engine: engine))
+    }
+
+    /// A listed, busy strict runner is mid-job: nothing is read as finished.
+    func testStrictRunnerListedBusyIsKept() async throws {
+        let engine = makeEngine()
+        let forge = makeForge(listed: ["kinhin-busy"], busy: true)
+        add("kinhin-busy", isolation: .strict, to: engine)
+        let task = Task { try await engine.awaitRunnerExit(id: "kinhin-busy", forge: forge) }
+        defer { task.cancel() }
+
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertFalse(isGone("kinhin-busy", engine: engine))
+    }
+
+    func testUnenforcedRegistrationIsRecordedForTheDoctorUntilAnEnforcedOne() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-onejob-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }  // best-effort scratch cleanup
+        let engine = makeEngine(oneJobDirectory: directory)
+        let forge = makeForge(listed: [])
+        add("kinhin-a", isolation: .strict, to: engine)
+        add("kinhin-b", isolation: .shared, to: engine)
+
+        engine.noteOneJobEnforcement("kinhin-b", forge: forge, stderr: RunnerBootstrap.oneJobUnenforcedNote)
+        XCTAssertFalse(
+            OneJobEnforcement.isUnenforced(account: forge.account, in: directory), "shared promises nothing")
+
+        engine.noteOneJobEnforcement("kinhin-a", forge: forge, stderr: RunnerBootstrap.oneJobUnenforcedNote)
+        XCTAssertTrue(OneJobEnforcement.isUnenforced(account: forge.account, in: directory))
+
+        var config = makeTestConfig()
+        config.accounts = [AccountConfig(name: forge.account, forge: .gitea, scope: "acme/api")]
+        config.isolation = .strict
+        XCTAssertEqual(
+            DoctorReportBuilder.oneJobUnenforcedAccounts(config: config, directory: directory), [forge.account])
+        let warnings = DoctorReportBuilder.securitySection(config: config, oneJobUnenforced: [forge.account])?.warnings
+        XCTAssertTrue(warnings?.contains { $0.contains("one job per runner is not enforced") } ?? false)
+        config.isolation = .shared
+        XCTAssertEqual(DoctorReportBuilder.oneJobUnenforcedAccounts(config: config, directory: directory), [])
+
+        engine.noteOneJobEnforcement("kinhin-a", forge: forge, stderr: "")
+        XCTAssertFalse(OneJobEnforcement.isUnenforced(account: forge.account, in: directory), "server upgraded")
+    }
+
+    /// The watch reads "not listed" as "gone", so the list must be complete.
+    func testRunnerListFollowsEveryPage() async throws {
+        StubProtocol.handler = { request in
+            let page = request.url?.query?.contains("page=2") == true ? 2 : 1
+            return (
+                200, Data("{\"total_count\":2,\"runners\":[{\"id\":\(page),\"name\":\"r\(page)\"}]}".utf8), [:]
+            )
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = GiteaClient(
+            credentials: GiteaCredentials(token: "gt", scope: "acme/api", instance: "https://gitea.example.com"),
+            session: URLSession(configuration: config))
+
+        let names = try await client.listRunners().map(\.name)
+
+        XCTAssertEqual(names, ["r1", "r2"])
+    }
+}

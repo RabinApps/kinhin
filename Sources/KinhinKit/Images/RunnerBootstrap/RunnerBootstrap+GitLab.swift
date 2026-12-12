@@ -47,29 +47,45 @@ extension RunnerBootstrap {
     /// stdin), which is the "deregistered" signal the engine's ephemeral watch
     /// waits for.
     ///
-    /// Residual exposure: `run-single` itself needs the token for its whole
-    /// life, so it stays in that process's environment, which the shell
-    /// executor's job inherits. It is not on disk and not in `ps` argv.
+    /// `run-single` needs the token until it has its job, so it stays in that process's environment, which the job
+    /// can read. It is not on disk and not in `ps` argv. With `revokeBeforeJob` (`isolation: strict`), every `bash`
+    /// the runner starts goes through `gitlabRevokingShell`, which revokes the token before the first stage of the
+    /// job; the runner can then no longer delete itself, and the engine does it (`retireSingleJobRunners`).
     ///
     /// `binary` and `baseDir` are shell words (already quoted, or `$HOME/…`);
     /// each runner lives in `baseDir/<name>` with its builds, cache, log and
     /// the pid of its background job.
     static func gitlabRegistrationScript(
-        instance: String, runners: [(name: String, token: String)], binary: String, baseDir: String
+        instance: String, runners: [(name: String, token: String)], binary: String, baseDir: String,
+        revokeBeforeJob: Bool = false
     ) -> String {
         let url = gitlabServerURL(instance)
+        // The feature flags keep every job on the runner's shell path: the step-runner's concrete path would run a job
+        // without it. Runner settings override the job's variables.
+        // Extra lines of the launch body, before `run-single`.
+        let shellPath =
+            revokeBeforeJob
+            ? """
+
+              export KINHIN_BASH="$(command -v bash)" KINHIN_PATH="$PATH"
+              export PATH="$PWD/kinhin-shell:$PATH"
+            """ : ""
+        let shellFlags =
+            revokeBeforeJob
+            ? " --shell bash --feature-flags FF_CONCRETE:false --feature-flags FF_SCRIPT_TO_STEP_MIGRATION:false" : ""
         var blocks = ""
         for (index, runner) in runners.enumerated() {
             blocks += """
                 # GitLab runner \(index + 1) of \(runners.count)
                 mkdir -p \(baseDir)/\(shellQuote(runner.name))
                 cd \(baseDir)/\(shellQuote(runner.name))
+                \(revokeBeforeJob ? gitlabRevokingShellSetup : "")
                 printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '
                   IFS= read -r CI_SERVER_TOKEN || true
                   export CI_SERVER_TOKEN
-                  export CI_SERVER_URL="$1"
+                  export CI_SERVER_URL="$1"\(shellPath)
                   "$0" run-single --description "$2" --executor shell \\
-                    --builds-dir "$PWD/builds" --cache-dir "$PWD/cache" --max-builds 1 < /dev/null
+                    --builds-dir "$PWD/builds" --cache-dir "$PWD/cache" --max-builds 1\(shellFlags) < /dev/null
                   \(gitlabDeregisterScript.replacingOccurrences(of: "\n", with: "\n  "))
                 ' \(binary) \(shellQuote(url)) \(shellQuote(runner.name)) > runner.log 2>&1 &
                 echo $! > runner.pid
@@ -134,6 +150,49 @@ extension RunnerBootstrap {
             echo "\(runners.count) gitlab runner(s) started"
             """
     }
+
+    /// Writes `gitlabRevokingShell` as `kinhin-shell/bash` in the runner's directory.
+    private static let gitlabRevokingShellSetup = """
+        mkdir -p kinhin-shell
+        rm -f kinhin-shell/revoked
+        cat > kinhin-shell/bash <<'KINHIN_SHELL'
+        \(gitlabRevokingShell)
+        KINHIN_SHELL
+        chmod 0755 kinhin-shell/bash
+        """
+
+    /// Stands in for `bash` on `run-single`'s PATH. The runner starts every stage of a job with it, the first
+    /// (`prepare_script`) before any job variable is exported, and passes the stage's script on stdin: nothing the job
+    /// controls reaches this process's arguments or environment. It resets the runner authentication token, which
+    /// needs only the current one, and discards the answer, which holds the new one. A stage that cannot confirm the
+    /// old token is dead does not run. A shell hook (`pre_build_script`) would run too late: job variables are
+    /// exported before it, `after_script` runs when it fails, and `GIT_STRATEGY: none` and `run:` skip hooks.
+    static let gitlabRevokingShell = """
+        #!/bin/bash
+        kinhin_post() {
+          printf %s "$CI_SERVER_TOKEN" |
+            curl -q -sS --max-time 30 -o /dev/null -w "%{http_code}" -F "token=<-" "$CI_SERVER_URL/api/v4/runners$1"
+        }
+        kinhin_revoked="${0%/*}/revoked"
+        if [ ! -e "$kinhin_revoked" ]; then
+          for kinhin_wait in 1 2 4 8 0; do
+            kinhin_code=$(kinhin_post /reset_authentication_token) || true
+            case "$kinhin_code" in 201 | 403) break ;; esac
+            sleep "$kinhin_wait"
+          done
+          # 403: revoked already. Verify confirms it, so a proxy refusing only the reset is not taken for that.
+          if [ "$kinhin_code" = 403 ] && [ "$(kinhin_post /verify)" = 403 ]; then kinhin_code=201; fi
+          if [ "$kinhin_code" != 201 ]; then
+            echo "kinhin: could not revoke the runner token (HTTP $kinhin_code); not running this job" >&2
+            exit 1
+          fi
+          : > "$kinhin_revoked"
+        fi
+        PATH="$KINHIN_PATH"
+        kinhin_bash="$KINHIN_BASH"
+        unset CI_SERVER_TOKEN KINHIN_BASH KINHIN_PATH
+        exec "$kinhin_bash" "$@"
+        """
 
     /// The instance URL without trailing slashes.
     private static func gitlabServerURL(_ instance: String) -> String {

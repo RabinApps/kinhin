@@ -70,6 +70,12 @@ public struct DockerRuntime: Runtime {
     /// Private cache layers; nil = live ones (tests inject).
     var cacheLayers: ToolchainCacheLayers?
 
+    /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
+    var isMacOSHost = HostPlatform.hasMacRuntimes
+
+    /// Why this runtime starts no `strict` container; nil when it can.
+    var strictRefusal: StrictRefusal? { StrictRefusal.docker(isMacOSHost: isMacOSHost) }
+
     /// The shared container-CLI driver in Docker's dialect.
     var cli: LinuxContainerCLI {
         LinuxContainerCLI(
@@ -84,7 +90,8 @@ public struct DockerRuntime: Runtime {
                 runFlags: ["--platform", platform.rawValue, "--pids-limit", "4096"], shapeNote: platform.rawValue,
                 // Added only to `isolation: strict` containers (`ContainerHardening`).
                 hardeningFlags: ["--security-opt", "no-new-privileges"]),
-            image: image, cpus: cpus, memoryBytes: memoryBytes, cacheLayerStore: cacheLayers)
+            image: image, cpus: cpus, memoryBytes: memoryBytes, strictRefusal: strictRefusal,
+            cacheLayerStore: cacheLayers)
     }
 
     // MARK: - Health

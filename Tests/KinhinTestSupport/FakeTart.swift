@@ -21,6 +21,7 @@ final class FakeTart: TartControlling, Sendable {
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
         var runSoftnetRequired: [Bool] = []
+        var runNetworks: [TartNetwork] = []
         var stopCalls: [String] = []
         var installKeyCalls: [(vm: String, user: String)] = []
         var createLinuxCalls: [String] = []
@@ -31,7 +32,8 @@ final class FakeTart: TartControlling, Sendable {
         /// Provisioning order for clone → set → run assertions, separate from guest-agent events.
         var provisionEvents: [String] = []
         /// What `rotateGuestHostKey` returns; nil models a controller without guest-agent support.
-        var hostKey: String?
+        /// A well-formed key by default: a strict instance does not boot without one.
+        var hostKey: String? = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeGuestHostKey"
         var runWithDiskCalls: [(name: String, isoPath: String)] = []
         var failNextClone = false
         /// Makes every `list()` throw, like `tart list` failing to launch.
@@ -95,6 +97,8 @@ final class FakeTart: TartControlling, Sendable {
     var runMounts: [[String]] { state.withLock { $0.runMounts } }
     /// `requireSoftnet` of each `run`, in order (false for the plain `run(name:mounts:)`).
     var runSoftnetRequired: [Bool] { state.withLock { $0.runSoftnetRequired } }
+    /// The network each `run` asked for, in order.
+    var runNetworks: [TartNetwork] { state.withLock { $0.runNetworks } }
     var stopCalls: [String] { state.withLock { $0.stopCalls } }
     var createLinuxCalls: [String] { state.withLock { $0.createLinuxCalls } }
     var hardenCalls: [String] { state.withLock { $0.hardenCalls } }
@@ -322,10 +326,10 @@ final class FakeTart: TartControlling, Sendable {
     }
 
     func run(name: String, mounts: [String]) async throws {
-        try await run(name: name, mounts: mounts, requireSoftnet: false)
+        try await run(name: name, mounts: mounts, network: .configured)
     }
 
-    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
+    func run(name: String, mounts: [String], network: TartNetwork) async throws {
         try state.withLock { state in
             if let stderr = state.failNext.removeValue(forKey: "run") {
                 throw TartError.commandFailed(what: "run", stderr: stderr)
@@ -334,7 +338,8 @@ final class FakeTart: TartControlling, Sendable {
             state.events.append("run:\(name)")
             state.provisionEvents.append("run:\(name)")
             state.runMounts.append(mounts)
-            state.runSoftnetRequired.append(requireSoftnet)
+            state.runSoftnetRequired.append(network != .configured)
+            state.runNetworks.append(network)
             if let vm = state.vms[name] {
                 state.vms[name] = TartVM(
                     name: vm.name, source: vm.source, status: "running", cpu: vm.cpu, memoryMB: vm.memoryMB,

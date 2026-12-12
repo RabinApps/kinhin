@@ -19,6 +19,14 @@ struct GitLabDescriptor: ForgeDescriptor {
 
     func registrationScript(for guest: RegistrationGuest, _ request: RegistrationRequest) throws -> String {
         let forge = request.forge
+        // Only the single-runner script of a VM or container revokes the token; `strict` never asks for another one.
+        // The host runs no `strict` job.
+        var revokeBeforeJob = request.route.isolation.mode == .strict
+        if case .host = guest { revokeBeforeJob = false }
+        if revokeBeforeJob, request.runnerCount > 1 || request.route.runnerSandbox {
+            throw EngineError.registrationFailed(
+                vm: request.name, stderr: "a strict GitLab instance runs one unsandboxed runner")
+        }
         if request.route.runnerSandbox,
             let template = guest.sandboxTemplate(
                 vm: "\"$HOME/gitlab-runner/gitlab-runner\"", container: "/opt/gitlab-runner/gitlab-runner")
@@ -56,7 +64,8 @@ struct GitLabDescriptor: ForgeDescriptor {
             name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens)
         guard request.runnerCount > 1 else {
             return RunnerBootstrap.gitlabRegistrationScript(
-                instance: instance, runners: runners, binary: binary, baseDir: baseDir)
+                instance: instance, runners: runners, binary: binary, baseDir: baseDir,
+                revokeBeforeJob: request.route.isolation.mode == .strict)
         }
         return RunnerBootstrap.isolatedGitLabRegistrationScript(
             instance: instance, runners: runners, installedBinary: installedBinary,

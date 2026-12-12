@@ -59,6 +59,7 @@ final class FakeGiteaContractTests: XCTestCase {
         XCTAssertEqual(fake.labels, real.labels, "the fleet's labels the fake queues demand for")
         XCTAssertEqual(fake.registration, real.registration, "one long-lived token, captured up front")
         XCTAssertEqual(fake.exitSemantics, real.exitSemantics, "runner daemons stay: busy, then a grace period")
+        XCTAssertEqual(fake.removesOneJobRunners, real.removesOneJobRunners, "a strict runner goes after its job")
         XCTAssertEqual(
             fake.attributesByRepo, real.attributesByRepo,
             "a single-repository scope has no per-repo breakdown to show")

@@ -26,7 +26,7 @@ earlier releases did:
 | --- | --- | --- | --- |
 | Runners per VM | 1 | `runners_per_vm` | `runners_per_vm` |
 | Jobs per instance | 1, whatever `vm.ephemeral` says ([exception](#one-job-per-instance-has-an-exception)) | as configured | as configured |
-| Tart Softnet | required; the VM does not boot without it | `tart_softnet` | `tart_softnet` |
+| Tart Softnet | required; the VM does not boot without it, and cannot reach this Mac | `tart_softnet` | `tart_softnet` |
 | Shared toolchain cache | not mounted | a private copy per instance; writes are discarded | the cache itself, writable |
 | `runner_user_sudo` | ignored | applies | applies |
 | Linux containers | capabilities dropped to a short list; Docker also sets `no-new-privileges` | runtime defaults | runtime defaults |
@@ -58,16 +58,25 @@ weak, kinhin deletes it once it is idle. That covers the mode, and also turning 
 or turning off `runner_user_sudo` for guests with several runners. An instance kinhin has no record of these for (built
 by an older version) counts as built without them.
 
-### One job per instance has an exception
+### One job per instance has exceptions
 
-Gitea, Forgejo and Bitbucket runners do not deregister after a job. kinhin deletes the instance after a short idle grace
-period, and a `strict` runner can take a second job in that window.
+Under `strict`, Gitea and Forgejo runners register as ephemeral. Gitea 1.24+ and Forgejo 15+ give such a runner one
+job and remove it when the job ends, so its credentials cannot fetch another. Older servers ignore the request: the
+runner process still exits after one job, but job code can use its credentials to fetch more until the instance is
+deleted. kinhin warns in the log, and `kinhin doctor` reports it after the first registration.
+
+Bitbucket runners do not deregister after a job. kinhin deletes the instance after a short idle grace period, and a
+`strict` runner can take a second job in that window.
 
 ### What `strict` does not change
 
 - **The job's rights inside the guest.** With one runner per VM, the job runs as the image's own user (`admin`, with
   passwordless sudo in the stock Tart images; `root` in a container). `strict` relies on the VM or container boundary.
-- **Pools that run Docker inside the container** keep their capabilities.
+- **Some setups start nothing under `strict`:** a `container` pool with `docker: true` or with `flags:` that widen
+  access (`--ssh`, `--publish-socket`, `--publish`, `--cap-add`, `--kernel`, `--kernel-arg`, `--init-image`,
+  `--network`, `--virtualization`, `--env-file`, `--masked-path NONE`, `--read-only-path NONE`, `--volume`, `--mount`
+  other than tmpfs), and the Docker runtime on macOS. `kinhin doctor` names each such entry. Each Apple container gets
+  its own network (`kinhin-net-…`), removed with it.
 - **Docker runtimes** (Docker Desktop, OrbStack, Colima) still share one Linux kernel.
 - **Host routes** (`runtime: host`) are [not sandboxed](#ci-jobs-on-host-routes).
 
@@ -84,8 +93,9 @@ lightweight VM. CI jobs use this by default, and so do [tasks](tasks.md#where-a-
 
 **Does not protect against:**
 
-- **The LAN, without Softnet.** Softnet is required for `strict` Tart VMs. Apple containers have no equivalent and can
-  reach your LAN.
+- **The LAN and this Mac, without Softnet.** Softnet is required for `strict` Tart VMs, which are also cut off from
+  every port on this Mac and from multicast. Softnet alone (`tart_softnet: true` under `shared` or `none`) leaves the
+  Mac's ports reachable through the gateway. Apple containers have no equivalent and can reach your LAN and this Mac.
 - **Registration material in the guest.** A job can read the token its own runner registered with
   ([known limits](security.md#known-limits)).
 - **A hypervisor or kernel-level escape.** The boundary is only as strong as the Virtualization framework.
@@ -169,11 +179,13 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | --- | --- | --- |
 | Task sandbox (`srt` 0.0.83) | Decoy SSH key, support directory, sibling run and its secret files, Keychain item; writes outside the run; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading unlisted files; reading other processes' environment (`env:`, not secrets); planting caches under `node` and `xcode`; the `.git` rename; a detached process; every port of an allowed loopback address |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
-| `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching another instance's ports over the shared virtual network |
+| `strict` (Tart, macOS guest, Softnet 0.26.0) | A port on this Mac through the gateway; that the internet and SSH from the Mac still work. Multicast was checked by hand | Not yet attacked: other VMs, the LAN, IPv6 |
+| `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching the Mac and your LAN |
 
 The live tests skip when what they need is missing. The sandbox ones run when `srt` is installed (`KINHIN_SRT` names one
-that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local.
+that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local, and the Tart one
+`KINHIN_HOSTILE_TART_IMAGE` set to a local macOS VM, which it clones and deletes.
 
-**Not attacked:** Tart VMs (macOS or Linux), Softnet, Docker, host routes, real runner agents, the LAN, kernel or
-hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
+**Not attacked:** Tart Linux VMs, Docker, host routes, real runner agents, the LAN, kernel or hypervisor exploits,
+and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
 holds against a hostile job. See [Security](security.md#known-limits).

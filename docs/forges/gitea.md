@@ -8,7 +8,7 @@ How kinhin talks to Gitea Actions and Forgejo Actions, and how that compares wit
 
 | | |
 |---|---|
-| Forge ids | `gitea`, `forgejo` (`GiteaForge.swift:102` only switches the id and display name) |
+| Forge ids | `gitea`, `forgejo` (`GiteaForge.swift:105` only switches the id and display name) |
 | Hosting | Self-hosted (Gitea, Forgejo) or hosted (gitea.com, codeberg.org). `instance` is required. |
 | Scope | `owner/name` or an org. `actionsBase` is `/api/v1/repos/{scope}/actions` or `/api/v1/orgs/{scope}/actions` (`GiteaClient.swift:36,44`). |
 | Source | `Sources/KinhinKit/Forges/GiteaClient.swift`, `GiteaForge.swift`, `GiteaModels.swift` |
@@ -16,7 +16,7 @@ How kinhin talks to Gitea Actions and Forgejo Actions, and how that compares wit
 
 ## Auth
 
-`Authorization: token <T>` (`GiteaClient.swift:260`), plus `Accept: application/json` and `User-Agent: Kinhin/1.0`. Required permissions are in `TokenRequirements.gitea(scope:instance:)`: the token's user must own the repository or organization (or be an administrator), and the token needs the repository or organization scopes listed there.
+`Authorization: token <T>` (`GiteaClient.swift:277`), plus `Accept: application/json` and `User-Agent: Kinhin/1.0`. Required permissions are in `TokenRequirements.gitea(scope:instance:)`: the token's user must own the repository or organization (or be an administrator), and the token needs the repository or organization scopes listed there.
 
 ## API version and base URL
 
@@ -32,12 +32,12 @@ Because the request carries no version, the **server release decides what exists
 | Method | Path | Purpose | Code |
 |---|---|---|---|
 | GET, then POST | `{actionsBase}/runners/registration-token` | Mint a registration token; doubles as the permission probe. Gitea 1.26+ only accepts POST, so a 404 or 405 is retried with POST | `GiteaClient.fetchRegistrationToken()` |
-| GET | `{actionsBase}/runners` | List runners | `GiteaClient.swift:168` |
+| GET | `{actionsBase}/runners?page=N&limit=50` | List runners, every page | `GiteaClient.swift:168` |
 | DELETE | `{actionsBase}/runners/{id}` | Remove a runner | `GiteaClient.swift:183` |
 | GET | `{actionsBase}/jobs?status=queued&page=1&limit=50` | Queued demand (Gitea 1.25+); the status of an unclaimed job is `queued` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/runners/jobs?labels=a,b` | Queued demand (Forgejo 11+); `labels` is the runner's label set, returns a bare array or `null` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/tasks?status=waiting&page=1&limit=50` | Queued demand fallback for older servers | `GiteaClient.swift:191` |
-| GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:216` |
+| GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:233` |
 | GET | `/api/v1/repos/search?limit=50&private=true&sorted=updated&page=N` | Repository picker | `GiteaClient.swift:91` |
 
 ## Pipeline view
@@ -52,7 +52,7 @@ No output is shown: there is no stable public log endpoint across Gitea and Forg
 
 - Registration mode `sharedLongLived`, exit semantics `idleGrace` (`GiteaForge.swift`).
 - The token is fetched once in `GiteaForge.make` and reused by every runner.
-- Runner start: `gitea-runner register --no-interactive --token --labels`, then `gitea-runner daemon --config config.yaml` (`RunnerBootstrap+Linux.swift:262,271`). The config sets `log.job.dir` so the runner keeps a copy of each task's log in `run-N/joblogs`, which kinhin streams into the pipeline view while the job runs. In a guest with several runners, each `run-N` lives under `/opt/gitea-runner` and belongs to its own runner user (see [Runner users](../runner-images.md#runner-users-in-shared-vms)). The binary comes from gitea.com releases (`RunnerBootstrap+Verification.swift:62`).
+- Runner start: `gitea-runner register --no-interactive --token --labels`, then `gitea-runner daemon --config config.yaml` (`RunnerBootstrap+Linux.swift:261,277`). The config sets `log.job.dir` so the runner keeps a copy of each task's log in `run-N/joblogs`, which kinhin streams into the pipeline view while the job runs. In a guest with several runners, each `run-N` lives under `/opt/gitea-runner` and belongs to its own runner user (see [Runner users](../runner-images.md#runner-users-in-shared-vms)). The binary comes from gitea.com releases (`RunnerBootstrap+Verification.swift:62`).
 
 ## Demand and label matching
 
@@ -95,6 +95,7 @@ Built by diffing the swagger specs shipped in each release (`templates/swagger/v
 | Registration-token method | Gitea ≥ 1.26 | Only POST exists there; kinhin sends GET first and falls back to POST on a 404 or 405. Forgejo and Gitea ≤ 1.25 answer GET. |
 | Runner list and delete | Gitea < 1.24, Forgejo through at least v14 | Endpoints absent, so `listRunners` and `deleteRunner` get a 404. kinhin watches running tasks instead; see [Forgejo has no runner list](#forgejo-has-no-runner-list). |
 | `/actions/tasks` | Gitea < 1.23, Forgejo < 11 | Endpoint absent. |
+| One job per runner | Gitea ≥ 1.24, Forgejo ≥ 15 | Older servers ignore `--ephemeral`, so `strict` cannot enforce one job; kinhin warns. |
 | Demand source | Gitea ≥ 1.25, Forgejo ≥ 11 | Better endpoints are used: Gitea `/actions/jobs?status=queued`, Forgejo `/actions/runners/jobs?labels=` (the account's labels plus every label the fleet's pools register, and kinhin's pool markers). They report real queued jobs before any runner exists, so `min_runners: 0` works. Verified live on Gitea 1.26.4 and Forgejo 11; Gitea 1.24 and older still need `min_runners: 1`. |
 | Job repository, branch, commit | Gitea ≥ 1.25, Forgejo ≥ 11 | Neither queue names the repository: Gitea 1.26 puts it only in the job's `url` (read from there), Forgejo not at all (a repo-scoped account's jobs are its repository; an org-scoped Forgejo account's are unattributed, so repo routes do not apply to them). Branch and commit are `head_branch`/`head_sha`. |
 | Workflow routes | Gitea, Forgejo | **Not supported.** Neither the job nor the run names the workflow (`name:`), only the workflow file, so `owner/repo@Workflow` routes never match; repo routes and labels do. |
@@ -112,7 +113,7 @@ Probed live on Forgejo 11 (`codeberg.org/forgejo/forgejo:11`) with a registered 
 | `GET …/actions/runners/jobs?labels=a` | 200, the waiting jobs for those labels (`id`, `name`, `runs_on`, `task_id`, `status: "waiting"`), `null` without a label match |
 
 So there is no way to ask the server which runner is busy. The exit watch (`idleGrace`, which every Gitea-family runner
-needs because `gitea-runner` daemons never deregister) therefore changes rule when the runner list answers 404 (the 404
+needs outside `strict` or on servers without ephemeral runners, where `gitea-runner` daemons never deregister) therefore changes rule when the runner list answers 404 (the 404
 is remembered for ten minutes, not asked on every poll):
 
 - **Registered**: the registration script succeeded (it runs `gitea-runner register` synchronously) before the watch

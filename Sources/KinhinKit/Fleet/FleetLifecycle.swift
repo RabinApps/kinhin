@@ -278,6 +278,7 @@ extension FleetEngine {
             }
             // A multi-runner script succeeds while any slot registered; say why the others did not.
             if result.stderr.contains(RunnerBootstrap.skippedSlotNote) { Log.warn(id, result.stderr) }
+            noteOneJobEnforcement(id, forge: forge, stderr: result.stderr)
             Log.info(id, "registration script finished")
 
             // Phase: ready (or straight to busy if it picked up a job immediately)
@@ -335,6 +336,9 @@ extension FleetEngine {
     ///   after a job, so "busy → idle for all runners" for a short grace
     ///   period (in case the next task is already dispatching) is the signal.
     ///
+    /// A `strict` Gitea/Forgejo runner is registered ephemeral, and the server removes it when its job ends: then
+    /// "registered and no longer listed" also finishes it.
+    ///
     /// Runners that never register trip the registration timeout. A failed
     /// runner list is retried: an API hiccup must never read as "runners
     /// deregistered", which would delete an instance mid-job.
@@ -361,6 +365,9 @@ extension FleetEngine {
         // and then vanished completed its lifecycle even when no poll caught it
         // online (a short job finishes between two reads of the shared list).
         var appeared: Set<String> = []
+        // A one-job runner's registration succeeded, so it was listed; its whole job can fit between two polls.
+        let oneJob = isOneJobRunner(id, on: forge)
+        if oneJob { appeared.formUnion(allRunners) }
         // Runners the forge's event stream says ran a job and finished it: a short job can start
         // and end between two list reads, so this is the only sign some runners leave.
         var reportedFinished: Set<String> = []
@@ -432,7 +439,8 @@ extension FleetEngine {
             // Deregistering forges: a listed-then-gone runner is a finished
             // one. Idle-grace forges never remove their runners, so for them
             // only a runner seen online can have finished.
-            let allFinished = allSeen || (idleGrace == nil && expected.allSatisfy { appeared.contains($0) })
+            let allFinished =
+                allSeen || ((idleGrace == nil || oneJob) && expected.allSatisfy { appeared.contains($0) })
 
             if allFinished, live.isEmpty {
                 guard let confirmed = try await confirmedRunners() else {
@@ -444,7 +452,10 @@ extension FleetEngine {
                     try await Task.sleep(for: exitWatchInterval)
                     continue
                 }
-                // Every runner completed its lifecycle; none remain.
+                // Every runner completed its lifecycle; none remain. A one-job runner may never have been seen online.
+                if oneJob, !reportedOnline { noteSpawnSuccess(id) }
+                // A runner the engine retired may have run a job no poll saw it busy with.
+                reportedFinished.formUnion(await forge.runnersReportedFinished(expected))
                 let phase = store.all.first { $0.id == id }?.phase
                 if phase == .busy || idleGrace != nil || !reportedFinished.isEmpty {
                     Log.info(id, "all jobs finished; \(forgeName) runners deregistered; deleting VM")
@@ -512,7 +523,7 @@ extension FleetEngine {
                 let busyNames = Set(confirmed.filter(\.busy).map(\.name))
                 let missing = expected.filter {
                     !seen.contains($0) && !busyNames.contains($0)
-                        && (idleGrace != nil || !appeared.contains($0) || listed.contains($0))
+                        && ((idleGrace != nil && !oneJob) || !appeared.contains($0) || listed.contains($0))
                 }
                 // With nothing missing, every unseen slot finished: there is no failed registration to act on, so the
                 // VM stays and the liveness check below still runs.
@@ -588,7 +599,26 @@ extension FleetEngine {
         if let running = try await forge.unlistedRunnerActivity(fresh: fresh) {
             return expected.map { ForgeRunner(id: $0, name: $0, busy: running > 0) }
         }
-        return all.filter { expected.contains($0.name) }
+        let mine = all.filter { expected.contains($0.name) }
+        guard isStrictSingleRunner(expected) else { return mine }
+        let retired = await forge.retireSingleJobRunners(mine)
+        return mine.filter { !retired.contains($0.id) }
+    }
+
+    /// Whether `id`'s runners were registered to take one job: a `strict` guest on a forge that removes them after it.
+    func isOneJobRunner(_ id: String, on forge: Forge) -> Bool {
+        guard forge.removesOneJobRunners, let record = store.all.first(where: { $0.id == id }) else { return false }
+        return record.runtimeID != .host && Self.builtMode(record) == .strict
+    }
+
+    /// Warns, and records for `kinhin doctor`, when the server did not limit a `strict` runner to one job.
+    func noteOneJobEnforcement(_ id: String, forge: Forge, stderr: String) {
+        guard isOneJobRunner(id, on: forge) else { return }
+        let enforced = !stderr.contains(RunnerBootstrap.oneJobUnenforcedNote)
+        if !enforced { Log.warn(id, "account '\(forge.account)': \(RunnerBootstrap.oneJobUnenforcedNote)") }
+        if let oneJobDirectory {
+            OneJobEnforcement.record(account: forge.account, enforced: enforced, in: oneJobDirectory)
+        }
     }
 
     /// The runtime recorded for `id` (the default pool's when unrecorded).

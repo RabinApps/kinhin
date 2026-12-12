@@ -249,3 +249,56 @@ runners; they now get their own IPC namespace and `/run/lock`.
   `iproute2` and `nftables`; none was in a local image.
 - A wipe between jobs of one long-lived runner. Instances are still deleted as before.
 
+
+## 9. Spikes for `strict` isolation (2026-12-12)
+
+Run on macOS 27.2.1 / `arm64` with `container` 1.7.1, Tart 2.42.0 and Softnet 0.26.0. Each used its own throwaway
+containers, networks or VM clone, and decoy listeners on the Mac.
+
+### Tart and Softnet: **verified** on a macOS guest
+
+| From the guest | `--net-softnet` (kinhin today) | With the rules below |
+|---|---|---|
+| A port on the Mac's gateway address (HTTP, SSH) | **reached** | blocked |
+| Multicast to the Mac | **arrived** | blocked |
+| The Mac's LAN address | blocked | blocked |
+| Public internet, DNS | works | works |
+| SSH from the Mac into the guest | works | works |
+
+```
+--net-softnet-block="out @host,in 0.0.0.0/0,out 224.0.0.0/4"
+--net-softnet-allow="out proto udp @host port 53,out proto tcp @host port 53,in @host"
+```
+
+So `strict` Tart VMs can reach services on the Mac today, and the rules close it. **Unverified:** IPv6 (Softnet's source
+drops it), VM to VM, a Linux guest, DHCP renewal over a long job, and public addresses that route back to the Mac or LAN.
+
+### Apple containers: network reach **verified**, firewall not yet built
+
+- Containers on **separate** networks could not reach each other. On one network they could, over IPv6 link-local too.
+- A container on its own network reached the Mac's gateway address, the Mac's LAN address and the internet. A network per
+  instance is therefore not enough; a firewall is needed.
+- With `--cap-drop ALL`: no connection to `vminitd` over vsock loopback or CID 3, no `uevent_helper`,
+  `core_pattern` read-only. The kernel has `NF_TABLES`, and not `VSOCKETS_LOOPBACK` or `UEVENT_HELPER`.
+  `/sys/fs/cgroup/cgroup.procs` is writable, so do not build the firewall on cgroup BPF.
+- **Not run:** the firewall init image. No local image has `nft`, so it needs either downloaded Go netlink modules or
+  an `nftables` package. **Not run:** `--internal` (the probe was aimed at another network's gateway).
+
+### One job per runner: documentation only, **unverified**
+
+- **Gitea:** `register --ephemeral` takes a single job, and the docs say the credentials are revoked when it is assigned.
+  The minimum runner and server versions are not stated.
+- **Forgejo:** `forgejo-runner one-job` with an ephemeral registration; the server removes the runner after one job.
+  `register --ephemeral` is deprecated in favour of `forgejo-cli actions register`. When the credential dies is not stated.
+- **Bitbucket:** not looked at.
+
+### Runner credentials: **unverified**
+
+- **GitLab:** `run-single` has no `--user` flag. `run` does (`-u`, "specific user to execute shell scripts"), so a
+  `config.toml` readable only by the runner user is the thing to try.
+- **Buildkite:** `--disconnect-after-job` and `--acquire-job` exist. Whether a job can read and reuse the agent token is
+  not confirmed.
+
+### Sandbox user: not run
+
+Creating users needs a `sudo` password.

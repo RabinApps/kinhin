@@ -56,10 +56,10 @@ public protocol TartControlling: Sendable {
     /// Boots the VM, optionally sharing host directories into the guest
     /// (`--dir name:hostpath` specs; macOS guests auto-mount under "/Volumes/My Shared Files").
     func run(name: String, mounts: [String]) async throws
-    /// `run`, with `requireSoftnet` forcing `--net-softnet` for this VM whatever the controller's own setting
-    /// (`isolation: strict`). Throws when Softnet is required but not installed: a strict VM never boots on the shared
-    /// network. The default only forwards, for stand-ins that have no network to isolate.
-    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws
+    /// `run`, with what this VM's network must keep it away from whatever the controller's own setting. Throws when
+    /// Softnet is required but not installed: a strict VM never boots on the shared network. The default only
+    /// forwards, for stand-ins that have no network to isolate.
+    func run(name: String, mounts: [String], network: TartNetwork) async throws
     /// Convenience for callers that never mount host directories.
     func run(name: String) async throws
     func ip(of name: String, timeout: TimeInterval) async throws -> String
@@ -111,7 +111,7 @@ public extension TartControlling {
         try await run(name: name, mounts: [])
     }
 
-    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
+    func run(name: String, mounts: [String], network: TartNetwork) async throws {
         try await run(name: name, mounts: mounts)
     }
 
@@ -162,11 +162,14 @@ public struct TartController: TartControlling {
 
     /// The `tart run` argument list; separate from `run` so it can be tested
     /// without launching a VM.
-    static func runArguments(name: String, mounts: [String], softnet: Bool) -> [String] {
+    static func runArguments(
+        name: String, mounts: [String], softnet: Bool, sealedFrom hostAddresses: [String]? = nil
+    ) -> [String] {
         // `--dir name:hostpath` shares: macOS guests auto-mount them under
         // "/Volumes/My Shared Files/<name>" (tart's documented directory-sharing flag).
         let mountArgs = mounts.flatMap { ["--dir", $0] }
-        return ["run", "--no-graphics"] + (softnet ? ["--net-softnet"] : []) + mountArgs + [name]
+        let rules = hostAddresses.map { TartSoftnetRules.arguments(hostAddresses: $0) } ?? []
+        return ["run", "--no-graphics"] + (softnet ? ["--net-softnet"] : []) + rules + mountArgs + [name]
     }
 
     /// `tart run --net-softnet` looks `softnet` up on PATH, and a GUI-launched
@@ -228,10 +231,11 @@ public struct TartController: TartControlling {
     }
 
     public func run(name: String, mounts: [String]) async throws {
-        try await run(name: name, mounts: mounts, requireSoftnet: false)
+        try await run(name: name, mounts: mounts, network: .configured)
     }
 
-    public func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
+    public func run(name: String, mounts: [String], network: TartNetwork) async throws {
+        let requireSoftnet = network != .configured
         let softnet = self.softnet || requireSoftnet
         if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
             throw TartError.missingBinary(path: "softnet (isolation: strict; brew install openai/tools/softnet)")
@@ -241,7 +245,9 @@ public struct TartController: TartControlling {
         // `tart run` blocks while the VM runs; launch it detached and return.
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = Self.runArguments(name: name, mounts: mounts, softnet: softnet)
+        process.arguments = Self.runArguments(
+            name: name, mounts: mounts, softnet: softnet,
+            sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil)
         process.environment = Self.runEnvironment(base: ProcessInfo.processInfo.environment, softnet: softnet)
         process.standardOutput = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice

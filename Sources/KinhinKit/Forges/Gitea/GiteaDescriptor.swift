@@ -20,18 +20,20 @@ struct GiteaDescriptor: ForgeDescriptor {
         let forge = request.forge
         // The pool's labels (with its `kinhin-docker`-style marker) win over the account's own.
         let labels = request.labels ?? forge.labels
+        // `strict`: the runner's credentials are good for one job (see `RunnerBootstrap+GiteaOneJob.swift`).
+        let ephemeral = request.route.isolation.mode == .strict
         switch guest {
         case .tartVM:
             return RunnerBootstrap.linuxGiteaRegistrationScript(
                 instance: forge.registrationURL(), token: request.token, labels: labels, name: request.name,
                 runnerCount: request.runnerCount, agentDirectory: "$HOME/gitea-runner", isolatedUsers: true,
                 runnerUserSudo: request.route.runnerUserSudo,
-                sandbox: request.route.runnerSandbox)
+                sandbox: request.route.runnerSandbox, ephemeral: ephemeral)
         case .linuxContainer:
             return RunnerBootstrap.linuxGiteaRegistrationScript(
                 instance: forge.registrationURL(), token: request.token, labels: labels, name: request.name,
                 runnerCount: request.runnerCount, isolatedUsers: true, runnerUserSudo: request.route.runnerUserSudo,
-                sandbox: request.route.runnerSandbox)
+                sandbox: request.route.runnerSandbox, ephemeral: ephemeral)
         case .host(let host):
             return host.giteaRegistrationScript(
                 instance: forge.registrationURL(), token: request.token, labels: labels, name: request.name,

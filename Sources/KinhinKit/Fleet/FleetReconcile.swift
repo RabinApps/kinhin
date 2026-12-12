@@ -510,6 +510,7 @@ extension FleetEngine {
                 containerPools: unpreparedContainerPools.union(switchedOff),
                 demandByAccount: demand.byForgeContainerPool)
         }
+        excludeStrictRefusals(from: &input)
         return input
     }
 
@@ -543,7 +544,12 @@ extension FleetEngine {
     /// Host-runtime slots cost no disk, so they skip it.
     func spawn(plan: ScalePlan, demand: Demand) async {
         defer { publishSpawnBackoff() }
-        var slots = await admitIdleTopUps(plan.slots)
+        await publishStrictRefusals()
+        // A `min_runners` or floor top-up can still name an account that pool may not serve.
+        let allowed = plan.slots.filter {
+            strictRefusal(runtime: $0.runtime, pool: $0.pool, account: $0.account.isEmpty ? nil : $0.account) == nil
+        }
+        var slots = await admitIdleTopUps(allowed)
         // Under sustained host CPU or RAM pressure while a job is running, new instances wait until it clears.
         // Claims of warm instances are already on disk, so they still go ahead; running jobs are not touched. Only
         // running work holds them: demand that is merely queued still gets its runners.

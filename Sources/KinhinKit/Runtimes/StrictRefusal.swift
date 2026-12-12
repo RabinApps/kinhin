@@ -1,0 +1,96 @@
+import Foundation
+
+/// Why `isolation: strict` starts no container from some part of the config: it would have more access than `strict`
+/// allows. The runtimes throw it before anything starts, the scale plan leaves those pools out, and the doctor names
+/// each entry.
+struct StrictRefusal: LocalizedError, Equatable, Sendable {
+    /// What is wrong, one phrase per problem.
+    let reasons: [String]
+
+    var errorDescription: String? {
+        "isolation: strict refuses this: \(reasons.joined(separator: "; ")). Remove it, or set isolation: shared "
+            + "for the repositories that need it (docs/isolation.md)"
+    }
+
+    /// An Apple container pool with Docker inside, or with run flags that widen what the container reaches.
+    static func containerPool(docker: Bool, flags: [String]) -> StrictRefusal? {
+        var reasons: [String] = []
+        if docker { reasons.append("Docker inside the container keeps every Linux capability (docker: true)") }
+        let widening = wideningFlags(in: flags)
+        if !widening.isEmpty { reasons.append("flags: \(widening.joined(separator: ", ")) widens its access") }
+        return reasons.isEmpty ? nil : StrictRefusal(reasons: reasons)
+    }
+
+    /// The Docker runtime: on macOS its containers share one VM kernel. A Linux host keeps it.
+    static func docker(isMacOSHost: Bool) -> StrictRefusal? {
+        isMacOSHost
+            ? StrictRefusal(reasons: ["the Docker runtime on macOS puts every runner in one shared VM"]) : nil
+    }
+
+    private static let wideningLong: Set<String> = [
+        "--ssh", "--publish-socket", "--publish", "--cap-add", "--kernel", "--network", "--virtualization",
+        "--volume", "--mount", "--init-image", "--kernel-arg", "--env-file", "--masked-path", "--read-only-path",
+    ]
+    /// Allowed with any value but the ones `isNarrowing` rejects: they can also tighten a container.
+    private static let narrowingLong: Set<String> = ["--mount", "--masked-path", "--read-only-path"]
+
+    /// `--mount type=tmpfs,…` mounts nothing from the host, and a path flag only lifts protections with `NONE`.
+    private static func isNarrowing(_ name: String, value: String) -> Bool {
+        name == "--mount" ? value.split(separator: ",").contains("type=tmpfs") : value != "NONE"
+    }
+    private static let wideningShort: Set<Character> = ["p", "v", "k"]
+    /// Short flags of `container run` that take no value, so another flag may follow in the same argument (`-itv`).
+    private static let booleanShort: Set<Character> = ["i", "t", "d"]
+
+    /// The options among `flags` that open a way to the Mac, the network or the kernel, as spelled there, each once.
+    static func wideningFlags(in flags: [String]) -> [String] {
+        var found: [String] = []
+        func add(_ spelling: String) {
+            if !found.contains(spelling) { found.append(spelling) }
+        }
+        for (index, flag) in flags.enumerated() {
+            if flag.hasPrefix("--") {
+                let parts = flag.split(separator: "=", maxSplits: 1).map(String.init)
+                guard let name = parts.first, wideningLong.contains(name) else { continue }
+                if narrowingLong.contains(name) {
+                    let value =
+                        parts.count > 1 ? parts[1] : flags.indices.contains(index + 1) ? flags[index + 1] : ""
+                    if isNarrowing(name, value: value) { continue }
+                }
+                add(name)
+            } else if flag.hasPrefix("-") {
+                for letter in flag.dropFirst() {
+                    if wideningShort.contains(letter) { add("-\(letter)") }
+                    if !booleanShort.contains(letter) { break }
+                }
+            }
+        }
+        return found
+    }
+}
+
+// MARK: - Config
+
+extension KinhinConfig {
+    /// One config entry `isolation: strict` refuses.
+    struct StrictRefusedEntry: Equatable, Sendable {
+        /// `docker`, `container` or `container.pools.<name>`.
+        let key: String
+        let refusal: StrictRefusal
+    }
+
+    /// The enabled Docker and Apple container entries `strict` instances cannot start from; empty when no account's
+    /// instances are `strict`.
+    func strictRefusedEntries(isMacOSHost: Bool) -> [StrictRefusedEntry] {
+        guard runnerIsolationModes.contains(.strict) else { return [] }
+        var entries: [StrictRefusedEntry] = []
+        for pool in activeContainer?.enabledPools ?? [] {
+            guard let refusal = StrictRefusal.containerPool(docker: pool.docker, flags: pool.flags) else { continue }
+            entries.append(.init(key: pool.isNamed ? "container.pools.\(pool.name)" : "container", refusal: refusal))
+        }
+        if activeDocker != nil, let refusal = StrictRefusal.docker(isMacOSHost: isMacOSHost) {
+            entries.append(.init(key: "docker", refusal: refusal))
+        }
+        return entries
+    }
+}

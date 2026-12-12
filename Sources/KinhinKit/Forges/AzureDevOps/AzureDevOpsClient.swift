@@ -63,7 +63,10 @@ public struct AzureDevOpsClient: Sendable {
     func listAgents(pool: AzureDevOpsPool) async throws -> [AzureDevOpsAgent] {
         try await list(
             "/_apis/distributedtask/pools/\(pool.id)/agents",
-            [URLQueryItem(name: "includeAssignedRequest", value: "true")], what: "agents")
+            [
+                URLQueryItem(name: "includeAssignedRequest", value: "true"),
+                URLQueryItem(name: "includeLastCompletedRequest", value: "true"),
+            ], what: "agents")
     }
 
     /// The pool's agents with their capabilities (a larger answer; used for the start-up check only).
@@ -81,6 +84,12 @@ public struct AzureDevOpsClient: Sendable {
         } catch ForgeAPIError.notFound {
             Log.info("azuredevops", "agent \(id) is already gone from pool \(pool.name)")
         }
+    }
+
+    /// Stops Azure giving the agent further jobs; a job it is running carries on.
+    func disableAgent(pool: AzureDevOpsPool, id: Int) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["id": id, "enabled": false], options: [.sortedKeys])
+        _ = try await send("PATCH", "/_apis/distributedtask/pools/\(pool.id)/agents/\(id)", body: body)
     }
 
     // MARK: - Jobs
@@ -155,10 +164,12 @@ public struct AzureDevOpsClient: Sendable {
     /// quirk — a rejected PAT coming back as a sign-in page instead of a 401 —
     /// rides the transport's `classify` hook.
     func send(
-        _ method: String, _ path: String, _ query: [URLQueryItem] = [], accept: String = "application/json"
+        _ method: String, _ path: String, _ query: [URLQueryItem] = [], body: Data? = nil,
+        accept: String = "application/json"
     ) async throws -> (Data, HTTPURLResponse) {
         let target = try url(path, query)
-        return try await transport.send(method, target, accept: accept, classify: Self.rejectSignInPage)
+        return try await transport.send(
+            method, target, body: body, accept: accept, classify: Self.rejectSignInPage)
     }
 
     /// A rejected PAT can come back as a sign-in page (203, an HTML 200 after

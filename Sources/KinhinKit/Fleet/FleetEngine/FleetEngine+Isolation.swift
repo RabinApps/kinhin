@@ -70,6 +70,9 @@ extension FleetEngine {
         if record.runtimeID == .host { return true }
         let required = Self.requiredMode(config: config, account: account)
         guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
+        // Built from a pool `strict` now refuses (by an earlier kinhin, say): no new job goes to it.
+        let runtime = record.runtimeID ?? .tart
+        guard strictRefusal(runtime: runtime, pool: record.pool, account: account) == nil else { return false }
         return meetsSettings(record)
     }
 
@@ -131,6 +134,12 @@ extension FleetEngine {
     func isEphemeral(_ id: String) -> Bool {
         if config.vm.ephemeral { return true }
         return store.all.first { $0.id == id }.map { Self.builtMode($0) == .strict } ?? false
+    }
+
+    /// Whether `names` are the runners of a `strict` instance: one runner, one job.
+    func isStrictSingleRunner(_ names: [String]) -> Bool {
+        guard names.count == 1, let record = store.all.first(where: { $0.id == names[0] }) else { return false }
+        return record.runtimeID != .host && Self.builtMode(record) == .strict
     }
 
     // MARK: - Retiring

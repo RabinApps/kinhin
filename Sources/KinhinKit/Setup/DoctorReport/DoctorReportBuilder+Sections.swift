@@ -84,7 +84,8 @@ extension DoctorReportBuilder {
     /// and whether the shared cache is writable by every job.
     public static func securitySection(
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
-        hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true
+        hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
+        softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = []
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
@@ -96,6 +97,9 @@ extension DoctorReportBuilder {
         var fix: String?
         if required, !installed {
             fix = "brew install openai/tools/softnet (then follow Tart's Softnet setup)"
+        } else if softnetHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
+            // A strict VM boots with allow and block rules, which an older Softnet rejects.
+            fix = "brew upgrade openai/tools/softnet (then repeat Tart's Softnet setup)"
         }
         if !enabled, usesTart, tartHealthy {
             let scope = required ? "runner VMs that are not isolation: strict" : "runner VMs"
@@ -119,6 +123,11 @@ extension DoctorReportBuilder {
             warnings.append(
                 "account '\(name)' sends its access token over plain http (allow_insecure_http): use https if you can")
         }
+        for account in oneJobUnenforced {
+            warnings.append(
+                "account '\(account)': its server did not register a strict runner as ephemeral, so one job per runner is not enforced: job code can use the runner's credentials to fetch more jobs. Upgrade to Gitea 1.24+ or Forgejo 15+ (docs/security.md)"
+            )
+        }
         let posture = isolationPosture(config: config, usesTart: usesTart)
         let sharedCache = config.projects.contains {
             $0.shareCache == true && config.configuredIsolation(repository: $0.pattern) == .off
@@ -136,10 +145,37 @@ extension DoctorReportBuilder {
                 "account '\(name)' shares VMs between runners (runners_per_vm \(posture.runnersPerVM)) and its forge does not keep them apart: runners in one VM can read each other's credentials"
             )
         }
+        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
+        for entry in refused {
+            warnings.append(
+                "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))); remove that, or set isolation: shared for the repositories that need it (docs/isolation.md)"
+            )
+        }
         return DoctorReport.SecuritySection(
-            softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil, fix: fix,
+            softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil && refused.isEmpty, fix: fix,
             insecureHTTPAccounts: insecure, sharedCacheWritable: sharedCache, warnings: warnings,
             hostKeyUnpinned: hostKeyUnpinned, isolation: posture, softnetRequired: required)
+    }
+
+    /// Whether this Softnet takes the rules a `strict` VM boots with: its help names the `@host` target. nil when it
+    /// cannot be asked.
+    static func softnetAcceptsRules(_ path: String, shell: ShellRunning) async -> Bool? {
+        do {
+            let result = try await shell.run([path, "--help"], cwd: nil, timeout: 20)
+            return result.succeeded ? result.stdout.contains("@host") : nil
+        } catch {
+            // Not being able to ask is not evidence the binary is old; a boot would still fail closed.
+            return nil
+        }
+    }
+
+    /// The `strict` accounts whose last registration was not limited to one job (`OneJobEnforcement`).
+    static func oneJobUnenforcedAccounts(config: KinhinConfig?, directory: URL) -> [String] {
+        guard let config else { return [] }
+        return config.accounts.filter {
+            FleetEngine.requiredMode(config: config, account: $0.name) == .strict
+                && OneJobEnforcement.isUnenforced(account: $0.name, in: directory)
+        }.map(\.name)
     }
 
     /// Whether a `strict` runner VM or task VM has to boot behind Softnet.

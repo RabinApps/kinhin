@@ -149,6 +149,21 @@ final class IsolationEngineTests: XCTestCase {
         XCTAssertNil(FleetEngine.adoptedStamp(config: config(nil)))
     }
 
+    /// Only a `strict` instance's runner is single-use: a `shared` one may be running its next job.
+    func testOnlyAStrictInstancesRunnerIsSingleUse() {
+        let store = makeTestStore()
+        store.upsert(record("kinhin-strict", .ready, isolation: "strict"))
+        store.upsert(record("kinhin-shared", .ready, isolation: "shared"))
+        store.upsert(record("kinhin-old", .ready, isolation: nil))
+        let engine = makeEngine(config(nil), store: store)
+
+        XCTAssertTrue(engine.isStrictSingleRunner(["kinhin-strict"]))
+        XCTAssertFalse(engine.isStrictSingleRunner(["kinhin-shared"]))
+        XCTAssertFalse(engine.isStrictSingleRunner(["kinhin-old"]))
+        XCTAssertFalse(engine.isStrictSingleRunner(["kinhin-strict-r1", "kinhin-strict-r2"]))
+        XCTAssertFalse(engine.isStrictSingleRunner(["kinhin-unknown"]))
+    }
+
     // MARK: - Reload
 
     func testEditingARouteModeNeedsARebuild() {

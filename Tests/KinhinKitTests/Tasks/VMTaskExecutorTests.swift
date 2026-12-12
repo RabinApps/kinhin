@@ -207,6 +207,18 @@ final class VMTaskExecutorTests: XCTestCase {
         withExtendedLifetime(other) {}
     }
 
+    func testASweepRemovesTheNetworkOfAContainerThatIsGone() async throws {
+        let entry =
+            #"[{"configuration":{"name":"kinhin-net-kinhintask-dead-1","#
+            + #""labels":{"com.rabinapps.kinhin.instance":"kinhintask-dead-1"}},"id":"kinhin-net-kinhintask-dead-1"}]"#
+        shell.scriptedResponses = [
+            ScriptedResponse(whenContainsAll: ["network", "list"], ShellResult(exitCode: 0, stdout: entry, stderr: ""))
+        ]
+        try leaveBehind("kinhintask-dead-1", runtime: .appleContainer)
+        await executor().sweepLeftovers()
+        XCTAssertEqual(shell.calls.last, ["/fake/container", "network", "delete", "kinhin-net-kinhintask-dead-1"])
+    }
+
     func testAFailedRemovalKeepsTheRecordForTheNextSweep() async throws {
         tart.seed(TartVM(name: "kinhintask-dead-1", source: "", status: "running"))
         try leaveBehind("kinhintask-dead-1")

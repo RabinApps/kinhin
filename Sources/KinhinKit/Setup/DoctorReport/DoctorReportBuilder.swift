@@ -36,6 +36,7 @@ public struct DoctorReportBuilder: Sendable {
     let softnetInstalled: Bool?
     /// Where the daemon records an unpinned guest SSH host key (tests point it elsewhere).
     let hostKeyMarker: URL?
+    let oneJobDirectory: URL?
     /// Whether this host keeps tokens in a plain file (fixture). nil asks the real token file; always false where the
     /// Keychain holds the tokens.
     let tokenFileIsPlain: Bool?
@@ -89,6 +90,7 @@ public struct DoctorReportBuilder: Sendable {
         osVersion: OperatingSystemVersion? = nil,
         softnetInstalled: Bool? = nil,
         hostKeyMarker: URL? = nil,
+        oneJobDirectory: URL? = nil,
         tokenFileIsPlain: Bool? = nil,
         checkTokens: Bool = false,
         tokenCheck: @escaping @Sendable (AccountConfig, String) async -> TokenHealthCheck.Report = {
@@ -123,6 +125,7 @@ public struct DoctorReportBuilder: Sendable {
         self.osVersion = osVersion
         self.softnetInstalled = softnetInstalled
         self.hostKeyMarker = hostKeyMarker
+        self.oneJobDirectory = oneJobDirectory
         self.tokenFileIsPlain = tokenFileIsPlain
         self.checkTokens = checkTokens
         self.tokenCheck = tokenCheck
@@ -336,12 +339,19 @@ public struct DoctorReportBuilder: Sendable {
         #else
             let tokenFileIsPlain = self.tokenFileIsPlain ?? (TokenFile.forService("doctor").keySource == .none)
         #endif
+        // Probed only for a real report: an injected `softnetInstalled` says nothing about the binary on this Mac.
+        var softnetHasRules: Bool?
+        if softnetInstalled == nil, let softnet = Paths.findExecutable(named: "softnet", override: nil) {
+            softnetHasRules = await Self.softnetAcceptsRules(softnet, shell: Shell())
+        }
         let security = Self.securitySection(
             config: parsed, softnetInstalled: softnetInstalled, tartHealthy: Self.tartSection(from: resolvedTart).ok,
             hostKeyUnpinned: GuestHostKeyPinning.recordedFallback(
                 marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL),
             tokenFileIsPlain: tokenFileIsPlain,
-            usesTart: parsed?.usesTart(host: resolvedHost) ?? true)
+            usesTart: parsed?.usesTart(host: resolvedHost) ?? true, softnetHasRules: softnetHasRules,
+            oneJobUnenforced: Self.oneJobUnenforcedAccounts(
+                config: parsed, directory: oneJobDirectory ?? OneJobEnforcement.directory))
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =
