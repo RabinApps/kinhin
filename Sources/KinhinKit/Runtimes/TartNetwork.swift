@@ -40,24 +40,6 @@ enum TartSoftnetRules {
 
     /// This Mac's IPv4 addresses, without loopback. Softnet drops IPv6, so none of those are needed.
     static func hostIPv4Addresses() -> [String] {
-        #if canImport(Darwin)
-            var list: UnsafeMutablePointer<ifaddrs>?
-            guard getifaddrs(&list) == 0 else { return [] }
-            defer { freeifaddrs(list) }
-            var found = Set<String>()
-            for entry in sequence(first: list, next: { $0?.pointee.ifa_next }) {
-                guard let interface = entry?.pointee, let address = interface.ifa_addr,
-                    address.pointee.sa_family == UInt8(AF_INET), interface.ifa_flags & UInt32(IFF_LOOPBACK) == 0
-                else { continue }
-                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                let result = getnameinfo(
-                    address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
-                guard result == 0 else { continue }
-                found.insert(String(decoding: host.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
-            }
-            return found.sorted()
-        #else
-            return []
-        #endif
+        Set(HostAddresses.ipv4().map(\.address)).sorted()
     }
 }

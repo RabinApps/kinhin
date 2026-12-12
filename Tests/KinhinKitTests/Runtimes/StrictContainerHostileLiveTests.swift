@@ -2,7 +2,8 @@ import XCTest
 
 @testable import KinhinKit
 
-/// Tier A under `isolation: strict`, live: one hostile container against another. See `HostileGuest` for when it runs.
+/// Tier A under `isolation: strict`, live: one hostile container against another. See `HostileGuest` for when it runs,
+/// and `GuestFirewallLiveTests` for what the network rules keep a container from.
 final class StrictContainerHostileLiveTests: XCTestCase {
     func testAStrictContainerCannotReachAnotherInstanceExceptOverTheNetwork() async throws {
         let image = try await HostileGuest.image()
@@ -53,7 +54,7 @@ final class StrictContainerHostileLiveTests: XCTestCase {
         }
         // The kept set only: no SYS_ADMIN, NET_ADMIN, NET_RAW or SYS_PTRACE.
         XCTAssertTrue(output.contains("CapEff:\t00000000000004fb"), output)
-        // Known limit (docs/security.md): Apple containers share a virtual network, even under strict.
-        XCTAssertTrue(output.contains("DECOY-VICTIM-PORT"), output)
+        // Its own network, and the firewall of both ends.
+        XCTAssertFalse(output.contains("DECOY-VICTIM-PORT"), output)
     }
 }

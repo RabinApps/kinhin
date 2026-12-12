@@ -127,7 +127,7 @@ Known gaps:
 
 - Docker and host-mode runners are not counted against that limit. VMs of another macOS user, or of a process with a
   different support directory, count only once `tart list` shows them running, or not at all for another user's.
-- Apple containers have no Softnet equivalent: a task there can reach your LAN. Use a Tart VM for code you do not trust.
+- A `strict` task in an Apple container reaches public addresses only ([firewall](isolation.md#the-network-of-a-strict-container)). A `shared` one reaches your LAN and this Mac.
 
 ### Sandboxed runs
 

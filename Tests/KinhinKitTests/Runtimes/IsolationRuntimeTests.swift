@@ -156,6 +156,7 @@ final class IsolationRuntimeTests: XCTestCase {
     private func dockerRuntime(_ shell: FakeShell) -> DockerRuntime {
         var runtime = DockerRuntime(shell: shell, image: "img", cpus: 2, memoryGB: 4, binPath: "/usr/local/bin/docker")
         runtime.cacheLayers = layers(shell)
+        shell.scriptedResponses += ScriptedResponse.guestFirewall
         return runtime
     }
 
@@ -195,6 +196,7 @@ final class IsolationRuntimeTests: XCTestCase {
 
     func testAppleContainerHardensWithoutDockerOnlyFlags() async throws {
         let shell = FakeShell()
+        shell.scriptedResponses = ScriptedResponse.guestFirewall
         var runtime = AppleContainerRuntime(
             shell: shell, image: "img", cpus: 2, memoryGB: 4, binPath: "/usr/local/bin/container")
         runtime.cacheLayers = layers(shell)

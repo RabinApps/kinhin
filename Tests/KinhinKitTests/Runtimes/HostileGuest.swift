@@ -8,7 +8,7 @@ import XCTest
 struct HostileGuest {
     let runtime: AppleContainerRuntime
     /// Not the fleet's prefix, so a running fleet never adopts these.
-    let id = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
+    let id = "kinhinfw-hostile-\(UUID().uuidString.prefix(8).lowercased())"
 
     static func image() async throws -> String {
         guard let image = ProcessInfo.processInfo.environment["KINHIN_HOSTILE_GUEST_IMAGE"] else {
@@ -22,8 +22,13 @@ struct HostileGuest {
         return image
     }
 
-    init(image: String) {
-        runtime = AppleContainerRuntime(shell: Shell(), image: image, cpus: 2, memoryGB: 2)
+    /// `extraBlocks` are addresses the firewall is told are this Mac's own, on top of the real ones.
+    init(image: String, extraBlocks: [String] = []) {
+        var runtime = AppleContainerRuntime(shell: Shell(), image: image, cpus: 2, memoryGB: 2)
+        runtime.hostAddresses = {
+            HostAddresses.ipv4() + extraBlocks.map { HostAddresses.Interface(name: "zz0", address: $0, prefix: 32) }
+        }
+        self.runtime = runtime
     }
 
     func boot(_ route: RepoRoute) async throws {

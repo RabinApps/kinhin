@@ -145,13 +145,14 @@ final class VMTaskExecutorTests: XCTestCase {
     }
 
     func testAContainerGetsTheScriptOnStdinAndItsExitCode() async throws {
-        shell.scriptedResponses = [
-            ScriptedResponse(
-                whenContainsAll: ["exec", "kinhin-secrets"], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
-            ScriptedResponse(whenContainsAll: ["list", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
-            ScriptedResponse(
-                whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-r1-1\n", stderr: "")),
-        ]
+        shell.scriptedResponses =
+            ScriptedResponse.guestFirewall + [
+                ScriptedResponse(
+                    whenContainsAll: ["exec", "kinhin-secrets"], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
+                ScriptedResponse(whenContainsAll: ["list", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
+                ScriptedResponse(
+                    whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-r1-1\n", stderr: "")),
+            ]
         let task = TaskDefinition(name: "t", run: "false", runtime: .container, image: "tools:1")
         let execution = try await executor().start(request(task, secrets: ["K": "s3cret"]))
         let output = await drain(execution)

@@ -56,6 +56,8 @@ struct LinuxContainerCLI: Sendable {
     var strictRefusal: StrictRefusal?
     /// Gives each `strict` container a network of its own; nil = this CLI's containers stay on its default network.
     var networks: ContainerNetworks?
+    /// Keeps each `strict` container off this machine, the LAN and other private ranges; nil = none (tests).
+    var firewall: GuestFirewall?
     /// Private cache layers; nil = live ones over `shell`.
     var cacheLayerStore: ToolchainCacheLayers?
 
@@ -72,6 +74,8 @@ struct LinuxContainerCLI: Sendable {
         if try await containerIDs(all: true).contains(id) {
             Log.info(id, "container already exists; starting it (recovery)")
             try await require(run([bin, "start", id]), "starting container \(id)")
+            // A new network namespace has none of the rules, and an earlier build may have made it without them.
+            if isStrict { try await enforceFirewall(id) }
             return
         }
         let shape = ["\(cpus) vCPU", "\(memoryBytes / 1_073_741_824) GB"] + [dialect.shapeNote].compactMap { $0 }
@@ -98,7 +102,8 @@ struct LinuxContainerCLI: Sendable {
             policy: route.isolation, startsDocker: startsDocker, readOnlyRootSupported: readOnlyRootSupported,
             extraFlags: dialect.hardeningFlags)
         if let hardening { argv += hardening.arguments }
-        // Before the container: without its own network a strict one does not start.
+        // Before the container: without its firewall and its own network a strict one does not start.
+        if isStrict, let firewall { argv += try await firewall.runFlags() }
         let network = isStrict ? networks : nil
         if let network { argv += ["--network", try await network.create(for: id)] }
         argv += [
@@ -112,6 +117,21 @@ struct LinuxContainerCLI: Sendable {
             // Teardown and the orphan sweep come back to one this cannot remove (a half-made container holds it).
             await bestEffortAsync(id, "removing its network") {
                 try await withoutCancellation { try await network?.remove(for: id) }
+            }
+            throw error
+        }
+        if isStrict { try await enforceFirewall(id) }
+    }
+
+    /// Loads and checks the firewall of the running container `id`; one it does not hold in is removed, and the
+    /// error thrown: nothing of a job may run in it.
+    private func enforceFirewall(_ id: String) async throws {
+        guard let firewall else { return }
+        do {
+            try await firewall.enforce(id)
+        } catch {
+            await bestEffortAsync(id, "removing the container its firewall does not hold in") {
+                try await withoutCancellation { try await teardown(id: id) }
             }
             throw error
         }

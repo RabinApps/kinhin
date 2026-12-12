@@ -109,17 +109,19 @@ nothing is sent to it. On Tart's default shared network a hostile job in another
 - **The task sandbox hides your home folder, other volumes and shared temp folders, not the whole Mac**, and its denial of git hooks can be bypassed by renaming `.git` inside the task's `work/` directory, so never run git from outside on anything a task touched ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **A sandboxed task that runs as your user can read other processes' environment variables and arguments**, for your other programs such as `node`, Python and Homebrew tools (system binaries hide their variables). A concurrent task's `env`, tokens your programs inherited (the shell you start `kinhin task run` from without a daemon included), and the registration token a [host-route runner](isolation.md#ci-jobs-on-host-routes) takes as an argument while it registers are readable this way, and `network:` hosts give it somewhere to send them. `srt` offers no setting that closes this. `kinhin` and the app hide their own environment; the programs they start do not. A task's `secrets` are not exposed like this: each is an owner-only [file](tasks.md#secrets) in the run's own directory, removed after the run, and kinhin puts no value in a variable or an argument. A task whose script does is exposed again. `isolation: strict` with `runtime: sandboxed` runs the task as a [separate macOS user](isolation.md#a-separate-macos-user), which closes this; that tier has not been verified on a real Mac.
 - **A sandboxed task's `xcode` profile reads and writes your user's temp directory**, which your apps share. A name in `network:` that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
-- **Apple containers reach your LAN, under `strict` too.** `strict` instances cannot reach each other (one network each); `shared` and `none` instances share one network and can.
+- **`shared` and `none` Apple containers reach your LAN and this Mac,** and each other. A `strict` one has its own network and a
+  [firewall](isolation.md#the-network-of-a-strict-container) that leaves it the public internet only; that page lists what
+  the firewall does not cover.
 - **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)).
-- **Task VMs and containers:** one left by a crashed process runs until the next sweep (the daemon sweeps every minute), and Apple containers can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
+- **Task VMs and containers:** one left by a crashed process runs until the next sweep (the daemon sweeps every minute), and a `shared` Apple container can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
 - **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **The sandbox users' sudoers rule lets any program running as you start a shell as one of them**, without a password ([Isolation](isolation.md#a-separate-macos-user)). They have no rights of their own. `sudo kinhin sandbox install` runs the binary you name as root once; no other kinhin code does.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
 - **Softnet alone leaves this Mac's ports reachable.** With `tart_softnet: true` under `shared` or `none`, a job can
   connect to any port on the Mac through the VM's gateway, and send it multicast. `strict` VMs are cut off from both.
 - **Isolation is only partly verified against hostile jobs.** The task sandbox, `runner_sandbox`, strict Apple
-  containers and a strict Tart macOS VM's reach to this Mac were attacked on one Mac. Tart Linux VMs, Docker, host
-  routes and the LAN were not
+  containers (and the Docker firewall, on Docker Desktop) and a strict Tart macOS VM's reach to this Mac were attacked
+  on one Mac. Tart Linux VMs, a Linux Docker host, host routes and the LAN were not
   ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 

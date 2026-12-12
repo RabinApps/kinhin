@@ -59,6 +59,7 @@ final class StrictRefusalTests: XCTestCase {
 
     func testDockerIsRefusedOnAMacAndKeptOnLinux() async throws {
         let shell = FakeShell()
+        shell.scriptedResponses = ScriptedResponse.guestFirewall
         var runtime = DockerRuntime(shell: shell, image: "img", binPath: "/usr/local/bin/docker")
         runtime.isMacOSHost = true
         do {
@@ -69,7 +70,7 @@ final class StrictRefusalTests: XCTestCase {
         try await runtime.provision(id: "kinhin-2", route: route(.standard))
         runtime.isMacOSHost = false
         try await runtime.provision(id: "kinhin-3", route: route(strict))
-        XCTAssertEqual(shell.calls.filter { $0.contains("run") }.count, 2)
+        XCTAssertEqual(shell.calls.filter { $0.contains("--detach") }.count, 2)
     }
 
     private func config() -> KinhinConfig {

@@ -76,6 +76,9 @@ public struct DockerRuntime: Runtime {
     /// Why this runtime starts no `strict` container; nil when it can.
     var strictRefusal: StrictRefusal? { StrictRefusal.docker(isMacOSHost: isMacOSHost) }
 
+    /// This host's addresses, which a `strict` container must not reach (tests inject).
+    var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
+
     /// The shared container-CLI driver in Docker's dialect.
     var cli: LinuxContainerCLI {
         LinuxContainerCLI(
@@ -91,6 +94,7 @@ public struct DockerRuntime: Runtime {
                 // Added only to `isolation: strict` containers (`ContainerHardening`).
                 hardeningFlags: ["--security-opt", "no-new-privileges"]),
             image: image, cpus: cpus, memoryBytes: memoryBytes, strictRefusal: strictRefusal,
+            firewall: GuestFirewall(method: .helper, shell: shell, bin: bin, addresses: hostAddresses),
             cacheLayerStore: cacheLayers)
     }
 

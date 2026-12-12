@@ -302,3 +302,15 @@ drops it), VM to VM, a Linux guest, DHCP renewal over a long job, and public add
 ### Sandbox user: not run
 
 Creating users needs a `sudo` password.
+
+### Apple container firewall: built and **verified** (2026-12-12)
+
+`firewall/` (Go, `github.com/google/nftables` 0.3.0) as `/sbin/vminitd` of an `--init-image`: loads the rules, execs the
+real vminitd. A root job could not remove them; see [Isolation](../isolation.md#what-is-verified).
+
+- **BuildKit cannot `FROM` the `vminit` image**: its config names the compressed layer digest as the diffID. kinhin
+  takes the layer out of `container image save` and `ADD`s it.
+- **A guest whose PID 1 powers off hangs `container` 1.7.1**, and every other container start with it, until that VM's
+  `container-runtime-linux` process is killed. So a failed load still execs vminitd, and the host's probe fails closed.
+- Unknown `name=value` kernel arguments reach PID 1 as environment variables (`--kernel-arg kinhin_block=…`).
+

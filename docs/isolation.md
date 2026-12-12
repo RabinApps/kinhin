@@ -31,6 +31,7 @@ earlier releases did:
 | Shared toolchain cache | not mounted | a private copy per instance; writes are discarded | the cache itself, writable |
 | `runner_user_sudo` | ignored | applies | applies |
 | Linux containers | capabilities dropped to a short list; Docker also sets `no-new-privileges` | runtime defaults | runtime defaults |
+| Linux container network | a [firewall](#the-network-of-a-strict-container): the public internet only | the runtime's network | the runtime's network |
 | Docker build cache volume (`build_cache`) | not used on Apple containers | used | used |
 
 **Before you upgrade,** [install Softnet](runtimes.md#isolating-runner-vms-from-each-other) if you run Tart VMs, or set
@@ -95,11 +96,52 @@ To keep using one, set `isolation: shared`:
 - **Some setups start nothing under `strict`:** an Azure DevOps or Bitbucket account
   ([above](#forges-strict-refuses)), a `container` pool with `docker: true` or with `flags:` that widen
   access (`--ssh`, `--publish-socket`, `--publish`, `--cap-add`, `--kernel`, `--kernel-arg`, `--init-image`,
-  `--network`, `--virtualization`, `--env-file`, `--masked-path NONE`, `--read-only-path NONE`, `--volume`, `--mount`
+  `--network`, `--runtime`, `--virtualization`, `--env-file`, `--masked-path NONE`, `--read-only-path NONE`, `--volume`, `--mount`
   other than tmpfs), and the Docker runtime on macOS. `kinhin doctor` names each such entry. Each Apple container gets
-  its own network (`kinhin-net-…`), removed with it.
+  its own network (`kinhin-net-…`), removed with it, and its own [firewall](#the-network-of-a-strict-container).
 - **Docker runtimes** (Docker Desktop, OrbStack, Colima) still share one Linux kernel.
 - **Host routes** (`runtime: host`) are [not sandboxed](#ci-jobs-on-host-routes).
+
+## The network of a `strict` container
+
+A `strict` Linux container (Apple `container`, or Docker on a Linux host) reaches **public IPv4 addresses and nothing
+else**. nftables rules in its network namespace:
+
+- refuse all IPv6, every private, link-local, shared (100.64.0.0/10, Tailscale), multicast and reserved range, and the
+  networks the host itself is on, whatever range they use;
+- refuse IPv4 options (a source route would get round the list);
+- drop every connection opened from outside, by this machine, the LAN or another container.
+
+The container resolves names through `1.1.1.1` and `1.0.0.1`, not through your router or this machine.
+
+**So a forge, registry, package mirror, cache or proxy on your LAN, this Mac or a VPN is out of reach, and internal DNS
+names do not resolve.** A runner for a self-hosted forge on a private address needs `isolation: shared`.
+
+The job has no `NET_ADMIN` or `NET_RAW`, so root in the container cannot change the rules. Before anything runs in the
+container, kinhin connects from inside it to the gateway and to this machine's addresses. Unless every attempt is
+refused by the rules, the container is removed and the start fails.
+
+**How it is built.** kinhin carries the source of a small Go program ([`firewall/`](../firewall/main.go), using
+`github.com/google/nftables`) and builds it on first use, with `container build` or `docker build`:
+
+- **Apple `container`:** an init image, passed as `--init-image`, that loads the rules before any network interface
+  exists and then starts `vminitd`. It wraps the `vminit` image your `container` release already uses, so a new release
+  means a new build.
+- **Docker:** a helper image. A short-lived container with `NET_ADMIN` joins the job container's network namespace,
+  loads the rules and exits.
+
+The Go toolchain image is pinned by digest and the modules by `go.sum`. The first build needs the internet and downloads
+about 75 MB (the toolchain image) and 4 MB of modules; on a Mac, `container`'s builder starts if it is not running.
+The built image is kept (`kinhin-firewall-init` or `kinhin-firewall` in the image list).
+
+**Limits:**
+
+- The host's addresses are read when a container starts. A public address it gets later is not blocked.
+- Not covered: a public address that leads back into your network (your router's WAN address with port forwarding),
+  and public-range addresses reached through a VPN's routes rather than a network this machine is on.
+- A container with `runner_sandbox: true` also has `SYS_ADMIN`, for kinhin to build the sandbox. The job runs without
+  capabilities, but a job that broke out of that sandbox to root could probably undo the rules. Not attacked.
+- Public DNS is not configurable. A network that blocks it leaves a `strict` container without name resolution.
 
 ## Tier A: a VM or microVM
 
@@ -114,9 +156,10 @@ lightweight VM. CI jobs use this by default, and so do [tasks](tasks.md#where-a-
 
 **Does not protect against:**
 
-- **The LAN and this Mac, without Softnet.** Softnet is required for `strict` Tart VMs, which are also cut off from
+- **The LAN and this Mac, outside `strict`.** Softnet is required for `strict` Tart VMs, which are also cut off from
   every port on this Mac and from multicast. Softnet alone (`tart_softnet: true` under `shared` or `none`) leaves the
-  Mac's ports reachable through the gateway. Apple containers have no equivalent and can reach your LAN and this Mac.
+  Mac's ports reachable through the gateway. `strict` Apple containers have a [firewall](#the-network-of-a-strict-container);
+  `shared` and `none` containers reach your LAN and this Mac.
 - **Registration material in the guest.** A job can read the token its own runner registered with
   ([known limits](security.md#known-limits)).
 - **A hypervisor or kernel-level escape.** The boundary is only as strong as the Virtualization framework.
@@ -262,12 +305,15 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | Task sandbox as a sandbox user | Not attacked yet: unit tests with a fake system only | Unknown |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | A port on this Mac through the gateway; that the internet and SSH from the Mac still work. Multicast was checked by hand | Not yet attacked: other VMs, the LAN, IPv6 |
-| `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching the Mac and your LAN |
+| `strict` (Apple containers, `container` 1.7.1, Ubuntu 24.04) | Another instance's files, processes and ports; capabilities; mounts. As root: this Mac's addresses and gateway (TCP, UDP), private, link-local and a stand-in public host address, IPv6 multicast, raw and packet sockets, vsock, `nft` flush and add; a connection into the container from this Mac. Public DNS and HTTPS still work | Nothing found. A real LAN host was not probed |
+| `strict` (Docker, Docker Desktop's Linux VM standing in for a Linux host) | This Mac's addresses, the bridge gateway, metadata; a packet socket; flushing the rules; public HTTPS still works | Nothing found. **Not run on a real Linux host** |
 
 The live tests skip when what they need is missing. The sandbox ones run when `srt` is installed (`KINHIN_SRT` names one
-that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local, and the Tart one
-`KINHIN_HOSTILE_TART_IMAGE` set to a local macOS VM, which it clones and deletes.
+that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local (the
+firewall test then installs `nftables` in the guest from the Ubuntu mirrors), the Docker firewall one
+`KINHIN_HOSTILE_DOCKER_IMAGE`, and the Tart one `KINHIN_HOSTILE_TART_IMAGE` set to a local macOS VM, which it clones and
+deletes.
 
-**Not attacked:** Tart Linux VMs, Docker, host routes, real runner agents, the LAN, kernel or hypervisor exploits,
-and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
+**Not attacked:** Tart Linux VMs, Docker on a Linux host, rootless Docker, amd64 containers, host routes, real runner
+agents, a host on the LAN, kernel or hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
 holds against a hostile job. See [Security](security.md#known-limits).

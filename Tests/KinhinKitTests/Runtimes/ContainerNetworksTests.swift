@@ -8,7 +8,8 @@ final class ContainerNetworksTests: XCTestCase {
     private let strict = IsolationPolicy.make(.strict, explicit: true, origin: .fork)
 
     private func runtime(_ shell: FakeShell, docker: Bool = false, flags: [String] = []) -> AppleContainerRuntime {
-        AppleContainerRuntime(shell: shell, image: "img", docker: docker, flags: flags, binPath: bin)
+        shell.scriptedResponses += ScriptedResponse.guestFirewall
+        return AppleContainerRuntime(shell: shell, image: "img", docker: docker, flags: flags, binPath: bin)
     }
 
     private func route(_ policy: IsolationPolicy) -> RepoRoute {

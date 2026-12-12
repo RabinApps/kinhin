@@ -53,6 +53,7 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
     private static let wideningLong: Set<String> = [
         "--ssh", "--publish-socket", "--publish", "--cap-add", "--kernel", "--network", "--virtualization",
         "--volume", "--mount", "--init-image", "--kernel-arg", "--env-file", "--masked-path", "--read-only-path",
+        "--runtime",
     ]
     /// Allowed with any value but the ones `isNarrowing` rejects: they can also tighten a container.
     private static let narrowingLong: Set<String> = ["--mount", "--masked-path", "--read-only-path"]

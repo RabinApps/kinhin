@@ -88,7 +88,7 @@ public struct AppleContainerRuntime: Runtime {
             image: image, cpus: cpus, memoryBytes: memoryBytes,
             poolRunFlags: Self.poolRunFlags(docker: docker, flags: flags), startsDocker: docker,
             buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil,
-            strictRefusal: strictRefusal, networks: networks, cacheLayerStore: cacheLayers)
+            strictRefusal: strictRefusal, networks: networks, firewall: firewall, cacheLayerStore: cacheLayers)
     }
 
     /// Why this pool starts no `strict` container; nil when it can.
@@ -96,6 +96,14 @@ public struct AppleContainerRuntime: Runtime {
 
     /// The private networks `strict` containers run on.
     var networks: ContainerNetworks { ContainerNetworks(shell: shell, bin: bin) }
+
+    /// The firewall of `strict` containers: an init image.
+    var firewall: GuestFirewall {
+        GuestFirewall(method: .initImage, shell: shell, bin: bin, addresses: hostAddresses)
+    }
+
+    /// This Mac's addresses, which a `strict` container must not reach (tests inject).
+    var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
 
     /// Removes the networks left by instances that no longer exist (`ContainerNetworks.sweep`).
     func sweepOrphanNetworks(grace: TimeInterval, now: Date = Date(), owns: (String) -> Bool) async throws {

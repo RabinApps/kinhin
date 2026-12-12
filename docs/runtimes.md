@@ -401,6 +401,14 @@ trust alike, never on a pool that runs pull requests from forks. Apple container
 default, do not use the volume: set `isolation: shared` for pools that should ([Isolation](isolation.md)). Images baked into the runner image's own
 `/var/lib/docker` are hidden by the volume.
 
+#### The network under `strict`
+
+A `strict` runner container (Apple `container`, or Docker on a Linux host) reaches public IPv4 addresses only: not this
+machine, your LAN, a VPN or other containers, and it resolves names through public DNS. A self-hosted forge or a mirror
+on a private address needs `isolation: shared`. kinhin builds the firewall image on first use (about 80 MB downloaded)
+and needs Apple `container` 1.7 or later for it (checked with 1.7.1 only). Details and limits:
+[Isolation](isolation.md#the-network-of-a-strict-container).
+
 #### Extra `container run` flags
 
 Under `strict`, the default, a flag that widens the container's access stops the pool from starting
