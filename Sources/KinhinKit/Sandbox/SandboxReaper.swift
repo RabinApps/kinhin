@@ -21,14 +21,16 @@ struct SandboxReaper: Sendable, Equatable {
         outside = directory.outsideMarker
     }
 
+    private static let emptyPassesToStop = 50
+
     /// Creates the markers; `sandbox_check` answers "denied" for a path that does not exist.
     func prepare() throws {
         try Paths.writePrivateFile(Data(), to: outside)
         try Paths.writePrivateFile(Data(), to: inside)
     }
 
-    /// Kills every process of the run and returns their IDs. Stops them all first and looks again, so one that forks
-    /// while being looked for is found too.
+    /// Kills every process of the run and returns their IDs. Stops each as soon as it is found and keeps looking until
+    /// many passes in a row find nothing, so one that keeps forking is caught too.
     @discardableResult
     func reap() -> [pid_t] {
         #if canImport(Darwin)
@@ -36,15 +38,18 @@ struct SandboxReaper: Sendable, Equatable {
                 let since = Self.modified(inside)
             else { return [] }
             var found: [pid_t] = []
-            for _ in 0..<8 {
-                let new = Self.processes(since: since).filter { pid in
-                    !found.contains(pid) && kinhin_sandbox_may_read(pid, inside) == 1
-                        && kinhin_sandbox_may_read(pid, outside) == 0
-                }
-                if new.isEmpty { break }
-                for pid in new {
+            var emptyPasses = 0
+            let deadline = Date().addingTimeInterval(2)
+            while emptyPasses < Self.emptyPassesToStop, Date() < deadline {
+                emptyPasses += 1
+                // Newest first: the last link of a fork chain is the one still running.
+                for pid in Self.processes(since: since).sorted(by: >)
+                where !found.contains(pid) && kinhin_sandbox_may_read(pid, inside) == 1
+                    && kinhin_sandbox_may_read(pid, outside) == 0
+                {
                     kill(pid, SIGSTOP)
                     found.append(pid)
+                    emptyPasses = 0
                 }
             }
             for pid in found { kill(pid, SIGKILL) }

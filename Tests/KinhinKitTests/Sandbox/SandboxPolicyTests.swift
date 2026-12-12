@@ -20,7 +20,7 @@ final class SandboxPolicyTests: XCTestCase {
         XCTAssertEqual(
             policy.unreadable,
             [
-                "/Users", "/Volumes", "/private/tmp", "/private/var/folders", "/Users/me/.ssh",
+                "/Users", "/Volumes", "/private/tmp", "/private/var/tmp", "/private/var/folders", "/Users/me/.ssh",
                 "/Users/me/Library/Keychains", "/private/tmp/claude", "/Users/me/support", "/work",
                 "/work/.outside-marker",
             ])

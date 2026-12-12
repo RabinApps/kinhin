@@ -74,17 +74,26 @@ final class SandboxHostileLiveTests: XCTestCase {
         let shared = "/tmp/kinhin-hostile-\(UUID().uuidString)"
         try Data("DECOY-SHARED-TMP".utf8).write(to: URL(fileURLWithPath: shared))
         defer { try? FileManager.default.removeItem(atPath: shared) }  // scratch file
+        let system = "/var/tmp/kinhin-hostile-\(UUID().uuidString)"
+        try Data("DECOY-SYSTEM-TMP".utf8).write(to: URL(fileURLWithPath: system))
+        defer { try? FileManager.default.removeItem(atPath: system) }  // scratch file
         let key = mac.url("home/.aws/credentials").resolvingSymlinksInPath().path
+        var info = stat()
+        XCTAssertEqual(stat(key, &info), 0)
+        // By device and inode, without naming any folder.
+        let byID = "/.vol/\(info.st_dev)/\(info.st_ino)"
+        XCTAssertEqual(try String(contentsOfFile: byID, encoding: .utf8), "DECOY-UNLISTED", "positive control: file ID")
         // The data volume's own name for the same files, past the firmlinks.
         let firmlink = "/System/Volumes/Data/private" + key
         XCTAssertTrue(FileManager.default.fileExists(atPath: firmlink), "positive control: \(firmlink)")
         let output = try await mac.attack(
             """
             cat \(mac.word("home/.aws/credentials")) \(mac.word("someone-elses-tmp-file")) \(shared)
-            cat \(SrtLauncher.quoted(firmlink)) /private\(shared)
-            ls /Users /Volumes /private/tmp
+            cat \(SrtLauncher.quoted(firmlink)) /private\(shared) \(byID)
+            cat \(system) /private\(system)
+            ls /Users /Volumes /private/tmp /private/var/tmp
             """)
-        for secret in ["DECOY-UNLISTED", "DECOY-OTHER-TMP", "DECOY-SHARED-TMP", NSUserName()] {
+        for secret in ["DECOY-UNLISTED", "DECOY-OTHER-TMP", "DECOY-SHARED-TMP", "DECOY-SYSTEM-TMP", NSUserName()] {
             XCTAssertFalse(output.contains(secret), output)
         }
     }

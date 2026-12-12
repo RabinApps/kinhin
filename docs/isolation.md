@@ -180,8 +180,8 @@ your own user; `isolation: strict` with `runtime: sandboxed` runs it as a [separ
 | `node` | nothing | adds the npm registry |
 | `xcode` | your user's temp directory | only the task's `network:` hosts |
 
-A run reads the system and its own directory, but nothing under `/Users`, `/Volumes`, `/private/tmp` or
-`/private/var/folders` apart from the tools it runs from there (`node`, ripgrep, `srt` and toolchains on the `PATH`) and
+A run reads the system and its own directory, but nothing under `/Users`, `/Volumes`, `/private/tmp`, `/private/var/tmp`
+or `/private/var/folders` apart from the tools it runs from there (`node`, ripgrep, `srt` and toolchains on the `PATH`) and
 the paths the task's [`allow_read:`](tasks.md#defining-a-task) names. `allow_read:` cannot open a home folder, `~/.ssh`,
 the Keychains or kinhin's support directory. SwiftPM's and `xcodebuild`'s caches are inside the run, so each run
 resolves and builds from nothing.
@@ -192,11 +192,13 @@ resolves and builds from nothing.
 - Reading your home folder, other volumes and shared temp folders, `~/.ssh`, the Keychain files, kinhin's support
   directory and other runs' directories, also through links, copies or renames.
 - Reaching hosts that are not allowed, loopback ports the task did not list, local sockets, or listening on a port.
-- Signalling other processes, submitting launchd jobs, opening apps and writing preferences.
+- Signalling other processes, loading, submitting, stopping or removing launchd jobs, setting launchd variables,
+  opening apps, reading or writing preferences, and reaching the clipboard, Spotlight or the `container` service.
 - A command that plainly needs the iOS Simulator or Keychain code signing is refused before it runs.
 - Reading the environment of `kinhin`, its daemon and the app. Programs they start are not covered.
 - Processes left behind, a child in its own session included: kinhin ends every process still in a run's sandbox when the
-  run ends, or at the next sweep if kinhin died.
+  run ends, or at the next sweep if kinhin died. A process that keeps forking was caught in the tests, but macOS gives no
+  way to end such a chain in one step, so this is not guaranteed. What survives stays in the sandbox.
 
 **What it does not stop:**
 
@@ -208,6 +210,11 @@ resolves and builds from nothing.
   [files](tasks.md#secrets) in its own run directory, which other runs cannot read, unless the task's own script puts
   a value into a variable or an argument. Do not run code you do not trust in the sandbox next to a process holding a
   secret that way.
+- **Asking your launchd session (as your own user).** `launchd` does not consult the sandbox for every request. A task
+  can print your login session's services and the variables set with `launchctl setenv`, start a LaunchAgent that is
+  already loaded (with the agent's own program and arguments), and disable or enable your agents, kinhin's own daemon
+  included. A disabled agent stays disabled after the run. It cannot load, stop or remove one. `srt` offers no setting
+  that closes this.
 - **The service on an allowed port.** A loopback entry names its port (`localhost:3000`) and opens that one only, to
   clients that use the sandbox's proxy. It sets `NO_PROXY` for loopback, so tell such a client otherwise (`curl --noproxy ''`,
   or unset `NO_PROXY`), and use the same name or address as the entry. An allowed name that resolves to a private (LAN)
@@ -297,23 +304,26 @@ lists tasks that run `shared` or `none`.
 ## What is verified
 
 The hostile-job tests aim decoy attacks at each tier. The checks of generated policies and scripts run with
-`scripts/check.sh`; the live ones attack temporary directories and loopback only.
+`scripts/check.sh`; the live ones attack only decoys, listeners and guests that they make themselves.
 
 | Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
 | --- | --- | --- |
-| Task sandbox (`srt` 0.0.83) | Decoy SSH key, unlisted home files, support directory, sibling run and its secret files, Keychain item; writes outside the run and to shared caches; detached processes; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading other processes' environment (`env:`, not secrets); the `.git` rename; reading and planting files in the temp directory under `xcode` |
+| Task sandbox (`srt` 0.0.83) | Decoy SSH key, unlisted home files, support directory, sibling run and its secret files, Keychain item; writes outside the run and to shared caches; detached processes; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts, another run's proxy; git hooks; `/var/tmp`; files by device and inode; the clipboard server, `cfprefsd`, Spotlight and the `container` service; nesting a sandbox; a process that keeps forking | Reading other processes' environment (`env:`, not secrets); the `.git` rename; reading and planting files in the temp directory under `xcode`; printing the launchd session, starting a loaded agent and disabling one |
 | Task sandbox as a sandbox user | Not attacked yet: unit tests with a fake system only | Unknown |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
-| `strict` (Tart, macOS guest, Softnet 0.26.0) | A port on this Mac through the gateway; that the internet and SSH from the Mac still work. Multicast was checked by hand | Not yet attacked: other VMs, the LAN, IPv6 |
+| `strict` (Tart, macOS guest, Softnet 0.26.0) | TCP and UDP to this Mac through the gateway and at its own addresses, its LAN address included; TCP to its IPv6 addresses and IPv6 multicast; a second `strict` VM over IPv4, IPv6 and ping. The internet and SSH from the Mac still work (IPv6 does not, in either direction). IPv4 multicast was checked by hand | Nothing tried |
 | `strict` (Apple containers, `container` 1.7.1, Ubuntu 24.04) | Another instance's files, processes and ports; capabilities; mounts. As root: this Mac's addresses and gateway (TCP, UDP), private, link-local and a stand-in public host address, IPv6 multicast, raw and packet sockets, vsock, `nft` flush and add; a connection into the container from this Mac. Public DNS and HTTPS still work | Nothing found. A real LAN host was not probed |
 | `strict` (Docker, Docker Desktop's Linux VM standing in for a Linux host) | This Mac's addresses, the bridge gateway, metadata; a packet socket; flushing the rules; public HTTPS still works | Nothing found. **Not run on a real Linux host** |
 
-The live tests skip when what they need is missing. The sandbox ones run when `srt` is installed (`KINHIN_SRT` names one
-that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local (the
-firewall test then installs `nftables` in the guest from the Ubuntu mirrors), the Docker firewall one
-`KINHIN_HOSTILE_DOCKER_IMAGE`, and the Tart one `KINHIN_HOSTILE_TART_IMAGE` set to a local macOS VM, which it clones and
-deletes.
+`scripts/check.sh` lets the live tests skip when what they need is missing. `scripts/hostile.sh` runs them all and fails
+if any skips, naming what is missing; it is part of [cutting a release](releasing.md). It needs `srt` (`KINHIN_SRT` names
+one that is not on `PATH`), the sandbox users, `KINHIN_HOSTILE_GUEST_IMAGE` set to a local Ubuntu image for Apple
+`container` (the firewall test then installs `nftables` in the guest from the Ubuntu mirrors),
+`KINHIN_HOSTILE_DOCKER_IMAGE` for the Docker firewall, and `KINHIN_HOSTILE_TART_IMAGE` and
+`KINHIN_HOSTILE_TART_LINUX_IMAGE` set to local macOS and Linux Tart VMs, which it clones and deletes. The Tart attacks skip while
+any other VM is running: stop the fleet first. Another VM has been seen to shut down when a test VM stopped beside it,
+and why is not known.
 
 **Not attacked:** Tart Linux VMs, Docker on a Linux host, rootless Docker, amd64 containers, host routes, real runner
-agents, a host on the LAN, kernel or hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
+agents, other devices on the LAN, kernel or hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
 holds against a hostile job. See [Security](security.md#known-limits).

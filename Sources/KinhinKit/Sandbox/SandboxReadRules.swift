@@ -4,7 +4,7 @@ import Foundation
 /// space are denied; everything else (the system, `/opt`, `/usr/local`, `/Applications`) stays readable.
 enum SandboxReadRules {
     /// Home folders, other volumes, and the shared and per-user temporary directories.
-    static let denied = ["/Users", "/Volumes", "/private/tmp", "/private/var/folders"]
+    static let denied = ["/Users", "/Volumes", "/private/tmp", "/private/var/tmp", "/private/var/folders"]
 
     /// The folders a program and what it was installed with live in, to read back inside a denied one. Never a home
     /// folder or anything above it.

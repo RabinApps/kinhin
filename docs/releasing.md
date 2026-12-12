@@ -82,6 +82,11 @@ scripts/docs-sync.sh                     # rewrites the README, roadmap and home
 # 2. Everything CI runs must be green
 scripts/check.sh
 
+#    And every live attack on the isolation tiers must run and fail. CI cannot: it needs guests. See the script's header
+#    for what to have installed and the images to name; a skipped attack fails the run.
+KINHIN_HOSTILE_GUEST_IMAGE=ubuntu:24.04 KINHIN_HOSTILE_TART_IMAGE=<macOS VM> \
+  KINHIN_HOSTILE_TART_LINUX_IMAGE=<Linux VM> scripts/hostile.sh
+
 # 3. Build, sign, notarize, verify, package
 scripts/release.sh <version>
 ```
@@ -95,7 +100,7 @@ Flags: `--skip-checks` skips `scripts/check.sh` (iteration only, never ship this
 runs on an uncommitted tree (warns), `--no-notarize` skips notarization and every check that depends
 on it — a smoke run whose output must never be published.
 
-**Tag publish** — the real release:
+**Tag publish** — the real release. Run `scripts/hostile.sh` on the commit first:
 
 ```bash
 git tag v<version>

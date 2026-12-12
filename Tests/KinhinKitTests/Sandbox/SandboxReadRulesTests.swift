@@ -42,7 +42,7 @@ final class SandboxReadRulesTests: XCTestCase {
         let policy = SandboxPolicy.make(
             .generic, directory: directory, host: host, tools: ["/Users/me/.n/bin/node"],
             allowRead: ["~/Projects/data", "~", "~/.ssh", support])
-        for root in ["/Users", "/Volumes", "/private/tmp", "/private/var/folders"] {
+        for root in ["/Users", "/Volumes", "/private/tmp", "/private/var/tmp", "/private/var/folders"] {
             XCTAssertTrue(policy.unreadable.contains(root), root)
         }
         XCTAssertTrue(policy.readable.contains("/Users/me/Projects/data"))
