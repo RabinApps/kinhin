@@ -17,6 +17,15 @@ extension GitHubClient {
         return all
     }
 
+    /// The runs that can hold an executing job: `in_progress` ones plus `queued` ones, because GitHub can report a
+    /// run `queued` while one of its jobs is already `in_progress` (#237). Bounded like `queuedJobs`.
+    func activeRuns() async throws -> [RunRef] {
+        async let queuedRuns = fetchRuns(status: "queued")
+        async let inProgressRuns = fetchRuns(status: "in_progress")
+        let (queued, active) = try await (queuedRuns, inProgressRuns)
+        return Self.selectRuns(queued: queued, active: active, limit: maxRunsPerPoll)
+    }
+
     /// All runs in the scope with the given status, following pagination.
     ///
     /// GitHub documents no org-wide runs endpoint, so org scope reads
@@ -157,7 +166,7 @@ extension GitHubClient {
     /// `steps[]`, so this costs no request beyond the runs/jobs reads the
     /// running-attribution poll makes.
     public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
-        let runs = try await runs(status: "in_progress")
+        let runs = try await activeRuns()
         // Look at a few runs at a time, in order: the first run holding the
         // runner wins (as before) without fetching every run's jobs.
         var offset = 0
