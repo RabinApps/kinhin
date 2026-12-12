@@ -118,7 +118,7 @@ struct IsolationView: View {
                     "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level `isolation:` can loosen it."
                 )
                 HintText(
-                    "Bitbucket runners, and Gitea or Forgejo runners on older servers, can take a second job before they are deleted."
+                    "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
                 )
             }
         }

@@ -1,11 +1,12 @@
 import Foundation
 
-// FleetEngine — pools `isolation: strict` refuses (`StrictRefusal`): their jobs wait. They are left out of the scale
-// plan, as unbuilt pools are, so they cause no failed starts and no spawn backoff that would hold other pools.
+// FleetEngine — pools and accounts `isolation: strict` refuses (`StrictRefusal`): their jobs wait. They are left out
+// of the scale plan, as unbuilt pools are, so they cause no failed starts and no spawn backoff that would hold others.
 extension FleetEngine {
     /// Why an instance of `runtime` (and named container pool `pool`) may not be started for `account`; nil when it
     /// may. `account` nil takes the strictest of all accounts.
     func strictRefusal(runtime: RuntimeID, pool: String?, account: String?) -> StrictRefusal? {
+        if let refusal = config.strictForgeRefusal(account: account) { return refusal }
         guard Self.requiredMode(config: config, account: account) == .strict else { return nil }
         switch runtime {
         case .docker: return (runtimesByRuntime[.docker] as? DockerRuntime)?.strictRefusal
@@ -20,6 +21,7 @@ extension FleetEngine {
     func excludeStrictRefusals(from input: inout ScalePlan.Input) {
         let pools = config.container?.pools.map(\.name) ?? []
         let accounts = config.accounts.map(\.name)
+        excludeRefusedForges(from: &input)
         for account in Set(accounts).union(input.demand.keys) {
             if strictRefusal(runtime: .docker, pool: nil, account: account) != nil {
                 input.demand[account]?[.docker] = nil
@@ -44,13 +46,29 @@ extension FleetEngine {
         input.unavailableContainerPools.formUnion(closed)
     }
 
+    /// Takes refused accounts out of the candidates for a new instance, `min_runners` top-ups included. Their queued
+    /// jobs never enter the demand (`pollDemand`). With no other account there is nothing to start at all.
+    private func excludeRefusedForges(from input: inout ScalePlan.Input) {
+        let refused = config.accounts.map(\.name).filter { config.strictForgeRefusal(account: $0) != nil }
+        guard !refused.isEmpty else { return }
+        input.attached.subtract(refused)
+        for account in refused { input.demand[account] = nil }
+        guard refused.count == config.accounts.count else { return }
+        input.minRunners = 0
+        input.minIdle = [:]
+        input.warmPool = [:]
+    }
+
     /// Says once, in the log and the status, which config entries start nothing.
     func publishStrictRefusals() async {
         let entries = config.strictRefusedEntries(isMacOSHost: HostPlatform.hasMacRuntimes)
-        guard !entries.isEmpty else { return }
+        guard !entries.isEmpty else {
+            await statusBox.modify { $0.setAlert("isolation", nil) }
+            return
+        }
         let message =
             "isolation: strict refuses \(entries.map(\.key).joined(separator: ", ")); jobs that need strict wait there "
-            + "(kinhin doctor says why)"
+            + "(kinhin doctor says why; isolation: shared lets them run)"
         await statusBox.modify { status in
             guard status.alerts?.contains(where: { $0.source == "isolation" }) != true else { return }
             Log.warn("engine", message)

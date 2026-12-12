@@ -8,7 +8,8 @@ import Foundation
 
 /// Forge implementation for Buildkite clusters.
 ///
-/// Agents register with a cluster agent token, created when the forge is
+/// A `strict` runner registers with a job acquisition token instead
+/// (`BuildkiteForge+Acquisition`). Other agents register with a cluster agent token, created when the forge is
 /// built (Buildkite only reveals a token's value on creation). The token's
 /// description names this process (`kinhin: <account> @ <host>/<pid>`), so a
 /// second engine or host never revokes it; a build revokes only tokens left
@@ -42,13 +43,16 @@ struct BuildkiteForge: Forge {
     /// Queued and running jobs, and the pipeline detail, all come from one
     /// builds read per poll.
     let buildList: SharedListCache<BuildkiteBuild>
+    /// The jobs reserved for `strict` runners (`BuildkiteForge+Acquisition`).
+    let jobClaims: BuildkiteJobClaims
 
     /// Labels for an account that sets none: the `kinhin` queue.
     static let defaultLabels = ["queue=kinhin"]
 
     init(
         credentials: ForgeCredentials, labels: [String], client: BuildkiteClient, cluster: BuildkiteCluster,
-        agentToken: String, account: String = "buildkite", listTTL: TimeInterval = 3
+        agentToken: String, account: String = "buildkite", listTTL: TimeInterval = 3,
+        host: String = ProcessInfo.processInfo.hostName
     ) {
         self.account = account
         self.credentials = credentials
@@ -58,6 +62,9 @@ struct BuildkiteForge: Forge {
         self.agentToken = agentToken
         self.agentList = SharedListCache(ttl: listTTL)
         self.buildList = SharedListCache(ttl: listTTL)
+        self.jobClaims = BuildkiteJobClaims(
+            client: BuildkiteStacksClient(agentToken: agentToken, session: client.transport.session),
+            keyPrefix: "kinhin-\(account)-\(host)", pageTTL: listTTL)
     }
 
     /// Builds the forge: checks the token's scopes, resolves the cluster and
@@ -92,7 +99,8 @@ struct BuildkiteForge: Forge {
         let token = try await client.createAgentToken(cluster: cluster, description: description)
         return BuildkiteForge(
             credentials: ForgeCredentials(forge: .buildkite, token: credentials.token, scope: credentials.scope),
-            labels: labels, client: client, cluster: cluster, agentToken: token.token ?? "", account: account)
+            labels: labels, client: client, cluster: cluster, agentToken: token.token ?? "", account: account,
+            host: host)
     }
 
     /// How kinhin names its agent tokens: unique per process, so two engines
@@ -163,8 +171,14 @@ struct BuildkiteForge: Forge {
         try await client.stopAgent(id: id)
     }
 
+    /// A job reserved for one of our runners still waits until that runner acquires it; one reserved by another
+    /// stack is not ours to run.
     func queuedJobs() async throws -> [ForgeJob] {
-        try await jobs().filter { $0.isQueued && isOurs($0) }.map {
+        let held = await jobClaims.held()
+        return try await jobs().filter {
+            ($0.isQueued || ($0.state == "reserved" && held.contains($0.id))) && isOurs($0)
+        }
+        .map {
             ForgeJob(
                 name: $0.name, runnerName: nil, repository: $0.pipeline,
                 labels: Self.routingLabels(rules: $0.agentQueryRules), correlation: $0.correlation)

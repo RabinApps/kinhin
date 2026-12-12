@@ -16770,49 +16770,49 @@
         }
       }
     },
-    "Bitbucket runners, and Gitea or Forgejo runners on older servers, can take a second job before they are deleted." : {
+    "Gitea or Forgejo runners on older servers can take a second job before they are deleted." : {
       "comment" : "HintText in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "قد تأخذ مشغّلات Bitbucket، ومشغّلات Gitea أو Forgejo على الخوادم الأقدم، مهمة ثانية قبل حذفها."
+            "value" : "قد تأخذ مشغّلات Gitea أو Forgejo على الخوادم الأقدم مهمة ثانية قبل حذفها."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Runner von Bitbucket sowie Runner von Gitea oder Forgejo auf älteren Servern können vor dem Löschen einen zweiten Job annehmen."
+            "value" : "Runner von Gitea oder Forgejo auf älteren Servern können vor dem Löschen einen zweiten Job annehmen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los runners de Bitbucket, y los de Gitea o Forgejo en servidores antiguos, pueden aceptar un segundo trabajo antes de eliminarse."
+            "value" : "Los runners de Gitea o Forgejo en servidores antiguos pueden aceptar un segundo trabajo antes de eliminarse."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les runners Bitbucket, et les runners Gitea ou Forgejo sur des serveurs plus anciens, peuvent prendre un second job avant leur suppression."
+            "value" : "Les runners Gitea ou Forgejo sur des serveurs plus anciens peuvent prendre un second job avant leur suppression."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "runners של Bitbucket, וכן runners של Gitea או Forgejo בשרתים ישנים יותר, עשויים לקבל עבודה שנייה לפני שהם נמחקים."
+            "value" : "runners של Gitea או Forgejo בשרתים ישנים יותר, עשויים לקבל עבודה שנייה לפני שהם נמחקים."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I runner di Bitbucket, e quelli di Gitea o Forgejo su server meno recenti, possono accettare un secondo job prima di essere eliminati."
+            "value" : "I runner di Gitea o Forgejo su server meno recenti possono accettare un secondo job prima di essere eliminati."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bitbucket のランナーと、古いサーバー上の Gitea や Forgejo のランナーは、削除される前に 2 つ目のジョブを受け取ることがあります。"
+            "value" : "古いサーバー上の Gitea や Forgejo のランナーは、削除される前に 2 つ目のジョブを受け取ることがあります。"
           }
         }
       }

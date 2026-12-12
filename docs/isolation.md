@@ -59,21 +59,41 @@ weak, kinhin deletes it once it is idle. That covers the mode, and also turning 
 or turning off `runner_user_sudo` for guests with several runners. An instance kinhin has no record of these for (built
 by an older version) counts as built without them.
 
-### One job per instance has exceptions
+### One job per instance has an exception
 
-Under `strict`, Gitea and Forgejo runners register as ephemeral. Gitea 1.24+ and Forgejo 15+ give such a runner one
-job and remove it when the job ends, so its credentials cannot fetch another. Older servers ignore the request: the
-runner process still exits after one job, but job code can use its credentials to fetch more until the instance is
-deleted. kinhin warns in the log, and `kinhin doctor` reports it after the first registration.
+Under `strict`, a credential a job can read must be unable to take another job:
 
-Bitbucket runners do not deregister after a job. kinhin deletes the instance after a short idle grace period, and a
-`strict` runner can take a second job in that window.
+- **GitHub** runners are single-use.
+- **GitLab** runner tokens are revoked before the job starts.
+- **Gitea and Forgejo** runners register as ephemeral. Gitea 1.24+ and Forgejo 15+ give such a runner one job and remove
+  it when the job ends. **Older servers are the exception:** they ignore the request, so the runner process still exits
+  after one job, but job code can use its credentials to fetch more until the instance is deleted. kinhin warns in the
+  log, and `kinhin doctor` reports it after the first registration.
+- **Buildkite** runners get a
+  [job acquisition token](https://buildkite.com/docs/agent/self-hosted/job-acquisition-tokens) that registers one agent
+  for one job; the cluster agent token stays on your Mac ([details](forges/buildkite.md#one-job-per-agent-under-strict)).
+  Not yet verified against Buildkite itself.
+- **Azure DevOps and Bitbucket** have no such credential, so `strict` refuses them (below).
+
+### Forges `strict` refuses
+
+An Azure DevOps agent keeps a credential on disk that its job can read and that can receive more jobs. A Bitbucket
+runner's OAuth secret is visible to its job, and the runner takes further steps. Under `strict` (the default), kinhin
+starts no runner for such an account: its jobs wait, idle instances it had are deleted, and `kinhin doctor` and
+`kinhin status` name the account. Busy instances finish their job first.
+
+To keep using one, set `isolation: shared`:
+
+- **A Bitbucket `workspace/repo` account** serves one repository, so a `projects:` or route setting for it is enough.
+- **A Bitbucket workspace or an Azure DevOps pool** covers many repositories, so the top-level `isolation:` must be
+  `shared` (or `none`), and no `projects:` or route setting may say `strict`.
 
 ### What `strict` does not change
 
 - **The job's rights inside the guest.** With one runner per VM, the job runs as the image's own user (`admin`, with
   passwordless sudo in the stock Tart images; `root` in a container). `strict` relies on the VM or container boundary.
-- **Some setups start nothing under `strict`:** a `container` pool with `docker: true` or with `flags:` that widen
+- **Some setups start nothing under `strict`:** an Azure DevOps or Bitbucket account
+  ([above](#forges-strict-refuses)), a `container` pool with `docker: true` or with `flags:` that widen
   access (`--ssh`, `--publish-socket`, `--publish`, `--cap-add`, `--kernel`, `--kernel-arg`, `--init-image`,
   `--network`, `--virtualization`, `--env-file`, `--masked-path NONE`, `--read-only-path NONE`, `--volume`, `--mount`
   other than tmpfs), and the Docker runtime on macOS. `kinhin doctor` names each such entry. Each Apple container gets

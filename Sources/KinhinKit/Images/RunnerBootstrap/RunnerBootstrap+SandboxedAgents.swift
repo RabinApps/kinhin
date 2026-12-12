@@ -43,13 +43,15 @@ extension RunnerBootstrap {
     }
 
     static func sandboxedBuildkiteScript(
-        token: String, tags: [String], runnerNames: [String], ephemeral: Bool, binary: String, settleSeconds: Int = 5
+        token: String, tags: [String], runnerNames: [String], ephemeral: Bool, binary: String,
+        acquireJob: String? = nil, settleSeconds: Int = 5
     ) -> String {
         let lifetime = ephemeral ? " --disconnect-after-job" : ""
         let run = """
             exec > agent.log 2>&1
             IFS= read -r BUILDKITE_AGENT_TOKEN || true
             export BUILDKITE_AGENT_TOKEN
+            if [ -n "$3" ]; then export BUILDKITE_AGENT_ACQUIRE_JOB="$3"; fi
             exec ./buildkite-agent start --name "$1" --tags "$2"\(lifetime) \\
               --build-path "$PWD/builds" --plugins-path "$PWD/plugins" < /dev/null
             """
@@ -57,7 +59,8 @@ extension RunnerBootstrap {
         return sandboxedAgentsScript(
             names: runnerNames, files: .binary(binary),
             starts: runnerNames.enumerated().map { index, runner in
-                sandboxedStart(user: index + 1, secret: token, run: run, arguments: [runner, tagList])
+                sandboxedStart(
+                    user: index + 1, secret: token, run: run, arguments: [runner, tagList, acquireJob ?? ""])
             },
             settleSeconds: settleSeconds, log: "agent.log")
     }

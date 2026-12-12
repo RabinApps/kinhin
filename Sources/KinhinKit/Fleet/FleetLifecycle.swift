@@ -47,7 +47,7 @@ extension FleetEngine {
     func resumeLifecycle(for record: VMRecord) {
         // A warm instance is already booted and waits to be claimed: no task, nothing to replay.
         if record.phase == .warm { return }
-        guard record.phase == .ready || record.phase == .busy else {
+        guard record.phase == .ready || record.phase == .busy, record.awaitingJob != true else {
             spawnLifecycle(for: record)
             return
         }
@@ -211,10 +211,12 @@ extension FleetEngine {
             }
             let runnerCount = runnerCount(of: id)
             let result: ShellResult
+            // A forge with one-job credentials picks the job first; this waits, idle, until there is one.
+            let labels = poolLabels(for: probe)
+            let acquisition = try await acquireJobIfNeeded(id: id, forge: forge, labels: labels)
             // Registration: the runtime produces the script flavor for the
             // forge and executes it through its own transport (SSH for VMs,
             // exec for containers) — the engine is transport-agnostic.
-            let labels = poolLabels(for: probe)
             let isScaleSet = if case .jitConfig = forge.registration { true } else { false }
             let token: String
             var runnerTokens: [String: String] = [:]
@@ -232,7 +234,11 @@ extension FleetEngine {
                 guard !isScaleSet else {
                     throw EngineError.registrationFailed(vm: id, stderr: "scale-set forge requires JIT registration")
                 }
-                token = try await forge.mintRegistrationToken()
+                if let acquisition {
+                    token = acquisition.token
+                } else {
+                    token = try await forge.mintRegistrationToken()
+                }
             case .perRunner:
                 // Each runner is created on the forge now, with its own token.
                 guard !isScaleSet else {
@@ -259,6 +265,8 @@ extension FleetEngine {
             // Registration material can surface in a failed script's output or a
             // forge error body; most of it has no prefix the redaction rules know.
             for secret in [token] + runnerTokens.values { LogRedactor.registerRegistrationSecret(secret) }
+            // Not a secret: the job the acquisition token is for, which the agent is told to take.
+            if let acquisition { runnerTokens[id] = acquisition.jobID }
             try Task.checkCancellation()
             let registrationRoute = route(forRecord: id)
             updateRecord(id) { stampRunnerSettings(&$0, route: registrationRoute) }

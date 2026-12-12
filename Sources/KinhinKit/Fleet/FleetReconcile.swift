@@ -303,13 +303,15 @@ extension FleetEngine {
         let pinned = Set(queuePins.withLock { $0 })
         let ordered = attached.sorted { $0.account < $1.account }
         // `try`, not `try?`: cancellation must propagate, not read as "no answers".
+        // Accounts `strict` refuses: their jobs are listed as waiting, and are no demand.
+        let refused = Set(ordered.map(\.account).filter { config.strictForgeRefusal(account: $0) != nil })
         let answers =
             try await boundedMap(ordered, limit: 4) { forge -> ForgeAnswer in
                 do {
                     let jobs = try await forge.queuedJobs()
                     // With placement on, images are resolved once the jobs have their targets.
                     let images =
-                        routerState.placement.enabled
+                        routerState.placement.enabled || refused.contains(forge.account)
                         ? ProjectImageDemand()
                         : await self.resolveProjectImages(
                             for: Self.countedJobs(
@@ -327,13 +329,15 @@ extension FleetEngine {
             }
         var resolved = answers
         if routerState.placement.enabled {
-            let queued = answers.map { answer -> [ForgeJob] in
-                if case .answered(let jobs, _) = answer { return ForgeJob.fifoOrdered(jobs) }
+            let queued = zip(ordered, answers).map { forge, answer -> [ForgeJob] in
+                if case .answered(let jobs, _) = answer, !refused.contains(forge.account) {
+                    return ForgeJob.fifoOrdered(jobs)
+                }
                 return []
             }
             let placed = await placeGeneralJobs(queued, routerState: routerState)
             demand.imageNotices.formUnion(placed.notices)
-            for (index, forge) in ordered.enumerated() {
+            for (index, forge) in ordered.enumerated() where !refused.contains(forge.account) {
                 guard case .answered = answers[index] else { continue }
                 let jobs = placed.jobs[index]
                 let images = await resolveProjectImages(
@@ -358,7 +362,9 @@ extension FleetEngine {
                 if let oldest = jobs.compactMap({ $0.correlation?.enqueuedAt }).min() {
                     demand.oldestEnqueuedAt = min(demand.oldestEnqueuedAt ?? oldest, oldest)
                 }
-                let counted = Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned)
+                let counted =
+                    refused.contains(forge.account)
+                    ? [] : Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned)
                 let pools = routerState.model.demandByPool(for: counted, forgeID: forge.id)
                 demand.byForgePool[forge.account] = pools
                 if forge.queueIncludesRunning { demand.includesRunning.insert(forge.account) }

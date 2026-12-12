@@ -65,8 +65,10 @@ extension FleetEngine {
         return canBuildUnisolated ? IsolationMode.off.rawValue : nil
     }
 
-    /// Whether `record`'s instance may serve `account`. Host runners are left to `HostSandboxMode`.
+    /// Whether `record`'s instance may serve `account`. Host runners are left to `HostSandboxMode`, except that no
+    /// runner serves an account whose forge `strict` refuses.
     func satisfiesIsolation(_ record: VMRecord, account: String?) -> Bool {
+        if config.strictForgeRefusal(account: account) != nil { return false }
         if record.runtimeID == .host { return true }
         let required = Self.requiredMode(config: config, account: account)
         guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
@@ -99,7 +101,11 @@ extension FleetEngine {
 
     /// Records on a new instance what it is about to be built with.
     func stampIsolation(_ record: inout VMRecord) {
-        guard record.runtimeID != .host else { return }
+        guard record.runtimeID != .host else {
+            // A job acquisition token is for one job, so a `strict` Buildkite instance has one runner on the Mac too.
+            if acquiresPerJob(account: record.platform) { record.runners = 1 }
+            return
+        }
         let mode = Self.requiredMode(config: config, account: record.platform)
         record.isolation = mode.rawValue
         let policy = IsolationPolicy.make(mode, explicit: false)

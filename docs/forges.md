@@ -112,6 +112,9 @@ work. You can still set them up: the app badges them and `kinhin auth add` warns
   placeholder agent; see [Azure DevOps](forges/azuredevops.md#empty-pools).
 - **Buildkite and Bitbucket Pipelines:** never run against the real service.
 
+`isolation: strict`, the default in unreleased builds, starts no runner for Azure Pipelines or Bitbucket Pipelines: set
+`isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)).
+
 Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
 or add a 👍 to an existing one. With enough interest, a forge becomes supported once its
 [end-to-end lane](e2e-testing.md) passes against a real account.

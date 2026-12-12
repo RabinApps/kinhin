@@ -78,6 +78,9 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Spawned into the warm pool: the lifecycle stops at `warm` after boot instead of registering.
     /// Cleared when a job claims the instance.
     public var pooled: Bool?
+    /// A booted instance whose runner waits for a job to register for (`ForgeWithJobAcquisition`): it is `ready` and
+    /// idle but not registered, so a restart registers it rather than watching for its runner.
+    public var awaitingJob: Bool?
     /// The derived per-project image this instance was cloned from (nil =
     /// the fleet's base image). Recovery re-derives the route from it.
     public var image: String?

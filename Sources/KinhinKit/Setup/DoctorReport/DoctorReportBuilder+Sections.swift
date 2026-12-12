@@ -148,7 +148,7 @@ extension DoctorReportBuilder {
         let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
         for entry in refused {
             warnings.append(
-                "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))); remove that, or set isolation: shared for the repositories that need it (docs/isolation.md)"
+                "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))). \(entry.refusal.remedy) (docs/isolation.md)"
             )
         }
         return DoctorReport.SecuritySection(

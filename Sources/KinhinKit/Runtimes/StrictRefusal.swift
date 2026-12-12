@@ -1,15 +1,23 @@
 import Foundation
 
-/// Why `isolation: strict` starts no container from some part of the config: it would have more access than `strict`
-/// allows. The runtimes throw it before anything starts, the scale plan leaves those pools out, and the doctor names
-/// each entry.
+/// Why `isolation: strict` starts no runner from some part of the config: a container would have more access than
+/// `strict` allows, or a forge cannot stop a credential the job reads from taking another job. The runtimes throw it
+/// before anything starts, the scale plan leaves those pools and accounts out, and the doctor names each entry.
 struct StrictRefusal: LocalizedError, Equatable, Sendable {
     /// What is wrong, one phrase per problem.
     let reasons: [String]
+    /// What the user can do about it.
+    var remedy = "Remove it, or set isolation: shared for the repositories that need it"
 
     var errorDescription: String? {
-        "isolation: strict refuses this: \(reasons.joined(separator: "; ")). Remove it, or set isolation: shared "
-            + "for the repositories that need it (docs/isolation.md)"
+        "isolation: strict refuses this: \(reasons.joined(separator: "; ")). \(remedy) (docs/isolation.md)"
+    }
+
+    /// A refused forge: a per-repository setting only loosens an account that serves that one repository.
+    private static func refusedForge(_ reason: String) -> StrictRefusal {
+        StrictRefusal(
+            reasons: [reason],
+            remedy: "Set isolation: shared to use it (at the top level for an account with many repositories)")
     }
 
     /// An Apple container pool with Docker inside, or with run flags that widen what the container reaches.
@@ -19,6 +27,21 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
         let widening = wideningFlags(in: flags)
         if !widening.isEmpty { reasons.append("flags: \(widening.joined(separator: ", ")) widens its access") }
         return reasons.isEmpty ? nil : StrictRefusal(reasons: reasons)
+    }
+
+    /// A forge with no credential that is good for one job only: a job that reads its runner's can take another.
+    /// GitHub, GitLab and Buildkite have one. Gitea and Forgejo do on current servers (see `OneJobEnforcement`).
+    static func forge(_ forge: ForgeID) -> StrictRefusal? {
+        switch forge {
+        case .azuredevops:
+            return refusedForge(
+                "an Azure DevOps agent keeps a credential its job can read, which can receive another job")
+        case .bitbucket:
+            return refusedForge(
+                "a Bitbucket runner's OAuth secret is visible to its job, and the runner takes further steps")
+        case .github, .gitlab, .gitea, .forgejo, .buildkite:
+            return nil
+        }
     }
 
     /// The Docker runtime: on macOS its containers share one VM kernel. A Linux host keeps it.
@@ -74,16 +97,32 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
 extension KinhinConfig {
     /// One config entry `isolation: strict` refuses.
     struct StrictRefusedEntry: Equatable, Sendable {
-        /// `docker`, `container` or `container.pools.<name>`.
+        /// `accounts.<name>`, `docker`, `container` or `container.pools.<name>`.
         let key: String
         let refusal: StrictRefusal
     }
 
-    /// The enabled Docker and Apple container entries `strict` instances cannot start from; empty when no account's
-    /// instances are `strict`.
+    /// Why `account` gets no runner at all: its forge is refused and its instances would be `strict`. nil `account`
+    /// (a warm instance) is refused only when every account is.
+    func strictForgeRefusal(account: String?) -> StrictRefusal? {
+        guard let account else {
+            let all = accounts.map { strictForgeRefusal(account: $0.name) }
+            return all.contains(nil) ? nil : all.first.flatMap { $0 }
+        }
+        guard let entry = accounts.first(where: { $0.name == account }),
+            let refusal = StrictRefusal.forge(entry.forge),
+            FleetEngine.requiredMode(config: self, account: account) == .strict
+        else { return nil }
+        return refusal
+    }
+
+    /// The accounts, and the enabled Docker and Apple container entries, `strict` instances cannot start from; empty
+    /// when no account's instances are `strict`.
     func strictRefusedEntries(isMacOSHost: Bool) -> [StrictRefusedEntry] {
         guard runnerIsolationModes.contains(.strict) else { return [] }
-        var entries: [StrictRefusedEntry] = []
+        var entries: [StrictRefusedEntry] = accounts.compactMap { account in
+            strictForgeRefusal(account: account.name).map { .init(key: "accounts.\(account.name)", refusal: $0) }
+        }
         for pool in activeContainer?.enabledPools ?? [] {
             guard let refusal = StrictRefusal.containerPool(docker: pool.docker, flags: pool.flags) else { continue }
             entries.append(.init(key: pool.isNamed ? "container.pools.\(pool.name)" : "container", refusal: refusal))
