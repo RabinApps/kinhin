@@ -40,23 +40,12 @@ final class RuntimesTabTests: XCTestCase {
             reserve: .default,
             loadHealth: true,
             tartHealth: { .ready },
-            containerHealth: { .missing(tool: "apple container", fix: "brew install container") }
+            containerHealth: { .missing(tool: "apple container", fix: "brew install container") },
+            dockerHealth: { .missing(tool: "docker", fix: "brew install --cask docker") }
         )
         XCTAssertEqual(Set(vm.availability.keys), [.tart, .appleContainer, .docker])
         XCTAssertEqual(vm.availability[.tart], .ready)
-        // Docker has no injection point: the real probe runs. On CI and dev
-        // Macs without Docker it reports missing rather than being absent, and
-        // on a Mac whose docker CLI is installed while the daemon is down it
-        // reports broken — either way the availability sweep covers docker.
-        guard case .missing = vm.availability[.docker] else {
-            switch vm.availability[.docker] {
-            case .ready, .broken: return  // Docker present locally (or its CLI with a down daemon) — fine
-            default:
-                return XCTFail(
-                    "docker availability should be ready, missing or broken, got: \(String(describing: vm.availability[.docker]))"
-                )
-            }
-        }
+        XCTAssertEqual(vm.availability[.docker], .missing(tool: "docker", fix: "brew install --cask docker"))
     }
 
     // MARK: - config editor (KinhinKit)
