@@ -251,6 +251,6 @@ extension ConfigLoader {
     /// Allowlist for toolchain entries (`node@22`, `ubi:owner/repo`, `npm:@scope/pkg`,
     /// `homebrew/cask/foo`). Everything else is refused rather than escaped.
     static func isSafeToolchainEntry(_ entry: String) -> Bool {
-        entry.range(of: #"^[A-Za-z0-9_][A-Za-z0-9._+:/@=~^*,-]*$"#, options: .regularExpression) != nil
+        entry.range(of: #"^[A-Za-z0-9_][A-Za-z0-9._+:/@=~^*,-]*\z"#, options: .regularExpression) != nil
     }
 }

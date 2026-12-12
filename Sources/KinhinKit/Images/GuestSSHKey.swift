@@ -46,7 +46,7 @@ enum GuestSSHKey {
     static func validated(_ raw: String) throws -> String {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
-            key.range(of: #"^ssh-(ed25519|rsa) [A-Za-z0-9+/=]+( [A-Za-z0-9._@-]+)?$"#, options: .regularExpression)
+            key.range(of: #"^ssh-(ed25519|rsa) [A-Za-z0-9+/=]+( [A-Za-z0-9._@-]+)?\z"#, options: .regularExpression)
                 != nil
         else {
             throw ImageError.provisioningFailed("the guest SSH public key is not a single ssh-ed25519/ssh-rsa line")

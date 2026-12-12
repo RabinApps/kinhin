@@ -30,7 +30,7 @@ enum GuestHostKeyPinning {
             let fields = line.split(separator: " ", omittingEmptySubsequences: true)
             guard fields.count >= 2, fields[0] == "ssh-ed25519" else { continue }
             let key = String(fields[1])
-            if key.range(of: #"^[A-Za-z0-9+/]+={0,2}$"#, options: .regularExpression) != nil {
+            if key.range(of: #"^[A-Za-z0-9+/]+={0,2}\z"#, options: .regularExpression) != nil {
                 return "ssh-ed25519 \(key)"
             }
         }
@@ -119,7 +119,7 @@ final class GuestHostKeyPins: Sendable {
         guard let key = GuestHostKeyPinning.parseHostKey(publicKey) else {
             throw TartError.commandFailed(what: "pin host key of \(vm)", stderr: "not an ssh-ed25519 public key")
         }
-        guard vm.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil else {
+        guard vm.range(of: #"^[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil else {
             throw TartError.commandFailed(what: "pin host key of \(vm)", stderr: "unsafe instance id")
         }
         let directory = try knownHostsDirectory()

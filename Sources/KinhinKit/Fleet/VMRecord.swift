@@ -15,7 +15,7 @@ public enum InstanceNaming {
         #if DEBUG
             guard let override = environment["KINHIN_INSTANCE_PREFIX"], !override.isEmpty else { return defaultPrefix }
             precondition(
-                override.range(of: #"^[a-z][a-z0-9]{1,15}-$"#, options: .regularExpression) != nil,
+                override.range(of: #"^[a-z][a-z0-9]{1,15}-\z"#, options: .regularExpression) != nil,
                 "KINHIN_INSTANCE_PREFIX must be 2-16 lowercase letters or digits ending in '-', got '\(override)'")
             return override
         #else
@@ -130,7 +130,7 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Ids kinhin generates are `kinhin-<ts>-<hex>`; anything else (a stray
     /// runner name, `..` segments) is never an instance of ours.
     static func isValidID(_ id: String) -> Bool {
-        id.range(of: #"^\#(InstanceNaming.prefix)[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil
+        id.range(of: #"^\#(InstanceNaming.prefix)[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil
             && !id.contains("..")
     }
 

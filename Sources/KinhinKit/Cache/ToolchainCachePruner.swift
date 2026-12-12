@@ -108,6 +108,18 @@ public struct ToolchainCachePruner {
         return min(ctime ?? now, now)
     }
 
+    /// When the file last changed (`ctime`), which userland cannot set. Nil when it cannot be read.
+    static func changeTime(ofPath path: String) -> Date? {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        #if canImport(Darwin)
+            let changed = info.st_ctimespec
+        #else
+            let changed = info.st_ctim
+        #endif
+        return Date(timeIntervalSince1970: TimeInterval(changed.tv_sec) + TimeInterval(changed.tv_nsec) / 1e9)
+    }
+
     public init(cacheRoot: URL = Paths.toolchainCache, fileManager: FileManager = .default) {
         self.cacheRoot = cacheRoot
         self.fileManager = fileManager
@@ -297,7 +309,10 @@ public struct ToolchainCachePruner {
             guard !isDir else { continue }
 
             let mtime = values.contentModificationDate ?? .distantPast
-            let modified = Self.effectiveModified(mtime: mtime, ctime: values.attributeModificationDate, now: now)
+            // The change time only matters for a forged mtime. Read it with lstat: Foundation does not report it on Linux.
+            let forged = mtime > now.addingTimeInterval(Self.clockSkewTolerance)
+            let modified = Self.effectiveModified(
+                mtime: mtime, ctime: forged ? Self.changeTime(ofPath: url.path) : nil, now: now)
             // Grace window: a file just written may be mid-download.
             guard now.timeIntervalSince(modified) > ToolchainCachePolicy.graceWindow else { continue }
 

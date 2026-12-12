@@ -212,6 +212,7 @@ final class ConfigTransferTests: XCTestCase {
     }
 
     func testAFailedBackupLeavesTheEarlierBackupAndTheConfigUntouched() throws {
+        try XCTSkipIf(geteuid() == 0, "root ignores a directory's permissions, so the write cannot be made to fail")
         try writeConfig(yaml)
         let backup = configURL.appendingPathExtension("bak")
         try "earlier backup".write(to: backup, atomically: true, encoding: .utf8)

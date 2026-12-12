@@ -35,7 +35,7 @@ extension ConfigLoader {
             guard let name = entry.name, !name.isEmpty else {
                 throw ConfigError.invalid("\(position).name is required")
             }
-            guard name.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", options: .regularExpression) != nil else {
+            guard name.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\z", options: .regularExpression) != nil else {
                 throw ConfigError.invalid(
                     "\(position).name '\(name)' is not valid. Use letters, numbers, '.', '_' or '-', starting with a letter or number"
                 )
