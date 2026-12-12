@@ -85,6 +85,7 @@ final class TokenReplacementTests: XCTestCase {
         func runningJobs(matching labels: Set<String>) async throws -> [RunningJob] { [] }
         func cancelWorkflowRun(ids: [Int]) async throws -> Bool { true }
         func skipWorkflowRun(ids: [Int]) async throws -> Bool { true }
+        func requeueWorkflowRun(ids: [Int]) async throws -> Bool { true }
     }
 
     /// The client serving an account's attached GitHub forge.

@@ -16,12 +16,15 @@ public protocol GitHubServing: Sendable {
     func deleteRunner(id: Int) async throws
     func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob]
     func runningJobs(matching labels: Set<String>) async throws -> [RunningJob]
-    /// Cancel the queued workflow runs `ids` (their jobs are re-queued
-    /// downstream). False when a run is not found or the caller cannot cancel it.
+    /// Cancel the queued workflow runs `ids`. False when a run was left alone (no longer queued, or a job in it is
+    /// running); a request GitHub rejects throws.
     func cancelWorkflowRun(ids: [Int]) async throws -> Bool
-    /// Mark the queued workflow runs `ids` as skipped (their jobs are
-    /// dropped). False when a run is not found or the caller cannot skip it.
+    /// Skip the queued workflow runs `ids` (their jobs are dropped). GitHub can only cancel a run, so this cancels it.
+    /// Same result and errors as `cancelWorkflowRun`.
     func skipWorkflowRun(ids: [Int]) async throws -> Bool
+    /// Cancel the queued workflow runs `ids`, wait for each to stop, then rerun it so its jobs queue afresh. Same
+    /// result as `cancelWorkflowRun`; a run still cancelling after a bounded wait throws.
+    func requeueWorkflowRun(ids: [Int]) async throws -> Bool
     /// The API budget the last response reported; nil when unknown.
     var rateLimit: ForgeRateLimit? { get }
     /// `.kinhin.yml` of `repository` at `ref` (nil = default branch), or nil
@@ -52,6 +55,10 @@ public struct GitHubClient: GitHubServing {
     var retryPolicy = ForgeRetryPolicy(retries: 3)
     /// The most of one job's log read (`jobLog`); tests lower it.
     var maxLogBytes = GitHubClient.defaultMaxLogBytes
+    /// How long a requeue waits between reads of a run it cancelled, and how many reads it makes before giving up
+    /// (`queueActionTimedOut`); tests shorten both.
+    var cancelPollInterval = Duration.seconds(2)
+    var maxCancelPolls = 30
 
     public var configureURL: String { credentials.configureURL }
 
