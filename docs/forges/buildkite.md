@@ -92,7 +92,7 @@ Built from Buildkite's docs and the agent's source (`v4.0.9`), and tested with f
 ## Demand and label matching
 
 - Labels are agent tags in `key=value` form. Default: `["queue=kinhin"]`.
-- `tags(_:satisfy:)` (`BuildkiteForge.swift:221`) requires every `agent_query_rule` to match a same-key tag, with `*` as a glob. A job with no `queue` rule is treated as `queue=default`.
+- `tags(_:satisfy:)` (`BuildkiteForge.swift:225`) requires every `agent_query_rule` to match a same-key tag, with `*` as a glob. A job with no `queue` rule, and an account whose labels name no `queue`, use the cluster's default queue (`default_queue_id`; `default` when the cluster names none).
 - A `kinhin-runtime` rule is the pool's to satisfy (the router picks the pool), so it is ignored when matching the account's labels.
 - Jobs from another cluster (`cluster_id`) are excluded. Only `script` jobs count.
 - Queued and running jobs and the pipeline view share one cached builds read per interval.

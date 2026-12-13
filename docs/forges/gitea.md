@@ -8,7 +8,7 @@ How kinhin talks to Gitea Actions and Forgejo Actions, and how that compares wit
 
 | | |
 |---|---|
-| Forge ids | `gitea`, `forgejo` (`GiteaForge.swift:120` only switches the id and display name) |
+| Forge ids | `gitea`, `forgejo` (`GiteaForge.swift:125` only switches the id and display name) |
 | Hosting | Self-hosted (Gitea, Forgejo) or hosted (gitea.com, codeberg.org). `instance` is required. |
 | Scope | `owner/name` or an org. `actionsBase` is `/api/v1/repos/{scope}/actions` or `/api/v1/orgs/{scope}/actions` (`GiteaClient.swift:36,44`). |
 | Source | `Sources/KinhinKit/Forges/GiteaClient.swift`, `GiteaForge.swift`, `GiteaModels.swift` |
@@ -16,7 +16,7 @@ How kinhin talks to Gitea Actions and Forgejo Actions, and how that compares wit
 
 ## Auth
 
-`Authorization: token <T>` (`GiteaClient.swift:288`), plus `Accept: application/json` and `User-Agent: Kinhin/1.0`. Required permissions are in `TokenRequirements.gitea(scope:instance:)`: the token's user must own the repository or organization (or be an administrator), and the token needs the repository or organization scopes listed there.
+`Authorization: token <T>` (`GiteaClient.swift:319`), plus `Accept: application/json` and `User-Agent: Kinhin/1.0`. Required permissions are in `TokenRequirements.gitea(scope:instance:)`: the token's user must own the repository or organization (or be an administrator), and the token needs the repository or organization scopes listed there.
 
 ## API version and base URL
 
@@ -37,7 +37,7 @@ Because the request carries no version, the **server release decides what exists
 | GET | `{actionsBase}/jobs?status=queued&page=1&limit=50` | Queued demand (Gitea 1.25+); the status of an unclaimed job is `queued` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/runners/jobs?labels=a,b` | Queued demand (Forgejo 11+); `labels` is the runner's label set, returns a bare array or `null` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/tasks?status=waiting&page=1&limit=50` | Queued demand fallback for older servers | `GiteaClient.swift:190` |
-| GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:244` |
+| GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:275` |
 | GET | `/api/v1/repos/search?limit=50&private=true&sorted=updated&page=N` | Repository picker | `GiteaClient.swift:91` |
 
 ## Pipeline view
@@ -58,7 +58,8 @@ No output is shown: there is no stable public log endpoint across Gitea and Forg
 
 - Gitea 1.25+ (`/actions/jobs?status=queued`) and Forgejo 11+ (`/actions/runners/jobs?labels=`) report real queued jobs. Forgejo is asked about every label the fleet's pools register, plus the account's labels and kinhin's pool markers; it returns only the jobs whose `runs-on` fits.
 - Older servers fall back to the task queue, where a `min_runners` floor (`demandFloor`) applies when the endpoint answers with zero entries. A failed request keeps the previous scaling state.
-- A runner is busy when the runner list reports `busy: true` (Gitea reports a working runner as `status: online`); where the server has no runner list, see [below](#forgejo-has-no-runner-list).
+- A runner is busy when the runner list reports `busy: true` (Gitea reports a working runner as `status: online`, Forgejo as `status: active`); where the server has no runner list, see [below](#forgejo-has-no-runner-list).
+- Both report a quiet job's runner as idle between its reports, so kinhin checks an idle answer. Gitea 1.25+ names the runner of every job in progress (`GET {actionsBase}/jobs?status=in_progress`). Elsewhere, a repository account compares the running tasks with the busy runners; an organization account, which has no task list, holds a runner for 15 seconds after it was busy and reads the list twice.
 - Jobs opt in to a pool through `runs-on`; the pool's labels are used at register time.
 
 ## Pagination, rate limits, retries
