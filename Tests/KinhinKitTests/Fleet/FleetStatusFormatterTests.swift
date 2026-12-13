@@ -190,8 +190,12 @@ final class FleetStatusFormatterTests: XCTestCase {
     func testRateLimitNoteAppearsOnlyWhileSlowedAndNotYetReset() {
         var status = FleetStatus(running: true)
         XCTAssertNil(FleetStatusFormatter.rateLimitNote(status))
-        status.pollSlowdown = "rateLimitLow"
         status.rateLimitResetAt = Date().addingTimeInterval(600)
+        status.pollSlowdown = PollCadence.Slowdown.idle.rawValue
+        XCTAssertNil(FleetStatusFormatter.rateLimitNote(status), "idle is not a budget problem")
+        XCTAssertFalse(FleetStatusFormatter.summary(status).contains("⚠"))
+        XCTAssertFalse(FleetStatusFormatter.report(status).contains("rate limit:"))
+        status.pollSlowdown = PollCadence.Slowdown.apiBudget.rawValue
         let note = FleetStatusFormatter.rateLimitNote(status)
         XCTAssertTrue(note?.contains("polling is slowed until it resets at") == true, "\(String(describing: note))")
         XCTAssertTrue(FleetStatusFormatter.summary(status).contains("⚠"))

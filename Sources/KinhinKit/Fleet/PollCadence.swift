@@ -65,6 +65,12 @@ struct PollCadence: Sendable {
         return (seconds, slowdown)
     }
 
+    /// When `budget` comes back, if it is why the cadence is slower; nil for
+    /// no slowdown or an idle one.
+    static func budgetReset(slowdown: Slowdown?, budget: ForgeRateLimit?) -> Date? {
+        slowdown == .apiBudget ? budget?.resetAt : nil
+    }
+
     /// The tightest budget among `limits`: the one with the smallest share
     /// left (an exhausted budget always wins).
     static func tightest(_ limits: [ForgeRateLimit]) -> ForgeRateLimit? {
