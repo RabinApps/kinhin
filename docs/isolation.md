@@ -67,9 +67,7 @@ Under `strict`, a credential a job can read must be unable to take another job:
 - **GitHub** runners are single-use.
 - **GitLab** runner tokens are revoked before the job starts.
 - **Gitea and Forgejo** runners register as ephemeral. Gitea 1.24+ and Forgejo 15+ give such a runner one job and remove
-  it when the job ends. **Older servers are the exception:** they ignore the request, so the runner process still exits
-  after one job, but job code can use its credentials to fetch more until the instance is deleted. kinhin warns in the
-  log, and `kinhin doctor` reports it after the first registration.
+  it when the job ends. Older servers ignore the request, so `strict` refuses them (below).
 - **Buildkite** runners get a
   [job acquisition token](https://buildkite.com/docs/agent/self-hosted/job-acquisition-tokens) that registers one agent
   for one job; the cluster agent token stays on your Mac ([details](forges/buildkite.md#one-job-per-agent-under-strict)).
@@ -79,11 +77,14 @@ Under `strict`, a credential a job can read must be unable to take another job:
 ### Forges `strict` refuses
 
 An Azure DevOps agent keeps a credential on disk that its job can read and that can receive more jobs. A Bitbucket
-runner's OAuth secret is visible to its job, and the runner takes further steps. Under `strict` (the default), kinhin
+runner's OAuth secret is visible to its job, and the runner takes further steps. A Gitea server older than 1.24 or a
+Forgejo server older than 15 leaves a runner's credential valid after its job, and after its instance is deleted: a job
+reads it from the runner process and can use it from anywhere. kinhin reads the server's release
+(`GET /api/v1/version`), and stops a registration the server did not make ephemeral. Under `strict` (the default), kinhin
 starts no runner for such an account: its jobs wait, idle instances it had are deleted, and `kinhin doctor` and
 `kinhin status` name the account. Busy instances finish their job first.
 
-To keep using one, set `isolation: shared`:
+To keep using one, set `isolation: shared` (or upgrade the Gitea or Forgejo server):
 
 - **A Bitbucket `workspace/repo` account** serves one repository, so a `projects:` or route setting for it is enough.
 - **A Bitbucket workspace or an Azure DevOps pool** covers many repositories, so the top-level `isolation:` must be
@@ -93,8 +94,8 @@ To keep using one, set `isolation: shared`:
 
 - **The job's rights inside the guest.** With one runner per VM, the job runs as the image's own user (`admin`, with
   passwordless sudo in the stock Tart images; `root` in a container). `strict` relies on the VM or container boundary.
-- **Some setups start nothing under `strict`:** an Azure DevOps or Bitbucket account
-  ([above](#forges-strict-refuses)), a `container` pool with `docker: true` or with `flags:` that widen
+- **Some setups start nothing under `strict`:** an Azure DevOps or Bitbucket account, or one on an older Gitea or
+  Forgejo server ([above](#forges-strict-refuses)), a `container` pool with `docker: true` or with `flags:` that widen
   access (`--ssh`, `--publish-socket`, `--publish`, `--cap-add`, `--kernel`, `--kernel-arg`, `--init-image`,
   `--network`, `--runtime`, `--virtualization`, `--env-file`, `--masked-path NONE`, `--read-only-path NONE`, `--volume`, `--mount`
   other than tmpfs), and the Docker runtime on macOS. `kinhin doctor` names each such entry. Each Apple container gets

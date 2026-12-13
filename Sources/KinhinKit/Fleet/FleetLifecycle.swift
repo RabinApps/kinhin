@@ -279,6 +279,7 @@ extension FleetEngine {
                 try await recordRuntime.execRegistration(id, ip: ip, script, timeout: 600)
             }
             try Task.checkCancellation()
+            noteOneJobEnforcement(id, forge: forge, stderr: result.stderr)
             guard result.succeeded else {
                 // Some bootstrap tools (the runner's config.sh) report errors on stdout.
                 let detail = result.stderr.isEmpty ? result.stdout : result.stderr
@@ -286,7 +287,6 @@ extension FleetEngine {
             }
             // A multi-runner script succeeds while any slot registered; say why the others did not.
             if result.stderr.contains(RunnerBootstrap.skippedSlotNote) { Log.warn(id, result.stderr) }
-            noteOneJobEnforcement(id, forge: forge, stderr: result.stderr)
             Log.info(id, "registration script finished")
 
             // Phase: ready (or straight to busy if it picked up a job immediately)
@@ -619,11 +619,15 @@ extension FleetEngine {
         return record.runtimeID != .host && Self.builtMode(record) == .strict
     }
 
-    /// Warns, and records for `kinhin doctor`, when the server did not limit a `strict` runner to one job.
+    /// Refuses the server from now on, and records it for `kinhin doctor`, when it did not limit a `strict` runner to
+    /// one job (the script has then started no runner).
     func noteOneJobEnforcement(_ id: String, forge: Forge, stderr: String) {
         guard isOneJobRunner(id, on: forge) else { return }
-        let enforced = !stderr.contains(RunnerBootstrap.oneJobUnenforcedNote)
-        if !enforced { Log.warn(id, "account '\(forge.account)': \(RunnerBootstrap.oneJobUnenforcedNote)") }
+        let enforced = !stderr.contains(RunnerBootstrap.oneJobRefusedNote)
+        if !enforced {
+            forge.markRunnersNotLimitedToOneJob()
+            Log.warn(id, "account '\(forge.account)': \(RunnerBootstrap.oneJobRefusedNote)")
+        }
         if let oneJobDirectory {
             OneJobEnforcement.record(account: forge.account, enforced: enforced, in: oneJobDirectory)
         }

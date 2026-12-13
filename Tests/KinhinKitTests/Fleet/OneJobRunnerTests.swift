@@ -31,14 +31,16 @@ final class OneJobRunnerTests: XCTestCase {
             registrationToken: "rt")
     }
 
-    private func makeEngine(oneJobDirectory: URL? = nil) -> FleetEngine {
+    private func makeEngine(oneJobDirectory: URL? = nil, isolation: IsolationMode = .shared) -> FleetEngine {
+        var config = makeTestConfig()
+        config.isolation = isolation
         var dependencies = FleetEngine.Dependencies(
             tokenLoader: { _, _ in "t" }, exitWatchInterval: .milliseconds(20),
             watchdog: Watchdog(livenessInterval: .seconds(3600), idleGrace: .milliseconds(100)),
             runnerCacheTTL: .zero)
         dependencies.oneJobDirectory = oneJobDirectory
         return FleetEngine(
-            config: makeTestConfig(), github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            config: config, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
             host: testHost, dependencies: dependencies)
     }
 
@@ -96,11 +98,11 @@ final class OneJobRunnerTests: XCTestCase {
         add("kinhin-a", isolation: .strict, to: engine)
         add("kinhin-b", isolation: .shared, to: engine)
 
-        engine.noteOneJobEnforcement("kinhin-b", forge: forge, stderr: RunnerBootstrap.oneJobUnenforcedNote)
+        engine.noteOneJobEnforcement("kinhin-b", forge: forge, stderr: RunnerBootstrap.oneJobRefusedNote)
         XCTAssertFalse(
             OneJobEnforcement.isUnenforced(account: forge.account, in: directory), "shared promises nothing")
 
-        engine.noteOneJobEnforcement("kinhin-a", forge: forge, stderr: RunnerBootstrap.oneJobUnenforcedNote)
+        engine.noteOneJobEnforcement("kinhin-a", forge: forge, stderr: RunnerBootstrap.oneJobRefusedNote)
         XCTAssertTrue(OneJobEnforcement.isUnenforced(account: forge.account, in: directory))
 
         var config = makeTestConfig()
@@ -109,12 +111,40 @@ final class OneJobRunnerTests: XCTestCase {
         XCTAssertEqual(
             DoctorReportBuilder.oneJobUnenforcedAccounts(config: config, directory: directory), [forge.account])
         let warnings = DoctorReportBuilder.securitySection(config: config, oneJobUnenforced: [forge.account])?.warnings
-        XCTAssertTrue(warnings?.contains { $0.contains("one job per runner is not enforced") } ?? false)
+        XCTAssertTrue(warnings?.contains { $0.contains("cannot limit a runner to one job") } ?? false)
         config.isolation = .shared
         XCTAssertEqual(DoctorReportBuilder.oneJobUnenforcedAccounts(config: config, directory: directory), [])
 
         engine.noteOneJobEnforcement("kinhin-a", forge: forge, stderr: "")
         XCTAssertFalse(OneJobEnforcement.isUnenforced(account: forge.account, in: directory), "server upgraded")
+    }
+
+    func testServerReleaseSaysWhetherARunnerCanBeHeldToOneJob() {
+        let cases: [(String, ForgeID, Bool?)] = [
+            ("1.23.8", .gitea, false), ("1.24.0", .gitea, true), ("1.26.4", .gitea, true),
+            ("1.25.0+rc1-3-gabc", .gitea, true), ("11.0.3+gitea-1.22.0", .forgejo, false),
+            ("14.0.0+gitea-1.22.0", .forgejo, false), ("15.0.0+gitea-1.22.0", .forgejo, true),
+            ("11.0.3+gitea-1.22.0", .gitea, false), ("1.24.0", .forgejo, true), ("main", .gitea, nil),
+        ]
+        for (version, forge, expected) in cases {
+            XCTAssertEqual(
+                GiteaOneJobSupport.limitsRunnersToOneJob(version: version, forge: forge), expected, version)
+        }
+    }
+
+    func testStrictRefusesAServerThatCannotHoldARunnerToOneJob() {
+        let engine = makeEngine(isolation: .strict)
+        let forge = makeForge(listed: [])
+        let account = engine.config.accounts[0].name
+        engine.forgeState.withLock { $0.byPlatform = [account: forge] }
+        XCTAssertNil(engine.strictForgeRefusal(account: account))
+
+        forge.markRunnersNotLimitedToOneJob()
+
+        XCTAssertEqual(engine.strictForgeRefusal(account: account), .oneJobServer)
+        XCTAssertEqual(engine.strictForgeRefusal(account: nil), .oneJobServer)
+        add("kinhin-idle", isolation: .strict, to: engine)
+        XCTAssertFalse(engine.satisfiesIsolation(engine.store.all[0], account: account))
     }
 
     /// The watch reads "not listed" as "gone", so the list must be complete.

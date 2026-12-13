@@ -119,6 +119,12 @@ public protocol Forge: Sendable {
     /// Whether the server removes a `strict` instance's runner once its one job ends, so a registered runner that is
     /// gone from the list has finished, even if no poll ever saw it online. Only for `.idleGrace` forges.
     var removesOneJobRunners: Bool { get }
+
+    /// False when the server cannot hold a `strict` runner to one job, so `strict` starts none for this account; nil
+    /// when the forge always can, or nobody knows yet.
+    var runnersLimitedToOneJob: Bool? { get }
+    /// A registration showed that the server cannot.
+    func markRunnersNotLimitedToOneJob()
     /// Whether queued jobs carry a useful per-repo breakdown (org/group
     /// scopes; a single-repo scope's breakdown would carry no information).
     var attributesByRepo: Bool { get }
@@ -202,6 +208,8 @@ public protocol ForgeWithQueuedJobs: Forge {
 
 extension Forge {
     var removesOneJobRunners: Bool { false }
+    var runnersLimitedToOneJob: Bool? { nil }
+    func markRunnersNotLimitedToOneJob() {}
 
     func mintRegistrationTokenExpiring() async throws -> (token: String, expiresAt: Date?) {
         (try await mintRegistrationToken(), nil)

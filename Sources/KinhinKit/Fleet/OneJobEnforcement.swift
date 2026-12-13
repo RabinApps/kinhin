@@ -1,7 +1,7 @@
 import Foundation
 
-/// Remembers the accounts whose server did not limit a `strict` runner to one job, so `kinhin doctor` (another process
-/// than the daemon) can warn about it. One file per account, so concurrent registrations do not overwrite each other.
+/// Remembers the accounts whose server cannot limit a `strict` runner to one job, so `kinhin doctor` (another process
+/// than the daemon) can name them. One file per account, so concurrent registrations do not overwrite each other.
 enum OneJobEnforcement {
     static var directory: URL { Paths.stateDirectory.appendingPathComponent("one-job-unenforced", isDirectory: true) }
 
@@ -12,7 +12,7 @@ enum OneJobEnforcement {
         return directory.appendingPathComponent(name)
     }
 
-    /// Records what the last `strict` registration of `account` got: a server upgrade clears the warning.
+    /// Records what `account`'s server can do: a server upgrade clears the warning.
     static func record(account: String, enforced: Bool, in directory: URL) {
         let marker = marker(account: account, in: directory)
         bestEffort("isolation", "recording whether one job per runner is enforced") {

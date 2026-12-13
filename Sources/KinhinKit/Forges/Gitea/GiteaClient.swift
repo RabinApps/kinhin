@@ -107,6 +107,17 @@ public struct GiteaClient: Sendable {
         }
     }
 
+    /// The server's release (`1.24.0`; Forgejo: `15.0.0+gitea-1.22.0`).
+    public func serverVersion() async throws -> String {
+        let data = try await send(path: "/api/v1/version").0
+        do {
+            struct VersionResponse: Decodable { let version: String }
+            return try JSONDecoder().decode(VersionResponse.self, from: data).version
+        } catch {
+            throw ForgeAPIError.decoding(forge: .gitea, what: "version: \(error.localizedDescription)")
+        }
+    }
+
     /// Repos the token can see (own + collaborator + org-affiliated, the
     /// same surface the web dashboard shows) for the repo pickers. Actions
     /// availability is not reported uniformly across Gitea versions, so it

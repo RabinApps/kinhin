@@ -95,6 +95,21 @@ struct GiteaForge: Forge {
     /// What this server turned out to offer (shared by the copies of the forge).
     let runnerListSupport = RunnerListSupport()
     let scopeActivity: ScopeActivityCache
+    let oneJobSupport = GiteaOneJobSupport()
+
+    var runnersLimitedToOneJob: Bool? { oneJobSupport.supported }
+
+    func markRunnersNotLimitedToOneJob() { oneJobSupport.record(false) }
+
+    /// Asks the server's release whether it can hold a runner to one job. A failure leaves it unknown.
+    func checkOneJobSupport() async {
+        do {
+            let version = try await client.serverVersion()
+            oneJobSupport.record(GiteaOneJobSupport.limitsRunnersToOneJob(version: version, forge: id))
+        } catch {
+            Log.debug(name, "could not read the server version: \(error.localizedDescription)")
+        }
+    }
 
     init(
         credentials: ForgeCredentials, labels: [String], client: GiteaClient, demandFloor: Int = 0,
@@ -128,6 +143,7 @@ struct GiteaForge: Forge {
             account: account
         )
         built.poolLabels = poolLabels
+        await built.checkOneJobSupport()
         return built
     }
 
@@ -194,6 +210,8 @@ struct GiteaForge: Forge {
     }
 
     func queuedJobs() async throws -> [ForgeJob] {
+        // A refused server may have been upgraded since.
+        if oneJobSupport.needsRecheck { await checkOneJobSupport() }
         // Preferred: the server's own queue endpoint when it exists (Gitea
         // 1.25+, Forgejo 11+). It reports real queued jobs, so the floor is
         // not needed there.

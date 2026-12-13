@@ -40,17 +40,18 @@ final class GiteaOneJobRegistrationTests: XCTestCase {
         return try await Shell().run(["/bin/bash", "-c", "set -euo pipefail\nfake() { \(fake); }\n\(step)\necho done"])
     }
 
-    func testServerThatIgnoresEphemeralIsReportedAndRegistrationGoesOn() async throws {
+    func testServerThatIgnoresEphemeralStopsTheScriptBeforeAnyRunnerServes() async throws {
         let result = try await run(
             "echo 'level=error msg=\"poller: cannot register new runner as ephemeral upgrade Gitea\"' >&2")
-        XCTAssertTrue(result.succeeded, result.stderr)
-        XCTAssertTrue(result.stderr.contains(RunnerBootstrap.oneJobUnenforcedNote), result.stderr)
+        XCTAssertFalse(result.succeeded)
+        XCTAssertFalse(result.stdout.contains("done"), "the daemon would start after the register step")
+        XCTAssertTrue(result.stderr.contains(RunnerBootstrap.oneJobRefusedNote), result.stderr)
     }
 
     func testAcceptedEphemeralRegistrationIsQuiet() async throws {
         let result = try await run("echo 'Runner registered successfully.'")
         XCTAssertTrue(result.succeeded, result.stderr)
-        XCTAssertFalse(result.stderr.contains(RunnerBootstrap.oneJobUnenforcedNote))
+        XCTAssertFalse(result.stderr.contains(RunnerBootstrap.oneJobRefusedNote))
     }
 
     func testFailedRegistrationStillFailsTheScriptWithItsOutput() async throws {

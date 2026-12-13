@@ -125,7 +125,7 @@ extension DoctorReportBuilder {
         }
         for account in oneJobUnenforced {
             warnings.append(
-                "account '\(account)': its server did not register a strict runner as ephemeral, so one job per runner is not enforced: job code can use the runner's credentials to fetch more jobs. Upgrade to Gitea 1.24+ or Forgejo 15+ (docs/security.md)"
+                "account '\(account)': its server cannot limit a runner to one job, so isolation: strict starts no runner for it and its jobs wait. Upgrade to Gitea 1.24+ or Forgejo 15+, or set isolation: shared (docs/security.md)"
             )
         }
         let posture = isolationPosture(config: config, usesTart: usesTart)
@@ -169,7 +169,7 @@ extension DoctorReportBuilder {
         }
     }
 
-    /// The `strict` accounts whose last registration was not limited to one job (`OneJobEnforcement`).
+    /// The `strict` accounts whose server cannot limit a runner to one job (`OneJobEnforcement`).
     static func oneJobUnenforcedAccounts(config: KinhinConfig?, directory: URL) -> [String] {
         guard let config else { return [] }
         return config.accounts.filter {

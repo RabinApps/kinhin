@@ -44,6 +44,13 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
         }
     }
 
+    /// A Gitea or Forgejo server too old to register an ephemeral runner (`Forge.runnersLimitedToOneJob`).
+    static var oneJobServer: StrictRefusal {
+        refusedForge(
+            "this server cannot limit a runner to one job (needs Gitea 1.24+ or Forgejo 15+), so a credential its job "
+                + "can read takes other jobs, also after the instance is deleted")
+    }
+
     /// The Docker runtime: on macOS its containers share one VM kernel. A Linux host keeps it.
     static func docker(isMacOSHost: Bool) -> StrictRefusal? {
         isMacOSHost

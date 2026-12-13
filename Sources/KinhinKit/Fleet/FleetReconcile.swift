@@ -304,7 +304,7 @@ extension FleetEngine {
         let ordered = attached.sorted { $0.account < $1.account }
         // `try`, not `try?`: cancellation must propagate, not read as "no answers".
         // Accounts `strict` refuses: their jobs are listed as waiting, and are no demand.
-        let refused = Set(ordered.map(\.account).filter { config.strictForgeRefusal(account: $0) != nil })
+        let refused = Set(ordered.map(\.account).filter { strictForgeRefusal(account: $0) != nil })
         let answers =
             try await boundedMap(ordered, limit: 4) { forge -> ForgeAnswer in
                 do {

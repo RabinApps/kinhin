@@ -45,15 +45,15 @@ docs/forges/buildkite.mdBuildkiteForge.swift36let exitSemantics: ForgeExitSem
 docs/forges/buildkite.mdBuildkiteModels.swift41static let requiredScopes = ["read_agents", "write_agents", "read_builds", "read_clusters", "write_clusters"]
 docs/forges/buildkite.mdForgeTransport.swift148case .bearer(let token): return ("Authorization", "Bearer \(token)")
 docs/forges/buildkite.mdRunnerBootstrap+Buildkite.swift93(umask 077 && printf '%s' \(shellQuote(token)) > token)
-docs/forges/gitea.mdGiteaClient.swift168// Shape probe: the wrapped decode throws on the bare-array
-docs/forges/gitea.mdGiteaClient.swift183})
-docs/forges/gitea.mdGiteaClient.swift191}
-docs/forges/gitea.mdGiteaClient.swift233func queuedTaskCount() async throws -> Int {
-docs/forges/gitea.mdGiteaClient.swift277// ever had, finished ones included, so the filter is applied here too. An entry with no status of its own
+docs/forges/gitea.mdGiteaClient.swift179// Shape probe: the wrapped decode throws on the bare-array
+docs/forges/gitea.mdGiteaClient.swift190}
+docs/forges/gitea.mdGiteaClient.swift194})
+docs/forges/gitea.mdGiteaClient.swift244func queuedTaskCount() async throws -> Int {
+docs/forges/gitea.mdGiteaClient.swift288// ever had, finished ones included, so the filter is applied here too. An entry with no status of its own
 docs/forges/gitea.mdGiteaClient.swift36token: token, scope: scope, instance: instance, allowInsecureHTTP: allowInsecureHTTP, forge: forge)
 docs/forges/gitea.mdGiteaClient.swift44var actionsBase: String {
 docs/forges/gitea.mdGiteaClient.swift91// GET is what Gitea up to 1.25 and every Forgejo release answer.
-docs/forges/gitea.mdGiteaForge.swift105self.account = account ?? id.rawValue
+docs/forges/gitea.mdGiteaForge.swift120self.account = account ?? id.rawValue
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift261"\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift277nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
