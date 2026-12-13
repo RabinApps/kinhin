@@ -248,20 +248,26 @@ jobs:
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
   linux:
-    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs in the official
-    # Swift image on a throwaway Blacksmith runner, never the fleet, so fork PRs are safe here too.
+    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs on a large Linux
+    # runner of kinhin's own fleet, directly on it (its containers have no Docker for `container:`), so Swift is
+    # installed by a step. Fork PRs never run on the fleet: they get the official Swift image on a throwaway Blacksmith
+    # runner.
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'kinhin-linux-large' }}
+    # An empty image runs the job on the runner itself.
     # --init: something has to reap the processes the tests orphan, or a killed one still looks alive.
     container:
-      image: swift:6.3-noble
+      image: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'swift:6.3-noble' || '' }}
       options: --init
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Install Swift (fleet runners have none)
+        run: bash scripts/ci-install-swift.sh
 
       - name: Install curl and openssl (the guest script and installer tests run them)
         run: apt-get update -qq && apt-get install -y -qq curl openssl
@@ -295,11 +301,11 @@ jobs:
 
   npm:
     # The npm packages (npm/), built from a fake release and run. Needs no Swift, so it runs when npm/ or packaging/
-    # changed (or `changes` cannot tell what a path affects), and on pushes. A throwaway runner, so fork PRs are safe; it
-    # has the zip and unzip the test needs.
+    # changed (or `changes` cannot tell what a path affects), and on pushes. Runs on a Linux runner of kinhin's own
+    # fleet; fork PRs never do, they get a throwaway Blacksmith runner.
     needs: changes
     if: needs.changes.outputs.npm == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-linux-large' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,6 +315,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+
+      - name: Install zip (the tests need it; fleet runners have none)
+        run: command -v zip || { apt-get update -qq && apt-get install -y -qq zip; }
 
       - name: npm package tests
         run: node --test npm/test/*.test.js
