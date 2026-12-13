@@ -3,8 +3,20 @@
 max_depth = 1
 # A changed file no test is known to reach runs everything, so CI never reports "uncertain" and stops.
 on_unobserved = "full"
-# Agent skills are product docs for using kinhin, not test input: editing one must not force a full run.
-unobserved_exclude = ["skills/**"]
+# Files no Swift test reads, so editing one must not force a full run. A test that does reach one still runs. Keep out of
+# this list anything tests load from the repository (video/themes, video/music, the video demos, docs/telemetry,
+# scripts/install.sh, scripts/golden).
+unobserved_exclude = [
+    "skills/**",
+    "website/**",
+    "design/**",
+    "examples/**",
+    "video/script/**",
+    "video/adapters/kinhin/reference/**",
+    "video/adapters/kinhin/record-app.sh",
+    "scripts/check.sh",
+    "scripts/docs-refs.lock",
+]
 
 # The Swift runner is the one CI and check.sh use: the swiftbuild backend, parallel.
 [runner]

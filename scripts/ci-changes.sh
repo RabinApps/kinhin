@@ -8,6 +8,7 @@
 #   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design,
 #                        npm, packaging)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
+#   linux=true|false     false when swift=false, or when the only Swift changes are the app's (it is not built on Linux)
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
 #   video=true|false     true when the video suite's inputs may have changed (video/, docs/, or anything Swift or unrecognized)
 #   npm=true|false       true when npm/ or packaging/ changed, or anything unrecognized
@@ -116,8 +117,14 @@ if [[ $swift == true && $full == false ]]; then
     fi
 fi
 
+linux=false
+if [[ $full == true || $cli == true ]]; then
+    linux=true
+fi
+
 echo "swift=$swift"
 echo "filter=$filter"
+echo "linux=$linux"
 echo "website=$website"
 echo "video=$video"
 echo "npm=$npm"

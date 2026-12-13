@@ -68,6 +68,26 @@ expect false "" true docs/forges/azuredevops.md
 # website-check script itself.
 expect false "" true scripts/website-check.sh
 
+expect_linux() { # expect_linux <true|false> <path>...
+    local want=$1
+    shift
+    local got
+    got=$(printf '%s\n' "$@" | bash scripts/ci-changes.sh --stdin | sed -n 's/^linux=//p')
+    if [[ $got != "$want" ]]; then
+        echo "FAIL: $* -> linux=$got (want $want)"
+        failures=$((failures + 1))
+    fi
+}
+
+# The Linux jobs: skipped for app-only changes, since the app is not built there.
+expect_linux false Sources/kinhin-app/AppView.swift
+expect_linux false Sources/kinhin-app/AppView.swift Tests/KinhinAppTests/FooTests.swift docs/a.md
+expect_linux false docs/guide.md
+expect_linux true Sources/kinhin/Main.swift
+expect_linux true Sources/kinhin/Main.swift Sources/kinhin-app/AppView.swift
+expect_linux true Sources/KinhinKit/Core/Thing.swift Sources/kinhin-app/AppView.swift
+expect_linux true Package.swift
+
 expect_jobs() { # expect_jobs <video> <npm> <scripts> <path>...
     local want="video=$1 npm=$2 scripts=$3"
     shift 3
