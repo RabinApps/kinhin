@@ -168,8 +168,10 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let bindingConstraint: String
         /// Whether the configured single-VM shape fits at all.
         public let fits: Bool
-        /// maxConcurrent × runners_per_vm — concurrent jobs.
+        /// maxConcurrent × the effective runners per VM (`runners_per_vm` after the isolation cap) — concurrent jobs.
         public let jobSlots: Int
+        /// `runners_per_vm` is above 1 but strict isolation holds it to 1, so the setting changes nothing.
+        public let runnersPerVMIgnored: Bool
     }
 
     /// The configured top-level `base_image:` — what `image prepare` starts
