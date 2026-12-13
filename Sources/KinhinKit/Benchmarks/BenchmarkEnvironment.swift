@@ -84,7 +84,8 @@ public struct BenchmarkEnvironment: Sendable {
             switch id {
             case .tart:
                 return TartRuntime(
-                    tart: tart, bootTimeout: { config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh)
+                    tart: tart, bootTimeout: { config.vmBootTimeout }, tartPath: config.tartPath, healthShell: shell,
+                    ssh: ssh)
             case .appleContainer:
                 // The default pool, as `FleetEngine` builds it: with `pools:`, the section's own keys are only the
                 // pools' defaults, so the benchmark times the shape the fleet actually starts.

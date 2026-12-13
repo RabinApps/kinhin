@@ -71,7 +71,8 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         loadHealth: Bool = false,
         tartHealth: (@Sendable () async -> RuntimeHealth)? = nil,
         containerHealth: (@Sendable () async -> RuntimeHealth)? = nil,
-        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil
+        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil,
+        shell: ShellRunning = Shell()
     ) async -> RuntimesPaneViewModel {
         var vm = RuntimesPaneViewModel()
         let parsed: KinhinConfig
@@ -117,13 +118,14 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         if loadHealth {
             healths = await probeHealth(
                 parsed: parsed, poolIDs: Set(model.pools.keys), tartHealth: tartHealth,
-                containerHealth: containerHealth, dockerHealth: dockerHealth
+                containerHealth: containerHealth, dockerHealth: dockerHealth, shell: shell
             )
             vm.availability = await probeAvailability(
                 parsed: parsed,
                 tartHealth: tartHealth,
                 containerHealth: containerHealth,
-                dockerHealth: dockerHealth
+                dockerHealth: dockerHealth,
+                shell: shell
             )
         }
 
@@ -158,19 +160,21 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         parsed: KinhinConfig,
         tartHealth: (@Sendable () async -> RuntimeHealth)?,
         containerHealth: (@Sendable () async -> RuntimeHealth)?,
-        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil
+        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil,
+        shell: ShellRunning = Shell()
     ) async -> [RuntimeID: RuntimeHealth] {
         await withTaskGroup(of: (RuntimeID, RuntimeHealth).self) { group in
             if let injected = tartHealth {
                 group.addTask { (.tart, await injected()) }
             } else {
-                group.addTask { (.tart, await probeTart(parsed)) }
+                group.addTask { (.tart, await probeTart(parsed, shell: shell)) }
             }
 
             if let injected = containerHealth {
                 group.addTask { (.appleContainer, await injected()) }
             } else {
                 let runtime = AppleContainerRuntime(
+                    shell: shell,
                     image: parsed.container?.image ?? "kinhin-ci-linux",
                     cpus: parsed.container?.cpus ?? 4,
                     memoryGB: parsed.container?.memoryGB ?? 8
@@ -182,6 +186,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
                 group.addTask { (.docker, await injected()) }
             } else {
                 let docker = DockerRuntime(
+                    shell: shell,
                     image: parsed.docker?.image ?? "kinhin-ci-linux",
                     cpus: parsed.docker?.cpus ?? 2,
                     memoryGB: parsed.docker?.memoryGB ?? 4
@@ -198,14 +203,15 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
     }
 
     /// tart's real health probe, through the configured `tart_path:`.
-    static func probeTart(_ parsed: KinhinConfig) async -> RuntimeHealth {
+    static func probeTart(_ parsed: KinhinConfig, shell: ShellRunning) async -> RuntimeHealth {
         let controller: TartController
         do {
-            controller = try TartController(configuredPath: parsed.tartPath)
+            controller = try TartController(configuredPath: parsed.tartPath, shell: shell)
         } catch {
             return tartUnavailable(error, tartPath: parsed.tartPath)
         }
-        let runtime = TartRuntime(tart: controller, bootTimeout: { parsed.vmBootTimeout }, tartPath: parsed.tartPath)
+        let runtime = TartRuntime(
+            tart: controller, bootTimeout: { parsed.vmBootTimeout }, tartPath: parsed.tartPath, healthShell: shell)
         return await runtime.health()
     }
 
@@ -223,14 +229,15 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         poolIDs: Set<RuntimeID>,
         tartHealth: (@Sendable () async -> RuntimeHealth)?,
         containerHealth: (@Sendable () async -> RuntimeHealth)?,
-        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil
+        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil,
+        shell: ShellRunning = Shell()
     ) async -> [RuntimeID: RuntimeHealth] {
         await withTaskGroup(of: (RuntimeID, RuntimeHealth?).self) { group in
             if poolIDs.contains(.tart) {
                 if let injected = tartHealth {
                     group.addTask { (.tart, await injected()) }
                 } else {
-                    group.addTask { (.tart, await probeTart(parsed)) }
+                    group.addTask { (.tart, await probeTart(parsed, shell: shell)) }
                 }
             }
             if poolIDs.contains(.appleContainer), parsed.container != nil {
@@ -238,6 +245,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
                     group.addTask { (.appleContainer, await injected()) }
                 } else {
                     let runtime = AppleContainerRuntime(
+                        shell: shell,
                         image: parsed.container?.image ?? "kinhin-ci-linux",
                         cpus: parsed.container?.cpus ?? 4,
                         memoryGB: parsed.container?.memoryGB ?? 8
@@ -250,6 +258,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
                     group.addTask { (.docker, await injected()) }
                 } else {
                     let runtime = DockerRuntime(
+                        shell: shell,
                         image: parsed.docker?.image ?? "kinhin-ci-linux",
                         cpus: parsed.docker?.cpus ?? 2,
                         memoryGB: parsed.docker?.memoryGB ?? 4

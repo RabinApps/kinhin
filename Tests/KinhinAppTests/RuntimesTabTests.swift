@@ -10,6 +10,7 @@ final class RuntimesTabTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         model = RuntimesModel()
     }
 
