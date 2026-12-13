@@ -72,8 +72,9 @@ final class BoundedResponseTests: XCTestCase {
             XCTFail("expected ResponseTooLarge, got \(error)", file: file, line: line)
         }
         XCTAssertFalse(HostileProtocol.endlessRanToTheEnd, "the transfer must be cancelled", file: file, line: line)
-        // Some slack: chunks already in flight when the cut-off happens still arrive.
-        XCTAssertLessThan(HostileProtocol.bytesSent, limit + 32 * megabyte, file: file, line: line)
+        // Some slack: chunks already in flight when the cut-off happens still arrive, many more under ThreadSanitizer,
+        // where the cancel lands later. Half the server's hard stop.
+        XCTAssertLessThan(HostileProtocol.bytesSent, limit + 128 * megabyte, file: file, line: line)
     }
 
     // MARK: - The helper
