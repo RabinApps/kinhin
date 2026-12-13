@@ -22,7 +22,9 @@ final class TartHostileLiveTests: XCTestCase {
 
     override func tearDown() async throws {
         for process in listeners where process.isRunning { process.terminate() }
-        for name in clones {
+        let quiet = clones.isEmpty ? true : await fleetIsIdle(within: 3600)
+        XCTAssertTrue(quiet, "the fleet never went idle: stop and delete \(clones.joined(separator: " ")) by hand")
+        for name in quiet ? clones : [] {
             await bestEffortAsync("tests", "stopping \(name)") { try await tart.stop(name: name) }
             await bestEffortAsync("tests", "deleting \(name)") { try await tart.delete(name: name) }
         }
@@ -45,6 +47,26 @@ final class TartHostileLiveTests: XCTestCase {
 
     func testAStrictLinuxVMCannotReachAnotherVM() async throws {
         try await attackAnotherVM(try image(Self.linuxImage))
+    }
+
+    /// Waits for every other VM, and every fleet container, to be gone. A VM of the fleet's has shut down mid-job
+    /// within seconds of a test VM stopping beside it, so none is stopped while the fleet is at work.
+    private func fleetIsIdle(within seconds: Int) async -> Bool {
+        for _ in 0..<(seconds / 10) {
+            do {
+                var busy = try await tart.list().contains { $0.status == "running" && !clones.contains($0.name) }
+                if !busy, let container = Paths.findExecutable(named: "container") {
+                    let listed = try await Shell().run([container, "list", "--quiet"], cwd: nil, timeout: 60)
+                    busy = listed.outputLines.contains { $0.hasPrefix("kinhin-") }
+                }
+                if !busy { return true }
+                try await Task.sleep(for: .seconds(10))
+            } catch {
+                XCTFail("cannot tell whether the fleet is idle: \(error.localizedDescription)")
+                return false
+            }
+        }
+        return false
     }
 
     // MARK: - Attacks
