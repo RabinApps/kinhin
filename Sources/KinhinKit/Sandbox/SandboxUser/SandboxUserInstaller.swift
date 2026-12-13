@@ -78,11 +78,15 @@ public struct SandboxUserInstaller: Sendable {
         steps.append(
             .file(path: layout.manifest, contents: try Self.encoded(manifest), owner: 0, group: 0, mode: 0o644))
         steps.append(.directory(path: layout.locks, owner: 0, group: 0, mode: 0o755))
-        if try system.groupID(SandboxUserLayout.groupName) == nil {
+        if try system.groupID(SandboxUserLayout.groupName) != manifest.gid {
             steps.append(.createGroup(name: SandboxUserLayout.groupName, gid: manifest.gid))
         }
         for account in accounts {
-            steps.append(.createUser(name: account.name, uid: account.uid, gid: account.gid, home: account.home))
+            // A whole record is left alone: macOS can refuse to rewrite an account's home.
+            let record = try system.userRecord(account.name)
+            if record?.uid == nil || record?.gid == nil || record?.home == nil {
+                steps.append(.createUser(name: account.name, uid: account.uid, gid: account.gid, home: account.home))
+            }
             try requireDirectory(account.home)
             steps.append(.directory(path: account.home, owner: account.uid, group: account.gid, mode: 0o700))
             if system.item(at: account.lockFile) == nil {
@@ -144,7 +148,8 @@ public struct SandboxUserInstaller: Sendable {
         guard count >= manifest.users.count else {
             throw SandboxError.separateUser("\(manifest.users.count) users are installed. Uninstall to have fewer")
         }
-        if let gid = try system.groupID(SandboxUserLayout.groupName), gid != manifest.gid {
+        // `UInt32.max`: a group record an install left without its id, which this one finishes.
+        if let gid = try system.groupID(SandboxUserLayout.groupName), gid != manifest.gid, gid != .max {
             throw SandboxError.separateUser("the group \(SandboxUserLayout.groupName) is not the one kinhin created")
         }
         for account in manifest.accounts(in: layout) {
@@ -279,7 +284,8 @@ public struct SandboxUserInstaller: Sendable {
             }
             if ours != false {
                 steps.append(.killProcesses(uid: account.uid))
-                steps.append(.removeLeftovers(name: account.name, uid: account.uid))
+                // Only while the account is there: its number may since have gone to someone else.
+                if ours == true { steps.append(.removeLeftovers(name: account.name, uid: account.uid)) }
             }
             if system.item(at: account.home) != nil { steps.append(.removeTree(path: account.home)) }
             switch ours {

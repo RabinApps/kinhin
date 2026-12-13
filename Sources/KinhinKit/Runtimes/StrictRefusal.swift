@@ -128,10 +128,22 @@ extension KinhinConfig {
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
         guard let entry = accounts.first(where: { $0.name == account }),
-            let refusal = StrictRefusal.forge(entry.forge) ?? StrictRefusal.privateForge(instance: entry.instance),
+            let refusal = StrictRefusal.forge(entry.forge)
+                ?? (hasHostRoute(scope: entry.scope) ? nil : StrictRefusal.privateForge(instance: entry.instance)),
             FleetEngine.requiredMode(config: self, account: account) == .strict
         else { return nil }
         return refusal
+    }
+
+    /// Whether jobs of `scope` (a repository or an organization) may be routed to this Mac, which reaches a private
+    /// forge as its guests cannot.
+    private func hasHostRoute(scope: String) -> Bool {
+        let scope = scope.lowercased()
+        return runtimes?.routes.contains { route in
+            let pattern = route.pattern.lowercased()
+            return route.runtime == .host
+                && (pattern == scope || pattern.hasPrefix("\(scope)/") || pattern.hasPrefix("\(scope)@"))
+        } ?? false
     }
 
     /// The accounts, and the enabled Docker and Apple container entries, `strict` instances cannot start from; empty

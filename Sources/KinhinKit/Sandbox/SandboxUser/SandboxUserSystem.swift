@@ -89,10 +89,12 @@ public enum SandboxInstallStep: Sendable, Equatable {
         case .createUser(let name, let uid, let gid, let home):
             let record = "/Users/\(name)"
             let attributes = [
-                ("UniqueID", String(uid)), ("PrimaryGroupID", String(gid)), ("NFSHomeDirectory", home),
+                ("UniqueID", String(uid)), ("PrimaryGroupID", String(gid)),
                 ("UserShell", "/usr/bin/false"), ("RealName", "kinhin sandbox user (\(name))"), ("IsHidden", "1"),
                 // No password matches `*`, and without an AuthenticationAuthority there is none to set.
                 ("Password", "*"),
+                // Last: a record with a home has everything else, so installing again leaves it alone.
+                ("NFSHomeDirectory", home),
             ]
             return [dscl + [record]] + attributes.map { dscl + [record, $0.0, $0.1] }
         case .killProcesses(let uid): return [["/usr/bin/pkill", "-9", "-U", String(uid)]]

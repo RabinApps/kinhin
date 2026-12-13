@@ -87,7 +87,7 @@ final class SandboxUserInstallerTests: XCTestCase {
             if case .createUser(let name, _, _, _) = step { return name }
             return nil
         }
-        XCTAssertEqual(created, ["_kinhinsb1", "_kinhinsb2"], "every record is set again")
+        XCTAssertEqual(created, ["_kinhinsb2"], "a whole record is left alone")
         refusal({ try fixture.installer.installPlan(owner: fixture.owner, users: 9) }, containing: "1 to 8")
     }
 
