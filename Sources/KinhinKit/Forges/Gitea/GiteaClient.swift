@@ -217,6 +217,37 @@ public struct GiteaClient: Sendable {
         return runners
     }
 
+    /// The names of the runners the scope's in-progress jobs run on. Gitea 1.25+ (probed on 1.26) lists them; 1.24
+    /// and Forgejo have no such list and answer 404. Nil when there are more jobs than the walk reads.
+    func runnersWithJobsInProgress() async throws -> Set<String>? {
+        struct Page: Decodable {
+            struct Job: Decodable {
+                let status: String?
+                let runner_name: String?
+            }
+            let total_count: Int
+            let jobs: [Job]?
+        }
+        var names: Set<String> = []
+        var read = 0
+        for page in 1...ForgePagination.maxPages {
+            let (data, _) = try await send(
+                path: "\(credentials.actionsBase)/jobs?status=in_progress&page=\(page)&limit=\(Self.pageSize)")
+            let decoded: Page
+            do {
+                decoded = try JSONDecoder().decode(Page.self, from: data)
+            } catch {
+                throw ForgeAPIError.decoding(forge: .gitea, what: "jobs: \(error.localizedDescription)")
+            }
+            let jobs = decoded.jobs ?? []
+            names.formUnion(jobs.filter { $0.status ?? "in_progress" == "in_progress" }.compactMap(\.runner_name))
+            read += jobs.count
+            if read >= decoded.total_count { return names }
+            if jobs.isEmpty { break }
+        }
+        return nil
+    }
+
     private func runnerPage(_ page: Int) async throws -> (runners: [GiteaRunner], total: Int?) {
         let (data, _) = try await send(
             path: "\(credentials.actionsBase)/runners?page=\(page)&limit=\(Self.pageSize)")

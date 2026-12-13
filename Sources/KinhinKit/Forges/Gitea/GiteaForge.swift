@@ -95,6 +95,9 @@ struct GiteaForge: Forge {
     /// What this server turned out to offer (shared by the copies of the forge).
     let runnerListSupport = RunnerListSupport()
     let scopeActivity: ScopeActivityCache
+    /// The list of jobs in progress, and what stands in for it for an organization where the server has none.
+    let jobListSupport = RunnerListSupport()
+    let idleSettle: IdleSettle
     let oneJobSupport = GiteaOneJobSupport()
 
     var runnersLimitedToOneJob: Bool? { oneJobSupport.supported }
@@ -113,8 +116,10 @@ struct GiteaForge: Forge {
 
     init(
         credentials: ForgeCredentials, labels: [String], client: GiteaClient, demandFloor: Int = 0,
-        registrationToken: String, account: String? = nil, activityTTL: Duration = .seconds(3)
+        registrationToken: String, account: String? = nil, activityTTL: Duration = .seconds(3),
+        idleSettle: IdleSettle = IdleSettle()
     ) {
+        self.idleSettle = idleSettle
         scopeActivity = ScopeActivityCache(ttl: activityTTL)
         id = credentials.forge == .forgejo ? .forgejo : .gitea
         self.account = account ?? id.rawValue
@@ -177,24 +182,75 @@ struct GiteaForge: Forge {
         // No list on this server: nothing to report; the engine reads `unlistedRunnerActivity` instead.
         let listed = try await listedRunners() ?? []
         // Both servers call a runner busy only if it reported in the last 10 s or so, and a quiet job's runner reports
-        // about that often: it reads idle in between, and just after it takes a task. The task stays running all
-        // along, so while the scope has one, no online runner is idle.
-        var working = false
-        if listed.contains(where: { !$0.isBusy && $0.status != "offline" }) { working = await hasRunningTask() }
-        return listed.map { runner in
-            ForgeRunner(
-                id: String(runner.id), name: runner.name,
-                busy: runner.isBusy || (working && runner.status != "offline"))
+        // about that often: it reads idle in between, and just after it takes a task.
+        var working: Set<String>?
+        if listed.contains(where: Self.readsIdle) { working = await runnersWithJobs() }
+        let busy: Set<Int>
+        if let working {
+            busy = Set(listed.filter { $0.isBusy || working.contains($0.name) }.map(\.id))
+        } else if client.credentials.isOrgScope {
+            busy = await busyAfterSettling(listed)
+        } else {
+            busy = await busyInRepository(listed)
+        }
+        return listed.map { ForgeRunner(id: String($0.id), name: $0.name, busy: busy.contains($0.id)) }
+    }
+
+    private static func readsIdle(_ runner: GiteaRunner) -> Bool { !runner.isBusy && runner.status != "offline" }
+
+    /// With no job list, a repository still says how many tasks run. A task stays running all along, so while more run
+    /// than runners read busy, one of those reading idle has it.
+    private func busyInRepository(_ listed: [GiteaRunner]) async -> Set<Int> {
+        var busy = Set(listed.filter(\.isBusy).map(\.id))
+        if listed.contains(where: Self.readsIdle), await runningTaskCount() > busy.count {
+            busy.formUnion(listed.filter { $0.status != "offline" }.map(\.id))
+        }
+        return busy
+    }
+
+    /// An organization has no task list: a runner that was busy is held busy for a while (`IdleSettle`), and one that
+    /// reads idle is asked about again, which catches the moment after it takes a job.
+    private func busyAfterSettling(_ listed: [GiteaRunner]) async -> Set<Int> {
+        idleSettle.forget(allBut: Set(listed.map(\.id)))
+        var busy = settled(listed)
+        guard listed.contains(where: { Self.readsIdle($0) && !busy.contains($0.id) }) else { return busy }
+        do {
+            try await Task.sleep(for: idleSettle.confirm)
+            busy.formUnion(settled(try await client.listRunners()))
+        } catch {
+            // Unconfirmed: nobody is called idle on one reading.
+            Log.debug(name, "could not list the runners again: \(error.localizedDescription)")
+            busy.formUnion(listed.filter { $0.status != "offline" }.map(\.id))
+        }
+        return busy
+    }
+
+    private func settled(_ listed: [GiteaRunner]) -> Set<Int> {
+        Set(listed.filter { idleSettle.isBusy($0.id, reads: $0.isBusy, online: $0.status != "offline") }.map(\.id))
+    }
+
+    private func runnersWithJobs() async -> Set<String>? {
+        if credentials.forge == .forgejo || jobListSupport.isAbsent { return nil }
+        do {
+            let names = try await client.runnersWithJobsInProgress()
+            jobListSupport.markPresent()
+            return names
+        } catch ForgeAPIError.notFound {
+            jobListSupport.markAbsent()
+            return nil
+        } catch {
+            Log.debug(name, "could not read the jobs in progress: \(error.localizedDescription)")
+            return nil
         }
     }
 
-    /// Whether any task of the scope is running; false when the server cannot say, leaving the runner list's word.
-    private func hasRunningTask() async -> Bool {
+    /// The scope's running tasks; 0 when the server cannot say, leaving the runner list's word.
+    private func runningTaskCount() async -> Int {
         do {
-            return try await client.activeTaskCount() > 0
+            return try await client.activeTaskCount()
         } catch {
             Log.debug(name, "could not read the running tasks: \(error.localizedDescription)")
-            return false
+            return 0
         }
     }
 

@@ -371,14 +371,14 @@ final class ForgeTests: XCTestCase {
 
     /// A GiteaForge whose client rides StubProtocol (make() builds its own
     /// session, which would escape the stub and hit the network).
-    private func makeStubbedGiteaForge(demandFloor: Int = 0) -> GiteaForge {
+    private func makeStubbedGiteaForge(demandFloor: Int = 0, scope: String = "acme") -> GiteaForge {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         let client = GiteaClient(
-            credentials: GiteaCredentials(token: "gt", scope: "acme", instance: "https://gitea.example.com"),
+            credentials: GiteaCredentials(token: "gt", scope: scope, instance: "https://gitea.example.com"),
             session: URLSession(configuration: config))
         return GiteaForge(
-            credentials: .gitea(token: "gt", scope: "acme", instance: "https://gitea.example.com"),
+            credentials: .gitea(token: "gt", scope: scope, instance: "https://gitea.example.com"),
             labels: ["macos:host"], client: client, demandFloor: demandFloor, registrationToken: "reg")
     }
 
@@ -460,8 +460,8 @@ final class ForgeTests: XCTestCase {
     /// it after the idle grace, in the middle of any job longer than about half a minute.
     func testGiteaRunnerIsBusyWhenTheBusyFlagIsSetEvenThoughStatusIsOnline() async throws {
         StubProtocol.handler = { request in
-            if request.url?.path.hasSuffix("/actions/tasks") == true {
-                return (200, Data(#"{"total_count":0,"workflow_runs":[]}"#.utf8), [:])
+            if request.url?.path.hasSuffix("/actions/jobs") == true {
+                return (200, Data(#"{"total_count":0,"jobs":[]}"#.utf8), [:])
             }
             return (
                 200,
@@ -497,7 +497,7 @@ final class ForgeTests: XCTestCase {
             )
         }
         defer { StubProtocol.handler = nil }
-        let runners = try await makeStubbedGiteaForge().runners()
+        let runners = try await makeStubbedGiteaForge(scope: "acme/api").runners()
         XCTAssertEqual(runners.map(\.busy), [true, true, false])
     }
 
