@@ -57,6 +57,6 @@ final class TartSoftnetRulesTests: XCTestCase {
     }
 
     func testHostAddressesLeaveOutLoopback() {
-        XCTAssertFalse(TartSoftnetRules.hostIPv4Addresses().contains("127.0.0.1"))
+        XCTAssertFalse(TartSoftnetRules.hostIPv4Addresses().contains { $0.hasPrefix("127.") })
     }
 }

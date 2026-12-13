@@ -26,7 +26,8 @@ enum HostAddresses {
         }
     }
 
-    /// The IPv4 addresses of every interface but loopback; empty when they cannot be read.
+    /// The IPv4 addresses of every interface, outside 127/8; empty when they cannot be read. The loopback interface
+    /// counts: an address put on it (a floating or virtual IP) answers the guest like any other.
     static func ipv4() -> [Interface] {
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0 else { return [] }
@@ -35,7 +36,7 @@ enum HostAddresses {
         for entry in sequence(first: list, next: { $0?.pointee.ifa_next }) {
             guard let interface = entry?.pointee, let address = interface.ifa_addr,
                 Int32(address.pointee.sa_family) == AF_INET,
-                Int32(truncatingIfNeeded: interface.ifa_flags) & Int32(IFF_LOOPBACK) == 0
+                bits(of: address) >> 24 != 127
             else { continue }
             let mask = interface.ifa_netmask.map { bits(of: $0).nonzeroBitCount } ?? 32
             found.append(

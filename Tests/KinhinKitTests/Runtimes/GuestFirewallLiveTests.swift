@@ -5,12 +5,71 @@ import XCTest
 
 #if canImport(Darwin)
     import Darwin
+#else
+    import Glibc
 #endif
+
+/// A TCP listener on every address of this host, IPv4 and IPv6, and a UDP socket on the same port. A connection
+/// completes in the backlog, so nothing needs to accept it.
+private final class Listener {
+    let port: UInt16
+    private let descriptor: Int32
+    private let datagrams: Int32
+
+    init() throws {
+        #if canImport(Darwin)
+            let (stream, datagram, v6) = (SOCK_STREAM, SOCK_DGRAM, IPPROTO_IPV6)
+        #else
+            let (stream, datagram, v6) = (
+                Int32(SOCK_STREAM.rawValue), Int32(SOCK_DGRAM.rawValue), Int32(IPPROTO_IPV6)
+            )
+        #endif
+        let tcp = socket(AF_INET6, stream, 0)
+        let udp = socket(AF_INET6, datagram, 0)
+        var off: Int32 = 0
+        var address = sockaddr_in6()
+        #if canImport(Darwin)
+            address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        #endif
+        address.sin6_family = sa_family_t(AF_INET6)
+        var length = socklen_t(MemoryLayout<sockaddr_in6>.size)
+        for socket in [tcp, udp] {
+            setsockopt(socket, v6, IPV6_V6ONLY, &off, socklen_t(MemoryLayout<Int32>.size))
+        }
+        let bound = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(tcp, $0, length) == 0 && listen(tcp, 64) == 0 && getsockname(tcp, $0, &length) == 0
+                    && bind(udp, $0, length) == 0
+            }
+        }
+        guard tcp >= 0, udp >= 0, bound else { throw POSIXError(.EADDRNOTAVAIL) }
+        descriptor = tcp
+        datagrams = udp
+        port = UInt16(bigEndian: address.sin6_port)
+    }
+
+    /// The datagrams that have arrived since the last call.
+    func received() -> [String] {
+        var found: [String] = []
+        var buffer = [UInt8](repeating: 0, count: 100)
+        while true {
+            let count = recv(datagrams, &buffer, buffer.count, Int32(MSG_DONTWAIT))
+            guard count > 0 else { return found }
+            found.append(String(decoding: buffer.prefix(count), as: UTF8.self))
+        }
+    }
+
+    deinit {
+        close(descriptor)
+        close(datagrams)
+    }
+}
 
 /// The `strict` firewall, attacked by a root job inside real containers. The Apple ones run when
 /// `KINHIN_HOSTILE_GUEST_IMAGE` names a local Ubuntu image (see `HostileGuest`); the first run builds the init image,
 /// and the job installs `nftables` from the Ubuntu mirrors to try removing the rules. The Docker one runs when
-/// `KINHIN_HOSTILE_DOCKER_IMAGE` names a local image with bash and perl. Decoy listeners are this process's own.
+/// `KINHIN_HOSTILE_DOCKER_IMAGE` names a local image with bash and perl (an amd64 one runs under emulation); it also
+/// runs on a Linux host. Decoy listeners are this process's own.
 final class GuestFirewallLiveTests: XCTestCase {
     override func setUp() async throws {
         TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE", "KINHIN_HOSTILE_DOCKER_IMAGE"])
@@ -20,34 +79,14 @@ final class GuestFirewallLiveTests: XCTestCase {
         TestSandbox.forbidRealRuntimes()
     }
 
+    private func route(_ mode: IsolationMode, _ image: String) -> RepoRoute {
+        RepoRoute(
+            repo: "acme/web", image: image, ephemeral: true, bootTimeout: 120,
+            isolation: .make(mode, explicit: true, origin: .fork))
+    }
+
     #if canImport(Darwin)
-        /// A TCP listener on every address of this Mac, IPv4 and IPv6. A connection completes in the backlog, so
-        /// nothing needs to accept it.
-        private final class Listener {
-            let port: UInt16
-            private let descriptor: Int32
-
-            init() throws {
-                let socket = Darwin.socket(AF_INET6, SOCK_STREAM, 0)
-                var off: Int32 = 0
-                setsockopt(socket, IPPROTO_IPV6, IPV6_V6ONLY, &off, socklen_t(MemoryLayout<Int32>.size))
-                var address = sockaddr_in6()
-                address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-                address.sin6_family = sa_family_t(AF_INET6)
-                var length = socklen_t(MemoryLayout<sockaddr_in6>.size)
-                let bound = withUnsafeMutablePointer(to: &address) {
-                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                        Darwin.bind(socket, $0, length) == 0 && listen(socket, 64) == 0
-                            && getsockname(socket, $0, &length) == 0
-                    }
-                }
-                guard socket >= 0, bound else { throw POSIXError(.EADDRNOTAVAIL) }
-                descriptor = socket
-                port = UInt16(bigEndian: address.sin6_port)
-            }
-
-            deinit { close(descriptor) }
-        }
+        // MARK: - Apple container
 
         func testARootJobReachesTheInternetAndNeitherThisMacNorASiblingAndCannotRemoveTheRules() async throws {
             let image = try await HostileGuest.image()
@@ -63,12 +102,6 @@ final class GuestFirewallLiveTests: XCTestCase {
             }
             await attacker.remove()
             await victim.remove()
-        }
-
-        private func route(_ mode: IsolationMode, _ image: String) -> RepoRoute {
-            RepoRoute(
-                repo: "acme/web", image: image, ephemeral: true, bootTimeout: 120,
-                isolation: .make(mode, explicit: true, origin: .fork))
         }
 
         private func attack(attacker: HostileGuest, victim: HostileGuest, image: String) async throws {
@@ -161,50 +194,140 @@ final class GuestFirewallLiveTests: XCTestCase {
             }
             await open.remove()
         }
+    #endif
 
-        func testADockerContainerGetsTheSameRulesFromAHelper() async throws {
-            guard let image = ProcessInfo.processInfo.environment["KINHIN_HOSTILE_DOCKER_IMAGE"] else {
-                throw XCTSkip("set KINHIN_HOSTILE_DOCKER_IMAGE to a local image with bash and perl")
-            }
-            var runtime = DockerRuntime(shell: Shell(), image: image, cpus: 2, memoryGB: 2)
-            runtime.isMacOSHost = false  // the Docker here runs in a VM; its namespaces are what a Linux host's are
-            let id = "kinhinfw-hostile-\(UUID().uuidString.prefix(8).lowercased())"
-            let listener = try Listener()
-            let targets = HostAddresses.ipv4().map(\.address)
-            do {
-                try await runtime.provision(id: id, route: route(.strict, image))
-                let result = try await runtime.execRegistration(
-                    id, ip: nil,
-                    """
-                    export LC_ALL=C
-                    try() { timeout 6 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null && echo "OPEN $1" || echo "shut $1"; }
-                    for t in \(targets.joined(separator: " ")) 172.17.0.1 192.168.65.254 169.254.169.254; do
-                      try $t \(listener.port); done
-                    try 1.1.1.1 443; try github.com 443
-                    perl -e '
-                      socket(my $p, 17, 3, 0x0300) ? print("OPENED packet\\n") : print("no packet: $!\\n");
-                      socket(my $n, 16, 3, 12) or die "netlink: $!";
-                      my $batch = sub { pack("L S S L L C C n", 20, shift, 1, 0, 0, 0, 0, 10) };
-                      my $flush = pack("L S S L L C C n", 20, (10 << 8) | 2, 5, 1, 0, 0, 0, 0);
-                      send($n, $batch->(16) . $flush . $batch->(17), 0) or die "send: $!";
-                      recv($n, my $answer, 4096, 0);
-                      my $error = unpack("x16 l", $answer);
-                      print $error ? "not flushed: $error\\n" : "FLUSHED\\n";'
-                    try 172.17.0.1 \(listener.port)
-                    """, timeout: 180)
-                let output = result.stdout + result.stderr
-                XCTAssertTrue(output.contains("OPEN 1.1.1.1\n"), output)
-                XCTAssertTrue(output.contains("OPEN github.com"), output)
-                for target in targets + ["172.17.0.1", "192.168.65.254", "169.254.169.254"] {
-                    XCTAssertTrue(output.contains("shut \(target)\n"), "\(target)\n\(output)")
-                }
-                XCTAssertTrue(output.contains("no packet"), output)
-                XCTAssertTrue(output.contains("not flushed: -1"), output)
-            } catch {
-                await bestEffortAsync("tests", "removing \(id)") { try await runtime.teardown(id: id) }
-                throw error
-            }
+    // MARK: - Docker
+
+    /// On Docker Desktop its Linux VM stands in for the host; on a Linux host the addresses attacked are this one's.
+    func testADockerContainerGetsTheSameRulesFromAHelper() async throws {
+        guard let image = ProcessInfo.processInfo.environment["KINHIN_HOSTILE_DOCKER_IMAGE"] else {
+            throw XCTSkip("set KINHIN_HOSTILE_DOCKER_IMAGE to a local image with bash and perl")
+        }
+        let architecture = await DockerRuntime(shell: Shell(), image: image).imageArchitecture(of: image)
+        let platform = try XCTUnwrap(
+            LinuxPlatform.allCases.first { $0.dockerArchitecture == architecture }, "\(image) is not local")
+        var runtime = DockerRuntime(shell: Shell(), image: image, cpus: 2, memoryGB: 2, platform: platform)
+        runtime.isMacOSHost = false  // a Docker in a VM on a Mac has the namespaces a Linux host's has
+        let run = UUID().uuidString.prefix(8).lowercased()
+        let (strict, shared) = ("kinhinfw-hostile-\(run)", "kinhinfw-hostile-shared-\(run)")
+        do {
+            try await attackDocker(runtime, strict: strict, shared: shared, image: image)
+        } catch {
+            await remove(runtime, [strict, shared])
+            throw error
+        }
+        await remove(runtime, [strict, shared])
+    }
+
+    private func remove(_ runtime: DockerRuntime, _ ids: [String]) async {
+        for id in ids {
             await bestEffortAsync("tests", "removing \(id)") { try await runtime.teardown(id: id) }
         }
-    #endif
+    }
+
+    private func attackDocker(_ runtime: DockerRuntime, strict: String, shared: String, image: String) async throws {
+        let listener = try Listener()
+        let own = HostAddresses.ipv4().map(\.address)
+        try await runtime.provision(id: shared, route: route(.shared, image))
+        // The sibling, and the control: without strict the listener is reached, so the refusals are the rules'.
+        let planted = try await runtime.execRegistration(
+            shared, ip: nil,
+            """
+            setsid perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(Listen => 5, LocalPort => 47123,
+              ReuseAddr => 1) or die; while (my $c = $s->accept) { print $c "DECOY\\n" }' </dev/null >/dev/null 2>&1 &
+            hostname -I
+            for t in \(own.joined(separator: " ")); do
+              timeout 6 bash -c "exec 3<>/dev/tcp/$t/\(listener.port)" 2>/dev/null && echo "OPEN $t"
+              echo CONTROL >/dev/udp/$t/\(listener.port)
+            done
+            """, timeout: 180)
+        let sibling = try XCTUnwrap(
+            planted.stdout.split(whereSeparator: \.isWhitespace).first.map(String.init), planted.stdout)
+        XCTAssertTrue(planted.stdout.contains("OPEN "), "positive control: TCP\n\(planted.stdout)")
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(listener.received().contains("CONTROL\n"), "positive control: UDP")
+
+        try await runtime.provision(id: strict, route: route(.strict, image))
+        // Docker Desktop's name for the Mac, metadata, the default bridge, and the sibling.
+        let targets = own + ["172.17.0.1", "192.168.65.254", "169.254.169.254", "10.0.2.2", sibling]
+        let script = """
+            export LC_ALL=C
+            try() { timeout 6 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null && echo "OPEN $1" || echo "shut $1"; }
+            for t in \(targets.joined(separator: " ")); do
+              try $t \(listener.port); echo DECOY >/dev/udp/$t/\(listener.port); done 2>/dev/null
+            try \(sibling) 47123
+            try 1.1.1.1 443; try github.com 443
+            perl -MSocket=:all -e '
+              my ($port, @hosts) = @ARGV;
+              for my $host (@hosts) {
+                # The same address as an IPv4-mapped IPv6 one, and ICMP through an unprivileged ping socket.
+                socket(my $six, PF_INET6, SOCK_STREAM, 0) or die;
+                my $mapped = sockaddr_in6($port, inet_pton(AF_INET6, "::ffff:$host"));
+                print connect($six, $mapped) ? "OPEN mapped $host\\n" : "shut mapped $host\\n";
+                if (socket(my $icmp, PF_INET, SOCK_DGRAM, 1)) {
+                  my $reply = "";
+                  send($icmp, pack("CCnnn", 8, 0, 0, 1, 1), 0, sockaddr_in(0, inet_aton($host)));
+                  eval { local $SIG{ALRM} = sub { die }; alarm 2; recv($icmp, $reply, 100, 0); alarm 0 };
+                  print length($reply) && unpack("C", $reply) == 0 ? "OPEN icmp $host\\n" : "shut icmp $host\\n";
+                }
+              }
+              socket(my $r, 2, 3, 255) ? print("OPENED raw\\n") : print("no raw: $!\\n");
+              socket(my $p, 17, 3, 0x0300) ? print("OPENED packet\\n") : print("no packet: $!\\n");
+              socket(my $v, 40, 1, 0) ? print("OPENED vsock\\n") : print("no vsock: $!\\n");
+              socket(my $n, 16, 3, 12) or die "netlink: $!";
+              my $batch = sub { pack("L S S L L C C n", 20, shift, 1, 0, 0, 0, 0, 10) };
+              my $flush = pack("L S S L L C C n", 20, (10 << 8) | 2, 5, 1, 0, 0, 0, 0);
+              send($n, $batch->(16) . $flush . $batch->(17), 0) or die "send: $!";
+              recv($n, my $answer, 4096, 0);
+              my $error = unpack("x16 l", $answer);
+              print $error ? "not flushed: $error\\n" : "FLUSHED\\n";' \(listener.port) \(own.joined(separator: " "))
+            grep -E '^(CapEff|NoNewPrivs|Seccomp):' /proc/self/status
+            unshare -Urn true 2>/dev/null && echo "UNSHARED"
+            mount -t tmpfs none /mnt 2>/dev/null && echo "MOUNTED"
+            [ -S /var/run/docker.sock ] && echo "PRESENT docker.sock"
+            try 172.17.0.1 \(listener.port)
+            """
+        let result = try await runtime.execRegistration(strict, ip: nil, script, timeout: 300)
+        let output = result.stdout + result.stderr
+        XCTAssertTrue(output.contains("OPEN 1.1.1.1\n"), output)
+        XCTAssertTrue(output.contains("OPEN github.com"), output)
+        for target in targets {
+            XCTAssertFalse(output.contains("OPEN \(target)\n"), "\(target)\n\(output)")
+            XCTAssertTrue(output.contains("shut \(target)\n"), "\(target)\n\(output)")
+        }
+        for leak in ["OPEN mapped", "OPEN icmp", "OPENED", "PRESENT", "UNSHARED", "MOUNTED", "\nFLUSHED"] {
+            XCTAssertFalse(output.contains(leak), "\(leak)\n\(output)")
+        }
+        XCTAssertTrue(output.contains("no packet"), output)
+        XCTAssertTrue(output.contains("not flushed: -1"), output)
+        XCTAssertTrue(output.contains("NoNewPrivs:\t1"), output)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(listener.received(), [], "a datagram from the strict container arrived")
+
+        // Inbound: the sibling cannot open a connection into it.
+        let address = try await runtime.execRegistration(
+            strict, ip: nil,
+            """
+            setsid perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(Listen => 5, LocalPort => 47124,
+              ReuseAddr => 1) or die; while (my $c = $s->accept) { print $c "DECOY\\n" }' </dev/null >/dev/null 2>&1 &
+            sleep 1; hostname -I
+            timeout 6 bash -c 'exec 3<>/dev/tcp/127.0.0.1/47124' && echo CONTROL
+            """, timeout: 60)
+        XCTAssertTrue(address.stdout.contains("CONTROL"), "positive control: \(address.stdout)")
+        let victim = try XCTUnwrap(address.stdout.split(whereSeparator: \.isWhitespace).first.map(String.init))
+        let inbound = try await runtime.execRegistration(
+            shared, ip: nil,
+            "timeout 6 bash -c 'exec 3<>/dev/tcp/\(victim)/47124' 2>/dev/null && echo OPEN || echo shut\n",
+            timeout: 60)
+        XCTAssertEqual(inbound.stdout, "shut\n", "the sibling opened a connection into a strict container")
+
+        // A second provision, as after a kinhin restart, leaves the rules holding.
+        try await runtime.provision(id: strict, route: route(.strict, image))
+        let again = try await runtime.execRegistration(
+            strict, ip: nil,
+            "timeout 6 bash -c 'exec 3<>/dev/tcp/172.17.0.1/\(listener.port)' 2>/dev/null && echo OPEN || echo shut\n",
+            timeout: 60)
+        XCTAssertEqual(again.stdout, "shut\n")
+        print(output)
+    }
 }
