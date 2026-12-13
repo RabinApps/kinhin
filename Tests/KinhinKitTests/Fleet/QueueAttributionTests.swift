@@ -148,27 +148,26 @@ final class QueueAttributionTests: XCTestCase {
         XCTAssertEqual(pagesRequested.withLock { $0.count }, 2, "a short second page ends the walk")
     }
 
-    func testRunningJobsRequestFiltersByInProgress() async throws {
+    func testRunningJobsRequestReadsQueuedAndInProgressRuns() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         let client = GitHubClient(
             credentials: GitHubCredentials(token: "t", scope: "acme"),
             session: URLSession(configuration: config)
         )
-        // The @Sendable stub handler records the query item; Mutex keeps the
+        // The @Sendable stub handler records every status filter asked for; Locked keeps the
         // hand-off to the test's assertion race-free.
-        let runsStatus = Locked<String?>(nil)
+        let runsStatuses = Locked<[String]>([])
         StubProtocol.handler = { request in
             let path = request.url?.path ?? ""
             if path == "/orgs/acme/repos" {
                 return (200, Data("[{\"full_name\":\"acme/widgets\"}]".utf8), [:])
             }
             if path == "/repos/acme/widgets/actions/runs" {
-                runsStatus.withLock {
-                    $0 =
-                        URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
-                        .queryItems?.first(where: { $0.name == "status" })?.value
-                }
+                let status =
+                    URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "status" })?.value
+                runsStatuses.withLock { $0.append(status ?? "none") }
                 return (200, Data("{\"total_count\":0,\"workflow_runs\":[]}".utf8), [:])
             }
             XCTFail("unexpected path: \(path)")
@@ -177,8 +176,10 @@ final class QueueAttributionTests: XCTestCase {
         defer { StubProtocol.handler = nil }
 
         _ = try await client.runningJobs(matching: ["self-hosted"])
+        // GitHub can report a run as queued while one of its jobs is in progress (#237), so both are read.
         XCTAssertEqual(
-            runsStatus.withLock { $0 }, "in_progress", "running-jobs polling must use in_progress, not queued")
+            Set(runsStatuses.withLock { $0 }), ["queued", "in_progress"],
+            "running-jobs polling must read queued and in_progress runs")
     }
 
     // MARK: - Engine aggregation
