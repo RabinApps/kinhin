@@ -32,7 +32,8 @@ extension FleetEngine {
                 + routes.filter { $0.pattern.lowercased().hasPrefix(prefix) }.compactMap(\.isolation)
         } else {
             modes =
-                [entry.isolation ?? config.isolation ?? .strict] + config.projects.compactMap(\.isolation) + routes.compactMap(\.isolation)
+                [entry.isolation ?? config.isolation ?? .strict] + config.projects.compactMap(\.isolation)
+                + routes.compactMap(\.isolation)
         }
         return strictest(modes) ?? .strict
     }

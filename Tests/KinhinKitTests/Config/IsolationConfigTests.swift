@@ -34,7 +34,8 @@ final class IsolationConfigTests: XCTestCase {
     // MARK: - Parsing
 
     func testAccountIsolationIsParsedValidatedAndWritten() throws {
-        let text = "accounts:\n  - name: ado\n    forge: azuredevops\n    scope: Default\n"
+        let text =
+            "accounts:\n  - name: ado\n    forge: azuredevops\n    scope: Default\n"
             + "    instance: https://dev.azure.com/acme\n    isolation: shared\n"
         let cfg = try ConfigLoader.parse(text)
         XCTAssertEqual(cfg.accounts.first?.isolation, .shared)
