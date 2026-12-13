@@ -46,8 +46,9 @@ final class ToolchainsModel {
     /// The tart images on disk, for sizes. Throws when tart is not installed.
     /// The configured `tart_path:` travels with the call, so the listing asks
     /// for the very binary the fleet runs instead of a PATH lookalike.
-    @ObservationIgnored var listTartImages: (_ tartPath: String?) async throws -> [TartVM] = { tartPath in
-        try await TartController(configuredPath: tartPath).list()
+    @ObservationIgnored var listTartImages: (_ tartPath: String?) async throws -> [TartVM] = {
+        [shell = RuntimeProbes.shell] tartPath in
+        try await TartController(configuredPath: tartPath, shell: shell).list()
     }
     /// Puts text on the clipboard. Injectable so tests leave the real one alone.
     @ObservationIgnored var copyToPasteboard: (String) -> Void = ToolchainsGuide.copyToPasteboard

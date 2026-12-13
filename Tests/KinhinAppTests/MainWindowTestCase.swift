@@ -49,6 +49,7 @@ class MainWindowTestCase: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         suiteName = "kinhin-tests.mainwindow-\(UUID().uuidString)"
         suite = UserDefaults(suiteName: suiteName)
         delegate = RecordingTabsDelegate()

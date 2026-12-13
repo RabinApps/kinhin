@@ -25,6 +25,7 @@ final class BrokenConfigFormsTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-broken-\(UUID().uuidString).yaml")
         try Self.valid.write(to: configURL, atomically: true, encoding: .utf8)
