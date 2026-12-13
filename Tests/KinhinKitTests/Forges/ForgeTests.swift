@@ -459,8 +459,11 @@ final class ForgeTests: XCTestCase {
     /// `status` itself is never "busy". Reading only `status` made kinhin treat a working runner as idle and delete
     /// it after the idle grace, in the middle of any job longer than about half a minute.
     func testGiteaRunnerIsBusyWhenTheBusyFlagIsSetEvenThoughStatusIsOnline() async throws {
-        StubProtocol.handler = { _ in
-            (
+        StubProtocol.handler = { request in
+            if request.url?.path.hasSuffix("/actions/tasks") == true {
+                return (200, Data(#"{"total_count":0,"workflow_runs":[]}"#.utf8), [:])
+            }
+            return (
                 200,
                 Data(
                     #"""
@@ -474,6 +477,28 @@ final class ForgeTests: XCTestCase {
         let runners = try await makeStubbedGiteaForge().runners()
         XCTAssertEqual(runners.map(\.name), ["kinhin-a", "kinhin-b"])
         XCTAssertEqual(runners.map(\.busy), [true, false])
+    }
+
+    /// Both servers call a runner busy only if it reported in the last few seconds, so a quiet job's runner reads idle
+    /// now and then (probed live on Gitea 1.26 and Forgejo 15: a scale-down deleted it mid-job). Its task stays
+    /// running all along.
+    func testGiteaRunnerThatReadsIdleIsBusyWhileATaskRuns() async throws {
+        StubProtocol.handler = { request in
+            if request.url?.path.hasSuffix("/actions/tasks") == true {
+                return (200, Data(#"{"total_count":1,"workflow_runs":[{"id":1,"status":"running"}]}"#.utf8), [:])
+            }
+            return (
+                200,
+                Data(
+                    #"""
+                    [{"id":1,"name":"kinhin-a","status":"online","busy":false},
+                     {"id":2,"name":"kinhin-b","status":"idle"},{"id":3,"name":"kinhin-c","status":"offline"}]
+                    """#.utf8), [:]
+            )
+        }
+        defer { StubProtocol.handler = nil }
+        let runners = try await makeStubbedGiteaForge().runners()
+        XCTAssertEqual(runners.map(\.busy), [true, true, false])
     }
 
     func testGiteaRunningJobsFallBackToBusyRunners() async throws {

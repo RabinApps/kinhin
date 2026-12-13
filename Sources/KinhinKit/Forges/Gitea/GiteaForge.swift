@@ -175,8 +175,26 @@ struct GiteaForge: Forge {
 
     func runners() async throws -> [ForgeRunner] {
         // No list on this server: nothing to report; the engine reads `unlistedRunnerActivity` instead.
-        (try await listedRunners() ?? []).map { runner in
-            ForgeRunner(id: String(runner.id), name: runner.name, busy: runner.isBusy)
+        let listed = try await listedRunners() ?? []
+        // Both servers call a runner busy only if it reported in the last 10 s or so, and a quiet job's runner reports
+        // about that often: it reads idle in between, and just after it takes a task. The task stays running all
+        // along, so while the scope has one, no online runner is idle.
+        var working = false
+        if listed.contains(where: { !$0.isBusy && $0.status != "offline" }) { working = await hasRunningTask() }
+        return listed.map { runner in
+            ForgeRunner(
+                id: String(runner.id), name: runner.name,
+                busy: runner.isBusy || (working && runner.status != "offline"))
+        }
+    }
+
+    /// Whether any task of the scope is running; false when the server cannot say, leaving the runner list's word.
+    private func hasRunningTask() async -> Bool {
+        do {
+            return try await client.activeTaskCount() > 0
+        } catch {
+            Log.debug(name, "could not read the running tasks: \(error.localizedDescription)")
+            return false
         }
     }
 

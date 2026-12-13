@@ -8,11 +8,12 @@ public struct GiteaRunner: Codable, Sendable, Equatable {
     public let name: String
     public let status: String?
     /// Whether the runner is executing a job. Gitea (probed on 1.24) reports a working runner as
-    /// `status: "online"` with `busy: true`; `status` itself never says "busy".
+    /// `status: "online"` with `busy: true`; `status` itself never says "busy". Forgejo (probed on 15.0) sends no
+    /// `busy` at all: a working runner is `status: "active"`, a waiting one `"idle"`.
     public let busy: Bool?
 
     /// Executing a job, by either signal.
-    public var isBusy: Bool { busy ?? (status == "busy") }
+    public var isBusy: Bool { busy ?? (status == "busy" || status == "active") }
 
     enum CodingKeys: String, CodingKey {
         case id, name, status, busy
