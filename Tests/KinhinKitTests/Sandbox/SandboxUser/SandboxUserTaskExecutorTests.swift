@@ -83,6 +83,15 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         XCTAssertTrue(scripts.isEmpty, "nothing ran")
     }
 
+    /// An install from before runs gave up `launchd` has no helper to do it with.
+    func testAnInstallWithoutTheHelperIsRefused() async throws {
+        try pool.install()
+        pool.system.change { $0.items[pool.layout.helper] = nil }
+        let why = await refusal(executor(), request())
+        XCTAssertTrue(why.contains("Install again"), why)
+        XCTAssertTrue(scripts.isEmpty, "nothing ran")
+    }
+
     func testAnotherOwnerOrTheSameUserIsRefused() async throws {
         try pool.install()
         let other = await refusal(executor(uid: 502), request())

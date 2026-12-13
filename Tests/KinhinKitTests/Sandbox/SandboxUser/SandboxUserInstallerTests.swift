@@ -100,7 +100,8 @@ final class SandboxUserInstallerTests: XCTestCase {
         XCTAssertNil(try fixture.system.userRecord("_kinhinsb1"))
         XCTAssertNil(try fixture.system.userRecord("_kinhinsb2"))
         XCTAssertNil(try fixture.system.groupID("_kinhinsb"))
-        XCTAssertTrue(fixture.system.state.withLock { $0.items.isEmpty }, "nothing is left")
+        XCTAssertEqual(
+            fixture.system.state.withLock { Array($0.items.keys) }, [fixture.layout.passwdFile], "nothing else is left")
         XCTAssertEqual(try fixture.installer.uninstallPlan().steps, [])
     }
 
@@ -167,5 +168,41 @@ final class SandboxUserInstallerTests: XCTestCase {
         XCTAssertThrowsError(try resolve(0, [:]))
         XCTAssertThrowsError(try resolve(0, ["SUDO_USER": "alex", "SUDO_UID": "502"]))
         XCTAssertThrowsError(try resolve(0, ["SUDO_USER": "root", "SUDO_UID": "0"]))
+    }
+
+    private func passwd(_ fixture: SandboxUserFixture) throws -> String {
+        String(decoding: try fixture.system.read(fixture.layout.passwdFile), as: UTF8.self)
+    }
+
+    /// A run without `launchd` can name its own user only from this file.
+    func testTheUsersAreListedInThePasswdFileAndTakenOutAgain() throws {
+        let fixture = try SandboxUserFixture()
+        defer { fixture.remove() }
+        let before = try passwd(fixture)
+        try fixture.install()
+        try fixture.install()  // Again: no line twice.
+        XCTAssertEqual(
+            try passwd(fixture),
+            before + (try fixture.accounts).map { SandboxUserInstaller.passwdLine($0) + "\n" }.joined())
+        XCTAssertEqual(
+            SandboxUserInstaller.detachProblems(
+                try XCTUnwrap(SandboxUserManifest.load(fixture.layout, system: fixture.system)), fixture.layout,
+                system: fixture.system), [])
+        try fixture.installer.run(try fixture.installer.uninstallPlan())
+        XCTAssertEqual(try passwd(fixture), before)
+    }
+
+    func testThePasswdFileIsNeverRewrittenWithoutItsOtherLines() throws {
+        let fixture = try SandboxUserFixture()
+        defer { fixture.remove() }
+        fixture.system.change { $0.contents[fixture.layout.passwdFile] = nil }
+        XCTAssertThrowsError(try fixture.install())
+        fixture.system.change {
+            $0.contents[fixture.layout.passwdFile] = Data("_kinhinsb1:*:999:999::/tmp:/bin/sh\n".utf8)
+        }
+        XCTAssertThrowsError(try fixture.install()) { error in
+            XCTAssertTrue(error.localizedDescription.contains("differently"), error.localizedDescription)
+        }
+        XCTAssertTrue(fixture.system.performed.isEmpty)
     }
 }

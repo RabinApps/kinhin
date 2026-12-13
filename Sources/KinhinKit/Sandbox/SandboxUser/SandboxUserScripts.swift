@@ -60,6 +60,11 @@ enum SandboxUserScripts {
         lines.append("if [ -n \"$(/usr/bin/crontab -l 2>/dev/null)\" ]; then /usr/bin/crontab -r; fi")
         lines += killLines(account)
         lines += emptyLines(account.home)
+        // An `xcode` run may write here (`detachedLinkerScratch`), flags and modes that would keep a file included.
+        lines.append(
+            "/usr/bin/find -P /private/tmp -mindepth 1 -maxdepth 1 -name 'TemporaryDirectory.*' -user \(account.uid) "
+                + "-exec /usr/bin/chflags -R -P nouchg,nouappnd {} \\; -exec /bin/chmod -R -P -N {} \\; "
+                + "-exec /bin/chmod -R -P u+rwX {} \\; 2>/dev/null")
         lines.append(
             "/usr/bin/find -P /private/tmp /private/var/tmp /Users/Shared -mindepth 1 "
                 + "-user \(account.uid) -delete 2>/dev/null")
@@ -92,11 +97,18 @@ enum SandboxUserScripts {
     /// Writes the run's files as the sandbox user and starts `srt` on them. Every value arrives in this text, read
     /// from stdin, and is written with the shell's own `printf`, so none is an argument or a variable of a process
     /// outside the sandbox.
+    ///
+    /// Before any of that the shell gives way to one without a connection to `launchd` (`SandboxDetach`, run from
+    /// `helper`), which reads the rest of this text, and nothing goes on if `launchd` still answers it.
     static func run(
         _ account: SandboxUserAccount, plan: SrtLauncher.Plan, directory: SandboxTaskDirectory,
-        secrets: [String: String], allowRead: [String]
+        secrets: [String: String], allowRead: [String], helper: String, launchctl: String = "/bin/launchctl"
     ) -> String {
+        let detach = ([helper] + SandboxDetach.arguments + shell).map(quoted).joined(separator: " ")
         var lines = ["exec 2>&1"] + guardLines(account) + ["umask 077"]
+        lines.append(
+            "if \(quoted(launchctl)) managername >/dev/null 2>&1; then "
+                + "echo 'kinhin: the run can still reach launchd; nothing was run' >&2; exit 98; fi")
         for path in allowRead {
             let message =
                 "kinhin: the sandbox user cannot read the allow_read path \(path); it can read no home "
@@ -124,8 +136,11 @@ enum SandboxUserScripts {
         }
         lines.append(plan.argv.map(quoted).joined(separator: " "))
         lines.append("exit $?")
-        return program(lines)
+        // The first shell reads no further than this `exec`; the new one reads what follows.
+        return program(["exec 2>&1"] + guardLines(account)) + "exec \(detach) || exit 98\n" + program(lines)
     }
+
+    static let shell = ["/bin/bash", "--noprofile", "--norc", "-s"]
 
     /// The braces make the shell read the whole program before it runs any of it, so a command that reads stdin
     /// gets nothing instead of the rest of the script.

@@ -91,6 +91,9 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
         }
         var broken = system.item(at: layout.sudoersFile) == nil
         if broken { status.problems.append("the sudoers rule \(layout.sudoersFile) is missing") }
+        let detach = SandboxUserInstaller.detachProblems(manifest, layout, system: system)
+        broken = broken || !detach.isEmpty
+        status.problems += detach
         let accounts = manifest.accounts(in: layout)
         for account in accounts {
             var problems: [String] = []

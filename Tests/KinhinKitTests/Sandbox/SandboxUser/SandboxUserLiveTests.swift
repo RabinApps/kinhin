@@ -41,6 +41,9 @@ final class SandboxUserLiveTests: XCTestCase {
                 cat "$KINHIN_SECRETS_DIR/TOKEN"; echo
                 echo "clipboard=$(pbpaste 2>/dev/null | wc -c | tr -d ' ')"
                 echo kept > report.txt
+                launchctl managername >/dev/null 2>&1 && echo launchd-reached || echo launchd-refused
+                \(node) -e 'console.log("node-user=" + require("os").userInfo().username)'
+                ssh -G example.com >/dev/null 2>&1 && echo ssh-knows-its-user
                 nohup sleep 300 >/dev/null 2>&1 &
                 """,
             runtime: .sandboxed)
@@ -63,6 +66,10 @@ final class SandboxUserLiveTests: XCTestCase {
         XCTAssertTrue(lines.contains("own=1"), "the control: the task can read its own user's variables: \(output)")
         XCTAssertTrue(lines.contains("yours=0"), "your variables are not readable: \(output)")
         XCTAssertTrue(lines.contains("home-denied"), output)
+        XCTAssertTrue(lines.contains("launchd-refused"), output)
+        // Without `launchd` a user's name comes from `/etc/passwd`.
+        XCTAssertTrue(lines.contains { $0.hasPrefix("node-user=_kinhinsb") }, output)
+        XCTAssertTrue(lines.contains("ssh-knows-its-user"), output)
         XCTAssertTrue(lines.contains("live-secret"), output)
         XCTAssertTrue(lines.contains("clipboard=0"), output)
         XCTAssertEqual(copied, ["report.txt"])

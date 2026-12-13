@@ -10,9 +10,14 @@ final class SandboxCommandTests: XCTestCase {
         func groupID(_ name: String) throws -> UInt32? { nil }
         func isIDTaken(_ id: UInt32) -> Bool { false }
         func groupMembers(_ name: String) throws -> [String] { [] }
-        func item(at path: String) -> SandboxFileItem? { nil }
+        func item(at path: String) -> SandboxFileItem? {
+            path == "/private/etc/passwd" ? SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o644) : nil
+        }
         func entries(of directory: String) -> [String] { [] }
-        func read(_ path: String) throws -> Data { throw CocoaError(.fileReadNoSuchFile) }
+        func read(_ path: String) throws -> Data {
+            guard path == "/private/etc/passwd" else { throw CocoaError(.fileReadNoSuchFile) }
+            return Data("root:*:0:0:System Administrator:/var/root:/bin/sh\n".utf8)
+        }
         func perform(_ step: SandboxInstallStep) throws { XCTFail("a dry run changed something: \(step)") }
     }
 
@@ -36,6 +41,9 @@ final class SandboxCommandTests: XCTestCase {
             XCTAssertFalse(text.contains("_kinhinsb2"), text)
             XCTAssertTrue(text.contains("Cmnd_Alias KINHIN_SANDBOX = /bin/launchctl asuser "), text)
             XCTAssertTrue(text.contains("warning: node is not installed"), text)
+            XCTAssertTrue(text.contains("copy this kinhin to /private/var/kinhin-sandbox/bin/kinhin"), text)
+            XCTAssertTrue(text.contains("    + _kinhinsb1:*:"), text)
+            XCTAssertFalse(text.contains("System Administrator"), "only the lines that change are shown")
         }
 
         func testUninstallWithNothingInstalledSaysSo() throws {

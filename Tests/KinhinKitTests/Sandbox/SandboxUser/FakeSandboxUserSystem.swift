@@ -70,6 +70,11 @@ final class FakeSandboxUserSystem: SandboxUserSystem, Sendable {
                     state.items[key] = nil
                     state.contents[key] = nil
                 }
+            case .passwd(let path, let contents, _, _):
+                state.items[path] = SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o644)
+                state.contents[path] = Data(contents.utf8)
+            case .copyExecutable(let path):
+                state.items[path] = SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o755)
             case .removeEmptyDirectory(let path):
                 if !state.items.keys.contains(where: { $0.hasPrefix(path + "/") }) { state.items[path] = nil }
             }
@@ -90,7 +95,12 @@ struct SandboxUserFixture {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         layout = SandboxUserLayout(
             root: directory.appendingPathComponent("pool").path,
-            sudoersFile: directory.appendingPathComponent("sudoers").path, trustedOwner: 0)
+            sudoersFile: directory.appendingPathComponent("sudoers").path,
+            passwdFile: directory.appendingPathComponent("passwd").path, trustedOwner: 0)
+        system.change {
+            $0.items[layout.passwdFile] = SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o644)
+            $0.contents[layout.passwdFile] = Data("root:*:0:0:System Administrator:/var/root:/bin/sh\n".utf8)
+        }
     }
 
     var installer: SandboxUserInstaller { SandboxUserInstaller(system: system, layout: layout) }

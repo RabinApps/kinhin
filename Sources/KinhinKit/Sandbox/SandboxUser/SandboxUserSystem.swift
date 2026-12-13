@@ -69,6 +69,10 @@ public enum SandboxInstallStep: Sendable, Equatable {
     /// A directory and what is in it, never through a link and never across volumes.
     case removeTree(path: String)
     case removeEmptyDirectory(path: String)
+    /// The running `kinhin`, copied to `path`, owned by root and executable by everyone.
+    case copyExecutable(path: String)
+    /// `/etc/passwd` written whole (root, 0644), of which only the lines that change are shown.
+    case passwd(path: String, contents: String, added: [String], removed: [String])
 
     /// The programs a step runs, each with its arguments. Empty for steps done with file calls.
     var commands: [[String]] {
@@ -95,7 +99,8 @@ public enum SandboxInstallStep: Sendable, Equatable {
         case .removeTree(let path):
             // `-P`: never through a link. `-x`: never onto another volume.
             return [["/usr/bin/chflags", "-R", "-P", "nouchg", path], ["/bin/rm", "-rf", "-x", path]]
-        case .directory, .file, .sudoers, .removeFile, .removeEmptyDirectory: return []
+        case .directory, .file, .sudoers, .removeFile, .removeEmptyDirectory, .copyExecutable, .passwd:
+            return []
         }
     }
 
@@ -111,6 +116,10 @@ public enum SandboxInstallStep: Sendable, Equatable {
             return "write \(path) (owner 0:0, mode 0440), after `visudo -cf` accepts it, and `visudo -c` the whole "
                 + "configuration afterwards:\n\(Self.indented(contents))"
         case .removeFile(let path): return "remove \(path)"
+        case .copyExecutable(let path): return "copy this kinhin to \(path) (owner 0:0, mode 0755)"
+        case .passwd(let path, _, let added, let removed):
+            let changes = removed.map { "    - \($0)" } + added.map { "    + \($0)" }
+            return "change these lines of \(path), keeping every other:\n\(changes.joined(separator: "\n"))"
         case .removeEmptyDirectory(let path): return "rmdir \(path) (only if empty)"
         case .createGroup, .createUser, .killProcesses, .deleteUser, .deleteGroup, .removeTree:
             return commands.map { $0.joined(separator: " ") }.joined(separator: "\n")

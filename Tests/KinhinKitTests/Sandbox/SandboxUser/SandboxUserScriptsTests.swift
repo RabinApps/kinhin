@@ -30,6 +30,14 @@ final class SandboxUserScriptsTests: XCTestCase {
             ["/bin/bash", "--noprofile", "--norc", "-s"], input: Data(script.utf8), cwd: root, timeout: 60)
     }
 
+    /// Stands in for `kinhin sandbox detach`: it becomes the program it is given, as that does.
+    private func helper() throws -> String {
+        let url = root.appendingPathComponent("helper")
+        try Data("#!/bin/sh\nshift 2\nexec \"$@\"\n".utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url.path
+    }
+
     func testEveryScriptChecksItsUserBeforeAnythingElse() {
         let account = account()
         let guardLines = SandboxUserScripts.guardLines(account).joined(separator: "\n")
@@ -100,7 +108,8 @@ final class SandboxUserScriptsTests: XCTestCase {
             supervisor: Data(SrtLauncher.supervisorScript.utf8), shims: [],
             argv: ["/bin/sh", directory.supervisor.path, directory.script.path])
         let script = SandboxUserScripts.run(
-            me, plan: plan, directory: directory, secrets: ["TOKEN": secret], allowRead: [])
+            me, plan: plan, directory: directory, secrets: ["TOKEN": secret], allowRead: [], helper: try helper(),
+            launchctl: "/usr/bin/false")
         XCTAssertFalse(script.contains("kill -9 -1"), "this script is run here: it must end no processes")
         let result = try await bash(script)
         XCTAssertEqual(result.exitCode, 0, result.stdout + result.stderr)
@@ -114,6 +123,30 @@ final class SandboxUserScriptsTests: XCTestCase {
         XCTAssertEqual(mode, 0o600)
     }
 
+    /// Were the helper not to give up `launchd`, or not to run at all, the task must not.
+    func testNothingRunsUnlessLaunchdIsOutOfReach() async throws {
+        let me = account(name: NSUserName(), uid: getuid())
+        let directory = SandboxTaskDirectory(
+            root: URL(fileURLWithPath: SandboxUserScripts.runDirectory(me), isDirectory: true))
+        let plan = SrtLauncher.Plan(
+            policy: SandboxPolicy(
+                profile: .generic, unreadable: [], readable: [], writable: [], unwritable: [],
+                allowsGitConfig: false, allowedDomains: [], environmentAllowList: []),
+            settings: Data(), script: Data(), supervisor: Data(), shims: [], argv: ["/usr/bin/true"])
+        let reachable = SandboxUserScripts.run(
+            me, plan: plan, directory: directory, secrets: [:], allowRead: [], helper: try helper(),
+            launchctl: "/usr/bin/true")
+        let answered = try await bash(reachable)
+        XCTAssertEqual(answered.exitCode, 98)
+        XCTAssertTrue(answered.stdout.contains("can still reach launchd"), answered.stdout)
+        let missing = SandboxUserScripts.run(
+            me, plan: plan, directory: directory, secrets: [:], allowRead: [], helper: root.path + "/no-helper",
+            launchctl: "/usr/bin/false")
+        let unrun = try await bash(missing)
+        XCTAssertFalse(unrun.succeeded)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.root.path), "nothing was written")
+    }
+
     func testAnUnreadableAllowReadPathStopsTheRun() async throws {
         let me = account(name: NSUserName(), uid: getuid())
         let directory = SandboxTaskDirectory(
@@ -124,7 +157,8 @@ final class SandboxUserScriptsTests: XCTestCase {
                 allowsGitConfig: false, allowedDomains: [], environmentAllowList: []),
             settings: Data(), script: Data(), supervisor: Data(), shims: [], argv: ["/usr/bin/true"])
         let script = SandboxUserScripts.run(
-            me, plan: plan, directory: directory, secrets: [:], allowRead: [root.path + "/missing"])
+            me, plan: plan, directory: directory, secrets: [:], allowRead: [root.path + "/missing"],
+            helper: try helper(), launchctl: "/usr/bin/false")
         let result = try await bash(script)
         XCTAssertEqual(result.exitCode, 125)
         XCTAssertTrue(result.stdout.contains("cannot read the allow_read path"), result.stdout)

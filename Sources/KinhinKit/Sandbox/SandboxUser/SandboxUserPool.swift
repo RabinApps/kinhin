@@ -18,14 +18,20 @@ public struct SandboxUserLayout: Sendable, Equatable {
     /// Holds the manifest, the slot locks and each user's home.
     var root: String
     var sudoersFile: String
+    /// Where `getpwuid` looks when it cannot ask Open Directory, as in a run without `launchd`.
+    var passwdFile: String
     /// Who must own the manifest and the directories above it: root, except in tests.
     var trustedOwner: uid_t
 
     public static let standard = SandboxUserLayout(
-        root: "/private/var/kinhin-sandbox", sudoersFile: "/private/etc/sudoers.d/kinhin-sandbox", trustedOwner: 0)
+        root: "/private/var/kinhin-sandbox", sudoersFile: "/private/etc/sudoers.d/kinhin-sandbox",
+        passwdFile: "/private/etc/passwd", trustedOwner: 0)
 
     var manifest: String { "\(root)/manifest.json" }
     var locks: String { "\(root)/locks" }
+    var binaries: String { "\(root)/bin" }
+    /// A root-owned copy of the `kinhin` that installed, which a run uses to give up `launchd` (`SandboxDetach`).
+    var helper: String { "\(binaries)/kinhin" }
 
     static func name(_ index: Int) -> String { "\(namePrefix)\(index)" }
     func home(_ index: Int) -> String { "\(root)/\(Self.name(index))" }

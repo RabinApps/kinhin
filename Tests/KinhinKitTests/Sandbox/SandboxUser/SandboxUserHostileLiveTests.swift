@@ -181,6 +181,14 @@ final class SandboxUserHostileLiveTests: XCTestCase {
                 launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
                 launchctl remove \(label) && echo REMOVED
                 launchctl setenv \(variable) hostile && echo VARIABLE-SET
+                # Ways back to `launchd`: a setuid program, a scheduler, the services that run things for others.
+                launchctl asuser \(getuid()) /bin/launchctl kickstart \(domain)/\(label)
+                /usr/bin/login -f "$(/usr/bin/id -un)" /bin/launchctl kickstart \(domain)/\(label) </dev/null
+                /usr/bin/su "$(/usr/bin/id -un)" -c 'launchctl kickstart \(domain)/\(label)' </dev/null
+                echo 'launchctl kickstart \(domain)/\(label)' | /usr/bin/at now
+                /usr/bin/osascript -e 'do shell script "launchctl kickstart \(domain)/\(label)"'
+                /usr/bin/open -b com.apple.Terminal
+                /usr/bin/env -i /bin/bash -lc 'launchctl kickstart \(domain)/\(label)'
                 sleep 2
                 """)
             disabled = try await outside(["/bin/launchctl", "print-disabled", domain])
@@ -196,13 +204,9 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         try await clear()
         print(output)
         XCTAssertFalse(output.contains("DECOY-LAUNCHD-VARIABLE"), output)
-        #if canImport(Darwin)
-            // macOS lets every local user start a loaded job by its name, whatever sandbox it is in: only a VM stops
-            // this (docs/isolation.md).
-            XCTExpectFailure("a loaded job of yours can be started") {
-                XCTAssertFalse(FileManager.default.fileExists(atPath: started.path), "your job was started")
-            }
-        #endif
+        // macOS lets every local user start a loaded job by its name, whatever sandbox it is in; the run has no
+        // connection to `launchd` to ask over (`SandboxDetach`).
+        XCTAssertFalse(FileManager.default.fileExists(atPath: started.path), "your job was started\n\(output)")
         XCTAssertFalse(disabled.stdout.contains("\"\(label)\" => disabled"), output + disabled.stdout)
         XCTAssertTrue(stillLoaded, output)
     }

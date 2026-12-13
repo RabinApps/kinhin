@@ -314,3 +314,15 @@ real vminitd. A root job could not remove them; see [Isolation](../isolation.md#
   `container-runtime-linux` process is killed. So a failed load still execs vminitd, and the host's probe fails closed.
 - Unknown `name=value` kernel arguments reach PID 1 as environment variables (`--kernel-arg kinhin_block=…`).
 
+
+### Sandbox user and `launchd`: **verified** (2026-12-13)
+
+`launchd` lets any local user start another user's loaded job, and checks no sandbox for it: a `(deny default)` Seatbelt
+profile still allowed `launchctl kickstart`. A sandbox-user run therefore gives up its bootstrap port before `srt`
+starts (`SandboxDetach`). Attacked in a macOS VM with decoy jobs of the owner: `launchctl`, setuid programs, `at`,
+`cron`, Apple events, `open`, the decoys' sockets, other processes' ports and a C probe of the Mach and `launch_msg`
+calls started none. With the detach removed, the same run started them.
+
+Without the port: `getpwuid` needs a line in `/etc/passwd`, `xcodebuild` needs `-DVTDisableCoreDeviceLocator=YES`, and
+Swift's linker step writes to `/private/tmp/TemporaryDirectory.*`. `git` (https, ssh), `npm`, `swift build` and
+`swift test` behaved as before. `xcodebuild test` of a package failed now and then both with and without the detach.

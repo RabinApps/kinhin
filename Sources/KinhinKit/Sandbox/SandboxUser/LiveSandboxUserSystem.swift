@@ -62,6 +62,10 @@ public struct LiveSandboxUserSystem: SandboxUserSystem {
             }
         case .file(let path, let contents, let owner, let group, let mode):
             try place(try staged(contents, beside: path, owner: owner, group: group, mode: mode), at: path)
+        case .passwd(let path, let contents, _, _):
+            try place(try staged(contents, beside: path, owner: 0, group: 0, mode: 0o644), at: path)
+        case .copyExecutable(let path):
+            try copyExecutable(to: path)
         case .sudoers(let path, let contents):
             try installSudoers(contents, at: path)
         case .removeFile(let path):
@@ -94,6 +98,22 @@ public struct LiveSandboxUserSystem: SandboxUserSystem {
         guard fchown(descriptor, owner, group) == 0, fchmod(descriptor, mode_t(mode)) == 0, fsync(descriptor) == 0
         else { throw failure("preparing \(staging)") }
         return staging
+    }
+
+    private func copyExecutable(to path: String) throws {
+        guard let running = Bundle.main.executableURL?.resolvingSymlinksInPath() else {
+            throw SandboxError.separateUser("cannot tell where this kinhin is")
+        }
+        let target = URL(fileURLWithPath: path)
+        let staging = target.deletingLastPathComponent().appendingPathComponent(".kinhin.\(getpid()).tmp").path
+        unlink(staging)
+        try FileManager.default.copyItem(atPath: running.path, toPath: staging)
+        guard lchown(staging, 0, 0) == 0, chmod(staging, 0o755) == 0 else {
+            let error = failure("preparing \(staging)")
+            unlink(staging)
+            throw error
+        }
+        try place(staging, at: path)
     }
 
     private func place(_ staging: String, at path: String) throws {

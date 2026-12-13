@@ -99,7 +99,7 @@ public struct SrtLauncher: Sendable {
         return Plan(
             policy: policy, settings: try SrtSettings(policy: policy).encoded(),
             script: Data((lines.joined(separator: "\n") + "\n").utf8), supervisor: Data(Self.supervisorScript.utf8),
-            shims: profile == .xcode ? shims(for: directory) : [],
+            shims: profile == .xcode ? shims(for: directory, detached: host.detached) : [],
             argv: argv(tools: tools, policy: policy, directory: directory))
     }
 
@@ -147,7 +147,9 @@ public struct SrtLauncher: Sendable {
 
     /// `swift` and `xcodebuild` wrappers early on PATH. Both tools start a sandbox of their own, which cannot nest
     /// inside this one, and both keep caches under the real home unless told otherwise.
-    private func shims(for directory: SandboxTaskDirectory) -> [Shim] {
+    private func shims(for directory: SandboxTaskDirectory, detached: Bool) -> [Shim] {
+        // Without `launchd`, `xcodebuild` crashes while it looks for devices.
+        let devices = detached ? "-DVTDisableCoreDeviceLocator=YES " : ""
         let derived = Self.quoted(directory.derivedData.path)
         let packages = Self.quoted(directory.derivedData.appendingPathComponent("SourcePackages").path)
         let spm = { (name: String) in
@@ -174,7 +176,7 @@ public struct SrtLauncher: Sendable {
                 case " $* " in *" -packageCachePath "*) ;;
                 *) set -- -packageCachePath \(spm("cache")) "$@" ;; esac ;;
             esac
-            exec /usr/bin/xcodebuild -IDEPackageSupportDisableManifestSandbox=1 \\
+            exec /usr/bin/xcodebuild \(devices)-IDEPackageSupportDisableManifestSandbox=1 \\
                 -IDEPackageSupportDisablePluginExecutionSandbox=1 "$@"
 
             """

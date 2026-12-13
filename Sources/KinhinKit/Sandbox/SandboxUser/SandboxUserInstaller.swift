@@ -89,6 +89,17 @@ public struct SandboxUserInstaller: Sendable {
                     .file(path: account.lockFile, contents: "", owner: owner.uid, group: 0, mode: 0o600))
             }
         }
+        try requireDirectory(layout.binaries)
+        steps.append(.directory(path: layout.binaries, owner: 0, group: 0, mode: 0o755))
+        steps.append(.copyExecutable(path: layout.helper))
+        let passwd = try passwdText()
+        let kept = Self.lines(of: passwd).filter { !Self.isPasswdLine($0, of: accounts) }
+        let others = accounts.filter { account in kept.contains { $0.hasPrefix("\(account.name):") } }
+        guard others.isEmpty else {
+            throw SandboxError.separateUser(
+                "\(layout.passwdFile) already lists \(others.map(\.name).joined(separator: ", ")) differently")
+        }
+        if let step = passwdStep(from: passwd, to: kept + accounts.map(Self.passwdLine)) { steps.append(step) }
         // Last, so the rule never names an account that is not there yet.
         steps.append(
             .sudoers(
@@ -162,6 +173,63 @@ public struct SandboxUserInstaller: Sendable {
         return id
     }
 
+    /// What keeps a run from giving up `launchd`: the helper, which only its owner may change, and each user's line
+    /// in `/etc/passwd`.
+    static func detachProblems(
+        _ manifest: SandboxUserManifest, _ layout: SandboxUserLayout, system: any SandboxUserSystem
+    ) -> [String] {
+        var problems: [String] = []
+        let helper = system.item(at: layout.helper)
+        if helper?.kind != .file || helper?.owner != layout.trustedOwner || (helper?.mode ?? 0) & 0o022 != 0 {
+            problems.append("\(layout.helper) is missing or not root's")
+        }
+        // A file that cannot be read lists nobody, which the next line reports.
+        let text = (try? system.read(layout.passwdFile)).map { String(decoding: $0, as: UTF8.self) }
+        let listed = Set(lines(of: text ?? ""))
+        for account in manifest.accounts(in: layout) where !listed.contains(passwdLine(account)) {
+            problems.append("\(layout.passwdFile) does not list \(account.name)")
+        }
+        return problems
+    }
+
+    // MARK: - /etc/passwd
+
+    static func passwdLine(_ account: SandboxUserAccount) -> String {
+        "\(account.name):*:\(account.uid):\(account.gid):kinhin sandbox:\(account.home):/usr/bin/false"
+    }
+
+    /// Whether `line` is exactly what `install` writes for one of `accounts`.
+    private static func isPasswdLine(_ line: String, of accounts: [SandboxUserAccount]) -> Bool {
+        accounts.contains { passwdLine($0) == line }
+    }
+
+    /// The file's lines, without the empty one after the last newline.
+    static func lines(of text: String) -> [String] {
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        if lines.last == "" { lines.removeLast() }
+        return lines
+    }
+
+    /// Refuses to go on without the file: writing one of kinhin's lines alone would take every other account out.
+    private func passwdText() throws -> String {
+        guard system.item(at: layout.passwdFile)?.kind == .file,
+            let text = String(data: try system.read(layout.passwdFile), encoding: .utf8), !text.isEmpty
+        else {
+            throw SandboxError.separateUser("\(layout.passwdFile) is not a file kinhin can read; nothing was changed")
+        }
+        return text
+    }
+
+    /// Nil when no line changes.
+    private func passwdStep(from text: String, to lines: [String]) -> SandboxInstallStep? {
+        let before = Self.lines(of: text)
+        let added = lines.filter { !before.contains($0) }
+        let removed = before.filter { !lines.contains($0) }
+        guard !added.isEmpty || !removed.isEmpty else { return nil }
+        return .passwd(
+            path: layout.passwdFile, contents: lines.map { "\($0)\n" }.joined(), added: added, removed: removed)
+    }
+
     private func requireDirectory(_ path: String) throws {
         if let item = system.item(at: path), item.kind != .directory {
             throw SandboxError.separateUser("\(path) is not a directory")
@@ -221,6 +289,10 @@ public struct SandboxUserInstaller: Sendable {
                 notes.append("the group \(SandboxUserLayout.groupName) was changed by someone and is left in place")
             }
         }
+        let passwd = try passwdText()
+        let kept = Self.lines(of: passwd).filter { !Self.isPasswdLine($0, of: manifest.accounts(in: layout)) }
+        if let step = passwdStep(from: passwd, to: kept) { steps.append(step) }
+        if system.item(at: layout.binaries) != nil { steps.append(.removeTree(path: layout.binaries)) }
         if system.item(at: layout.locks) != nil { steps.append(.removeTree(path: layout.locks)) }
         steps.append(.removeFile(path: layout.manifest))
         steps.append(.removeEmptyDirectory(path: layout.root))

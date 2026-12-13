@@ -50,6 +50,12 @@ public struct SandboxPolicy: Sendable, Equatable {
     /// `srt` makes this writable for every command, so runs could talk through it unless it is denied.
     static let sharedScratch = ["/tmp/claude", "/private/tmp/claude"]
 
+    /// Without `launchd`, `confstr` names no directory of the user's, and Swift's linker step, which the build service
+    /// starts without `TMPDIR`, makes its temporary directory in `/private/tmp`. The second entry is what is inside.
+    static let detachedLinkerScratch = [
+        "/private/tmp/TemporaryDirectory.*", "/private/tmp/TemporaryDirectory.*/**/*",
+    ]
+
     /// The policy of `profile` for the run in `directory`. `allowedDomains` adds to the profile's own;
     /// `isolatedFrom` are directories holding other runs, unreadable except for this run's own. `tools` are the
     /// programs the run needs to read and `allowRead` the task's `allow_read:` entries; an entry that would uncover
@@ -78,6 +84,10 @@ public struct SandboxPolicy: Sendable, Equatable {
                 return file.hasPrefix("/var/") ? [file, "/private\(file)"] : [file]
             }
             writable += [directory.derivedData.path] + darwin
+            if host.detached {
+                writable += detachedLinkerScratch
+                darwin += detachedLinkerScratch
+            }
         }
         for domain in allowedDomains where !domains.contains(domain) { domains.append(domain) }
         let secrets = ["\(host.home)/.ssh", "\(host.home)/Library/Keychains", "/private/tmp/claude"]

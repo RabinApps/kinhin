@@ -86,6 +86,13 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
         guard manifest.ownerUID == environment.currentUID else {
             throw SandboxError.separateUser("the sandbox users are installed for \(manifest.owner), not for you")
         }
+        // Without these a run could not give up `launchd`, or could not name its own user afterwards.
+        guard SandboxUserInstaller.detachProblems(manifest, environment.layout, system: environment.system).isEmpty
+        else {
+            throw SandboxError.separateUser(
+                "the sandbox users were installed by an older kinhin, or their files were changed, so nothing was run. "
+                    + "Install again with: \(SandboxUserStatus.installCommand)")
+        }
         let accounts = manifest.accounts(in: environment.layout)
         // The scripts end every process and remove every file of the user they run as.
         guard !accounts.contains(where: { $0.uid == environment.currentUID }) else {
@@ -117,7 +124,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
         // The paths are the sandbox user's own; the person's home and kinhin's files are denied by name as well.
         let host = SandboxHost(
             home: account.home, darwinTemp: darwinTemp ?? "", darwinCache: "",
-            supportDirectory: owner.supportDirectory)
+            supportDirectory: owner.supportDirectory, detached: true)
         let launcher = SrtLauncher(
             requirements: environment.requirements, host: host, callerEnvironment: environment.callerEnvironment)
         // `~` is the person's home, and the refusals are about their keys.
@@ -134,7 +141,8 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             isolatedFrom: [environment.layout.root, owner.home, owner.supportDirectory],
             hasSecrets: !request.secrets.isEmpty, allowRead: allowRead)
         return SandboxUserScripts.run(
-            account, plan: plan, directory: directory, secrets: request.secrets, allowRead: allowRead)
+            account, plan: plan, directory: directory, secrets: request.secrets, allowRead: allowRead,
+            helper: environment.layout.helper)
     }
 
     private func start(script: String, slot: SandboxUserSlot) -> any TaskExecution {

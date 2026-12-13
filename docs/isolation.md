@@ -256,7 +256,26 @@ other kinhin code runs as root. It creates:
 - `/private/etc/sudoers.d/kinhin-sandbox`, checked with `visudo` before it is put in place. It lets you, and only you,
   run one command per sandbox user as root without a password, spelled out in full with no wildcard:
   `/bin/launchctl asuser <uid> /usr/bin/sudo -n -H -u <user> /bin/bash --noprofile --norc -s`. That moves to the sandbox
-  user's own `launchd` domain, which only root can do, and leaves root for that user before the shell reads anything.
+  user's own `launchd` domain, which only root can do, and leaves root for that user before the shell reads anything;
+- `/private/var/kinhin-sandbox/bin/kinhin`, a root-owned copy of the `kinhin` you installed with, which a run uses to
+  give up `launchd` (below);
+- one line per sandbox user in `/etc/passwd`, so its name can still be looked up without `launchd`. Every other line
+  is kept.
+
+**A sandbox user's run has no connection to `launchd`.** `launchd` lets every local user start another user's loaded
+job by its name, and no sandbox rule can forbid that. So before the task starts, the run gives up its bootstrap port,
+the one way to ask `launchd` anything, and nothing it starts can get one back. If `launchd` still answers, the run is
+refused. What goes with it:
+
+- macOS services that are reached through `launchd` answer nothing: preferences, Launch Services, the pasteboard,
+  the system's certificate check (which the sandbox already blocked) and the like. Programs that carry their own
+  certificates, such as `git` and Node, work as before.
+- `launchctl` and `open` do not work.
+- `xcodebuild` builds and tests with its device lookup switched off. With the `xcode` profile the run may also write
+  to `/private/tmp/TemporaryDirectory.*`, where Swift's linker step then works. Two `xcode` runs going at once could
+  pass each other files there; they are removed with the run's user.
+
+If the sandbox users were installed before this, `kinhin sandbox status` says so: run `install` again.
 
 It refuses to go on if a user, group or rule of those names exists that kinhin did not create, and `uninstall` removes
 only what is still as `install` made it. The rule is put in place only if `sudo visudo -c` accepts your whole sudo
@@ -276,10 +295,6 @@ what a killed kinhin left is cleaned at the daemon's next sweep.
 Limits of this tier:
 
 - The kernel is shared, and whatever every user of the Mac can read is readable, subject to the sandbox's own rules.
-- **A task can start a job of yours that `launchd` has already loaded,** by its name, also suspended. macOS lets every
-  local user do that, and `srt` cannot forbid it. The job runs your program with your arguments, and the task can
-  neither give it any nor read what it does. It cannot restart, signal, stop, disable or remove your jobs, or read your
-  `launchctl setenv` variables. Only a VM closes this.
 - Any program running as you can use the sudoers rule to run a shell as a sandbox user. That user has no rights of its
   own, but such a program can read what a running task holds.
 
@@ -314,7 +329,7 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
 | --- | --- | --- |
 | Task sandbox (`srt` 0.0.83) | Decoy SSH key, unlisted home files, support directory, sibling run and its secret files, Keychain item; writes outside the run and to shared caches; detached processes; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts, another run's proxy; git hooks; `/var/tmp`; files by device and inode; the clipboard server, `cfprefsd`, Spotlight and the `container` service; nesting a sandbox; a process that keeps forking | Reading other processes' environment (`env:`, not secrets); the `.git` rename; reading and planting files in the temp directory under `xcode`; printing the launchd session, starting a loaded agent and disabling one |
-| Task sandbox as a sandbox user (macOS 26 in a VM) | Your processes' arguments and environment (`ps`, `KERN_PROCARGS2`), files in shared temp folders, a named pasteboard, a throwaway Keychain, signals, another sandbox user's home, `sudo`; your `launchd` jobs and variables; files, shared memory, `cron`, jobs and preferences left for the next run; the sudoers rule with other arguments, users and ids | Starting a loaded job of yours |
+| Task sandbox as a sandbox user (macOS 26 in a VM) | Your processes' arguments and environment (`ps`, `KERN_PROCARGS2`), files in shared temp folders, a named pasteboard, a throwaway Keychain, signals, another sandbox user's home, `sudo`; your `launchd` jobs and variables, loaded jobs included, and ways to get `launchd` back (setuid programs, `at`, `cron`, XPC, launchd sockets, other processes' ports); files, shared memory, `cron`, jobs and preferences left for the next run; the sudoers rule with other arguments, users and ids | Nothing found |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | TCP and UDP to this Mac through the gateway and at its own addresses, its LAN address included; TCP to its IPv6 addresses and IPv6 multicast; a second `strict` VM over IPv4, IPv6 and ping. The internet and SSH from the Mac still work (IPv6 does not, in either direction). IPv4 multicast was checked by hand | Nothing tried |
 | `strict` (Apple containers, `container` 1.7.1, Ubuntu 24.04) | Another instance's files, processes and ports; capabilities; mounts. As root: this Mac's addresses and gateway (TCP, UDP), private, link-local and a stand-in public host address, IPv6 multicast, raw and packet sockets, vsock, `nft` flush and add; a connection into the container from this Mac. Public DNS and HTTPS still work | Nothing found. A real LAN host was not probed |
