@@ -334,7 +334,7 @@ public struct GitHubClient: GitHubServing {
     /// maps each job back to the VM that registered that runner — the basis
     /// for per-repo attribution of running work.
     public func runningJobs(matching labels: Set<String>) async throws -> [RunningJob] {
-        let runs = try await runs(status: "in_progress")
+        let runs = try await activeRuns()
         let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
             try await self.fetchJobs(runID: run.id, repository: run.scopedRepository)
         }

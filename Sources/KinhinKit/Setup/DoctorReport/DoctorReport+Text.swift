@@ -245,6 +245,11 @@ extension DoctorReport {
         if let capacity {
             row("capacity", "up to \(capacity.maxConcurrent) concurrent VM(s) (binding: \(capacity.bindingConstraint))")
             row("job slots", "up to \(capacity.jobSlots) concurrent jobs")
+            if capacity.runnersPerVMIgnored {
+                lines.append(
+                    "  note: runners_per_vm has no effect under strict isolation (the default); set isolation: shared to use it"
+                )
+            }
             if !capacity.fits {
                 lines.append("  WARNING: a single VM does not fit the host within reserved headroom")
             }

@@ -117,7 +117,8 @@ Then, on the Mac:
   installed daemon. If `kinhin help` does not list it, this copy is older: re-run the install command. Either way,
   re-run `kinhin image prepare` afterwards. Update from v0.0.1-beta-9 while no job is running.
 - After a `brew upgrade` or `npm` update done by hand, run `kinhin daemon restart` (`kinhin status` warns when the
-  daemon is on another version).
+  daemon is on another version). It waits for the new daemon to answer and exits non-zero with the daemon's last error
+  if it does not; for a Keychain read error, run `kinhin auth repair` and restart again.
 - Uninstall, in this order: stop the fleet, `kinhin cleanup --all --yes`, `kinhin daemon uninstall`, then
   `bash install.sh --uninstall`, or `brew uninstall` / `npm rm -g @kinhin/cli` for those installs. The config and
   Keychain token are kept. Delete the config directory and the Keychain entries by hand if the user wants them gone.
