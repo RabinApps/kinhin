@@ -69,7 +69,7 @@ final class JobAcquisitionEngineTests: XCTestCase {
         api.failing = true
         let engine = makeEngine(api, ssh: FakeSSH(), minRunners: 1)
         @Sendable func alerted() async -> Bool {
-            await engine.status().alerts?.contains { $0.source == "jobs.buildkite" } == true
+            await engine.status().alerts?.contains { $0.source.hasPrefix("queue:claim:") && AlertEventKind.of(source: $0.source) == .queue } == true
         }
 
         try await engine.reconcileOnce()

@@ -36,6 +36,8 @@ struct BuildkiteForge: Forge {
     let exitSemantics: ForgeExitSemantics = .deregisters
     let client: BuildkiteClient
     let cluster: BuildkiteCluster
+    /// The key of the cluster's default queue.
+    let defaultQueue: String
     /// The cluster agent token captured at construction.
     let agentToken: String
     /// Every instance's exit watch lists agents each second; share the list.
@@ -52,8 +54,9 @@ struct BuildkiteForge: Forge {
     init(
         credentials: ForgeCredentials, labels: [String], client: BuildkiteClient, cluster: BuildkiteCluster,
         agentToken: String, account: String = "buildkite", listTTL: TimeInterval = 3,
-        host: String = ProcessInfo.processInfo.hostName
+        host: String = ProcessInfo.processInfo.hostName, defaultQueue: String = "default"
     ) {
+        self.defaultQueue = defaultQueue
         self.account = account
         self.credentials = credentials
         self.labels = labels
@@ -81,8 +84,10 @@ struct BuildkiteForge: Forge {
         let cluster = try await client.resolveCluster()
         // A queue that does not exist leaves every agent connected to nothing
         // and every job waiting: refuse it here, with the queues that exist.
-        let queue = queueKey(labels: labels)
-        let queues = try await client.queues(cluster: cluster).map(\.key)
+        let listed = try await client.queues(cluster: cluster)
+        let defaultQueue = listed.first { $0.id == cluster.defaultQueueID }?.key ?? "default"
+        let queue = queueKey(labels: labels, default: defaultQueue)
+        let queues = listed.map(\.key)
         guard queues.contains(queue) else {
             throw BuildkiteError.queueNotFound(cluster: cluster.name, queue: queue, available: queues)
         }
@@ -100,7 +105,7 @@ struct BuildkiteForge: Forge {
         return BuildkiteForge(
             credentials: ForgeCredentials(forge: .buildkite, token: credentials.token, scope: credentials.scope),
             labels: labels, client: client, cluster: cluster, agentToken: token.token ?? "", account: account,
-            host: host)
+            host: host, defaultQueue: defaultQueue)
     }
 
     /// How kinhin names its agent tokens: unique per process, so two engines
@@ -122,10 +127,9 @@ struct BuildkiteForge: Forge {
         return (String(owner[..<slash]), pid)
     }
 
-    /// The queue the agents join: the `queue=` tag, else the cluster's
-    /// `default` queue.
-    static func queueKey(labels: [String]) -> String {
-        labels.compactMap(split).last { $0.key == "queue" }?.value ?? "default"
+    /// The queue the agents join: the `queue=` tag, else the cluster's default queue.
+    static func queueKey(labels: [String], default defaultQueue: String = "default") -> String {
+        labels.compactMap(split).last { $0.key == "queue" }?.value ?? defaultQueue
     }
 
     // MARK: - Runtime marker tag
@@ -261,24 +265,24 @@ struct BuildkiteForge: Forge {
     func isOurs(_ job: BuildkiteJob) -> Bool {
         if let clusterID = job.clusterID, clusterID != cluster.id { return false }
         let rules = job.agentQueryRules.filter { Self.split($0)?.key != Self.runtimeTagKey }
-        return Self.tags(labels, satisfy: rules)
+        return Self.tags(labels, satisfy: rules, defaultQueue: defaultQueue)
     }
 
     // MARK: - Agent query rules
 
     /// Whether agents tagged `tags` (`key=value`) can take a job with these
     /// rules. Every rule must match a tag with the same key; `*` in a rule's
-    /// value is a wildcard. A job without a `queue` rule targets the
-    /// cluster's default queue, `queue=default`.
-    static func tags(_ tags: [String], satisfy rules: [String]) -> Bool {
-        var values: [String: String] = [:]
+    /// value is a wildcard. A job without a `queue` rule targets the cluster's default queue, which agents without a
+    /// `queue` tag join.
+    static func tags(_ tags: [String], satisfy rules: [String], defaultQueue: String = "default") -> Bool {
+        var values: [String: String] = ["queue": defaultQueue]
         for tag in tags {
             guard let (key, value) = split(tag) else { continue }
             values[key] = value
         }
         var required = rules.compactMap(split)
         if !required.contains(where: { $0.key == "queue" }) {
-            required.append((key: "queue", value: "default"))
+            required.append((key: "queue", value: defaultQueue))
         }
         return required.allSatisfy { rule in
             guard let value = values[rule.key] else { return false }

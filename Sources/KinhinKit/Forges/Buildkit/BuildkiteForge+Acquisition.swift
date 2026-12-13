@@ -9,8 +9,9 @@ import Foundation
 extension BuildkiteForge: ForgeWithJobAcquisition {
     func acquireJob(runnerName: String, labels poolLabels: [String]?) async throws -> JobAcquisition? {
         let tags = RunnerBootstrap.buildkiteTags(accountLabels: labels, poolLabels: poolLabels)
-        return try await jobClaims.acquire(runnerName: runnerName, queue: Self.queueKey(labels: tags)) {
-            Self.tags(tags, satisfy: $0)
+        let queue = Self.queueKey(labels: tags, default: defaultQueue)
+        return try await jobClaims.acquire(runnerName: runnerName, queue: queue) { [defaultQueue] in
+            Self.tags(tags, satisfy: $0, defaultQueue: defaultQueue)
         }
     }
 

@@ -27,54 +27,63 @@ extension FleetEngine {
         // Errors in a row, and how long to sit out before the next try.
         var failures = 0
         var pause = exitWatchInterval * Self.acquirePollFactor
-        while true {
-            try Task.checkCancellation()
-            do {
-                let acquired = try await forge.acquireJob(runnerName: id, labels: labels)
-                failures = 0
-                pause = exitWatchInterval * Self.acquirePollFactor
-                await setAcquisitionAlert(forge, nil)
-                if let acquisition = acquired {
+        // Of the `queue` kind, so webhooks that filter by kind get it; per pool, so one pool's success does not clear
+        // another's failure.
+        let alert = "queue:claim:\(forge.account):\((labels ?? []).joined(separator: ","))"
+        do {
+            while true {
+                try Task.checkCancellation()
+                do {
+                    let acquired = try await forge.acquireJob(runnerName: id, labels: labels)
+                    failures = 0
+                    pause = exitWatchInterval * Self.acquirePollFactor
+                    await statusBox.modify { $0.setAlert(alert, nil) }
+                    if let acquisition = acquired {
+                        updateRecord(id) {
+                            $0.phase = .registering
+                            $0.awaitingJob = nil
+                        }
+                        return acquisition
+                    }
+                } catch let error where !(error is CancellationError) && !Task.isCancelled {
+                    failures += 1
+                    pause = min(pause * 2, exitWatchInterval * Self.acquireMaxFactor)
+                    Log.warn(id, "could not take a \(forge.name) job; retrying: \(error.localizedDescription)")
+                    if failures >= Self.acquireAlertAfter {
+                        let message =
+                            "cannot take \(forge.name) jobs for \(forge.account), so they wait: "
+                            + error.localizedDescription
+                        await statusBox.modify { $0.setAlert(alert, message) }
+                    }
+                }
+                try Task.checkCancellation()
+                if !waiting {
+                    waiting = true
+                    Log.info(id, "waiting for a \(forge.name) job to register for")
                     updateRecord(id) {
-                        $0.phase = .registering
-                        $0.awaitingJob = nil
-                    }
-                    return acquisition
-                }
-            } catch let error where !(error is CancellationError) && !Task.isCancelled {
-                failures += 1
-                pause = min(pause * 2, exitWatchInterval * Self.acquireMaxFactor)
-                Log.warn(id, "could not take a \(forge.name) job; retrying: \(error.localizedDescription)")
-                if failures >= Self.acquireAlertAfter {
-                    await setAcquisitionAlert(
-                        forge,
-                        "cannot take \(forge.name) jobs for \(forge.account), so they wait: "
-                            + error.localizedDescription)
-                }
-            }
-            try Task.checkCancellation()
-            if !waiting {
-                waiting = true
-                Log.info(id, "waiting for a \(forge.name) job to register for")
-                updateRecord(id) {
-                    $0.phase = .ready
-                    $0.awaitingJob = true
-                }
-            }
-            // No exit watch yet, so a dead instance is noticed here.
-            if ContinuousClock.now - lastLivenessCheck >= watchdog.livenessInterval {
-                lastLivenessCheck = ContinuousClock.now
-                switch await liveness(of: id) {
-                case .alive: deadChecks = 0
-                case .unknown: break
-                case .dead:
-                    deadChecks += 1
-                    if deadChecks >= watchdog.livenessMisses {
-                        throw EngineError.registrationFailed(vm: id, stderr: "the instance stopped while waiting")
+                        $0.phase = .ready
+                        $0.awaitingJob = true
                     }
                 }
+                // No exit watch yet, so a dead instance is noticed here.
+                if ContinuousClock.now - lastLivenessCheck >= watchdog.livenessInterval {
+                    lastLivenessCheck = ContinuousClock.now
+                    switch await liveness(of: id) {
+                    case .alive: deadChecks = 0
+                    case .unknown: break
+                    case .dead:
+                        deadChecks += 1
+                        if deadChecks >= watchdog.livenessMisses {
+                            throw EngineError.registrationFailed(vm: id, stderr: "the instance stopped while waiting")
+                        }
+                    }
+                }
+                try await Task.sleep(for: pause)
             }
-            try await Task.sleep(for: pause)
+        } catch {
+            // Nothing asks for this instance any more; the next one that does raises it again.
+            await statusBox.modify { $0.setAlert(alert, nil) }
+            throw error
         }
     }
 
@@ -82,10 +91,4 @@ extension FleetEngine {
     private static let acquirePollFactor = 5
     private static let acquireMaxFactor = 60
     private static let acquireAlertAfter = 3
-
-    /// The status alert, also sent to the alert webhooks, for an account whose jobs cannot be taken; nil clears it.
-    private func setAcquisitionAlert(_ forge: any ForgeWithJobAcquisition, _ message: String?) async {
-        let source = "jobs.\(forge.account)"
-        await statusBox.modify { $0.setAlert(source, message) }
-    }
 }

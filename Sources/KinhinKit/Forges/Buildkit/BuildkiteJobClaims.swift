@@ -7,7 +7,9 @@ actor BuildkiteJobClaims {
     /// never does frees the job after this long, since the Stacks API has no way to release it.
     static let reservationSeconds = 300
     /// Job states nothing more happens after.
-    static let finishedStates: Set<String> = ["finished", "canceled", "timed_out", "skipped", "expired"]
+    static let finishedStates: Set<String> = [
+        "finished", "passed", "failed", "canceled", "timed_out", "skipped", "expired",
+    ]
 
     private let client: BuildkiteStacksClient
     /// Names this account on this host; the queue is added per stack.
@@ -27,10 +29,15 @@ actor BuildkiteJobClaims {
         self.pageTTL = pageTTL
     }
 
-    /// A stack key: letters, digits and `-` only, since it travels in a URL path.
+    /// A stack key: letters, digits and `-` only, since it travels in a URL path, and at most 80 bytes. A longer one
+    /// keeps its start and ends in a hash of the whole, so two queues never share a stack.
     static func stackKey(_ parts: [String]) -> String {
         let joined = parts.joined(separator: "-").lowercased()
-        return String(joined.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" }.prefix(100))
+        let key = String(joined.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+        guard key.count > 80 else { return key }
+        // FNV-1a: the same key in every process, unlike `Hasher`.
+        let hash = key.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
+        return "\(key.prefix(71))-\(String(format: "%08x", hash))"
     }
 
     /// The ids of the jobs this forge holds.
