@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// A hostile task against the services of this Mac that answer over Mach ports and XPC, where a file rule does not
 /// reach. Every target is a decoy the test makes and removes: a pasteboard, a preference domain, a launchd job. See
@@ -13,6 +14,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
     }
 
     override func tearDown() {
+        TestSandbox.forbidRealRuntimes()
         mac?.remove()
     }
 
@@ -87,6 +89,10 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
 
     /// The `container` service would mount any folder into a container of the task's choosing.
     func testTheContainerServiceCannotBeReached() async throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["KINHIN_HOSTILE_GUEST_IMAGE"] != nil,
+            "set KINHIN_HOSTILE_GUEST_IMAGE to attack with the real container CLI")
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE"])
         guard let container = Paths.findExecutable(named: "container") else {
             throw XCTSkip("the container CLI is not installed")
         }

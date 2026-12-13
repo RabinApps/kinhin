@@ -1,12 +1,17 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Tier A under `isolation: strict`, live: real Tart VMs against listeners on this Mac and against each other.
 /// `KINHIN_HOSTILE_TART_IMAGE` names a local macOS image and `KINHIN_HOSTILE_TART_LINUX_IMAGE` a local Linux one,
 /// each with the Tart guest agent, `sshd` and perl. Images are cloned and the clones deleted again. The tests skip
 /// while any other VM is running (stop the fleet first).
 final class TartHostileLiveTests: XCTestCase {
+    override func setUp() async throws {
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_TART_IMAGE", "KINHIN_HOSTILE_TART_LINUX_IMAGE"])
+    }
+
     private static let macImage = "KINHIN_HOSTILE_TART_IMAGE"
     private static let linuxImage = "KINHIN_HOSTILE_TART_LINUX_IMAGE"
 
@@ -23,6 +28,7 @@ final class TartHostileLiveTests: XCTestCase {
         }
         for url in scratch { try? FileManager.default.removeItem(at: url) }  // scratch files
         (listeners, clones, scratch) = ([], [], [])
+        TestSandbox.forbidRealRuntimes()
     }
 
     func testAStrictMacVMCannotReachTheMacByAnyAddress() async throws {

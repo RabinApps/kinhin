@@ -1,10 +1,19 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Tier A under `isolation: strict`, live: one hostile container against another. See `HostileGuest` for when it runs,
 /// and `GuestFirewallLiveTests` for what the network rules keep a container from.
 final class StrictContainerHostileLiveTests: XCTestCase {
+    override func setUp() async throws {
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE"])
+    }
+
+    override func tearDown() async throws {
+        TestSandbox.forbidRealRuntimes()
+    }
+
     func testAStrictContainerCannotReachAnotherInstance() async throws {
         let image = try await HostileGuest.image()
         let victim = HostileGuest(image: image)

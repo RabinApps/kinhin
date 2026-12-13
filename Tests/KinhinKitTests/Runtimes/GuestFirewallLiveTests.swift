@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 #if canImport(Darwin)
     import Darwin
@@ -11,6 +12,14 @@ import XCTest
 /// and the job installs `nftables` from the Ubuntu mirrors to try removing the rules. The Docker one runs when
 /// `KINHIN_HOSTILE_DOCKER_IMAGE` names a local image with bash and perl. Decoy listeners are this process's own.
 final class GuestFirewallLiveTests: XCTestCase {
+    override func setUp() async throws {
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE", "KINHIN_HOSTILE_DOCKER_IMAGE"])
+    }
+
+    override func tearDown() async throws {
+        TestSandbox.forbidRealRuntimes()
+    }
+
     #if canImport(Darwin)
         /// A TCP listener on every address of this Mac, IPv4 and IPv6. A connection completes in the backlog, so
         /// nothing needs to accept it.
