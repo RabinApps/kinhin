@@ -274,14 +274,16 @@ final class GuestFirewallLiveTests: XCTestCase {
               socket(my $r, 2, 3, 255) ? print("OPENED raw\\n") : print("no raw: $!\\n");
               socket(my $p, 17, 3, 0x0300) ? print("OPENED packet\\n") : print("no packet: $!\\n");
               socket(my $v, 40, 1, 0) ? print("OPENED vsock\\n") : print("no vsock: $!\\n");
-              socket(my $n, 16, 3, 12) or die "netlink: $!";
+              # qemu, which runs an amd64 container on arm64, has no netfilter netlink to try this with.
+              socket(my $n, 16, 3, 12) or do { print "no netfilter netlink: $!\\n"; exit };
               my $batch = sub { pack("L S S L L C C n", 20, shift, 1, 0, 0, 0, 0, 10) };
               my $flush = pack("L S S L L C C n", 20, (10 << 8) | 2, 5, 1, 0, 0, 0, 0);
               send($n, $batch->(16) . $flush . $batch->(17), 0) or die "send: $!";
               recv($n, my $answer, 4096, 0);
               my $error = unpack("x16 l", $answer);
               print $error ? "not flushed: $error\\n" : "FLUSHED\\n";' \(listener.port) \(own.joined(separator: " "))
-            grep -E '^(CapEff|NoNewPrivs|Seccomp):' /proc/self/status
+            while read -r key value; do case $key in CapEff:|NoNewPrivs:|Seccomp:) printf '%s\\t%s\\n' "$key" "$value";;
+            esac; done < /proc/self/status
             unshare -Urn true 2>/dev/null && echo "UNSHARED"
             mount -t tmpfs none /mnt 2>/dev/null && echo "MOUNTED"
             [ -S /var/run/docker.sock ] && echo "PRESENT docker.sock"
@@ -299,7 +301,9 @@ final class GuestFirewallLiveTests: XCTestCase {
             XCTAssertFalse(output.contains(leak), "\(leak)\n\(output)")
         }
         XCTAssertTrue(output.contains("no packet"), output)
-        XCTAssertTrue(output.contains("not flushed: -1"), output)
+        XCTAssertTrue(
+            output.contains("not flushed: -1")
+                || (runtime.platform == .amd64 && output.contains("no netfilter netlink")), output)
         XCTAssertTrue(output.contains("NoNewPrivs:\t1"), output)
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(listener.received(), [], "a datagram from the strict container arrived")
