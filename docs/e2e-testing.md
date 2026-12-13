@@ -227,12 +227,11 @@ per-instance network removed; the refusal test ran on the unmodified build. The 
 not covered by them.
 
 **`OneJobGitLabTests`** (GitLab CE, gated like GitLab's own lifecycle lane on `KINHIN_E2E_HEAVY=1` or naming `gitlab`
-in `KINHIN_E2E_FORGES`): written and compiles; **not run** — this pass skipped it when the Mac's free memory was too
-low to add a ~4 GB GitLab CE container safely (see "Status" below). It checks that `run-single` starts no `bash`
-stand-in before it has a job (so the token is still valid while idle), that jobs finish with trace, artifacts and
-cache and `GIT_STRATEGY: none` and `run:` steps all work, that the reset-authentication-token call answers 201 and
-the runner-delete call 204, and that a job trying every runner token it can read from `/proc`, `/opt/gitlab-runner`
-and `/tmp` cannot take a second job under `strict` (and can under `shared`, the control).
+in `KINHIN_E2E_FORGES`): a runner waiting for a job still has a working token and has started no `bash` stand-in;
+jobs finish with trace, artifacts and cache; a `run:` job fails under `strict` even when it sets `FF_CONCRETE`; the
+reset answers 201 and the runner delete 204; and the runner tokens a job can find in environments, files and the
+runner's memory take no job under `strict`, during it or after (under `shared`, the control, they do). Run on Apple
+container (2026-12-12) with the guest firewall removed, for the reason above.
 
 **`ToolchainTests`**: `kinhin bench toolchains --thorough` cold-installs, verifies and runs a workload for tools in a
 real guest on Docker, Apple container and Tart Linux (a smoke set by default, every one of which must actually run;
@@ -306,14 +305,14 @@ What has actually been run, so the table does not claim more than it checked (20
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |
 | Telemetry (quick tier: `TelemetryTests`)                  | Written, **not run** in CI yet (#64)                                       |
-| Telemetry with a job (`TelemetryLifecycleTests`)          | Written, **not run** in CI yet (#64)                                       |
+| Telemetry with a job (`TelemetryLifecycleTests`)          | Written, **not run** in CI yet (#64); Forgejo × Docker on a Mac fails (2026-12-12) |
 | Alerts (quick tier: `AlertsTests`)                        | Written, compiles, **not run** (no `kinhin-e2e` runner yet)                |
 | Healing (quick tier: `HealingCLITests`)                   | Run, passing (2026-10-14)                                                  |
 | Healing on Gitea × Docker (`HealingTests`, 6 scenarios)   | Run, passing (2026-10-14)                                                  |
 | Healing, live on-device advisor (`KINHIN_E2E_AI=1`)       | Run, passing on macOS 27 with Apple Intelligence (2026-10-14)              |
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
 | One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`, `OneJobReplayTests`) | Run, passing (2026-12-12, Apple container; guest firewall removed for the tests that run jobs) |
-| One job per runner, GitLab CE (`OneJobGitLabTests`)       | Written, compiles, **not run**: skipped on a Mac too low on free memory for a second GitLab CE container at the time |
+| One job per runner, GitLab CE 18.4 (`OneJobGitLabTests`)                      | Run, passing (2026-12-12, Apple container, guest firewall removed)         |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
 
 The website has its own browser suite, `website/e2e` (Playwright): see "Website tests" in [CONTRIBUTING.md](../CONTRIBUTING.md). It is separate from the forge tiers above and needs no credentials.

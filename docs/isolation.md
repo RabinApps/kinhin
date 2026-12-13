@@ -65,7 +65,7 @@ by an older version) counts as built without them.
 Under `strict`, a credential a job can read must be unable to take another job:
 
 - **GitHub** runners are single-use.
-- **GitLab** runner tokens are revoked before the job starts.
+- **GitLab** runner tokens are revoked before the job starts. Jobs that use `run:` (CI/CD steps) fail.
 - **Gitea and Forgejo** runners register as ephemeral. Gitea 1.24+ and Forgejo 15+ give such a runner one job and remove
   it when the job ends. Older servers ignore the request, so `strict` refuses them (below).
 - **Buildkite** runners get a

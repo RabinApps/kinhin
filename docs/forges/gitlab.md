@@ -62,8 +62,21 @@ Output is the job trace, `GET /projects/{id}/jobs/{job}/trace` (live while the j
 - Under `strict`, `run-single` starts each stage through a `bash` stand-in that resets the runner token
   (`POST /api/v4/runners/reset_authentication_token`) before the first one and discards the new token. kinhin deletes the
   runner by ID once every job GitLab gave it has finished, instead of the runner removing itself. A stage does not run if
-  the reset cannot be confirmed, and the step-runner feature flags are pinned off. Host routes are unchanged. Not yet
-  checked against a live GitLab.
+  the reset cannot be confirmed, and the step-runner feature flags are pinned off. Host routes are unchanged.
+- A job that uses `run:` (CI/CD steps) therefore fails under `strict`, with GitLab Runner saying it needs
+  `FF_CONCRETE`; setting that variable in the job does not turn it on.
+
+Checked against a live GitLab CE 18.4.2 on Apple container (2026-12-12), with the guest firewall removed from the build
+(a guest under `strict` cannot reach a forge on the same Mac), by `OneJobGitLabTests`:
+
+- a runner waiting for a job still has a working token;
+- jobs finish with their trace, an artifact that downloads and a saved cache; the reset answers 201 and the runner
+  delete 204;
+- the runner tokens a job can find, the runner's memory included, are answered 403 by `runners/verify` and
+  `jobs/request`, during the job and after it. With `shared` (the control) the same harvest takes a second job.
+
+Not checked: the guest firewall together with GitLab, restoring a cache in a later job, and GitLab releases other than
+18.4.
 - `mintRegistrationToken` throws: kinhin never uses GitLab's legacy shared registration tokens.
 - The authentication token is returned once. GitLab's docs: it "cannot be retrieved again".
 

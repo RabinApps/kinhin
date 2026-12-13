@@ -202,9 +202,9 @@ public enum Instances {
             guard let configuration = entry["configuration"] as? [String: Any],
                 let id = configuration["id"] as? String,
                 let imageInfo = configuration["image"] as? [String: Any],
-                let descriptor = imageInfo["descriptor"] as? [String: Any],
-                let annotations = descriptor["annotations"] as? [String: String],
-                (annotations["com.apple.containerization.image.name"] ?? "").hasPrefix(image)
+                let reference = imageInfo["reference"] as? String,
+                // An image loaded from Docker is named with Docker Hub's implied prefix.
+                reference.replacingOccurrences(of: "docker.io/library/", with: "").hasPrefix(image)
             else { return nil }
             return id
         }

@@ -73,7 +73,7 @@ extension Infra {
             }
         }
 
-        @Test("jobs finish with trace, artifacts and cache, the reset answers 201 and the host removes the runners")
+        @Test("jobs finish with trace, artifacts and cache, `run:` fails closed and the host removes the runners")
         func strictJobs() async throws {
             try await Lane.with(forge: .gitlab, runtime: Self.runtime, options: options(maxRunners: 3)) { lane in
                 let fixture = try #require(lane.fixture as? GitLabFixture)
@@ -94,24 +94,36 @@ extension Infra {
                       tags: \(tags)
                       variables:
                         GIT_STRATEGY: none
+                        FF_CONCRETE: "true"
+                        FF_SCRIPT_TO_STEP_MIGRATION: "true"
                       script:
                         - echo "marker-nogit"
                         - test ! -e .git
                     steps:
                       tags: \(tags)
+                      variables:
+                        FF_CONCRETE: "true"
+                        FF_SCRIPT_TO_STEP_MIGRATION: "true"
                       run:
                         - name: hello
                           script: echo "marker-steps"
                     """, message: "strict jobs")
 
                 let jobs = try await Self.finishedJobs(fixture, count: 3)
-                var runners: Set<Int> = []
+                var hosts: Set<String> = []
                 for job in jobs {
                     let trace = try await fixture.projectGet("/jobs/\(job.id)/trace").text
-                    print("[gitlab] job \(job.name): \(job.status), runner \(job.runner ?? 0)")
+                    print("[gitlab] job \(job.name): \(job.status)")
+                    // `run:` needs the runner's step path, which would skip the stand-in: the job's own variables
+                    // cannot turn it on.
+                    if job.name == "steps" {
+                        #expect(job.status == "failed" && trace.contains("FF_CONCRETE"), "\(trace)")
+                        #expect(!trace.contains("marker-steps"), "a `run:` step ran: \(trace)")
+                        continue
+                    }
                     #expect(job.status == "success", "\(job.name):\n\(trace)")
                     #expect(trace.contains("marker-\(job.name)"), "\(job.name):\n\(trace)")
-                    if let runner = job.runner { runners.insert(runner) }
+                    if let host = Self.host(in: trace) { hosts.insert(host) }
                     if job.name == "full" {
                         #expect(trace.contains("Uploading artifacts"), "\(trace)")
                         #expect(trace.contains("Saving cache") || trace.contains("Created cache"), "\(trace)")
@@ -119,7 +131,7 @@ extension Infra {
                         #expect(archive.status == 200 && archive.data.starts(with: Data("PK".utf8)))
                     }
                 }
-                #expect(runners.count == 3, "a runner took more than one job")
+                #expect(hosts.count == 2, "a runner took more than one job: \(hosts)")
                 try await Self.expectNoRunners(fixture)
 
                 let resets = await fixture.apiLog(containing: "reset_authentication_token")
@@ -127,8 +139,9 @@ extension Infra {
                     $0.contains("/runners/")
                 }
                 print("[gitlab] resets \(resets.map(Self.status)), runner deletes \(deletes.map(Self.status))")
-                #expect(resets.map(Self.status) == [201, 201, 201])
-                #expect(deletes.count == 3 && deletes.map(Self.status).allSatisfy { $0 == 204 }, "\(deletes)")
+                // The `run:` job fails before any stage, so its runner keeps its token and removes itself.
+                #expect(resets.map(Self.status) == [201, 201])
+                #expect(deletes.filter { Self.status($0) == 204 }.count >= 2, "\(deletes)")
                 let log = lane.sandbox.log()
                 #expect(!log.contains("could not retire runner"), "\(lane.logTail())")
             }
@@ -167,7 +180,13 @@ extension Infra {
                     #expect(!report.contains("200") && !report.contains("201") && !report.contains("204"), "\(report)")
                     let jobs = try await Self.finishedJobs(fixture, count: 2)
                     #expect(jobs.allSatisfy { $0.status == "success" }, "\(jobs)")
-                    #expect(Set(jobs.compactMap(\.runner)).count == 2, "both jobs went to one runner")
+                    // GitLab forgets a job's runner once it is deleted, so compare the machines the traces name.
+                    var hosts: Set<String> = []
+                    for job in jobs {
+                        let trace = try await fixture.projectGet("/jobs/\(job.id)/trace").text
+                        hosts.insert(try #require(Self.host(in: trace), "\(trace)"))
+                    }
+                    #expect(hosts.count == 2, "both jobs ran on one instance: \(hosts)")
                     try await Self.expectNoRunners(fixture)
                 } else {
                     #expect(report.contains("stolen=yes"), "the attack does not work even where nothing stops it")
@@ -281,7 +300,6 @@ extension Infra {
             let id: Int
             let name: String
             let status: String
-            let runner: Int?
         }
 
         private static func jobs(_ fixture: GitLabFixture) async throws -> [Job] {
@@ -290,8 +308,14 @@ extension Infra {
                 guard let id = job["id"] as? Int, let name = job["name"] as? String,
                     let status = job["status"] as? String
                 else { return nil }
-                return Job(id: id, name: name, status: status, runner: (job["runner"] as? [String: Any])?["id"] as? Int)
+                return Job(id: id, name: name, status: status)
             }
+        }
+
+        /// The machine the runner says it ran the job on.
+        private static func host(in trace: String) -> String? {
+            guard let at = trace.range(of: "Running on ") else { return nil }
+            return trace[at.upperBound...].split(whereSeparator: { $0 == " " || $0.isNewline }).first.map(String.init)
         }
 
         private static func finishedJobs(_ fixture: GitLabFixture, count: Int) async throws -> [Job] {
