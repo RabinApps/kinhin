@@ -25,7 +25,7 @@ struct MissingBrewOffer: Identifiable {
 /// the fields they care about.
 @MainActor
 final class MacToolsSeams {
-    var installShell: ShellRunning = Shell()
+    var installShell: ShellRunning = RuntimeProbes.shell
     /// Puts text on the clipboard. A seam because a CI runner's user may have no working clipboard.
     var copyText: (String) -> Void = { text in
         NSPasteboard.general.clearContents()

@@ -29,7 +29,7 @@ final class GiteaOnlyCLITests: XCTestCase {
 
     func testSetupChecklistHasNoGitHubRowForGiteaOnly() async {
         let status = await SetupStatusComputer(
-            clt: .ok(version: "15"), tartHealth: .healthy, config: .loaded(giteaOnly),
+            clt: .ok(version: "15"), tartHealth: .healthy, tartList: [], config: .loaded(giteaOnly),
             accountTokensStored: ["gitea": true]
         ).compute()
         XCTAssertNil(status.checks.first { $0.id == "account-token-github" })

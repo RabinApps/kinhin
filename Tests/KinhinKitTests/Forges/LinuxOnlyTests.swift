@@ -49,7 +49,7 @@ final class LinuxOnlyTests: XCTestCase {
 
     func testChecklistIsReadyWithoutTartWhenDockerIsConfigured() async {
         let status = await SetupStatusComputer(
-            clt: .ok(version: "15"), tartHealth: .missing, config: .loaded(linux),
+            clt: .ok(version: "15"), tartHealth: .missing, tartList: [], config: .loaded(linux),
             // Keyed by account NAME ("github"), not forge — an unlisted
             // account falls back to probing the real Keychain.
             accountTokensStored: ["github": true], dockerHealth: .ready, dockerImages: ["kinhin-ci-linux"]
@@ -61,7 +61,7 @@ final class LinuxOnlyTests: XCTestCase {
 
     func testChecklistStillNeedsTartForAMacOnlyConfig() async {
         let status = await SetupStatusComputer(
-            clt: .ok(version: "15"), tartHealth: .missing, config: .loaded(macOnly),
+            clt: .ok(version: "15"), tartHealth: .missing, tartList: [], config: .loaded(macOnly),
             accountTokensStored: ["github": true]
         ).compute()
         XCTAssertFalse(status.ready)
