@@ -33,6 +33,8 @@ public struct SandboxUserInstaller: Sendable {
         public var steps: [SandboxInstallStep]
         /// What was left alone and why.
         public var notes: [String]
+        /// How many users an install leaves behind.
+        public var users = 0
     }
 
     let system: any SandboxUserSystem
@@ -52,9 +54,12 @@ public struct SandboxUserInstaller: Sendable {
 
     // MARK: - Install
 
-    /// Creates what is missing of a pool of `users`. Refuses a user, group or file of one of its names that no
+    /// Creates what is missing of a pool of `users`, and sets every user's record again, so an install cut off part
+    /// way is completed. With no `users` an installed pool keeps its size. Refuses a user, group or file of one of its names that no
     /// earlier install of kinhin's created.
-    public func installPlan(owner: SandboxInstallOwner, users count: Int) throws -> Plan {
+    public func installPlan(owner: SandboxInstallOwner, users requested: Int? = nil) throws -> Plan {
+        let existing = try SandboxUserManifest.load(layout, system: system)
+        let count = requested ?? existing?.users.count ?? SandboxUserLayout.defaultPoolSize
         guard SandboxUserLayout.poolSizeRange.contains(count) else {
             throw SandboxError.separateUser(
                 "the pool has \(SandboxUserLayout.poolSizeRange.lowerBound) to "
@@ -63,7 +68,6 @@ public struct SandboxUserInstaller: Sendable {
         guard SandboxUserLayout.isValidOwner(owner.name), owner.uid >= 500 else {
             throw SandboxError.separateUser("the user '\(owner.name)' cannot be written into a sudoers rule safely")
         }
-        let existing = try SandboxUserManifest.load(layout, system: system)
         let manifest =
             try existing.map { try extended($0, owner: owner, users: count) }
             ?? fresh(owner: owner, users: count)
@@ -78,10 +82,7 @@ public struct SandboxUserInstaller: Sendable {
             steps.append(.createGroup(name: SandboxUserLayout.groupName, gid: manifest.gid))
         }
         for account in accounts {
-            if try system.userRecord(account.name) == nil {
-                steps.append(
-                    .createUser(name: account.name, uid: account.uid, gid: account.gid, home: account.home))
-            }
+            steps.append(.createUser(name: account.name, uid: account.uid, gid: account.gid, home: account.home))
             try requireDirectory(account.home)
             steps.append(.directory(path: account.home, owner: account.uid, group: account.gid, mode: 0o700))
             if system.item(at: account.lockFile) == nil {
@@ -105,7 +106,7 @@ public struct SandboxUserInstaller: Sendable {
             .sudoers(
                 path: layout.sudoersFile,
                 contents: try SandboxSudoers.rule(owner: owner.name, accounts: accounts)))
-        return Plan(steps: steps, notes: [])
+        return Plan(steps: steps, notes: [], users: accounts.count)
     }
 
     private func fresh(owner: SandboxInstallOwner, users count: Int) throws -> SandboxUserManifest {
@@ -148,7 +149,10 @@ public struct SandboxUserInstaller: Sendable {
         }
         for account in manifest.accounts(in: layout) {
             guard let record = try system.userRecord(account.name) else { continue }
-            guard record.uid == account.uid, record.gid == account.gid, record.home == account.home else {
+            // A field not written yet is what an install cut off part way leaves.
+            guard record.uid ?? account.uid == account.uid, record.gid ?? account.gid == account.gid,
+                record.home ?? account.home == account.home
+            else {
                 throw SandboxError.separateUser(
                     "the user \(account.name) is not as kinhin created it. Uninstall, then install again")
             }
@@ -273,7 +277,10 @@ public struct SandboxUserInstaller: Sendable {
             let ours = record.map {
                 ($0.uid ?? account.uid) == account.uid && ($0.home ?? account.home) == account.home
             }
-            if ours != false { steps.append(.killProcesses(uid: account.uid)) }
+            if ours != false {
+                steps.append(.killProcesses(uid: account.uid))
+                steps.append(.removeLeftovers(name: account.name, uid: account.uid))
+            }
             if system.item(at: account.home) != nil { steps.append(.removeTree(path: account.home)) }
             switch ours {
             case true?: steps.append(.deleteUser(name: account.name))

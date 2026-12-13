@@ -79,7 +79,7 @@ final class SandboxUserInstallerTests: XCTestCase {
             { try fixture.installer.installPlan(owner: fixture.owner, users: 1) }, containing: "not as kinhin created")
     }
 
-    func testInstallAgainRepairsAndAddsUsersWithoutRecreating() throws {
+    func testInstallAgainRepairsAndAddsUsers() throws {
         try fixture.install(users: 1)
         let plan = try fixture.installer.installPlan(owner: fixture.owner, users: 2)
         XCTAssertFalse(plan.steps.contains(where: { if case .createGroup = $0 { true } else { false } }))
@@ -87,8 +87,21 @@ final class SandboxUserInstallerTests: XCTestCase {
             if case .createUser(let name, _, _, _) = step { return name }
             return nil
         }
-        XCTAssertEqual(created, ["_kinhinsb2"])
+        XCTAssertEqual(created, ["_kinhinsb1", "_kinhinsb2"], "every record is set again")
         refusal({ try fixture.installer.installPlan(owner: fixture.owner, users: 9) }, containing: "1 to 8")
+    }
+
+    func testInstallAgainWithoutANumberKeepsThePool() throws {
+        try fixture.install(users: 4)
+        XCTAssertEqual(try fixture.installer.installPlan(owner: fixture.owner).users, 4)
+    }
+
+    /// Cut off between two `dscl` calls, a record lacks fields; installing again completes it.
+    func testAHalfWrittenUserIsCompleted() throws {
+        try fixture.install(users: 1)
+        fixture.system.change { $0.users["_kinhinsb1"] = SandboxAccountRecord(uid: 451, gid: nil, home: nil) }
+        try fixture.installer.run(try fixture.installer.installPlan(owner: fixture.owner))
+        XCTAssertEqual(try fixture.system.userRecord("_kinhinsb1")?.home, try fixture.accounts.first?.home)
     }
 
     func testUninstallRemovesExactlyWhatInstallMadeAndTheRuleFirst() throws {

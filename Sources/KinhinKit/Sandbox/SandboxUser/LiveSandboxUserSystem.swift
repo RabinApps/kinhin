@@ -74,8 +74,8 @@ public struct LiveSandboxUserSystem: SandboxUserSystem {
             if rmdir(path) != 0, errno != ENOENT, errno != ENOTEMPTY { throw failure("removing \(path)") }
         case .createGroup, .createUser, .deleteUser, .deleteGroup, .removeTree:
             for command in step.commands { try check(command) }
-        case .killProcesses:
-            // `pkill` exits 1 when there was nothing to kill.
+        case .killProcesses, .removeLeftovers:
+            // `pkill` and `crontab -r` exit 1 when there was nothing to remove.
             for command in step.commands { _ = try run(command) }
         }
     }
@@ -128,11 +128,18 @@ public struct LiveSandboxUserSystem: SandboxUserSystem {
         let staging = try staged(contents, beside: path, owner: 0, group: 0, mode: 0o440)
         defer { unlink(staging) }
         try check(["/usr/sbin/visudo", "-cf", staging])
+        // A rule that was working is put back, so a fault elsewhere in sudoers does not take it away.
+        let previous = item(at: path)?.kind == .file ? try read(path) : nil
         try place(staging, at: path)
         do {
             try check(["/usr/sbin/visudo", "-c"])
         } catch {
-            unlink(path)
+            if let previous {
+                let text = String(decoding: previous, as: UTF8.self)
+                try place(try staged(text, beside: path, owner: 0, group: 0, mode: 0o440), at: path)
+            } else {
+                unlink(path)
+            }
             throw error
         }
     }

@@ -160,6 +160,20 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         XCTAssertTrue(SandboxUserSlot.isDirty(account), "a sweep tries again")
     }
 
+    func testTheNextUserIsTakenWhenOneCannotBeCleaned() async throws {
+        try pool.install(users: 2)
+        let first = try XCTUnwrap(pool.accounts.first)
+        shell.scriptedResponses.append(
+            ScriptedResponse(
+                whenContains: "\(SandboxUserScripts.quoted(first.home)) -mindepth 1 -delete",
+                ShellResult(exitCode: 95, stdout: "", stderr: "left behind")))
+        let execution = try await executor().start(request())
+        _ = try await execution.wait()
+        XCTAssertEqual(scripts.filter { kind($0.script) == "run" }.map(\.user), ["_kinhinsb2"])
+        XCTAssertTrue(SandboxUserSlot.isDirty(first), "a sweep tries again")
+        await execution.destroy()
+    }
+
     func testSweepCleansOnlyUsersACrashLeftInUse() async throws {
         try pool.install(users: 2)
         await executor().sweepLeftovers()

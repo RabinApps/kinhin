@@ -63,6 +63,8 @@ public enum SandboxInstallStep: Sendable, Equatable {
     case createGroup(name: String, gid: UInt32)
     case createUser(name: String, uid: UInt32, gid: UInt32, home: String)
     case killProcesses(uid: UInt32)
+    /// The user's crontab, and what it owns in the folders every user can write.
+    case removeLeftovers(name: String, uid: UInt32)
     case deleteUser(name: String)
     case deleteGroup(name: String)
     case removeFile(path: String)
@@ -96,9 +98,17 @@ public enum SandboxInstallStep: Sendable, Equatable {
         case .killProcesses(let uid): return [["/usr/bin/pkill", "-9", "-U", String(uid)]]
         case .deleteUser(let name): return [["/usr/bin/dscl", ".", "-delete", "/Users/\(name)"]]
         case .deleteGroup(let name): return [["/usr/bin/dscl", ".", "-delete", "/Groups/\(name)"]]
+        case .removeLeftovers(let name, let uid):
+            return [
+                ["/usr/bin/crontab", "-u", name, "-r"],
+                [
+                    "/usr/bin/find", "-P", "/private/tmp", "/private/var/tmp", "/Users/Shared", "-mindepth", "1",
+                    "-user", String(uid), "-delete",
+                ],
+            ]
         case .removeTree(let path):
             // `-P`: never through a link. `-x`: never onto another volume.
-            return [["/usr/bin/chflags", "-R", "-P", "nouchg", path], ["/bin/rm", "-rf", "-x", path]]
+            return [["/usr/bin/chflags", "-R", "-P", "nouchg,nouappnd", path], ["/bin/rm", "-rf", "-x", path]]
         case .directory, .file, .sudoers, .removeFile, .removeEmptyDirectory, .copyExecutable, .passwd:
             return []
         }
@@ -121,7 +131,7 @@ public enum SandboxInstallStep: Sendable, Equatable {
             let changes = removed.map { "    - \($0)" } + added.map { "    + \($0)" }
             return "change these lines of \(path), keeping every other:\n\(changes.joined(separator: "\n"))"
         case .removeEmptyDirectory(let path): return "rmdir \(path) (only if empty)"
-        case .createGroup, .createUser, .killProcesses, .deleteUser, .deleteGroup, .removeTree:
+        case .createGroup, .createUser, .killProcesses, .removeLeftovers, .deleteUser, .deleteGroup, .removeTree:
             return commands.map { $0.joined(separator: " ") }.joined(separator: "\n")
         }
     }

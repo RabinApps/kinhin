@@ -35,12 +35,10 @@ enum SandboxCommand {
     }
 
     static func install(_ rest: [String], host: Host = Host()) throws {
-        let count: Int
+        var count: Int?
         if let raw = flag("--users", in: rest) {
             guard let number = Int(raw) else { fail("--users takes a number, got '\(raw)'", exit: .usage) }
             count = number
-        } else {
-            count = SandboxUserLayout.defaultPoolSize
         }
         try requireMac()
         let owner = try SandboxInstallOwner.resolve(
@@ -51,7 +49,7 @@ enum SandboxCommand {
         try carryOut(plan, with: installer, rest, host: host, command: "install")
         for problem in host.toolProblems() { host.say("warning: \(problem)") }
         if !hasFlag("--dry-run", in: rest) {
-            host.say("installed \(count) sandbox users for \(owner.name); check with `kinhin sandbox status`")
+            host.say("installed \(plan.users) sandbox users for \(owner.name); check with `kinhin sandbox status`")
         }
     }
 

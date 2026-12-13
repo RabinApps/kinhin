@@ -47,22 +47,19 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
         let task = request.task
-        let slot: SandboxUserSlot
+        var accounts: [SandboxUserAccount]
         let tools: SandboxRequirements.Tools
         do {
             if let limit = SandboxLimit.required(by: task.run) { throw SandboxError.unavailable(limit) }
-            let accounts = try installedAccounts()
+            accounts = try installedAccounts()
             tools = try await environment.tools.resolveTools(environment.requirements, accounts: accounts)
-            slot = try await acquire(accounts, timeout: task.timeout)
         } catch let error as SandboxError {
             // A refusal: retrying cannot change it.
             throw TaskError.sandbox(error.localizedDescription)
         }
+        let (slot, darwinTemp) = try await cleanSlot(from: &accounts, timeout: task.timeout)
         let account = slot.account
         do {
-            try slot.mark(dirty: true)
-            // Whatever an earlier run left, however it ended, goes before this one sees it.
-            let darwinTemp = try await clean(account)
             // Cleaning is not cancelled half way; a run cancelled meanwhile does not start.
             try Task.checkCancellation()
             let script = try script(for: request, account: account, tools: tools, darwinTemp: darwinTemp)
@@ -71,6 +68,33 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             await finish(slot)
             if let error = error as? SandboxError { throw TaskError.sandbox(error.localizedDescription) }
             throw error
+        }
+    }
+
+    /// A free user with nothing left in it. One that cannot be cleaned stays marked for the sweep and the next free one
+    /// is tried, so it does not stop the whole pool.
+    private func cleanSlot(from accounts: inout [SandboxUserAccount], timeout: TimeInterval) async throws -> (
+        SandboxUserSlot, darwinTemp: String?
+    ) {
+        while true {
+            let slot: SandboxUserSlot
+            do {
+                slot = try await acquire(accounts, timeout: timeout)
+            } catch let error as SandboxError {
+                throw TaskError.sandbox(error.localizedDescription)
+            }
+            do {
+                try slot.mark(dirty: true)
+                // Whatever an earlier run left, however it ended, goes before this one sees it.
+                return (slot, try await clean(slot.account))
+            } catch let error as SandboxError {
+                accounts.removeAll { $0 == slot.account }
+                guard !accounts.isEmpty else {
+                    await finish(slot)
+                    throw TaskError.sandbox(error.localizedDescription)
+                }
+                Log.warn("sandbox", error.localizedDescription)
+            }
         }
     }
 

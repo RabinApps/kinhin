@@ -62,6 +62,8 @@ public struct DoctorReportBuilder: Sendable {
     /// `kinhin doctor --check-tokens`: probe every configured account's token
     /// against its forge (network). Off by default, so doctor stays offline.
     public var checkTokens: Bool
+    /// Whether the sandbox users' check runs `sudo -n` for each of them. The app turns it off: it never runs `sudo`.
+    public var checksSandboxSudo = true
     /// The install row's probe (`InstallSection.probe` for the CLI). nil leaves the row out, and the report offline.
     public var installProbe: (@Sendable () async -> DoctorReport.InstallSection?)?
     /// The per-account token probe (`TokenHealthCheck.account` live); tests
@@ -326,7 +328,7 @@ public struct DoctorReportBuilder: Sendable {
         var resolvedSandboxUser = sandboxUserStatus
         if resolvedSandboxUser == nil, hostHealth == nil, sandboxChecks == nil {
             // Throws only CancellationError, as above.
-            resolvedSandboxUser = try? await SandboxUserStatus.probe()
+            resolvedSandboxUser = try? await SandboxUserStatus.probe(checkingSudo: checksSandboxSudo)
         }
         let sandboxUserSection = Self.sandboxUserSection(config: parsed, status: resolvedSandboxUser)
         // Shared toolchain cache — directory state only (no live mounts probed).

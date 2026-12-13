@@ -59,7 +59,7 @@ final class FakeSandboxUserSystem: SandboxUserSystem, Sendable {
             case .createGroup(let name, let gid): state.groups[name] = gid
             case .createUser(let name, let uid, let gid, let home):
                 state.users[name] = SandboxAccountRecord(uid: uid, gid: gid, home: home)
-            case .killProcesses: break
+            case .killProcesses, .removeLeftovers: break
             case .deleteUser(let name): state.users[name] = nil
             case .deleteGroup(let name): state.groups[name] = nil
             case .removeFile(let path):
