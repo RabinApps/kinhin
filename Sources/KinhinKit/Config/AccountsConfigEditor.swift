@@ -66,6 +66,7 @@ public enum AccountsConfigEditor {
             if let labels = account.labels {
                 lines.append("    labels: [\(labels.map(YAMLText.quoted).joined(separator: ", "))]")
             }
+            if let isolation = account.isolation { lines.append("    isolation: \(isolation.rawValue)") }
             if account.allowInsecureHTTP == true { lines.append("    allow_insecure_http: true") }
             if let scaleSet = account.scaleSet {
                 lines.append("    scale_set:")

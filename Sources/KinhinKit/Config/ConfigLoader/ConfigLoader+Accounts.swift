@@ -54,7 +54,9 @@ extension ConfigLoader {
             }
             let account = AccountEntry(
                 name: name, forge: forge, scope: scope, allowInsecureHTTP: allowInsecureHTTP, raw: entry)
-            result.append(try forge.descriptor.parseAccount(account))
+            var parsed = try forge.descriptor.parseAccount(account)
+            parsed.isolation = try parseIsolation(entry.isolation, key: "account '\(name)' isolation")
+            result.append(parsed)
         }
         return result
     }

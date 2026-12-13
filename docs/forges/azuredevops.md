@@ -72,7 +72,7 @@ Output is `GET /{project}/_apis/build/builds/{id}/logs/{logId}`, with the log id
 - Running means `assignTime != nil` with no result and a reserved agent.
 - An agent seen online that then goes offline is reported gone and its record deleted by the host. This is how a finished agent leaves the pool, and the "finished" signal the instance's exit watch waits for. An idle offline agent (its one job done) is reaped after 15 s; one still holding a job (a heartbeat blip) gets 60 s.
 - `isolation: strict` starts no Azure DevOps runner: the agent keeps a credential its job can read, which can receive
-  another job ([Isolation](../isolation.md#forges-strict-refuses)). An agent left from an earlier build or config is
+  another job ([Isolation](../isolation.md#forges-strict-refuses)); set `isolation: shared` on the account to run it anyway. An agent left from an earlier build or config is
   still disabled once seen running its job, and deleted once it has no job.
 - Keep the placeholder agent enabled: with no enabled agent carrying the labels, Azure rejects jobs instead of queueing
   them.

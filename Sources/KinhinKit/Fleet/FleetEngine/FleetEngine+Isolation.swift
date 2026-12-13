@@ -28,11 +28,11 @@ extension FleetEngine {
         if entry.isSingleRepositoryScope, entry.forge != .gitlab {
             let prefix = entry.scope.lowercased() + "@"
             modes =
-                [config.configuredIsolation(repository: entry.scope) ?? .strict]
+                [config.repositoryIsolation(repository: entry.scope) ?? entry.isolation ?? config.isolation ?? .strict]
                 + routes.filter { $0.pattern.lowercased().hasPrefix(prefix) }.compactMap(\.isolation)
         } else {
             modes =
-                [config.isolation ?? .strict] + config.projects.compactMap(\.isolation) + routes.compactMap(\.isolation)
+                [entry.isolation ?? config.isolation ?? .strict] + config.projects.compactMap(\.isolation) + routes.compactMap(\.isolation)
         }
         return strictest(modes) ?? .strict
     }

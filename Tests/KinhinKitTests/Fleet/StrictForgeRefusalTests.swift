@@ -38,6 +38,33 @@ final class StrictForgeRefusalTests: XCTestCase {
         XCTAssertEqual(refused(tightened), ["accounts.ado"], "a pool covers many repositories")
     }
 
+    func testAnAccountCanBeSharedWhileTheFleetStaysStrict() {
+        var sharedAzure = azure
+        sharedAzure.isolation = .shared
+        let github = AccountConfig(name: "github", forge: .github, scope: "acme/widgets")
+        let cfg = config([github, sharedAzure, bitbucket])
+        XCTAssertEqual(refused(cfg), ["accounts.gitea"], "only the account that did not opt in is refused")
+        XCTAssertEqual(FleetEngine.requiredMode(config: cfg, account: "ado"), .shared)
+        XCTAssertEqual(FleetEngine.requiredMode(config: cfg, account: "github"), .strict)
+    }
+
+    func testAnAccountOptInBeatsTheFleetAndAStricterProjectStillWins() {
+        var sharedAzure = azure
+        sharedAzure.isolation = .shared
+        XCTAssertTrue(refused(config([sharedAzure], isolation: .strict)).isEmpty)
+
+        var tightened = config([sharedAzure])
+        tightened.projects = [.init(pattern: "acme/secret", isolation: .strict)]
+        XCTAssertEqual(refused(tightened), ["accounts.ado"])
+
+        var sharedBitbucket = bitbucket
+        sharedBitbucket.isolation = .shared
+        XCTAssertTrue(refused(config([sharedBitbucket])).isEmpty)
+        var routed = config([sharedBitbucket])
+        routed.projects = [.init(pattern: "acme/web", isolation: .strict)]
+        XCTAssertEqual(refused(routed), ["accounts.gitea"], "a project for the one repository wins")
+    }
+
     private func makeEngine(_ config: KinhinConfig, github: FakeGitHub = FakeGitHub()) -> FleetEngine {
         let engine = FleetEngine(
             config: config, github: github, tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(), host: testHost,

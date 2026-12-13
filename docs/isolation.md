@@ -72,23 +72,43 @@ Under `strict`, a credential a job can read must be unable to take another job:
   [job acquisition token](https://buildkite.com/docs/agent/self-hosted/job-acquisition-tokens) that registers one agent
   for one job; the cluster agent token stays on your Mac ([details](forges/buildkite.md#one-job-per-agent-under-strict)).
   Not yet verified against Buildkite itself.
-- **Azure DevOps and Bitbucket** have no such credential, so `strict` refuses them (below).
+- **Azure DevOps and Bitbucket** have no credential that is good for one job only, so `strict` refuses them (below).
 
 ### Forges `strict` refuses
 
-An Azure DevOps agent keeps a credential on disk that its job can read and that can receive more jobs. A Bitbucket
-runner's OAuth secret is visible to its job, and the runner takes further steps. A Gitea server older than 1.24 or a
+An Azure DevOps agent keeps a credential on disk that its job can read and that can receive more jobs. kinhin can
+disable an agent once it sees it running its job and delete it when the job ends, but that only narrows the window: a
+job that ends before a poll sees it can hand the agent one more job, so `strict` refuses Azure DevOps instead. A
+Bitbucket runner's OAuth secret is a process argument, visible to its job ([#199](https://github.com/RabinApps/kinhin/issues/199)),
+and the runner takes further steps. A Gitea server older than 1.24 or a
 Forgejo server older than 15 leaves a runner's credential valid after its job, and after its instance is deleted: a job
 reads it from the runner process and can use it from anywhere. kinhin reads the server's release
 (`GET /api/v1/version`), and stops a registration the server did not make ephemeral. Under `strict` (the default), kinhin
 starts no runner for such an account: its jobs wait, idle instances it had are deleted, and `kinhin doctor` and
-`kinhin status` name the account. Busy instances finish their job first.
+`kinhin status` name the account. Nothing fails: the jobs stay queued until you change `isolation:` or move them. Busy
+instances finish their job first.
 
-To keep using one, set `isolation: shared` (or upgrade the Gitea or Forgejo server):
+To keep using one, set `isolation: shared` (or upgrade the Gitea or Forgejo server). The account can say so itself, so
+the rest of the fleet stays `strict`:
 
-- **A Bitbucket `workspace/repo` account** serves one repository, so a `projects:` or route setting for it is enough.
-- **A Bitbucket workspace or an Azure DevOps pool** covers many repositories, so the top-level `isolation:` must be
-  `shared` (or `none`), and no `projects:` or route setting may say `strict`.
+```yaml
+accounts:
+  - name: ado
+    forge: azuredevops
+    scope: Default            # the pool
+    instance: https://dev.azure.com/acme
+    isolation: shared         # this account's runners only
+```
+
+An account's `isolation:` replaces the fleet's for that account's runners. A `projects:` or route entry that names a
+repository still wins for a `workspace/repo` account, and a `strict` project or route entry tightens a pool or workspace
+account (they cover many repositories). It is your statement that everything that account runs is code you trust: a
+job there can keep its runner's credential and take other jobs of the same pool or workspace, not jobs of other
+accounts.
+
+- **A Bitbucket `workspace/repo` account** serves one repository, so a `projects:` or route setting for it works too.
+- **A Bitbucket workspace or an Azure DevOps pool** covers many repositories: set the account's `isolation: shared`,
+  or the top-level `isolation:` to `shared` (or `none`).
 
 ### What `strict` does not change
 
