@@ -85,7 +85,8 @@ extension DoctorReportBuilder {
     public static func securitySection(
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
         hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
-        softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = []
+        softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = [],
+        softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil, containerHasVMInit: Bool? = nil
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
@@ -100,6 +101,15 @@ extension DoctorReportBuilder {
         } else if softnetHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
             // A strict VM boots with allow and block rules, which an older Softnet rejects.
             fix = "brew upgrade openai/tools/softnet (then repeat Tart's Softnet setup)"
+        } else if tartHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
+            fix = "brew upgrade openai/tools/tart (isolation: strict needs --net-softnet-block)"
+        } else if containerHasVMInit == false, config.runnerIsolationModes.contains(.strict) {
+            fix = "upgrade Apple container to 1.7 or later (isolation: strict needs it for its network firewall)"
+        }
+        if required, installed, softnetRunsAsRoot == false {
+            warnings.append(
+                "Softnet is not set-user-ID root: Tart VMs that need it start only if sudo runs it without a password (follow Tart's Softnet setup)"
+            )
         }
         if !enabled, usesTart, tartHealthy {
             let scope = required ? "runner VMs that are not isolation: strict" : "runner VMs"
@@ -155,6 +165,36 @@ extension DoctorReportBuilder {
             softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil && refused.isEmpty, fix: fix,
             insecureHTTPAccounts: insecure, sharedCacheWritable: sharedCache, warnings: warnings,
             hostKeyUnpinned: hostKeyUnpinned, isolation: posture, softnetRequired: required)
+    }
+
+    /// Whether the file is owned by root with the set-user-ID bit, as Tart's Softnet setup leaves it.
+    static func isSetUIDRoot(_ path: String) -> Bool {
+        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        let attributes = try? FileManager.default.attributesOfItem(atPath: resolved)
+        let owner = (attributes?[.ownerAccountID] as? NSNumber)?.intValue
+        let mode = (attributes?[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        return owner == 0 && mode & 0o4000 != 0
+    }
+
+    /// Whether this Tart takes Softnet rules; nil when it cannot be asked.
+    static func tartAcceptsRules(_ path: String, shell: ShellRunning) async -> Bool? {
+        do {
+            let result = try await shell.run([path, "run", "--help"], cwd: nil, timeout: 20)
+            return result.succeeded ? result.stdout.contains("--net-softnet-block") : nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// Whether this Apple container names an init image (1.7 or later); nil when it cannot be asked.
+    static func containerNamesVMInit(_ path: String, shell: ShellRunning) async -> Bool? {
+        do {
+            let result = try await shell.run(
+                [path, "system", "property", "list", "--format", "json"], cwd: nil, timeout: 20)
+            return result.succeeded ? GuestFirewallImages.vminitReference(in: result.stdout) != nil : nil
+        } catch {
+            return nil
+        }
     }
 
     /// Whether this Softnet takes the rules a `strict` VM boots with: its help names the `@host` target. nil when it

@@ -44,6 +44,16 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
         }
     }
 
+    /// A forge the guests of `strict` cannot reach: their network is the public internet only.
+    static func privateForge(instance: String?) -> StrictRefusal? {
+        guard let instance, let host = URL(string: instance)?.host, ForgeHTTP.isPrivateNetwork(host: host) else {
+            return nil
+        }
+        return refusedForge(
+            "\(host) is on this machine or a private network, which a strict runner cannot reach, so it could never "
+                + "register")
+    }
+
     /// A Gitea or Forgejo server too old to register an ephemeral runner (`Forge.runnersLimitedToOneJob`).
     static var oneJobServer: StrictRefusal {
         refusedForge(
@@ -118,7 +128,7 @@ extension KinhinConfig {
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
         guard let entry = accounts.first(where: { $0.name == account }),
-            let refusal = StrictRefusal.forge(entry.forge),
+            let refusal = StrictRefusal.forge(entry.forge) ?? StrictRefusal.privateForge(instance: entry.instance),
             FleetEngine.requiredMode(config: self, account: account) == .strict
         else { return nil }
         return refusal

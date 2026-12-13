@@ -64,6 +64,21 @@ final class JobAcquisitionEngineTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(registration(ssh)).contains("bkjat_\(id(7))"))
     }
 
+    func testJobsThatCannotBeTakenRaiseAnAlertUntilTheyCan() async throws {
+        let api = BuildkiteStacksStub()
+        api.failing = true
+        let engine = makeEngine(api, ssh: FakeSSH(), minRunners: 1)
+        @Sendable func alerted() async -> Bool {
+            await engine.status().alerts?.contains { $0.source == "jobs.buildkite" } == true
+        }
+
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) { await alerted() }
+
+        api.failing = false
+        try await waitUntil(timeout: 20) { await !alerted() }
+    }
+
     /// The job was taken elsewhere or cancelled while the instance booted: the idle instance is surplus.
     func testAWaitingInstanceNothingWantsIsScaledDown() async throws {
         let api = BuildkiteStacksStub()

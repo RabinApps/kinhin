@@ -31,6 +31,7 @@ final class BuildkiteStacksStub: Sendable {
         var notReserved: Set<String> = []
         var notIssued: Set<String> = []
         var paused = false
+        var failing = false
         var reserved: Set<String> = []
         var requests: [Request] = []
     }
@@ -57,6 +58,11 @@ final class BuildkiteStacksStub: Sendable {
         get { state.withLock { $0.paused } }
         set { state.withLock { $0.paused = newValue } }
     }
+    /// Every request is answered with an error.
+    var failing: Bool {
+        get { state.withLock { $0.failing } }
+        set { state.withLock { $0.failing = newValue } }
+    }
     var requests: [Request] { state.withLock { $0.requests } }
 
     func requests(_ suffix: String) -> [Request] { requests.filter { $0.path.hasSuffix(suffix) } }
@@ -65,7 +71,7 @@ final class BuildkiteStacksStub: Sendable {
 
     func session() -> URLSession {
         StubProtocol.handler = { [self] request in
-            let (status, object) = answer(request)
+            let (status, object) = failing ? (500, ["message": "stack is gone"]) : answer(request)
             return (status, (try? JSONSerialization.data(withJSONObject: object)) ?? Data(), [:])
         }
         let config = URLSessionConfiguration.ephemeral

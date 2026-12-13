@@ -267,13 +267,8 @@ extension ConfigLoader {
             // `inet_aton` also reads the short, octal and hexadecimal spellings (127.1, 0x7f000001, 2130706433).
         } else if inet_aton(labels.joined(separator: "."), &address) != 0 {
             let value = UInt32(bigEndian: address.s_addr)
-            let first = value >> 24
-            let second = (value >> 16) & 0xff
-            loopback = first == 127
-            local =
-                first == 0 || first == 10 || first >= 224 || (first == 100 && (64...127).contains(second))
-                || (first == 169 && second == 254) || (first == 172 && (16...31).contains(second))
-                || (first == 192 && second == 168)
+            loopback = value >> 24 == 127
+            local = !loopback && ForgeHTTP.isPrivateIPv4(value)
         }
         if local {
             throw ConfigError.invalid("\(key) has '\(raw)': private and local network addresses are not allowed")

@@ -24,10 +24,17 @@ extension FleetEngine {
         var waiting = false
         var lastLivenessCheck = ContinuousClock.now
         var deadChecks = 0
+        // Errors in a row, and how long to sit out before the next try.
+        var failures = 0
+        var pause = exitWatchInterval * Self.acquirePollFactor
         while true {
             try Task.checkCancellation()
             do {
-                if let acquisition = try await forge.acquireJob(runnerName: id, labels: labels) {
+                let acquired = try await forge.acquireJob(runnerName: id, labels: labels)
+                failures = 0
+                pause = exitWatchInterval * Self.acquirePollFactor
+                await setAcquisitionAlert(forge, nil)
+                if let acquisition = acquired {
                     updateRecord(id) {
                         $0.phase = .registering
                         $0.awaitingJob = nil
@@ -35,7 +42,15 @@ extension FleetEngine {
                     return acquisition
                 }
             } catch let error where !(error is CancellationError) && !Task.isCancelled {
+                failures += 1
+                pause = min(pause * 2, exitWatchInterval * Self.acquireMaxFactor)
                 Log.warn(id, "could not take a \(forge.name) job; retrying: \(error.localizedDescription)")
+                if failures >= Self.acquireAlertAfter {
+                    await setAcquisitionAlert(
+                        forge,
+                        "cannot take \(forge.name) jobs for \(forge.account ?? forge.name), so they wait: "
+                            + error.localizedDescription)
+                }
             }
             try Task.checkCancellation()
             if !waiting {
@@ -59,7 +74,18 @@ extension FleetEngine {
                     }
                 }
             }
-            try await Task.sleep(for: exitWatchInterval)
+            try await Task.sleep(for: pause)
         }
+    }
+
+    /// In exit-watch intervals (one second in a real fleet): between two asks for a job, and at most after errors.
+    private static let acquirePollFactor = 5
+    private static let acquireMaxFactor = 60
+    private static let acquireAlertAfter = 3
+
+    /// The status alert, also sent to the alert webhooks, for an account whose jobs cannot be taken; nil clears it.
+    private func setAcquisitionAlert(_ forge: any ForgeWithJobAcquisition, _ message: String?) async {
+        let source = "jobs.\(forge.account ?? forge.name)"
+        await statusBox.modify { $0.setAlert(source, message) }
     }
 }

@@ -353,8 +353,23 @@ public struct DoctorReportBuilder: Sendable {
         #endif
         // Probed only for a real report: an injected `softnetInstalled` says nothing about the binary on this Mac.
         var softnetHasRules: Bool?
-        if softnetInstalled == nil, let softnet = Paths.findExecutable(named: "softnet", override: nil) {
-            softnetHasRules = await Self.softnetAcceptsRules(softnet, shell: Shell())
+        var softnetRunsAsRoot: Bool?
+        var tartHasRules: Bool?
+        var containerHasVMInit: Bool?
+        if softnetInstalled == nil {
+            if let softnet = Paths.findExecutable(named: "softnet", override: nil) {
+                softnetHasRules = await Self.softnetAcceptsRules(softnet, shell: Shell())
+                softnetRunsAsRoot = Self.isSetUIDRoot(softnet)
+            }
+            // Only where Tart itself is probed: an injected health means no real `tart` runs.
+            if tartHealth == nil, let tart = Paths.findExecutable(named: "tart", override: tartPath) {
+                tartHasRules = await Self.tartAcceptsRules(tart, shell: Shell())
+            }
+            if wantsContainer, containerHealth == nil, resolvedContainerHealth?.isReady == true,
+                let container = Paths.findExecutable(named: "container", override: nil)
+            {
+                containerHasVMInit = await Self.containerNamesVMInit(container, shell: Shell())
+            }
         }
         let security = Self.securitySection(
             config: parsed, softnetInstalled: softnetInstalled, tartHealthy: Self.tartSection(from: resolvedTart).ok,
@@ -363,7 +378,8 @@ public struct DoctorReportBuilder: Sendable {
             tokenFileIsPlain: tokenFileIsPlain,
             usesTart: parsed?.usesTart(host: resolvedHost) ?? true, softnetHasRules: softnetHasRules,
             oneJobUnenforced: Self.oneJobUnenforcedAccounts(
-                config: parsed, directory: oneJobDirectory ?? OneJobEnforcement.directory))
+                config: parsed, directory: oneJobDirectory ?? OneJobEnforcement.directory),
+            softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit)
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =

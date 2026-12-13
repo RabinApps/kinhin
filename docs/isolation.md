@@ -116,7 +116,8 @@ else**. nftables rules in its network namespace:
 The container resolves names through `1.1.1.1` and `1.0.0.1`, not through your router or this machine.
 
 **So a forge, registry, package mirror, cache or proxy on your LAN, this Mac or a VPN is out of reach, and internal DNS
-names do not resolve.** A runner for a self-hosted forge on a private address needs `isolation: shared`.
+names do not resolve.** A runner for a self-hosted forge on a private address needs `isolation: shared`. Under `strict`
+no runner starts for an account whose `instance` is a private address or a local name, and `kinhin doctor` names it.
 
 The job has no `NET_ADMIN` or `NET_RAW`, so root in the container cannot change the rules. Before anything runs in the
 container, kinhin connects from inside it to the gateway and to this machine's addresses. Unless every attempt is
