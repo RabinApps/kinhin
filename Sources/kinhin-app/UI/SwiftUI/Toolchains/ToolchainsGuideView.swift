@@ -40,7 +40,7 @@ struct ToolchainsGuideView: View {
                 Link("Read the docs: per-project toolchains", destination: url).font(.system(size: 12))
             }
         }
-        .frame(width: FormMetrics.width, alignment: .leading)
+        .frame(maxWidth: FormMetrics.width, alignment: .leading)
     }
 }
 

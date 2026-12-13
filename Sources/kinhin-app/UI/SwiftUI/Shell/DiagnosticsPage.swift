@@ -16,18 +16,26 @@ struct DiagnosticsPage: View {
                     .accessibilityAddTraits(.isHeader)
                 HintText("Health, logs, benchmarks and tools in one place.")
             }
-            Picker(
-                "Diagnostics sections",
-                selection: Binding(get: { model.diagnosticsPane }, set: { model.selectDiagnosticsPane($0) })
-            ) {
-                ForEach(DiagnosticsPane.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
+            // Six segments don't fit the narrowest window in every language: smaller ones, then a menu.
+            ViewThatFits(in: .horizontal) {
+                paneTabs.pickerStyle(.segmented)
+                paneTabs.pickerStyle(.segmented).controlSize(.small)
+                paneTabs.pickerStyle(.menu).fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel("Diagnostics sections")
             pane
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var paneTabs: some View {
+        Picker(
+            "Diagnostics sections",
+            selection: Binding(get: { model.diagnosticsPane }, set: { model.selectDiagnosticsPane($0) })
+        ) {
+            ForEach(DiagnosticsPane.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
+        }
+        .labelsHidden()
+        .accessibilityLabel("Diagnostics sections")
     }
 
     @ViewBuilder

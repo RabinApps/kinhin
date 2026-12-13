@@ -4,6 +4,7 @@ import SwiftUI
 /// The Tasks page (`design/exports/tasks.png`): the list, and one task's page when a row is selected. It re-reads the
 /// scheduler's files every few seconds while it is on screen.
 struct TasksView: View {
+    @Environment(\.isCompactWindow) private var isCompact
     @Bindable var model: TasksModel
 
     var body: some View {
@@ -101,7 +102,11 @@ struct TasksView: View {
     private var stats: some View {
         let stats = model.stats
         let (done, active) = (stats.succeeded, stats.running)
-        return HStack(alignment: .top, spacing: Spacing.md) {
+        let layout =
+            isCompact
+            ? AnyLayout(VStackLayout(spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.md))
+        return layout {
             stat(
                 Text("Next run"), value: stats.nextRun.map { AppFormat.relative($0) } ?? "—",
                 detail: stats.nextTask ?? "—")
@@ -145,7 +150,11 @@ struct TasksView: View {
             trailing: { Button("Refresh") { Task { await model.reload() } }.controlSize(.small) },
             content: {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
-                    ForEach(model.rows) { TaskRowView(model: model, row: $0) }
+                    Reflow { stacked in
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            ForEach(model.rows) { TaskRowView(model: model, row: $0, stacked: stacked) }
+                        }
+                    }
                     ForEach(model.rows.filter { [.unisolated, .unavailable].contains($0.task.runMode) }) {
                         warning($0.task)
                     }
@@ -171,43 +180,80 @@ struct TasksView: View {
 struct TaskRowView: View {
     let model: TasksModel
     let row: TasksModel.Row
+    /// Two lines, for a list too narrow to hold a task on one.
+    var stacked = false
 
     var body: some View {
-        HStack(spacing: Spacing.sm) {
-            Button {
-                model.select(row.id)
-            } label: {
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(verbatim: row.task.name).typeStyle(.emphasis)
-                    HintText(verbatim: TaskText.schedule(row.task.schedule))
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.xs + 2) {
+                    HStack(spacing: Spacing.sm) {
+                        name
+                        toggle
+                    }
+                    HStack(spacing: Spacing.sm) {
+                        IsolationBadge(mode: row.task.runMode)
+                        nextRun
+                        status
+                        Spacer(minLength: Spacing.md)
+                        runNow
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            } else {
+                HStack(spacing: Spacing.sm) {
+                    name
+                    IsolationBadge(mode: row.task.runMode).frame(width: 96, alignment: .leading)
+                    nextRun.frame(width: 84, alignment: .leading)
+                    status.frame(width: 88, alignment: .leading)
+                    toggle
+                    runNow
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("task-row-\(row.id)")
-            IsolationBadge(mode: row.task.runMode).frame(width: 96, alignment: .leading)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HintText(verbatim: row.nextRun.map { AppFormat.relative($0) } ?? "—")
-            }
-            .frame(width: 84, alignment: .leading)
-            Chip(verbatim: TaskText.status(row.last?.status), tone: TaskText.tone(row.last?.status))
-                .frame(width: 88, alignment: .leading)
-            Toggle(isOn: Binding(get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } })) {
-                Text("Scheduled")
-            }
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .accessibilityLabel("Schedule \(row.task.name)")
-            Button("Run now") { Task { await model.runNow(row.id) } }
-                .controlSize(.small)
-                .disabled(row.task.runMode == .unavailable)
-                .accessibilityLabel("Run \(row.task.name) now")
         }
         .padding(.horizontal, Spacing.sm)
         .padding(.vertical, Spacing.sm)
         .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
         .opacity(row.enabled ? 1 : 0.6)
+    }
+
+    private var name: some View {
+        Button {
+            model.select(row.id)
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(verbatim: row.task.name).typeStyle(.emphasis).lineLimit(1).truncationMode(.middle)
+                HintText(verbatim: TaskText.schedule(row.task.schedule)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("task-row-\(row.id)")
+    }
+
+    private var nextRun: some View {
+        HintText(verbatim: row.nextRun.map { AppFormat.relative($0) } ?? "—").lineLimit(1)
+    }
+
+    private var status: some View {
+        Chip(verbatim: TaskText.status(row.last?.status), tone: TaskText.tone(row.last?.status))
+    }
+
+    private var toggle: some View {
+        Toggle(isOn: Binding(get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } })) {
+            Text("Scheduled")
+        }
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .accessibilityLabel("Schedule \(row.task.name)")
+    }
+
+    private var runNow: some View {
+        Button("Run now") { Task { await model.runNow(row.id) } }
+            .controlSize(.small)
+            .fixedSize()
+            .disabled(row.task.runMode == .unavailable)
+            .accessibilityLabel("Run \(row.task.name) now")
     }
 }
