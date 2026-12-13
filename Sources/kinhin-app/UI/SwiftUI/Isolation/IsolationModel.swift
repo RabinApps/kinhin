@@ -2,8 +2,8 @@ import Foundation
 import KinhinKit
 import Observation
 
-/// State behind the Isolation page. Read-only: every value comes from config.yaml or from the code that enforces it
-/// (`IsolationPolicy`, `SandboxPolicy`, `SandboxRequirements`).
+/// State behind the Isolation page: every value comes from config.yaml or from the code that enforces it
+/// (`IsolationPolicy`, `SandboxPolicy`, `SandboxRequirements`). Only an account's level is written.
 @MainActor
 @Observable
 final class IsolationModel {
@@ -15,6 +15,7 @@ final class IsolationModel {
         try await SandboxUserReadiness.probe()
     }
     @ObservationIgnored var onOpenConfig: () -> Void = {}
+    @ObservationIgnored var onChanged: (() -> Void)?
 
     private(set) var config: KinhinConfig?
     private(set) var configError: String?
@@ -22,11 +23,13 @@ final class IsolationModel {
     private(set) var checks: [SandboxRequirements.Check]?
     /// Nil while the sandbox users are being looked for.
     private(set) var sandboxUser: SandboxUserReadiness?
+    /// Why the last change to an account's level was not written.
+    private(set) var saveStatus: StatusLine?
     var profile = SandboxProfile.generic
 
     var engineMissing: Bool { checks?.contains { !$0.ok } ?? false }
 
-    func reload() async {
+    private func loadConfig() {
         do {
             config =
                 FileManager.default.fileExists(atPath: configURL.path)
@@ -36,6 +39,11 @@ final class IsolationModel {
             config = nil
             configError = error.localizedDescription
         }
+    }
+
+    func reload() async {
+        saveStatus = nil
+        loadConfig()
         do {
             checks = try await probe()
         } catch {
@@ -53,6 +61,39 @@ final class IsolationModel {
             // Only cancellation throws; the next load probes again.
             sandboxUser = nil
         }
+    }
+
+    // MARK: - Accounts
+
+    struct AccountRow: Identifiable, Equatable {
+        var id: String { name }
+        let name: String
+        let forge: ForgeID
+        /// The account's own `isolation:`; nil follows the fleet.
+        let isolation: IsolationMode?
+        /// `strict` starts no runner for it.
+        let refused: Bool
+    }
+
+    var accounts: [AccountRow] {
+        (config?.accounts ?? []).map { account in
+            AccountRow(
+                name: account.name, forge: account.forge, isolation: account.isolation,
+                refused: config?.strictRefuses(account: account.name) ?? false)
+        }
+    }
+
+    /// Writes an account's `isolation:` to config.yaml.
+    func setIsolation(_ mode: IsolationMode?, account: String) {
+        do {
+            try AccountsConfigEditor.setIsolation(mode, account: account, at: configURL)
+            saveStatus = nil
+        } catch {
+            saveStatus = .notSaved(error)
+            return
+        }
+        loadConfig()
+        onChanged?()
     }
 
     // MARK: - Policies

@@ -100,11 +100,12 @@ accounts:
     isolation: shared         # this account's runners only
 ```
 
-An account's `isolation:` replaces the fleet's for that account's runners. A `projects:` or route entry that names a
+The app sets it on the Isolation page, under Accounts. An account's `isolation:` replaces the fleet's for that account's runners. A `projects:` or route entry that names a
 repository still wins for a `workspace/repo` account, and a `strict` project or route entry tightens a pool or workspace
 account (they cover many repositories). It is your statement that everything that account runs is code you trust: a
 job there can keep its runner's credential and take other jobs of the same pool or workspace, not jobs of other
-accounts.
+accounts. Pointing the account at another scope or server in the app drops a `shared` or `none` setting, because that
+trust was about the old one.
 
 - **A Bitbucket `workspace/repo` account** serves one repository, so a `projects:` or route setting for it works too.
 - **A Bitbucket workspace or an Azure DevOps pool** covers many repositories: set the account's `isolation: shared`,

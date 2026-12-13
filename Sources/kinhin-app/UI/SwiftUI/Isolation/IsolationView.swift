@@ -21,6 +21,7 @@ struct IsolationView: View {
                         kind: .warn)
                     levels
                     jobs
+                    if !model.accounts.isEmpty { accounts }
                     SandboxProfileCard(model: model)
                     cache
                     engine
@@ -115,13 +116,57 @@ struct IsolationView: View {
                 }
                 runnerSandbox
                 HintText(
-                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level `isolation:` can loosen it."
+                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
                 )
                 HintText(
                     "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
                 )
             }
         }
+    }
+
+    // MARK: - Accounts
+
+    private var accounts: some View {
+        Card(
+            title: "Accounts",
+            subtitle: "An account can choose its own level for its runners. Unset follows the fleet.", layout: .fill
+        ) {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                if let status = model.saveStatus {
+                    Banner(verbatim: status.text, kind: .error)
+                }
+                ForEach(model.accounts) { account in
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        InsetRow(
+                            content: { RowLabel(verbatim: account.name, detail: account.forge.displayName) },
+                            trailing: { levelPicker(account) })
+                        if account.refused {
+                            StatusText(
+                                text: "Strict starts no runner for this account, so its jobs wait.", style: .warn)
+                        }
+                    }
+                }
+                HintText("`shared` or `none` means you trust everything that account runs.")
+            }
+        }
+    }
+
+    private func levelPicker(_ account: IsolationModel.AccountRow) -> some View {
+        Picker(
+            "Isolation level of \(account.name)",
+            selection: Binding(
+                get: { account.isolation },
+                set: { model.setIsolation($0, account: account.name) })
+        ) {
+            Text("Fleet (\(model.fleetMode.rawValue))").tag(IsolationMode?.none)
+            ForEach(IsolationMode.allCases, id: \.self) { mode in
+                Text(verbatim: mode.rawValue).tag(IsolationMode?.some(mode))
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityIdentifier("isolation-account-\(account.name)")
     }
 
     private var runnerSandbox: some View {

@@ -51,6 +51,18 @@ public struct AccountConfig: Sendable, Equatable, Codable {
         self.isolation = isolation
     }
 
+    /// This entry pointed at another scope or server, keeping what was not edited. An opt-in that was about the old
+    /// target does not follow it: `allow_insecure_http` is dropped with the old server, and an `isolation:` looser than
+    /// `strict` (the user's word that what the account runs is trusted) with the old scope or server.
+    public func retargeted(scope: String, instance: String?) -> AccountConfig {
+        var account = self
+        account.scope = scope
+        account.instance = instance
+        if instance != self.instance { account.allowInsecureHTTP = nil }
+        if (scope != self.scope || instance != self.instance), isolation != .strict { account.isolation = nil }
+        return account
+    }
+
     /// True when this account's instance is a plain `http://` URL to a host
     /// other than loopback, so its access token crosses the network in cleartext.
     public var sendsTokenOverPlainHTTP: Bool {

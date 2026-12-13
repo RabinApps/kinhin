@@ -33,6 +33,18 @@ public enum AccountsConfigEditor {
         return try write(current, to: url)
     }
 
+    /// Sets one account's `isolation:`; nil removes it, so the account follows the fleet again.
+    @discardableResult
+    public static func setIsolation(
+        _ mode: IsolationMode?, account name: String, at url: URL = Paths.config
+    ) throws -> String {
+        guard var account = try accounts(at: url).first(where: { $0.name == name }) else {
+            throw ConfigEditError.unsupported("no account named '\(name)' in config.yaml")
+        }
+        account.isolation = mode
+        return try update(account, at: url)
+    }
+
     /// Drop the account with this name.
     @discardableResult
     public static func remove(name: String, at url: URL = Paths.config) throws -> String {

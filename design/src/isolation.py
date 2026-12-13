@@ -20,8 +20,24 @@ jobs=card("CI jobs","",
   row("Fleet-wide isolation:",chip("not set (strict)",OK))
  +row("Project acme/web",chip("shared",TX2))
  +row("runner_sandbox",chip("Off",TX2),"Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
- +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
+ +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level isolation: can loosen it.",12,400,TX2,fill=True)
  +T("Gitea or Forgejo runners on older servers can take a second job before they are deleted.",12,400,TX2,fill=True))
+REFUSED="Strict starts no runner for this account, so its jobs wait."
+def account(name,forge,value,refused=None):
+    r=row(name,combo("",value,w=190),forge)
+    return r if not refused else vcol(r,status(refused,"warn"),gap=4)
+def accounts_card(state=""):
+    if state=="de":
+        return card("Konten","Ein Konto kann für seine Runner eine eigene Stufe wählen. Ohne Angabe gilt die der Flotte.",
+            account("ado","Azure DevOps","Flotte (strict)","Strict startet für dieses Konto keinen Runner, seine Jobs warten.")
+           +account("team","Bitbucket","shared")
+           +T("shared oder none heißt: Du vertraust allem, was dieses Konto ausführt.",12,400,TX2,fill=True))
+    failed=banner("error","Not saved — config.yaml has a problem.") if state=="failed" else ""
+    return card("Accounts","An account can choose its own level for its runners. Unset follows the fleet.",
+        failed+account("github","GitHub","Fleet (strict)")
+       +account("ado","Azure DevOps","Fleet (strict)",REFUSED)
+       +account("team","Bitbucket","shared")
+       +T("shared or none means you trust everything that account runs.",12,400,TX2,fill=True))
 prof=card("Sandbox profile","A task picks one with profile:, and adds hosts with network: and paths with allow_read:.",
   seg(["generic","node","xcode"],"generic")
  +hrow(vcol(T("Can write",12,600,TX2),T("‹run›/work · ‹run›/home · ‹run›/tmp",12),gap=4),
@@ -72,7 +88,7 @@ def users_card(state):
     return card("Sandbox users","",about+body)
 BLOCKS=[head("Isolation","How jobs and tasks are kept apart from your Mac and from each other."),
   banner("warn","Only partly tested against hostile jobs, and some attacks on the sandbox succeed."),
-  tiers,jobs,prof,cache,eng,users_card("ready"),host]
+  tiers,jobs,accounts_card(),prof,cache,eng,users_card("ready"),host]
 if __name__=="__main__":
     page("Isolation");clear("Isolation")
     render(window("Isolation","Isolation · full page","".join(BLOCKS),h=1700),0,0,"isolation")

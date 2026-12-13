@@ -106,7 +106,15 @@ final class UICaptureTests: MainWindowTestCase {
         model.store = store
         model.daemonProbe = { true }
         let isolation = window.models.ensureIsolationModel()
-        isolation.configURL = config
+        // Its own copy, so the Accounts card shows a refused and a `shared` account without changing other pages.
+        let isolationConfig = root.appendingPathComponent("isolation.yaml")
+        try FileManager.default.copyItem(at: config, to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "ado", forge: .azuredevops, scope: "Default", instance: "https://dev.azure.com/acme"),
+            to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "team", forge: .bitbucket, scope: "acme", isolation: .shared), to: isolationConfig)
+        isolation.configURL = isolationConfig
         isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()

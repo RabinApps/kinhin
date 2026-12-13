@@ -234,6 +234,11 @@ extension DoctorReportBuilder {
         var overrides: [String: String] = [:]
         var unisolated: [String] = []
         if config.isolation == .off { unisolated.append("the fleet") }
+        for account in config.accounts {
+            guard let mode = account.isolation else { continue }
+            overrides["account \(account.name)"] = mode.rawValue
+            if mode == .off { unisolated.append("account \(account.name)") }
+        }
         for project in config.projects {
             guard let mode = project.isolation else { continue }
             overrides["project \(project.pattern)"] = mode.rawValue
@@ -245,8 +250,7 @@ extension DoctorReportBuilder {
             if mode == .off { unisolated.append("route \(route.pattern)") }
         }
         let exposed =
-            config.runnersPerVM > 1 && config.isolation != .strict
-                && config.runnerSandbox != true
+            FleetEngine.effectiveRunnersPerVM(config: config) > 1 && config.runnerSandbox != true
             ? config.accounts.filter { !$0.forge.hasPerRunnerUsers }.map(\.name) : []
         return DoctorReport.SecuritySection.IsolationPosture(
             fleetMode: config.isolation?.rawValue, runnersPerVM: config.runnersPerVM,

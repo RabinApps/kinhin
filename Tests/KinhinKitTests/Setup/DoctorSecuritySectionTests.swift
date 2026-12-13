@@ -203,6 +203,21 @@ final class DoctorSecuritySectionTests: XCTestCase {
         XCTAssertTrue(warnings.contains { $0.contains("isolation: none for route acme/scripts") })
     }
 
+    func testPostureListsAccountsThatChooseTheirOwnLevel() throws {
+        var cfg = config(softnet: true)
+        // Only accounts that are not strict: one that is would cap every VM at one runner.
+        cfg.accounts = [
+            AccountConfig(name: "ci", forge: .bitbucket, scope: "acme", isolation: .shared),
+            AccountConfig(name: "lab", forge: .github, scope: "lab", isolation: .off),
+        ]
+        cfg.runnersPerVM = 2
+        let posture = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true)?.isolation)
+        XCTAssertEqual(posture.overrides, ["account ci": "shared", "account lab": "none"])
+        XCTAssertEqual(posture.unisolated, ["account lab"])
+        XCTAssertEqual(posture.sharedGuestsWithoutRunnerUsers, ["ci"])
+    }
+
     func testPostureFlagsSharedGuestsOnForgesWithoutRunnerUsers() throws {
         var cfg = config(softnet: true, accounts: [AccountConfig(name: "ci", forge: .bitbucket, scope: "acme")])
         cfg.runnersPerVM = 2

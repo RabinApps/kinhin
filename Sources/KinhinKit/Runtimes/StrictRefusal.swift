@@ -135,6 +135,9 @@ extension KinhinConfig {
         return refusal
     }
 
+    /// Whether `strict` starts no runner for `account` at all, as the config alone tells.
+    public func strictRefuses(account: String) -> Bool { strictForgeRefusal(account: account) != nil }
+
     /// Whether jobs of `scope` (a repository or an organization) may be routed to this Mac, which reaches a private
     /// forge as its guests cannot.
     private func hasHostRoute(scope: String) -> Bool {
