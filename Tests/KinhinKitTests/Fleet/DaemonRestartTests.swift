@@ -248,7 +248,7 @@ final class DaemonRestartTests: XCTestCase {
         restart.cancel()
 
         do {
-            try await restart.value
+            _ = try await restart.value
             XCTFail("a cancelled restart must throw")
         } catch is CancellationError {}
         XCTAssertEqual(daemon.sent.first, .drain)
