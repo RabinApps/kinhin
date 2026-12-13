@@ -62,6 +62,7 @@
 
 **Fixed**
 
+- Gitea and Forgejo: a runner is no longer scaled down and deleted while its job still runs. Both report a quiet runner as idle between its reports, and Forgejo never says "busy". Repository accounts only: an organization account can still lose a quiet job this way.
 - `kinhin mcp` answers each request as it arrives. Before, a reply was held back until the client closed stdin or had sent 64 KiB, so MCP clients that wait for each answer stalled.
 - `kinhin-toolchain install` of a Homebrew tool by a runner user that cannot write Homebrew (`kinhin-rN` on macOS) now fails at once and names `kinhin toolchains add`, instead of failing on a lock file.
 - `elixir` now lists `erlang` as a requirement, since it does not run without it. A `toolchains:` block, repo file or `kinhin-toolchain install` that names `elixir` alone is rejected with the fix: add `erlang`.
