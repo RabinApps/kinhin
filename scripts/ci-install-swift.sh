@@ -41,7 +41,8 @@ name="swift-$SWIFT_VERSION-RELEASE-ubuntu24.04$suffix"
 url="https://download.swift.org/swift-$SWIFT_VERSION-release/ubuntu2404$suffix/swift-$SWIFT_VERSION-RELEASE/$name.tar.gz"
 curl -fsSL --retry 3 -o "$work/swift.tar.gz" "$url"
 curl -fsSL --retry 3 -o "$work/swift.tar.gz.sig" "$url.sig"
-curl -fsSL --retry 3 -o "$work/keys.asc" https://swift.org/keys/all-keys.asc
+# swift.org serves this file gzipped even when not asked to; --compressed unpacks it.
+curl -fsSL --compressed --retry 3 -o "$work/keys.asc" https://swift.org/keys/all-keys.asc
 gpg --batch --quiet --import "$work/keys.asc"
 # The last VALIDSIG field is the primary key, so a signature by any other key in the file is refused.
 # Captured first: `grep -q` on a pipe can stop reading while gpg still writes, which pipefail reports as a failure.
