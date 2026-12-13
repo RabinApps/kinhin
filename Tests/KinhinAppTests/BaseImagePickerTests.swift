@@ -12,6 +12,7 @@ final class BaseImagePickerTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-bip-\(UUID().uuidString).yaml")
         try """

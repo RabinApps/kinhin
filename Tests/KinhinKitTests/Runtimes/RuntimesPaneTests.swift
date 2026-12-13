@@ -324,7 +324,7 @@ final class RuntimesPaneTests: XCTestCase {
     func testABrokenTartPathIsBrokenNotMissing() async {
         var cfg = KinhinConfig.default
         cfg.tartPath = "/no/such/tart"
-        let health = await RuntimesPaneViewModel.probeTart(cfg)
+        let health = await RuntimesPaneViewModel.probeTart(cfg, shell: FakeShell())
         guard case .broken(let why) = health else { return XCTFail("expected broken, got \(health)") }
         XCTAssertTrue(why.contains("/no/such/tart"), why)
 
