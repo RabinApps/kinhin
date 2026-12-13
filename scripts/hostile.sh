@@ -21,6 +21,7 @@ suites=(
     SandboxHostileLiveTests
     SandboxHostileServiceLiveTests
     SandboxUserLiveTests
+    SandboxUserHostileLiveTests
     RunnerSandboxHostileLiveTests
     StrictContainerHostileLiveTests
     GuestFirewallLiveTests
