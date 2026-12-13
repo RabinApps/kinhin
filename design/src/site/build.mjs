@@ -34,6 +34,14 @@ const PAGES = [
   ["tokens.js", 'sheet("dark")', "dark", "Tokens and components", 1440],
   ["tasks.js", 'desktop("dark")', "dark", "Tasks / Desktop / dark", 1440],
   ["tasks.js", 'desktop("light")', "light", "Tasks / Desktop / light", 1440],
+  ["home.js", 'tablet("dark")', "dark", "Home / Tablet / dark", 768],
+  ["docs.js", 'tablet("dark")', "dark", "Docs / Tablet / dark", 768],
+  ["more.js", 'blogMobile("dark")', "dark", "Blog / Mobile / dark", 390],
+  ["more.js", 'cliMobile("dark")', "dark", "CLI / Mobile / dark", 390],
+  ["more.js", 'searchMobile("dark")', "dark", "Search / Mobile / dark", 390],
+  ["more.js", 'notFoundMobile("dark")', "dark", "404 / Mobile / dark", 390],
+  ["more.js", 'versionMobile("dark")', "dark", "Version banner / Mobile / dark", 390],
+  ["tasks.js", 'mobile("dark")', "dark", "Tasks / Mobile / dark", 390],
 ];
 
 const filter = process.argv.slice(2);

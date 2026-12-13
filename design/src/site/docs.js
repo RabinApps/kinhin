@@ -1,4 +1,4 @@
-// Docs page: desktop 1440 (sidebar + article + TOC) and mobile 390.
+// Docs page: desktop 1440 (sidebar + article + TOC), tablet 768 (sidebar behind the docs bar, no TOC) and mobile 390.
 const SIDE = [
   ["Get started", ["Quick start", "Why kinhin", "Install", "Pick your forge"]],
   ["Run your fleet", ["Runtimes & routing", "Scaling", "Security", "Toolchains"]],
@@ -72,5 +72,13 @@ function mobile(themeName) {
   const bar = frame(f, "Docs bar", 0, 68, W, 48, { fill: P(K.panel, K.pa) }); line(bar, 0, 47, W, 1, BORDER(), "b");
   mono(bar, "☰  Get started / Quick start", 20, 16, { size: 12.5, color: K.mut });
   article(f, 20, 148, 350, true);
+  return f;
+}
+function tablet(themeName) {
+  const W = 768, H = 1560; const f = pageFrame(`Docs / Tablet / ${themeName}`, W, H, { gridH: 700 });
+  glow(f, 640, 80, 520, K.a2, K.glow * 0.8, "glow"); nav(f, W, { active: 2 });
+  const bar = frame(f, "Docs bar", 0, 68, W, 48, { fill: P(K.panel, K.pa) }); line(bar, 0, 47, W, 1, BORDER(), "b");
+  mono(bar, "☰  Get started / Quick start", 40, 16, { size: 12.5, color: K.mut }); mono(bar, "On this page ⌄", W - 170, 16, { size: 12.5, color: K.mut });
+  article(f, 64, 148, 640, false);
   return f;
 }
