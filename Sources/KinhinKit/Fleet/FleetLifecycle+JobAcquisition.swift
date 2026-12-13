@@ -48,7 +48,7 @@ extension FleetEngine {
                 if failures >= Self.acquireAlertAfter {
                     await setAcquisitionAlert(
                         forge,
-                        "cannot take \(forge.name) jobs for \(forge.account ?? forge.name), so they wait: "
+                        "cannot take \(forge.name) jobs for \(forge.account), so they wait: "
                             + error.localizedDescription)
                 }
             }
@@ -85,7 +85,7 @@ extension FleetEngine {
 
     /// The status alert, also sent to the alert webhooks, for an account whose jobs cannot be taken; nil clears it.
     private func setAcquisitionAlert(_ forge: any ForgeWithJobAcquisition, _ message: String?) async {
-        let source = "jobs.\(forge.account ?? forge.name)"
+        let source = "jobs.\(forge.account)"
         await statusBox.modify { $0.setAlert(source, message) }
     }
 }

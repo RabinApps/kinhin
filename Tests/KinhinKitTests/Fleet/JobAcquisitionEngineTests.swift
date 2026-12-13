@@ -77,6 +77,8 @@ final class JobAcquisitionEngineTests: XCTestCase {
 
         api.failing = false
         try await waitUntil(timeout: 20) { await !alerted() }
+        // Its instance keeps asking for jobs, and the stub handler is shared with the tests that follow.
+        await engine.stop()
     }
 
     /// The job was taken elsewhere or cancelled while the instance booted: the idle instance is surplus.
