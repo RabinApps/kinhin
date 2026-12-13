@@ -8,12 +8,13 @@ extension RunCommands {
             fail("no daemon is installed — run `kinhin daemon install`", exit: .needsAttention)
         }
         let timeout: Duration? = force ? nil : .seconds(600)
-        let restart = Task { try await Daemon.restart(drainTimeout: timeout) }
+        let restart = Task<String?, Error> { try await Daemon.restart(drainTimeout: timeout) }
         // A closed terminal or a `kill` must lift the drain as Ctrl-C does, not leave the daemon starting nothing.
         let sources = [SIGHUP, SIGTERM].map { InterruptBridge.install(on: $0, cancel: { restart.cancel() }) }
         defer { sources.forEach { $0?.cancel() } }
+        let version: String?
         do {
-            try await withTaskCancellationHandler {
+            version = try await withTaskCancellationHandler {
                 try await restart.value
             } onCancel: {
                 restart.cancel()
@@ -23,7 +24,7 @@ extension RunCommands {
         } catch {
             fail(error)
         }
-        print("daemon restarted")
+        print(version.map { "daemon restarted (version \($0))" } ?? "daemon restarted")
     }
 
     static func warnIfDaemonDiffers() async {

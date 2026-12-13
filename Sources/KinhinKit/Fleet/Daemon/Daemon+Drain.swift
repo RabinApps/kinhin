@@ -42,10 +42,31 @@ extension Daemon {
     struct RestartLink: Sendable {
         var status: @Sendable () async throws -> FleetStatus
         var send: @Sendable (RPCMethod) async throws -> Void
+        /// Asks the daemon that answers on the socket its version: the proof the new one came up.
+        var ping: @Sendable () async throws -> PingReply
+        /// The newest error line in the daemon log, to say why a daemon that did not come up exited.
+        var lastError: @Sendable () -> String?
 
         static let rpc = RestartLink(
             status: { try await RPCClient().perform { try $0.status() } },
-            send: { method in _ = try await RPCClient().perform { try $0.command(method) } })
+            send: { method in _ = try await RPCClient().perform { try $0.command(method) } },
+            ping: { try await RPCClient().perform { try $0.ping() } },
+            lastError: {
+                // A log that is missing or unreadable only means there is no error to quote.
+                let log = try? String(contentsOf: logFile, encoding: .utf8)
+                return lastErrorLine(inLog: log.map { String($0.suffix(65536)) } ?? "")
+            })
+    }
+
+    private static var logFile: URL { Paths.logsDirectory.appendingPathComponent("kinhin.log") }
+
+    /// The message of the last `[error]` line of a daemon log (its timestamp cut off), redacted; nil when there is none.
+    static func lastErrorLine(inLog log: String) -> String? {
+        let marker = " [error] "
+        guard let line = log.split(separator: "\n").last(where: { $0.contains(marker) }),
+            let range = line.range(of: marker)
+        else { return nil }
+        return Log.redact(String(line[range.upperBound...]))
     }
 
     /// Instances a restart would interrupt half-made. Running jobs are not among them: VM processes have their own
@@ -57,14 +78,19 @@ extension Daemon {
     /// Restarts the installed agent or unit. Unless `drainTimeout` is nil, it first holds back new instances and task
     /// runs and waits that long for the instances starting up and the tasks running. A task still running then fails
     /// the restart, which would lose it; a restart without a drain cancels the runs first. Pause and stop survive the restart.
-    public static func restart(drainTimeout: Duration?, shell: ShellRunning = Shell()) async throws {
+    /// Then it waits for the new daemon to answer over RPC and returns the version it reports, or throws
+    /// `notAnswering` when none does in time (a daemon that exits at startup, such as on an unreadable token, is
+    /// respawned by launchd and never answers).
+    @discardableResult
+    public static func restart(drainTimeout: Duration?, shell: ShellRunning = Shell()) async throws -> String? {
         try await restart(drainTimeout: drainTimeout, shell: shell, link: .rpc, handoffURL: RestartHandoff.url)
     }
 
+    @discardableResult
     static func restart(
         drainTimeout: Duration?, shell: ShellRunning, link: RestartLink, handoffURL: URL,
-        pollInterval: Duration = .seconds(2)
-    ) async throws {
+        pollInterval: Duration = .seconds(2), verifyTimeout: Duration = .seconds(90)
+    ) async throws -> String? {
         var before: FleetStatus?
         do {
             before = try await link.status()
@@ -113,6 +139,27 @@ extension Daemon {
             }
             throw error
         }
+        return try await waitForNewDaemon(link: link, timeout: verifyTimeout, pollInterval: pollInterval)
+    }
+
+    /// Polls until a daemon answers a ping. The old one is gone by now (the restart killed it), so any answer is the
+    /// new daemon's.
+    private static func waitForNewDaemon(
+        link: RestartLink, timeout: Duration, pollInterval: Duration
+    ) async throws -> String? {
+        let deadline = ContinuousClock.now + timeout
+        while true {
+            do {
+                return try await link.ping().version
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                Log.debug("daemon", "the restarted daemon does not answer yet: \(error.localizedDescription)")
+            }
+            guard ContinuousClock.now < deadline else { break }
+            try await Task.sleep(for: pollInterval)
+        }
+        throw DaemonError.notAnswering(lastError: link.lastError())
     }
 
     /// Returns the call that undoes the hold, or nil when nothing was changed. A daemon from before `drain` is
