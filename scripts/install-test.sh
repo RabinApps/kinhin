@@ -1,7 +1,7 @@
 #!/bin/bash
 # Exercises scripts/install.sh against a fake, signed release served over file://, with every destination in a temp
 # folder: command line install, upgrade, rollback, retention, the refusals, uninstall, and on macOS the app path.
-# Also checks scripts/stamp-version.sh. Needs OpenSSL 3 (the signature cases) and, on macOS, `cc`.
+# Also checks scripts/stamp-version.sh. Needs OpenSSL 3 or newer (the signature cases) and, on macOS, `cc`.
 #
 #   scripts/install-test.sh
 set -uo pipefail
@@ -29,7 +29,7 @@ refused() {
 }
 
 OPENSSL=""
-for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+for candidate in openssl /opt/homebrew/opt/openssl@{3,4}/bin/openssl /usr/local/opt/openssl@{3,4}/bin/openssl; do
     if [[ "$("$candidate" version 2>/dev/null)" =~ ^OpenSSL\ [3-9]\. ]]; then OPENSSL="$candidate"; break; fi
 done
 [[ -n "$OPENSSL" ]] || { echo "install-test: OpenSSL 3 or newer is required" >&2; exit 1; }
