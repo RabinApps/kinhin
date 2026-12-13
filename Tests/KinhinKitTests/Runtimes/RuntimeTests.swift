@@ -112,17 +112,11 @@ final class RuntimeTests: XCTestCase {
     }
 
     func testHealthMapsTartStates() async {
-        // The real probe runs against this machine's tart; only the mapping
-        // shape is asserted via a missing-binary runtime probe result.
-        let runtime = TartRuntime(tart: FakeTart(), bootTimeout: { 300 })
+        // A configured binary that is not there: the probe never starts the user's real tart (issue #240).
+        let runtime = TartRuntime(tart: FakeTart(), bootTimeout: { 300 }, tartPath: "/nonexistent/kinhin-test-tart")
         let health = await runtime.health()
-        // On a dev machine with tart installed this is .ready; either way the
-        // health value must be one of the defined states.
-        switch health {
-        case .ready, .missing, .broken:
-            break
-        }
-        _ = health.isReady
+        XCTAssertEqual(health, .missing(tool: "tart", fix: TartHealthProbe.installCommand))
+        XCTAssertFalse(health.isReady)
     }
 
     func testHealthProbesTheConfiguredTartPath() async throws {

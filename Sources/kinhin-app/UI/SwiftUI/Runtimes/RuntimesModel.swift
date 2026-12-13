@@ -30,6 +30,9 @@ final class RuntimesModel: ConfigFormModel {
     /// assertions are exact instead of machine-dependent).
     @ObservationIgnored var hostSnapshot: () -> HostResources = { ResourceProbe().snapshot() }
 
+    /// What the health pass and the container image listing run on.
+    let probeShell: any ShellRunning = RuntimeProbes.shell
+
     // MARK: - Read state
 
     private(set) var viewModel: RuntimesPaneViewModel?
@@ -177,7 +180,7 @@ final class RuntimesModel: ConfigFormModel {
 
         // Health pass: probe each enabled pool's runtime concurrently.
         let withHealth = await RuntimesPaneViewModel.load(
-            configYAML: yaml, host: host, reserve: parsed.reserve, loadHealth: true)
+            configYAML: yaml, host: host, reserve: parsed.reserve, loadHealth: true, shell: probeShell)
         guard withHealth != fast else { return }  // nothing changed; no flicker
         viewModel = withHealth
         refreshBudgetPreviews(budget: currentRuntimeConfig?.budget ?? [:])
@@ -249,8 +252,8 @@ final class RuntimesModel: ConfigFormModel {
     @ObservationIgnored var containerPoolImageListing: Task<Void, Never>?
     @ObservationIgnored var containerPoolImageGeneration = 0
     /// The local Apple container image names (tests inject a listing). Throws when the CLI cannot list them.
-    @ObservationIgnored var listContainerImages: () async throws -> [String] = {
-        try await AppleContainerRuntime().listedImageNames()
+    @ObservationIgnored lazy var listContainerImages: () async throws -> [String] = { [probeShell] in
+        try await AppleContainerRuntime(shell: probeShell).listedImageNames()
     }
     /// Confirms removing a container pool. Real UI shows an alert; tests answer for it.
     @ObservationIgnored var confirmRemoval: (_ title: String, _ message: String, _ button: String) -> Bool = {

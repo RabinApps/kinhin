@@ -73,6 +73,8 @@ public final class FleetEngine: Sendable {
     let runnerDirectory: RunnerDirectory
     /// Timings of the liveness check and the orphan sweep.
     let watchdog: Watchdog
+    /// See `Dependencies.benchmarkShell`.
+    let benchmarkShell: ShellRunning
     /// First-seen times of instances with no record (see `sweepOrphans`).
     let orphanState = Mutex(OrphanState())
     /// Recovered instances held until their forge answers, and when each was first held (`FleetAdoption.swift`).
@@ -211,6 +213,7 @@ public final class FleetEngine: Sendable {
         self.spawnPacer = SpawnPacer(interval: dependencies.spawnStagger)
         self.exitWatchInterval = dependencies.exitWatchInterval
         self.watchdog = dependencies.watchdog
+        self.benchmarkShell = dependencies.benchmarkShell
         self.runnerDirectory = RunnerDirectory(ttl: dependencies.runnerCacheTTL ?? dependencies.exitWatchInterval * 5)
         // The primary GitHub account attaches immediately under its account
         // name as an unverified placeholder: demand polling and the reconcile
@@ -355,6 +358,8 @@ extension FleetEngine {
         var projectBake: ProjectImageBuilder.Bake?
         /// Healing fixes outside the engine; `.inert` unless production wiring says otherwise.
         public var healingHost: HealingHostActions = .inert
+        /// What a benchmark started through this engine runs host commands on (tests inject a fake).
+        var benchmarkShell: ShellRunning = Shell()
         /// The host CPU and RAM the pressure signal reads; the live probe unless a test replaces it.
         public var hostUsageSampler: any HostUsageSampling = HostUsageProbe()
         /// Registry access for image updates; nil → the engine never checks (tests).

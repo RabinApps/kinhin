@@ -33,7 +33,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // One worker in CI: with two, the kinhin-large runner VM lost contact with GitHub partway through the full suite
+  // ("the self-hosted runner lost communication", run 49004877983). Raise it with E2E_WORKERS once the runner has room.
+  workers: process.env.CI ? Number(process.env.E2E_WORKERS ?? 1) : undefined,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : [['list']],
   timeout: 30_000,
   expect: { timeout: 7_000, toHaveScreenshot: { maxDiffPixelRatio: 0.01 } },

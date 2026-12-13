@@ -51,7 +51,9 @@ final class ContainersModel {
         AlertKit.confirm(title: title, message: message, confirmTitle: button, destructive: true)
     }
     /// Builds the manager for a tool (tests inject a fake shell).
-    @ObservationIgnored var makeManager: (ContainerTool) -> ContainerManager = { ContainerManager(tool: $0) }
+    @ObservationIgnored var makeManager: (ContainerTool) -> ContainerManager = {
+        [shell = RuntimeProbes.shell] in ContainerManager(tool: $0, shell: shell)
+    }
     /// The named container pool of the fleet instance with this id (its container's name), from the latest fleet
     /// status; nil when the instance is unknown or not in a named pool. The window wires it to the fleet.
     @ObservationIgnored var poolOfInstance: (String) -> String? = { _ in nil }
