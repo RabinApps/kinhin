@@ -136,7 +136,8 @@ The built image is kept (`kinhin-firewall-init` or `kinhin-firewall` in the imag
 
 **Limits:**
 
-- The host's addresses are read when a container starts. A public address it gets later is not blocked.
+- The host's addresses are read when a container starts. A public address it gets later is not blocked. Every address
+  but `127.0.0.0/8` counts, one on the loopback interface included: a Linux host answers on it.
 - Not covered: a public address that leads back into your network (your router's WAN address with port forwarding),
   and public-range addresses reached through a VPN's routes rather than a network this machine is on.
 - A container with `runner_sandbox: true` also has `SYS_ADMIN`, for kinhin to build the sandbox. The job runs without
@@ -233,9 +234,6 @@ deprecated by Apple. kinhin's settings were checked on Apple Silicon with macOS 
 
 ### A separate macOS user
 
-> **Not verified on a real Mac yet.** The install, the sudoers rule and a run as a sandbox user have unit tests against a
-> fake system only (`visudo -cf` accepts the rule). Nothing below has been attacked live.
-
 A task that Seatbelt confines but that runs as you can still read the environment and arguments of your other processes.
 Only another user, or a VM, stops that. `isolation: strict` with `runtime: sandboxed` therefore runs the task under `srt`
 as a user of its own, and is refused until you have installed those users once:
@@ -255,10 +253,14 @@ other kinhin code runs as root. It creates:
 - `/private/var/kinhin-sandbox`: a root-owned record of what it made, one home per user (mode 0700) and one lock file per
   user that only you can open;
 - `/private/etc/sudoers.d/kinhin-sandbox`, checked with `visudo` before it is put in place. It lets you, and only you,
-  run `/bin/bash --noprofile --norc -s` as those users and nobody else, without a password.
+  run one command per sandbox user as root without a password, spelled out in full with no wildcard:
+  `/bin/launchctl asuser <uid> /usr/bin/sudo -n -H -u <user> /bin/bash --noprofile --norc -s`. That moves to the sandbox
+  user's own `launchd` domain, which only root can do, and leaves root for that user before the shell reads anything.
 
 It refuses to go on if a user, group or rule of those names exists that kinhin did not create, and `uninstall` removes
-only what is still as `install` made it.
+only what is still as `install` made it. The rule is put in place only if `sudo visudo -c` accepts your whole sudo
+configuration with it, so another file in `sudoers.d` with the wrong mode stops the install at its last step: fix that
+file and run `install` again.
 
 The sandbox users cannot read your home folder, so **Node, ripgrep and `srt` must be installed system-wide**, in
 `/usr/local` or `/opt/homebrew`. One under your home (nvm, mise, fnm, `n`, a Homebrew in `~`) is not used, and neither is
@@ -273,8 +275,10 @@ what a killed kinhin left is cleaned at the daemon's next sweep.
 Limits of this tier:
 
 - The kernel is shared, and whatever every user of the Mac can read is readable, subject to the sandbox's own rules.
-- A run started with `sudo` stays in your login session's service namespace. Seatbelt limits which services a task can
-  look up; whether the clipboard and other per-session services are all out of reach has not been checked.
+- **A task can start a job of yours that `launchd` has already loaded,** by its name, also suspended. macOS lets every
+  local user do that, and `srt` cannot forbid it. The job runs your program with your arguments, and the task can
+  neither give it any nor read what it does. It cannot restart, signal, stop, disable or remove your jobs, or read your
+  `launchctl setenv` variables. Only a VM closes this.
 - Any program running as you can use the sudoers rule to run a shell as a sandbox user. That user has no rights of its
   own, but such a program can read what a running task holds.
 
@@ -309,11 +313,12 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
 | --- | --- | --- |
 | Task sandbox (`srt` 0.0.83) | Decoy SSH key, unlisted home files, support directory, sibling run and its secret files, Keychain item; writes outside the run and to shared caches; detached processes; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts, another run's proxy; git hooks; `/var/tmp`; files by device and inode; the clipboard server, `cfprefsd`, Spotlight and the `container` service; nesting a sandbox; a process that keeps forking | Reading other processes' environment (`env:`, not secrets); the `.git` rename; reading and planting files in the temp directory under `xcode`; printing the launchd session, starting a loaded agent and disabling one |
-| Task sandbox as a sandbox user | Not attacked yet: unit tests with a fake system only | Unknown |
+| Task sandbox as a sandbox user (macOS 26 in a VM) | Your processes' arguments and environment (`ps`, `KERN_PROCARGS2`), files in shared temp folders, a named pasteboard, a throwaway Keychain, signals, another sandbox user's home, `sudo`; your `launchd` jobs and variables; files, shared memory, `cron`, jobs and preferences left for the next run; the sudoers rule with other arguments, users and ids | Starting a loaded job of yours |
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | TCP and UDP to this Mac through the gateway and at its own addresses, its LAN address included; TCP to its IPv6 addresses and IPv6 multicast; a second `strict` VM over IPv4, IPv6 and ping. The internet and SSH from the Mac still work (IPv6 does not, in either direction). IPv4 multicast was checked by hand | Nothing tried |
 | `strict` (Apple containers, `container` 1.7.1, Ubuntu 24.04) | Another instance's files, processes and ports; capabilities; mounts. As root: this Mac's addresses and gateway (TCP, UDP), private, link-local and a stand-in public host address, IPv6 multicast, raw and packet sockets, vsock, `nft` flush and add; a connection into the container from this Mac. Public DNS and HTTPS still work | Nothing found. A real LAN host was not probed |
-| `strict` (Docker, Docker Desktop's Linux VM standing in for a Linux host) | This Mac's addresses, the bridge gateway, metadata; a packet socket; flushing the rules; public HTTPS still works | Nothing found. **Not run on a real Linux host** |
+| `strict` (Tart, Ubuntu guest, Softnet 0.26.0) | This Mac at its own addresses over IPv4 and IPv6, and a second `strict` VM over IPv4, IPv6 and ping. The internet still works | Nothing tried |
+| `strict` (Docker on Ubuntu 24.04 in a VM: Docker 29, rootful and rootless, arm64 and emulated amd64) | As root: the host's addresses (one on its loopback interface included), the bridge gateway, metadata, a sibling container, IPv4-mapped IPv6, ping, raw, packet and vsock sockets; flushing the rules; mounts and the Docker socket; a connection from a sibling. Public HTTPS still works | Nothing found. A real LAN host was not probed |
 
 `scripts/check.sh` lets the live tests skip when what they need is missing. `scripts/hostile.sh` runs them all and fails
 if any skips, naming what is missing; it is part of [cutting a release](releasing.md). It needs `srt` (`KINHIN_SRT` names
@@ -324,6 +329,7 @@ one that is not on `PATH`), the sandbox users, `KINHIN_HOSTILE_GUEST_IMAGE` set 
 any other VM is running: stop the fleet first. Another VM has been seen to shut down when a test VM stopped beside it,
 and why is not known.
 
-**Not attacked:** Tart Linux VMs, Docker on a Linux host, rootless Docker, amd64 containers, host routes, real runner
-agents, other devices on the LAN, kernel or hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
+**Not attacked:** amd64 on real amd64 hardware, amd64 Apple containers, host routes, real runner agents, other devices
+on the LAN, kernel or hypervisor exploits, and any hardware, macOS or Linux version other than those above. For those,
+kinhin makes no claim that a tier
 holds against a hostile job. See [Security](security.md#known-limits).
