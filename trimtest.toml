@@ -6,6 +6,8 @@ on_unobserved = "full"
 # Files no Swift test reads, so editing one must not force a full run. A test that does reach one still runs. Keep out of
 # this list anything tests load from the repository (video/themes, video/music, the video demos, docs/telemetry,
 # scripts/install.sh, scripts/golden).
+# The website's TypeScript tests do not depend on this: trimtest only runs the Swift package (max_depth above), and
+# .github/workflows/docs.yml runs the typecheck, unit tests and Playwright suite for every website/ change.
 unobserved_exclude = [
     "skills/**",
     "website/**",
