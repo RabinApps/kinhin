@@ -17,7 +17,7 @@ struct IsolationView: View {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
                     Banner(
-                        "Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed.",
+                        "Only partly tested against hostile jobs, and some attacks on the sandbox succeed.",
                         kind: .warn)
                     levels
                     jobs

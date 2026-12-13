@@ -112,17 +112,18 @@ nothing is sent to it. On Tart's default shared network a hostile job in another
 - **A sandboxed task that runs as your user can ask your launchd session** for its services and `launchctl setenv`
   variables, start an agent that is already loaded, and disable your agents, which outlasts the run
   ([Isolation](isolation.md#tier-b-the-task-sandbox)).
-- **A sandboxed task's `xcode` profile reads and writes your user's temp directory**, which your apps share. A name in `network:` that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **A sandboxed task that runs as your user reads and writes your temp directory under the `xcode` profile**, which your apps share. A name in `network:` that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **`shared` and `none` Apple containers reach your LAN and this Mac,** and each other. A `strict` one has its own network and a
   [firewall](isolation.md#the-network-of-a-strict-container) that leaves it the public internet only; that page lists what
   the firewall does not cover.
 - **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)).
 - **Task VMs and containers:** one left by a crashed process runs until the next sweep (the daemon sweeps every minute), and a `shared` Apple container can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
 - **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
-- **The sandbox users' sudoers rule lets any program running as you start a shell as one of them**, without a password ([Isolation](isolation.md#a-separate-macos-user)). They have no rights of their own. `sudo kinhin sandbox install` runs the binary you name as root once; no other kinhin code does.
+- **The sandbox users' sudoers rule lets any program running as you start a shell as one of them**, without a password ([Isolation](isolation.md#a-separate-macos-user)). They have no rights of their own. `sudo kinhin sandbox install` and `uninstall` run the binary you name as root; no other kinhin code does.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
 - **Softnet alone leaves this Mac's ports reachable.** With `tart_softnet: true` under `shared` or `none`, a job can
-  connect to any port on the Mac through the VM's gateway, and send it multicast. `strict` VMs are cut off from both.
+  connect to any port on the Mac through the VM's gateway, and send it multicast. `strict` VMs are cut off from multicast
+  and from every port but DNS and DHCP.
 - **Isolation is only partly verified against hostile jobs.** The task sandbox (also as a sandbox user),
   `runner_sandbox`, strict Apple containers, the Docker firewall on a Linux host, and a strict Tart VM's reach to this
   Mac and to a second VM were attacked on one Mac and in VMs on it. Host routes and other devices on the LAN were not

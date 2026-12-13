@@ -96,8 +96,9 @@ value out of both:
 
 kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why. So a
 `strict` task with `runtime: sandboxed` fails, naming the install command, until the sandbox users are installed. That
-tier has not been [verified on a real Mac](isolation.md#a-separate-macos-user). `kinhin task list` shows where each task
-runs (`sandbox user`, `sandbox`, `VM`, `container`); the app shows both sandbox kinds as **Sandboxed**.
+tier was [attacked](isolation.md#what-is-verified) in a macOS 26 VM only. `kinhin task list` shows where each task runs
+(`sandbox user`, `sandbox`, `VM`, `container`); the app says **Sandbox user** or **Sandbox (you)** for the two sandbox
+kinds.
 
 ### VM and container runs
 
@@ -141,6 +142,18 @@ brew install node ripgrep && npm install -g @anthropic-ai/sandbox-runtime@0.0.83
 `kinhin doctor` checks these when a task or host route needs them. A task that runs as a sandbox user needs them
 installed system-wide, not under your home. What the sandbox protects, and what it does not, is
 in [Isolation](isolation.md#tier-b-the-task-sandbox). Read it before running anything you do not trust there.
+
+A `strict` sandboxed task also needs the sandbox users, installed once:
+
+```bash
+sudo "$(command -v kinhin)" sandbox install   # add --dry-run (no sudo needed) to see what it would do
+```
+
+It creates hidden users and a sudoers rule, copies the `kinhin` you ran to `/private/var/kinhin-sandbox/bin` and adds a
+line per user to `/etc/passwd`. If `kinhin sandbox status` says the users were installed by an older build, run
+`install` again. These runs have no connection to `launchd`, so `launchctl` and `open` do not work in them. With
+`profile: xcode`, `xcodebuild` runs with device lookup switched off. See
+[A separate macOS user](isolation.md#a-separate-macos-user).
 
 ## Running and watching tasks
 

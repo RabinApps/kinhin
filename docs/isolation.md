@@ -27,7 +27,7 @@ earlier releases did:
 | --- | --- | --- | --- |
 | Runners per VM | 1 | `runners_per_vm` | `runners_per_vm` |
 | Jobs per instance | 1, whatever `vm.ephemeral` says ([exception](#one-job-per-instance-has-an-exception)) | as configured | as configured |
-| Tart Softnet | required; the VM does not boot without it, and cannot reach this Mac | `tart_softnet` | `tart_softnet` |
+| Tart Softnet | required; the VM does not boot without it, and reaches only DNS and DHCP on this Mac | `tart_softnet` | `tart_softnet` |
 | Shared toolchain cache | not mounted | a private copy per instance; writes are discarded | the cache itself, writable |
 | `runner_user_sudo` | ignored | applies | applies |
 | Linux containers | capabilities dropped to a short list; Docker also sets `no-new-privileges` | runtime defaults | runtime defaults |
@@ -159,9 +159,9 @@ lightweight VM. CI jobs use this by default, and so do [tasks](tasks.md#where-a-
 **Does not protect against:**
 
 - **The LAN and this Mac, outside `strict`.** Softnet is required for `strict` Tart VMs, which are also cut off from
-  every port on this Mac and from multicast. Softnet alone (`tart_softnet: true` under `shared` or `none`) leaves the
-  Mac's ports reachable through the gateway. `strict` Apple containers have a [firewall](#the-network-of-a-strict-container);
-  `shared` and `none` containers reach your LAN and this Mac.
+  multicast and from every port on this Mac except DNS and DHCP. Softnet alone (`tart_softnet: true` under `shared` or
+  `none`) leaves the Mac's ports reachable through the gateway. `strict` Apple containers have a
+  [firewall](#the-network-of-a-strict-container); `shared` and `none` containers reach your LAN and this Mac.
 - **Registration material in the guest.** A job can read the token its own runner registered with
   ([known limits](security.md#known-limits)).
 - **A hypervisor or kernel-level escape.** The boundary is only as strong as the Virtualization framework.
@@ -180,7 +180,7 @@ your own user; `isolation: strict` with `runtime: sandboxed` runs it as a [separ
 | --------- | --------------------------------------- | ------- |
 | `generic` (default) | nothing | only the task's `network:` hosts |
 | `node` | nothing | adds the npm registry |
-| `xcode` | your user's temp directory | only the task's `network:` hosts |
+| `xcode` | the temp directory of the user the task runs as | only the task's `network:` hosts |
 
 A run reads the system and its own directory, but nothing under `/Users`, `/Volumes`, `/private/tmp`, `/private/var/tmp`
 or `/private/var/folders` apart from the tools it runs from there (`node`, ripgrep, `srt` and toolchains on the `PATH`) and
@@ -221,8 +221,8 @@ resolves and builds from nothing.
   clients that use the sandbox's proxy. It sets `NO_PROXY` for loopback, so tell such a client otherwise (`curl --noproxy ''`,
   or unset `NO_PROXY`), and use the same name or address as the entry. An allowed name that resolves to a private (LAN)
   address is also dialed.
-- **The `xcode` profile reads and writes your user's temp directory,** which your apps and other `xcode` tasks share.
-  Xcode needs it. Use that profile only for code you trust.
+- **The `xcode` profile reads and writes your temp directory (as your own user),** which your apps and other `xcode`
+  tasks share. Xcode needs it. Use that profile only for code you trust.
 - **The kernel is shared,** CPU, memory and disk are not limited, and it is not isolation from other local processes.
 
 **git** works in the sandbox, including `git clone` and `git commit`. Writing hooks is denied, but a task can get around
@@ -246,8 +246,8 @@ kinhin sandbox status                                   # also part of `kinhin d
 sudo "$(command -v kinhin)" sandbox uninstall
 ```
 
-`install` runs as root, so it runs the `kinhin` binary you give `sudo`, which your own user may be able to change. No
-other kinhin code runs as root. It creates:
+`install` and `uninstall` run as root, so they run the `kinhin` binary you give `sudo`, which your own user may be able
+to change. No other kinhin code runs as root. `install` creates:
 
 - a group `_kinhinsb` and hidden users `_kinhinsb1`, `_kinhinsb2`, …, not in `staff`, with no password, no login shell
   and so no login keychain, with ids between 450 and 499;
@@ -271,9 +271,9 @@ refused. What goes with it:
   the system's certificate check (which the sandbox already blocked) and the like. Programs that carry their own
   certificates, such as `git` and Node, work as before.
 - `launchctl` and `open` do not work.
-- `xcodebuild` builds and tests with its device lookup switched off. With the `xcode` profile the run may also write
-  to `/private/tmp/TemporaryDirectory.*`, where Swift's linker step then works. Two `xcode` runs going at once could
-  pass each other files there; they are removed with the run's user.
+- With the `xcode` profile, `xcodebuild` builds and tests with its device lookup switched off, and the run may also
+  write to `/private/tmp/TemporaryDirectory.*`, where Swift's linker step then works. Two `xcode` runs going at once
+  could pass each other files there; they are removed with the run's user.
 
 If the sandbox users were installed before this, `kinhin sandbox status` says so: run `install` again.
 
@@ -318,8 +318,9 @@ kinhin also refuses a host route unless every account is scoped to a single repo
   `shared` as yourself).
 - Work that needs your real home folder or signing identities: `none`, knowingly.
 
-`kinhin doctor` and the app report the posture ([Security](security.md#check-your-settings-with-doctor)). Neither yet
-lists tasks that run `shared` or `none`.
+`kinhin doctor` and the app report the posture ([Security](security.md#check-your-settings-with-doctor)). `kinhin task
+list` shows where each task runs, and the app also lists the tasks that run with `isolation: none`; `kinhin doctor` does
+not.
 
 ## What is verified
 

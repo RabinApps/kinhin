@@ -4167,7 +4167,51 @@
       "comment" : "Tasks page banner; %@ is a task name"
     },
     "A task picks one with `profile:`, and adds hosts with `network:` and paths with `allow_read:`." : {
-      "comment" : "Card in SandboxProfileCard"
+      "comment" : "Card in SandboxProfileCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تختار المهمة واحدًا باستخدام `profile:`، وتضيف المضيفين باستخدام `network:` والمسارات باستخدام `allow_read:`."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Aufgabe wählt eines mit `profile:` und ergänzt Hosts mit `network:` und Pfade mit `allow_read:`."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea elige uno con `profile:` y añade hosts con `network:` y rutas con `allow_read:`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une tâche en choisit un avec `profile:`, puis ajoute des hôtes avec `network:` et des chemins avec `allow_read:`."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימה בוחרת אחד באמצעות `profile:`, ומוסיפה מארחים באמצעות `network:` ונתיבים באמצעות `allow_read:`."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’attività ne sceglie uno con `profile:` e aggiunge host con `network:` e percorsi con `allow_read:`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タスクは `profile:` で 1 つを選び、`network:` でホストを、`allow_read:` でパスを追加します。"
+          }
+        }
+      }
     },
     "A task runs on this Mac in a sandbox with its own home and temp folders." : {
       "comment" : "Text in IsolationView"
@@ -8340,7 +8384,51 @@
       "comment" : "Text in SandboxProfileCard"
     },
     "Cannot read your home folder or other volumes" : {
-      "comment" : "Text in IsolationView"
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكنه قراءة مجلد المنزل أو وحدات التخزين الأخرى"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kann weder deinen Benutzerordner noch andere Volumes lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede leer tu carpeta personal ni otros volúmenes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne peut pas lire votre dossier personnel ni les autres volumes"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא יכול לקרוא את תיקיית הבית או כרכים אחרים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non può leggere la tua cartella Inizio né altri volumi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームフォルダやほかのボリュームは読み取れません"
+          }
+        }
+      }
     },
     "cap %lld" : {
       "comment" : "Capacity table cell: the pool's instance cap"
@@ -28526,49 +28614,49 @@
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
     },
-    "Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed." : {
+    "Only partly tested against hostile jobs, and some attacks on the sandbox succeed." : {
       "comment" : "Banner in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية. لم تُختبر أجهزة Tart ولا Softnet، وتنجح بعض الهجمات على البيئة المعزولة."
+            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية، وتنجح بعض الهجمات على البيئة المعزولة."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur teilweise gegen feindliche Jobs getestet. Tart-VMs und Softnet nicht, und einige Angriffe auf die Sandbox gelingen."
+            "value" : "Nur teilweise gegen feindliche Jobs getestet, und einige Angriffe auf die Sandbox gelingen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probado solo en parte contra trabajos hostiles. Las VM de Tart y Softnet no, y algunos ataques al sandbox tienen éxito."
+            "value" : "Probado solo en parte contra trabajos hostiles, y algunos ataques al sandbox tienen éxito."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testé en partie seulement contre des jobs hostiles. Pas les VM Tart ni Softnet, et certaines attaques contre le bac à sable réussissent."
+            "value" : "Testé en partie seulement contre des jobs hostiles, et certaines attaques contre le bac à sable réussissent."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "נבדק רק בחלקו מול עבודות עוינות. מכונות Tart ו-Softnet לא נבדקו, וחלק מההתקפות על ארגז החול מצליחות."
+            "value" : "נבדק רק בחלקו מול עבודות עוינות, וחלק מההתקפות על ארגז החול מצליחות."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testato solo in parte contro job ostili. Le VM Tart e Softnet no, e alcuni attacchi alla sandbox riescono."
+            "value" : "Testato solo in parte contro job ostili, e alcuni attacchi alla sandbox riescono."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "悪意のあるジョブに対する検証は一部のみです。Tart VM と Softnet は未検証で、サンドボックスへの攻撃の一部は成功します。"
+            "value" : "悪意のあるジョブに対する検証は一部のみで、サンドボックスへの攻撃の一部は成功します。"
           }
         }
       }
@@ -29352,49 +29440,49 @@
         }
       }
     },
-    "partly run — Tart VMs, Softnet and Docker are not attacked (docs/isolation.md)" : {
+    "partly run — some attacks on the sandbox succeed (docs/isolation.md)" : {
       "comment" : "Diagnostics isolation row detail",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نُفِّذ جزئيًا — لم تُهاجَم أجهزة Tart ولا Softnet ولا Docker ‏(docs/isolation.md)"
+            "value" : "نُفِّذ جزئيًا — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "teilweise ausgeführt — Tart-VMs, Softnet und Docker werden nicht angegriffen (docs/isolation.md)"
+            "value" : "teilweise ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ejecutada en parte: no se atacan las VM de Tart, Softnet ni Docker (docs/isolation.md)"
+            "value" : "ejecutada en parte: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "exécutée en partie — les VM Tart, Softnet et Docker ne sont pas attaqués (docs/isolation.md)"
+            "value" : "exécutée en partie — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הורצה חלקית — מכונות Tart,‏ Softnet ו-Docker לא הותקפו (docs/isolation.md)"
+            "value" : "הורצה חלקית — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eseguita in parte — VM Tart, Softnet e Docker non vengono attaccati (docs/isolation.md)"
+            "value" : "eseguita in parte — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一部のみ実行 — Tart VM、Softnet、Docker は攻撃対象外です（docs/isolation.md）"
+            "value" : "一部のみ実行 — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
           }
         }
       }
@@ -42298,7 +42386,51 @@
       }
     },
     "The run’s own folder, its tools and what `allow_read:` names can still be read." : {
-      "comment" : "HintText in SandboxProfileCard"
+      "comment" : "HintText in SandboxProfileCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يظل بالإمكان قراءة مجلد التشغيل نفسه وأدواته وما يسميه `allow_read:`."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der eigene Ordner des Laufs, seine Werkzeuge und das in `allow_read:` Genannte bleiben lesbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se pueden seguir leyendo la carpeta de la ejecución, sus herramientas y lo que indique `allow_read:`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de l’exécution, ses outils et ce que désigne `allow_read:` restent lisibles."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עדיין אפשר לקרוא את התיקייה של ההרצה, את הכלים שלה ואת מה שמצוין ב-`allow_read:`."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restano leggibili la cartella dell’esecuzione, i suoi strumenti e ciò che è indicato in `allow_read:`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとのフォルダ、そのツール、`allow_read:` で指定したものは引き続き読み取れます。"
+          }
+        }
+      }
     },
     "The runtime list hasn't loaded yet. If this keeps happening, check that config.yaml exists and is valid (Settings → Files → Open config file)." : {
       "comment" : "Alert body"
@@ -42777,7 +42909,51 @@
       }
     },
     "This profile opens the temporary folder your apps share: use it for code you trust." : {
-      "comment" : "HintText in SandboxProfileCard"
+      "comment" : "HintText in SandboxProfileCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتح هذا الملف الشخصي المجلد المؤقت الذي تتشاركه تطبيقاتك: استخدمه للشيفرة التي تثق بها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil öffnet den temporären Ordner, den deine Apps gemeinsam nutzen: nur für Code verwenden, dem du vertraust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil abre la carpeta temporal que comparten tus apps: úsalo con código en el que confíes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil ouvre le dossier temporaire partagé par vos apps : réservez-le au code de confiance."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פרופיל זה פותח את התיקייה הזמנית המשותפת ליישומים שלך: להשתמש בו רק לקוד מהימן."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo profilo apre la cartella temporanea condivisa dalle tue app: usalo per codice di cui ti fidi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロファイルはアプリ共通の一時フォルダを開きます。信頼できるコードにだけ使ってください。"
+          }
+        }
+      }
     },
     "This removes its account and token." : {
       "comment" : "Text in ConnectView",
@@ -43647,7 +43823,51 @@
       }
     },
     "uid %@" : {
-      "comment" : "RowLabel in SandboxUsersCard"
+      "comment" : "RowLabel in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        }
+      }
     },
     "Undo" : {
       "comment" : "Edit menu item",

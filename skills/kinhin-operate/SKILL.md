@@ -72,7 +72,8 @@ than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files, not e
 argument, which a concurrent sandboxed task could read. Never ask the user to paste a secret value into the chat:
 `kinhin task set-secret ITEM` prompts for it.
 A `runtime: sandboxed` task under `isolation: strict` (the default) needs the sandbox users: check with
-`kinhin sandbox status`. Installing them takes `sudo`, so give the user the command and let them run it.
+`kinhin sandbox status`. Installing them, or installing again when it says they are from an older build, takes `sudo`,
+so give the user the command and let them run it.
 
 ## Safety
 

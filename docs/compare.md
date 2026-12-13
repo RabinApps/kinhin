@@ -235,8 +235,8 @@ An honest summary, with the roadmap for what is planned:
 - **No multi-Mac clustering or cloud burst.** One Mac is one fleet.
 - **Apple Silicon Mac hosts only.** No Intel Macs, Linux or Windows hosts.
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
-- **Tasks and isolation tiers are unreleased** ([Tasks](tasks.md), [Isolation](isolation.md)), and neither is verified
-  against hostile jobs.
+- **Tasks and isolation tiers are unreleased** ([Tasks](tasks.md), [Isolation](isolation.md)), and they are only partly
+  tested against hostile jobs.
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).
