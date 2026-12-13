@@ -61,12 +61,28 @@ are the throwing app-facing actions. Both:
    re-queued/dropped work coming back or draining.
 
 The engine operation itself lives on each queue-capable forge. GitHub (the only
-queue-capable forge today) is implemented through the GitHub client's
-`cancelWorkflowRun(ids:)` / `skipWorkflowRun(ids:)`. `EngineError.forgeNotFound`
+queue-capable forge today) works on whole workflow runs through the GitHub client's
+`requeueWorkflowRun(ids:)` / `skipWorkflowRun(ids:)`. `EngineError.forgeNotFound`
 is raised when the requested forge has no queue implementation.
 
-The in-VM work is unchanged — these operations only touch the forge's queue of
-queued jobs, never a running job or instance.
+On GitHub:
+
+- **Requeue** cancels each run holding queued jobs (`POST /repos/{repo}/actions/runs/{id}/cancel`), waits until GitHub
+  reports the run `completed` (a run that is still cancelling cannot be rerun; the wait is bounded, about a minute), then
+  reruns it (`POST /repos/{repo}/actions/runs/{id}/rerun`). The rerun queues the jobs again as a new attempt.
+- **Skip** cancels the run. GitHub has no call that skips a queued run (a run cannot be disabled, only a workflow can),
+  so cancelling is the closest real equivalent: the jobs never run, and the run ends as cancelled.
+- **A run with a job in progress is never touched.** GitHub can report a run `queued` while one of its jobs is already
+  `in_progress`, and a run listed `in_progress` can have queued sibling jobs. Cancelling either would kill the running
+  job, so before cancelling kinhin reads the run's jobs and leaves the run alone if any is in progress. Those runs are
+  neither requeued nor skipped; their waiting jobs stay in the queue. A job can still start in the moment between that
+  check and the cancel call, because GitHub has no atomic "cancel only if nothing started".
+- **A failure is reported, not swallowed.** A rejected cancel or rerun (no permission, run not found) or a run that
+  does not stop in time fails the operation with GitHub's error. The CLI exits non-zero and the app shows the alert
+  below; neither reports success.
+
+The in-VM work is unchanged: these operations only touch workflow runs that have not started, never a running job or
+instance.
 
 ## Adding a queue-capable forge
 
@@ -85,12 +101,14 @@ the concrete forge type; no fleet-controller change is needed. The requirements
 are:
 
 - `userRequeueQueuedJobs()` cancels the queued jobs matching the fleet's labels
-  and re-queues them downstream.
-- `userSkipQueuedJobs()` drops those jobs as skipped.
+  and queues them again.
+- `userSkipQueuedJobs()` drops those jobs (on GitHub by cancelling their run).
+- Both throw when the forge rejects the call, so the CLI and the app can report the failure.
 
-Only the client of that forge needs to answer `cancelWorkflowRun(ids:)` /
-`skipWorkflowRun(ids:)` (which accepts a run id — work with fine-grained
-granularity, not the job's numeric id) and return whether each was dropped.
+Only the client of that forge needs to answer `requeueWorkflowRun(ids:)` /
+`skipWorkflowRun(ids:)` (which accept a run id — work with fine-grained
+granularity, not the job's numeric id) and return whether every run was acted on (false when one was left alone
+because a job in it is running).
 
 ## UI and failure handling
 
@@ -116,8 +134,8 @@ in-process engine) the same way the Fleet tab does.
 | `kinhin status [--json]` | Show fleet status (queue depth, VMs, jobs). Attach to the daemon if running. |
 | `kinhin watch` | Live status view, refreshes every 2s. |
 | `kinhin daemon` | Run the headless daemon in the current terminal. |
-| `kinhin requeue <forge> [--yes]` | Cancel the fleet's queued jobs on a forge and re-queue them. Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
-| `kinhin skip <forge> [--yes]` | Mark the fleet's queued jobs on a forge as skipped. Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
+| `kinhin requeue <forge> [--yes]` | Cancel the fleet's queued jobs on a forge and queue them again (on GitHub: cancel, wait, rerun). Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
+| `kinhin skip <forge> [--yes]` | Drop the fleet's queued jobs on a forge (on GitHub: cancel their runs). Requires the daemon; prints the dry-run intent unless `--yes` confirms. |
 | `kinhin logs [-n N]` / `kinhin cleanup` | Logs and disk-reclamation commands. |
 
 ### Requeue and skip
@@ -144,6 +162,9 @@ or script.
 
 `Tests/KinhinAppTests/FleetRequeueSkipTests.swift` covers pending state, backend
 dispatch, refresh after success, failure surfacing, and the no-backend throw.
+`Tests/KinhinKitTests/Forges/GitHubQueueActionTests.swift` runs `GitHubForge` against a stubbed GitHub and asserts the
+real request methods and paths (cancel, wait, rerun, never `/disable`), that a run with an in-progress job gets no
+request, and that rejected calls and a run that will not stop throw.
 
 ## Verification and CI
 

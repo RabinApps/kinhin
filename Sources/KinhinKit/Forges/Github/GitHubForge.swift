@@ -160,15 +160,25 @@ struct GitHubForge: Forge {
 }
 
 extension GitHubForge: ForgeWithQueuedJobs {
+    /// Cancel each queued run and rerun it once it has stopped. Runs with a job already in progress are left alone,
+    /// so a failure (GitHub rejecting a call, a run that will not stop) is thrown, never swallowed.
     func userRequeueQueuedJobs() async throws {
-        let jobs = try await queuedJobs()
-        guard let queued = jobs as? [QueuedJob] else { throw EngineError.queueOperationUnavailable }
-        _ = try await client.cancelWorkflowRun(ids: queued.map { $0.runID })
+        let ids = try await queuedRunIDs()
+        guard !ids.isEmpty else { return }
+        _ = try await client.requeueWorkflowRun(ids: ids)
     }
 
+    /// GitHub has no way to skip a queued run, so skipping cancels it (its jobs never run).
     func userSkipQueuedJobs() async throws {
-        let jobs = try await queuedJobs()
-        guard let queued = jobs as? [QueuedJob] else { throw EngineError.queueOperationUnavailable }
-        _ = try await client.skipWorkflowRun(ids: queued.map { $0.runID })
+        let ids = try await queuedRunIDs()
+        guard !ids.isEmpty else { return }
+        _ = try await client.skipWorkflowRun(ids: ids)
+    }
+
+    /// The workflow runs holding this fleet's queued jobs, each once, oldest first.
+    private func queuedRunIDs() async throws -> [Int] {
+        let jobs = try await client.queuedJobs(matching: clientFilter).filter { countsAsFleets($0.labels) }
+        var seen = Set<Int>()
+        return jobs.map(\.runID).filter { seen.insert($0).inserted }
     }
 }

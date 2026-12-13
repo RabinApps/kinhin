@@ -822,4 +822,5 @@ private final class CancellationCheckingGitHub: GitHubServing, Sendable {
     }
     func cancelWorkflowRun(ids: [Int]) async throws -> Bool { true }
     func skipWorkflowRun(ids: [Int]) async throws -> Bool { true }
+    func requeueWorkflowRun(ids: [Int]) async throws -> Bool { true }
 }
