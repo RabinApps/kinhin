@@ -152,6 +152,23 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertNil(absent.capacity, "no parsed config → no capacity section (nothing to plan)")
     }
 
+    /// A capacity section from before `runnersPerVMIgnored` existed (an older daemon's report, the app's fixtures)
+    /// must still decode, as "nothing ignored".
+    func testCapacityDecodesWithoutTheRunnersPerVMIgnoredKey() throws {
+        let old = #"{"maxConcurrent": 4, "bindingConstraint": "cpu", "fits": true, "jobSlots": 8}"#
+        let section = try JSONDecoder().decode(DoctorReport.CapacitySection.self, from: Data(old.utf8))
+        XCTAssertEqual(section.jobSlots, 8)
+        XCTAssertFalse(section.runnersPerVMIgnored)
+
+        let new =
+            #"{"maxConcurrent": 4, "bindingConstraint": "cpu", "fits": true, "jobSlots": 4, "runnersPerVMIgnored": true}"#
+        let flagged = try JSONDecoder().decode(DoctorReport.CapacitySection.self, from: Data(new.utf8))
+        XCTAssertTrue(flagged.runnersPerVMIgnored)
+        // Round trip keeps the key.
+        let again = try JSONDecoder().decode(DoctorReport.CapacitySection.self, from: JSONEncoder().encode(flagged))
+        XCTAssertEqual(again, flagged)
+    }
+
     /// Regression (#243): doctor multiplied by the raw `runners_per_vm`, so strict isolation (the default) showed
     /// twice what `status` and the fleet enforce.
     func testJobSlotsApplyTheIsolationCapOnRunnersPerVM() async {
