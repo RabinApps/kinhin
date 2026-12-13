@@ -142,7 +142,7 @@ extension FleetEngine {
     /// engine itself as the fleet to pause.
     public func benchmarkEnvironment(root: URL = BenchmarkReportStore.defaultDirectory) -> BenchmarkEnvironment {
         BenchmarkEnvironment(
-            config: activeConfig, tart: tart, ssh: ssh, shell: Shell(), root: root,
+            config: activeConfig, tart: tart, ssh: ssh, shell: benchmarkShell, root: root,
             fleet: EngineFleetControl(engine: self))
     }
 }

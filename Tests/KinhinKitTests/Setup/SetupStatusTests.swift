@@ -275,7 +275,9 @@ final class SetupStatusTests: XCTestCase {
             image: "ci", provisionScript: try writeTempScript("apt-get install -y wget\n"))
         let computer = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-            config: .loaded(cfg), accountTokensStored: ["github": true])
+            config: .loaded(cfg), accountTokensStored: ["github": true],
+            containerHealth: .ready, containerImages: ["ci"], containerKernelInstalled: true,
+            dockerHealth: .ready, dockerImages: ["ci"])
         let status = await computer.compute()
         XCTAssertNil(status.checks.first { $0.id == "provision-script" })
         let docker = status.checks.first { $0.id == "docker-provision-script" }
@@ -293,7 +295,8 @@ final class SetupStatusTests: XCTestCase {
             pools: [.init(name: "android", image: "ci", provisionScript: "/nonexistent/pool-\(UUID()).sh")])
         let computer = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-            config: .loaded(cfg), accountTokensStored: ["github": true])
+            config: .loaded(cfg), accountTokensStored: ["github": true],
+            containerHealth: .ready, containerImages: ["ci"], containerKernelInstalled: true)
         let status = await computer.compute()
         XCTAssertNil(status.checks.first { $0.id == "container-provision-script" })
         let row = status.checks.first { $0.id == "container-provision-script-android" }

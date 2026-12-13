@@ -38,6 +38,7 @@ final class RuntimesBudgetTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-budget-\(UUID().uuidString).yaml")
     }

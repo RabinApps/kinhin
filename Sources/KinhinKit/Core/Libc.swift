@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // The few C calls whose names or types differ between Darwin and Glibc.
 #if canImport(Darwin)
@@ -59,6 +60,23 @@ extension Process {
             pthread_sigmask(SIG_SETMASK, &none, &saved)
             defer { pthread_sigmask(SIG_SETMASK, &saved, nil) }
         #endif
+        ProcessLaunchGuard.check(self)
         try run()
+    }
+}
+
+/// A seam for the test process: called with every `Process` started through `runWithClearSignalMask` (the shell
+/// runner and the detached `tart run` launches) just before it runs. Always nil in the product; the tests install a
+/// check that stops a real `tart`, `container` or `docker` from being started (`KinhinTestSupport.TestSandbox`).
+enum ProcessLaunchGuard {
+    private static let hook = Mutex<(@Sendable (Process) -> Void)?>(nil)
+
+    static func install(_ check: @escaping @Sendable (Process) -> Void) {
+        hook.withLock { $0 = check }
+    }
+
+    static func check(_ process: Process) {
+        let check = hook.withLock { $0 }
+        check?(process)
     }
 }

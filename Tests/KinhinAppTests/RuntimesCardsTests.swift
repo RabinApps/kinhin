@@ -30,6 +30,7 @@ final class RuntimesCardsTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-cards-\(UUID().uuidString).yaml")
     }

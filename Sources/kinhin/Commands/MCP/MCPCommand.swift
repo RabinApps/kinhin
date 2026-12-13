@@ -35,9 +35,15 @@ enum MCPCommand {
         AsyncStream { continuation in
             Thread.detachNewThread {
                 var reader = MCPLineReader()
-                // A read error ends the input like end of file: the client is gone.
-                while let chunk = try? FileHandle.standardInput.read(upToCount: 64 * 1024), !chunk.isEmpty {
-                    for item in reader.feed(chunk) { continuation.yield(item) }
+                // A raw `read` returns what has arrived. `FileHandle.read(upToCount:)` waits to fill its buffer on a
+                // pipe, holding every reply back while the client keeps stdin open.
+                var chunk = [UInt8](repeating: 0, count: 64 * 1024)
+                while true {
+                    let count = chunk.withUnsafeMutableBytes { read(STDIN_FILENO, $0.baseAddress, $0.count) }
+                    if count < 0, errno == EINTR { continue }
+                    // A read error ends the input like end of file: the client is gone.
+                    guard count > 0 else { break }
+                    for item in reader.feed(Data(chunk[0..<count])) { continuation.yield(item) }
                 }
                 for item in reader.finish() { continuation.yield(item) }
                 continuation.finish()

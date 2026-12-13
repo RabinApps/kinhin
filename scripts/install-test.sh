@@ -43,6 +43,10 @@ for tool in launchctl systemctl osascript open; do
     printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$tool" "$T" > "$T/stubs/$tool"
     chmod +x "$T/stubs/$tool"
 done
+# The installer runs under a clean PATH, so hand it the OpenSSL found above; otherwise its own find_openssl sees only
+# the system one (LibreSSL on macOS), skips the signature check and the signature cases fail.
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v "$OPENSSL")" > "$T/stubs/openssl"
+chmod +x "$T/stubs/openssl"
 
 # --- Fake releases ----------------------------------------------------------
 "$OPENSSL" genpkey -algorithm ed25519 -out "$T/key.pem" 2>/dev/null
