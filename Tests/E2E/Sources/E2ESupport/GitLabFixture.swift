@@ -132,6 +132,16 @@ public actor GitLabFixture: ForgeFixture {
         try await call("GET", "/projects/\(projectID)\(path)")
     }
 
+    /// A call to the runner API with only what a runner authentication token gives: no access token.
+    public func runnerCall(_ path: String, token: String) async throws -> Http.Response {
+        var body: [String: Any] = ["token": token]
+        if path == "jobs/request" {
+            body["info"] = ["name": "gitlab-runner", "version": "18.4.0", "executor": "shell", "features": [:]]
+        }
+        return try await Http.request(
+            "POST", "http://localhost:\(port)/api/v4/\(path)", body: try Http.encode(body), timeout: 90)
+    }
+
     /// The lines of GitLab's REST log (`api_json.log`) that mention `text`.
     public func apiLog(containing text: String) async -> [String] {
         let result = try? await Shell.run(

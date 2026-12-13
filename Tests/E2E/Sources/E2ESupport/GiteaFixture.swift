@@ -190,6 +190,35 @@ public actor GiteaFixture: ForgeFixture {
     /// The web port on this Mac, for requests a test makes itself (a replayed runner credential).
     public nonisolated var localURL: String { "http://localhost:\(port)" }
 
+    /// The repository's registration token, the one kinhin registers runners with.
+    public func registrationToken() async throws -> String {
+        var response = try await call("GET", "/repos/\(owner)/\(repo)/actions/runners/registration-token")
+        if response.status == 404 || response.status == 405 {
+            response = try await call("POST", "/repos/\(owner)/\(repo)/actions/runners/registration-token")
+        }
+        guard let token = (response.json as? [String: Any])?["token"] as? String else {
+            throw E2EError.failed("no registration token: \(response.status) \(response.text)")
+        }
+        return token
+    }
+
+    /// Opens an issue: how a test tells a waiting job to carry on.
+    public func openIssue(title: String) async throws {
+        let response = try await call(
+            "POST", "/repos/\(owner)/\(repo)/issues", body: try Http.encode(["title": title, "body": ""]))
+        guard response.ok else { throw E2EError.failed("issue failed: \(response.status) \(response.text)") }
+    }
+
+    /// Asks for a job as the runner a credential belongs to, the way `gitea-runner` does (Connect protocol, JSON).
+    public func fetchTask(uuid: String, token: String) async throws -> (status: Int, task: Bool, text: String) {
+        let response = try await Http.request(
+            "POST", localURL + "/api/actions/runner.v1.RunnerService/FetchTask",
+            headers: ["x-runner-uuid": uuid, "x-runner-token": token],
+            body: try Http.encode(["tasksVersion": "0"]))
+        let task = (response.json as? [String: Any])?["task"] != nil
+        return (response.status, task, String(response.text.prefix(200)))
+    }
+
     public func debugState() async -> String {
         var lines: [String] = []
         for path in ["/actions/runs", "/actions/jobs", "/actions/tasks", "/actions/runners"] {

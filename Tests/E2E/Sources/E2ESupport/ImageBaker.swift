@@ -80,8 +80,9 @@ public actor ImageBaker {
         return tag
     }
 
-    /// Removes every image this process baked.
+    /// Removes every image this process baked. `KINHIN_E2E_KEEP=1` keeps them.
     public func removeAll() async {
+        guard E2E.flag("KINHIN_E2E_KEEP") == nil else { return }
         for (key, tag) in baked {
             if key.hasPrefix(RuntimeKind.docker.rawValue) {
                 _ = try? await Shell.run("docker", ["rmi", "-f", tag], timeout: 120)

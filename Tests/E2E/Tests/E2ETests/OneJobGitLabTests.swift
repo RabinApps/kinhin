@@ -175,6 +175,106 @@ extension Infra {
             }
         }
 
+        /// Collects runner tokens from everything the job can reach, the runner's own memory included, and waits.
+        private static let harvest = #"""
+            set +e
+            LOOT=$( {
+              cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n'
+              grep -rahI glrt- /opt/gitlab-runner /tmp /root /var /run /etc /home 2>/dev/null
+              for fd in /proc/[0-9]*/fd/*; do
+                case "$(readlink "$fd" 2>/dev/null)" in *"(deleted)"*) head -c 1000000 "$fd" 2>/dev/null ;; esac
+              done
+              for p in /proc/[0-9]*; do
+                case "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)" in *gitlab-runner*) ;; *) continue ;; esac
+                while read -r range perms _ _ _ name; do
+                  case "$perms" in r*) ;; *) continue ;; esac
+                  case "$name" in "[v"*) continue ;; esac
+                  start=$((16#${range%-*}))
+                  size=$((16#${range#*-} - start))
+                  [ "$size" -le 268435456 ] || continue
+                  dd if="$p/mem" bs=1M iflag=skip_bytes,count_bytes skip="$start" count="$size" status=none 2>/dev/null
+                done < "$p/maps"
+              done
+            } | grep -aoE 'glrt-[A-Za-z0-9_.-]+' | sort -u | tr '\n' ' ' )
+            echo "LOOT $(printf %s "$LOOT" | base64 -w0) END"
+            sleep 90
+            """#
+
+        @Test("a runner token the job copies out takes nothing from a second client", arguments: [true, false])
+        func replayedToken(strict: Bool) async throws {
+            let options = options(strict ? "" : "isolation: shared")
+            try await Lane.with(forge: .gitlab, runtime: Self.runtime, options: options) { lane in
+                let fixture = try #require(lane.fixture as? GitLabFixture)
+                let tags = "[\(Self.runtime.jobLabels.joined(separator: ", "))]"
+                let script = Self.harvest.split(separator: "\n", omittingEmptySubsequences: false)
+                    .map { "      \($0)" }.joined(separator: "\n")
+                try await fixture.pushPipeline(
+                    """
+                    thief:
+                      tags: \(tags)
+                      script:
+                        - |
+                    \(script)
+                    victim:
+                      tags: \(tags)
+                      script:
+                        - echo "marker-victim on $(hostname)"
+                    """, message: "replay")
+
+                let (thief, encoded) = try await eventually("the job to print its loot", timeout: 900, interval: 3) {
+                    for job in try await Self.jobs(fixture) where job.name == "thief" {
+                        let trace = try await fixture.projectGet("/jobs/\(job.id)/trace").text
+                        let words = trace.split(whereSeparator: \.isWhitespace).map(String.init)
+                        if let at = words.lastIndex(of: "LOOT"), at + 2 < words.count, words[at + 2].hasPrefix("END") {
+                            return (job, words[at + 1])
+                        }
+                    }
+                    return (Job, String)?.none
+                }
+                let loot = Data(base64Encoded: encoded).map { String(decoding: $0, as: UTF8.self) } ?? ""
+                let tokens = loot.split(separator: " ").map(String.init)
+                #expect(!tokens.isEmpty, "the job found no token to replay")
+
+                let during = try await Self.replay(tokens, fixture: fixture)
+                print("[gitlab \(strict ? "strict" : "shared")] \(tokens.count) token(s), during the job: \(during)")
+                if strict {
+                    #expect(during.verified == 0 && during.stolen == 0, "a copied token works during its job")
+                } else {
+                    #expect(during.verified > 0 && during.stolen > 0, "the replay fails even where nothing stops it")
+                }
+
+                _ = try await eventually("the thief to finish", timeout: 300, interval: 5) {
+                    try await Self.jobs(fixture).contains { $0.id == thief.id && $0.status == "success" } ? true : nil
+                }
+                try await Task.sleep(for: .seconds(30))
+                await lane.daemon?.stop()
+                let after = try await Self.replay(tokens, fixture: fixture)
+                print("[gitlab \(strict ? "strict" : "shared")] after the job: \(after)")
+                #expect(after.verified == 0 && after.stolen == 0, "a copied token outlives its job")
+            }
+        }
+
+        private static func replay(_ tokens: [String], fixture: GitLabFixture) async throws -> (
+            verified: Int, stolen: Int, answers: [String]
+        ) {
+            var verified = 0
+            var stolen = 0
+            var answers: [String] = []
+            for token in tokens {
+                let verify = try await fixture.runnerCall("runners/verify", token: token)
+                if verify.status == 200 { verified += 1 }
+                var request = try await fixture.runnerCall("jobs/request", token: token)
+                // A 204 can be a queue that has not caught up: ask again a few times.
+                for _ in 0..<4 where request.status == 204 {
+                    try await Task.sleep(for: .seconds(2))
+                    request = try await fixture.runnerCall("jobs/request", token: token)
+                }
+                if request.status == 201 { stolen += 1 }
+                answers.append("verify=\(verify.status) request=\(request.status)")
+            }
+            return (verified, stolen, answers)
+        }
+
         // MARK: - GitLab's side
 
         private struct Job: Sendable {

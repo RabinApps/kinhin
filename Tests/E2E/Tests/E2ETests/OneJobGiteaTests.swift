@@ -26,22 +26,13 @@ enum OneJob {
 }
 
 extension Infra {
-    /// `isolation: strict` promises one job per runner: `kinhin` always registers a Gitea/Forgejo runner with
-    /// `--ephemeral`, and the agent always deletes its own `.runner` file the moment it is handed a task — before
-    /// the job's own script starts — whatever the server's answer was. So a job cannot read that credential at all
-    /// (checked below), on an enforced server or not: `--ephemeral` changes what the *server* does with the
-    /// identity, not what the local agent does with its own file.
-    ///
-    /// The real exploit is structural, not something job code can read and replay: on a server that does not honor
-    /// `--ephemeral` (Gitea < 1.24, Forgejo < 15), the runner process itself stays registered after its job, so a
-    /// second, unrelated queued job can be handed to the *same* runner — landing in the instance kinhin is about to
-    /// delete, which just ran a different job's code — before the idle-grace teardown catches up with it. On an
-    /// enforced server the runner is gone the moment its job ends, so the next job always lands on a fresh instance.
-    /// `maxRunners: 1` keeps exactly one instance alive at a time, so "the next job reuses the first job's instance"
-    /// is exactly what "took a second job" means here.
+    /// `isolation: strict` promises one job per runner. On Gitea 1.24+ and Forgejo 15+ the server removes an ephemeral
+    /// runner when its job ends, so the next job lands on a fresh instance. An older server ignores the flag and keeps
+    /// the runner's credential valid for good, so `strict` starts no runner for it. `OneJobReplayTests` attacks the
+    /// credential itself.
     @Suite("One job per runner: Gitea and Forgejo", .tags(.security), .enabled(if: OneJob.runtime.isAvailable))
     struct OneJobGiteaTests {
-        private static let warning = "one job per runner is not enforced"
+        private static let refusal = "isolation: strict refuses"
 
         /// Whether the job can find the runner's own registration file (its per-runner credential). `$E2E_EXTRA`
         /// carries the finding into the proof body.
@@ -50,13 +41,9 @@ extension Infra {
             E2E_EXTRA="credential_readable=$([ -n "$F" ] && echo yes || echo no)"
             """#
 
-        @Test("a second queued job cannot land on a runner that already ran one", arguments: OneJobServer.all)
+        @Test("each job gets its own runner", arguments: OneJobServer.all.filter(\.enforced))
         func secondJob(server: OneJobServer) async throws {
-            var options = Lane.Options()
-            options.forgeImage = server.image
-            options.maxRunners = 1
-            options.extraConfig = "healing:\n  auto: none"
-            try await Lane.with(forge: server.forge, runtime: OneJob.runtime, options: options) { lane in
+            try await Lane.with(forge: server.forge, runtime: OneJob.runtime, options: Self.options(server)) { lane in
                 let fixture = try #require(lane.fixture as? GiteaFixture)
                 let first = E2E.randomID() + E2E.randomID()
                 let second = E2E.randomID() + E2E.randomID()
@@ -72,27 +59,43 @@ extension Infra {
                 let firstWords = firstReport.split(separator: " ").map(String.init)
                 let credentialReadable = firstWords.first { $0.hasPrefix("credential_readable=") }
                 print("[\(server.image)] job 1: \(firstWords.last ?? firstReport)")
-                #expect(credentialReadable == "credential_readable=no", "a job could read its own runner's credential")
+                #expect(credentialReadable == "credential_readable=no", "a job could read its runner's .runner file")
 
                 let secondReport = try await fixture.awaitProof(nonce: second, timeout: 600)
                 let secondWords = secondReport.split(separator: " ").map(String.init)
-                let sameInstance = firstWords[1] == secondWords[1]
-                print(
-                    "[\(server.image)] job 1 host \(firstWords[1]), job 2 host \(secondWords[1]), "
-                        + "reused=\(sameInstance)")
-                let log = lane.sandbox.log()
-
-                if server.enforced {
-                    #expect(!sameInstance, "job 2 landed on job 1's runner on a server that enforces one job")
-                    #expect(!log.contains(Self.warning), "\(lane.logTail())")
-                } else {
-                    // This is the real limitation docs/security.md and docs/isolation.md describe: kinhin warns
-                    // about it, `doctor` reports it, and the second job can land on the first job's own instance.
-                    #expect(log.contains(Self.warning), "\(lane.logTail())")
-                    let doctor = try await lane.sandbox.kinhin(["doctor", "--json"])
-                    #expect(doctor.output.contains("one job per runner is not enforced"), "\(doctor.output)")
-                }
+                print("[\(server.image)] job 1 host \(firstWords[1]), job 2 host \(secondWords[1])")
+                #expect(firstWords[1] != secondWords[1], "job 2 landed on job 1's runner")
+                #expect(!lane.sandbox.log().contains(Self.refusal), "\(lane.logTail())")
             }
+        }
+
+        @Test(
+            "a server that cannot hold a runner to one job gets no runner",
+            arguments: OneJobServer.all.filter { !$0.enforced })
+        func refused(server: OneJobServer) async throws {
+            try await Lane.with(forge: server.forge, runtime: OneJob.runtime, options: Self.options(server)) { lane in
+                let fixture = try #require(lane.fixture as? GiteaFixture)
+                let nonce = E2E.randomID() + E2E.randomID()
+                try await fixture.pushWorkflow(
+                    name: "one-job", runtime: OneJob.runtime, nonce: nonce, script: fixture.proofScript(extra: ""))
+                _ = try await eventually("kinhin to say it refuses the server", timeout: 120, interval: 3) {
+                    lane.sandbox.log().contains(Self.refusal) ? true : nil
+                }
+                try await Task.sleep(for: .seconds(45))
+                #expect(try await fixture.proof(nonce: nonce) == nil, "a job ran on a refused server")
+                #expect(await Instances.running(OneJob.runtime, image: lane.image).isEmpty)
+                #expect(try await fixture.registeredRunners().isEmpty)
+                let doctor = try await lane.sandbox.kinhin(["doctor", "--json"])
+                #expect(doctor.output.contains("cannot limit a runner to one job"), "\(doctor.output)")
+            }
+        }
+
+        private static func options(_ server: OneJobServer) -> Lane.Options {
+            var options = Lane.Options()
+            options.forgeImage = server.image
+            options.maxRunners = 1
+            options.extraConfig = "healing:\n  auto: none"
+            return options
         }
     }
 }
