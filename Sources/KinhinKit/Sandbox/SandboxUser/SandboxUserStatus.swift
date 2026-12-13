@@ -114,7 +114,7 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
             }
             if problems.isEmpty, checkingSudo {
                 let probe = try await shell.run(
-                    SandboxSudoers.argv(user: account.name), input: Data("exit 0\n".utf8),
+                    SandboxSudoers.argv(account), input: Data("exit 0\n".utf8),
                     cwd: URL(fileURLWithPath: "/"), timeout: 30)
                 if !probe.succeeded {
                     problems.append("sudo would not run as \(account.name): \(probe.failureExcerpt)")

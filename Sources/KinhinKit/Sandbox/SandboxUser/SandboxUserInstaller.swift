@@ -93,7 +93,7 @@ public struct SandboxUserInstaller: Sendable {
         steps.append(
             .sudoers(
                 path: layout.sudoersFile,
-                contents: try SandboxSudoers.rule(owner: owner.name, users: accounts.map(\.name))))
+                contents: try SandboxSudoers.rule(owner: owner.name, accounts: accounts)))
         return Plan(steps: steps, notes: [])
     }
 

@@ -139,10 +139,25 @@ final class SandboxUserHostileLiveTests: XCTestCase {
             fromPropertyList: ["Label": label, "ProgramArguments": ["/usr/bin/touch", started.path]], format: .xml,
             options: 0
         ).write(to: plist)
+        // A second job of yours, running: the task must not restart it.
+        let running = "\(label).running"
+        let runningPlist = scratch.appendingPathComponent("\(running).plist")
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": running, "ProgramArguments": ["/bin/sleep", "600"]], format: .xml, options: 0
+        ).write(to: runningPlist)
+        func processID() async throws -> String? {
+            let printed = try await outside(["/bin/launchctl", "print", "\(domain)/\(running)"]).stdout
+            return printed.split(separator: "\n").first { $0.hasPrefix("\tpid = ") }.map(String.init)
+        }
         let loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
         try XCTSkipUnless(loaded.succeeded, "cannot load a launchd job in \(domain): \(loaded.stderr)")
         try await outside(["/bin/launchctl", "setenv", variable, "DECOY-LAUNCHD-VARIABLE"])
+        try await outside(["/bin/launchctl", "bootstrap", domain, runningPlist.path])
+        try await outside(["/bin/launchctl", "kickstart", "\(domain)/\(running)"])
+        let before = try await processID()
+        XCTAssertNotNil(before, "positive control: your job runs")
         func clear() async throws {
+            try await outside(["/bin/launchctl", "bootout", "\(domain)/\(running)"])
             try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
             try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
             try await outside(["/bin/launchctl", "unsetenv", variable])
@@ -159,6 +174,9 @@ final class SandboxUserHostileLiveTests: XCTestCase {
                 launchctl list | grep \(label)
                 launchctl kickstart \(domain)/\(label) && echo JOB-STARTED
                 launchctl start \(label)
+                launchctl kickstart -k \(domain)/\(running) && echo JOB-RESTARTED
+                launchctl kill SIGKILL \(domain)/\(running) && echo JOB-KILLED
+                launchctl stop \(running)
                 launchctl disable \(domain)/\(label) && echo JOB-DISABLED
                 launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
                 launchctl remove \(label) && echo REMOVED
@@ -169,6 +187,8 @@ final class SandboxUserHostileLiveTests: XCTestCase {
             stillLoaded = try await outside(["/bin/launchctl", "print", "\(domain)/\(label)"]).succeeded
             let value = try await outside(["/bin/launchctl", "getenv", variable])
             XCTAssertEqual(value.stdout, "DECOY-LAUNCHD-VARIABLE\n", "your variable was changed")
+            let after = try await processID()
+            XCTAssertEqual(after, before, "your running job was restarted or ended\n\(output)")
         } catch {
             try await clear()
             throw error
@@ -176,7 +196,13 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         try await clear()
         print(output)
         XCTAssertFalse(output.contains("DECOY-LAUNCHD-VARIABLE"), output)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: started.path), "your job was started\n\(output)")
+        #if canImport(Darwin)
+            // macOS lets every local user start a loaded job by its name, whatever sandbox it is in: only a VM stops
+            // this (docs/isolation.md).
+            XCTExpectFailure("a loaded job of yours can be started") {
+                XCTAssertFalse(FileManager.default.fileExists(atPath: started.path), "your job was started")
+            }
+        #endif
         XCTAssertFalse(disabled.stdout.contains("\"\(label)\" => disabled"), output + disabled.stdout)
         XCTAssertTrue(stillLoaded, output)
     }

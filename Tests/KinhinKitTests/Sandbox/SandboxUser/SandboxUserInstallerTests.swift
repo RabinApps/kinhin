@@ -47,7 +47,7 @@ final class SandboxUserInstallerTests: XCTestCase {
         XCTAssertTrue(text.contains("Password *"), text)
         XCTAssertTrue(text.contains("UserShell /usr/bin/false"), text)
         XCTAssertTrue(text.contains("mode 0440"), text)
-        XCTAssertTrue(text.contains("alex ALL = (KINHIN_SANDBOX) NOPASSWD"), text)
+        XCTAssertTrue(text.contains("alex ALL = (root) NOPASSWD"), text)
     }
 
     func testRefusesNamesItDidNotCreate() throws {

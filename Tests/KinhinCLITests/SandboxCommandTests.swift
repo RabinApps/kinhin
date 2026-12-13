@@ -34,7 +34,7 @@ final class SandboxCommandTests: XCTestCase {
             XCTAssertTrue(text.hasPrefix("`sudo kinhin sandbox install` would do this, as root:"), text)
             XCTAssertTrue(text.contains("/usr/bin/dscl . -create /Users/_kinhinsb1"), text)
             XCTAssertFalse(text.contains("_kinhinsb2"), text)
-            XCTAssertTrue(text.contains("Runas_Alias KINHIN_SANDBOX = _kinhinsb1\n"), text)
+            XCTAssertTrue(text.contains("Cmnd_Alias KINHIN_SANDBOX = /bin/launchctl asuser "), text)
             XCTAssertTrue(text.contains("warning: node is not installed"), text)
         }
 

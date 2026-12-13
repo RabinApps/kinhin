@@ -43,7 +43,7 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
     /// The scripts given to `sudo`, in order.
     private var scripts: [(user: String, script: String)] {
         shell.calls.filter { $0.contains("/usr/bin/sudo") }.map { call in
-            (call[6], call.last ?? "")
+            (call[call.firstIndex(of: "-u").map { $0 + 1 } ?? 0], call.last ?? "")
         }
     }
 

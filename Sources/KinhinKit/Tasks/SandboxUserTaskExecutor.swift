@@ -148,7 +148,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
                 // No timeout of its own: the runner enforces the task's timeout and cancels.
                 let result = try await Shell.$retainedOutputBytes.withValue(TaskOutputQueue.retainedBytes) {
                     try await executor.environment.shell.run(
-                        SandboxSudoers.argv(user: account.name), input: Data(script.utf8),
+                        SandboxSudoers.argv(account), input: Data(script.utf8),
                         cwd: URL(fileURLWithPath: "/"), timeout: TimeInterval(Int32.max),
                         onStdout: { chunk in
                             if let line = SandboxLimit.explanation(forOutput: chunk) {
@@ -180,7 +180,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
         -> ShellResult
     {
         try await environment.shell.run(
-            SandboxSudoers.argv(user: account.name), input: Data(script.utf8), cwd: URL(fileURLWithPath: "/"),
+            SandboxSudoers.argv(account), input: Data(script.utf8), cwd: URL(fileURLWithPath: "/"),
             timeout: timeout)
     }
 

@@ -24,14 +24,19 @@ final class SandboxUserLiveTests: XCTestCase {
         let mine = try await Shell().run(["/bin/ps", "eww", "-p", String(bystander.processIdentifier)])
         XCTAssertTrue(mine.stdout.contains(marker), "the control: you can read it")
 
+        // `srt` runs no `ps`, a setuid program, so the task asks the kernel (`KERN_PROCARGS2`) itself.
+        let count = [
+            #"/usr/bin/perl -e '$m = pack("i3", 1, 49, $ARGV[0]); $b = "\0" x 262144; $n = pack("Q", 262144);"#,
+            #"syscall(202, $m, 3, $b, $n, 0, 0); print scalar(() = $b =~ /$ARGV[1]/g), "\n"'"#,
+        ].joined(separator: " ")
         let task = TaskDefinition(
             name: "live",
             run: """
                 id -un
                 KINHIN_CONTROL=kinhin-own \(node) -e 'setTimeout(() => {}, 5000)' &
                 sleep 1
-                echo "own=$(ps eww -ax | grep -c 'KINHIN_CONTROL=[k]inhin-own')"
-                echo "yours=$(ps eww -ax | grep -c 'KINHIN_MARKER=[k]inhin-live')"
+                echo "own=$(\(count) $! 'KINHIN_CONTROL=kinhin-own')"
+                echo "yours=$(\(count) \(bystander.processIdentifier) 'KINHIN_MARKER=kinhin-live')"
                 ls \(SrtLauncher.quoted(NSHomeDirectory())) >/dev/null 2>&1 && echo home-readable || echo home-denied
                 cat "$KINHIN_SECRETS_DIR/TOKEN"; echo
                 echo "clipboard=$(pbpaste 2>/dev/null | wc -c | tr -d ' ')"
@@ -55,7 +60,7 @@ final class SandboxUserLiveTests: XCTestCase {
         XCTAssertEqual(code, 0, output)
         let lines = output.split(separator: "\n").map(String.init)
         XCTAssertTrue(lines.first?.hasPrefix("_kinhinsb") == true, output)
-        XCTAssertFalse(lines.contains("own=0"), "the control: the task can read its own user's variables: \(output)")
+        XCTAssertTrue(lines.contains("own=1"), "the control: the task can read its own user's variables: \(output)")
         XCTAssertTrue(lines.contains("yours=0"), "your variables are not readable: \(output)")
         XCTAssertTrue(lines.contains("home-denied"), output)
         XCTAssertTrue(lines.contains("live-secret"), output)
@@ -66,6 +71,29 @@ final class SandboxUserLiveTests: XCTestCase {
         for account in accounts {
             let left = try await Shell().run(["/usr/bin/pgrep", "-U", String(account.uid), "-x", "sleep"])
             XCTAssertEqual(left.exitCode, 1, "a background process survived: \(left.stdout)")
+        }
+
+        // The task's exit status comes back through `sudo`, `launchctl` and `sudo` again.
+        let failing = try await executor.start(
+            TaskExecutionRequest(
+                task: TaskDefinition(name: "live", run: "exit 7", runtime: .sandboxed),
+                runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
+        for await _ in failing.output {}
+        let failed = try await failing.wait()
+        await failing.destroy()
+        XCTAssertEqual(failed, 7)
+
+        // A cancelled run leaves nothing running.
+        let long = try await executor.start(
+            TaskExecutionRequest(
+                task: TaskDefinition(name: "live", run: "echo started; sleep 300", runtime: .sandboxed),
+                runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
+        for await chunk in long.output where chunk.contains("started") { break }
+        await long.cancel()
+        await long.destroy()
+        for account in accounts {
+            let left = try await Shell().run(["/usr/bin/pgrep", "-U", String(account.uid), "-x", "sleep"])
+            XCTAssertEqual(left.exitCode, 1, "a cancelled run's process survived: \(left.stdout)")
         }
     }
 }
