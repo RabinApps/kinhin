@@ -279,7 +279,10 @@ extension FleetEngine {
                 try await recordRuntime.execRegistration(id, ip: ip, script, timeout: 600)
             }
             try Task.checkCancellation()
-            noteOneJobEnforcement(id, forge: forge, stderr: result.stderr)
+            // A script that failed for another reason says nothing about the server.
+            if result.succeeded || result.stderr.contains(RunnerBootstrap.oneJobRefusedNote) {
+                noteOneJobEnforcement(id, forge: forge, stderr: result.stderr)
+            }
             guard result.succeeded else {
                 // Some bootstrap tools (the runner's config.sh) report errors on stdout.
                 let detail = result.stderr.isEmpty ? result.stdout : result.stderr
