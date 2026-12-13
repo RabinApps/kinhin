@@ -170,6 +170,7 @@ extension DoctorReportBuilder {
     /// Whether the file is owned by root with the set-user-ID bit, as Tart's Softnet setup leaves it.
     static func isSetUIDRoot(_ path: String) -> Bool {
         let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        // A file that cannot be read is reported as not set up, which only adds a warning.
         let attributes = try? FileManager.default.attributesOfItem(atPath: resolved)
         let owner = (attributes?[.ownerAccountID] as? NSNumber)?.intValue
         let mode = (attributes?[.posixPermissions] as? NSNumber)?.intValue ?? 0
