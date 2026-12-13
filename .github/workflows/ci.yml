@@ -139,13 +139,9 @@ jobs:
 
       - name: Installer tests (fake signed release, with the macOS app path)
         # Everything goes to temp folders, with launchctl, osascript and open stubbed. The signature cases need
-        # OpenSSL 3, which macOS does not ship; the `linux` job runs the tests either way.
-        run: |
-          if [ -x /opt/homebrew/opt/openssl@3/bin/openssl ] || openssl version | grep -q '^OpenSSL 3'; then
-            bash scripts/install-test.sh
-          else
-            echo "::warning::no OpenSSL 3 on this runner; the macOS installer tests were skipped"
-          fi
+        # OpenSSL 3 or newer, which macOS does not ship (the runner image gets it from Homebrew). The script finds it
+        # and fails without it: a skip would leave the macOS OpenSSL handling untested while the job stayed green.
+        run: bash scripts/install-test.sh
 
       - name: Build release products
         # Release-only code paths (KinhinTestSupport is testable-only) and the
