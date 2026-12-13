@@ -97,7 +97,10 @@ final class SandboxUserScriptsTests: XCTestCase {
         XCTAssertFalse(script.contains("kill -9 -1"), "this script is run here: it must end no processes")
         let result = try await bash(script)
         XCTAssertEqual(result.exitCode, 0, result.stdout + result.stderr)
-        XCTAssertEqual(result.stdout, secret + "\ndone\n")
+        // Linux's `sh` (dash) says it has no terminal when the supervisor turns job control on; macOS's does not.
+        let printed = result.stdout.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.hasSuffix("job control turned off") }
+        XCTAssertEqual(printed.joined(separator: "\n"), secret + "\ndone\n")
         let file = directory.secrets.appendingPathComponent("TOKEN")
         XCTAssertEqual(try Data(contentsOf: file), Data(secret.utf8))
         let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
