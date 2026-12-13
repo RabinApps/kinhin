@@ -63,6 +63,7 @@
 **Fixed**
 
 - Gitea and Forgejo: a runner is no longer scaled down and deleted while its job still runs. Both report a quiet runner as idle between its reports, and Forgejo never says "busy". On Gitea 1.25+ kinhin reads which runners have a job in progress. On Gitea 1.24 and Forgejo, a repository account compares the running tasks with the busy runners, and an organization account waits 15 seconds after a runner was last busy and reads the list twice.
+- `kinhin status` and the menu bar app no longer warn that the forge API budget is running low when polling is slowed only because the fleet is idle ([#257](https://github.com/RabinApps/kinhin/issues/257)).
 - `kinhin mcp` answers each request as it arrives. Before, a reply was held back until the client closed stdin or had sent 64 KiB, so MCP clients that wait for each answer stalled.
 - `kinhin-toolchain install` of a Homebrew tool by a runner user that cannot write Homebrew (`kinhin-rN` on macOS) now fails at once and names `kinhin toolchains add`, instead of failing on a lock file.
 - `elixir` now lists `erlang` as a requirement, since it does not run without it. A `toolchains:` block, repo file or `kinhin-toolchain install` that names `elixir` alone is rejected with the fix: add `erlang`.

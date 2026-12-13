@@ -137,7 +137,7 @@ extension FleetEngine {
             await statusBox.modify {
                 $0.currentPollInterval = next.seconds
                 $0.pollSlowdown = next.slowdown?.rawValue
-                $0.rateLimitResetAt = next.slowdown == nil ? nil : tightestBudget?.resetAt
+                $0.rateLimitResetAt = PollCadence.budgetReset(slowdown: next.slowdown, budget: tightestBudget)
             }
             do {
                 try await waitForNextPass(seconds: next.seconds)
