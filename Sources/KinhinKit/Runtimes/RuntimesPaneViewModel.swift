@@ -70,7 +70,8 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         reserve: KinhinConfig.Reserve,
         loadHealth: Bool = false,
         tartHealth: (@Sendable () async -> RuntimeHealth)? = nil,
-        containerHealth: (@Sendable () async -> RuntimeHealth)? = nil
+        containerHealth: (@Sendable () async -> RuntimeHealth)? = nil,
+        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil
     ) async -> RuntimesPaneViewModel {
         var vm = RuntimesPaneViewModel()
         let parsed: KinhinConfig
@@ -115,12 +116,14 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         var healths: [RuntimeID: RuntimeHealth] = [:]
         if loadHealth {
             healths = await probeHealth(
-                parsed: parsed, poolIDs: Set(model.pools.keys), tartHealth: tartHealth, containerHealth: containerHealth
+                parsed: parsed, poolIDs: Set(model.pools.keys), tartHealth: tartHealth,
+                containerHealth: containerHealth, dockerHealth: dockerHealth
             )
             vm.availability = await probeAvailability(
                 parsed: parsed,
                 tartHealth: tartHealth,
-                containerHealth: containerHealth
+                containerHealth: containerHealth,
+                dockerHealth: dockerHealth
             )
         }
 
@@ -154,7 +157,8 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
     static func probeAvailability(
         parsed: KinhinConfig,
         tartHealth: (@Sendable () async -> RuntimeHealth)?,
-        containerHealth: (@Sendable () async -> RuntimeHealth)?
+        containerHealth: (@Sendable () async -> RuntimeHealth)?,
+        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil
     ) async -> [RuntimeID: RuntimeHealth] {
         await withTaskGroup(of: (RuntimeID, RuntimeHealth).self) { group in
             if let injected = tartHealth {
@@ -174,12 +178,16 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
                 group.addTask { (.appleContainer, await runtime.health()) }
             }
 
-            let docker = DockerRuntime(
-                image: parsed.docker?.image ?? "kinhin-ci-linux",
-                cpus: parsed.docker?.cpus ?? 2,
-                memoryGB: parsed.docker?.memoryGB ?? 4
-            )
-            group.addTask { (.docker, await docker.health()) }
+            if let injected = dockerHealth {
+                group.addTask { (.docker, await injected()) }
+            } else {
+                let docker = DockerRuntime(
+                    image: parsed.docker?.image ?? "kinhin-ci-linux",
+                    cpus: parsed.docker?.cpus ?? 2,
+                    memoryGB: parsed.docker?.memoryGB ?? 4
+                )
+                group.addTask { (.docker, await docker.health()) }
+            }
 
             var results: [RuntimeID: RuntimeHealth] = [:]
             for await (id, health) in group {
@@ -214,7 +222,8 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         parsed: KinhinConfig,
         poolIDs: Set<RuntimeID>,
         tartHealth: (@Sendable () async -> RuntimeHealth)?,
-        containerHealth: (@Sendable () async -> RuntimeHealth)?
+        containerHealth: (@Sendable () async -> RuntimeHealth)?,
+        dockerHealth: (@Sendable () async -> RuntimeHealth)? = nil
     ) async -> [RuntimeID: RuntimeHealth] {
         await withTaskGroup(of: (RuntimeID, RuntimeHealth?).self) { group in
             if poolIDs.contains(.tart) {
@@ -237,12 +246,16 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
                 }
             }
             if poolIDs.contains(.docker), parsed.docker != nil {
-                let runtime = DockerRuntime(
-                    image: parsed.docker?.image ?? "kinhin-ci-linux",
-                    cpus: parsed.docker?.cpus ?? 2,
-                    memoryGB: parsed.docker?.memoryGB ?? 4
-                )
-                group.addTask { (.docker, await runtime.health()) }
+                if let injected = dockerHealth {
+                    group.addTask { (.docker, await injected()) }
+                } else {
+                    let runtime = DockerRuntime(
+                        image: parsed.docker?.image ?? "kinhin-ci-linux",
+                        cpus: parsed.docker?.cpus ?? 2,
+                        memoryGB: parsed.docker?.memoryGB ?? 4
+                    )
+                    group.addTask { (.docker, await runtime.health()) }
+                }
             }
             if poolIDs.contains(.host) {
                 group.addTask { (.host, await HostRuntime().health()) }
