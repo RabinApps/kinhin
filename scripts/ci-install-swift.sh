@@ -6,7 +6,7 @@
 # Usage: scripts/ci-install-swift.sh
 set -euo pipefail
 
-VERSION=6.3.3
+SWIFT_VERSION=6.3.3
 # The fingerprint of the Swift 6.x release signing key.
 SIGNING_KEY=52BB7E3DE28A71BE22EC05FFEF80A866B47A981F
 
@@ -37,15 +37,17 @@ trap 'rm -rf "$work"' EXIT
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 
-name="swift-$VERSION-RELEASE-ubuntu24.04$suffix"
-url="https://download.swift.org/swift-$VERSION-release/ubuntu2404$suffix/swift-$VERSION-RELEASE/$name.tar.gz"
+name="swift-$SWIFT_VERSION-RELEASE-ubuntu24.04$suffix"
+url="https://download.swift.org/swift-$SWIFT_VERSION-release/ubuntu2404$suffix/swift-$SWIFT_VERSION-RELEASE/$name.tar.gz"
 curl -fsSL --retry 3 -o "$work/swift.tar.gz" "$url"
 curl -fsSL --retry 3 -o "$work/swift.tar.gz.sig" "$url.sig"
 curl -fsSL --retry 3 -o "$work/keys.asc" https://swift.org/keys/all-keys.asc
 gpg --batch --quiet --import "$work/keys.asc"
 # The last VALIDSIG field is the primary key, so a signature by any other key in the file is refused.
-gpg --batch --status-fd 1 --verify "$work/swift.tar.gz.sig" "$work/swift.tar.gz" \
-    | grep -q "^\[GNUPG:\] VALIDSIG .* $SIGNING_KEY\$" || die "the toolchain is not signed by $SIGNING_KEY"
+# Captured first: `grep -q` on a pipe can stop reading while gpg still writes, which pipefail reports as a failure.
+status="$(gpg --batch --status-fd 1 --verify "$work/swift.tar.gz.sig" "$work/swift.tar.gz")" \
+    || die "the toolchain's signature does not verify"
+grep -q "^\[GNUPG:\] VALIDSIG .* $SIGNING_KEY\$" <<<"$status" || die "the toolchain is not signed by $SIGNING_KEY"
 
 tar -xzf "$work/swift.tar.gz" --directory / --strip-components=1
 chmod -R o+r /usr/lib/swift
