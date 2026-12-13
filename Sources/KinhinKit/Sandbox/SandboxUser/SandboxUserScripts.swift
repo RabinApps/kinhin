@@ -21,8 +21,14 @@ enum SandboxUserScripts {
         ]
     }
 
-    /// Ends every process of the user except this shell. Twice, for one that was being started during the first.
-    static let killLines = ["kill -9 -1 2>/dev/null", "/bin/sleep 0.2", "kill -9 -1 2>/dev/null"]
+    /// Ends every process of the user but `pkill` and its ancestors, this shell among them; exits 94 when one is
+    /// still there afterwards. (Darwin's `kill -1` ends the shell that sends it too, see `endProcesses`.)
+    static func killLines(_ account: SandboxUserAccount) -> [String] {
+        [
+            "for _ in 1 2 3 4 5 6 7 8 9 10; do /usr/bin/pkill -9 -U \(account.uid) || break; /bin/sleep 0.1; done",
+            "if /usr/bin/pgrep -U \(account.uid) >/dev/null; then exit 94; fi",
+        ]
+    }
 
     /// Removes what is in `directory`, leaving it. Links are removed, never followed: `-P` throughout, and `find`
     /// without `-L`. A run may have set flags, ACLs and modes to keep a file, so those are taken off first, the
@@ -39,17 +45,20 @@ enum SandboxUserScripts {
         ]
     }
 
+    /// Ends every process of the user at once, which also catches one that keeps forking. The shell running this is
+    /// one of them, so nothing may follow, and the script's exit status says nothing.
     static func endProcesses(_ account: SandboxUserAccount) -> String {
-        program(guardLines(account) + killLines + ["exit 0"])
+        program(guardLines(account) + ["kill -9 -1 2>/dev/null"])
     }
 
-    /// Run before and after every run: ends the user's processes and removes its files. Exits 95 when the home is
+    /// Run before and after every run, after `endProcesses`: ends what is left of the user's processes and removes
+    /// its files. Exits 95 when the home is
     /// not empty afterwards, and the user is then not used. Prints the user's Darwin temp directory.
     static func clean(_ account: SandboxUserAccount) -> String {
         var lines = guardLines(account)
         // Only when there is one: neither may be left to start something after this.
         lines.append("if [ -n \"$(/usr/bin/crontab -l 2>/dev/null)\" ]; then /usr/bin/crontab -r; fi")
-        lines += killLines
+        lines += killLines(account)
         lines += emptyLines(account.home)
         lines.append(
             "/usr/bin/find -P /private/tmp /private/var/tmp /Users/Shared -mindepth 1 "

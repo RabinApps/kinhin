@@ -39,6 +39,13 @@ final class SandboxUserScriptsTests: XCTestCase {
         }
     }
 
+    /// Darwin's `kill -1` ends its sender too: in the cleaning script it would stop the cleaning before any file.
+    func testKillingEverythingIsTheWholeOfItsScript() {
+        XCTAssertFalse(SandboxUserScripts.clean(account()).contains("kill -9 -1"))
+        XCTAssertTrue(
+            SandboxUserScripts.endProcesses(account()).hasSuffix("\nkill -9 -1 2>/dev/null\n} </dev/null\n"))
+    }
+
     func testTheCheckStopsAnotherUser() async throws {
         let script = SandboxUserScripts.guardLines(account()).joined(separator: "\n") + "\necho reached\n"
         let result = try await bash(script)

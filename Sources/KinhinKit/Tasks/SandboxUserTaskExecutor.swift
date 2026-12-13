@@ -199,6 +199,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
     /// left, so a user is never handed to a run with an earlier one's remains.
     func clean(_ account: SandboxUserAccount) async throws -> String? {
         let executor = self
+        await endProcesses(account)
         let result = try await Task.detached {
             try await executor.runAs(account, SandboxUserScripts.clean(account), timeout: Self.cleanTimeout)
         }.value

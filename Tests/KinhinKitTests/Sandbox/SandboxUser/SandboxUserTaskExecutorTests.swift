@@ -97,16 +97,17 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         _ = await drain(execution)
         let code = try await execution.wait()
         XCTAssertEqual(code, 0)
-        XCTAssertEqual(scripts.map { kind($0.script) }, ["clean", "run", "end"])
+        XCTAssertEqual(scripts.map { kind($0.script) }, ["end", "clean", "run", "end"])
         await execution.destroy()
         await execution.destroy()
         await execution.cancel()
-        XCTAssertEqual(scripts.map { kind($0.script) }, ["clean", "run", "end", "clean"], "once given back, never")
+        XCTAssertEqual(
+            scripts.map { kind($0.script) }, ["end", "clean", "run", "end", "end", "clean"], "once given back, never")
         XCTAssertEqual(Set(scripts.map(\.user)), ["_kinhinsb1"])
         let account = try XCTUnwrap(pool.accounts.first)
         XCTAssertFalse(SandboxUserSlot.isDirty(account))
 
-        let run = scripts[1].script
+        let run = scripts[2].script
         XCTAssertTrue(run.contains("export K='\\''value-of-k'\\''"), run)
         XCTAssertTrue(run.contains("hunter2"))
         XCTAssertFalse(run.contains("SECRET_OF_MINE"))
@@ -157,8 +158,8 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         let accounts = try pool.accounts
         try Data(SandboxUserSlot.dirtyMarker.utf8).write(to: URL(fileURLWithPath: accounts[1].lockFile))
         await executor().sweepLeftovers()
-        XCTAssertEqual(scripts.map(\.user), ["_kinhinsb2"])
-        XCTAssertEqual(scripts.map { kind($0.script) }, ["clean"])
+        XCTAssertEqual(scripts.map(\.user), ["_kinhinsb2", "_kinhinsb2"])
+        XCTAssertEqual(scripts.map { kind($0.script) }, ["end", "clean"])
         XCTAssertFalse(SandboxUserSlot.isDirty(accounts[1]))
     }
 
