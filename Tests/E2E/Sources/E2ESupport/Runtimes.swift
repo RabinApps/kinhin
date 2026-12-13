@@ -173,9 +173,7 @@ public struct FleetConfig: Sendable {
             // `default: host` is rejected (host is never a fallback), so the default stays tart and every account's
             // repository is routed to the host with consent. A `min_runners` floor would land in the default pool,
             // which is why host lanes run without one.
-            // Host jobs are not sandboxed, and `strict` (the default) refuses the pinned Forgejo, which cannot hold a
-            // runner to one job.
-            lines += ["isolation: shared", "runtimes:", "  default: tart", "  routes:"]
+            lines += ["runtimes:", "  default: tart", "  routes:"]
             for account in accounts {
                 lines += ["    - pattern: \"\(account.scope)\"", "      runtime: host", "      consent: true"]
             }

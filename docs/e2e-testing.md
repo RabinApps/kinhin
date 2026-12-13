@@ -211,12 +211,20 @@ handshake over stdio.
 socket are owner-only; plain http to a remote forge is refused unless opted in (loopback is allowed); a host route
 needs `--consent`; tokens never appear in command output or the log.
 
-**`OneJobGiteaTests`** (Gitea 1.23/1.24/1.26, Forgejo 11/15): registers under `isolation: strict` with
-`max_runners: 1` and runs two jobs from one workflow. It checks that the job's script finds no `.runner` registration
-file and that the second job does not land on the first job's instance. On an unenforced server (Gitea < 1.24,
-Forgejo < 15) the log and `doctor --json` must also report that one job per runner is not enforced; an enforced one
-reports neither. It does not check other places a credential could be read from, and it does not replay one. It has
-been run on Docker from a Linux host (`KINHIN_E2E_LINUX_HOST=1`), not yet on Apple container.
+**`OneJobGiteaTests`** (Gitea 1.23/1.24/1.26, Forgejo 11/15), under `isolation: strict`: on a server that enforces one
+job (Gitea 1.24+, Forgejo 15+) two jobs from one workflow run on different instances and the first finds no `.runner`
+file; on an older one no runner is registered, no job starts, and `doctor --json` names the server.
+
+**`OneJobReplayTests`** (the enforced servers): a hostile job collects what it can read as root in its container (files,
+deleted files still open, every process's arguments and environment, the runner's memory) and a second client replays
+it while the job runs and after kinhin has stopped. The job can read the running runner's credential, but the server
+hands it no other job and rejects it afterwards; the registration token is not among what it finds. The same attack
+took a second job on Gitea 1.23 and Forgejo 11 before `strict` refused them.
+
+A guest under `strict` cannot reach a forge on this Mac: the guest firewall blocks private addresses. So on Apple
+container these two suites' job-running tests were run (2026-12-12) with a kinhin build that had the guest firewall and
+per-instance network removed; the refusal test ran on the unmodified build. The network side of `strict` is therefore
+not covered by them.
 
 **`OneJobGitLabTests`** (GitLab CE, gated like GitLab's own lifecycle lane on `KINHIN_E2E_HEAVY=1` or naming `gitlab`
 in `KINHIN_E2E_FORGES`): written and compiles; **not run** — this pass skipped it when the Mac's free memory was too
@@ -304,7 +312,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Healing on Gitea × Docker (`HealingTests`, 6 scenarios)   | Run, passing (2026-10-14)                                                  |
 | Healing, live on-device advisor (`KINHIN_E2E_AI=1`)       | Run, passing on macOS 27 with Apple Intelligence (2026-10-14)              |
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
-| One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`) | Run, passing (2026-12-12, Docker from a Linux host): no `.runner` file visible to the job, second job on another instance, warning only on unenforced servers |
+| One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`, `OneJobReplayTests`) | Run, passing (2026-12-12, Apple container; guest firewall removed for the tests that run jobs) |
 | One job per runner, GitLab CE (`OneJobGitLabTests`)       | Written, compiles, **not run**: skipped on a Mac too low on free memory for a second GitLab CE container at the time |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
 

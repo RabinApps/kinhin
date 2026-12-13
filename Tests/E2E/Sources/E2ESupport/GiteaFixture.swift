@@ -37,7 +37,7 @@ public actor GiteaFixture: ForgeFixture {
             binary = "gitea"
             envPrefix = "GITEA"
         } else {
-            self.image = image ?? E2E.flag("KINHIN_E2E_FORGEJO_IMAGE") ?? "codeberg.org/forgejo/forgejo:11"
+            self.image = image ?? E2E.flag("KINHIN_E2E_FORGEJO_IMAGE") ?? "codeberg.org/forgejo/forgejo:15"
             binary = "forgejo"
             envPrefix = "FORGEJO"
         }
