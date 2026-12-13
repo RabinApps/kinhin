@@ -33,6 +33,9 @@ for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/
     if [[ "$("$candidate" version 2>/dev/null)" =~ ^OpenSSL\ [3-9]\. ]]; then OPENSSL="$candidate"; break; fi
 done
 [[ -n "$OPENSSL" ]] || { echo "install-test: OpenSSL 3 or newer is required" >&2; exit 1; }
+# The installer runs with a clean PATH: give it the OpenSSL found here, which may sit outside the places it looks.
+mkdir -p "$T/stubs"
+ln -s "$(command -v "$OPENSSL")" "$T/stubs/openssl"
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
 case "$(uname -m)" in x86_64 | amd64) ARCH=x86_64 ;; *) ARCH=arm64 ;; esac
@@ -175,6 +178,8 @@ check "refusals: nothing installed" untouched
 # --- Install, upgrade, retention, rollback ----------------------------------
 latest 1.0.0
 succeeds "fresh install of the latest" cli
+# The installer skips the signature on a Mac where it finds no OpenSSL 3, and the refusals below would then not test it.
+check "fresh: signature verified" grep -q "Signature OK" "$T/log"
 check "fresh: version runs" installed 1.0.0
 check "fresh: layout" has_versions 1.0.0
 check "fresh: current is relative" test "$(readlink "$DATA/current")" = versions/1.0.0
