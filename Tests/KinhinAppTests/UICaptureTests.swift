@@ -36,7 +36,7 @@ final class UICaptureTests: MainWindowTestCase {
         let height: CGFloat
         /// Also rendered in dark and right-to-left (the pages whose layout differs most).
         let allVariants: Bool
-        let show: () -> Void
+        let show: @MainActor () async -> Void
     }
 
     // MARK: - Test
@@ -65,7 +65,7 @@ final class UICaptureTests: MainWindowTestCase {
         for variant in variants {
             for page in pages where variant.tag == "light" || page.allVariants {
                 guard onlyPages?.contains(page.name) ?? true else { continue }
-                page.show()
+                await page.show()
                 // Lay the page out first: its models are created when it first renders, so there is nothing to wait for before.
                 layout(content, window: win, size: NSSize(width: 1000, height: page.height), variant: variant)
                 await waitForLoads()
@@ -159,13 +159,17 @@ final class UICaptureTests: MainWindowTestCase {
 
     /// The same sheet when the run failed before the probe could report any tool, so the rows say `unknown`.
     private static func sampleNotProbedForm() -> NewTaskForm {
-        analyzedForm(
-            report: TaskCheckReport(
-                task: "nvmrc", runID: "c8d41a2e", checkedAt: Date(),
-                tools: [
-                    .init(command: "node", state: .unknown),
-                    .init(command: "pnpm", state: .unknown),
-                ], runStatus: .failed, runExitCode: nil, logTail: "cloning from tahoe-base"))
+        analyzedForm(report: notProbedReport(task: "nvmrc"))
+    }
+
+    /// A check whose run failed before the probe, so every row says `unknown` and the summary says so too.
+    private static func notProbedReport(task: String) -> TaskCheckReport {
+        TaskCheckReport(
+            task: task, runID: "c8d41a2e", checkedAt: Date(),
+            tools: [
+                .init(command: "node", state: .unknown),
+                .init(command: "pnpm", state: .unknown),
+            ], runStatus: .failed, runExitCode: nil, logTail: "cloning from tahoe-base")
     }
 
     private static func analyzedForm(report: TaskCheckReport) -> NewTaskForm {
@@ -198,6 +202,14 @@ final class UICaptureTests: MainWindowTestCase {
             Page(name: "tasks-detail", height: 1500, allVariants: false) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select("nightly-backup")
+            },
+            Page(name: "tasks-detail-not-probed", height: 1500, allVariants: false) {
+                tabs.select(.tasks)
+                guard let model = self.window.models.tasksModel else { return }
+                let report = Self.notProbedReport(task: "nightly-backup")
+                model.check = { _ in report }
+                model.select("nightly-backup")
+                await model.checkSelected()
             },
             Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
             Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
