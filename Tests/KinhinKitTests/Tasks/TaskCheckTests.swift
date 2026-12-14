@@ -18,10 +18,28 @@ final class TaskCheckTests: XCTestCase {
 
     // MARK: - The script
 
+    /// Runs a probe script the way the runner's shell does, and returns its output.
+    private func runShell(_ script: String, in folder: URL, path: [String]) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", script]
+        process.currentDirectoryURL = folder
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = path.joined(separator: ":")
+        process.environment = environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: output, as: UTF8.self)
+    }
+
     func testTheScriptProbesEachToolAndRunsTheTaskUnchanged() {
         let script = TaskCheck.script(for: task { $0.run = "node -v\ngo version\nnpm test" })
-        XCTAssertTrue(script.contains("if command -v node >/dev/null 2>&1; then"))
-        XCTAssertTrue(script.contains("if command -v go >/dev/null 2>&1; then"))
+        XCTAssertTrue(script.contains("KINHIN_TOOL=$(command -v 'node' 2>/dev/null)"), script)
+        XCTAssertTrue(script.contains("KINHIN_TOOL=$(command -v 'go' 2>/dev/null)"), script)
         XCTAssertTrue(script.contains("KINHIN_CHECK tool=%s state=found version=%s"))
         XCTAssertTrue(script.contains("KINHIN_CHECK tool=%s state=missing"))
         XCTAssertTrue(script.contains("printf 'KINHIN_CHECK run=started"))
@@ -29,17 +47,47 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertTrue(script.contains("exit $KINHIN_CHECK_RUN_EXIT"))
     }
 
+    func testABuiltinIsFoundWithNoVersionAndAnExecutableKeepsItsVersion() throws {
+        // A tool that is a real file, so the probe asks it for its version.
+        let folder = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tool = folder.appendingPathComponent("kinhin-fake-tool")
+        try "#!/bin/sh\necho 1.2.3\n".write(to: tool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+
+        let commands = ["set", "echo", "kinhin-fake-tool"]
+        let script = TaskCheck.script(for: task { $0.run = "set -e\necho hi\nkinhin-fake-tool --run" })
+        let log = try runShell(script, in: folder, path: ["/usr/bin", "/bin", folder.path])
+        let tools = TaskCheck.tools(from: log, commands: commands)
+
+        XCTAssertEqual(tools.map(\.command), commands, log)
+        XCTAssertEqual(tools.map(\.state), [.found, .found, .found], log)
+        XCTAssertNil(tools[0].version, "a builtin has no --version to ask:\n\(log)")
+        XCTAssertNil(tools[1].version, log)
+        XCTAssertEqual(tools[2].version, "1.2.3", log)
+        XCTAssertFalse(log.contains("invalid option"), "a builtin's version is not asked:\n\(log)")
+    }
+
+    func testAMissingToolHasAVersionlessMissingRow() throws {
+        let folder = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let script = TaskCheck.script(for: task { $0.run = "kinhin-no-such-tool --run" })
+        let log = try runShell(script, in: folder, path: ["/usr/bin", "/bin"])
+        let tools = TaskCheck.tools(from: log, commands: ["kinhin-no-such-tool"])
+        XCTAssertEqual(tools, [.init(command: "kinhin-no-such-tool", state: .missing)], log)
+    }
+
     func testTheCommandsTheRunNamesAreTheOnesProbed() {
         let script = TaskCheck.script(for: task { $0.run = "jq . config.json\ndocker build ." })
-        XCTAssertTrue(script.contains("command -v jq"), "a tool no catalog lists is still probed:\n\(script)")
-        XCTAssertTrue(script.contains("command -v docker"), script)
+        XCTAssertTrue(script.contains("command -v 'jq'"), "a tool no catalog lists is still probed:\n\(script)")
+        XCTAssertTrue(script.contains("command -v 'docker'"), script)
     }
 
     func testAShellKeywordIsNotProbed() {
         let script = TaskCheck.script(for: task { $0.run = "if true; then\n  jq .\nfi" })
-        XCTAssertTrue(script.contains("command -v jq"), script)
-        XCTAssertFalse(script.contains("command -v if"), "a keyword is not a tool:\n\(script)")
-        XCTAssertFalse(script.contains("command -v fi"), script)
+        XCTAssertTrue(script.contains("command -v 'jq'"), script)
+        XCTAssertFalse(script.contains("command -v 'if'"), "a keyword is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v 'fi'"), script)
     }
 
     func testAFunctionAndACasePatternAreNotTools() {
@@ -64,13 +112,13 @@ final class TaskCheckTests: XCTestCase {
                     build
                     """
             })
-        XCTAssertTrue(script.contains("command -v jq"), "a real tool keeps its row:\n\(script)")
-        XCTAssertTrue(script.contains("command -v docker"), script)
-        XCTAssertFalse(script.contains("command -v build"), "a function is not a tool:\n\(script)")
-        XCTAssertFalse(script.contains("command -v function"), script)
-        XCTAssertFalse(script.contains("command -v deploy"), script)
-        XCTAssertFalse(script.contains("command -v start"), script)
-        XCTAssertFalse(script.contains("command -v stop"), script)
+        XCTAssertTrue(script.contains("command -v 'jq'"), "a real tool keeps its row:\n\(script)")
+        XCTAssertTrue(script.contains("command -v 'docker'"), script)
+        XCTAssertFalse(script.contains("command -v 'build'"), "a function is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v 'function'"), script)
+        XCTAssertFalse(script.contains("command -v 'deploy'"), script)
+        XCTAssertFalse(script.contains("command -v 'start'"), script)
+        XCTAssertFalse(script.contains("command -v 'stop'"), script)
     }
 
     func testAQuotedValueIsNotACommand() {
@@ -83,21 +131,21 @@ final class TaskCheckTests: XCTestCase {
                     echo "please run: docker ps"
                     """
             })
-        XCTAssertTrue(script.contains("command -v jq"), "a real command keeps its row:\n\(script)")
-        XCTAssertFalse(script.contains("command -v and"), "a word from a quote is not a tool:\n\(script)")
-        XCTAssertFalse(script.contains("command -v are"), script)
-        XCTAssertFalse(script.contains("command -v docker"), "a quoted word runs nothing:\n\(script)")
+        XCTAssertTrue(script.contains("command -v 'jq'"), "a real command keeps its row:\n\(script)")
+        XCTAssertFalse(script.contains("command -v 'and'"), "a word from a quote is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v 'are'"), script)
+        XCTAssertFalse(script.contains("command -v 'docker'"), "a quoted word runs nothing:\n\(script)")
     }
 
     func testACommandThatIsNotAPlainToolNameIsNotProbed() {
         let script = TaskCheck.script(for: task { $0.run = "node -v\n$(whoami)" })
-        XCTAssertTrue(script.contains("command -v node"))
+        XCTAssertTrue(script.contains("command -v 'node'"))
         XCTAssertFalse(script.contains("command -v '$(whoami)'"), script)
     }
 
     func testRepeatedCommandsAreProbedOnce() {
         let script = TaskCheck.script(for: task { $0.run = "npm ci\nnpm test" })
-        XCTAssertEqual(script.components(separatedBy: "command -v npm").count - 1, 1, script)
+        XCTAssertEqual(script.components(separatedBy: "command -v 'npm'").count - 1, 1, script)
     }
 
     func testACheckRunsOnceWithNoRetriesArtifactsOrAlert() {
@@ -116,7 +164,7 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertEqual(checked.concurrency, .allow)
         XCTAssertEqual(checked.timeout, 600)
         XCTAssertFalse(checked.notify)
-        XCTAssertTrue(checked.run.contains("command -v node"))
+        XCTAssertTrue(checked.run.contains("command -v 'node'"))
     }
 
     func testAShortTaskTimeoutIsKept() {

@@ -54,16 +54,20 @@ public struct TaskCheck: Sendable {
 
     /// The program the runner's shell reads: a probe per command the run names, then the task's own script, then the
     /// run's exit code. The commands are every command in `run`, not only the catalog's tools, so a run that fails on
-    /// a missing `jq` or `docker` says so.
+    /// a missing `jq` or `docker` says so. A shell builtin (`set`, `echo`) is what `command -v` answers with its own
+    /// name: it is there, but it has no `--version`, so its row carries none.
     public static func script(for task: TaskDefinition) -> String {
         var lines = ["set +e"]
-        for command in TaskAnalyzer.commands(in: task.run) where isToolName(command) {
-            lines.append("if command -v \(command) >/dev/null 2>&1; then")
+        for command in TaskAnalyzer.commands(in: task.run) {
+            lines.append("KINHIN_TOOL=$(command -v \(quoted(command)) 2>/dev/null)")
+            lines.append("if [ -z \"$KINHIN_TOOL\" ]; then")
+            lines.append("  printf 'KINHIN_CHECK tool=%s state=missing\\n' \(quoted(command))")
+            lines.append("elif [ \"$KINHIN_TOOL\" = \(quoted(command)) ]; then")
+            lines.append("  printf 'KINHIN_CHECK tool=%s state=found\\n' \(quoted(command))")
+            lines.append("else")
             lines.append(
                 "  printf 'KINHIN_CHECK tool=%s state=found version=%s\\n' \(quoted(command)) "
-                    + "\"$(\(command) --version 2>&1 | head -n 1)\"")
-            lines.append("else")
-            lines.append("  printf 'KINHIN_CHECK tool=%s state=missing\\n' \(quoted(command))")
+                    + "\"$(\(quoted(command)) --version 2>&1 | head -n 1)\"")
             lines.append("fi")
         }
         lines.append("printf 'KINHIN_CHECK run=started\\n'")
@@ -83,7 +87,7 @@ public struct TaskCheck: Sendable {
             guard let tool = tool(from: line) else { continue }
             found[tool.command] = tool
         }
-        return commands.filter(isToolName).map { command in
+        return commands.map { command in
             found[command] ?? TaskCheckReport.Tool(command: command, state: .unknown)
         }
     }
@@ -107,12 +111,6 @@ public struct TaskCheck: Sendable {
     }
 
     // MARK: - Helpers
-
-    /// A command the probe may run: a plain tool name, never a shell word.
-    static func isToolName(_ command: String) -> Bool {
-        !command.isEmpty
-            && command.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._+-".contains($0)) }
-    }
 
     static func quoted(_ value: String) -> String {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
