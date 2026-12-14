@@ -159,6 +159,8 @@ final class ToolchainHelperScriptTests: XCTestCase {
     }
 
     func testLinuxHelperStopsBeforeInstallingWithoutRootOrSudo() async throws {
+        // The helper's PATH keeps /bin for its own tools, so a real sudo there would be found.
+        try XCTSkipIf(FileManager.default.isExecutableFile(atPath: "/bin/sudo"), "this system has sudo in /bin")
         try await assertLinuxHelperRefuses(sudoStub: nil)
     }
 
@@ -202,9 +204,13 @@ final class ToolchainHelperScriptTests: XCTestCase {
     }
 
     func testElixirNeedsErlang() async throws {
-        let missing = try await runHelper(["install", "elixir"], stubs: ["mise", "elixir"])
-        XCTAssertFalse(missing.result.succeeded)
-        XCTAssertTrue(missing.result.stderr.contains("kinhin-toolchain install erlang elixir"), missing.result.stderr)
+        // An Erlang in /usr/bin is on the helper's PATH, so it cannot look missing there.
+        if !FileManager.default.isExecutableFile(atPath: "/usr/bin/erl") {
+            let missing = try await runHelper(["install", "elixir"], stubs: ["mise", "elixir"])
+            XCTAssertFalse(missing.result.succeeded)
+            XCTAssertTrue(
+                missing.result.stderr.contains("kinhin-toolchain install erlang elixir"), missing.result.stderr)
+        }
         let present = try await runHelper(["install", "elixir"], stubs: ["mise", "elixir", "erl"])
         XCTAssertTrue(present.result.succeeded, present.result.stderr)
     }
