@@ -33,9 +33,6 @@ for candidate in openssl /opt/homebrew/opt/openssl@{3,4}/bin/openssl /usr/local/
     if [[ "$("$candidate" version 2>/dev/null)" =~ ^OpenSSL\ [3-9]\. ]]; then OPENSSL="$candidate"; break; fi
 done
 [[ -n "$OPENSSL" ]] || { echo "install-test: OpenSSL 3 or newer is required" >&2; exit 1; }
-# The installer runs with a clean PATH: give it the OpenSSL found here, which may sit outside the places it looks.
-mkdir -p "$T/stubs"
-ln -s "$(command -v "$OPENSSL")" "$T/stubs/openssl"
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
 case "$(uname -m)" in x86_64 | amd64) ARCH=x86_64 ;; *) ARCH=arm64 ;; esac
