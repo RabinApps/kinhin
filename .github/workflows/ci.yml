@@ -269,8 +269,8 @@ jobs:
       - name: Install Swift (fleet runners have none)
         run: bash scripts/ci-install-swift.sh
 
-      - name: Install curl and openssl (the guest script and installer tests run them)
-        run: apt-get update -qq && apt-get install -y -qq curl openssl
+      - name: Install curl, openssl and ssh-keygen (the guest script, installer and key tests run them)
+        run: apt-get update -qq && apt-get install -y -qq curl openssl openssh-client
 
       - name: Installer tests (fake signed release)
         run: bash scripts/install-test.sh
