@@ -29,6 +29,8 @@ public final class Lane: @unchecked Sendable {
         public var forgeImage: String?
         /// Extra variables for every kinhin the lane runs (see `Sandbox.setEnvironment`).
         public var environment: [String: String] = [:]
+        /// GitLab: kinhin's token holds only the documented scopes.
+        public var leastPrivilege = false
         public init() {}
     }
 
@@ -53,7 +55,7 @@ public final class Lane: @unchecked Sendable {
         case .gitea where options.forgeImage == nil && runtime == .host && E2E.flag("KINHIN_E2E_GITEA_IMAGE") == nil:
             fixture = try GiteaFixture(kind: forge, image: GiteaFixture.floorFreeGiteaImage)
         case .gitea, .forgejo: fixture = try GiteaFixture(kind: forge, image: options.forgeImage)
-        case .gitlab: fixture = try GitLabFixture()
+        case .gitlab: fixture = try GitLabFixture(leastPrivilege: options.leastPrivilege)
         case .github: fixture = try GitHubFixture()
         case .buildkite: fixture = try BuildkiteFixture()
         case .bitbucket: fixture = try BitbucketFixture()

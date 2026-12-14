@@ -55,6 +55,30 @@ public enum E2E {
         return nil
     }()
 
+    /// `KINHIN_E2E_NAME`: what the suite's forge containers, sandboxes and baked images are named after (default
+    /// `ke2e`). `scripts/e2e-sweep.sh` only knows the default, so a run that changes it cleans up after itself.
+    public static let namePrefix = flag("KINHIN_E2E_NAME") ?? "ke2e"
+
+    /// `KINHIN_E2E_LINUX_HOST=1`: `KINHIN_E2E_BIN` runs a Linux build of kinhin in a container, so the Docker lanes
+    /// keep the default `isolation: strict` (a Mac refuses Docker under it). See docs/e2e-testing.md.
+    public static let linuxHost = flag("KINHIN_E2E_LINUX_HOST") != nil
+
+    /// Where the sandboxes go (`KINHIN_E2E_SUPPORT_ROOT`, default `/tmp`).
+    public static let supportRoot = flag("KINHIN_E2E_SUPPORT_ROOT") ?? "/tmp"
+
+    /// The address guests use to reach a forge: the Mac's LAN address, or `KINHIN_E2E_FORGE_HOST`. With the override
+    /// the forges publish on loopback and, when it is an IP address, on it too: `192.168.64.1` (the Apple container
+    /// gateway) or `host.docker.internal` (Docker Desktop, loopback only) keep them off the network.
+    public static let forgeHost: String? = flag("KINHIN_E2E_FORGE_HOST") ?? lanAddress
+
+    /// The `docker run` port flags for a forge's web port.
+    public static func publish(_ port: Int, to containerPort: Int) -> [String] {
+        guard let host = flag("KINHIN_E2E_FORGE_HOST") else { return ["-p", "\(port):\(containerPort)"] }
+        let loopback = ["-p", "127.0.0.1:\(port):\(containerPort)"]
+        guard host.allSatisfy({ $0.isNumber || $0 == "." }) else { return loopback }
+        return loopback + ["-p", "\(host):\(port):\(containerPort)"]
+    }
+
     /// A currently free TCP port on this machine.
     public static func freePort() throws -> Int {
         let fd = socket(AF_INET, SOCK_STREAM, 0)

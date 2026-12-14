@@ -43,6 +43,8 @@ struct AzureDevOpsForge: Forge {
     let requestList: SharedListCache<AzureDevOpsJobRequest>
     /// Which agents were seen online, and which have since stayed offline.
     let presence: AgentPresence
+    /// Single-job agents deleted after their job.
+    let retired = RetiredAgents()
 
     init(
         credentials: ForgeCredentials, labels: [String], client: AzureDevOpsClient, pool: AzureDevOpsPool,

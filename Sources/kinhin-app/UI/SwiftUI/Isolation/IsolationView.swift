@@ -18,13 +18,15 @@ struct IsolationView: View {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
                     Banner(
-                        "Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed.",
+                        "Only partly tested against hostile jobs, and some attacks on the sandbox succeed.",
                         kind: .warn)
                     levels
                     jobs
+                    if !model.accounts.isEmpty { accounts }
                     SandboxProfileCard(model: model)
                     cache
                     engine
+                    SandboxUsersCard(model: model)
                     host
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,6 +35,9 @@ struct IsolationView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task { await model.reload() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.checkSandboxUser() }
+        }
     }
 
     // MARK: - Levels
@@ -61,7 +66,7 @@ struct IsolationView: View {
                     summary: Text("A task runs on this Mac in a sandbox with its own home and temp folders."),
                     yes: [
                         Text("Writes are limited to listed folders"),
-                        Text("Cannot read ~/.ssh or the Keychains folder"),
+                        Text("Cannot read your home folder or other volumes"),
                         Text("No network unless hosts are listed"),
                     ],
                     no: [
@@ -116,13 +121,57 @@ struct IsolationView: View {
                 }
                 runnerSandbox
                 HintText(
-                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level `isolation:` can loosen it."
+                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
                 )
                 HintText(
-                    "Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted."
+                    "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
                 )
             }
         }
+    }
+
+    // MARK: - Accounts
+
+    private var accounts: some View {
+        Card(
+            title: "Accounts",
+            subtitle: "An account can choose its own level for its runners. Unset follows the fleet.", layout: .fill
+        ) {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                if let status = model.saveStatus {
+                    Banner(verbatim: status.text, kind: .error)
+                }
+                ForEach(model.accounts) { account in
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        InsetRow(
+                            content: { RowLabel(verbatim: account.name, detail: account.forge.displayName) },
+                            trailing: { levelPicker(account) })
+                        if account.refused {
+                            StatusText(
+                                text: "Strict starts no runner for this account, so its jobs wait.", style: .warn)
+                        }
+                    }
+                }
+                HintText("`shared` or `none` means you trust everything that account runs.")
+            }
+        }
+    }
+
+    private func levelPicker(_ account: IsolationModel.AccountRow) -> some View {
+        Picker(
+            "Isolation level of \(account.name)",
+            selection: Binding(
+                get: { account.isolation },
+                set: { model.setIsolation($0, account: account.name) })
+        ) {
+            Text("Fleet (\(model.fleetMode.rawValue))").tag(IsolationMode?.none)
+            ForEach(IsolationMode.allCases, id: \.self) { mode in
+                Text(verbatim: mode.rawValue).tag(IsolationMode?.some(mode))
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityIdentifier("isolation-account-\(account.name)")
     }
 
     private var runnerSandbox: some View {

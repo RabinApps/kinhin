@@ -77,6 +77,36 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertEqual(written.network.allowedDomains, ["registry.npmjs.org", "example.com"])
     }
 
+    func testOnlyARunWithoutLaunchdGetsWhatItNeedsToBuild() throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        func plan(detached: Bool) throws -> SrtLauncher.Plan {
+            let launcher = SrtLauncher(
+                requirements: fixture.requirements(),
+                host: SandboxHost(
+                    home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "", supportDirectory: "/Users/me/support",
+                    detached: detached),
+                callerEnvironment: [:])
+            return try launcher.plan(
+                script: "true", environment: [:], profile: .xcode, directory: fixture.directory,
+                tools: .init(node: "/opt/node", ripgrep: "/opt/rg", srt: "/opt/srt"), allowedDomains: [],
+                isolatedFrom: [], hasSecrets: false, allowRead: [])
+        }
+        func xcodebuild(_ plan: SrtLauncher.Plan) throws -> String {
+            String(decoding: try XCTUnwrap(plan.shims.first { $0.name == "xcodebuild" }).contents, as: UTF8.self)
+        }
+        let detached = try plan(detached: true)
+        let attached = try plan(detached: false)
+        for path in SandboxPolicy.detachedLinkerScratch {
+            XCTAssertTrue(detached.policy.writable.contains(path), path)
+            XCTAssertTrue(detached.policy.readable.contains(path), path)
+            XCTAssertFalse(attached.policy.writable.contains(path), path)
+            XCTAssertFalse(attached.policy.readable.contains(path), path)
+        }
+        XCTAssertTrue(try xcodebuild(detached).contains("-DVTDisableCoreDeviceLocator=YES"))
+        XCTAssertFalse(try xcodebuild(attached).contains("DVTDisableCoreDeviceLocator"))
+    }
+
     func testXcodeGetsTheNestedSandboxShims() async throws {
         let fixture = try SandboxFixture()
         defer { fixture.remove() }
@@ -90,6 +120,16 @@ final class SrtLauncherTests: XCTestCase {
         XCTAssertTrue(xcodebuild.contains("-IDEPackageSupportDisableManifestSandbox=1"))
         XCTAssertTrue(xcodebuild.contains("-IDEPackageSupportDisablePluginExecutionSandbox=1"))
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: shims.appendingPathComponent("swift").path))
+        let caches = fixture.directory.derivedData.path
+        let swift = try text(shims.appendingPathComponent("swift"))
+        for flag in ["cache", "config", "security"] {
+            XCTAssertTrue(swift.contains("--\(flag)-path '\(caches)/swiftpm/\(flag)'"), swift)
+        }
+        XCTAssertTrue(
+            xcodebuild.contains("-packageCachePath \"'") || xcodebuild.contains("-packageCachePath '\(caches)"))
+        let script = try text(fixture.directory.script)
+        XCTAssertTrue(script.contains("export CFFIXED_USER_HOME='\(fixture.directory.home.path)'"), script)
+        XCTAssertTrue(script.contains("export CLANG_MODULE_CACHE_PATH='\(caches)/ModuleCache'"), script)
     }
 
     func testOtherProfilesGetNoShims() async throws {

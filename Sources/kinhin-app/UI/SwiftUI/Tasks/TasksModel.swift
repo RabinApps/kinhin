@@ -50,6 +50,9 @@ final class TasksModel {
     @ObservationIgnored var now: () -> Date = { Date() }
     @ObservationIgnored var onOpenDaemonSettings: () -> Void = {}
     @ObservationIgnored var onOpenConfig: () -> Void = {}
+    @ObservationIgnored var sandboxUserProbe: @Sendable () async throws -> SandboxUserReadiness = {
+        try await SandboxUserReadiness.probe()
+    }
 
     private(set) var rows: [Row] = []
     private(set) var stats = Stats()
@@ -189,7 +192,11 @@ final class TasksModel {
 
     // MARK: - New task
 
-    func newTask() { form = NewTaskForm() }
+    func newTask() {
+        let form = NewTaskForm()
+        form.sandboxUserProbe = sandboxUserProbe
+        self.form = form
+    }
 
     /// Writes the sheet's task to the config; the sheet stays up with the reason when it is refused.
     func addTask() async {

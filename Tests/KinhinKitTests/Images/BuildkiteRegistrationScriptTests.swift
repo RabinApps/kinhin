@@ -329,6 +329,43 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
         XCTAssertTrue(result.stderr.contains("missing from the release archive"), result.stderr)
     }
 
+    // MARK: - Job acquisition
+
+    func testTheAgentIsToldWhichJobToAcquire() async throws {
+        let job = "00000000-0000-4000-8000-000000000001"
+        let agent = try stubAgent(
+            "echo \"${BUILDKITE_AGENT_ACQUIRE_JOB:-unset}\" > \"$PWD/job-seen\"\nexec sleep 60")
+        let script = RunnerBootstrap.buildkiteRegistrationScript(
+            token: "bkjat_one", tags: ["queue=kinhin"], runnerNames: ["kinhin-1"],
+            binary: RunnerBootstrap.shellQuote(agent.path), baseDir: RunnerBootstrap.shellQuote(workDir.path),
+            acquireJob: job, settleSeconds: 2)
+
+        let result = try await run(script)
+
+        XCTAssertEqual(result.exitCode, 0, result.stdout + result.stderr)
+        let seen = workDir.appendingPathComponent("kinhin-1/job-seen")
+        XCTAssertEqual(try String(contentsOf: seen, encoding: .utf8), "\(job)\n")
+    }
+
+    func testEveryLayoutPassesTheAcquiredJob() async throws {
+        let job = "00000000-0000-4000-8000-000000000001"
+        let sandboxed = RepoRoute(repo: "acme", image: "img", ephemeral: true, bootTimeout: 30, runnerSandbox: true)
+        let agentDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let tart = TartRuntime(tart: FakeTart(), bootTimeout: { 30 })
+        let runtimes: [(any Runtime, RepoRoute)] = [
+            (tart, route), (tart, sandboxed),
+            (DockerRuntime(shell: FakeShell(), image: "img", cpus: 2, memoryGB: 4), route),
+            (HostRuntime(shell: FakeShell(), agentDir: agentDir), route),
+        ]
+        for (runtime, route) in runtimes {
+            let script = try await runtime.registrationScript(
+                forge: forge(), token: "bkjat_one", runnerTokens: ["kinhin-1": job], name: "kinhin-1",
+                runnerCount: 1, route: route, labels: nil)
+            XCTAssertTrue(script.contains("BUILDKITE_AGENT_ACQUIRE_JOB"), script)
+            XCTAssertTrue(script.contains(job), script)
+        }
+    }
+
     // MARK: - Runtimes
 
     func testEachRuntimeUsesItsOwnAgentPaths() async throws {

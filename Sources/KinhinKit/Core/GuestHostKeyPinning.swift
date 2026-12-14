@@ -57,19 +57,28 @@ enum GuestHostKeyPinning {
 
     /// Rotates the guest's host key and pins it in `ssh`. Retries while the
     /// guest agent comes up (it starts after the VM has an IP). On failure or
-    /// when `tart` cannot do it, tells `ssh` the VM stays unverified. `softnet`
-    /// says whether the VM booted behind Softnet; it only shapes that warning.
+    /// when `tart` cannot do it, throws if the pin is `required` (`isolation: strict`: nothing is sent to a VM that
+    /// cannot be told from another), else tells `ssh` the VM stays unverified. `softnet` says whether the VM booted
+    /// behind Softnet; it only shapes that warning.
     static func pin(
         vm: String, tart: TartControlling, ssh: SSHExecuting, softnet: Bool, window: TimeInterval,
-        interval: Duration
+        interval: Duration, required: Bool = false
     ) async throws {
+        func unpinned(_ reason: String) async throws {
+            guard !required else {
+                throw TartError.commandFailed(
+                    what: "pin host key of \(vm)",
+                    stderr: "\(reason); isolation: strict never connects without host key verification. "
+                        + "Re-run `kinhin image prepare` to refresh the image's guest agent")
+            }
+            await ssh.noteHostKeyUnpinned(vm: vm, reason: reason, softnet: softnet)
+        }
         let deadline = Date().addingTimeInterval(window)
         var reason = "the guest agent did not answer"
         while true {
             do {
                 guard let key = try await tart.rotateGuestHostKey(vm: vm) else {
-                    await ssh.noteHostKeyUnpinned(
-                        vm: vm, reason: "this tart controller cannot reach the guest agent", softnet: softnet)
+                    try await unpinned("this tart controller cannot reach the guest agent")
                     return
                 }
                 try await ssh.pinHostKey(vm: vm, publicKey: key)
@@ -82,7 +91,7 @@ enum GuestHostKeyPinning {
             if Date() >= deadline { break }
             try await Task.sleep(for: interval)
         }
-        await ssh.noteHostKeyUnpinned(vm: vm, reason: reason, softnet: softnet)
+        try await unpinned(reason)
     }
 
     /// The log line for an unverified connection. Advice to turn on Softnet

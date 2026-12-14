@@ -12,6 +12,10 @@ struct ArtifactCopier {
     private var bytes = 0
     private var full = false
 
+    /// Git's directory, or the file that points at one. A task can put hooks and config there that run on whoever
+    /// later runs git on the copies. Compared without case: the Mac's volume usually ignores it.
+    static func isGit(_ name: some StringProtocol) -> Bool { name.lowercased() == ".git" }
+
     /// Directories nested deeper than this are left out: each level holds a descriptor.
     private static let maxDepth = 64
 
@@ -31,7 +35,7 @@ struct ArtifactCopier {
     }
 
     private mutating func walk(_ directory: Int32, prefix: String, depth: Int) throws {
-        for name in Self.names(in: directory) {
+        for name in Self.names(in: directory) where !Self.isGit(name) {
             guard !full else { return }
             var info = stat()
             guard fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { continue }

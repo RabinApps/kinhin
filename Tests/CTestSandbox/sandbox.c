@@ -31,6 +31,9 @@ __attribute__((constructor)) static void enterSandbox(void) {
         _exit(70);
     }
     setenv("KINHIN_SUPPORT_DIR", support, 1);
+    // Kept for the live attack tests, which are about this Mac's own VM images.
+    const char *original = getenv("TART_HOME");
+    if (original != NULL) setenv("KINHIN_ORIGINAL_TART_HOME", original, 1);
     setenv("TART_HOME", tartHome, 1);
     if (kinhin_test_sandbox_install != NULL) kinhin_test_sandbox_install(root, support);
 }

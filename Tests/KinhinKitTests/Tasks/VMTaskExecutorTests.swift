@@ -145,13 +145,14 @@ final class VMTaskExecutorTests: XCTestCase {
     }
 
     func testAContainerGetsTheScriptOnStdinAndItsExitCode() async throws {
-        shell.scriptedResponses = [
-            ScriptedResponse(
-                whenContainsAll: ["exec", "kinhin-secrets"], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
-            ScriptedResponse(whenContainsAll: ["list", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
-            ScriptedResponse(
-                whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-r1-1\n", stderr: "")),
-        ]
+        shell.scriptedResponses =
+            ScriptedResponse.guestFirewall + [
+                ScriptedResponse(
+                    whenContainsAll: ["exec", "kinhin-secrets"], ShellResult(exitCode: 3, stdout: "boom\n", stderr: "")),
+                ScriptedResponse(whenContainsAll: ["list", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
+                ScriptedResponse(
+                    whenContains: "list", ShellResult(exitCode: 0, stdout: "kinhintask-r1-1\n", stderr: "")),
+            ]
         let task = TaskDefinition(name: "t", run: "false", runtime: .container, image: "tools:1")
         let execution = try await executor().start(request(task, secrets: ["K": "s3cret"]))
         let output = await drain(execution)
@@ -205,6 +206,18 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertEqual(tart.deleteCalls, ["kinhintask-dead-1"])
         XCTAssertEqual(records, ["kinhin-runner.json", "kinhintask-live-1.json"])
         withExtendedLifetime(other) {}
+    }
+
+    func testASweepRemovesTheNetworkOfAContainerThatIsGone() async throws {
+        let entry =
+            #"[{"configuration":{"name":"kinhin-net-kinhintask-dead-1","#
+            + #""labels":{"com.rabinapps.kinhin.instance":"kinhintask-dead-1"}},"id":"kinhin-net-kinhintask-dead-1"}]"#
+        shell.scriptedResponses = [
+            ScriptedResponse(whenContainsAll: ["network", "list"], ShellResult(exitCode: 0, stdout: entry, stderr: ""))
+        ]
+        try leaveBehind("kinhintask-dead-1", runtime: .appleContainer)
+        await executor().sweepLeftovers()
+        XCTAssertEqual(shell.calls.last, ["/fake/container", "network", "delete", "kinhin-net-kinhintask-dead-1"])
     }
 
     func testAFailedRemovalKeepsTheRecordForTheNextSweep() async throws {

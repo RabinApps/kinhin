@@ -42,6 +42,8 @@ struct TartRuntime: Runtime {
     private let softnetRequired = Locked<Set<String>>([])
     /// Private copies of the shared toolchain cache, one per instance (`ToolchainCacheLayers`).
     var cacheLayers = ToolchainCacheLayers()
+    /// Instances provisioned under `isolation: strict`, whose SSH host key must be pinned.
+    private let strictInstances = Locked<Set<String>>([])
 
     /// Cache envs to export in registration scripts when the route mounts
     /// the shared cache, from the toolchains baked into the route's image.
@@ -96,6 +98,7 @@ struct TartRuntime: Runtime {
     }
 
     func provision(id: String, route: RepoRoute) async throws {
+        if route.isolation.mode == .strict { strictInstances.withLock { _ = $0.insert(id) } }
         // A failed list must not read as "no VMs": cloning over an existing
         // one would fail later with a far less useful error.
         let existing = try await tart.list()
@@ -131,7 +134,8 @@ struct TartRuntime: Runtime {
     private func boot(id: String, route: RepoRoute) async throws {
         let required = route.isolation.requiresSoftnet
         try await tart.run(
-            name: id, mounts: try await cacheMounts(id: id, route: route), requireSoftnet: required)
+            name: id, mounts: try await cacheMounts(id: id, route: route),
+            network: TartNetwork(route.isolation))
         // Only after a boot that succeeded: a VM kinhin did not start is not known to be isolated.
         if required { softnetRequired.withLock { _ = $0.insert(id) } }
     }
@@ -168,7 +172,8 @@ struct TartRuntime: Runtime {
         try await GuestHostKeyPinning.pin(
             vm: id, tart: tart, ssh: ssh,
             softnet: tart.bootsWithSoftnet || softnetRequired.withLock { $0.contains(id) },
-            window: min(hostKeyWindow, timeout), interval: hostKeyInterval)
+            window: min(hostKeyWindow, timeout), interval: hostKeyInterval,
+            required: strictInstances.withLock { $0.contains(id) })
         return ip
     }
 

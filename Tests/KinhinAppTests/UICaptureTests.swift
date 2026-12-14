@@ -124,7 +124,16 @@ final class UICaptureTests: MainWindowTestCase {
         model.store = store
         model.daemonProbe = { true }
         let isolation = window.models.ensureIsolationModel()
-        isolation.configURL = config
+        // Its own copy, so the Accounts card shows a refused and a `shared` account without changing other pages.
+        let isolationConfig = root.appendingPathComponent("isolation.yaml")
+        try FileManager.default.copyItem(at: config, to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "ado", forge: .azuredevops, scope: "Default", instance: "https://dev.azure.com/acme"),
+            to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "team", forge: .bitbucket, scope: "acme", isolation: .shared), to: isolationConfig)
+        isolation.configURL = isolationConfig
+        isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }
@@ -141,6 +150,7 @@ final class UICaptureTests: MainWindowTestCase {
           - name: sync-assets
             run: ./sync.sh
             runtime: sandboxed
+            isolation: shared
             schedule: { every: 6h }
           - name: legacy-script
             run: ./legacy.sh
@@ -151,6 +161,22 @@ final class UICaptureTests: MainWindowTestCase {
             runtime: tart
 
         """
+
+    /// Fixed, so the screens do not depend on what is installed on the Mac that renders them.
+    private nonisolated static func sandboxUsers(installed: Bool) -> SandboxUserReadiness {
+        guard installed else {
+            return SandboxUserReadiness(
+                status: SandboxUserStatus(installed: false, ok: false, fix: SandboxUserStatus.installCommand),
+                toolProblems: [
+                    "srt is not installed where the sandbox users can reach it (/usr/local or /opt/homebrew)"
+                ])
+        }
+        let users = [
+            SandboxUserStatus.User(name: "_kinhinsb1", uid: 450, busy: false),
+            SandboxUserStatus.User(name: "_kinhinsb2", uid: 451, busy: true),
+        ]
+        return SandboxUserReadiness(status: SandboxUserStatus(installed: true, ok: true, users: users))
+    }
 
     private static func sampleForm() -> NewTaskForm {
         let form = NewTaskForm()
@@ -258,6 +284,10 @@ final class UICaptureTests: MainWindowTestCase {
         let unisolated = Self.sampleForm()
         unisolated.mode = .unisolated
         sheets.append(("new-task-none", AnyView(NewTaskSheet(form: unisolated, add: {}, cancel: {}))))
+        let sandboxed = Self.sampleForm()
+        sandboxed.mode = .sandboxed
+        sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }
+        sheets.append(("new-task-sandboxed", AnyView(NewTaskSheet(form: sandboxed, add: {}, cancel: {}))))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
             let host = NSHostingView(rootView: view)

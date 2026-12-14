@@ -192,7 +192,7 @@ struct TaskRowView: View {
                         toggle
                     }
                     HStack(spacing: Spacing.sm) {
-                        IsolationBadge(mode: row.task.runMode)
+                        IsolationBadge(task: row.task)
                         nextRun
                         status
                         Spacer(minLength: Spacing.md)
@@ -202,7 +202,7 @@ struct TaskRowView: View {
             } else {
                 HStack(spacing: Spacing.sm) {
                     name
-                    IsolationBadge(mode: row.task.runMode).frame(width: 96, alignment: .leading)
+                    IsolationBadge(task: row.task).frame(width: 112, alignment: .leading)
                     nextRun.frame(width: 84, alignment: .leading)
                     status.frame(width: 88, alignment: .leading)
                     toggle

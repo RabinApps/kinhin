@@ -193,7 +193,7 @@ def slider(p,w=180):
     return f'<Frame flex="row" w={{{w}}} h={{4}} rounded={{2}} bg="{BOR}"><Frame w={{{int(w*p)}}} h={{4}} rounded={{2}} bg="{ACC}"/></Frame>'
 def maturity(s): return chip(s,WARN)
 def iso(kind):
-    return {"vm":chip("VM",OK),"sandbox":chip("Sandboxed",ACC),"none":chip("Unisolated",ERR)}[kind]
+    return {"vm":chip("VM",OK),"sandbox":chip("Sandbox (you)",TX2),"sandbox-user":chip("Sandbox user",ACC),"none":chip("Unisolated",ERR)}[kind]
 def trig(kind): return chip(kind,TX2)
 def cell(w,x): return f'<Frame flex="row" w={{{w}}} items="center">{x}</Frame>'
 def th(cols,widths): return hrow(*[T(c,11,600,TX2,fill=True) if i==0 else cell(widths[i-1],T(c,11,600,TX2)) for i,c in enumerate(cols)],gap=12)

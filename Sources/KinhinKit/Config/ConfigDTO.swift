@@ -67,9 +67,10 @@ public struct PartialConfig: Decodable {
         var labels: [String]?
         var allowInsecureHTTP: Bool?
         var scaleSet: [String: String]?
+        var isolation: String?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case name, forge, scope, instance, labels
+            case name, forge, scope, instance, labels, isolation
             case allowInsecureHTTP = "allow_insecure_http"
             case scaleSet = "scale_set"
         }

@@ -22,6 +22,20 @@ final class NewTaskForm: Identifiable {
     var timeoutMinutes = 30
     var retries = 0
     var saveError: String?
+    /// Whether the sandbox user a "Sandboxed" task runs as is there; nil until looked for.
+    private(set) var sandboxUser: SandboxUserReadiness?
+    @ObservationIgnored var sandboxUserProbe: @Sendable () async throws -> SandboxUserReadiness = {
+        try await SandboxUserReadiness.probe()
+    }
+
+    func checkSandboxUser() async {
+        do {
+            sandboxUser = try await sandboxUserProbe()
+        } catch {
+            // Only cancellation throws; choosing Sandboxed again probes again.
+            sandboxUser = nil
+        }
+    }
 
     func draft() -> TaskDraft {
         var draft = TaskDraft()

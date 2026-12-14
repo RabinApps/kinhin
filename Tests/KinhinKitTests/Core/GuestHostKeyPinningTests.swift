@@ -215,7 +215,9 @@ final class GuestHostKeyPinningTests: XCTestCase {
 
     func testWithoutAgentSupportTheRuntimeFallsBackAndSaysSo() async throws {
         let ssh = PinSpy()
-        let runtime = TartRuntime(tart: FakeTart(), bootTimeout: { 30 }, ssh: ssh)
+        let tart = FakeTart()
+        tart.hostKey = nil
+        let runtime = TartRuntime(tart: tart, bootTimeout: { 30 }, ssh: ssh)
         let ip = try await runtime.awaitReady(id: "kinhin-1", timeout: 5)
         XCTAssertNotNil(ip, "an unverifiable host key never blocks the boot")
         XCTAssertTrue(ssh.pinned.isEmpty)
@@ -227,6 +229,7 @@ final class GuestHostKeyPinningTests: XCTestCase {
         func reported(_ policy: IsolationPolicy, controller: Bool) async throws -> Bool? {
             let tart = FakeTart()
             tart.bootsWithSoftnet = controller
+            tart.hostKey = nil
             let ssh = PinSpy()
             let runtime = TartRuntime(tart: tart, bootTimeout: { 30 }, ssh: ssh)
             let route = RepoRoute(
@@ -235,9 +238,10 @@ final class GuestHostKeyPinningTests: XCTestCase {
             _ = try await runtime.awaitReady(id: "kinhin-1", timeout: 5)
             return ssh.softnet["kinhin-1"]
         }
-        let strict = IsolationPolicy.make(.strict, explicit: true, origin: .fork)
+        // Not `strict`, which connects to no VM it cannot verify, so it never reaches the warning.
+        let isolated = IsolationPolicy.make(.shared, explicit: true).requiringSoftnet()
         let none = IsolationPolicy.make(.off, explicit: true)
-        let fromRoute = try await reported(strict, controller: false)
+        let fromRoute = try await reported(isolated, controller: false)
         let fromController = try await reported(none, controller: true)
         let neither = try await reported(none, controller: false)
         XCTAssertEqual(fromRoute, true)
@@ -259,6 +263,25 @@ final class GuestHostKeyPinningTests: XCTestCase {
         _ = try await runtime.awaitReady(id: "kinhin-1", timeout: 5)
         XCTAssertGreaterThanOrEqual(tart.rotateCalls.count, 2, "retries while the agent comes up")
         XCTAssertTrue(ssh.unpinned["kinhin-1", default: ""].contains("agent not running"))
+    }
+
+    func testAStrictInstanceNeverFallsBackToAnUnverifiedConnection() async throws {
+        let route = RepoRoute(
+            repo: "acme/web", image: "img", ephemeral: true, bootTimeout: 30,
+            isolation: .make(.strict, explicit: false, origin: .unknown))
+        let tart = FakeTart()
+        tart.hostKey = nil
+        let ssh = PinSpy()
+        let runtime = TartRuntime(tart: tart, bootTimeout: { 30 }, ssh: ssh)
+        try await runtime.provision(id: "kinhin-1", route: route)
+        do {
+            _ = try await runtime.awaitReady(id: "kinhin-1", timeout: 5)
+            XCTFail("a strict VM with no pinned key is not ready")
+        } catch let error as TartError {
+            XCTAssertTrue(error.localizedDescription.contains("host key"), error.localizedDescription)
+        }
+        XCTAssertTrue(ssh.pinned.isEmpty)
+        XCTAssertTrue(ssh.unpinned.isEmpty, "no unverified connection was set up")
     }
 
     // MARK: - Image bake ordering

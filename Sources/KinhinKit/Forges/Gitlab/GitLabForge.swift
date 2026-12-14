@@ -27,11 +27,15 @@ struct GitLabForge: Forge {
     let client: GitLabClient
     let gitlabScope: GitLabScope
     let snapshot: GitLabRunnerSnapshot
+    /// How often a single-job runner's job list is read.
+    let jobCheckInterval: TimeInterval
 
     init(
         credentials: ForgeCredentials, labels: [String], poolLabels: [String] = [], client: GitLabClient,
-        scope: GitLabScope, account: String = "gitlab", runnerListTTL: TimeInterval = 3
+        scope: GitLabScope, account: String = "gitlab", runnerListTTL: TimeInterval = 3,
+        jobCheckInterval: TimeInterval = 10
     ) {
+        self.jobCheckInterval = jobCheckInterval
         self.account = account
         self.credentials = credentials
         self.labels = labels
@@ -60,6 +64,7 @@ struct GitLabForge: Forge {
         client = other.client
         gitlabScope = other.gitlabScope
         snapshot = other.snapshot
+        jobCheckInterval = other.jobCheckInterval
     }
 
     /// Builds the forge, resolving the scope up front (fails fast on a bad
@@ -127,6 +132,38 @@ struct GitLabForge: Forge {
         try await client.deleteRunner(id: try numericRunnerID(id))
         snapshot.invalidate()
     }
+
+    /// A `strict` runner's token is revoked before its job runs, so it cannot delete itself: once every job GitLab
+    /// gave it has finished, it is deleted here, by id.
+    func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> {
+        var retired: Set<String> = []
+        for runner in runners where runner.online {
+            if snapshot.isRetired(id: runner.id) {
+                retired.insert(runner.id)
+                continue
+            }
+            guard let id = Int(runner.id), snapshot.claimJobCheck(id: id, every: jobCheckInterval) else { continue }
+            do {
+                let statuses = try await client.runnerJobStatuses(runnerID: id)
+                guard !statuses.isEmpty, statuses.allSatisfy({ JobOutcome.isFinished(gitLabStatus: $0) }) else {
+                    continue
+                }
+                do {
+                    try await deleteRunner(id: runner.id)
+                } catch ForgeAPIError.notFound {
+                    // Already gone, which is what deleting wanted.
+                }
+                snapshot.retire(id: runner.id, name: runner.name)
+                retired.insert(runner.id)
+            } catch {
+                // The next check tries again; until then the runner counts as present.
+                Log.warn(account, "could not retire runner \(runner.name): \(error.localizedDescription)")
+            }
+        }
+        return retired
+    }
+
+    func runnersReportedFinished(_ names: [String]) async -> Set<String> { snapshot.retired(among: names) }
 
     func queuedJobs() async throws -> [ForgeJob] {
         try await client.jobs(.pending, in: gitlabScope).filter(isOurs).map {
@@ -239,6 +276,30 @@ struct GitLabForge: Forge {
 final class GitLabRunnerSnapshot: Sendable {
     private let list: SharedListCache<GitLabRunner>
     private let busy = Mutex<(names: Set<String>, jobs: [GitLabJob], at: Date?)>(([], [], nil))
+    /// Single-job runners: those deleted after their job, and when each was last checked.
+    private let singleJob = Mutex<(retired: [String: String], checked: [Int: Date])>(([:], [:]))
+
+    func isRetired(id: String) -> Bool { singleJob.withLock { $0.retired[id] != nil } }
+
+    func retire(id: String, name: String) {
+        singleJob.withLock {
+            $0.retired[id] = name
+            if let number = Int(id) { $0.checked[number] = nil }
+        }
+    }
+
+    func retired(among names: [String]) -> Set<String> {
+        singleJob.withLock { Set($0.retired.values).intersection(names) }
+    }
+
+    /// Whether runner `id`'s jobs are due to be read, marking them read now.
+    func claimJobCheck(id: Int, every interval: TimeInterval) -> Bool {
+        singleJob.withLock {
+            if let last = $0.checked[id], Date().timeIntervalSince(last) < interval { return false }
+            $0.checked[id] = Date()
+            return true
+        }
+    }
 
     init(ttl: TimeInterval) {
         self.list = SharedListCache(ttl: ttl)

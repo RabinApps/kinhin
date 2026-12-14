@@ -47,10 +47,18 @@ public struct BuildkiteCredentials: Sendable {
 struct BuildkiteCluster: Decodable, Sendable, Equatable {
     let id: String
     let name: String
+    /// The queue a job that names none, and an agent that names none, go to; nil when the cluster has none.
+    let defaultQueueID: String?
 
-    init(id: String, name: String) {
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case defaultQueueID = "default_queue_id"
+    }
+
+    init(id: String, name: String, defaultQueueID: String? = nil) {
         self.id = id
         self.name = name
+        self.defaultQueueID = defaultQueueID
     }
 }
 

@@ -371,14 +371,14 @@ final class ForgeTests: XCTestCase {
 
     /// A GiteaForge whose client rides StubProtocol (make() builds its own
     /// session, which would escape the stub and hit the network).
-    private func makeStubbedGiteaForge(demandFloor: Int = 0) -> GiteaForge {
+    private func makeStubbedGiteaForge(demandFloor: Int = 0, scope: String = "acme") -> GiteaForge {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         let client = GiteaClient(
-            credentials: GiteaCredentials(token: "gt", scope: "acme", instance: "https://gitea.example.com"),
+            credentials: GiteaCredentials(token: "gt", scope: scope, instance: "https://gitea.example.com"),
             session: URLSession(configuration: config))
         return GiteaForge(
-            credentials: .gitea(token: "gt", scope: "acme", instance: "https://gitea.example.com"),
+            credentials: .gitea(token: "gt", scope: scope, instance: "https://gitea.example.com"),
             labels: ["macos:host"], client: client, demandFloor: demandFloor, registrationToken: "reg")
     }
 
@@ -459,8 +459,11 @@ final class ForgeTests: XCTestCase {
     /// `status` itself is never "busy". Reading only `status` made kinhin treat a working runner as idle and delete
     /// it after the idle grace, in the middle of any job longer than about half a minute.
     func testGiteaRunnerIsBusyWhenTheBusyFlagIsSetEvenThoughStatusIsOnline() async throws {
-        StubProtocol.handler = { _ in
-            (
+        StubProtocol.handler = { request in
+            if request.url?.path.hasSuffix("/actions/jobs") == true {
+                return (200, Data(#"{"total_count":0,"jobs":[]}"#.utf8), [:])
+            }
+            return (
                 200,
                 Data(
                     #"""
@@ -474,6 +477,28 @@ final class ForgeTests: XCTestCase {
         let runners = try await makeStubbedGiteaForge().runners()
         XCTAssertEqual(runners.map(\.name), ["kinhin-a", "kinhin-b"])
         XCTAssertEqual(runners.map(\.busy), [true, false])
+    }
+
+    /// Both servers call a runner busy only if it reported in the last few seconds, so a quiet job's runner reads idle
+    /// now and then (probed live on Gitea 1.26 and Forgejo 15: a scale-down deleted it mid-job). Its task stays
+    /// running all along.
+    func testGiteaRunnerThatReadsIdleIsBusyWhileATaskRuns() async throws {
+        StubProtocol.handler = { request in
+            if request.url?.path.hasSuffix("/actions/tasks") == true {
+                return (200, Data(#"{"total_count":1,"workflow_runs":[{"id":1,"status":"running"}]}"#.utf8), [:])
+            }
+            return (
+                200,
+                Data(
+                    #"""
+                    [{"id":1,"name":"kinhin-a","status":"online","busy":false},
+                     {"id":2,"name":"kinhin-b","status":"idle"},{"id":3,"name":"kinhin-c","status":"offline"}]
+                    """#.utf8), [:]
+            )
+        }
+        defer { StubProtocol.handler = nil }
+        let runners = try await makeStubbedGiteaForge(scope: "acme/api").runners()
+        XCTAssertEqual(runners.map(\.busy), [true, true, false])
     }
 
     func testGiteaRunningJobsFallBackToBusyRunners() async throws {

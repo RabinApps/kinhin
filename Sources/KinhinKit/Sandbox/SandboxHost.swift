@@ -11,12 +11,17 @@ public struct SandboxHost: Sendable, Equatable {
     public var darwinCache: String
     /// kinhin's support directory (config, state, logs).
     public var supportDirectory: String
+    /// The run has no connection to `launchd` (`SandboxDetach`): a sandbox user's.
+    public var detached: Bool
 
-    public init(home: String, darwinTemp: String, darwinCache: String, supportDirectory: String) {
+    public init(
+        home: String, darwinTemp: String, darwinCache: String, supportDirectory: String, detached: Bool = false
+    ) {
         self.home = home
         self.darwinTemp = darwinTemp
         self.darwinCache = darwinCache
         self.supportDirectory = supportDirectory
+        self.detached = detached
     }
 
     /// This host. `confstr` answers what `getconf` prints. Linux has no per-user Darwin directories, so both are

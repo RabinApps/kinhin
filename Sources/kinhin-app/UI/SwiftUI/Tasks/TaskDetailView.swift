@@ -42,7 +42,7 @@ struct TaskDetailView: View {
                     HintText(verbatim: headerDetail)
                 }
             } trailing: {
-                IsolationBadge(mode: task.runMode)
+                IsolationBadge(task: task)
                 Toggle(
                     isOn: Binding(get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } })
                 ) {
@@ -189,7 +189,7 @@ struct TaskDetailView: View {
                     setting(Text("Command"), task.run)
                     InsetRow(
                         content: { isolationLabel },
-                        trailing: { IsolationBadge(mode: task.runMode) })
+                        trailing: { IsolationBadge(task: task) })
                     setting(Text("When a run overlaps"), TaskText.concurrency(task.concurrency))
                     setting(Text("When missed"), TaskText.missed(task.missed))
                     setting(Text("Timeout"), TaskDuration.format(task.timeout))
@@ -207,10 +207,15 @@ struct TaskDetailView: View {
                 ? RowLabel("Isolation", detail: "A fresh Apple container per run, deleted afterwards")
                 : RowLabel("Isolation", detail: "A fresh Tart VM per run, deleted afterwards")
         }
-        guard task.runMode == .sandboxed else { return RowLabel("Isolation") }
-        return RowLabel(
-            "Isolation",
-            detail: "Profile: \(task.profile.rawValue) · own HOME, temp and work folders")
+        switch task.sandboxAccount {
+        case .separate:
+            return RowLabel("Isolation", detail: "Profile: \(task.profile.rawValue) · runs as a separate sandbox user")
+        case .yours:
+            return RowLabel(
+                "Isolation",
+                detail: "Profile: \(task.profile.rawValue) · runs as you, so it can read your other processes")
+        case nil: return RowLabel("Isolation")
+        }
     }
 
     private var network: String {

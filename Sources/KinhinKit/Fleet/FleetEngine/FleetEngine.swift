@@ -97,6 +97,8 @@ public final class FleetEngine: Sendable {
     let alertTask = Mutex<Task<Void, Never>?>(nil)
     /// The instance limits shared with tasks and their processes (`FleetEngine+SharedSlots.swift`); nil in tests.
     let instanceLedger: InstanceLedger?
+    /// Where `OneJobEnforcement` records for the doctor; nil → not recorded (tests).
+    let oneJobDirectory: URL?
     /// Whether a Tart VM or image runs macOS.
     let isMacOSGuest: @Sendable (String) async -> Bool
     /// The daemon process's own CPU and memory.
@@ -231,6 +233,7 @@ public final class FleetEngine: Sendable {
         self.forgeState = Mutex(ForgeState(byPlatform: initial))
         let shell = containerShell ?? Shell()
         self.instanceLedger = dependencies.instanceLedger
+        self.oneJobDirectory = dependencies.oneJobDirectory
         let tartPath = config.tartPath
         self.isMacOSGuest =
             dependencies.isMacOSGuest ?? { await TartGuestKind.isMacOS($0, tartPath: tartPath, shell: shell) }
@@ -370,6 +373,8 @@ extension FleetEngine {
         public var healingAdvisor: (any HealingAdvisor)?
         /// Where instances are recorded and admitted beside tasks'; nil → no shared limit (tests).
         var instanceLedger: InstanceLedger?
+        /// Where unenforced one-job registrations are recorded; nil → nowhere (tests).
+        var oneJobDirectory: URL?
         /// Replaces `tart get` (tests).
         var isMacOSGuest: (@Sendable (String) async -> Bool)?
         /// The telemetry handle; the no-op unless the host process started a `TelemetryService`.
@@ -412,6 +417,7 @@ extension FleetEngine {
             live.imageUpdates = .live()
             live.claimHost = { try DaemonLock.holdForProcess() }
             live.instanceLedger = .shared
+            live.oneJobDirectory = OneJobEnforcement.directory
             live.telemetry = TelemetryService.shared.telemetry
             live.healingAdvisor = HealingAdvisors.production(config: healing)
             live.healingTimings = HealingAdvisors.productionTimings()

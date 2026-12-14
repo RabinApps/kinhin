@@ -1,0 +1,53 @@
+import Synchronization
+
+// MARK: - Single-job agents (`isolation: strict`)
+
+extension AzureDevOpsForge {
+    /// A job can read its agent's credentials and start a second listener with them. A `strict` agent is therefore
+    /// disabled as soon as it is seen running its job, which carries on, and deleted, revoking the credentials, once
+    /// it has no job. This narrows the window and does not close it: a job that ends before a poll sees it can hand
+    /// the agent one more job.
+    func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> {
+        let wanted = Set(runners.compactMap { Int($0.id) })
+        guard !wanted.isEmpty else { return [] }
+        var gone: Set<String> = []
+        do {
+            let agents = try await agentList.elements { try await client.listAgents(pool: pool) }
+            for agent in agents where wanted.contains(agent.id) {
+                if agent.busy {
+                    guard agent.enabled != false else { continue }
+                    if agent.lastCompletedRequest != nil {
+                        Log.warn(name, "single-job agent \(agent.name) was given a second job")
+                    }
+                    try await client.disableAgent(pool: pool, id: agent.id)
+                    agentList.invalidate()
+                } else if agent.enabled == false || agent.lastCompletedRequest != nil {
+                    try await deleteRunner(id: String(agent.id))
+                    retired.insert(agent.name)
+                    gone.insert(String(agent.id))
+                }
+            }
+        } catch {
+            // The next observation tries again.
+            Log.warn(name, "could not retire a single-job agent: \(error.localizedDescription)")
+        }
+        return gone
+    }
+
+    func runnersReportedFinished(_ names: [String]) async -> Set<String> { retired.among(names) }
+}
+
+// MARK: - Retired agents
+
+/// The names of the single-job agents deleted after their job.
+final class RetiredAgents: Sendable {
+    private let names = Mutex(Set<String>())
+
+    func insert(_ name: String) {
+        names.withLock { _ = $0.insert(name) }
+    }
+
+    func among(_ candidates: [String]) -> Set<String> {
+        names.withLock { $0.intersection(candidates) }
+    }
+}

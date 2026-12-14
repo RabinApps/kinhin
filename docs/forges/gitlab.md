@@ -16,7 +16,7 @@ How kinhin talks to GitLab CI, and how that compares with GitLab's current REST 
 
 ## Auth
 
-`PRIVATE-TOKEN: <token>` (`ForgeTransport.swift:147`), matching GitLab's docs. `TokenRequirements.gitlab` asks for scopes `create_runner`, `manage_runner`, `read_api` (or `api`), and the Maintainer role on a project or Owner on a group.
+`PRIVATE-TOKEN: <token>` (`ForgeTransport.swift:150`), matching GitLab's docs. `TokenRequirements.gitlab` asks for scopes `create_runner`, `manage_runner`, `read_api` (or `api`), and the Maintainer role on a project or Owner on a group.
 
 GitLab's docs tie scopes to endpoints: `POST /user/runners` needs `create_runner`; runner deletion and updates need `manage_runner`.
 
@@ -55,10 +55,28 @@ Output is the job trace, `GET /projects/{id}/jobs/{job}/trace` (live while the j
 
 ## Registration flow
 
-- Registration mode `perRunner`: one runner is created per VM runner name (`GitLabForge.swift:75,96`). Exit semantics `deregisters`.
+- Registration mode `perRunner`: one runner is created per VM runner name (`GitLabForge.swift:80,101`). Exit semantics `deregisters`.
 - `tag_list` is the pool's labels (fleet labels plus the runtime marker, minus what the pool's platform cannot serve). When the engine names no pool it falls back to the account's labels. The two are not unioned, because that re-added labels routing had removed (`macos` on a Linux VM).
 - `vm.ephemeral: false` is rejected at config load for a GitLab account: the runner takes one job (`run-single --max-builds 1`) and deletes itself, so a persistent VM would sit idle after its first job.
-- Each runner runs `gitlab-runner run-single --description ... --executor shell` and removes itself afterwards (`RunnerBootstrap+GitLab.swift:67`).
+- Each runner runs `gitlab-runner run-single --description ... --executor shell` and removes itself afterwards (`RunnerBootstrap+GitLab.swift:83`).
+- Under `strict`, `run-single` starts each stage through a `bash` stand-in that resets the runner token
+  (`POST /api/v4/runners/reset_authentication_token`) before the first one and discards the new token. kinhin deletes the
+  runner by ID once every job GitLab gave it has finished, instead of the runner removing itself. A stage does not run if
+  the reset cannot be confirmed, and the step-runner feature flags are pinned off. Host routes are unchanged.
+- A job that uses `run:` (CI/CD steps) therefore fails under `strict`, with GitLab Runner saying it needs
+  `FF_CONCRETE`; setting that variable in the job does not turn it on.
+
+Checked against a live GitLab CE 18.4.2 on Apple container (2026-12-12), with the guest firewall removed from the build
+(a guest under `strict` cannot reach a forge on the same Mac), by `OneJobGitLabTests`:
+
+- a runner waiting for a job still has a working token;
+- jobs finish with their trace, an artifact that downloads and a saved cache; the reset answers 201 and the runner
+  delete 204;
+- the runner tokens a job can find, the runner's memory included, are answered 403 by `runners/verify` and
+  `jobs/request`, during the job and after it. With `shared` (the control) the same harvest takes a second job.
+
+Not checked: the guest firewall together with GitLab, restoring a cache in a later job, and GitLab releases other than
+18.4.
 - `mintRegistrationToken` throws: kinhin never uses GitLab's legacy shared registration tokens.
 - The authentication token is returned once. GitLab's docs: it "cannot be retrieved again".
 

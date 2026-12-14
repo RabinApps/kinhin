@@ -74,11 +74,13 @@ final class SandboxTaskExecutorTests: XCTestCase {
     func testDefaultExecutorRoutesEachIsolationAndRuntime() async throws {
         let host = FakeTaskExecutor(.init())
         let sandbox = FakeTaskExecutor(.init())
+        let sandboxUser = FakeTaskExecutor(.init())
         let vm = FakeTaskExecutor(.init())
-        let executor = DefaultTaskExecutor(host: host, sandbox: sandbox, virtualMachine: vm)
+        let executor = DefaultTaskExecutor(
+            host: host, sandbox: sandbox, sandboxUser: sandboxUser, virtualMachine: vm)
         func route(_ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?) async -> String {
             let task = TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation)
-            let before = (host.requests.count, sandbox.requests.count, vm.requests.count)
+            let before = (host.requests.count, sandboxUser.requests.count, vm.requests.count)
             do {
                 _ = try await executor.start(request(task))
             } catch {
@@ -86,6 +88,7 @@ final class SandboxTaskExecutorTests: XCTestCase {
                 return "refused"
             }
             if host.requests.count > before.0 { return "host" }
+            if sandboxUser.requests.count > before.1 { return "sandbox user" }
             return vm.requests.count > before.2 ? "vm" : "sandbox"
         }
         var results: [String] = []
@@ -97,6 +100,22 @@ final class SandboxTaskExecutorTests: XCTestCase {
         results.append(await route(.shared, .tart))
         results.append(await route(.strict, .container))
         results.append(await route(.strict, .docker))
-        XCTAssertEqual(results, ["host", "sandbox", "sandbox", "sandbox", "vm", "vm", "vm", "refused"])
+        XCTAssertEqual(results, ["host", "sandbox", "sandbox", "sandbox user", "vm", "vm", "vm", "refused"])
+    }
+
+    func testRunModeTellsYourSandboxFromTheSandboxUsers() {
+        func task(_ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?) -> TaskDefinition {
+            TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation)
+        }
+        XCTAssertEqual(task(.strict, .sandboxed).sandboxAccount, .separate)
+        XCTAssertEqual(task(.shared, .sandboxed).sandboxAccount, .yours)
+        XCTAssertEqual(task(.shared, nil).sandboxAccount, .yours)
+        XCTAssertNil(task(.strict, nil).sandboxAccount)
+        XCTAssertNil(task(.none, nil).sandboxAccount)
+        XCTAssertEqual(task(.strict, .sandboxed).runsIn, "sandbox user")
+        XCTAssertEqual(task(.shared, nil).runsIn, "sandbox")
+        XCTAssertEqual(task(.strict, nil).runsIn, "VM")
+        XCTAssertEqual(task(.strict, .container).runsIn, "container")
+        XCTAssertEqual(task(.none, nil).runsIn, "this Mac, unisolated")
     }
 }

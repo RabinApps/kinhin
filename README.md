@@ -31,7 +31,7 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 - **Scheduled and ad-hoc tasks (unreleased).** Cron jobs and one-off commands, by default each in its own fresh VM
   ([Tasks](docs/tasks.md)).
 - **Isolation you can choose (unreleased).** A VM per job by default, a sandbox for tasks, or none, with the limits of each
-  written down ([Isolation](docs/isolation.md)). Not verified against hostile jobs.
+  written down ([Isolation](docs/isolation.md)). Only partly tested against hostile jobs.
 - **Store screenshots in every locale.** One fastlane lane for iOS, Android, Flutter, React Native and KMP.
 - **Videos that rebuild with your release.** A config in your repo becomes a narrated launch video.
 

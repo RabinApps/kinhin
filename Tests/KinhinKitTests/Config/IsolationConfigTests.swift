@@ -33,6 +33,18 @@ final class IsolationConfigTests: XCTestCase {
 
     // MARK: - Parsing
 
+    func testAccountIsolationIsParsedValidatedAndWritten() throws {
+        let text =
+            "accounts:\n  - name: ado\n    forge: azuredevops\n    scope: Default\n"
+            + "    instance: https://dev.azure.com/acme\n    isolation: shared\n"
+        let cfg = try ConfigLoader.parse(text)
+        XCTAssertEqual(cfg.accounts.first?.isolation, .shared)
+        XCTAssertNil(cfg.isolation, "the fleet's mode is untouched")
+        XCTAssertTrue(AccountsConfigEditor.sectionText(cfg.accounts).contains("isolation: shared"))
+        let bad = try XCTUnwrap(message(text.replacingOccurrences(of: "shared", with: "loose")))
+        XCTAssertTrue(bad.contains("account 'ado' isolation"), bad)
+    }
+
     func testAbsentKeysLeaveTheModeUnset() throws {
         let cfg = try ConfigLoader.parse(yaml())
         XCTAssertNil(cfg.isolation)
