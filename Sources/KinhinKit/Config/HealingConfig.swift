@@ -64,6 +64,32 @@ extension KinhinConfig {
                 return url
             }()
 
+            /// Why an Ollama host URL is unusable, nil when it is fine. The one rule for the config loader and for the
+            /// client (`OllamaClient` checks again before every request, because `init(host:)` takes any URL): an
+            /// http or https URL with a host, no user name or password in it (they would ride on every request and
+            /// `http://localhost@evil.com` reads as local while naming another machine), and https unless the host
+            /// is this Mac, so redacted logs never cross the network in cleartext.
+            enum HostProblem: Equatable {
+                case notHTTP, hasCredentials, cleartextRemote
+
+                var reason: String {
+                    switch self {
+                    case .notHTTP: return "it is not an http or https URL"
+                    case .hasCredentials: return "it contains a user name or password"
+                    case .cleartextRemote: return "it is not this Mac and not https"
+                    }
+                }
+            }
+
+            static func problem(with url: URL) -> HostProblem? {
+                guard let scheme = url.scheme?.lowercased(), url.host?.isEmpty == false,
+                    scheme == "http" || scheme == "https"
+                else { return .notHTTP }
+                if url.user != nil || url.password != nil { return .hasCredentials }
+                if scheme != "https" && !isLoopback(url) { return .cleartextRemote }
+                return nil
+            }
+
             /// Whether `url` names this Mac (localhost, 127.0.0.1 or ::1).
             public static func isLoopback(_ url: URL) -> Bool {
                 let host = url.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()

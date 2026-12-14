@@ -13,7 +13,19 @@ struct OllamaClient: Sendable {
     let session: URLSession
 
     /// Ephemeral: no cache or cookies for a local model server.
-    static let defaultSession = URLSession(configuration: .ephemeral)
+    /// Redirects are refused (`ForgeHTTP.RedirectGuard`): the decision call POSTs redacted job logs, and a 307 would
+    /// resend that body (and any credentials in the URL) to wherever the server points, or from https down to http.
+    static let defaultSession = makeSession()
+
+    static func makeSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
+    }
+
+    /// The ceiling on any reply: 8 MB. A model's answer is bounded by its token budget (a few KB of JSON) and the
+    /// model list is a few KB per model, so this is generous; a server that streams past it is not an Ollama.
+    static let maxResponseBytes = 8 * 1_048_576
 
     /// Seconds for the availability probes, which must answer quickly.
     static let probeTimeout: TimeInterval = 10
@@ -89,6 +101,11 @@ struct OllamaClient: Sendable {
     }
 
     private func send(_ path: String, body: Data?, timeout: TimeInterval) async throws -> Data {
+        // `OllamaConfig.init(host:)` accepts any URL, so the loader's rule is enforced here too, before anything (a
+        // redacted log, a credential in the URL) leaves for a host the config would have refused.
+        if let problem = KinhinConfig.HealingConfig.OllamaConfig.problem(with: host) {
+            throw EngineError.healingFailed("the Ollama host is not allowed (\(problem.reason))")
+        }
         var request = URLRequest(url: host.appending(path: path))
         request.timeoutInterval = timeout
         if let body {
@@ -96,7 +113,7 @@ struct OllamaClient: Sendable {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.boundedData(for: request, maxBytes: Self.maxResponseBytes)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             throw EngineError.healingFailed("Ollama answered HTTP \(status) on /\(path)")

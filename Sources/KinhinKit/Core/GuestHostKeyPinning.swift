@@ -10,8 +10,8 @@ import Synchronization
 /// (`tart exec`, a host-to-VM channel no other VM can reach), reads the new
 /// public key back over the same channel, and has `SSHExecutor` verify it
 /// strictly. When the guest agent cannot do this, connections fall back to the
-/// old unverified behaviour, with a logged warning and a marker `kinhin doctor`
-/// reports.
+/// old unverified behaviour, with a logged warning for every such instance and a
+/// marker `kinhin doctor` reports.
 enum GuestHostKeyPinning {
     /// Runs in the guest through `tart exec`: new host keys, sshd restarted on
     /// Linux (macOS starts a fresh sshd per connection), new ed25519 key printed.
@@ -23,6 +23,11 @@ enum GuestHostKeyPinning {
         cat /etc/ssh/ssh_host_ed25519_key.pub
         """
 
+    /// How long to keep asking a booting guest agent before connecting unverified.
+    /// `tart ip` can answer long before the agent does: at 30 s, ordinary slow
+    /// boots fell back (#258).
+    static let defaultWindow: TimeInterval = 90
+
     /// The `ssh-ed25519 <base64>` part of the guest's output, or nil when no
     /// well-formed key line is there. The trailing comment is dropped.
     static func parseHostKey(_ output: String) -> String? {
@@ -30,7 +35,7 @@ enum GuestHostKeyPinning {
             let fields = line.split(separator: " ", omittingEmptySubsequences: true)
             guard fields.count >= 2, fields[0] == "ssh-ed25519" else { continue }
             let key = String(fields[1])
-            if key.range(of: #"^[A-Za-z0-9+/]+={0,2}$"#, options: .regularExpression) != nil {
+            if key.range(of: #"^[A-Za-z0-9+/]+={0,2}\z"#, options: .regularExpression) != nil {
                 return "ssh-ed25519 \(key)"
             }
         }
@@ -52,16 +57,19 @@ enum GuestHostKeyPinning {
 
     /// Rotates the guest's host key and pins it in `ssh`. Retries while the
     /// guest agent comes up (it starts after the VM has an IP). On failure or
-    /// when `tart` cannot do it, tells `ssh` the VM stays unverified.
+    /// when `tart` cannot do it, tells `ssh` the VM stays unverified. `softnet`
+    /// says whether the VM booted behind Softnet; it only shapes that warning.
     static func pin(
-        vm: String, tart: TartControlling, ssh: SSHExecuting, window: TimeInterval, interval: Duration
+        vm: String, tart: TartControlling, ssh: SSHExecuting, softnet: Bool, window: TimeInterval,
+        interval: Duration
     ) async throws {
         let deadline = Date().addingTimeInterval(window)
         var reason = "the guest agent did not answer"
         while true {
             do {
                 guard let key = try await tart.rotateGuestHostKey(vm: vm) else {
-                    await ssh.noteHostKeyUnpinned(vm: vm, reason: "this tart controller cannot reach the guest agent")
+                    await ssh.noteHostKeyUnpinned(
+                        vm: vm, reason: "this tart controller cannot reach the guest agent", softnet: softnet)
                     return
                 }
                 try await ssh.pinHostKey(vm: vm, publicKey: key)
@@ -74,17 +82,27 @@ enum GuestHostKeyPinning {
             if Date() >= deadline { break }
             try await Task.sleep(for: interval)
         }
-        await ssh.noteHostKeyUnpinned(vm: vm, reason: reason)
+        await ssh.noteHostKeyUnpinned(vm: vm, reason: reason, softnet: softnet)
+    }
+
+    /// The log line for an unverified connection. Advice to turn on Softnet
+    /// only makes sense for a VM that booted without it.
+    static func unpinnedWarning(reason: String, softnet: Bool) -> String {
+        let risk =
+            softnet
+            ? "This VM runs behind Softnet, which keeps other runner VMs off its network, but its identity "
+                + "is not verified (docs/security.md)"
+            : "A hostile VM on a shared network could impersonate this one: set tart_softnet: true (docs/security.md)"
+        return "could not pin the guest's SSH host key (\(reason)); connecting without host key verification. \(risk)"
     }
 }
 
 /// The known-hosts files `SSHExecutor` writes, one per instance, in a private
-/// directory that is removed entry by entry at teardown.
+/// directory below kinhin's state, removed entry by entry at teardown.
 final class GuestHostKeyPins: Sendable {
     private struct State {
         var files: [String: URL] = [:]
         var directory: URL?
-        var warned = false
     }
     private let state = Mutex(State())
     private let marker: URL
@@ -101,7 +119,7 @@ final class GuestHostKeyPins: Sendable {
             return [
                 "-o", "StrictHostKeyChecking=yes",
                 "-o", "HostKeyAlias=\(vm)",
-                "-o", "UserKnownHostsFile=\(file.path)",
+                "-o", "UserKnownHostsFile=\(Self.optionValue(file.path))",
                 "-o", "GlobalKnownHostsFile=/dev/null",
                 "-o", "HostKeyAlgorithms=ssh-ed25519",
                 "-o", "UpdateHostKeys=no",
@@ -110,11 +128,16 @@ final class GuestHostKeyPins: Sendable {
         return ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
     }
 
+    /// ssh splits this option's value on spaces, and the support directory has one.
+    private static func optionValue(_ path: String) -> String {
+        path.contains(" ") ? "\"\(path)\"" : path
+    }
+
     func pin(vm: String, publicKey: String) throws {
         guard let key = GuestHostKeyPinning.parseHostKey(publicKey) else {
             throw TartError.commandFailed(what: "pin host key of \(vm)", stderr: "not an ssh-ed25519 public key")
         }
-        guard vm.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil else {
+        guard vm.range(of: #"^[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil else {
             throw TartError.commandFailed(what: "pin host key of \(vm)", stderr: "unsafe instance id")
         }
         let directory = try knownHostsDirectory()
@@ -133,18 +156,10 @@ final class GuestHostKeyPins: Sendable {
         bestEffort(vm, "removing the pinned host key") { try FileManager.default.removeItem(at: file) }
     }
 
-    func noteUnpinned(vm: String, reason: String) {
-        let first = state.withLock { state -> Bool in
-            defer { state.warned = true }
-            return !state.warned
-        }
-        if first {
-            Log.warn(
-                vm,
-                "could not pin the guest's SSH host key (\(reason)); connecting without host key verification. "
-                    + "A hostile VM on a shared network could impersonate this one: set tart_softnet: true (docs/security.md)"
-            )
-        }
+    func noteUnpinned(vm: String, reason: String, softnet: Bool) {
+        // Every unverified instance is logged: how often this happens is what tells a
+        // slow guest agent from a broken image.
+        Log.warn(vm, GuestHostKeyPinning.unpinnedWarning(reason: reason, softnet: softnet))
         bestEffort("ssh", "recording the unpinned-host-key marker") {
             try Paths.createPrivateDirectory(marker.deletingLastPathComponent())
             try Paths.writePrivateFile(Data("\(vm): \(reason)\n".utf8), to: marker)
@@ -153,10 +168,8 @@ final class GuestHostKeyPins: Sendable {
 
     private func knownHostsDirectory() throws -> URL {
         try state.withLock { state -> URL in
-            let made =
-                state.directory
-                ?? FileManager.default.temporaryDirectory
-                .appendingPathComponent("kinhin-known-hosts-\(UUID().uuidString)", isDirectory: true)
+            // Not the temporary directory: sandboxed tasks of some profiles can write it.
+            let made = state.directory ?? Paths.stateDirectory.appendingPathComponent("known-hosts", isDirectory: true)
             try Paths.createPrivateDirectory(made)
             state.directory = made
             return made

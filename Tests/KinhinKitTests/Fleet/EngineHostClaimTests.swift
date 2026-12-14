@@ -50,6 +50,15 @@ final class EngineHostClaimTests: XCTestCase {
         XCTAssertNotNil(tart.vms["kinhin-live"], "the owner's VM must survive")
     }
 
+    /// The app's engine, never started, is stopped when it quits: the daemon may own the host by then.
+    func testStoppingANeverStartedEngineLeavesAnotherOwnersInstancesAlone() async throws {
+        let store = makeTestStore()
+        store.upsert(VMRecord(id: "kinhin-live", phase: .ready))
+        let engine = try makeEngine(claimHost: { throw Daemon.DaemonError.alreadyRunning }, store: store)
+        await engine.stop()
+        XCTAssertEqual(store.all.map(\.id), ["kinhin-live"])
+    }
+
     func testEngineStartsWhenTheHostClaimSucceeds() async throws {
         let claimed = Locked(0)
         let engine = try makeEngine(claimHost: { claimed.withLock { $0 += 1 } })

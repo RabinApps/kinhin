@@ -120,6 +120,10 @@ public enum FleetStatusFormatter {
     public static func report(_ status: FleetStatus, now: Date = Date()) -> String {
         var lines: [String] = []
         lines.append("engine:    \(state(status))")
+        if status.draining == true {
+            lines.append("draining:  no new instances or task runs while a restart waits (`kinhin resume` lifts it)")
+        }
+        if let tasks = status.runningTasks, tasks > 0 { lines.append("tasks:     \(tasks) running") }
         if status.paused, status.autoResume == true {
             let release = status.autoResumeCadence ?? "the fleet releases itself when the queue is empty"
             lines.append("auto-resume: on — \(release)")
@@ -168,9 +172,12 @@ public enum FleetStatusFormatter {
         return lines.joined(separator: "\n")
     }
 
-    /// Why polling is slower than configured, with when the forge budget comes back.
+    /// The low-API-budget warning, with when the budget comes back. The reason
+    /// is checked too: older daemons also set the reset time on an idle backoff.
     static func rateLimitNote(_ status: FleetStatus, now: Date = Date()) -> String? {
-        guard status.pollSlowdown != nil, let reset = status.rateLimitResetAt, reset > now else { return nil }
+        guard status.pollSlowdown == PollCadence.Slowdown.apiBudget.rawValue,
+            let reset = status.rateLimitResetAt, reset > now
+        else { return nil }
         let time = reset.formatted(date: .omitted, time: .shortened)
         return "forge API budget is running low; polling is slowed until it resets at \(time)"
     }

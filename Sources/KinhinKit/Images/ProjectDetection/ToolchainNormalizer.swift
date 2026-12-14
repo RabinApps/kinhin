@@ -115,7 +115,9 @@ enum ToolchainNormalizer {
         }
         let cleaned = parts.joined(separator: ".")
         // Same alphabet the loader's safety check allows for a version.
-        guard cleaned.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*$", options: .regularExpression) != nil else { return nil }
+        guard cleaned.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*\\z", options: .regularExpression) != nil else {
+            return nil
+        }
         return cleaned
     }
 }

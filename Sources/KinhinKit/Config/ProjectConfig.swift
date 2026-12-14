@@ -14,10 +14,14 @@ extension KinhinConfig {
         /// Mount the host toolchain cache while baking and running this
         /// project's images (nil = off for projects: isolation by default).
         public var shareCache: Bool?
+        /// `isolation:` for this project's jobs; nil = the fleet's, else decided by the job's origin.
+        public var isolation: IsolationMode?
 
         public init(
-            pattern: String, repoFile: Bool = false, toolchains: ToolchainsConfig? = nil, shareCache: Bool? = nil
+            pattern: String, repoFile: Bool = false, toolchains: ToolchainsConfig? = nil, shareCache: Bool? = nil,
+            isolation: IsolationMode? = nil
         ) {
+            self.isolation = isolation
             self.pattern = pattern
             self.repoFile = repoFile
             self.toolchains = toolchains
@@ -29,6 +33,7 @@ extension KinhinConfig {
             case repoFile = "repo_file"
             case toolchains
             case shareCache = "share_cache"
+            case isolation
         }
 
         /// True when this entry covers `repository` ("owner/name").

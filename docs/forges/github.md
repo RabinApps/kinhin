@@ -17,7 +17,7 @@ How kinhin talks to GitHub Actions, and how that compares with GitHub's current 
 
 ## Auth
 
-`Authorization: Bearer <PAT>` (`GitHubClient.swift:167`). Both fine-grained and classic personal access tokens work. Permission lists live in `TokenRequirements.github(scope:instance:)`.
+`Authorization: Bearer <PAT>` (`GitHubClient.swift:183`). Both fine-grained and classic personal access tokens work. Permission lists live in `TokenRequirements.github(scope:instance:)`.
 
 | Token        | Repository scope                                                        | Organization scope                                                                                    |
 | ------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -42,14 +42,14 @@ GitHub supports each version for 24 months after the next one ships, signals ret
 
 | Method | Path                                                                                           | Purpose                                                        | Code                              |
 | ------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------- |
-| POST   | `{actionsBase}/runners/registration-token`                                                     | Mint a runner registration token (1 h lifetime)                | `GitHubClient.swift:253`          |
-| GET    | `{actionsBase}/runners?per_page=100&page=N`                                                    | List runners                                                   | `GitHubClient.swift:331`          |
-| DELETE | `{actionsBase}/runners/{id}`                                                                   | Remove a runner                                                | `GitHubClient.swift:363`          |
+| POST   | `{actionsBase}/runners/registration-token`                                                     | Mint a runner registration token (1 h lifetime)                | `GitHubClient.swift:183`          |
+| GET    | `{actionsBase}/runners?per_page=100&page=N`                                                    | List runners                                                   | `GitHubClient.swift:340`          |
+| DELETE | `{actionsBase}/runners/{id}`                                                                   | Remove a runner                                                | `GitHubClient.swift:280`          |
 | GET    | `/repos/{repo}/actions/runs?status=queued\|in_progress&per_page=100&page=N`                    | Demand and running jobs (repo scope; org scope per repository) | `GitHubClient+Runs.swift`         |
 | GET    | `/orgs/{org}/actions/runs`                                                                     | Not used (undocumented)                                        | none                              |
-| GET    | `/repos/{repo}/actions/runs/{id}/jobs?per_page=100` (org mode: `{actionsBase}/runs/{id}/jobs`) | Job labels for matching                                        | `GitHubClient+Runs.swift:156,158` |
-| GET    | `/user/repos?affiliation=owner,collaborator,organization_member`                               | Repository picker                                              | `GitHubClient.swift:284`          |
-| GET    | `/orgs/{org}/repos`, `/users/{owner}/repos`                                                    | Repository picker, org and user                                | `GitHubClient.swift:289,265`      |
+| GET    | `/repos/{repo}/actions/runs/{id}/jobs?per_page=100` (org mode: `{actionsBase}/runs/{id}/jobs`) | Job labels for matching                                        | `GitHubClient+Runs.swift:166,168` |
+| GET    | `/user/repos?affiliation=owner,collaborator,organization_member`                               | Repository picker                                              | `GitHubClient.swift:296`          |
+| GET    | `/orgs/{org}/repos`, `/users/{owner}/repos`                                                    | Repository picker, org and user                                | `GitHubClient.swift:301,269`      |
 
 ## Enterprise instance
 
@@ -172,7 +172,8 @@ that the base image has the runner in `~/actions-runner` (`/opt/actions-runner` 
 
 A boot/SSH reachability issue, not a registration-material issue — see
 [Known limits](../security.md#known-limits). Establish that one VM can boot and register before
-scaling it.
+scaling it. The warning is logged for every VM kinhin could not verify. It suggests
+`tart_softnet: true` only for a VM that booted without Softnet.
 
 #### A job stays queued with no `[scaleset]` error
 
@@ -241,7 +242,7 @@ Step output is sliced from `GET /repos/{repo}/actions/jobs/{id}/logs` (a redirec
 
 - Registration mode `sharedShortLived`, exit semantics `deregisters` (`GitHubForge.swift`).
 - Token lifetime: about one hour, cached per account by `RegistrationTokenCache` (`Fleet/FleetEngine+Accounts.swift`, `token_ttl` in config).
-- A single-runner guest (and host mode) starts the runner with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:191,207`); the token is in `config.sh`'s arguments while it registers.
+- A single-runner guest (and host mode) starts the runner with `config.sh --url --token --labels --unattended --ephemeral`, then `run.sh` (`Images/RunnerBootstrap/RunnerBootstrap+Linux.swift:194,210`); the token is in `config.sh`'s arguments while it registers.
 - A guest with several runners registers each as its own user (`isolatedGitHubRegistrationBody` in `RunnerBootstrap+RunnerUserRegistration.swift`). The token goes to an owner-only file in the runner's directory; the runner user's shell reads it into `ACTIONS_RUNNER_INPUT_TOKEN`, runs `config.sh --url --labels --name --unattended --replace --ephemeral --work` with no `--token`, and deletes the file. Every runner registers before any `run.sh` starts.
 - The classic path does **not** use JIT runner configuration; [scale-set mode](#scale-set-mode-in-kinhin) does. GitHub also documents `POST /{orgs|repos}/.../actions/runners/generate-jitconfig` (body: `name`, `runner_group_id`, `labels`), present in every API version and in GHES; using it on the classic path would remove the shared token from the VM.
 

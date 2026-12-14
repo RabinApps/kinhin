@@ -28,7 +28,8 @@ final class DaemonLock {
     static func acquire(at url: URL = defaultURL) throws -> DaemonLock {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let fd = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        // O_NOFOLLOW: a planted symlink must not make the pid write below truncate some other file.
+        let fd = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard fd >= 0 else {
             throw Daemon.DaemonError.lockFailed("cannot open \(url.path): \(String(cString: strerror(errno)))")
         }

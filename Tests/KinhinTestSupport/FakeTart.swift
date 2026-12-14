@@ -22,6 +22,7 @@ final class FakeTart: TartControlling, Sendable {
         var runMounts: [[String]] = []
         /// The network a VM was booted with when its caller chose one (a Relay run), by name.
         var runSoftnet: [String: Bool] = [:]
+        var runSoftnetRequired: [Bool] = []
         var stopCalls: [String] = []
         var installKeyCalls: [(vm: String, user: String)] = []
         var createLinuxCalls: [String] = []
@@ -33,6 +34,8 @@ final class FakeTart: TartControlling, Sendable {
         var provisionEvents: [String] = []
         /// What `rotateGuestHostKey` returns; nil models a controller without guest-agent support.
         var hostKey: String?
+        /// Models a controller built with `tart_softnet: true`.
+        var bootsWithSoftnet = false
         var runWithDiskCalls: [(name: String, isoPath: String)] = []
         var failNextClone = false
         /// Makes every `list()` throw, like `tart list` failing to launch.
@@ -76,6 +79,11 @@ final class FakeTart: TartControlling, Sendable {
         set { state.withLock { $0.vms = newValue } }
     }
 
+    var bootsWithSoftnet: Bool {
+        get { state.withLock { $0.bootsWithSoftnet } }
+        set { state.withLock { $0.bootsWithSoftnet = newValue } }
+    }
+
     var cloneCalls: [(source: String, name: String)] {
         state.withLock { $0.cloneCalls }
     }
@@ -95,6 +103,8 @@ final class FakeTart: TartControlling, Sendable {
     /// Host directories shared into each booted VM, per run call.
     var runMounts: [[String]] { state.withLock { $0.runMounts } }
     var runSoftnet: [String: Bool] { state.withLock { $0.runSoftnet } }
+    /// `requireSoftnet` of each `run`, in order (false for the plain `run(name:mounts:)`).
+    var runSoftnetRequired: [Bool] { state.withLock { $0.runSoftnetRequired } }
     var stopCalls: [String] { state.withLock { $0.stopCalls } }
     var createLinuxCalls: [String] { state.withLock { $0.createLinuxCalls } }
     var hardenCalls: [String] { state.withLock { $0.hardenCalls } }
@@ -327,6 +337,10 @@ final class FakeTart: TartControlling, Sendable {
     }
 
     func run(name: String, mounts: [String]) async throws {
+        try await run(name: name, mounts: mounts, requireSoftnet: false)
+    }
+
+    func run(name: String, mounts: [String], requireSoftnet: Bool) async throws {
         try state.withLock { state in
             if let stderr = state.failNext.removeValue(forKey: "run") {
                 throw TartError.commandFailed(what: "run", stderr: stderr)
@@ -335,6 +349,7 @@ final class FakeTart: TartControlling, Sendable {
             state.events.append("run:\(name)")
             state.provisionEvents.append("run:\(name)")
             state.runMounts.append(mounts)
+            state.runSoftnetRequired.append(requireSoftnet)
             if let vm = state.vms[name] {
                 state.vms[name] = TartVM(
                     name: vm.name, source: vm.source, status: "running", cpu: vm.cpu, memoryMB: vm.memoryMB,

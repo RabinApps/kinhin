@@ -116,6 +116,15 @@ final class DockerRegistryCacheStorageTests: XCTestCase {
         XCTAssertEqual(DockerRegistryCacheStorage.scan(dataDirectory).danglingLinks.count, 1)
     }
 
+    func testALinkNamingAPathOutsideTheStorageDangles() throws {
+        let url = root.appendingPathComponent("repositories/library/evil/_layers/sha256/x/link")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "sha256:../../../../../../../../etc/passwd".write(to: url, atomically: true, encoding: .utf8)
+        let report = DockerRegistryCacheStorage.scan(dataDirectory)
+        XCTAssertEqual(report.links, 1)
+        XCTAssertEqual(report.danglingLinks.count, 1)
+    }
+
     func testASymlinkedDataDirectoryIsFollowed() throws {
         // The data directory moved to an external disk and left a symlink behind, as on a Mac whose cache moved.
         let link = dataDirectory.appendingPathExtension("link")

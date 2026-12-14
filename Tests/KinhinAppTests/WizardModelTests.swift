@@ -5,6 +5,11 @@ import XCTest
 
 @MainActor
 final class WizardModelTests: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        useFakeRuntimeProbes()
+    }
+
     private func makeWizard() -> WizardModel {
         let model = WizardModel(defaults: UserDefaults(suiteName: "kinhin-wizard-\(UUID().uuidString)") ?? .standard)
         model.mac.autoEnableLinuxRuntime = false

@@ -19,6 +19,13 @@ struct KinhinCLI {
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
 
+        // Headless Keychain re-check: parents use it to tell Always Allow
+        // from a one-time Allow (a new process shares no prompt grant).
+        if args == ["--keychain-verify"] {
+            runKeychainVerify()
+            return
+        }
+
         // Bare `kinhin`: where setup stands and the next step. `kinhin help`
         // prints the full screen.
         if args.isEmpty {
@@ -72,6 +79,33 @@ struct KinhinCLI {
         } catch {
             fail(error)
         }
+    }
+
+    /// `--keychain-verify`: prints the fail-fast re-check for every stored
+    /// item as JSON, and exits 0 only when every item reads. Both binaries
+    /// verify the same way, in a new process with no prompt. Environment
+    /// mode has nothing to check and listing failures print nothing; both
+    /// exit 2 so the caller reports unverified rather than restored.
+    private static func runKeychainVerify() {
+        if KeychainTokenStore.usesEnvironmentMode {
+            printError("environment mode: no Keychain to verify")
+            Foundation.exit(2)
+        }
+        let rows: [KeychainVerifyRow]
+        do {
+            rows = try KeychainTokenStore.verifyRows()
+        } catch {
+            printError("keychain enumerate failed: \(error.localizedDescription)")
+            Foundation.exit(2)
+        }
+        if rows.isEmpty {
+            printError("environment mode: no Keychain to verify")
+            Foundation.exit(2)
+        }
+        // Encoding these fixed-shape rows cannot fail in practice; if it
+        // does, print nothing and let the exit status carry the result.
+        _ = try? emitJSON(rows)
+        Foundation.exit(rows.allSatisfy { $0.ok } ? 0 : 1)
     }
 
     /// The routing table's bodies, extracted so the Ctrl-C bridge can run them
@@ -133,6 +167,7 @@ struct KinhinCLI {
 
         case .toolchains:
             switch invocation.subcommand {
+            case "add": await ToolchainsCommand.add(rest)
             case "prune": await ToolchainsCommand.prune(rest)
             case "list-images": await ToolchainsCommand.listImages()
             case "detect": ToolchainsDetectCommand.run(rest)
@@ -213,6 +248,9 @@ struct KinhinCLI {
         case .relay:
             try await RelayCommand.run(args, subcommand: invocation.subcommand)
 
+        case .task:
+            try await TaskCommand.run(invocation.rest, subcommand: invocation.subcommand)
+
         case .support:
             print(SupportLinks.summary())
 
@@ -230,6 +268,11 @@ struct KinhinCLI {
 
         case .video:
             try await VideoCommand.run(path: invocation.path, rest)
+
+        case .update:
+            try await UpdateCommand.run(args)
+        case .keychainVerify:
+            runKeychainVerify()
 
         case .version:
             print("kinhin \(kinhinVersion.current)")

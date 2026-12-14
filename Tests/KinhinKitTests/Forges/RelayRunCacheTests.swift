@@ -203,6 +203,18 @@ final class RelayRunCacheTests: XCTestCase {
         XCTAssertNil(tart.runSoftnet["vm-2"], "every other VM keeps the fleet's tart_softnet")
     }
 
+    func testStrictIsolationKeepsSoftnetWhenTheLocalNetworkIsAllowed() async throws {
+        let tart = FakeTart()
+        let runtime = TartRuntime(tart: tart, bootTimeout: { 300 })
+        var route = RepoRoute(
+            repo: "o/r", image: "base", ephemeral: true, bootTimeout: 300,
+            isolation: .make(.strict, explicit: false, origin: .unknown))
+        route.relay = RelayRunPlan(softnet: false, savesCache: false)
+        try await runtime.provision(id: "vm-1", route: route)
+        XCTAssertEqual(tart.runSoftnetRequired, [true])
+        XCTAssertNil(tart.runSoftnet["vm-1"], "the Relay setting never loosens what isolation requires")
+    }
+
     func testAContainerRelayRunMountsItsCacheDirectoryAndNoPoolBuildCache() async throws {
         let shell = FakeShell()
         shell.defaultResult = ShellResult(exitCode: 0, stdout: "", stderr: "")

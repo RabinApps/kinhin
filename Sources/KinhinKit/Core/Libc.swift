@@ -1,10 +1,12 @@
 import Foundation
+import Synchronization
 
 // The few C calls whose names or types differ between Darwin and Glibc.
 #if canImport(Darwin)
     import Darwin
 
     let streamSocketType = SOCK_STREAM
+    func systemOpen(_ path: String, _ flags: Int32, _ mode: mode_t = 0) -> Int32 { Darwin.open(path, flags, mode) }
     func systemClose(_ fd: Int32) -> Int32 { Darwin.close(fd) }
     func systemBind(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
         Darwin.bind(fd, address, length)
@@ -23,6 +25,7 @@ import Foundation
     import Glibc
 
     let streamSocketType = Int32(SOCK_STREAM.rawValue)
+    func systemOpen(_ path: String, _ flags: Int32, _ mode: mode_t = 0) -> Int32 { Glibc.open(path, flags, mode) }
     func systemClose(_ fd: Int32) -> Int32 { Glibc.close(fd) }
     func systemBind(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
         Glibc.bind(fd, address, length)
@@ -57,6 +60,23 @@ extension Process {
             pthread_sigmask(SIG_SETMASK, &none, &saved)
             defer { pthread_sigmask(SIG_SETMASK, &saved, nil) }
         #endif
+        ProcessLaunchGuard.check(self)
         try run()
+    }
+}
+
+/// A seam for the test process: called with every `Process` started through `runWithClearSignalMask` (the shell
+/// runner and the detached `tart run` launches) just before it runs. Always nil in the product; the tests install a
+/// check that stops a real `tart`, `container` or `docker` from being started (`KinhinTestSupport.TestSandbox`).
+enum ProcessLaunchGuard {
+    private static let hook = Mutex<(@Sendable (Process) -> Void)?>(nil)
+
+    static func install(_ check: @escaping @Sendable (Process) -> Void) {
+        hook.withLock { $0 = check }
+    }
+
+    static func check(_ process: Process) {
+        let check = hook.withLock { $0 }
+        check?(process)
     }
 }

@@ -1,0 +1,179 @@
+# Isolation
+
+How strongly kinhin separates one job or task from another and from your Mac: what `isolation:` does, what each tier protects, and what it does not.
+
+[← Back to README](../README.md) · [Security](security.md) · [Tasks](tasks.md) · [Runtimes](runtimes.md)
+
+> **Not in a release yet.** The `isolation:` setting and the task sandbox are unreleased (`v0.0.1-beta-9` and earlier
+> do not have them). A hostile-job test suite tries some attacks, and some of them succeed. It does not cover every
+> tier, so read each "protects" below together with [what is verified](#what-is-verified).
+
+## The three tiers
+
+| Tier | Boundary | What it shares | Use it for |
+| ---- | -------- | -------------- | ---------- |
+| **A. VM** | A Tart VM (macOS or Linux) or an Apple `container` microVM | A read-only base image | Code you do not trust |
+| **B. Sandbox** | A macOS Seatbelt sandbox around one task, with private HOME, temp and working directories | The kernel, your user account and everything the policy does not deny | Tasks and scripts you mostly trust. Tasks only, not CI jobs |
+| **C. None** | The user that runs kinhin | Everything | Code you fully trust |
+
+## The `isolation:` setting for CI jobs
+
+`isolation:` takes `strict`, `shared` or `none`, for the whole fleet, per `projects:` entry or per `runtimes.routes`
+entry. **Left unset, it is `strict`**, for every runner VM and container, whatever the job's origin. That changes what
+earlier releases did:
+
+| | `strict` (default) | `shared` | `none` |
+| --- | --- | --- | --- |
+| Runners per VM | 1 | `runners_per_vm` | `runners_per_vm` |
+| Jobs per instance | 1, whatever `vm.ephemeral` says ([exception](#one-job-per-instance-has-an-exception)) | as configured | as configured |
+| Tart Softnet | required; the VM does not boot without it | `tart_softnet` | `tart_softnet` |
+| Shared toolchain cache | not mounted | a private copy per instance; writes are discarded | the cache itself, writable |
+| `runner_user_sudo` | ignored | applies | applies |
+| Linux containers | capabilities dropped to a short list; Docker also sets `no-new-privileges` | runtime defaults | runtime defaults |
+| Docker build cache volume (`build_cache`) | not used on Apple containers | used | used |
+
+**Before you upgrade,** [install Softnet](runtimes.md#isolating-runner-vms-from-each-other) if you run Tart VMs, or set
+`isolation: shared`. `shared` at the top level of `config.yaml` restores the old behaviour, with one difference: the
+shared cache is now a read-only seed, and each instance writes to its own copy.
+
+```yaml
+isolation: shared   # fleet-wide; applies to every job, fork PRs included
+```
+
+A forge hands a job to any runner with matching labels, so kinhin builds each instance for the strictest job it could be
+given, not for the job that caused it. That has two consequences:
+
+- For an account scoped to one repository, that repository's `projects:` or route setting applies.
+- For an account covering many repositories (an organisation, group or pool), any override can tighten it and none can
+  loosen it. Only the top-level `isolation:` can.
+- A GitLab account is always treated that way, whatever its `scope:`, because a path such as `acme/platform` may be a
+  subgroup holding many projects. A `projects:` or route setting can tighten it; only the top-level `isolation:` loosens
+  it.
+
+A `runtimes.routes` entry that sets `isolation:` must name one repository: routes match exactly, so a pattern with `*`
+is refused. Use a `projects:` entry for `owner/*`.
+
+The strictest account also sets the runners per VM for the whole fleet. When a config edit makes an existing instance too
+weak, kinhin deletes it once it is idle. That covers the mode, and also turning on `tart_softnet` or `runner_sandbox`,
+or turning off `runner_user_sudo` for guests with several runners. An instance kinhin has no record of these for (built
+by an older version) counts as built without them.
+
+### One job per instance has an exception
+
+Gitea, Forgejo and Bitbucket runners do not deregister after a job. kinhin deletes the instance after a short idle grace
+period, and a `strict` runner can take a second job in that window.
+
+### What `strict` does not change
+
+- **The job's rights inside the guest.** With one runner per VM, the job runs as the image's own user (`admin`, with
+  passwordless sudo in the stock Tart images; `root` in a container). `strict` relies on the VM or container boundary.
+- **Pools that run Docker inside the container** keep their capabilities.
+- **Docker runtimes** (Docker Desktop, OrbStack, Colima) still share one Linux kernel.
+- **Host routes** (`runtime: host`) are [not sandboxed](#ci-jobs-on-host-routes).
+
+## Tier A: a VM or microVM
+
+Tart VMs run on Apple's Virtualization framework with their own kernel, and `container` runs each container in its own
+lightweight VM. CI jobs use this by default, and so do [tasks](tasks.md#where-a-task-runs).
+
+**Protects against:**
+
+- Reading or writing another instance's files, processes and `/tmp`: they are in different guests.
+- Changing the base image, so the next job starts clean.
+- Reading your home folder, Keychain and `~/.ssh`: the guest has none of them.
+
+**Does not protect against:**
+
+- **The LAN, without Softnet.** Softnet is required for `strict` Tart VMs. Apple containers have no equivalent and can
+  reach your LAN.
+- **Registration material in the guest.** A job can read the token its own runner registered with
+  ([known limits](security.md#known-limits)).
+- **A hypervisor or kernel-level escape.** The boundary is only as strong as the Virtualization framework.
+
+Apple's license allows only two macOS VMs at a time on a Mac ([why this matters](why.md#why-the-usual-workarounds-fall-short)).
+
+## Tier B: the task sandbox
+
+A [task](tasks.md) runs as a process on your Mac under Anthropic's
+[sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) (`srt`), which generates a Seatbelt profile.
+Each run gets a private directory, deleted afterwards, and an environment holding only locale and terminal variables plus
+the task's own `env`; its `secrets` are [files](tasks.md#secrets) in that directory. There is no separate macOS user.
+
+| `profile` | Writable beyond the run's own directory | Network |
+| --------- | --------------------------------------- | ------- |
+| `generic` (default) | nothing | only the task's `network:` hosts |
+| `node` | your user's temp directory | adds the npm registry |
+| `xcode` | your user's temp and cache directories, SwiftPM's caches | only the task's `network:` hosts |
+
+**What it stops:**
+
+- Writing outside the paths above.
+- Reading `~/.ssh`, the Keychain files in `~/Library/Keychains`, kinhin's support directory and other runs' directories,
+  also through links, copies or renames.
+- Reaching hosts that are not allowed, other loopback ports, local sockets, or listening on a port.
+- Signalling other processes, submitting launchd jobs, opening apps and writing preferences.
+- A command that plainly needs the iOS Simulator or Keychain code signing is refused before it runs.
+
+**What it does not stop:**
+
+- **Reading the rest of your Mac.** Reads are allowed unless denied, so a task can read your other files, including
+  credentials such as `~/.aws` or `~/.config/gh`. With any allowed host, it can send them there.
+- **Reading other processes.** A task can list your processes and read their arguments and environment variables.
+  System binaries such as `/bin/sh` hide their variables; `node`, Python and Homebrew tools do not. So it can read
+  another task's `env` while such a tool runs, and tokens your own programs inherited. A task's `secrets` are
+  [files](tasks.md#secrets) in its own run directory, which other runs cannot read, unless the task's own script puts
+  a value into a variable or an argument. Do not run code you do not trust in the sandbox next to a process holding a
+  secret that way.
+- **Local services on an allowed address.** `network:` names hosts, not ports: `localhost` or `127.0.0.1` opens every
+  service listening there. An allowed name that resolves to a private (LAN) address is also dialed.
+- **The `node` and `xcode` profiles write directories shared with you and other tasks,** so a task can poison a cache,
+  SwiftPM's configuration included. Use them only for code you trust.
+- **Processes left behind.** A process that starts its own session outlives its run. It stays sandboxed.
+- **The kernel is shared,** CPU, memory and disk are not limited, and it is not isolation from other local processes.
+
+**git** works in the sandbox, including `git clone` and `git commit`. Writing hooks is denied, but a task can get around
+that by renaming a `.git` directory inside its `work/` directory. Treat any repository a task has touched as hostile: do
+not run git in it from outside the sandbox, and that includes collected artifacts.
+
+`srt` is a beta research preview, so kinhin accepts one exact version (0.0.83). `sandbox-exec`, which it uses, is marked
+deprecated by Apple. kinhin's settings were checked on Apple Silicon with macOS 27 only.
+
+## CI jobs on host routes
+
+`runtime: host` runs a job as your user, and **host jobs are never sandboxed**:
+
+- With no `isolation:` set (or `shared`), the job runs unsandboxed, and `kinhin doctor` warns and lists what a sandbox
+  would block. The sandbox is intended to become the default in a later release.
+- With `isolation: strict` on the project or fleet, kinhin refuses to start the host runner.
+- `isolation: none` on the route says you accept it.
+
+kinhin also refuses a host route unless every account is scoped to a single repository.
+
+## Choosing
+
+- Code you do not trust: leave `isolation:` unset (or `strict`), use Tart VMs, keep `share_cache` off, and read
+  [Open-source projects](open-source.md) first.
+- Your own CI, where you want several runners per VM or a warm toolchain cache: `isolation: shared`.
+- Your own scheduled scripts: a VM if you have a slot free, otherwise the sandbox.
+- Work that needs your real home folder or signing identities: `none`, knowingly.
+
+`kinhin doctor` and the app report the posture ([Security](security.md#check-your-settings-with-doctor)). Neither yet
+lists tasks that run `shared` or `none`.
+
+## What is verified
+
+The hostile-job tests aim decoy attacks at each tier. The checks of generated policies and scripts run with
+`scripts/check.sh`; the live ones attack temporary directories and loopback only.
+
+| Tier | Attacked live (macOS 27, Apple Silicon) | Succeeds today |
+| --- | --- | --- |
+| Task sandbox (`srt` 0.0.83) | Decoy SSH key, support directory, sibling run and its secret files, Keychain item; writes outside the run; signals; launchd, `open`, preferences; loopback ports, Unix sockets, other hosts; git hooks | Reading unlisted files; reading other processes' environment (`env:`, not secrets); planting caches under `node` and `xcode`; the `.git` rename; a detached process; every port of an allowed loopback address |
+| `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
+| `strict` (Apple containers) | Another instance's files and processes; capabilities; mounts | Reaching another instance's ports over the shared virtual network |
+
+The live tests skip when what they need is missing. The sandbox ones run when `srt` is installed (`KINHIN_SRT` names one
+that is not on `PATH`); the guest ones need `KINHIN_HOSTILE_GUEST_IMAGE` set to an image that is already local.
+
+**Not attacked:** Tart VMs (macOS or Linux), Softnet, Docker, host routes, real runner agents, the LAN, kernel or
+hypervisor exploits, and any Mac or macOS version other than the one above. For those, kinhin makes no claim that a tier
+holds against a hostile job. See [Security](security.md#known-limits).

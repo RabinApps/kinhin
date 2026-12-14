@@ -104,14 +104,22 @@ volume at `/var/lib/docker` that keeps pulled images and the BuildKit cache.
 The caches live in `~/Library/Application Support/Kinhin/relay-cache/` and, for Docker, in Apple container volumes
 named `docker-cache-kinhin-relay-…`.
 
+## Isolation
+
+A Relay machine takes jobs from many repositories, so its instances follow the fleet's [`isolation:`](isolation.md)
+setting, which is `strict` unless you set it. Each instance runs one job. The per-repo caches above still apply.
+`runner_sandbox` does not apply to Relay runners.
+
 ## The local network
 
-Relay jobs' macOS VMs boot with softnet (`tart run --net-softnet`) unless the machine setting `local-network` is on:
-they reach the internet but not your local network or other VMs. This applies to Relay jobs only; `tart_softnet` still
-decides for every other pool. softnet needs a one-time setup, which `kinhin setup repair softnet` does (it installs it
-with Homebrew and asks for your password to let it run as root). Until then a Relay job that needs softnet is handed
-back to Relay with the reason, and Relay sends it to another machine. Linux pools (Apple container and Docker) don't
-apply the setting yet.
+With `isolation: strict` (the default), Relay jobs' macOS VMs always boot with softnet, whatever `local-network` says.
+The setting takes effect with `isolation: shared` or `none`, set for the whole fleet: then Relay jobs' macOS VMs boot
+with softnet (`tart run --net-softnet`) unless the machine setting `local-network` is on. With softnet they reach the
+internet but not your local network or other VMs. The `local-network` setting applies to Relay jobs only;
+`tart_softnet` still decides for every other pool. softnet needs a one-time setup, which
+`kinhin setup repair softnet` does (it installs it with Homebrew and asks for your password to let it run as root).
+Until then a Relay job that needs softnet is handed back to Relay with the reason, and Relay sends it to another
+machine. Linux pools (Apple container and Docker) don't apply the setting yet.
 
 ## Versions
 

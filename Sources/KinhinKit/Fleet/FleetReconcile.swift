@@ -81,10 +81,12 @@ extension FleetEngine {
             Log.info("engine", "adopting existing instance \(name) (\(owner.rawValue))")
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())
             adopted.runtime = owner.rawValue
+            adopted.isolation = Self.adoptedStamp(config: config)
             kept.append(adopted)
         }
 
         store.replaceAll(kept)
+        await syncInstanceRecords()
 
         // Adopted/booted instances re-enter lifecycle through the forge's word on their runner (see
         // `resumeAdopted`); those mid-delete get cleaned. Each forge is asked once for the whole set.
@@ -135,7 +137,7 @@ extension FleetEngine {
             await statusBox.modify {
                 $0.currentPollInterval = next.seconds
                 $0.pollSlowdown = next.slowdown?.rawValue
-                $0.rateLimitResetAt = next.slowdown == nil ? nil : tightestBudget?.resetAt
+                $0.rateLimitResetAt = PollCadence.budgetReset(slowdown: next.slowdown, budget: tightestBudget)
             }
             do {
                 try await waitForNextPass(seconds: next.seconds)
@@ -185,6 +187,9 @@ extension FleetEngine {
         startForgeRetryIfDue()
         // Held recovered instances get another look before the plan counts them.
         await settleAdoptions()
+        // A forge hands jobs to idle runners whether or not the fleet is paused.
+        await retireUnfitInstances()
+        await syncInstanceRecords()
 
         // 1. Clean up finished/failed VMs. Each teardown runs as its own task (one per instance), so
         // the pass moves on to the queue at once; the failure is counted only by the pass that starts
@@ -216,7 +221,13 @@ extension FleetEngine {
         // A paused pass masks the queue (see `pollDemand`), so it never
         // counts as idle.
         let outcome = PassOutcome(idle: !state.paused && demand.queueDepth == 0 && plan.active == 0)
-        guard !state.paused else { return outcome }
+        // A task waiting for room gets an idle instance's slot, paused or not.
+        await yieldToWaitingTask()
+        // `draining` is read again: a drain may have begun while this pass was asking the forges.
+        guard !state.paused, !runState.withLock({ $0.draining }) else {
+            instanceLedger?.withdrawFleetTickets()
+            return outcome
+        }
 
         // 4. Spawn the planned instances, then 5. scale idle surplus down.
         await spawn(plan: plan, demand: demand)
@@ -471,7 +482,7 @@ extension FleetEngine {
             records: store.all, demand: demand.byForgePool, includesRunning: demand.includesRunning,
             attached: Set(attached.map(\.account)), queueDatesByAccount: demand.queueDatesByForge,
             failedForges: demand.failedForges,
-            runnersPerVM: max(1, config.runnersPerVM), minRunners: config.minRunners,
+            runnersPerVM: effectiveRunnersPerVM, minRunners: config.minRunners,
             maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, poolCaps: routerState.caps,
             heldRuntimes: held, existingPools: Set(routing.pools.keys), defaultRuntime: routing.defaultRuntime,
             warmPool: warmTargets(images: routerState.images),
@@ -513,7 +524,7 @@ extension FleetEngine {
 
     /// Publishes the desired count with the caps and records into the status snapshot.
     func publishDesired(_ desired: Int) async {
-        let runnersPerVM = max(1, config.runnersPerVM)
+        let runnersPerVM = effectiveRunnersPerVM
         let jobCapacity = Autoscaler.jobCapacity(
             maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, runnersPerVM: runnersPerVM)
         let records = store.all
@@ -559,6 +570,10 @@ extension FleetEngine {
         if !slots.isEmpty, spawnBackoff.withLock({ $0.blocked(now: Date()) }).isEmpty {
             Log.info("engine", "scaling up: \(plan.active) active, want \(plan.target) (queue \(demand.queueDepth))")
         }
+        var shared = await sharedSlotPass(for: slots)
+        defer { instanceLedger?.withdrawFleetTickets(from: shared.ticketed) }
+        // Nor may a drain that began during the awaits above get instances behind its back.
+        if runState.withLock({ $0.draining }) { return }
         for id in plan.evict {
             let attributes = metricAttributes(of: id)
             if scheduleDelete(id: id, reason: "warm instance evicted") { telemetry.add(.warmEvictions, 1, attributes) }
@@ -577,6 +592,8 @@ extension FleetEngine {
             record.image = slot.image
             record.pool = slot.pool
             record.stampShape(from: config)
+            stampIsolation(&record)
+            guard await admitToSharedSlots(record, queueing: true, pass: &shared) else { continue }
             store.upsert(record)
             // The lifecycle waits its turn at the engine's `SpawnPacer`, so disk I/O does not
             // stampede; the pass itself never sleeps.
@@ -676,8 +693,8 @@ extension FleetEngine {
                 Log.warn("engine", "warm pool for image \(image) skipped: it is not prepared")
             }
         }
-        // The listing above suspends: pressure, or a reclaim, that started during it must still stop the refill.
-        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }) else { return }
+        // The awaits above suspend: pressure, a reclaim or a drain that started during them must still stop the refill.
+        guard !hostUnderPressure, !idleReclaimed.withLock({ $0 }), !runState.withLock({ $0.draining }) else { return }
         var planned: [ScalePlan.Slot] = []
         for image in wanted.keys.sorted() {
             let slot = ScalePlan.Slot(account: "", runtime: .tart, image: image.isEmpty ? nil : image)
@@ -689,12 +706,16 @@ extension FleetEngine {
             planned, freeDiskGB: free, reserveGB: config.reserve.diskGB,
             diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) }
         ).admitted
+        var shared = await sharedSlotPass(for: slots)
         for slot in slots {
             var record = VMRecord(id: VMRecord.newName(), phase: .cloning)
             record.runtime = RuntimeID.tart.rawValue
             record.image = slot.image
             record.pooled = true
             record.stampShape(from: config)
+            stampIsolation(&record)
+            // A warm instance is optional: it takes room only nobody waits for.
+            guard await admitToSharedSlots(record, queueing: false, pass: &shared) else { continue }
             store.upsert(record)
             Log.info(record.id, "starting warm instance\(slot.image.map { " for \($0)" } ?? "")")
             spawnLifecycle(for: record)
@@ -748,6 +769,31 @@ extension FleetEngine {
     }
 
     // MARK: - Running-job attribution
+
+    /// Jobs running on this fleet's VMs, asked of every forge now, or nil when that cannot be known. For a caller about
+    /// to delete the VMs: the records may be behind (attribution follows the queue read, and a paused pass clears it),
+    /// and no answer is not "idle".
+    public func runningJobCount() async -> Int? {
+        let attached = forgeState.withLock { Array($0.byPlatform.values) }
+        guard !attached.isEmpty else { return nil }
+        let ids = Set(store.all.map(\.id))
+        var running: [RunningJob] = []
+        for forge in attached {
+            do {
+                running += try await forge.runningJobs().map {
+                    RunningJob(
+                        name: $0.name, runnerName: $0.runnerName, repository: $0.repository,
+                        correlation: $0.correlation)
+                }
+            } catch {
+                Log.warn("engine", "could not fetch \(forge.name) running jobs: \(error)")
+                return nil
+            }
+        }
+        return Self.deduplicated(running).count {
+            $0.runnerName.flatMap { Self.vmID(forRunnerName: $0, among: ids) } != nil
+        }
+    }
 
     /// Stamp each VM with the repos of the jobs its runners are currently
     /// executing (attribution where the forge exposes it). Runner names are

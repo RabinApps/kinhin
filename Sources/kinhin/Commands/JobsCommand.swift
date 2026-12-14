@@ -57,7 +57,7 @@ enum JobsCommand {
             let report = status.map {
                 limited(filtered(FleetJobsReport(status: $0), forge: options.forge), to: options.view)
             }
-            if options.watch, !options.json { print("\u{1B}[2J\u{1B}[H", terminator: "") }
+            if options.watch, !options.json { printRaw("\u{1B}[2J\u{1B}[H", terminator: "") }
             if options.json {
                 try emitJSON(Document(daemonRunning: status != nil, jobs: report), dates: .iso8601)
             } else if let report {
@@ -113,7 +113,8 @@ enum JobsCommand {
         var sections: [String] = []
         if options.view != .queued { sections.append(runningSection(report, now: now)) }
         if options.view != .running { sections.append(queuedSection(report, now: now)) }
-        return sections.joined(separator: "\n\n")
+        // Job, repo and runner names come from the forge.
+        return TerminalText.sanitize(sections.joined(separator: "\n\n"))
     }
 
     private static func runningSection(_ report: FleetJobsReport, now: Date) -> String {

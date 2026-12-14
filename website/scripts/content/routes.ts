@@ -14,7 +14,10 @@ import path from 'node:path'
  */
 
 /** `docs/` pages the site does not publish: links to them go to GitHub instead. */
-export const unpublished = new Set(['docs/app.md', 'docs/adding-a-forge.md'])
+export const unpublished = new Set([
+  'docs/app.md',
+  'docs/adding-a-forge.md',
+])
 
 export interface Source {
   /** Repo-relative path, e.g. `docs/why.md`. */

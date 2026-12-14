@@ -18,6 +18,14 @@ VERSION="${KINHIN_VERSION:-$SOURCE_VERSION}"
 OUT_DIR="dist"
 CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
 
+# A DMG is a release-shaped artifact. Local signing (build-app.sh) has no
+# Sparkle key, no hardened runtime, and no notarization, so it must never
+# end up in one. Refuse it here instead of trusting the caller not to set it.
+if [ -n "${KINHIN_LOCAL_SIGNING:-}" ]; then
+    echo "FATAL: KINHIN_LOCAL_SIGNING is not allowed for a DMG build. Unset it (ad-hoc or Developer ID)." >&2
+    exit 1
+fi
+
 ./scripts/build-app.sh "$OUT_DIR"
 
 # Stage only the app and an /Applications shortcut: packaging $OUT_DIR itself

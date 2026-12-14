@@ -45,30 +45,29 @@ docs/forges/buildkite.mdBuildkiteForge.swift35let exitSemantics: ForgeExitSem
 docs/forges/buildkite.mdBuildkiteModels.swift41static let requiredScopes = ["read_agents", "write_agents", "read_builds", "read_clusters", "write_clusters"]
 docs/forges/buildkite.mdForgeTransport.swift153case .bearer(let token): return ("Authorization", "Bearer \(token)")
 docs/forges/buildkite.mdRunnerBootstrap+Buildkite.swift91(umask 077 && printf '%s' \(shellQuote(token)) > token)
-docs/forges/gitea.mdGiteaClient.swift169// Shape probe: the wrapped decode throws on the bare-array
-docs/forges/gitea.mdGiteaClient.swift184})
+docs/forges/gitea.mdGiteaClient.swift168// Shape probe: the wrapped decode throws on the bare-array
+docs/forges/gitea.mdGiteaClient.swift183})
 docs/forges/gitea.mdGiteaClient.swift191}
-docs/forges/gitea.mdGiteaClient.swift218func queuedTaskCount() async throws -> Int {
-docs/forges/gitea.mdGiteaClient.swift262// ever had, finished ones included, so the filter is applied here too. An entry with no status of its own
+docs/forges/gitea.mdGiteaClient.swift216func queuedTaskCount() async throws -> Int {
+docs/forges/gitea.mdGiteaClient.swift260// ever had, finished ones included, so the filter is applied here too. An entry with no status of its own
 docs/forges/gitea.mdGiteaClient.swift36token: token, scope: scope, instance: instance, allowInsecureHTTP: allowInsecureHTTP, forge: forge)
 docs/forges/gitea.mdGiteaClient.swift44var actionsBase: String {
 docs/forges/gitea.mdGiteaClient.swift91// GET is what Gitea up to 1.25 and every Forgejo release answer.
 docs/forges/gitea.mdGiteaForge.swift102self.account = account ?? id.rawValue
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift258"\(agentDirectory)/gitea-runner" register --no-interactive \\
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift267nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift262"\(agentDirectory)/gitea-runner" register --no-interactive \\
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift271nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
-docs/forges/github.mdGitHubClient+Runs.swift156/// `steps[]`, so this costs no request beyond the runs/jobs reads the
-docs/forges/github.mdGitHubClient+Runs.swift158public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
-docs/forges/github.mdGitHubClient.swift167let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
-docs/forges/github.mdGitHubClient.swift253if page >= max(totalPages, 1) || decoded.runners.isEmpty { break }
-docs/forges/github.mdGitHubClient.swift265}
-docs/forges/github.mdGitHubClient.swift284public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
-docs/forges/github.mdGitHubClient.swift289let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
-docs/forges/github.mdGitHubClient.swift331}
-docs/forges/github.mdGitHubClient.swift363try await withThrowingTaskGroup(of: Bool.self) { group in
+docs/forges/github.mdGitHubClient+Runs.swift166/// `steps[]`, so this costs no request beyond the runs/jobs reads the
+docs/forges/github.mdGitHubClient+Runs.swift168public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
+docs/forges/github.mdGitHubClient.swift183let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
+docs/forges/github.mdGitHubClient.swift269}
+docs/forges/github.mdGitHubClient.swift280let req = try request(method: "DELETE", path: "\(credentials.actionsBase)/runners/\(id)")
+docs/forges/github.mdGitHubClient.swift296public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
+docs/forges/github.mdGitHubClient.swift301let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
+docs/forges/github.mdGitHubClient.swift340}
 docs/forges/github.mdGitHubCredentials.swift108request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
-docs/forges/github.mdRunnerBootstrap+Linux.swift191mkdir -p "\(dir)"
-docs/forges/github.mdRunnerBootstrap+Linux.swift207
+docs/forges/github.mdRunnerBootstrap+Linux.swift194mkdir -p "\(dir)"
+docs/forges/github.mdRunnerBootstrap+Linux.swift210
 docs/forges/gitlab.mdForgeTransport.swift154case .privateToken(let token): return ("PRIVATE-TOKEN", token)
 docs/forges/gitlab.mdGitLabClient.swift103switch scope {
 docs/forges/gitlab.mdGitLabClient.swift112let (data, _) = try await send("POST", "/user/runners", body: json)
@@ -91,4 +90,4 @@ docs/forges/gitlab.mdGitLabForge.swift75}
 docs/forges/gitlab.mdGitLabForge.swift96func registrationTokens(runnerNames: [String], labels poolLabels: [String]) async throws -> [String: String] {
 docs/forges/gitlab.mdGitLabModels.swift10public static let defaultInstance = "https://gitlab.com"
 docs/forges/gitlab.mdGitLabModels.swift173let name: String
-docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift68printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '
+docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift67printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '

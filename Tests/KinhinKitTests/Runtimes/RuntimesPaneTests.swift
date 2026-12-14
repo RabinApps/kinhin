@@ -230,7 +230,8 @@ final class RuntimesPaneTests: XCTestCase {
             reserve: .default,
             loadHealth: true,
             tartHealth: { .ready },
-            containerHealth: { .broken("the container system service is not running") }
+            containerHealth: { .broken("the container system service is not running") },
+            dockerHealth: { .ready }
         )
         let tart = try XCTUnwrap(vm.pools.first { $0.runtime == .tart })
         let container = try XCTUnwrap(vm.pools.first { $0.runtime == .appleContainer })
@@ -259,7 +260,8 @@ final class RuntimesPaneTests: XCTestCase {
             reserve: .default,
             loadHealth: true,
             tartHealth: nil,  // no injection: real path; construction fails on the missing override
-            containerHealth: { .ready }
+            containerHealth: { .ready },
+            dockerHealth: { .ready }
         )
         let tart = try XCTUnwrap(vm.pools.first { $0.runtime == .tart })
         let container = try XCTUnwrap(vm.pools.first { $0.runtime == .appleContainer })
@@ -301,7 +303,8 @@ final class RuntimesPaneTests: XCTestCase {
             reserve: .default,
             loadHealth: true,
             tartHealth: nil,  // no injection: real probe against the configured binary
-            containerHealth: { .ready }
+            containerHealth: { .ready },
+            dockerHealth: { .ready }
         )
         let tart = try XCTUnwrap(vm.pools.first { $0.runtime == .tart })
         XCTAssertEqual(tart.health, .ready)
@@ -321,7 +324,7 @@ final class RuntimesPaneTests: XCTestCase {
     func testABrokenTartPathIsBrokenNotMissing() async {
         var cfg = KinhinConfig.default
         cfg.tartPath = "/no/such/tart"
-        let health = await RuntimesPaneViewModel.probeTart(cfg)
+        let health = await RuntimesPaneViewModel.probeTart(cfg, shell: FakeShell())
         guard case .broken(let why) = health else { return XCTFail("expected broken, got \(health)") }
         XCTAssertTrue(why.contains("/no/such/tart"), why)
 

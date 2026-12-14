@@ -1,0 +1,170 @@
+# Scheduled and ad-hoc tasks
+
+Run cron jobs and one-off commands on your Mac with `kinhin task`, by default each in its own fresh VM.
+
+[← Back to README](../README.md) · [Isolation](isolation.md) · [Why kinhin](why.md)
+
+> **Not in a release yet.** Tasks are built but unreleased: `v0.0.1-beta-9` and earlier do not have them.
+> Some attacks against their sandbox succeed ([what is verified](isolation.md#what-is-verified)).
+
+## What a task is
+
+A task is a command that kinhin runs for you, with no forge in the loop. It runs on a schedule, or when you ask for it.
+The kinhin daemon runs the scheduler, so there is no launchd job per task. Scheduled runs need the daemon
+(`kinhin daemon install` keeps it up across reboots). `kinhin task run` also works without it, running the task in the
+command's own process.
+
+## Defining a task
+
+Tasks live under a top-level `tasks:` list in `config.yaml`. `kinhin config validate` checks them like the rest of the
+file, and the daemon picks up edits without a restart.
+
+```yaml
+tasks:
+  - name: nightly-report
+    run: |
+      printf 'Authorization: Bearer %s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" |
+        curl -fsS -H @- https://api.example.com/report > report.json
+    schedule:
+      cron: "30 2 * * *"
+      timezone: Europe/Berlin
+    isolation: strict
+    runtime: sandboxed        # the sandbox on this Mac; leave out for a fresh Tart VM
+    network: [api.example.com]
+    timeout: 30m
+    retries: 2
+    missed: run-once
+    env:
+      REGION: eu
+    secrets:
+      API_TOKEN: report-token # file name: Keychain item name
+    artifacts: [report.json]
+```
+
+| Key | Meaning | Default |
+| --- | ------- | ------- |
+| `name` | Unique name: letters, digits, `.`, `_`, `-`. Used by every `kinhin task` command. | required |
+| `run` | A shell command line. Each run starts in an empty working directory, so use absolute paths (`none`) or fetch what you need. | required |
+| `schedule` | `cron:` (five fields) with an optional IANA `timezone:`, or `every: 6h` (at least `1m`). Leave it out for a task you start by hand. | none |
+| `isolation` | `strict`, `shared` or `none`; see [where a task runs](#where-a-task-runs). | `strict` |
+| `runtime` | `tart`, `container` or `sandboxed`. `docker` is accepted by validation but refused when the task runs. | see below |
+| `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. | `generic` |
+| `image` | Image for the VM or container. Needs `runtime` set to `tart` or `container`. | `tart`: the top-level `image:` |
+| `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
+| `retries` | Extra attempts after a failed one (0 to 10). | `0` |
+| `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
+| `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
+| `env` | Plain variables. | none |
+| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets). Store the value with `kinhin task set-secret ITEM`. | none |
+| `network` | Hosts a sandboxed task may reach, on top of the profile's. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
+| `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). | none |
+| `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
+
+## Secrets
+
+A secret reaches a run as a file, not as an environment variable. `KINHIN_SECRETS_DIR` holds the directory, and each
+entry of `secrets:` is one file in it, named after the entry:
+
+```bash
+cat "$KINHIN_SECRETS_DIR/API_TOKEN"
+```
+
+The directory is `0700` and each file `0600`. A file holds the Keychain value byte for byte, with no newline added.
+The files are removed when the run ends. Every tier works this way, so a script that read `$API_TOKEN` has to read the
+file instead; there is no variable with the value. Names you set under `env:` are ordinary variables.
+
+A sandboxed task can read the [environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox),
+other tasks' included, so keep the value out of both:
+
+- Do not `export` it, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts it in `ps`).
+- Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
+  `printf '%s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" | tool --token-stdin` starts no process with the value.
+
+## Where a task runs
+
+| `isolation` | `runtime` | The task runs |
+| ----------- | --------- | ------------- |
+| `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
+| `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
+| `strict` | `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac |
+| `shared` | unset or `sandboxed` | in the task sandbox on this Mac |
+| `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
+| `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
+
+kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why.
+
+### VM and container runs
+
+The image must be one `kinhin image prepare` built (the container default is the first `container:` pool's image, else
+`kinhin-ci-linux`). The command, variables and secrets reach the guest on stdin, never as arguments, and no host folder
+is shared with it. The guest writes the secret files itself, outside the working directory. A Tart run is refused if Softnet is required and not installed
+([setup](runtimes.md#isolating-runner-vms-from-each-other)).
+
+### Sharing the Mac with CI
+
+Tasks and the fleet are held to one limit: Apple's two macOS VMs, and the instances this Mac fits (your reserve and
+`max_runners`). It holds across processes, so a `kinhin task run` beside the daemon counts too. A run waits, up to its
+own timeout, for a free slot, and waiting is first come, first served: neither tasks nor CI jobs can keep the other
+out by being quicker to ask. While a task waits, the fleet gives up one idle instance for it (a warm VM first, else a
+runner the forge reports idle) and replaces it after the task, `min_runners`, `min_idle` and `warm_pool` included. A
+busy runner is never stopped for a task, and neither is a VM kinhin did not create, so a task can still time out.
+
+If the process running a task is killed or crashes, the daemon's sweep (and `kinhin task history`) records the run as
+failed, interrupted. Its `kinhintask-*` instance stays behind until kinhin sweeps it:
+the daemon does that when it starts and then every minute, and so does the next task run that uses a VM or container.
+Each instance has a record, held by the process that created it for as long as it lives, so a sweep never touches a run
+that is still going (another `kinhin task run` beside the daemon included) and never deletes anything kinhin did not
+create. Processes with a different support directory (`KINHIN_SUPPORT_DIR`) keep separate records and leave each
+other's instances alone. A secret file that a killed process left on this Mac is removed the same way.
+
+Known gaps:
+
+- Docker and host-mode runners are not counted against that limit. VMs of another macOS user, or of a process with a
+  different support directory, count only once `tart list` shows them running, or not at all for another user's.
+- Apple containers have no Softnet equivalent: a task there can reach your LAN. Use a Tart VM for code you do not trust.
+
+### Sandboxed runs
+
+The sandbox needs Node.js 22.12 or later, ripgrep and one exact release of Anthropic's
+[sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime):
+
+```bash
+brew install node ripgrep && npm install -g @anthropic-ai/sandbox-runtime@0.0.83
+```
+
+`kinhin doctor` checks these when a task or host route needs them. What the sandbox protects, and what it does not, is
+in [Isolation](isolation.md#tier-b-the-task-sandbox). Read it before running anything you do not trust there.
+
+## Running and watching tasks
+
+```bash
+kinhin task add nightly --run 'sw_vers' --cron "0 3 * * *"   # write a new entry to config.yaml
+kinhin task set-secret report-token   # store a secret's value in the Keychain (hidden prompt)
+kinhin task list                      # every task, its schedule, next run and last result
+kinhin task run nightly               # run now, outside the schedule
+kinhin task logs nightly              # output of the latest run
+kinhin task history nightly           # past runs with result and duration
+kinhin task disable nightly           # keep it in the config but stop scheduling it
+kinhin task enable nightly
+```
+
+kinhin keeps the last 50 runs of each task with their
+size-bounded logs and artifacts, and masks secrets it knows in logs. The app has a Tasks screen as well. See the
+[CLI reference](https://kinhin.dev/cli/commands).
+
+## When a run is missed
+
+A Mac sleeps, restarts and gets updated. kinhin stores each task's next slot, so after a gap it knows what it missed. A
+slot noticed more than two minutes late counts as missed: `missed: skip` records it and waits for the next one,
+`missed: run-once` runs the task once, however many slots passed.
+
+A daemon restart (`kinhin daemon restart`, `kinhin update` or the app) waits for the tasks that are running. Runs that
+come due meanwhile are held and start once the new daemon is up. `--force` cancels the running ones and restarts at once.
+
+## What tasks do not do
+
+- **No dependencies between tasks.** There are no DAGs or "run after" rules.
+- **One Mac.** Tasks run on the Mac that runs kinhin, with no scheduling across machines.
+- **Not a replacement for your CI.** CI jobs still come from your forge; see [Why kinhin](why.md).
+
+See also: [Isolation](isolation.md), [Alerts](alerts.md) and [Security](security.md).

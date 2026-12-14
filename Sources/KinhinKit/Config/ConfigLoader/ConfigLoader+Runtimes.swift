@@ -42,7 +42,8 @@ extension ConfigLoader {
         }
         let defaultRuntime = try resolve(defaultName)
         let routes = try rawRoutes.map {
-            KinhinConfig.RuntimeConfig.Route(pattern: $0.pattern, runtime: try resolve($0.runtime), consent: $0.consent)
+            KinhinConfig.RuntimeConfig.Route(
+                pattern: $0.pattern, runtime: try resolve($0.runtime), consent: $0.consent, isolation: $0.isolation)
         }
         let referenced = Set(try referencedNames.map(resolve))
         if runtimes.default == RuntimeID.host.rawValue {
@@ -102,6 +103,7 @@ extension ConfigLoader {
         let pattern: String
         let runtime: String
         let consent: Bool?
+        let isolation: IsolationMode?
     }
 
     private static func parseRoute(_ route: PartialConfig.PartialRoute) throws -> RawRoute {
@@ -138,6 +140,19 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "runtimes.routes entry '\(pattern)': consent applies to host routes only")
         }
-        return RawRoute(pattern: pattern, runtime: runtime, consent: route.consent)
+        let isolation = try parseIsolation(route.isolation, key: "runtimes.routes entry '\(pattern)' isolation")
+        // Routes match exactly, so a wildcard would silently set nothing.
+        if isolation != nil, pattern.contains("*") {
+            throw ConfigError.invalid(
+                "runtimes.routes entry '\(pattern)': a route that sets isolation must name one repository "
+                    + "(routes match exactly; for owner/* use a projects: entry)")
+        }
+        // The host has no guest to wall a job into: a strict or shared route there would promise what it cannot do.
+        if runtime == RuntimeID.host.rawValue, let isolation, isolation != .off {
+            throw ConfigError.invalid(
+                "runtimes.routes entry '\(pattern)': host jobs run unisolated, so isolation can only be none here "
+                    + "(use a tart, appleContainer or docker route for \(isolation.rawValue))")
+        }
+        return RawRoute(pattern: pattern, runtime: runtime, consent: route.consent, isolation: isolation)
     }
 }

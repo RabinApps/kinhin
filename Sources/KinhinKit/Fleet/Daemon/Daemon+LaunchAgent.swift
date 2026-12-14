@@ -21,13 +21,15 @@ extension Daemon {
     /// against the working directory and `kinhin daemon install` always failed.
     static let launchctlPath = "/bin/launchctl"
 
-    /// The binary a LaunchAgent should run: use the process image rather than
-    /// argv[0], which may be a bare command found through PATH. Resolve
-    /// symlinks so an installed command linking into the app is judged by its target.
+    /// The binary a LaunchAgent should run: this process's image, symlinks resolved and then mapped to its stable
+    /// path.
     public static func currentExecutable() throws -> String {
-        if let path = Bundle.main.executablePath, !path.isEmpty {
-            return launchAgentBinary(argv0: path)
-        }
+        launchAgentBinary(argv0: try executableImagePath())
+    }
+
+    /// This process's image as the system reports it. Not argv[0], which may be a bare command found through PATH.
+    static func executableImagePath() throws -> String {
+        if let path = Bundle.main.executablePath, !path.isEmpty { return path }
         #if canImport(Darwin)
             var capacity: UInt32 = 1024
             while true {
@@ -38,7 +40,7 @@ extension Daemon {
                     let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
                     let path = String(decoding: bytes, as: UTF8.self)
                     guard !path.isEmpty else { throw DaemonError.executablePathUnavailable }
-                    return launchAgentBinary(argv0: path)
+                    return path
                 }
                 guard size > capacity else { throw DaemonError.executablePathUnavailable }
                 capacity = size
@@ -48,13 +50,29 @@ extension Daemon {
             guard let path = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe") else {
                 throw DaemonError.executablePathUnavailable
             }
-            return launchAgentBinary(argv0: path)
+            return path
         #endif
     }
 
     /// Absolute, standardized executable path with symlinks resolved.
     public static func launchAgentBinary(argv0: String) -> String {
-        URL(fileURLWithPath: argv0).standardizedFileURL.resolvingSymlinksInPath().path
+        stableBinaryPath(URL(fileURLWithPath: argv0).standardizedFileURL.resolvingSymlinksInPath().path)
+    }
+
+    /// A versioned install folder is gone after the next upgrade, so an agent or unit must name the link that
+    /// moves with it: Homebrew's `opt/<formula>`, or `kinhin/current` for the install script's own versions.
+    static func stableBinaryPath(_ path: String) -> String {
+        var parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        // …/Cellar/<formula>/<version>/… → …/opt/<formula>/…
+        if let cellar = parts.firstIndex(of: "Cellar"), parts.count > cellar + 3, parts[cellar + 1].hasPrefix("kinhin")
+        {
+            parts.replaceSubrange(cellar...(cellar + 2), with: ["opt", parts[cellar + 1]])
+        }
+        // …/kinhin/versions/<version>/kinhin → …/kinhin/current/kinhin
+        if parts.count >= 4, parts[parts.count - 4] == "kinhin", parts[parts.count - 3] == "versions" {
+            parts.replaceSubrange((parts.count - 3)...(parts.count - 2), with: ["current"])
+        }
+        return parts.joined(separator: "/")
     }
 
     /// A SwiftPM debug build: never installed as a LaunchAgent (it carries

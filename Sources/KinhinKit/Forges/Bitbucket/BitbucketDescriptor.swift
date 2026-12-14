@@ -18,6 +18,11 @@ struct BitbucketDescriptor: ForgeDescriptor {
             try RunnerBootstrap.bitbucketRunners(
                 name: request.name, runnerCount: request.runnerCount, tokens: request.runnerTokens)
         }
+        if request.route.runnerSandbox,
+            let template = guest.sandboxTemplate(vm: "\"$HOME/bitbucket-runner\"", container: "/opt/bitbucket-runner")
+        {
+            return RunnerBootstrap.sandboxedBitbucketScript(runners: try runners(), template: template)
+        }
         switch guest {
         case .tartVM:
             // A tart base VM may be a macOS or a Linux guest; `auto` lets the
@@ -27,10 +32,20 @@ struct BitbucketDescriptor: ForgeDescriptor {
             // other OS fails registration instead of idling under labels no step matches.
             let platform = BitbucketForge.platformMarker(
                 forPoolLabels: (request.labels ?? []) + (request.forge.labels))
+            if request.runnerCount > 1 {
+                return RunnerBootstrap.isolatedBitbucketRegistrationScript(
+                    runners: try runners(), runtime: "auto", templateDirectory: "~/bitbucket-runner",
+                    expectedPlatform: platform, sudo: request.route.runnerUserSudo)
+            }
             return RunnerBootstrap.bitbucketRegistrationScript(
                 runners: try runners(), runtime: "auto", runnerCommand: "\"$HOME/bitbucket-runner/runner.sh\"",
                 baseDir: "\"$HOME/bitbucket-runners\"", expectedPlatform: platform)
         case .linuxContainer:
+            if request.runnerCount > 1 {
+                return RunnerBootstrap.isolatedBitbucketRegistrationScript(
+                    runners: try runners(), runtime: "linux-shell", templateDirectory: "/opt/bitbucket-runner",
+                    sudo: request.route.runnerUserSudo)
+            }
             return RunnerBootstrap.bitbucketRegistrationScript(
                 runners: try runners(), runtime: "linux-shell", runnerCommand: "/opt/bitbucket-runner/runner.sh",
                 baseDir: "/opt/bitbucket-runners")

@@ -73,6 +73,8 @@ public final class FleetEngine: Sendable {
     let runnerDirectory: RunnerDirectory
     /// Timings of the liveness check and the orphan sweep.
     let watchdog: Watchdog
+    /// See `Dependencies.benchmarkShell`.
+    let benchmarkShell: ShellRunning
     /// First-seen times of instances with no record (see `sweepOrphans`).
     let orphanState = Mutex(OrphanState())
     /// Recovered instances held until their forge answers, and when each was first held (`FleetAdoption.swift`).
@@ -93,6 +95,10 @@ public final class FleetEngine: Sendable {
     let healingCounted = Mutex(HealingCounted())
     /// The loop that forwards the fleet's problems to the alert webhook (`FleetEngine+Alerting.swift`).
     let alertTask = Mutex<Task<Void, Never>?>(nil)
+    /// The instance limits shared with tasks and their processes (`FleetEngine+SharedSlots.swift`); nil in tests.
+    let instanceLedger: InstanceLedger?
+    /// Whether a Tart VM or image runs macOS.
+    let isMacOSGuest: @Sendable (String) async -> Bool
     /// The daemon process's own CPU and memory.
     let processUsage = ProcessUsage()
     /// When this engine was built, and when its last reconcile pass completed (for `kinhin.reconcile.last_success`).
@@ -216,6 +222,7 @@ public final class FleetEngine: Sendable {
         self.spawnPacer = SpawnPacer(interval: dependencies.spawnStagger)
         self.exitWatchInterval = dependencies.exitWatchInterval
         self.watchdog = dependencies.watchdog
+        self.benchmarkShell = dependencies.benchmarkShell
         self.runnerDirectory = RunnerDirectory(ttl: dependencies.runnerCacheTTL ?? dependencies.exitWatchInterval * 5)
         // The primary GitHub account attaches immediately under its account
         // name as an unverified placeholder: demand polling and the reconcile
@@ -235,6 +242,10 @@ public final class FleetEngine: Sendable {
         self.relayCache = RelayRepoCache(root: dependencies.relayCacheDirectory ?? Paths.relayCache)
         self.relayShell = shell
         var relayVolumes: DockerBuildCacheVolumes?
+        self.instanceLedger = dependencies.instanceLedger
+        let tartPath = config.tartPath
+        self.isMacOSGuest =
+            dependencies.isMacOSGuest ?? { await TartGuestKind.isMacOS($0, tartPath: tartPath, shell: shell) }
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
             cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },
@@ -275,7 +286,7 @@ public final class FleetEngine: Sendable {
                 platform: docker.platform)
         }
         if config.hostRoutesConfigured {
-            runtimes[.host] = HostRuntime(shell: shell)
+            runtimes[.host] = HostRuntime(shell: shell, sandboxMode: config.hostSandboxMode)
         }
         self.runtimesByRuntime = runtimes
         self.containerPoolRuntimes = containerPoolRuntimes
@@ -365,6 +376,8 @@ extension FleetEngine {
         var projectBake: ProjectImageBuilder.Bake?
         /// Healing fixes outside the engine; `.inert` unless production wiring says otherwise.
         public var healingHost: HealingHostActions = .inert
+        /// What a benchmark started through this engine runs host commands on (tests inject a fake).
+        var benchmarkShell: ShellRunning = Shell()
         /// The host CPU and RAM the pressure signal reads; the live probe unless a test replaces it.
         public var hostUsageSampler: any HostUsageSampling = HostUsageProbe()
         /// Registry access for image updates; nil → the engine never checks (tests).
@@ -373,6 +386,10 @@ extension FleetEngine {
         var healingTimings = HealingAgent.Timings()
         /// The advisor for problems no rule covers; nil → none.
         public var healingAdvisor: (any HealingAdvisor)?
+        /// Where instances are recorded and admitted beside tasks'; nil → no shared limit (tests).
+        var instanceLedger: InstanceLedger?
+        /// Replaces `tart get` (tests).
+        var isMacOSGuest: (@Sendable (String) async -> Bool)?
         /// The telemetry handle; the no-op unless the host process started a `TelemetryService`.
         public var telemetry: Telemetry = .noop
         /// Where the Docker Hub cache keeps its data; nil → `DockerRegistryCache.defaultDataDirectory` (tests point it
@@ -414,6 +431,7 @@ extension FleetEngine {
             live.healingHost = .live
             live.imageUpdates = .live()
             live.claimHost = { try DaemonLock.holdForProcess() }
+            live.instanceLedger = .shared
             live.telemetry = TelemetryService.shared.telemetry
             live.healingAdvisor = HealingAdvisors.production(config: healing)
             live.healingTimings = HealingAdvisors.productionTimings()

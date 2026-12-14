@@ -207,12 +207,13 @@ final class MacToolsModel: ConfigFormModel {
                 localized: "checking \(image)…", bundle: .l10n,
                 comment: "This Mac form: Base image row status; %@ is an image name"))
         imageButtonVisible = false
+        let shell = seams.installShell
         Task { [weak self] in
             let preparedNames = await Task.detached { () -> Set<String> in
                 // A missing tart binary or a failed listing reads as "image
                 // not prepared" — the same state the prepare button offers
                 // to fix; failures are logged rather than hidden.
-                guard let tart = try? TartController(configuredPath: tartPath) else { return [] }
+                guard let tart = try? TartController(configuredPath: tartPath, shell: shell) else { return [] }
                 do {
                     return Set(try await tart.list().map(\.name))
                 } catch {

@@ -54,9 +54,27 @@ enum YAMLText {
         line.count - line.drop(while: { $0 == " " }).count
     }
 
-    /// A double-quoted scalar with `\` and `"` escaped.
+    /// A double-quoted scalar that reads back as `value`: `\` and `"` are escaped, and so are line breaks and other
+    /// control characters, which YAML would otherwise fold into spaces or refuse.
     static func quoted(_ value: String) -> String {
-        "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        var result = "\""
+        for scalar in value.unicodeScalars {
+            switch scalar {
+            case "\\": result += "\\\\"
+            case "\"": result += "\\\""
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            default:
+                switch scalar.value {
+                case 0..<0x20, 0x7F...0x9F, 0x2028, 0x2029, 0xFEFF:
+                    let hex = String(scalar.value, radix: 16)
+                    result += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+                default: result.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return result + "\""
     }
 
     /// Drops trailing blank lines, so appending a section doesn't pile up

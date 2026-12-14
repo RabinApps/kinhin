@@ -128,6 +128,21 @@ enum CommandCatalog {
                     summary: "Remove an account and delete its token",
                     positionals: "NAME"),
                 CommandSpec(
+                    name: "repair",
+                    command: .auth,
+                    summary: "Restore this build's access to the Keychain tokens",
+                    flags: [],
+                    details: [
+                        "Run this after rebuilding an ad-hoc-signed app. macOS ties Keychain access to the binary's "
+                            + "signature, so the rebuilt daemon cannot read the saved tokens until you approve it. Run "
+                            + "`kinhin auth repair` in Terminal.app, click Always Allow at the prompt, then restart the "
+                            + "daemon. The command reads every token (forge, alerts and telemetry, including items "
+                            + "left under the old com.orchard.runner service) with the prompt "
+                            + "allowed, then reads it again from a new process, because a one-time Allow is "
+                            + "remembered only by the process that asked; a one-time Allow is reported as still "
+                            + "blocked."
+                    ]),
+                CommandSpec(
                     name: "status",
                     command: .auth,
                     summary: "Check that stored tokens exist and work",
@@ -395,6 +410,18 @@ enum CommandCatalog {
             ],
             subcommands: [
                 CommandSpec(
+                    name: "add",
+                    command: .toolchains,
+                    summary: "Add tools to an image and its running instances, no rebake",
+                    positionals: "<id[@version]>...",
+                    flags: [
+                        .value("--pool", "NAME", "An images: entry, a container.pools: entry, container or docker")
+                    ],
+                    details: [
+                        "Writes toolchains: in config.yaml and installs on the running instances as the guest's own user.",
+                        "Then adds them on top of the prepared image, so new instances have them without a rebake.",
+                    ]),
+                CommandSpec(
                     name: "detect",
                     command: .toolchains,
                     summary: "Scan a checkout for the toolchains it needs",
@@ -469,6 +496,11 @@ enum CommandCatalog {
                     name: "install",
                     command: .daemon,
                     summary: "Install and start a LaunchAgent daemon"),
+                CommandSpec(
+                    name: "restart",
+                    command: .daemon,
+                    summary: "Restart the installed daemon, draining first",
+                    flags: [FlagSpec(names: ["--force"], summary: "Do not wait for instances that are still starting")]),
                 CommandSpec(
                     name: "uninstall",
                     command: .daemon,
@@ -728,6 +760,100 @@ enum CommandCatalog {
             docs: "docs/relay.md",
             requiresSubcommand: true),
         CommandSpec(
+            name: "task",
+            command: .task,
+            group: .running,
+            summary: "Scheduled and ad-hoc tasks: add, run, logs, history",
+            subcommands: [
+                CommandSpec(
+                    name: "add",
+                    command: .task,
+                    summary: "Add a task to the config",
+                    positionals: "NAME",
+                    flags: [
+                        .value("--run", "COMMAND", "The command line or script to run (required)"),
+                        .value("--cron", "EXPR", "Schedule as a cron expression, e.g. \"0 3 * * *\""),
+                        .value("--timezone", "ZONE", "IANA time zone for --cron (default: this Mac's)"),
+                        .value("--every", "DURATION", "Schedule as an interval, e.g. 6h (instead of --cron)"),
+                        .value("--isolation", "TIER", "strict (default), shared or none"),
+                        .value("--runtime", "NAME", "tart, container, docker or sandboxed"),
+                        .value("--image", "IMAGE", "The image to run in"),
+                        .value("--profile", "NAME", "Sandbox profile: generic (default), node or xcode"),
+                        .value("--timeout", "DURATION", "Stop a run after this long (default 1h)"),
+                        .value("--retries", "N", "Extra attempts after a failed one"),
+                        .value("--concurrency", "MODE", "forbid (default), queue or allow"),
+                        .value("--missed", "MODE", "skip (default) or run-once"),
+                        .value("--env", "NAME=VALUE", "An environment variable (repeatable)"),
+                        .value("--secret", "NAME=ITEM", "A secret file NAME from a Keychain item (repeatable)"),
+                        .value("--network", "HOST", "A host the task may reach (repeatable)"),
+                        .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
+                        .bool("--no-notify", "Do not alert when a run fails or is missed"),
+                        jsonFlag,
+                    ],
+                    details: [
+                        "A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. "
+                            + "The edit is validated like the whole config before it is written.",
+                        "Each secret is an owner-only file the run reads, not an environment variable: "
+                            + "cat \"$KINHIN_SECRETS_DIR/NAME\".",
+                    ]),
+                CommandSpec(
+                    name: "list", command: .task, summary: "Tasks, their schedules and last runs", flags: [jsonFlag]),
+                CommandSpec(
+                    name: "run",
+                    command: .task,
+                    summary: "Run a task now",
+                    positionals: "NAME",
+                    flags: [jsonFlag],
+                    details: [
+                        "With a daemon running, the request is queued and the daemon applies the task's concurrency "
+                            + "policy. Without one, the task runs in this process and its output streams here."
+                    ]),
+                CommandSpec(
+                    name: "logs",
+                    command: .task,
+                    summary: "The log of a task's latest (or chosen) run",
+                    positionals: "NAME",
+                    flags: [
+                        .value("--run", "ID", "A run id from task history (default: the latest)"),
+                        .value("--tail", "N", "Only the last N lines"),
+                        jsonFlag,
+                    ]),
+                CommandSpec(
+                    name: "history",
+                    command: .task,
+                    summary: "Recent runs of a task (or of every task)",
+                    positionals: "[NAME]",
+                    flags: [.value("--limit", "N", "How many runs (default 20)"), jsonFlag]),
+                CommandSpec(
+                    name: "enable",
+                    command: .task,
+                    summary: "Resume a task's schedule",
+                    positionals: "NAME",
+                    flags: [jsonFlag]),
+                CommandSpec(
+                    name: "disable",
+                    command: .task,
+                    summary: "Pause a task's schedule (keeps its history)",
+                    positionals: "NAME",
+                    flags: [jsonFlag]),
+                CommandSpec(
+                    name: "set-secret",
+                    command: .task,
+                    summary: "Store a task secret in the Keychain",
+                    positionals: "ITEM",
+                    flags: [tokenStdinFlag],
+                    details: [
+                        "ITEM is the Keychain item a task's secrets: entry names. The value is read from a hidden "
+                            + "prompt, or from stdin with --token-stdin; it never goes on a command line.",
+                        "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run.",
+                    ]),
+            ],
+            details: [
+                "The daemon runs scheduled tasks and keeps the last 50 runs of each, with their logs. Failed and "
+                    + "missed runs go through the configured alert webhooks."
+            ],
+            requiresSubcommand: true),
+        CommandSpec(
             name: "cleanup",
             command: .cleanup,
             group: .running,
@@ -900,7 +1026,7 @@ enum CommandCatalog {
                 CommandSpec(
                     name: "record",
                     command: .video,
-                    summary: "Record one app window as a clip, without the mouse pointer",
+                    summary: "Record one app window as a clip, no pointer",
                     positionals: "<app or title>",
                     flags: [
                         .value("--window", "ID", "Record this window id instead (see --list-windows)"),
@@ -1063,11 +1189,34 @@ enum CommandCatalog {
                     + "`cleanup --yes` and token entry are never exposed."
             ]),
         CommandSpec(
+            name: "update",
+            command: .update,
+            group: .other,
+            summary: "Update kinhin itself to the latest release",
+            flags: [
+                .bool("--check", "Only report whether another release is available"),
+                .bool("--force", "Skip the restart wait and the running-app check"),
+                .value("--version", "vX", "Move to that release, older or newer"),
+            ],
+            details: [
+                "Updates the way this copy was installed: brew and npm installs are handed to brew or npm, others run "
+                    + "the release's signed install script. An installed daemon is then restarted. Exits 1 when "
+                    + "--check finds another release, or for a copy kinhin cannot update. Images: image update."
+            ],
+            docs: "docs/install.md"),
+        CommandSpec(
             name: "version",
             aliases: ["--version", "-v"],
             command: .version,
             group: .other,
             summary: "Print the version"),
+        CommandSpec(
+            name: "keychain-verify",
+            aliases: ["--keychain-verify"],
+            command: .keychainVerify,
+            group: .other,
+            summary: "Verify Keychain access in a fresh process",
+            hidden: true),
         CommandSpec(
             name: "help",
             aliases: ["--help", "-h"],

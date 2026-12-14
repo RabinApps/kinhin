@@ -30,6 +30,7 @@ final class EngineHandOverTests: XCTestCase {
             scope: "acme/widgets"
         labels: ["kinhin"]
         poll_interval: 5
+        isolation: shared
         vm:
           cpu: \(vmCPU)
           memory_gb: 8

@@ -90,11 +90,20 @@ enum TelemetryCABundle {
 #if canImport(Security)
 
     /// A URLSession delegate that accepts a server only when its certificate chains to the configured CA bundle.
-    final class TelemetryTrustDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
+    final class TelemetryTrustDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         private let anchors: [SecCertificate]
 
         init(anchors: [SecCertificate]) {
             self.anchors = anchors
+        }
+
+        /// A collector never needs to redirect an export: following one would resend the batch and the configured
+        /// auth headers to whatever address the answer names.
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) {
+            completionHandler(nil)
         }
 
         func urlSession(

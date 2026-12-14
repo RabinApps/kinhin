@@ -100,6 +100,10 @@ final class WindowModels {
         }
     }
 
+    /// The Tasks page's "Open Daemon Settings".
+    var onShowDaemonSettings: () -> Void = {}
+    private(set) var tasksModel: TasksModel?
+    private(set) var isolationModel: IsolationModel?
     private(set) var wizardModel: WizardModel?
     private(set) var connectModel: ConnectModel?
     private(set) var macToolsModel: MacToolsModel?
@@ -144,6 +148,10 @@ final class WindowModels {
         switch section {
         case .fleet:
             break
+        case .tasks:
+            _ = ensureTasksModel()
+        case .isolation:
+            _ = ensureIsolationModel()
         case .runtimes:
             ensureRuntimes()
         case .accounts:
@@ -205,7 +213,7 @@ final class WindowModels {
     func ensureDiagnosticsPane(_ pane: DiagnosticsPane) {
         _ = ensureDiagnosticsModel()
         switch pane {
-        case .health, .tools:
+        case .health, .tools, .isolation:
             break
         case .logs:
             _ = ensureLogsModel()
@@ -250,7 +258,7 @@ final class WindowModels {
     /// here: `MainTabsModel` starts it when Diagnostics is opened, never from a bare refresh.
     func reloadSection(_ section: MainSection, pane: DiagnosticsPane = .health) {
         switch section {
-        case .fleet: break
+        case .fleet, .tasks, .isolation: break  // their views load while on screen
         case .runtimes:
             macToolsModel?.reload()
             runtimesModel?.reload()
@@ -258,6 +266,7 @@ final class WindowModels {
         case .toolchains: toolchainsModel?.reload()
         case .diagnostics: reloadDiagnosticsPane(pane)
         case .settings:
+            appModel.refreshCommandLineTool()
             telemetryModel.reload()
             alertsModel.reload()
         }
@@ -266,7 +275,7 @@ final class WindowModels {
     /// Reloads what one Diagnostics sub-section shows from disk (logs, containers, benchmarks); health is a probe.
     func reloadDiagnosticsPane(_ pane: DiagnosticsPane) {
         switch pane {
-        case .health, .tools: break
+        case .health, .tools, .isolation: break
         case .logs: logsModel?.refresh()
         case .containers: containersModel?.reload()
         case .benchmarks: benchmarksModel?.reload()
@@ -274,6 +283,26 @@ final class WindowModels {
     }
 
     // MARK: - Sheets
+
+    func ensureTasksModel() -> TasksModel {
+        if let tasksModel { return tasksModel }
+        let model = TasksModel()
+        model.configURL = fleet.environment.configURL
+        model.daemonProbe = fleet.environment.daemonProbe
+        model.onOpenConfig = { [weak self] in self?.delegate?.openConfig() }
+        model.onOpenDaemonSettings = { [weak self] in self?.onShowDaemonSettings() }
+        tasksModel = model
+        return model
+    }
+
+    func ensureIsolationModel() -> IsolationModel {
+        if let isolationModel { return isolationModel }
+        let model = IsolationModel()
+        model.configURL = fleet.environment.configURL
+        model.onOpenConfig = { [weak self] in self?.delegate?.openConfig() }
+        isolationModel = model
+        return model
+    }
 
     func ensureLogsModel() -> LogsModel {
         if let logsModel { return logsModel }

@@ -85,6 +85,7 @@ extension RunnerBootstrap {
             fi
             $kinhin_sudo chmod 0700 "$(kinhin_home_of \(name))"
             \(runnerUserKeychainScript(user))
+            \(runnerUserPasteboardScript(user))
             if [ "$(uname -s)" = Linux ]; then
               if getent group docker >/dev/null 2>&1; then
                 $kinhin_sudo usermod -aG docker \(name)
@@ -108,7 +109,9 @@ extension RunnerBootstrap {
     /// `SecItemAdd`, code signing that imports a certificate) blocks forever instead of failing. When the user has no
     /// default keychain, this creates `runnerUserKeychain` with an empty password and no auto-lock (reusing the file a
     /// run that stopped part way left), and makes it the user's default and only search-list entry; a user that
-    /// already has a default keychain keeps it. The keychain is unlocked on every run, so it is unlocked before the
+    /// already has a default keychain keeps it. `security` saves that choice in `~/Library/Preferences`, which a
+    /// `dscl`-made home does not have, and without it exits 0 having saved nothing: the directory is made first, and
+    /// the default is read back. The keychain is unlocked on every run, so it is unlocked before the
     /// runner starts. `security` runs as the runner user through
     /// `kinhin_as`, so the preferences it writes are the user's own. A failure only warns: a job that never uses the
     /// Keychain still works. Linux guests have no Keychain and skip this.
@@ -120,17 +123,53 @@ extension RunnerBootstrap {
               kinhin_keychain="$(kinhin_home_of \(name))/\(runnerUserKeychain)"
               if ! kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; then
                 if ! { kinhin_as \(name) mkdir -p "$(dirname "$kinhin_keychain")" \\
+                    "$(kinhin_home_of \(name))/Library/Preferences" \\
                   && { $kinhin_sudo test -f "$kinhin_keychain" \\
                     || kinhin_as \(name) security create-keychain -p "" "$kinhin_keychain"; } \\
                   && kinhin_as \(name) security set-keychain-settings "$kinhin_keychain" \\
                   && kinhin_as \(name) security list-keychains -d user -s "$kinhin_keychain" \\
-                  && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain"; }; then
+                  && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain" \\
+                  && kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; }; then
                   echo \(shellQuote(warning)) >&2
                 fi
               fi
               if $kinhin_sudo test -f "$kinhin_keychain" \\
                 && ! kinhin_as \(name) security unlock-keychain -p "" "$kinhin_keychain"; then
                 echo \(shellQuote(warning)) >&2
+              fi
+            fi
+            """
+    }
+
+    /// The launchd job definition of a macOS runner user's pasteboard server. Root-owned and outside every
+    /// LaunchAgents folder, so only the user domains kinhin loads it into run it.
+    static let runnerUserPasteboardPlist = "/private/var/db/dev.kinhin.pboard.plist"
+
+    /// Gives runner N's user (macOS only) a pasteboard. `launchctl asuser` puts a job in the user's own launchd
+    /// domain, which `nohup` needs, but a user that never logs in has no pasteboard server there, so `pbcopy` exits 1
+    /// and `NSPasteboard` reads back nil. This loads `/usr/libexec/pboard` into that domain under kinhin's own label:
+    /// the system's `com.apple.pboard.plist` does not name the Background session such a domain has, and
+    /// `launchctl bootstrap` refuses it. A server already loaded is left alone. A failure only warns: a job that
+    /// never uses the clipboard still works.
+    static func runnerUserPasteboardScript(_ user: RunnerUser) -> String {
+        let name = user.name
+        let label = "dev.kinhin.pboard"
+        let plist = runnerUserPasteboardPlist
+        let definition =
+            "<plist version=\"1.0\"><dict><key>Label</key><string>\(label)</string>"
+            + "<key>ProgramArguments</key><array><string>/usr/libexec/pboard</string></array>"
+            + "<key>MachServices</key><dict><key>com.apple.pasteboard.1</key><true/></dict>"
+            + "<key>LimitLoadToSessionType</key><string>Background</string></dict></plist>"
+        let warning = "kinhin: warning: could not give \(name) a pasteboard; a job that uses the clipboard will fail"
+        return """
+            if [ "$(uname -s)" != Linux ]; then
+              kinhin_uid="$(id -u \(name))"
+              if ! $kinhin_sudo launchctl print "user/$kinhin_uid/\(label)" >/dev/null 2>&1; then
+                if ! { $kinhin_sudo sh -c 'printf "%s" "$1" > "$2"' sh \(shellQuote(definition)) \(plist) \\
+                  && $kinhin_sudo chmod 0644 \(plist) \\
+                  && $kinhin_sudo launchctl bootstrap "user/$kinhin_uid" \(plist); }; then
+                  echo \(shellQuote(warning)) >&2
+                fi
               fi
             fi
             """
@@ -174,7 +213,7 @@ extension RunnerBootstrap {
 
     /// Creates runner N's user, copies its toolchain state, gives it its shared-cache directories
     /// (`kinhin_cache_dirs`), then its agent directory (copied from `template` when the directory has no `config.sh`
-    /// yet; whatever was there is removed first, so root's copy never writes through a link the runner user left) and, when `workDirectory` is absolute, its work directory, and hands both to
+    /// yet, or whatever `templateMarker` names for an agent without one; whatever was there is removed first, so root's copy never writes through a link the runner user left) and, when `workDirectory` is absolute, its work directory, and hands both to
     /// the user. Expects `runnerUserPrelude` to have run. `directory` and `template` may start with `~/` (see
     /// `guestPathWord`). `templateFallback`, when set, is a shell snippet that runs when the template copy fails
     /// (`runnerDownloadFallbackScript`); without it a missing template stops the script. `sudo` is
@@ -187,7 +226,7 @@ extension RunnerBootstrap {
     /// directory can be searched.
     static func runnerDirectorySetupScript(
         user: RunnerUser, directory: String, template: String?, workDirectory: String? = nil,
-        templateFallback: String? = nil, sudo: Bool = false
+        templateFallback: String? = nil, sudo: Bool = false, templateMarker: String = "config.sh"
     ) -> String {
         let dir = guestPathWord(directory)
         let owner = "\(user.name):\"$runner_group\""
@@ -213,7 +252,7 @@ extension RunnerBootstrap {
                 copyLine = copy
             }
             let copyTemplate = """
-                if [ ! -x \(guestPathWord(directory + "/config.sh")) ]; then
+                if [ ! -x \(guestPathWord(directory + "/" + templateMarker)) ]; then
                 $kinhin_sudo rm -rf \(dir)
                 $kinhin_sudo mkdir -p \(dir)
                 \(copyLine)

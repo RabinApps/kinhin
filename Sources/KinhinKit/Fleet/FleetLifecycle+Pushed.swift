@@ -10,11 +10,6 @@ extension FleetEngine {
     /// How often a pushed runner's process is probed and its usage sampled.
     static let pushedProbeInterval: Duration = .seconds(5)
 
-    /// The runners an instance on `forge` hosts: one for pushed runs, else `runners_per_vm`.
-    func runnerCount(on forge: Forge) -> Int {
-        forge.registration == .pushed ? 1 : max(1, config.runnersPerVM)
-    }
-
     /// Claims the run an instance was spawned for: its JIT config keyed by the instance's runner name.
     func claimPushedRun(id: String, forge: Forge, runtime: RuntimeID?) async throws -> [String: String] {
         guard let pushed = forge as? any ForgeWithPushedRuns else {

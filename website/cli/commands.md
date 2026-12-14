@@ -22,6 +22,7 @@ SETUP:
     auth add NAME                           Add an account to the config
     auth list                               List accounts and whether their tokens are stored
     auth remove NAME                        Remove an account and delete its token
+    auth repair                             Restore this build's access to the Keychain tokens
     auth status                             Check that stored tokens exist and work
     auth clear                              Remove a stored token
     auth relay                              Sign this Mac in to Kinhin Relay as a machine
@@ -47,6 +48,8 @@ IMAGES AND TOOLCHAINS:
     image update                            Check images for a newer version, or rebuild them
     image rollback                          Rebuild an image from its previous digest
     toolchains                              Toolchain catalog, project selections and cache state
+    toolchains add <id[@version]>...        Add tools to an image and its running instances, no
+                                            rebake
     toolchains detect [path]                Scan a checkout for the toolchains it needs
     toolchains list-images                  Derived per-project images: size and last used
     toolchains prune                        Expire stale cache entries and unused derived images
@@ -58,6 +61,7 @@ RUNNING:
     start                                   Start the fleet in this terminal (Ctrl-C to stop)
     daemon                                  Run the headless daemon in this terminal
     daemon install                          Install and start a LaunchAgent daemon
+    daemon restart                          Restart the installed daemon, draining first
     daemon uninstall                        Stop and remove the LaunchAgent
     status                                  Show fleet status (attaches to the daemon)
     pause                                   Hold the fleet: no new runners start
@@ -83,6 +87,14 @@ RUNNING:
     relay jobs [ID]                         A week of this Mac's Relay jobs, or one job's steps
     relay feedback MESSAGE                  Send feedback or a crash report to Kinhin Relay
     relay cache [clear]                     Show the Relay jobs' caches on this Mac, or clear them
+    task add NAME                           Add a task to the config
+    task list                               Tasks, their schedules and last runs
+    task run NAME                           Run a task now
+    task logs NAME                          The log of a task's latest (or chosen) run
+    task history [NAME]                     Recent runs of a task (or of every task)
+    task enable NAME                        Resume a task's schedule
+    task disable NAME                       Pause a task's schedule (keeps its history)
+    task set-secret ITEM                    Store a task secret in the Keychain
     cleanup                                 Reclaim disk: leftover VMs, the base image, the cache
     bench [SUITE]…                          Benchmark runtimes, workloads and toolchains here
     reset                                   Reset config, the daemon install, or everything
@@ -98,8 +110,7 @@ OTHER:
     video validate [name]                   Check a video's config without rendering it
     video theme list                        List the built-in themes and yours
     video theme new <name>                  Write a starter theme file
-    video record <app or title>             Record one app window as a clip, without the mouse
-                                            pointer
+    video record <app or title>             Record one app window as a clip, no pointer
     video music search <words>              Search openly licensed music
     video music preview <number|id>         Listen to a search result
     video music add <number|id|name>        Download a track into the repository and use it
@@ -107,6 +118,7 @@ OTHER:
     support                                 Show ways to donate or sponsor kinhin
     issue                                   Submit an issue on GitHub
     mcp                                     Serve MCP over stdio for AI agents
+    update                                  Update kinhin itself to the latest release
     version                                 Print the version
     help [command]                          Show this help, or `help <command>` for one command
 

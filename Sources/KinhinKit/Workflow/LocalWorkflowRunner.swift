@@ -274,7 +274,7 @@ public actor LocalWorkflowRunner {
     }
 
     private func isValidEnvironmentName(_ name: String) -> Bool {
-        name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil
+        name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*\z"#, options: .regularExpression) != nil
     }
 
     private func shellQuote(_ value: String) -> String { value.replacingOccurrences(of: "'", with: "'\\''") }

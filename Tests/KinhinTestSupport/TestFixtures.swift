@@ -19,6 +19,9 @@ func makeTestConfig(repo: String = "acme/widgets") -> KinhinConfig {
     cfg.labels = ["kinhin"]
     cfg.pollInterval = 5
     cfg.vmBootTimeout = 30
+    // Unset means `strict` for every instance (the origin of its jobs is unknown); engine tests that are not about
+    // isolation run the shared behaviour.
+    cfg.isolation = .shared
     return cfg
 }
 

@@ -221,6 +221,70 @@ final class FleetEngineHealingTests: XCTestCase {
         XCTAssertNil(engine.store.all.first { $0.id == "kinhin-1700000000-aaaa0102" })
     }
 
+    /// A teardown in flight is not idle: the reclaim is deferred and neither signal is raised, but the idle episode
+    /// (its clock and the warm pool hold) goes on.
+    func testATeardownInFlightHoldsTheReclaimWithoutEndingTheIdleEpisode() async throws {
+        var config = makeTestConfig()
+        config.healing.idleGrace = 60
+        let engine = makeEngine(config: config)
+        await markQueueEmpty(engine)
+        engine.store.upsert(warmRecord("kinhin-1700000000-aaaa0140"))
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        _ = await engine.fleetIdleSignal(now: start)
+        engine.idleReclaimed.withLock { $0 = true }
+        var deleting = VMRecord(id: "kinhin-1700000000-aaaa0141", phase: .deleting)
+        deleting.runtime = RuntimeID.tart.rawValue
+        engine.store.upsert(deleting)
+
+        let held = await engine.fleetIdleSignal(now: start.addingTimeInterval(60))
+        XCTAssertNil(held)
+        let canAct = await engine.idleReclaimCanAct()
+        XCTAssertFalse(canAct)
+        do {
+            _ = try await engine.reclaimIdleInstances()
+            XCTFail("a teardown in flight must defer the reclaim")
+        } catch EngineError.healingDeferred {}
+        let holds = await engine.idleReclaimHolds()
+        XCTAssertTrue(holds)
+
+        engine.store.remove(id: deleting.id)
+        let after = await engine.fleetIdleSignal(now: start.addingTimeInterval(61))
+        XCTAssertEqual(after?.kind, .fleetIdle, "the grace period did not restart")
+    }
+
+    /// A teardown that failed stays `.deleting`, possibly forever (here with a job stamp left on it): it does not keep
+    /// the reclaim from running, and one that fails during the reclaim does not stop the rest of it.
+    func testAFailedTeardownDoesNotBlockTheReclaim() async throws {
+        let tart = FakeTart()
+        let engine = makeEngine(tart: tart)
+        await markQueueEmpty(engine)
+        let stuck = "kinhin-1700000000-aaaa0142"
+        var record = readyRecord(stuck)
+        record.job = "build"
+        engine.store.upsert(record)
+        tart.failNext("delete", stderr: "disk busy")
+        await engine.deleteVMRecord(id: stuck, reason: "test")
+        XCTAssertEqual(engine.store.all.first?.phase, .deleting)
+        let idle = await engine.fleetIsIdle()
+        XCTAssertTrue(idle)
+
+        let warm = ["kinhin-1700000000-aaaa0143", "kinhin-1700000000-aaaa0144"]
+        for id in warm { engine.store.upsert(warmRecord(id)) }
+        tart.failNext("delete", stderr: "disk busy")
+        do {
+            _ = try await engine.reclaimIdleInstances()
+            XCTFail("the failed delete is reported")
+        } catch EngineError.healingFailed(let reason) {
+            XCTAssertTrue(reason.contains("removed 1 idle instance"), reason)
+        }
+        XCTAssertEqual(engine.store.all.count, 2, "only the two stuck records are left")
+        let stillIdle = await engine.fleetIsIdle()
+        XCTAssertTrue(stillIdle)
+
+        await engine.deleteVMRecord(id: stuck, reason: "retry")
+        XCTAssertFalse(engine.deletes.withLock { $0.failed.contains(stuck) }, "a removed instance is forgotten")
+    }
+
     /// A ready instance whose runner registration is busy on the forge is not torn down: the reclaim stops, the
     /// record goes to `.busy`, and the attempt is deferred.
     func testABusyRegistrationStopsTheReclaimBeforeTeardown() async throws {
@@ -276,10 +340,11 @@ final class FleetEngineHealingTests: XCTestCase {
             $0.queuedJobs = []
             $0.queuePolledAt = Date()
         }
-        // A record the reclaim cannot take (it is mid-teardown) still owns its VM.
+        // A record the reclaim cannot take (its teardown failed) still owns its VM.
         var record = VMRecord(id: tracked, phase: .deleting)
         record.runtime = RuntimeID.tart.rawValue
         engine.store.upsert(record)
+        engine.deletes.withLock { _ = $0.failed.insert(tracked) }
 
         let detail = try await engine.reclaimIdleInstances()
         XCTAssertTrue(detail.contains(leftover), detail)

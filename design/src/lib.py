@@ -59,9 +59,14 @@ def stepper(label,val,hint="",err=False,dis=False,w=None):
     box=f'<Frame flex="row" items="center" gap={{10}} px={{8}} py={{4}} rounded={{6}} bg="{SURF}" stroke="{ERR if err else BOR}" opacity={{{0.45 if dis else 1}}}>{T("–",13,600,TX2)}{T(str(val),13,600)}{T("+",13,600,TX2)}</Frame>'
     h=T(hint,11,400,ERR if err else TX2) if hint else ''
     return vcol(T(label,11,500,TX2),box,h,gap=4,fill=False)
-NAV=[("Fleet","•"),("Runtimes","•"),("Accounts","•"),("Toolchains","•"),("Diagnostics","•"),("Settings","•")]
+NAV=[("Fleet","•"),("Tasks","•"),("Runtimes","•"),("Accounts","•"),("Toolchains","•"),("Isolation","•"),("Diagnostics","•"),("Settings","•")]
+_OLD=["Fleet","Runtimes","Accounts","Toolchains","Diagnostics","Settings"]  # pre-Tasks indices used by existing page scripts
+def _nav_index(active):
+    name=_OLD[active] if isinstance(active,int) else active
+    return [n for n,_ in NAV].index(name)
 LIGHTS='<Frame name="Traffic lights" position="absolute" x={14} y={14} flex="row" gap={8}><Frame name="Window dot red" w={12} h={12} rounded={6} bg="#FF5F57"/><Frame name="Window dot yellow" w={12} h={12} rounded={6} bg="#FEBC2E"/><Frame name="Window dot green" w={12} h={12} rounded={6} bg="#28C840"/></Frame>'
 def sidebar(active,update=False,h=680):
+    active=_nav_index(active)
     rows="".join(f'<Frame name="Nav: {n}" flex="row" w="fill" px={{12}} py={{8}} gap={{8}} rounded={{6}} bg="{ACC+"26" if i==active else SIDE}">{T(g,13,400,ACC if i==active else TX2)}{T(n,13,600 if i==active else 400,ACC if i==active else TX)}</Frame>' for i,(n,g) in enumerate(NAV))
     foot=(chip("Update available",ACC) if update else "")+f'<Frame name="Nav: Support" flex="row" w="fill" px={{12}} py={{8}} gap={{8}} rounded={{6}}>{T("★",13,400,"#7A5A00")}{T("Support kinhin",13)}</Frame>'
     top=f'<Frame name="Nav list" flex="col" w="fill" gap={{4}}>{T("kinhin",17,700)}{rows}</Frame>'
@@ -143,18 +148,16 @@ def render(jsx,x,y,label=""):
     if os.environ.get("KFILE"): a["parent_id"]=_cur["id"]
     r=_call(["render","--page-id",_cur["id"],"--args",json.dumps(a)])
     print(label,"ok" if '"id"' in r.stdout else (r.stderr+r.stdout)[-300:])
-def clear(name):
-    pid=_pid(name)
-    r=_call(["get_page_tree","--page-id",pid,"--json"])
-    for c in json.loads(r.stdout).get("children",[]):
-        _call(["delete_node","--page-id",pid,"--args",json.dumps({"id":c["id"]})])
-def dedupe(name):
-    pid=_pid(name)
-    r=_call(["get_page_tree","--page-id",pid,"--json"])
-    seen={}
-    for c in json.loads(r.stdout).get("children",[]): seen.setdefault(c["name"],[]).append(c["id"])
-    for n,ids in seen.items():
-        for d in ids[:-1]: _call(["delete_node","--page-id",pid,"--args",json.dumps({"id":d})]); print("dedupe",n)
+# Deleting frames goes through one `eval`. A headless write renumbers ids, so deleting a list of ids one call at a time
+# hits other nodes, and headless `get_page_tree` ignores --page-id.
+def _remove(name,pick):
+    code=(f"const p=figma.root.children.find(p=>p.name==={json.dumps(name)});if(!p)return [];"
+          f"const gone=[...p.children].filter({pick});const names=gone.map(c=>c.name);gone.forEach(c=>c.remove());return names")
+    r=_call(["eval","--args",json.dumps({"code":code}),"--json"])
+    if r.returncode: raise RuntimeError(f"could not delete frames on {name}: {(r.stderr+r.stdout)[-300:]}")
+def clear(name): _remove(name,"()=>true")
+# Keeps the last (newest rendered) frame of each name.
+def dedupe(name): _remove(name,"(c,i,all)=>all.some((d,j)=>j>i&&d.name===c.name)")
 CHECK='<Text name="check" size={12} weight={700} lineHeight={16} fontFamily="SF Pro Text" color="#FFFFFF" w={16} align="center">✓</Text>'
 def chk(on,label):
     box=f'<Frame flex="row" w={{16}} h={{16}} items="center" justify="center" rounded={{4}} bg="{ACCT if on else SURF}" stroke="{ACCT if on else BOR}">{CHECK if on else ""}</Frame>'
@@ -162,6 +165,15 @@ def chk(on,label):
 def slider(p,w=180):
     return f'<Frame flex="row" w={{{w}}} h={{4}} rounded={{2}} bg="{BOR}"><Frame w={{{int(w*p)}}} h={{4}} rounded={{2}} bg="{ACC}"/></Frame>'
 def maturity(s): return chip(s,WARN)
+def iso(kind):
+    return {"vm":chip("VM",OK),"sandbox":chip("Sandboxed",ACC),"none":chip("Unisolated",ERR)}[kind]
+def trig(kind): return chip(kind,TX2)
+def cell(w,x): return f'<Frame flex="row" w={{{w}}} items="center">{x}</Frame>'
+def th(cols,widths): return hrow(*[T(c,11,600,TX2,fill=True) if i==0 else cell(widths[i-1],T(c,11,600,TX2)) for i,c in enumerate(cols)],gap=12)
+def log(lines,live=False):
+    ls="".join(T(l,11,400,TX2) for l in lines)
+    top=hrow(T("Log",11,600,TX2),sp(),chip("● live",OK) if live else T("finished",11,400,TX2))
+    return f'<Frame flex="col" w="fill" p={{12}} gap={{4}} rounded={{6}} bg="{BG}" stroke="{BOR}">{top}{ls}</Frame>'
 def sub(title,*a): return vcol(T(title,11,600,TX2),*a,gap=8)
 
 def cat(*a): return ''.join(a)

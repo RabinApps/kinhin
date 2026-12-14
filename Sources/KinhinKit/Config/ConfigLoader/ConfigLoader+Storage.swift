@@ -17,7 +17,19 @@ extension ConfigLoader {
             try storagePath($0, key: StorageLocation.registryCache.configKey)
         }
         storage.toolchainCachePath = try partial.toolchainCachePath.map {
-            try storagePath($0, key: StorageLocation.toolchainCache.configKey)
+            let path = try storagePath($0, key: StorageLocation.toolchainCache.configKey)
+            // The path is spliced into `name:path` mount specs (tart `--dir`, container `--volume`), where a colon
+            // starts the options or the guest path; it is also a guest-writable tree, so no control characters.
+            guard
+                !path.contains(where: {
+                    $0 == ":" || $0.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }
+                })
+            else {
+                throw ConfigError.invalid(
+                    "\(StorageLocation.toolchainCache.configKey) must not contain ':' or control characters, got '\(path)'"
+                )
+            }
+            return path
         }
         let configured = storage.configured
         for (index, first) in configured.enumerated() {

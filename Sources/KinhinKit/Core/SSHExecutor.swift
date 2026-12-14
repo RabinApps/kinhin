@@ -20,7 +20,8 @@ public protocol SSHExecuting: Sendable {
     /// Drops what `pinHostKey` stored for `vm` (VM teardown).
     func forgetHostKey(vm: String) async
     /// The host key of `vm` could not be learned; connections to it stay unverified.
-    func noteHostKeyUnpinned(vm: String, reason: String) async
+    /// `softnet`: the VM booted behind Softnet.
+    func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async
 }
 
 extension SSHExecuting {
@@ -35,7 +36,7 @@ extension SSHExecuting {
     public func isSSHPortOpen(ip: String) async -> Bool { true }
     public func pinHostKey(vm: String, publicKey: String) async throws {}
     public func forgetHostKey(vm: String) async {}
-    public func noteHostKeyUnpinned(vm: String, reason: String) async {}
+    public func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {}
 }
 
 /// Executes scripts inside runner VMs over SSH. Tart images ship with the
@@ -68,8 +69,8 @@ public struct SSHExecutor: SSHExecuting {
 
     public func forgetHostKey(vm: String) async { pins.forget(vm: vm) }
 
-    public func noteHostKeyUnpinned(vm: String, reason: String) async {
-        pins.noteUnpinned(vm: vm, reason: reason)
+    public func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {
+        pins.noteUnpinned(vm: vm, reason: reason, softnet: softnet)
     }
 
     public func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws
@@ -95,8 +96,15 @@ public struct SSHExecutor: SSHExecuting {
         guard Self.isSafeUser(user) else {
             throw TartError.commandFailed(what: "ssh to \(vm)", stderr: "refusing unsafe ssh user '\(user)'")
         }
+        // The guest may be hostile: nothing from the user's ssh_config (agent or port forwarding, a shared control
+        // socket) applies to a connection into it.
         var argv =
-            [Self.sshPath] + pins.hostKeyOptions(vm: vm) + [
+            [Self.sshPath, "-F", "/dev/null"] + pins.hostKeyOptions(vm: vm) + [
+                "-o", "ForwardAgent=no",
+                "-o", "ForwardX11=no",
+                "-o", "ClearAllForwardings=yes",
+                "-o", "ControlMaster=no",
+                "-o", "ControlPath=none",
                 "-o", "BatchMode=yes",
                 "-o", "LogLevel=ERROR",
                 "-o", "ConnectTimeout=10",
@@ -118,7 +126,7 @@ public struct SSHExecutor: SSHExecuting {
     static let sshPath = "/usr/bin/ssh"
 
     static func isSafeUser(_ user: String) -> Bool {
-        user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,63}$"#, options: .regularExpression) != nil
+        user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,63}\z"#, options: .regularExpression) != nil
     }
 
     static func tartHostKey() -> String? {

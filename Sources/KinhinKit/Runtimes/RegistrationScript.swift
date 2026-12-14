@@ -30,3 +30,15 @@ struct RegistrationRequest {
     /// The pool's labels, when it overrides the forge's own.
     let labels: [String]?
 }
+
+extension RegistrationGuest {
+    /// Where the baked agent that `runner_sandbox` copies per runner lives in this guest (a shell word); nil for the
+    /// host runtime, which the setting does not cover.
+    func sandboxTemplate(vm: String, container: String) -> String? {
+        switch self {
+        case .tartVM: return vm
+        case .linuxContainer: return container
+        case .host: return nil
+        }
+    }
+}

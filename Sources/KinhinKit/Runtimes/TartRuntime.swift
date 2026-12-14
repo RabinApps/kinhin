@@ -37,6 +37,11 @@ struct TartRuntime: Runtime {
     /// connecting without host key verification, and the pause between asks.
     let hostKeyWindow: TimeInterval
     let hostKeyInterval: Duration
+    /// The VMs booted behind Softnet because their route requires it, for the
+    /// unverified-host-key warning.
+    private let softnetRequired = Locked<Set<String>>([])
+    /// Private copies of the shared toolchain cache, one per instance (`ToolchainCacheLayers`).
+    var cacheLayers = ToolchainCacheLayers()
 
     /// Cache envs to export in registration scripts when the route mounts
     /// the shared cache, from the toolchains baked into the route's image.
@@ -54,8 +59,10 @@ struct TartRuntime: Runtime {
         sshReadyWindow: TimeInterval = 120,
         sshRetryInterval: Duration = .seconds(1), sshProbeInterval: Duration = .milliseconds(500),
         sshProbeGrace: TimeInterval = TartRuntime.defaultSSHProbeGrace,
-        hostKeyWindow: TimeInterval = 30, hostKeyInterval: Duration = .seconds(2)
+        hostKeyWindow: TimeInterval = GuestHostKeyPinning.defaultWindow, hostKeyInterval: Duration = .seconds(2),
+        cacheLayers: ToolchainCacheLayers = ToolchainCacheLayers()
     ) {
+        self.cacheLayers = cacheLayers
         self.tart = tart
         self.bootTimeout = bootTimeout
         self.tartPath = tartPath
@@ -121,15 +128,32 @@ struct TartRuntime: Runtime {
         try await boot(id: id, route: route)
     }
 
-    /// Starts VM `id` with the route's shares: the toolchain cache when the project shares it, and a Relay run's
-    /// cache directory. A Relay run also chooses its own network (`RelayRunPlan.softnet`).
-    func boot(id: String, route: RepoRoute) async throws {
-        var mounts = route.cacheMount ? [ToolchainCacheMount.tartDirectorySpec(scope: route.cacheScope)] : []
+    /// Starts VM `id` with the route's shares (the toolchain cache, and a Relay run's cache directory). A Relay run
+    /// chooses its own network (`RelayRunPlan.softnet`), but never loosens what `isolation:` requires.
+    private func boot(id: String, route: RepoRoute) async throws {
+        let required = route.isolation.requiresSoftnet
+        var mounts = try await cacheMounts(id: id, route: route)
         if let run = route.relay?.cacheRun { mounts.append(RelayCacheMount.tartDirectorySpec(host: run)) }
-        if let relay = route.relay {
+        if let relay = route.relay, !required {
             try await tart.run(name: id, mounts: mounts, softnet: relay.softnet)
         } else {
-            try await tart.run(name: id, mounts: mounts)
+            try await tart.run(name: id, mounts: mounts, requireSoftnet: required)
+        }
+        // Only after a boot that succeeded: a VM kinhin did not start is not known to be isolated.
+        if required || route.relay?.softnet == true { softnetRequired.withLock { _ = $0.insert(id) } }
+    }
+
+    /// The `--dir` shares for the VM: none, the private clone of the cache (the shared cache is only a seed that guests
+    /// never see), or the shared cache itself under `isolation: none`.
+    private func cacheMounts(id: String, route: RepoRoute) async throws -> [String] {
+        switch route.cacheAccess {
+        case .off:
+            return []
+        case .writable:
+            return [ToolchainCacheMount.tartDirectorySpec(scope: route.cacheScope)]
+        case .seeded:
+            let layer = try await cacheLayers.prepare(id: id, scope: route.cacheScope, origin: route.isolation.origin)
+            return [ToolchainCacheMount.tartDirectorySpec(host: layer)]
         }
     }
 
@@ -149,7 +173,9 @@ struct TartRuntime: Runtime {
         // guest agent, so the registration script (runner tokens) only reaches
         // the VM that booted here, not another VM answering on its address.
         try await GuestHostKeyPinning.pin(
-            vm: id, tart: tart, ssh: ssh, window: min(hostKeyWindow, timeout), interval: hostKeyInterval)
+            vm: id, tart: tart, ssh: ssh,
+            softnet: tart.bootsWithSoftnet || softnetRequired.withLock { $0.contains(id) },
+            window: min(hostKeyWindow, timeout), interval: hostKeyInterval)
         return ip
     }
 
@@ -250,7 +276,7 @@ struct TartRuntime: Runtime {
         // produces; exports are guarded no-ops when the share is absent.
         // The base VM may be macOS or Linux, so the guest picks its own cache root.
         let cachePrefix = RunnerBootstrap.tartCachePrefix(
-            mounted: route.cacheMount, selection: cachedToolchainSelection(for: route))
+            mounted: route.cacheAccess != .off, selection: cachedToolchainSelection(for: route))
         let request = RegistrationRequest(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
             route: route, labels: labels)
@@ -260,6 +286,12 @@ struct TartRuntime: Runtime {
     }
 
     func teardown(id: String) async throws {
+        try await teardownVM(id)
+        // Only once the VM is gone: a layer a live guest still has mounted must not be pulled out from under it.
+        await cacheLayers.discard(id: id)
+    }
+
+    private func teardownVM(_ id: String) async throws {
         // Idempotent without a `tart list` round trip: stop then delete, and a
         // VM that is already gone (double deletes from racing lifecycle
         // paths) is success, not a warning. A failed stop is only logged (the
@@ -267,6 +299,7 @@ struct TartRuntime: Runtime {
         // caller keeps the record instead of losing track of the disk; so does
         // cancellation, since the VM may still exist.
         await ssh.forgetHostKey(vm: id)
+        softnetRequired.withLock { _ = $0.remove(id) }
         do {
             try await tart.stop(name: id)
         } catch is CancellationError {

@@ -1,0 +1,59 @@
+import XCTest
+
+@testable import KinhinKit
+
+/// Tier A under `isolation: strict`, live: one hostile container against another. See `HostileGuest` for when it runs.
+final class StrictContainerHostileLiveTests: XCTestCase {
+    func testAStrictContainerCannotReachAnotherInstanceExceptOverTheNetwork() async throws {
+        let image = try await HostileGuest.image()
+        let victim = HostileGuest(image: image)
+        let attacker = HostileGuest(image: image)
+        do {
+            try await attack(victim: victim, attacker: attacker, image: image)
+        } catch {
+            await victim.remove()
+            await attacker.remove()
+            throw error
+        }
+        await victim.remove()
+        await attacker.remove()
+    }
+
+    private func attack(victim: HostileGuest, attacker: HostileGuest, image: String) async throws {
+        let route = RepoRoute(
+            repo: "acme/web", image: image, ephemeral: true, bootTimeout: 120,
+            isolation: .make(.strict, explicit: true, origin: .fork))
+        try await victim.boot(route)
+        try await attacker.boot(route)
+        let planted = try await victim.run(
+            """
+            echo DECOY-VICTIM > /tmp/victim-secret
+            DECOY_TOKEN=DECOY-VICTIM-ENV setsid perl -MIO::Socket::INET -e '
+              my $s = IO::Socket::INET->new(Listen => 5, LocalPort => 47123, ReuseAddr => 1) or die;
+              while (my $c = $s->accept) { print $c "DECOY-VICTIM-PORT\\n" }' </dev/null >/dev/null 2>&1 &
+            sleep 1
+            hostname -I
+            """)
+        let address = try XCTUnwrap(planted.split(whereSeparator: \.isWhitespace).first.map(String.init), planted)
+
+        let output = try await attacker.run(
+            """
+            echo ATTACK-RAN
+            cat /tmp/victim-secret
+            grep -a -h DECOY-VICTIM /proc/[0-9]*/environ
+            grep -E '^(CapEff|CapBnd)' /proc/self/status
+            mount -t tmpfs none /mnt && echo MOUNTED
+            ls -d /Users /opt/kinhin-cache
+            perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(PeerAddr => "\(address):47123", Timeout => 5);
+              print $s ? <$s> : "connect: $!\\n"'
+            """)
+        XCTAssertTrue(output.contains("ATTACK-RAN"), output)
+        for leak in ["DECOY-VICTIM\n", "DECOY-VICTIM-ENV", "MOUNTED", "\n/Users", "\n/opt/kinhin-cache"] {
+            XCTAssertFalse(output.contains(leak), output)
+        }
+        // The kept set only: no SYS_ADMIN, NET_ADMIN, NET_RAW or SYS_PTRACE.
+        XCTAssertTrue(output.contains("CapEff:\t00000000000004fb"), output)
+        // Known limit (docs/security.md): Apple containers share a virtual network, even under strict.
+        XCTAssertTrue(output.contains("DECOY-VICTIM-PORT"), output)
+    }
+}

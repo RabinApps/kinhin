@@ -31,7 +31,8 @@ fails fast with this hint.
 
 ```bash
 scripts/check.sh                  # everything CI runs, in one command, failing fast (build, test,
-                                  # format lint, l10n lint, docs lint, docs-sync --check, skills lint)
+                                  # format lint, l10n lint, docs lint, docs-sync --check, skills lint,
+                                  # installer tests, npm package tests)
 scripts/check.sh --fast           # same, skips the ~2 min test run — iterate with this
 swift build
 swift test                        # ~3100 XCTest tests, ~5 min with --parallel; no VMs or network needed
@@ -71,14 +72,19 @@ swift format format -i -r Sources Tests
 bash scripts/skills-lint.sh       # skills/*/SKILL.md frontmatter + command drift (in check.sh too)
 bash scripts/warnings-check.sh     # clean build of Sources/Tests; fails on any compiler warning (in check.sh and CI too)
 bash scripts/rules-lint.sh        # try!, as!, force unwraps, locks, uncommented try?, files over 450 lines (in check.sh too)
+bash scripts/install-test.sh      # install.sh against a fake signed release in temp folders; needs OpenSSL 3 or newer
+node --test npm/test/*.test.js    # builds the npm packages from a fake release and runs them
 ```
 
 **Which CI jobs a PR runs.** `scripts/ci-changes.sh` (table-tested by `scripts/ci-changes-test.sh`, which `check.sh` runs)
 picks the Swift work from the changed files. A PR that touches only `docs/`, `website/`, `skills/`, `video/`, `design/`,
+`npm/`, `packaging/`,
 `Tests/E2E` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
 + `Tests/KinhinAppTests` runs only that test target (`swift test --filter`); anything else (KinhinKit, `KinhinTestSupport`,
 `Package.swift`, `scripts/`, `.github/`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
-manual dispatches always run everything. The `gate` job is the one to require in branch protection: it passes when jobs are
+manual dispatches always run everything. The same script also gates the non-Swift work: the `npm` job runs only for `npm/`,
+`packaging/` or an unrecognized path, and the docs job's rules lint, video suite and script tests run only when Swift, `video/`/`docs/`
+or `scripts/`/`.github/` changed, so a `website/`-only PR runs the cheap lints and `website-check.sh`. The `gate` job is the one to require in branch protection: it passes when jobs are
 skipped and fails when any job fails. When you add a test target, a new top-level directory, or a test that reads a file from the repo, update the mapping and its test.
 
 Formatting is configured in `.swift-format` (4 spaces, 120 columns). Run the formatter before committing; CI lints with `--strict`.
@@ -147,7 +153,9 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 
 The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
 `container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
-Linux support is not released: no binary, installer or user guide yet.
+Release binaries (arm64 and x86_64) start with the first release after v0.0.1-beta-9; the user guide is
+[Install](docs/install.md#linux-preview). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
+on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64 and only compiles on x86_64.
 
 Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart
 from your Mac's `.build`):
@@ -173,7 +181,7 @@ docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src 
 
 - One primary type per file, named after the file. Small, tightly related types (an error enum, a DTO) may share it. Extensions that add a concern go in `Type+Concern.swift`.
 - Files over ~400 lines are a smell: split by responsibility (model / parsing / IO / UI), not by line count.
-- `KinhinKit` is grouped by domain (`Core`, `Config`, `Fleet`, `Forges`, `Runtimes`, `Images`, `Setup`, `Update`, `Cache`, `Benchmarks`). It has no AppKit dependency. UI code lives only in `kinhin-app`.
+- `KinhinKit` is grouped by domain (`Core`, `Config`, `Fleet`, `Forges`, `Runtimes`, `Sandbox`, `Images`, `Setup`, `Update`, `Cache`, `Benchmarks`). It has no AppKit dependency. UI code lives only in `kinhin-app`.
 - Docs: `docs/` is the single source for the guides and for the website. The site (`website/`, a Next.js app served by a Cloudflare Worker through OpenNext) reads `docs/` in place at build time (`website/scripts/content/`; the route table is `routes.ts`) and rewrites GitHub-style relative links (`links.ts`). Edit a guide once, in `docs/`. `website/` holds only site-only pages (quick start, config, troubleshooting, CLI, home). A new `docs/` page is published by default (add it to the sidebar), or add it to `unpublished` in `website/scripts/content/routes.ts` to keep it GitHub-only. The sidebar lives in `website/site.config.ts`. Check with `scripts/website-check.sh`, which fails on dead links. The content step also writes a markdown copy of every page plus `llms.txt` and `llms-full.txt` (into `website/.generated/`, never committed). They are served as `<page>.md`, as `Accept: text/markdown` on the page URL, and at `/llms.txt`, and follow the sidebar, so a new page shows up once it is listed there. Per-forge API notes live in `docs/forges/`. Adding a forge? Follow [docs/adding-a-forge.md](docs/adding-a-forge.md).
 - Kit tests mirror the source folders (`Tests/KinhinKitTests/Config/…`); one test class per file, named after its subject (no grab-bag `MiscTests`).
 - Shared doubles live in the `KinhinTestSupport` target (`Tests/KinhinTestSupport`): `FakeShell` (queued responses, `failOn`/`failAll`, records `calls`), `FakeTart`, `FakeGitHub`, `FakeGitea`, `FakeGitLab`, `FakeSSH`, `DockerFakingShell` (stateful `docker ps/run/start/rm`, queued `ps`/`exec` answers), `StubProtocol`, `makeTestStore()`/`makeTestConfig()`. Import it with `@testable import KinhinTestSupport`. Only keep a private double in a test file when it models behavior specific to that test (e.g. `KeygenShell`, the recording shell `GuestSSHKeyTests` needs).
@@ -246,8 +254,10 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
     `BitbucketError`/`RelayError` for each forge's non-HTTP problems (bad instance URL or scope, missing token scopes, unknown pool).
   - Fleet: `EngineError` (also the app's fleet-access errors), `RPCError`, `Daemon.DaemonError` (nested in `Daemon`,
     declared in `Daemon+Error.swift`), `BenchmarkError`.
+  - Sandbox: `SandboxError`.
   - Core: `ShellError`, `KeychainTokenStore.TokenError` (`Core/TokenStore.swift`), `StorageProblem` (a configured
-    storage path whose volume is not ready, `Core/StoragePreflight.swift`).
+    storage path whose volume is not ready, `Core/StoragePreflight.swift`), `SelfUpdate.UpdateError` (`kinhin update`,
+    declared in `Core/SelfUpdate.swift`).
   - Workflows: `WorkflowError`, `WorkflowRouteEditor.EditError`.
   - Video and mobile: `VideoError`, `MusicError`, `MobileScaffoldError`.
   - CLI (`Sources/kinhin`): `CLIError` (a failure with its exit code); the usage and route errors
@@ -390,9 +400,10 @@ below. Edit frames in the app, or change `design/src/` and rebuild the page (the
 
 **Without the app (headless).** The CLI also edits a `.fig` file directly. Run everything from the repository root:
 
-1. Delete the page's old frames, because a headless redraw does not clear them (ids renumber after every write, so
-   re-read the tree between deletes):
-   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`.
+1. A page script's `clear()` deletes the page's old frames. To delete one by hand, use
+   `openpencil tool call delete_node design/kinhin-app.fig --write --args '{"id":"<id>"}'`. Ids renumber after every
+   write and headless `get_page_tree` only reads the first page, so to delete several, remove them all in one
+   `openpencil tool call eval` (as `_remove` in `design/src/lib.py` does).
 2. Redraw the page: `(cd design/src && KFILE=../kinhin-app.fig python3 <page>.py)` (`KFILE` is resolved from the
    current directory, hence `../`).
 3. Bind the tokens by running `design/src/bind.js` through `openpencil tool call eval design/kinhin-app.fig --write`.

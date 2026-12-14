@@ -84,7 +84,7 @@ final class CommandResolverTests: XCTestCase {
         XCTAssertTrue(message.contains("available: init, validate"), message)
         XCTAssertTrue(try XCTUnwrap(usageError(["auth", "lst"])).contains("did you mean 'list'?"))
         XCTAssertNotNil(usageError(["image", "frobnicate"]))
-        XCTAssertNotNil(usageError(["daemon", "restart"]))
+        XCTAssertNotNil(usageError(["daemon", "frobnicate"]))
         XCTAssertNotNil(usageError(["toolchains", "frobnicate"]))
         XCTAssertNotNil(usageError(["runtimes", "frobnicate"]))
     }

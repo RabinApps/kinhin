@@ -31,7 +31,7 @@ public struct GitLabCredentials: Sendable {
     static func validate(instance: String, allowInsecureHTTP: Bool = false) throws -> URL {
         guard let url = URL(string: instance),
             ForgeHTTP.permitsScheme(of: url, allowInsecureHTTP: allowInsecureHTTP),
-            let host = url.host, !host.isEmpty,
+            let host = url.host, !host.isEmpty, ForgeInstanceURL.isPlainBase(url),
             !url.path.split(separator: "/").contains("api")
         else {
             throw GitLabError.invalidInstance(instance)

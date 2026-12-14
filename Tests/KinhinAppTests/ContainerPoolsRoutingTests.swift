@@ -55,6 +55,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        useFakeRuntimeProbes()
         configURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-container-pools-\(UUID().uuidString).yaml")
     }

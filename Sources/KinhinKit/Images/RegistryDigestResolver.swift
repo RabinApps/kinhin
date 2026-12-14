@@ -29,10 +29,17 @@ public struct RegistryDigestResolver: DigestResolving, Sendable {
         if let session {
             self.session = session
         } else {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            self.session = URLSession(configuration: config)
+            self.session = Self.makeSession()
         }
+    }
+
+    /// The production session: refuses redirects to another host or port and https-to-http downgrades
+    /// (`ForgeHTTP.RedirectGuard`), so the bearer token never follows a manifest redirect elsewhere.
+    static func makeSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
     }
 
     // MARK: - Reference parsing

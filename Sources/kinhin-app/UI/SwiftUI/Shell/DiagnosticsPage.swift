@@ -42,6 +42,8 @@ struct DiagnosticsPage: View {
             if let benchmarks = models.benchmarksModel { BenchmarksView(model: benchmarks) }
         case .containers:
             if let containers = models.containersModel { ContainersView(model: containers) }
+        case .isolation:
+            IsolationPaneView(model: models.ensureDiagnosticsModel())
         case .tools:
             ToolsPane(
                 testWorkflow: { model.present(.workflowTest) },

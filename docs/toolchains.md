@@ -71,7 +71,7 @@ container:
       image: kinhin-ci-linux-e2e
       labels: [linux]
       toolchains:
-        specs: ["trimtest@v0.1.6", "node@22"]
+        specs: ["trimtest@v0.1.8", "node@22"]
         releases:
           trimtest:
             checksum: "sha256:…"  # the SHA-256 of the asset this image downloads
@@ -80,7 +80,7 @@ container:
 ### Tools installed from their releases
 
 Some catalog tools, such as [trimtest](https://trimtest.dev), are downloaded as an archive from their GitHub releases,
-and the binary installed in `/usr/local/bin`. In `config.yaml`, a pinned version (`trimtest@v0.1.6`) needs a `checksum` under
+and the binary installed in `/usr/local/bin`. In `config.yaml`, a pinned version (`trimtest@v0.1.8`) needs a `checksum` under
 `releases:`; `latest`, or no version, follows new releases, is downloaded unverified and refuses a checksum. The
 asset is `<tool>-<aarch64|x86_64>-<apple-darwin|unknown-linux-gnu>.tar.gz`, so a checksum matches one platform (a
 release's `.sha256` file holds it).
@@ -92,7 +92,7 @@ release's `.sha256` file holds it).
 ### Labels for what an image bakes
 
 Every catalog tool or stack written with `@version` gives a Tart image or container pool two runner labels: its name,
-and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v0-1-6`). Bare names, `brew` and
+and its name with the version (`go` and `go-1-23-4`, `trimtest` and `trimtest-v0-1-8`). Bare names, `brew` and
 pass-through specs give none, and neither do Docker or per-project images. Of two versions of one tool, only the first
 listed gets the version label, since it is the one the bare command runs. An image refuses a version its installer
 would ignore on that platform (`dotnet@8.0.100`, or `awscli@2.15.0` on macOS): write the bare name. Don't write a derived label by hand: the
@@ -105,13 +105,47 @@ side by side:
 ```yaml
 jobs:
   e2e:
-    runs-on: [self-hosted, linux, trimtest-v0-1-6]
+    runs-on: [self-hosted, linux, trimtest-v0-1-8]
 ```
 
 GitHub scale sets keep only the set name, so there a job chooses a version by choosing the pool.
 
 `kinhin image list` and `kinhin doctor` show what each image's last bake was asked to install. For an unpinned entry
 that is the request (`trimtest@latest`), not the version it resolved to.
+
+## Running fewer tests with trimtest
+
+We recommend [trimtest](https://trimtest.dev) ([source](https://github.com/RabinApps/trimtest)) for your own projects.
+It reads a pull request's diff and runs only the tests that change can reach, so a one-file edit doesn't pay for the
+whole suite on your runners. It supports Rust, SwiftPM, Go, Python, JavaScript, Kotlin, Dart and more, and a change it can't
+trace (a lockfile, CI config, a file no test names) runs everything rather than guessing.
+
+Bake it into the image your jobs run on, so every job has it without downloading it:
+
+```yaml
+images:
+  - name: ci-tools
+    toolchains:
+      specs: ["trimtest@v0.1.8"]
+      releases:
+        trimtest:
+          checksum: "sha256:…"  # from the release's .sha256 file for your platform
+```
+
+Then run your tests through it in the workflow. Compare with the commit the pull request started from
+(`base.sha`), not `origin/<base>`, so a pull request that was merged before its job ran still selects correctly:
+
+```yaml
+- name: Run tests
+  env:
+    BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  run: trimtest run --base "$BASE_SHA"
+```
+
+Check out with `fetch-depth: 0` so the base commit is available, and run the whole suite on pushes and nightly. Put
+repo-specific settings (the test command, files that aren't test input, such as agent skills) in a `trimtest.toml` at
+the repo root; kinhin's own is a working example. See the
+[trimtest docs](https://trimtest.dev) for every option and each ecosystem's notes.
 
 ## Per-project toolchains
 
@@ -248,7 +282,7 @@ For each job, the first level that yields toolchains wins:
 | `pattern`     | Required. `owner/name` or `owner/*`, case-insensitive, unique. |
 | `repo_file`   | Honor the repo's `.kinhin/config.yml` (default `false`). |
 | `toolchains`  | `specs`, `brew` and `stacks` for matching repos with no usable repo file. |
-| `share_cache` | Mount the [shared download cache](#the-shared-download-cache) for this project (default `false`; always off for fork PRs and jobs of unknown origin, which includes every GitHub scale-set, Gitea and Forgejo job). |
+| `share_cache` | Mount the [shared download cache](#the-shared-download-cache) for this project (default `false`; needs `isolation: shared` or `none` for runners; always off for fork PRs and jobs of unknown origin, which includes every GitHub scale-set, Gitea and Forgejo job). |
 
 Changes to `projects:` apply to a running fleet without a restart.
 
@@ -355,12 +389,24 @@ and it decides whether a job can install anything itself:
 | --- | --- | --- |
 | **root** (the default container image) | Yes | Yes: apt, mise and the prerequisites all install |
 | **Non-root with passwordless `sudo`** (Tart Linux `admin`) | Yes | Yes: apt and `/usr/local/bin` go through `sudo` |
-| **Non-root, no `sudo`** | Yes: the only path that works | **No.** Fails on the first `apt-get` (see below) |
-| **macOS** (Tart `admin` or host) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+| **Non-root, no `sudo` rights** (`kinhin-rN` by default) | Yes: the only path that works | **No.** Exits at once (see below) |
+| **macOS, job runs as the guest's own user or the host's** (Tart `admin`, one runner per VM) | Yes (`brew`, `mise`) | Yes: `brew` and `mise` need no root |
+| **macOS, `kinhin-rN`** (`runners_per_vm` above 1) | Yes | Only `mise` and npm tools. A Homebrew tool that is not already installed [cannot be](#add-a-tool-to-running-runners) |
+
+On macOS, Homebrew belongs to the guest's own user. Runner users can run what it installed but cannot write it, which is
+deliberate: one runner must not be able to change what its siblings run. `kinhin-toolchain install` of a Homebrew tool
+that is missing therefore fails at once and names the command below.
 
 **The rule for a runner without root or sudo: bake everything it needs into the image.** A bake runs as root in the
 Debian or Ubuntu image, so `apt-get` works there and nothing is downloaded at job time. Per-job installs can't
 work for that runner.
+
+With `runners_per_vm` above 1 (Tart VMs and Linux containers), jobs run as `kinhin-rN` and have no sudo by default. To let
+them use `sudo`, set `runner_user_sudo: true` (each runner can then read its siblings' credentials) or
+`runners_per_vm: 1` ([runner users](security.md#runner-users-in-shared-guests)). Linux images that kinhin bakes include
+`sudo`, `unzip` and `libatomic1`; rebuild an older image with `kinhin image prepare`
+(add `--image NAME` or `--all` for a named Tart image;
+`--container`, `--container --pool NAME` or `--docker` for a container image).
 
 ### What a no-sudo Linux runner must have baked
 
@@ -374,12 +420,16 @@ A job on a non-root Linux container cannot run `apt-get`, `mise` writes to `/usr
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# Packages kinhin's install steps and common actions need. Missing `unzip` breaks supabase/setup-cli;
-# libatomic1 breaks pnpm/action-setup (its pnpm binary won't load without it).
-apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip libatomic1
+# kinhin's bake already installs git, jq, sudo, unzip, libatomic1 and CA certificates.
+apt-get install -y --no-install-recommends curl xz-utils
 # mise, in the system path, so non-root jobs can use it without writing anything
 curl --proto-redir '=https' --tlsv1.2 -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
 ```
+
+For web projects, [`examples/linux-web-ci/provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh) bakes
+what such jobs usually reach for next: the PostgreSQL server and client (`initdb` under `/usr/lib/postgresql/*/bin`,
+`psql`) and Playwright's system libraries for Chromium, Firefox and WebKit. Without them a job on a no-sudo runner fails
+at its own `apt-get` or `playwright install-deps` with `Permission denied`, or WebKit fails to launch.
 
 Put the toolchains themselves in `toolchains:` on the container section (or its pool), not in the script. That is the
 supported way to bake them, and it runs as root in the same bake. Then `kinhin image prepare --container`. Jobs on that
@@ -406,13 +456,13 @@ Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the t
   `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
 - The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
   Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
-- `kinhin-ci-linux` already has `curl`, `git` and `xz`, but not `unzip`, so a no-sudo job that needs `unzip` fails
-  until it is baked.
+- `kinhin-ci-linux`, baked by an older build, had `curl`, `git` and `xz`, but not `unzip`. Current bakes install
+  `unzip`.
 
 The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
 its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
-the runner has neither root nor sudo and names the bake as the fix. The helper's guard only checks that `sudo` exists,
-so a runner whose `sudo` needs a password still runs the install and fails there.
+the runner has neither root nor passwordless sudo and names the bake as the fix. A `sudo` that asks for a password
+counts as no sudo.
 
 ## Per-job toolchains
 
@@ -440,6 +490,35 @@ Bundlers like Vite, Next.js and Turbopack are project dependencies: they come fr
 from the image. The image provides node, `corepack enable` (so `packageManager` picks pnpm or yarn), and warm package
 caches.
 
+## Add a tool to running runners
+
+```bash
+kinhin toolchains add yamllint                      # the default image:
+kinhin toolchains add elixir erlang --pool xcode    # an images: entry
+kinhin toolchains add go@1.23.4 --pool big          # a container.pools: entry
+```
+
+`kinhin toolchains add <id[@version]>... [--pool NAME]` installs catalog tools without a rebake:
+
+- It writes them into that image's `toolchains:` in `config.yaml`, so later bakes keep them. Unknown ids are rejected,
+  and the same checks apply as when you edit the file (a tool's runtime must be listed too, such as `erlang` for
+  `elixir`).
+- It installs them on the instances that are running, as the guest's own user, so Homebrew works. mise tools, npm globals
+  and, on macOS, gems are also installed for each `kinhin-rN` runner user. A new version replaces the old one: an npm
+  global is reinstalled at the pinned version, and a Linux Flutter SDK is copied again into each runner user's home.
+- It then adds the tools **on top of the prepared image**, so instances started afterwards have them. This is not a
+  rebake: a Tart image is cloned, booted, given the new tools and swapped in; a container or Docker image gets one build
+  layer. The base is not pulled, and the agents, other toolchains and `provision_script` are not run again.
+- It lists every instance it could not update (still starting, a [per-project image](#per-project-toolchains), a failed
+  install) and then exits with status 1. Run it again to retry.
+
+`--pool` takes an `images:` entry's name, a `container.pools:` entry's name, `container` (without `pools:`) or `docker`.
+Without it, the tools go into the default `image:`. Pools that share an image get the same block.
+
+If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
+VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
+
 ## The shared download cache
 
 A host-side cache at `~/Library/Application Support/Kinhin/toolchain-cache/` lets repeated bakes and installs skip
@@ -452,10 +531,12 @@ projects:
     share_cache: true
 ```
 
-The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. It is off by
+The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. Runners get it only
+under [`isolation: shared`](isolation.md#the-isolation-setting-for-ci-jobs) (a private copy per instance, whose writes
+are discarded) or `none` (the cache itself): under `strict`, the default when `isolation:` is unset, they do not. It is off by
 default and always off for fork PRs and jobs of unknown origin (GitHub scale-set, Gitea and Forgejo jobs). On Linux container runtimes it is bind-mounted at `/var/kinhin-cache` in runners. The Apple container bake is a `container build`, which cannot mount host folders, so it does not use the cache.
 
-> **Don't enable it for untrusted code.** The cache is writable and holds things later jobs _execute_ (Cargo's `bin/`,
+> **Don't enable it for untrusted code.** Under `isolation: none` the cache is writable by jobs and holds things later jobs _execute_ (Cargo's `bin/`,
 > Flutter SDKs, Playwright browsers, Gradle init scripts). A fork PR could plant a binary there that a later job runs,
 > and the next bake could carry it into an image. Per-project subdirectories keep repos from poisoning each other, but
 > leave `share_cache` off on a fleet that runs outside contributors' PRs.

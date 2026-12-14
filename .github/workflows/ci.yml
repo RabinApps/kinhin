@@ -17,13 +17,16 @@ permissions:
 
 jobs:
   changes:
-    # Decides how much Swift work a pull request needs (scripts/ci-changes.sh): none for docs/website/skills/video/design
+    # Decides how much work a pull request needs (scripts/ci-changes.sh). Swift: none for docs/website/skills/video/design
     # only, one test target for CLI-only or app-only changes, everything otherwise. Pushes, the nightly run and manual
     # dispatches always run everything. Plain bash and git on Linux or macOS; fork PRs run it on Blacksmith, never on the fleet.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       swift: ${{ steps.select.outputs.swift }}
       filter: ${{ steps.select.outputs.filter }}
+      video: ${{ steps.select.outputs.video }}
+      npm: ${{ steps.select.outputs.npm }}
+      scripts: ${{ steps.select.outputs.scripts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +42,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/ci-changes.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'swift=true\nfilter=\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'swift=true\nfilter=\nvideo=true\nnpm=true\nscripts=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -101,7 +104,7 @@ jobs:
         # request can reach (`[runner] swift` in trimtest.toml gives it the swiftbuild flags), so a change that touches
         # one target runs only what it can affect. Pushes, the nightly run and manual dispatches run the whole package.
         run: |
-          curl -fsSL https://raw.githubusercontent.com/RabinApps/trimtest/v0.1.6/install.sh | TRIMTEST_VERSION=v0.1.6 sh
+          curl -fsSL https://raw.githubusercontent.com/RabinApps/trimtest/v0.1.8/install.sh | TRIMTEST_VERSION=v0.1.8 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Run tests
@@ -119,18 +122,26 @@ jobs:
         # blocked test and frame instead of dying at the timeout with no diagnosis.
         env:
           EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # The commit the pull request run started from, not the base branch, which moves: a PR merged while its job
+          # was queued would otherwise have nothing left to compare.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -o pipefail
           swift package clean
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
-              "$HOME/.local/bin/trimtest" run --base "origin/$BASE_REF" --timeout 2700
+              "$HOME/.local/bin/trimtest" run --base "$BASE_SHA" --timeout 2700
           else
             bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
               "$HOME/.local/bin/trimtest" run --full --timeout 2700
           fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
+
+      - name: Installer tests (fake signed release, with the macOS app path)
+        # Everything goes to temp folders, with launchctl, osascript and open stubbed. The signature cases need
+        # OpenSSL 3 or newer, which macOS does not ship (the runner image gets it from Homebrew). The script finds it
+        # and fails without it: a skip would leave the macOS OpenSSL handling untested while the job stayed green.
+        run: bash scripts/install-test.sh
 
       - name: Build release products
         # Release-only code paths (KinhinTestSupport is testable-only) and the
@@ -237,14 +248,17 @@ jobs:
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
   linux:
-    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs in the official
-    # Swift image on a throwaway Blacksmith runner, never the fleet, so fork PRs are safe here too.
+    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs on a large Linux
+    # runner of kinhin's own fleet, directly on it (its containers have no Docker for `container:`), so Swift is
+    # installed by a step. Fork PRs never run on the fleet: they get the official Swift image on a throwaway Blacksmith
+    # runner.
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'kinhin-linux-large' }}
+    # An empty image runs the job on the runner itself.
     # --init: something has to reap the processes the tests orphan, or a killed one still looks alive.
     container:
-      image: swift:6.3-noble
+      image: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'swift:6.3-noble' || '' }}
       options: --init
     timeout-minutes: 45
     steps:
@@ -252,8 +266,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install curl (the guest script tests run it)
-        run: apt-get update -qq && apt-get install -y -qq curl
+      - name: Install Swift (fleet runners have none)
+        run: bash scripts/ci-install-swift.sh
+
+      - name: Install curl, openssl and ssh-keygen (the guest script, installer and key tests run them)
+        run: apt-get update -qq && apt-get install -y -qq curl openssl openssh-client
+
+      - name: Installer tests (fake signed release)
+        run: bash scripts/install-test.sh
 
       - name: Run tests
         timeout-minutes: 40
@@ -262,7 +282,50 @@ jobs:
           KINHIN_HOST_PLATFORM: macos
         run: scripts/linux-test.sh
 
+  linux-x86:
+    # The x86_64 Linux release binary is built from the same sources as arm64, but Glibc's types differ between the
+    # two. Compile only: the `linux` job already runs the tests. Not required by `gate`.
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    container:
+      image: swift:6.3-jammy
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the CLI
+        run: swift build --product kinhin
+
+  npm:
+    # The npm packages (npm/), built from a fake release and run. Needs no Swift, so it runs when npm/ or packaging/
+    # changed (or `changes` cannot tell what a path affects), and on pushes. Runs on a Linux runner of kinhin's own
+    # fleet; fork PRs never do, they get a throwaway Blacksmith runner.
+    needs: changes
+    if: needs.changes.outputs.npm == 'true'
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-linux-large' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install zip (the tests need it; fleet runners have none)
+        run: command -v zip || { apt-get update -qq && apt-get install -y -qq zip; }
+
+      - name: npm package tests
+        run: node --test npm/test/*.test.js
+
   docs:
+    # The cheap lints always run; the Swift-only, video and script-test steps run only when `changes` says the pull
+    # request can affect them, so a website edit runs just the lints.
+    needs: changes
     # Docs lint, docs-sync --check and skills lint are grep/sed/awk scripts with
     # no Swift or macOS dependency, so they run on any fleet target, Linux or
     # macOS. Fork PRs run them on Blacksmith instead (see `runs-on`), with read-only
@@ -285,9 +348,11 @@ jobs:
         run: bash scripts/skills-lint.sh
 
       - name: Rules lint (try!, as!, force unwraps, locks, try?, file length)
+        if: needs.changes.outputs.swift == 'true'
         run: bash scripts/rules-lint.sh
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.video == 'true'
         with:
           node-version: 22
           # video-check.sh installs video/ when node_modules is absent; keep both on the runner's npm cache.
@@ -295,9 +360,11 @@ jobs:
           cache-dependency-path: video/package-lock.json
 
       - name: Video suite (claims, ci.json, unit tests)
+        if: needs.changes.outputs.video == 'true'
         run: bash scripts/video-check.sh
 
       - name: Script tests (CI change selection)
+        if: needs.changes.outputs.scripts == 'true'
         run: bash scripts/ci-changes-test.sh
 
       - name: Script tests (e2e spec selection)
@@ -308,7 +375,7 @@ jobs:
     # self-hosted), and a skipped job reports success, so this fails only when something failed or was cancelled,
     # including `changes` itself, or when needed Swift work did not run. `if: always()` makes it run (and report) even when a dependency failed.
     if: always()
-    needs: [changes, test, fork, docs, linux]
+    needs: [changes, test, fork, docs, linux, npm]
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     steps:
       - name: Require every job that ran to pass

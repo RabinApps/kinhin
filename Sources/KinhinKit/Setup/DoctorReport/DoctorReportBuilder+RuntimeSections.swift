@@ -111,7 +111,29 @@ extension DoctorReportBuilder {
         return DoctorReport.HostSection(
             state: verdict.state, ok: verdict.ok, fix: verdict.fix,
             routes: (config.runtimes?.routes ?? []).filter { $0.runtime == .host }.map(\.pattern),
-            warning: "host routes run repo code directly on this Mac with your privileges, unisolated"
+            warning: hostWarning(config.hostSandboxMode)
         )
+    }
+
+    private static func hostWarning(_ mode: HostSandboxMode) -> String {
+        let base = "host routes run repo code directly on this Mac with your privileges, unisolated"
+        switch mode {
+        case .unisolated: return base
+        case .warn: return base + "; the sandbox becomes the default in the next release (isolation: none opts out)"
+        case .refuse(let scope):
+            return SandboxError.hostRunnersUnsupported(scope).localizedDescription
+        }
+    }
+
+    static func sandboxSection(config: KinhinConfig?, checks: [SandboxRequirements.Check]?)
+        -> DoctorReport.SandboxSection?
+    {
+        guard let config, let checks else { return nil }
+        let ok = checks.allSatisfy(\.ok)
+        var wouldBlock: [String] = []
+        if case .warn = config.hostSandboxMode, config.hostRoutesConfigured { wouldBlock = HostSandboxMode.wouldBlock }
+        return DoctorReport.SandboxSection(
+            ok: ok, required: config.tasks.contains(where: \.runsSandboxed), checks: checks,
+            fix: ok ? nil : SandboxRequirements.installCommand, hostWouldBlock: wouldBlock)
     }
 }

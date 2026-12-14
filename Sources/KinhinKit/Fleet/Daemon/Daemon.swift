@@ -121,17 +121,28 @@ public enum Daemon {
             throw error
         }
 
-        Log.info("daemon", "starting engine for \(cfg.allAccounts.map(\.name).joined(separator: ", "))")
-        await engineRef.engine?.start()
+        // A restart hands over what the user had set, once: a reboot or crash starts the fleet as before.
+        let handoff = RestartHandoff.take()
+        if handoff?.paused == true { await engineRef.engine?.setPaused(true) }
+        if handoff?.stopped == true {
+            Log.info("daemon", "the fleet was stopped before the restart; leaving it stopped")
+        } else {
+            Log.info("daemon", "starting engine for \(cfg.allAccounts.map(\.name).joined(separator: ", "))")
+            await engineRef.engine?.start()
+        }
         // The engine self-gates on runner permission (org PATs fail fast);
         // surface a blocked startup instead of idling silently.
         if let status = await engineRef.engine?.status(), !status.running, let error = status.lastError {
             Log.error("daemon", "engine did not start: \(error)")
         }
 
+        // Scheduled and ad-hoc tasks (`tasks:` in the config) run beside the fleet and pick up config edits on their own.
+        let taskScheduler = TaskService.makeScheduler()
+        await taskScheduler.start()
+
         Log.info("daemon", "serving RPC on \(RPCPaths.socket.path)")
         try await RPCServer.serve(socketURL: RPCPaths.socket) { request in
-            await Self.handle(request, engineRef: engineRef)
+            await Self.handle(request, engineRef: engineRef, tasks: taskScheduler)
         }
     }
 

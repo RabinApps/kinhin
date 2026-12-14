@@ -31,7 +31,7 @@ extension FleetEngine {
         guard record.phase == .ready, record.runtimeID == .appleContainer || record.runtimeID == .docker,
             let forge = forgeState.withLock({ $0.byPlatform[record.platform ?? ForgeID.github.rawValue] })
         else { return false }
-        return !watchesRunnerExit(on: forge)
+        return !watchesRunnerExit(of: record.id, on: forge)
     }
 
     /// Reads each attached forge that holds a recovered instance, once. An account whose forge fails to answer has no
@@ -80,7 +80,7 @@ extension FleetEngine {
             return
         }
         pendingAdoptions.withLock { _ = $0.removeValue(forKey: id) }
-        let expected = Self.runnerNames(for: id, count: config.runnersPerVM)
+        let expected = Self.runnerNames(for: id, count: runnerCount(of: id))
 
         if let running = listing.unlistedRunning {
             // No runner list: the forge cannot say whether this VM's runner registered. With nothing running in the

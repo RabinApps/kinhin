@@ -39,6 +39,20 @@ final class DaemonAgentEnvironmentTests: XCTestCase {
         XCTAssertEqual(root["KeepAlive"] as? Bool, true)
     }
 
+    func testXMLIllegalControlCharactersStillGiveAParsablePlist() throws {
+        // U+0001-U+0008, U+000B, U+000C, U+000E-U+001F are not XML 1.0 characters. Guard: the plist the daemon
+        // installs must still parse back (PropertyListSerialization is the parser launchd's own reader matches).
+        let illegal = String(String.UnicodeScalarView((0x1...0x1F).compactMap { Unicode.Scalar($0) }))
+        let hostile = "/opt/a\(illegal)b"
+        let text = Daemon.agentPlist(
+            binaryPath: hostile, logs: dir.appendingPathComponent("l\(illegal)ogs"),
+            environment: ["TART_HOME": hostile])
+        let root = try parsed(text)
+        XCTAssertEqual((root["ProgramArguments"] as? [String])?.count, 2)
+        XCTAssertNotNil((root["EnvironmentVariables"] as? [String: String])?["TART_HOME"])
+        XCTAssertEqual(root["Label"] as? String, Daemon.label)
+    }
+
     func testAPlistWithoutEnvironmentHasNoEnvironmentKey() throws {
         let root = try parsed(Daemon.agentPlist(binaryPath: "/usr/local/bin/kinhin", logs: dir, environment: [:]))
         XCTAssertNil(root["EnvironmentVariables"])

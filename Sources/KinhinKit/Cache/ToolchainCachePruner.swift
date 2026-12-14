@@ -83,6 +83,43 @@ public struct ToolchainCachePruner {
     let cacheRoot: URL
     let fileManager: FileManager
 
+    /// One prunable leaf as the walk saw it. `modified` is the effective last-use time (see `effectiveModified`).
+    struct Leaf {
+        let url: URL
+        let size: Int64
+        let modified: Date
+        /// The mtime on disk when walked (`modified` may be a stand-in for a forged one); delete-time re-check.
+        let walkedMtime: Date
+    }
+
+    /// A leaf's size or mtime no longer matches what the walk recorded.
+    struct ChangedSinceWalk: Error {}
+
+    /// Mtimes further ahead than this are not clock skew but a forged (or badly set) timestamp.
+    static let clockSkewTolerance: TimeInterval = 5 * 60
+
+    /// The last-use time a leaf is judged by. A guest with the cache mounted can `touch` a file to any mtime, and a
+    /// far-future one would read as "touched within the grace window" forever, pinning it (and, with enough of them,
+    /// the whole cache past `max_gb`) beyond every age and size rule. So an mtime more than `clockSkewTolerance` ahead
+    /// of `now` is not believed: the change time (`ctime`, which userland cannot set) stands in for it, capped at
+    /// `now`. A forged file is then judged by when it really last changed and ages out like any other.
+    static func effectiveModified(mtime: Date, ctime: Date?, now: Date) -> Date {
+        guard mtime > now.addingTimeInterval(clockSkewTolerance) else { return mtime }
+        return min(ctime ?? now, now)
+    }
+
+    /// When the file last changed (`ctime`), which userland cannot set. Nil when it cannot be read.
+    static func changeTime(ofPath path: String) -> Date? {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        #if canImport(Darwin)
+            let changed = info.st_ctimespec
+        #else
+            let changed = info.st_ctim
+        #endif
+        return Date(timeIntervalSince1970: TimeInterval(changed.tv_sec) + TimeInterval(changed.tv_nsec) / 1e9)
+    }
+
     public init(cacheRoot: URL = Paths.toolchainCache, fileManager: FileManager = .default) {
         self.cacheRoot = cacheRoot
         self.fileManager = fileManager
@@ -119,7 +156,7 @@ public struct ToolchainCachePruner {
         // Leaves = regenerable units: files at any depth and empty
         // directories. Ecosystem subdirectories (e.g. `go/`, `npm/`) are
         // only containers and are never deleted wholesale.
-        var leaves: [(url: URL, size: Int64, modified: Date)] = []
+        var leaves: [Leaf] = []
         collectLeaves(at: cacheRoot, into: &leaves, now: now)
 
         let totalBytes = leaves.reduce(Int64(0)) { $0 + $1.size }
@@ -155,7 +192,12 @@ public struct ToolchainCachePruner {
             let freed = leaf.size
             if !dryRun {
                 do {
-                    try removeWithoutFollowingLinks(leaf.url, isDirectory: false, resolvedRoot: resolvedRoot)
+                    try removeWithoutFollowingLinks(
+                        leaf.url, isDirectory: false, resolvedRoot: resolvedRoot, expecting: leaf)
+                } catch is ChangedSinceWalk {
+                    // Rewritten after the walk: it is in use again, so it is not ours to prune this sweep.
+                    Log.info("cache", "kept \(leaf.url.path): it changed after the walk")
+                    continue
                 } catch {
                     Log.warn("cache", "could not prune \(leaf.url.path): \(error.localizedDescription)")
                     failedCount += 1
@@ -193,7 +235,7 @@ public struct ToolchainCachePruner {
     /// Current total size of the cache (for `kinhin toolchains`).
     public func totalBytes() -> Int64 {
         var total: Int64 = 0
-        var leaves: [(url: URL, size: Int64, modified: Date)] = []
+        var leaves: [Leaf] = []
         collectLeaves(at: cacheRoot, into: &leaves, now: Date())
         total = leaves.reduce(0) { $0 + $1.size }
         return total
@@ -235,14 +277,18 @@ public struct ToolchainCachePruner {
         }
     }
 
+    private static let walkKeys: [URLResourceKey] = [
+        .isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .attributeModificationDateKey,
+    ]
+
     /// Recursively collects regenerable leaf units under `root`. Grace
     /// window: leaves touched within the last hour are skipped entirely —
     /// they may be mid-download right now.
-    private func collectLeaves(at root: URL, into leaves: inout [(url: URL, size: Int64, modified: Date)], now: Date) {
+    func collectLeaves(at root: URL, into leaves: inout [Leaf], now: Date) {
         // An unreadable cache root simply means "nothing to prune" this sweep.
         guard
             let enumerator = fileManager.enumerator(
-                at: root, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey],
+                at: root, includingPropertiesForKeys: Self.walkKeys,
                 options: [],
                 errorHandler: { url, error in
                     Log.warn("cache", "skipping \(url.path) during cache walk: \(error.localizedDescription)")
@@ -252,7 +298,7 @@ public struct ToolchainCachePruner {
 
         for case let url as URL in enumerator {
             // An entry that vanished or cannot be stat'ed mid-walk is simply not pruned this sweep.
-            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
+            let values = try? url.resourceValues(forKeys: Set(Self.walkKeys))
             guard let values else { continue }
             let isDir = values.isDirectory ?? false
 
@@ -262,12 +308,16 @@ public struct ToolchainCachePruner {
             // directly — only empty ones go, after deletions.
             guard !isDir else { continue }
 
-            let modified = values.contentModificationDate ?? .distantPast
+            let mtime = values.contentModificationDate ?? .distantPast
+            // The change time only matters for a forged mtime. Read it with lstat: Foundation does not report it on Linux.
+            let forged = mtime > now.addingTimeInterval(Self.clockSkewTolerance)
+            let modified = Self.effectiveModified(
+                mtime: mtime, ctime: forged ? Self.changeTime(ofPath: url.path) : nil, now: now)
             // Grace window: a file just written may be mid-download.
             guard now.timeIntervalSince(modified) > ToolchainCachePolicy.graceWindow else { continue }
 
             let size = Int64(values.fileSize ?? 0)
-            leaves.append((url, size, modified))
+            leaves.append(Leaf(url: url, size: size, modified: modified, walkedMtime: mtime))
         }
     }
 
@@ -302,7 +352,9 @@ public struct ToolchainCachePruner {
     /// from the cache root one component at a time with `O_NOFOLLOW` and unlinks
     /// the final entry relative to its parent descriptor, so a link anywhere on the
     /// path makes the removal fail instead of escaping the cache.
-    func removeWithoutFollowingLinks(_ url: URL, isDirectory: Bool, resolvedRoot: String? = nil) throws {
+    func removeWithoutFollowingLinks(
+        _ url: URL, isDirectory: Bool, resolvedRoot: String? = nil, expecting: Leaf? = nil
+    ) throws {
         // The enumerator may report either the root as given or its resolved form
         // (/var vs /private/var); both name the same trusted root. Callers
         // removing many entries resolve it once and pass it in.
@@ -324,6 +376,23 @@ public struct ToolchainCachePruner {
             guard next >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             close(directory)
             directory = next
+        }
+        // A job may have rewritten the file between the walk and now; judge it again on the descriptor we hold.
+        if let expecting {
+            var info = stat()
+            guard fstatat(directory, last, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            #if canImport(Darwin)
+                let modified = info.st_mtimespec
+            #else
+                let modified = info.st_mtim  // Linux names the field differently
+            #endif
+            let mtime = Date(
+                timeIntervalSince1970: TimeInterval(modified.tv_sec) + TimeInterval(modified.tv_nsec) / 1e9)
+            if Int64(info.st_size) != expecting.size || abs(mtime.timeIntervalSince(expecting.walkedMtime)) > 0.001 {
+                throw ChangedSinceWalk()
+            }
         }
         guard unlinkat(directory, last, isDirectory ? AT_REMOVEDIR : 0) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)

@@ -18,7 +18,7 @@ enum ShellLayout {
     static let defaultWindowSize = CGSize(width: 1000, height: 680)
 }
 
-/// The window's sidebar: the six sections, then the footer with the update badge (only when Sparkle found a newer
+/// The window's sidebar: the sections, then the footer with the update badge (only when Sparkle found a newer
 /// release) and "Support kinhin". Folds to an icon rail with Cmd-Opt-S. Hidden while first-run setup gates the window.
 struct SidebarView: View {
     let model: MainTabsModel

@@ -57,6 +57,34 @@ enum LogRedactor {
 
     private static let rules: [Rule] = {
         let specs: [(String, String)] = [
+            // A PEM private key, across lines when the text holds them; a block cut short is masked to the end.
+            (
+                #"(?s)-----BEGIN [A-Z0-9 ]{0,30}PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]{0,30}PRIVATE KEY(?: BLOCK)?-----|\z)"#,
+                mask
+            ),
+            // Webhook URLs whose path is the secret: Slack, Discord, Teams and other `/webhook…/` paths, and the
+            // hosted topic/catch-hook services where the first path segment is the secret.
+            (#"(?i)(https?://hooks\.slack\.com/(?:services|workflows|triggers)/)[^\s'"<>)]+"#, "$1" + mask),
+            (
+                #"(?i)(https?://(?:[a-z0-9-]+\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/)[^\s'"<>)]+"#,
+                "$1" + mask
+            ),
+            (#"(?i)(https?://[^\s'"<>/]+/(?:[^\s'"<>]{0,200}?/)?webhooks?[a-z0-9]*/)[^\s'"<>)]+"#, "$1" + mask),
+            (
+                #"(?i)(https?://(?:ntfy\.sh|webhook\.site|hc-ping\.com|hooks\.zapier\.com|hooks\.airtable\.com)/)[^\s'"<>?#)]+"#,
+                "$1" + mask
+            ),
+            (#"(?i)(api\.telegram\.org/bot)[^/\s'"]+"#, "$1" + mask),
+            // Signed-URL query parameters (Azure Logic Apps `sig=`).
+            (#"(?i)([?&](?:sig|signature|auth)=)[^&\s'"<>]+"#, "$1" + mask),
+            // JWTs (header and payload both start `eyJ`), AWS access key ids, `sk-` API keys (OpenAI, Anthropic),
+            // Stripe keys, npm tokens and Slack tokens.
+            (#"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]+)?"#, mask),
+            (#"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#, mask),
+            (#"\bsk-[A-Za-z0-9_-]{20,}"#, mask),
+            (#"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"#, mask),
+            (#"\bnpm_[A-Za-z0-9]{30,}"#, mask),
+            (#"\bxox[abposr]-[A-Za-z0-9-]{10,}"#, mask),
             // GitHub token families: ghp_, gho_, ghu_, ghs_, ghr_ and fine-grained PATs.
             (#"\bgh[pousr]_[A-Za-z0-9]{20,}"#, mask),
             (#"\bgithub_pat_[A-Za-z0-9_]{20,}"#, mask),
@@ -75,17 +103,34 @@ enum LogRedactor {
             // Bitbucket app passwords and GitLab legacy runner registration tokens.
             (#"\bATBB[A-Za-z0-9]{20,}"#, mask),
             (#"\bGR1[0-9a-f]{20,}"#, mask),
-            // Credentials embedded in a URL: scheme://user:secret@host.
-            (#"(://[^/\s:@]+:)[^@\s/]+(@)"#, "$1" + mask + "$2"),
+            // Credentials embedded in a URL: scheme://user:secret@host. The password may hold "/"; the lookahead keeps
+            // a port plus path ("host:443/org/repo@v1") from reading as one, and the bound and the stop at the next
+            // "://" keep a long run of "://a:" from rescanning the rest of the line at every start.
+            (#"(://[^/\s:@]{1,128}:)(?!\d+(?:/|$|\s))(?:(?!://)[^@\s]){1,1024}(@)"#, "$1" + mask + "$2"),
             // key=value / key: value style secrets, including JSON-quoted keys
             // ("token": "x") and environment-style names (GITHUB_TOKEN=x).
+            // The name may end a longer one (GITHUB_TOKEN), but the words before it are only looked behind at:
+            // matching them backtracks super-linearly on a long "a-a-a-…" line.
             (
-                #"(?i)(\b(?:[A-Za-z0-9]+[_-])*(?:access_?token|api_?key|password|secret|token|pat)["']?\s*[=:]\s*)(?:'[^']*'|"[^"]*"|[^\s,;'"}]+)"#,
+                #"(?i)((?:\b|(?<=[A-Za-z0-9][_-]))(?:access_?token|api_?key|password|secret_?(?:access_?)?key|secret|token|pat)["']?\s*[=:]\s*)(?:'[^']*'|"[^"]*"|[^\s,;'"}]+)"#,
                 "$1" + mask
             ),
         ]
         // Literals any match of the rule (same order as `specs`) must contain.
         let triggers: [(literals: [String], caseInsensitive: Bool)] = [
+            (["-----BEGIN"], false),
+            (["hooks.slack.com"], true),
+            (["discord"], true),
+            (["webhook"], true),
+            (["ntfy.sh", "webhook.site", "hc-ping.com", "hooks.zapier.com", "hooks.airtable.com"], true),
+            (["api.telegram.org"], true),
+            (["sig=", "signature=", "auth="], true),
+            (["eyJ"], false),
+            (["AKIA", "ASIA"], false),
+            (["sk-"], false),
+            (["k_live_", "k_test_"], false),
+            (["npm_"], false),
+            (["xox"], false),
             (["ghp_", "gho_", "ghu_", "ghs_", "ghr_"], false),
             (["github_pat_"], false),
             (["glpat-", "glrt-", "glcbt-", "glptt-", "gloas-"], false),
@@ -113,13 +158,16 @@ enum LogRedactor {
     }()
 
     static func redact(_ text: String) -> String {
-        var result = applyRules(to: text, gated: true)
-        // Longest first, so a secret that contains another is masked whole.
-        let secrets = knownSecrets.withLock { Array($0) } + registrationSecrets.withLock { $0 }
-        for secret in secrets.sorted(by: { $0.count > $1.count }) {
-            result = result.replacingOccurrences(of: secret, with: mask)
-        }
-        return result
+        let result = applyRules(to: text, gated: true)
+        let bytes = Array(result.utf8)
+        // Overlapping occurrences, of one secret or of several, are masked as one so no piece of either is left.
+        let found = SecretMatcher.occurrences(of: allSecrets(), in: bytes)
+        guard !found.ranges.isEmpty else { return result }
+        return String(decoding: SecretMatcher.masking(found.ranges, in: bytes[...]), as: UTF8.self)
+    }
+
+    private static func allSecrets() -> [[UInt8]] {
+        (knownSecrets.withLock { Array($0) } + registrationSecrets.withLock { $0 }).map { Array($0.utf8) }
     }
 
     /// Every rule, with or without the literal pre-check (the tests prove the
@@ -146,5 +194,78 @@ enum LogRedactor {
             }
         }
         return result
+    }
+}
+
+extension LogRedactor {
+    /// Masks output that arrives in chunks, where a secret can be split between two of them. Text is held until its
+    /// line is complete, and for longer while it ends in what could be the start of a known secret. What is held
+    /// stays bounded by the line limit and the longest secret, whatever the output is.
+    struct ChunkedOutput {
+        /// A line this long is shown without waiting for its end.
+        private static let lineLimit = 64 * 1024
+        private var pending: [UInt8] = []
+        /// Leading bytes of `pending` already shown as part of a mask, kept to match what follows them.
+        private var masked = 0
+
+        /// The masked text that is now safe to show; may be empty.
+        mutating func append(_ chunk: String) -> String {
+            pending.append(contentsOf: chunk.utf8)
+            let overLimit = pending.count > Self.lineLimit
+            var cut = lineEnd(before: pending.count)
+            if cut == 0 { cut = overLimit ? pending.count : 0 }
+            guard cut > 0 else { return "" }
+            let found = SecretMatcher.occurrences(of: LogRedactor.allSecrets(), in: pending)
+            // Nothing from the start of a secret that has only partly arrived.
+            if cut > found.partial { cut = earlierCut(found.partial, overLimit: overLimit) }
+            // And no cut inside a whole one. One that starts the buffer and runs past the cut of an over-long line
+            // (overlapping copies without end) is masked now, and the bytes still needed are kept.
+            while let range = found.ranges.first(where: { $0.lowerBound < cut && cut < $0.upperBound }) {
+                let earlier = earlierCut(range.lowerBound, overLimit: overLimit)
+                if earlier == 0, overLimit { break }
+                cut = earlier
+            }
+            guard cut > 0 else { return "" }
+            return take(cut, ranges: found.ranges)
+        }
+
+        /// What is still held, masked. Call when the output has ended.
+        mutating func finish() -> String {
+            let found = SecretMatcher.occurrences(of: LogRedactor.allSecrets(), in: pending)
+            return take(pending.count, ranges: found.ranges)
+        }
+
+        /// Removes the first `cut` bytes and returns them masked, leaving out what an earlier mask covered.
+        private mutating func take(_ cut: Int, ranges: [Range<Int>]) -> String {
+            var start = min(masked, cut)
+            var covered = max(0, masked - cut)
+            var inside: [Range<Int>] = []
+            for range in ranges where range.lowerBound < cut {
+                if range.lowerBound < masked {
+                    // The continuation of what the last mask stood for.
+                    start = max(start, min(range.upperBound, cut))
+                } else if range.upperBound > start {
+                    inside.append(max(range.lowerBound, start)..<min(range.upperBound, cut))
+                }
+                covered = max(covered, range.upperBound - cut)
+            }
+            let shown = SecretMatcher.masking(
+                inside.map { $0.lowerBound - start..<$0.upperBound - start },
+                in: pending[start..<max(start, cut)])
+            pending.removeFirst(cut)
+            masked = covered
+            return LogRedactor.redact(String(decoding: shown, as: UTF8.self))
+        }
+
+        /// The last line break before `end`; for a line over the limit with none, `end` itself.
+        private func earlierCut(_ end: Int, overLimit: Bool) -> Int {
+            let line = lineEnd(before: end)
+            return line == 0 && overLimit ? end : line
+        }
+
+        /// The offset just past the last line break before `end`, or 0.
+        private func lineEnd(before end: Int) -> Int {
+            pending[..<end].lastIndex { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }.map { $0 + 1 } ?? 0
+        }
     }
 }

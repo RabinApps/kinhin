@@ -15,13 +15,45 @@ enum StateFile {
         case corrupt(keptAt: URL)
     }
 
+    /// The most a state file may hold. The largest honest one (fleet records, the task list, the healing journal) is
+    /// well under a megabyte; the cap only has to stop a planted or runaway file from exhausting memory at startup.
+    static let maxBytes = 64 * 1024 * 1024
+
+    struct Unreadable: LocalizedError {
+        let reason: String
+        var errorDescription: String? { reason }
+    }
+
+    /// The bytes of `file`, at most `maxBytes`. Throws for a file that is not a regular file (a FIFO would block the
+    /// read for ever, a device never ends) or holds more than the cap. Never reads past the cap, whatever the size
+    /// the file claims.
+    static func readBounded(_ file: URL, maxBytes: Int = StateFile.maxBytes) throws -> Data {
+        // O_NONBLOCK: opening a planted FIFO must not wait for a writer.
+        let fd = open(file.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }  // read-only descriptor: nothing can act on a failed close
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard (info.st_mode & S_IFMT) == S_IFREG else { throw Unreadable(reason: "not a regular file") }
+        guard info.st_size <= maxBytes else {
+            throw Unreadable(reason: "\(info.st_size) bytes is over the \(maxBytes)-byte limit")
+        }
+        let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
+        guard data.count <= maxBytes else { throw Unreadable(reason: "grew past the \(maxBytes)-byte limit") }
+        return data
+    }
+
     static func load<Value>(
-        _ file: URL, component: String, now: Date = Date(), decode: (Data) throws -> Value
+        _ file: URL, component: String, now: Date = Date(), maxBytes: Int = StateFile.maxBytes,
+        decode: (Data) throws -> Value
     ) -> Load<Value> {
-        guard FileManager.default.fileExists(atPath: file.path) else { return .missing }
+        // `lstat`-style: a dangling symlink still exists as an entry and is quarantined, not mistaken for no state.
+        var entry = stat()
+        guard lstat(file.path, &entry) == 0 else { return .missing }
         let failure: Error
         do {
-            return .loaded(try decode(Data(contentsOf: file)))
+            return .loaded(try decode(readBounded(file, maxBytes: maxBytes)))
         } catch {
             failure = error
         }

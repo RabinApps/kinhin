@@ -122,6 +122,10 @@ extension DoctorReport {
         row("cores", "\(host.logicalCores)")
         row("memory", "\(host.memoryGB) GB")
         row("free disk", "\(host.freeDiskGB) GB")
+        if let install {
+            row("install", install.summaryLine)
+            for warning in install.warnings { more("⚠ \(warning)") }
+        }
 
         // Command Line Tools and Tart exist only on macOS.
         if RuntimeID.tart.runsOnThisHost {
@@ -186,6 +190,16 @@ extension DoctorReport {
                     : "agent NOT INSTALLED ✗ — install with: kinhin setup repair host-agent")
         }
 
+        if let sandbox {
+            let found = sandbox.checks.map { "\($0.name) \($0.ok ? "✓" : "✗ (\($0.detail))")" }
+            row("sandbox", found.joined(separator: ", "))
+            if let fix = sandbox.fix { more("install with: \(fix)") }
+            if !sandbox.hostWouldBlock.isEmpty {
+                more("⚠ host routes run unisolated for now; the sandbox would block:")
+                for item in sandbox.hostWouldBlock { more("  \(item)") }
+            }
+        }
+
         // Image disk usage per runtime — the bloat number `kinhin image
         // list` prints under each section title, in the same runtime order.
         // A runtime whose sizes were not read has no total and is left out
@@ -231,6 +245,11 @@ extension DoctorReport {
         if let capacity {
             row("capacity", "up to \(capacity.maxConcurrent) concurrent VM(s) (binding: \(capacity.bindingConstraint))")
             row("job slots", "up to \(capacity.jobSlots) concurrent jobs")
+            if capacity.runnersPerVMIgnored {
+                lines.append(
+                    "  note: runners_per_vm has no effect under strict isolation (the default); set isolation: shared to use it"
+                )
+            }
             if !capacity.fits {
                 lines.append("  WARNING: a single VM does not fit the host within reserved headroom")
             }
@@ -243,15 +262,27 @@ extension DoctorReport {
             lines.append("  WARNING: disk pressure — \(pressure)")
         }
         if let security {
-            if security.softnetEnabled {
+            let required = security.softnetRequired ?? security.softnetEnabled
+            if required, !security.softnetInstalled {
                 row(
                     "softnet",
-                    security.softnetInstalled
-                        ? "on ✓ (runner VMs are isolated from each other and the LAN)"
-                        : "ON but softnet is NOT INSTALLED ✗ — \(security.fix ?? "install softnet"); the fleet will not start"
+                    "REQUIRED but softnet is NOT INSTALLED ✗ — \(security.fix ?? "install softnet"); VMs will not boot"
                 )
+            } else if security.softnetEnabled {
+                row("softnet", "on ✓ (runner VMs are isolated from each other and the LAN)")
+            } else if required {
+                row("softnet", "on for strict VMs only (other runner VMs share one network)")
             } else {
                 row("softnet", "off (runner VMs share one network)")
+            }
+            if let isolation = security.isolation {
+                let fleet =
+                    isolation.fleetMode.map { "\($0) fleet-wide" }
+                    ?? "unset, so \(isolation.untrustedDefault) for every runner VM and container"
+                row(
+                    "isolation",
+                    "\(fleet), runners_per_vm \(isolation.runnersPerVM)"
+                        + (isolation.runnerSandbox == true ? ", runner_sandbox on" : ""))
             }
             if security.warnings.isEmpty {
                 row("security", "no advisories ✓")

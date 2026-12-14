@@ -36,8 +36,53 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-  release:
+  # The Linux CLI archives, one per architecture, which the release job checksums and signs with the rest.
+  linux:
     needs: existing
+    if: startsWith(github.ref, 'refs/tags/v') && needs.existing.outputs.published != 'true'
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: blacksmith-4vcpu-ubuntu-2404-arm
+          - arch: x86_64
+            runner: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ matrix.runner }}
+    # Only for the KINHIN_SPARKLE_PUBLIC_KEY variable, which lives in this environment. No secret is referenced.
+    environment: release
+    # The oldest Ubuntu this Swift is published for, so the binary runs on it and everything newer.
+    container: swift:6.3-jammy
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the Linux CLI
+        env:
+          KINHIN_SPARKLE_PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta-[0-9]+)?$ ]] || { echo "::error::tag '$GITHUB_REF_NAME' is not vMAJOR.MINOR.PATCH[-beta-N]"; exit 1; }
+          [ -n "$KINHIN_SPARKLE_PUBLIC_KEY" ] || { echo "::error::missing variable KINHIN_SPARKLE_PUBLIC_KEY"; exit 1; }
+          scripts/stamp-version.sh "$version" "$KINHIN_SPARKLE_PUBLIC_KEY"
+          scripts/build-linux.sh --arch "$ARCH" "$version"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kinhin-linux-${{ matrix.arch }}
+          path: dist/kinhin-cli-*-linux-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [existing, linux]
     # Belt and braces: the push trigger is already tag-filtered, so this only
     # matters if another trigger is added later — skip instead of releasing.
     if: startsWith(github.ref, 'refs/tags/v') && needs.existing.outputs.published != 'true'
@@ -133,13 +178,13 @@ jobs:
           } >> "$GITHUB_ENV"
 
       # Version.swift is the single source: stamp it from the tag so the CLI,
-      # the app and the bundle metadata all report the released version.
+      # the app and the bundle metadata all report the released version. The
+      # public key goes in too: `kinhin update` verifies releases with it.
       - name: Stamp version
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          sed -i '' "s/current = \".*\"/current = \"$VERSION\"/" Sources/KinhinKit/Core/Version.swift
-          grep 'current = ' Sources/KinhinKit/Core/Version.swift
+          KINHIN_SPARKLE_PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
+        run: ./scripts/stamp-version.sh "$VERSION" "$KINHIN_SPARKLE_PUBLIC_KEY"
 
       - name: Build, sign and notarize DMG
         timeout-minutes: 40
@@ -162,15 +207,23 @@ jobs:
           tar -xJf "$archive" -C "$RUNNER_TEMP/sparkle"
           echo "SPARKLE_TOOLS=$RUNNER_TEMP/sparkle" >> "$GITHUB_ENV"
 
-      # CLI zip, Gatekeeper verification, the Team-ID-stamped installer and
-      # checksums live in scripts/release-artifacts.sh: a local
+      - name: Fetch the Linux archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kinhin-linux-*
+          merge-multiple: true
+          path: dist
+
+      # CLI zip, Gatekeeper verification, the stamped installer, checksums,
+      # their signature and the appcast live in scripts/release-artifacts.sh: a local
       # `scripts/release.sh` run executes the same code, so a checkout release
       # and a tag publish cannot drift apart.
-      - name: Release artifacts (CLI zip, verify, installer, checksums)
+      - name: Release artifacts (CLI zip, verify, installer, checksums, signature)
         timeout-minutes: 40
         env:
           VERSION: ${{ steps.ver.outputs.version }}
           SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          KINHIN_SPARKLE_PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
         run: ./scripts/release-artifacts.sh "$VERSION"
 
       # The notes are the version's CHANGELOG section, as in a local publish.
@@ -190,9 +243,12 @@ jobs:
           files: |
             dist/kinhin-*.dmg
             dist/kinhin-cli-*.zip
+            dist/kinhin-cli-*.tar.gz
             dist/install.sh
             dist/checksums.txt
+            dist/checksums.txt.sig
             dist/appcast.xml
+          fail_on_unmatched_files: true
           body_path: dist/release-notes.md
           prerelease: false
           make_latest: true

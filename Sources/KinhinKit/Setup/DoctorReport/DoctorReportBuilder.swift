@@ -24,6 +24,9 @@ public struct DoctorReportBuilder: Sendable {
     /// The docker listing, same shape as `containerImages`.
     let dockerImages: ImageInventory.RuntimeImages?
     let hostHealth: RuntimeHealth?
+    /// The sandbox prerequisites (fixture). nil probes them when the config would use the sandbox, but only when the
+    /// host health is live too, so a test that injects the health never runs `node`.
+    let sandboxChecks: [SandboxRequirements.Check]?
     /// Whether the docker CLI is installed (fixture). nil infers it from an
     /// injected `dockerHealth`, else looks it up on PATH.
     let dockerInstalled: Bool?
@@ -33,6 +36,9 @@ public struct DoctorReportBuilder: Sendable {
     let softnetInstalled: Bool?
     /// Where the daemon records an unpinned guest SSH host key (tests point it elsewhere).
     let hostKeyMarker: URL?
+    /// Whether this host keeps tokens in a plain file (fixture). nil asks the real token file; always false where the
+    /// Keychain holds the tokens.
+    let tokenFileIsPlain: Bool?
     /// The fleet's runner VM records; nil reads the live store — the same
     /// read `kinhin image list` makes. The prune suggestion needs them so an
     /// image a runner is on is never counted as wastable.
@@ -53,6 +59,8 @@ public struct DoctorReportBuilder: Sendable {
     /// `kinhin doctor --check-tokens`: probe every configured account's token
     /// against its forge (network). Off by default, so doctor stays offline.
     public var checkTokens: Bool
+    /// The install row's probe (`InstallSection.probe` for the CLI). nil leaves the row out, and the report offline.
+    public var installProbe: (@Sendable () async -> DoctorReport.InstallSection?)?
     /// The per-account token probe (`TokenHealthCheck.account` live); tests
     /// substitute a fixture.
     let tokenCheck: @Sendable (AccountConfig, String) async -> TokenHealthCheck.Report
@@ -76,10 +84,12 @@ public struct DoctorReportBuilder: Sendable {
         dockerHealth: RuntimeHealth? = nil,
         dockerImages: ImageInventory.RuntimeImages? = nil,
         hostHealth: RuntimeHealth? = nil,
+        sandboxChecks: [SandboxRequirements.Check]? = nil,
         dockerInstalled: Bool? = nil,
         osVersion: OperatingSystemVersion? = nil,
         softnetInstalled: Bool? = nil,
         hostKeyMarker: URL? = nil,
+        tokenFileIsPlain: Bool? = nil,
         checkTokens: Bool = false,
         tokenCheck: @escaping @Sendable (AccountConfig, String) async -> TokenHealthCheck.Report = {
             await TokenHealthCheck.account($0, token: $1)
@@ -108,10 +118,12 @@ public struct DoctorReportBuilder: Sendable {
         self.dockerHealth = dockerHealth
         self.dockerImages = dockerImages
         self.hostHealth = hostHealth
+        self.sandboxChecks = sandboxChecks
         self.dockerInstalled = dockerInstalled
         self.osVersion = osVersion
         self.softnetInstalled = softnetInstalled
         self.hostKeyMarker = hostKeyMarker
+        self.tokenFileIsPlain = tokenFileIsPlain
         self.checkTokens = checkTokens
         self.tokenCheck = tokenCheck
         self.fleet = fleet
@@ -169,6 +181,11 @@ public struct DoctorReportBuilder: Sendable {
         async let tartProbe: TartHealth = {
             if let injectedTart { return injectedTart }
             return await TartHealthProbe(configuredPath: tartPath).check()
+        }()
+        let installProbe = self.installProbe
+        async let install: DoctorReport.InstallSection? = {
+            guard let installProbe else { return nil }
+            return await installProbe()
         }()
         async let containerProbe: RuntimeHealth? = {
             guard wantsContainer else { return nil }
@@ -291,6 +308,14 @@ public struct DoctorReportBuilder: Sendable {
             imageArchitecture: dockerArchitecture)
         let dockerAvailability = dockerAvailabilitySection(host: resolvedHost)
         let hostSection = Self.hostSection(config: parsed, health: resolvedHostHealth)
+        var resolvedSandboxChecks = sandboxChecks
+        if resolvedSandboxChecks == nil, hostHealth == nil,
+            wantsHost || parsed?.tasks.contains(where: \.runsSandboxed) == true
+        {
+            // Throws only CancellationError; a cancelled report is discarded by its caller.
+            resolvedSandboxChecks = try? await SandboxRequirements().probe().checks
+        }
+        let sandboxSection = Self.sandboxSection(config: parsed, checks: resolvedSandboxChecks)
         // Shared toolchain cache — directory state only (no live mounts probed).
         let cacheSection = Self.toolchainCacheSection(config: parsed)
 
@@ -306,10 +331,17 @@ public struct DoctorReportBuilder: Sendable {
         let diskPressure = Self.diskPressureSection(config: parsed, host: resolvedHost)
         let capacitySection = Self.capacitySection(config: parsed, host: resolvedHost)
 
+        #if canImport(Security)
+            let tokenFileIsPlain = false
+        #else
+            let tokenFileIsPlain = self.tokenFileIsPlain ?? (TokenFile.forService("doctor").keySource == .none)
+        #endif
         let security = Self.securitySection(
             config: parsed, softnetInstalled: softnetInstalled, tartHealthy: Self.tartSection(from: resolvedTart).ok,
             hostKeyUnpinned: GuestHostKeyPinning.recordedFallback(
-                marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL))
+                marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL),
+            tokenFileIsPlain: tokenFileIsPlain,
+            usesTart: parsed?.usesTart(host: resolvedHost) ?? true)
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =
@@ -318,7 +350,7 @@ public struct DoctorReportBuilder: Sendable {
         let alertsSection = Self.alertsSection(config: parsed, tokenStored: alertsTokenStored)
         let storageSection = Self.storageSection(config: parsed, preflight: storagePreflight)
 
-        return DoctorReport(
+        var report = DoctorReport(
             host: resolvedHost,
             clt: Self.cltSection(from: resolvedCLT),
             tart: Self.tartSection(from: resolvedTart),
@@ -330,7 +362,8 @@ public struct DoctorReportBuilder: Sendable {
             auth: authReport,
             checks: status.checks,
             ready: status.ready && authReport.allGood && (security?.ok ?? true) && (alertsSection?.ok ?? true)
-                && (storageSection?.ok ?? true) && (tokenChecks?.allSatisfy(\.ok) ?? true),
+                && (storageSection?.ok ?? true) && (tokenChecks?.allSatisfy(\.ok) ?? true)
+                && (sandboxSection.map { !$0.required || $0.ok } ?? true),
             capacity: capacitySection,
             tartBaseImage: tartBaseImageSection,
             security: security,
@@ -340,5 +373,8 @@ public struct DoctorReportBuilder: Sendable {
             tokenChecks: tokenChecks, alerts: alertsSection, storage: storageSection,
             imageToolchains: images.toolchains
         )
+        report.sandbox = sandboxSection
+        report.install = await install
+        return report
     }
 }

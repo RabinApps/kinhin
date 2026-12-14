@@ -336,6 +336,8 @@ def main():
     back_on_step_one()
     page("Setup & Menu")
     render(choice(), 0, 2700, "choose")
+    # lib.py picks its palette on import, so the Dark Mode copy of the first screen is drawn by a second run.
+    subprocess.run([sys.executable, os.path.abspath(__file__), "--dark"], env={**os.environ, "KDARK": "1"}, check=True)
     render(selfhost("idle"), 0, 3600, "selfhost")
     render(selfhost("error"), 560, 3600, "selfhost-err")
     render(signin("waiting"), 0, 4000, "signin")
@@ -347,21 +349,26 @@ def main():
     render(crash_alert(), 800, 5200, "crash")
     page("Accounts")
     render(window(2, "Accounts · relay signed in", head("Accounts") + relay_card(), h=620), 0, 1700, "acct-relay")
-    render(window(2, "Accounts · relay signed out", head("Accounts") + relay_card("signed-out"), h=360), 1100, 1700, "acct-out")
-    render(window(2, "Accounts · relay revoked", head("Accounts") + relay_card("revoked"), h=320), 1100, 2160, "acct-rev")
-    render(window(2, "Accounts · relay loading", head("Accounts") + relay_card("loading"), h=260), 1100, 2580, "acct-load")
+    render(window(2, "Accounts · relay signed out", head("Accounts") + relay_card("signed-out"), h=460), 1100, 1700, "acct-out")
+    render(window(2, "Accounts · relay revoked", head("Accounts") + relay_card("revoked"), h=460), 1100, 2180, "acct-rev")
+    render(window(2, "Accounts · relay loading", head("Accounts") + relay_card("loading"), h=460), 1100, 2660, "acct-load")
     render(window(2, "Accounts · relay save error", head("Accounts") + relay_card("error"), h=620), 0, 2420, "acct-err")
-    render(window(2, "Accounts · relay no workspaces", head("Accounts") + relay_card("empty"), h=420), 1100, 3000, "acct-empty")
+    render(window(2, "Accounts · relay no workspaces", head("Accounts") + relay_card("empty"), h=460), 1100, 3140, "acct-empty")
     page("Fleet")
-    render(window(0, "Fleet · relay waiting and jobs", head("Fleet") + relay_fleet() + relay_jobs(), h=760), 0, 8300, "fleet-relay")
-    render(window(0, "Fleet · relay paused", head("Fleet") + relay_fleet("paused") + relay_jobs("empty"), h=420), 1100, 8300, "fleet-paused")
-    render(window(0, "Fleet · relay quiet, jobs error", head("Fleet") + relay_fleet("quiet") + relay_jobs("error"), h=420), 1100, 8820, "fleet-err")
+    render(window(0, "Fleet · relay waiting and jobs", head("Fleet") + relay_fleet() + relay_jobs(), h=760), 0, 8900, "fleet-relay")
+    render(window(0, "Fleet · relay paused", head("Fleet") + relay_fleet("paused") + relay_jobs("empty"), h=460), 1100, 8900, "fleet-paused")
+    render(window(0, "Fleet · relay quiet, jobs error", head("Fleet") + relay_fleet("quiet") + relay_jobs("error"), h=460), 1100, 9420, "fleet-err")
     page("Settings")
-    render(window(5, "Settings · relay", head("Settings") + relay_settings(), h=660), 1100, 0, "settings-relay")
-    render(window(5, "Settings · relay save error", head("Settings") + relay_settings("error"), h=680), 1100, 720, "settings-err")
-    render(window(5, "Settings · relay loading", head("Settings") + relay_settings("loading"), h=420), 1100, 1460, "settings-load")
-    render(clear_alert(), 2200, 0, "clear")
+    render(window(5, "Settings · relay", head("Settings") + relay_settings(), h=660), 1100, 1500, "settings-relay")
+    render(window(5, "Settings · relay save error", head("Settings") + relay_settings("error"), h=680), 1100, 2220, "settings-err")
+    render(window(5, "Settings · relay loading", head("Settings") + relay_settings("loading"), h=460), 1100, 2960, "settings-load")
+    render(clear_alert(), 2200, 1500, "clear")
+
+
+def dark():
+    page("Setup & Menu")
+    render(choice("Setup · choose (dark)"), 900, 2700, "choose-dark")
 
 
 if __name__ == "__main__":
-    main()
+    dark() if sys.argv[1:] == ["--dark"] else main()

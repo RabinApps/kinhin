@@ -116,8 +116,8 @@ extension ImagePreparer {
         // Give the scratch VM its own SSH host key, learned over the agent
         // channel, so the SSH calls below cannot be answered by another VM.
         try await GuestHostKeyPinning.pin(
-            vm: tmp, tart: tart, ssh: ssh, window: keyInstallFailure == nil ? hostKeyWindow : 0,
-            interval: hostKeyInterval)
+            vm: tmp, tart: tart, ssh: ssh, softnet: tart.bootsWithSoftnet,
+            window: keyInstallFailure == nil ? hostKeyWindow : 0, interval: hostKeyInterval)
 
         // Detect the guest OS (unless overridden) so a tart Linux base VM
         // gets the Linux agent binaries and the Linux toolchain path. The
@@ -153,16 +153,17 @@ extension ImagePreparer {
     ) throws -> ProvisionStep {
         let guestOS = session.guestOS
         var scripts: [String] = [guestOS.prepareScript()]
-        // git and jq every CI job needs — `actions/checkout`, `git ls-files`,
-        // workflow scripts that pipe through jq — even though no agent
-        // download installs them. Same list the container bakes install
+        // What every CI job needs (`ciPrerequisiteTools`) even though no agent
+        // download installs it. Same list the container bakes install
         // (`LinuxImageBaker`), here through the guest's passwordless sudo.
         // Under its own `set -e`, so a failed apt breaks the bake instead of
         // shipping an image without them.
         if guestOS == .linux {
             scripts.append(
                 "set -euo pipefail\n"
-                    + RunnerBootstrap.tartLinuxPrerequisitesScript(tools: RunnerBootstrap.ciPrerequisiteTools))
+                    + RunnerBootstrap.tartLinuxPrerequisitesScript(
+                        tools: RunnerBootstrap.ciPrerequisiteTools,
+                        libraries: RunnerBootstrap.ciPrerequisiteLibraries))
         }
         scripts += selection.installScripts(versions: versions, tag: "image") { agent in
             agent.bake.script(for: guestOS, versions)

@@ -4,7 +4,7 @@ What other tools do, what kinhin does, and what kinhin is missing.
 
 [← Back to README](../README.md) · [Why kinhin](why.md)
 
-kinhin is a runner autoscaler: it keeps your existing CI (GitHub Actions, GitLab, Gitea, Forgejo) and feeds it fresh,
+kinhin is a runner manager: it keeps your existing CI (GitHub Actions, GitLab, Gitea, Forgejo) and feeds it fresh,
 isolated Mac capacity. Plenty of other tools solve a neighbouring problem, and
 several solve this exact one. This page is a guide to the landscape, not a leaderboard. Most of these tools are good, and
 the right pick depends on what you already run and how many machines you have.
@@ -52,6 +52,18 @@ the right pick depends on what you already run and how many machines you have.
 | **Namespace**             | Hosted runners including macOS on Apple Silicon                              |
 | **Depot**                 | Hosted GitHub Actions runners including macOS on some plans                  |
 
+### Scheduled and ad-hoc tasks
+
+kinhin's [tasks](tasks.md) are built but not in a release yet. This is how the neighbouring options handle the same job,
+from their own docs.
+
+| Tool                      | How it schedules                                                                         | Isolation of the run                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **launchd**               | `StartCalendarInterval` fires like cron; a run missed during sleep starts on wake        | None of its own: the job runs as the launchd user                            |
+| **GitHub-hosted runners** | `on: schedule` with a cron expression, UTC unless a timezone is set, at most every 5 min | A fresh VM per job; the workflow file must be on the default branch           |
+| **Orchard**               | No documented cron or schedule; it schedules VMs on request                              | A Tart VM per workload on a cluster of Macs                                  |
+| **Tartelet**              | No documented scheduling; it launches GitHub Actions runners                             | A fresh Tart VM per job, up to two at a time                                 |
+
 ## Closest tools: self-hosted Mac runners
 
 ### runscaler
@@ -94,6 +106,33 @@ and places them on one Mac.
 
 **What kinhin lacks.** **Multi-Mac clustering.** kinhin manages the Mac it runs on and does not schedule across machines. If
 you have a rack of Macs, an orchestrator like Orchard, Anka or Orka is the better foundation.
+
+### launchd
+
+**What it does.** launchd is macOS's own job scheduler. A property list can start a job at calendar intervals with
+`StartCalendarInterval`, whose semantics are similar to crontab. Unlike cron, launchd starts a job missed while the
+Mac slept the next time it wakes (`man launchd.plist`).
+
+**What kinhin does.** A task has a cron schedule or interval, retries, a timeout, a concurrency rule, and its own
+isolation tier: by default a fresh VM, so the run does not share your home folder or Keychain. You choose whether a
+missed run is skipped or run once.
+
+**What kinhin lacks.** launchd is already on every Mac, has no extra daemon to maintain and is the right tool for a
+trusted script that should run as you. kinhin's tasks are new and unreleased.
+
+**Pick launchd when** the job is yours, trusted and needs your real environment.
+
+### GitHub-hosted runners (scheduled workflows)
+
+**What they do.** A workflow with `on: schedule` runs on a cron expression, in UTC unless you set a timezone, with a
+shortest interval of once every five minutes; the workflow file must exist on the default branch. Each job gets a fresh
+GitHub-hosted VM ([events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)).
+
+**What kinhin does (planned).** Runs the schedule on your own Mac, with no minutes meter and no GitHub workflow needed,
+and keeps the task and its output local. <!-- pending: tasks-module -->
+
+**What kinhin lacks.** Hosted runners need no hardware and no maintenance. Today kinhin's scheduled tasks do not exist, and
+your Mac must be awake and the daemon running for a task to start.
 
 ### GitLab Runner with the Tart executor
 
@@ -196,6 +235,8 @@ An honest summary, with the roadmap for what is planned:
 - **No multi-Mac clustering or cloud burst.** One Mac is one fleet.
 - **Apple Silicon Mac hosts only.** No Intel Macs, Linux or Windows hosts.
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
+- **Tasks and isolation tiers are unreleased** ([Tasks](tasks.md), [Isolation](isolation.md)), and neither is verified
+  against hostile jobs.
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).
@@ -218,6 +259,7 @@ An honest summary, with the roadmap for what is planned:
 ## Which should I choose?
 
 - **One Mac, you keep GitHub Actions or GitLab, and you want parallel clean jobs:** kinhin.
+- **A trusted script on a schedule, as you:** launchd.
 - **A small, self-hosted CI server you control, mostly Linux:** Woodpecker CI.
 - **Linux jobs on a Kubernetes cluster you already run:** Actions Runner Controller.
 - **Many Macs in a rack or cloud:** Orchard, Anka Build or Orka.
@@ -228,7 +270,7 @@ the most useful thing you can send.
 
 ## Sources
 
-Checked on 2026-10-08.
+Checked on 2026-10-08. The launchd, GitHub schedule, Orchard and Tartelet rows were checked on 2026-12-09.
 
 - Woodpecker CI: [intro](https://woodpecker-ci.org/docs/intro),
   [supported platforms](https://woodpecker-ci.org/docs/administration/installation/supported-platforms),
@@ -240,6 +282,9 @@ Checked on 2026-10-08.
 - [Actions Runner Controller](https://github.com/actions/actions-runner-controller)
 - [runscaler](https://github.com/ysya/runscaler), [Cilicon](https://github.com/traderepublic/Cilicon),
   [Tartelet](https://github.com/shapehq/tartelet)
+- launchd: `man launchd.plist` on macOS (`StartCalendarInterval`, behaviour when the Mac is asleep)
+- GitHub scheduled workflows: [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+- [Orchard README](https://github.com/cirruslabs/orchard) (no scheduling described), [Tartelet README](https://github.com/shapehq/tartelet)
 - [Orchard](https://github.com/openai/orchard), [Tart](https://github.com/openai/tart) and its
   [license](https://github.com/openai/tart/blob/main/LICENSE), [Tart with GitLab Runner](https://tart.run/integrations/gitlab-runner/)
 - [Anka Build](https://veertu.com/), [Orka](https://www.macstadium.com/orka)

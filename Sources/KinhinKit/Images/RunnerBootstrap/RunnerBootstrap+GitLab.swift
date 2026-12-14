@@ -57,8 +57,7 @@ extension RunnerBootstrap {
     static func gitlabRegistrationScript(
         instance: String, runners: [(name: String, token: String)], binary: String, baseDir: String
     ) -> String {
-        var url = instance
-        while url.hasSuffix("/") { url.removeLast() }
+        let url = gitlabServerURL(instance)
         var blocks = ""
         for (index, runner) in runners.enumerated() {
             blocks += """
@@ -71,12 +70,7 @@ extension RunnerBootstrap {
                   export CI_SERVER_URL="$1"
                   "$0" run-single --description "$2" --executor shell \\
                     --builds-dir "$PWD/builds" --cache-dir "$PWD/cache" --max-builds 1 < /dev/null
-                  # The token is still in this shell: hand it to curl on stdin, so no file holds it.
-                  for attempt in 1 2 3 4 5; do
-                    printf %s "$CI_SERVER_TOKEN" |
-                      curl -fsS -X DELETE "$1/api/v4/runners" -F "token=<-" >/dev/null && break
-                    sleep 2
-                  done
+                  \(gitlabDeregisterScript.replacingOccurrences(of: "\n", with: "\n  "))
                 ' \(binary) \(shellQuote(url)) \(shellQuote(runner.name)) > runner.log 2>&1 &
                 echo $! > runner.pid
 
@@ -88,6 +82,76 @@ extension RunnerBootstrap {
             \(blocks)echo "\(runners.count) gitlab runner(s) started"
             """
     }
+}
+
+// MARK: - GitLab runners as separate users
+
+extension RunnerBootstrap {
+    /// `gitlabRegistrationScript` for a shared guest with several runners: runner N runs as `kinhin-rN` in
+    /// `baseDir/run-N`, which holds its builds, cache, log and pid. The binary is copied to `baseDir` when it was
+    /// baked elsewhere (`installedBinary`, a guest path that may start with `~/`; a Tart VM's `$HOME`), which runner
+    /// users cannot enter. Each token travels as a `RunnerUserSecret`, so it is in no argv, and the runner's own
+    /// shell deregisters it after its one job. Every directory is set up before any runner starts, and the script
+    /// fails when a runner exits with an error during start-up.
+    static func isolatedGitLabRegistrationScript(
+        instance: String, runners: [(name: String, token: String)], installedBinary: String,
+        baseDir: String = "/opt/gitlab-runner", runnerUserSudo: Bool = false
+    ) -> String {
+        let url = gitlabServerURL(instance)
+        let binary = "\(baseDir)/gitlab-runner"
+        let command = """
+            export CI_SERVER_URL="$1"
+            kinhin_status=0
+            \(shellQuote(binary)) run-single --description "$2" --executor shell \\
+              --builds-dir "$PWD/builds" --cache-dir "$PWD/cache" --max-builds 1 || kinhin_status=$?
+            \(gitlabDeregisterScript)
+            exit "$kinhin_status"
+            """
+        var setups: [String] = []
+        var starts: [String] = []
+        var agents: [StartedRunnerUserAgent] = []
+        for (offset, runner) in runners.enumerated() {
+            let user = RunnerUser(index: offset + 1)
+            let directory = "\(baseDir)/run-\(user.index)"
+            setups.append(
+                runnerDirectorySetupScript(user: user, directory: directory, template: nil, sudo: runnerUserSudo))
+            starts.append(
+                runnerUserStartScript(
+                    user: user, directory: directory, command: command, arguments: [url, runner.name],
+                    secret: RunnerUserSecret(variable: "CI_SERVER_TOKEN", value: runner.token),
+                    log: "runner.log", pidFile: "runner.pid"))
+            agents.append(
+                StartedRunnerUserAgent(
+                    user: user, label: "gitlab runner '\(runner.name)'", directory: directory, log: "runner.log"))
+        }
+        return """
+            set -euo pipefail
+            \(runnerUserPrelude)
+            \(runnerUserSharedCopyScript(from: installedBinary, to: binary))
+            \(setups.joined(separator: "\n"))
+            \(starts.joined(separator: "\n"))
+            \(runnerUserStartCheckScript(agents, cleanExitIsSuccess: true))
+            echo "\(runners.count) gitlab runner(s) started"
+            """
+    }
+
+    /// The instance URL without trailing slashes.
+    private static func gitlabServerURL(_ instance: String) -> String {
+        var url = instance
+        while url.hasSuffix("/") { url.removeLast() }
+        return url
+    }
+
+    /// Deletes the runner from the instance, in the shell that ran it: `$1` is the instance URL and
+    /// `CI_SERVER_TOKEN` the runner's token. No single quotes: it sits inside a quoted `bash -c` body.
+    private static let gitlabDeregisterScript = """
+        # The token is still in this shell: hand it to curl on stdin, so no file holds it.
+        for attempt in 1 2 3 4 5; do
+          printf %s "$CI_SERVER_TOKEN" |
+            curl -fsS -X DELETE "$1/api/v4/runners" -F "token=<-" >/dev/null && break
+          sleep 2
+        done
+        """
 }
 
 extension RunnerBootstrap {

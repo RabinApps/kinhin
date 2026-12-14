@@ -15,7 +15,9 @@ extension RunnerBootstrap {
     /// Written as two words (`need=""$need "pkg"`) bash reads the first as an
     /// assignment prefix and runs `pkg` itself — so a bare base image dies with
     /// `curl: command not found` (127) instead of installing curl.
-    static func linuxPrerequisitesScript(tools: [(command: String, package: String)]) -> String {
+    static func linuxPrerequisitesScript(
+        tools: [(command: String, package: String)], libraries: [String] = []
+    ) -> String {
         let checks = tools.map { t in
             "command -v \(t.command) >/dev/null 2>&1 || need=\"$need \(t.package)\""
         }
@@ -23,7 +25,7 @@ extension RunnerBootstrap {
             ([
                 "# prerequisites (minimal base images lack them)",
                 "need=\"\"",
-            ] + checks + [
+            ] + checks + libraryPrerequisiteChecks(libraries) + [
                 "[ -e /etc/ssl/certs/ca-certificates.crt ] || need=\"$need ca-certificates\"",
                 "if [ -n \"$need\" ]; then",
                 "  export DEBIAN_FRONTEND=noninteractive",
@@ -164,9 +166,10 @@ extension RunnerBootstrap {
         name: String,
         runnerCount: Int = 1,
         isolatedUsers: Bool = true,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
-        if isolatedUsers && runnerCount > 1 {
+        if isolatedUsers && (runnerCount > 1 || sandbox) {
             // Same cleanup as the shared layout; the runner users are created by the isolated body.
             return """
                 set -euo pipefail
@@ -177,7 +180,7 @@ extension RunnerBootstrap {
                     configureURL: configureURL, token: token, labels: labels, ephemeral: ephemeral, name: name,
                     runnerCount: runnerCount, templateDirectory: "/opt/actions-runner",
                     directory: { "/opt/actions-runner-\($0)" }, workDirectory: { "/opt/work-\($0)" },
-                    runnerUserSudo: runnerUserSudo))
+                    runnerUserSudo: runnerUserSudo, sandbox: sandbox))
                 """
         }
         let labelList = labels.joined(separator: ",")
@@ -233,16 +236,17 @@ extension RunnerBootstrap {
         runnerCount: Int = 1,
         agentDirectory: String = "/opt/gitea-runner",
         isolatedUsers: Bool = true,
-        runnerUserSudo: Bool = false
+        runnerUserSudo: Bool = false,
+        sandbox: Bool = false
     ) -> String {
-        if isolatedUsers && runnerCount > 1 {
+        if isolatedUsers && (runnerCount > 1 || sandbox) {
             return """
                 set -euo pipefail
                 \(stopLeftoverAgentScript(executable: "gitea-runner", arguments: ["daemon"]))
 
                 \(isolatedGiteaRegistrationBody(
                     instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
-                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo))
+                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo, sandbox: sandbox))
                 """
         }
         let labelList = labels.joined(separator: ",")

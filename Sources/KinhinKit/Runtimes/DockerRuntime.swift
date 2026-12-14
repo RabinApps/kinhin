@@ -67,6 +67,9 @@ public struct DockerRuntime: Runtime {
 
     var bin: String { binPath ?? Self.resolvedBinaryPath }
 
+    /// Private cache layers; nil = live ones (tests inject).
+    var cacheLayers: ToolchainCacheLayers?
+
     /// The shared container-CLI driver in Docker's dialect.
     var cli: LinuxContainerCLI {
         LinuxContainerCLI(
@@ -78,8 +81,10 @@ public struct DockerRuntime: Runtime {
                 imageRemoveArguments: ["image", "rm"],
                 // The pids limit stops a fork bomb in one job from starving the host. Capabilities
                 // and no-new-privileges stay at Docker's defaults: jobs apt-get and sudo.
-                runFlags: ["--platform", platform.rawValue, "--pids-limit", "4096"], shapeNote: platform.rawValue),
-            image: image, cpus: cpus, memoryBytes: memoryBytes)
+                runFlags: ["--platform", platform.rawValue, "--pids-limit", "4096"], shapeNote: platform.rawValue,
+                // Added only to `isolation: strict` containers (`ContainerHardening`).
+                hardeningFlags: ["--security-opt", "no-new-privileges"]),
+            image: image, cpus: cpus, memoryBytes: memoryBytes, cacheLayerStore: cacheLayers)
     }
 
     // MARK: - Health

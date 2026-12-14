@@ -87,6 +87,8 @@ extension FleetEngine {
             runState.withLock { $0.running = false }
             return false
         }
+        // An earlier failed start is over; `Daemon.restart` reads this alert to tell it from a stop.
+        await statusBox.modify { $0.setAlert("startup", nil) }
         return true
     }
 
@@ -119,6 +121,7 @@ extension FleetEngine {
         Log.info("engine", "stopping fleet engine")
         healing.stopLoop()
         stopAlerting()
+        await statusBox.modify { $0.setAlert("startup", nil) }
         reconcileTask?.cancel()
         reconcileTask = nil
         cachePruneTask?.cancel()
@@ -130,7 +133,15 @@ extension FleetEngine {
         await stopAttachedListeners()
         // An engine the host lock refused never owned the fleet: the store's instances are the owner's.
         guard !hostClaimRefused.withLock({ $0 }) else { return }
+        // Nor may one that never started delete them while another process holds the lock.
+        do {
+            try claimHost?()
+        } catch {
+            Log.info("engine", "leaving instances alone: \(error.localizedDescription)")
+            return
+        }
         await deleteAllActiveVMs()
+        instanceLedger?.withdrawFleetTickets()
     }
 
     // MARK: - Cache maintenance
@@ -216,6 +227,24 @@ extension FleetEngine {
         await syncRelayPause(value)
     }
 
+    /// Holds back new instances (draining) or lifts that hold. A hold with a `lease` lifts itself unless this is
+    /// called again within it.
+    public func setDraining(_ value: Bool) async {
+        await setDraining(value, lease: nil)
+    }
+
+    func setDraining(_ value: Bool, lease: Duration?) async {
+        let hold = value ? DrainHold(expires: lease.map { SuspendingClock.now + $0 }) : nil
+        let was = runState.withLock { state in
+            defer { state.drainHold = hold }
+            return state.draining
+        }
+        if !value { pollSoon() }
+        // A renewal says nothing new.
+        guard was != value else { return }
+        Log.info("engine", value ? "draining (no new VMs while a restart is due)" : "drain lifted")
+    }
+
     /// `includeUsage: false` skips the CPU/RAM sampling (a caller that shows
     /// neither, such as the menu bar render, does not pay for it).
     public func status(includeUsage: Bool = true) async -> FleetStatus {
@@ -233,6 +262,7 @@ extension FleetEngine {
         let state = runState.withLock { $0 }
         status.running = state.running
         status.paused = state.paused
+        status.draining = state.draining
         status.runtime = runtime.id.rawValue
         let relay = await relayStatus()
         status.relay = relay.isEmpty ? nil : relay

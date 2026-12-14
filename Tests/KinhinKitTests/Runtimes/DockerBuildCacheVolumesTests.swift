@@ -149,6 +149,18 @@ final class DockerBuildCacheVolumesTests: XCTestCase {
         XCTAssertTrue(run.contains("--cap-add"))
     }
 
+    func testAStrictRunnerNeverGetsAnotherJobsDockerState() async throws {
+        let shell = FakeShell()
+        let runtime = AppleContainerRuntime(
+            shell: shell, pool: pool(buildCache: true), buildCacheVolumes: DockerBuildCacheVolumes(shell: shell))
+        try await runtime.provision(
+            id: "kinhin-abc",
+            route: RepoRoute(
+                repo: "acme/widgets", image: "kinhin-ci-linux", ephemeral: true, bootTimeout: 30,
+                isolation: .make(.strict, explicit: false, origin: .unknown)))
+        XCTAssertFalse(shell.calls.contains { $0.contains("volume") || $0.contains("--volume") }, "\(shell.calls)")
+    }
+
     private func registrationScript(buildCache: Bool) async throws -> String {
         let runtime = AppleContainerRuntime(
             shell: FakeShell(), pool: pool(buildCache: buildCache), buildCacheVolumes: DockerBuildCacheVolumes())

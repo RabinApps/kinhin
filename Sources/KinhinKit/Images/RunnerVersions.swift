@@ -84,11 +84,19 @@ public struct RunnerVersionResolver: Sendable {
             self.session = session
             self.cache = nil
         } else {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            self.session = URLSession(configuration: config)
+            self.session = Self.makeSession()
             self.cache = .shared
         }
+    }
+
+    /// The production session: refuses redirects to another host or port and https-to-http downgrades
+    /// (`ForgeHTTP.RedirectGuard`), so a feed cannot send the lookup somewhere else. `protocolClasses` lets a test
+    /// stand in for the network.
+    static func makeSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        if let protocolClasses { config.protocolClasses = protocolClasses }
+        return URLSession(configuration: config, delegate: ForgeHTTP.RedirectGuard(), delegateQueue: nil)
     }
 
     /// In-memory feed results, keyed by feed name, valid for `ttl`.

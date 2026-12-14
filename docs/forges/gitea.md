@@ -16,7 +16,7 @@ How kinhin talks to Gitea Actions and Forgejo Actions, and how that compares wit
 
 ## Auth
 
-`Authorization: token <T>` (`GiteaClient.swift:262`), plus `Accept: application/json` and `User-Agent: Kinhin/1.0`. Required permissions are in `TokenRequirements.gitea(scope:instance:)`: the token's user must own the repository or organization (or be an administrator), and the token needs the repository or organization scopes listed there.
+`Authorization: token <T>` (`GiteaClient.swift:260`), plus `Accept: application/json` and `User-Agent: Kinhin/1.0`. Required permissions are in `TokenRequirements.gitea(scope:instance:)`: the token's user must own the repository or organization (or be an administrator), and the token needs the repository or organization scopes listed there.
 
 ## API version and base URL
 
@@ -32,12 +32,12 @@ Because the request carries no version, the **server release decides what exists
 | Method | Path | Purpose | Code |
 |---|---|---|---|
 | GET, then POST | `{actionsBase}/runners/registration-token` | Mint a registration token; doubles as the permission probe. Gitea 1.26+ only accepts POST, so a 404 or 405 is retried with POST | `GiteaClient.fetchRegistrationToken()` |
-| GET | `{actionsBase}/runners` | List runners | `GiteaClient.swift:169` |
-| DELETE | `{actionsBase}/runners/{id}` | Remove a runner | `GiteaClient.swift:184` |
+| GET | `{actionsBase}/runners` | List runners | `GiteaClient.swift:168` |
+| DELETE | `{actionsBase}/runners/{id}` | Remove a runner | `GiteaClient.swift:183` |
 | GET | `{actionsBase}/jobs?status=queued&page=1&limit=50` | Queued demand (Gitea 1.25+); the status of an unclaimed job is `queued` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/runners/jobs?labels=a,b` | Queued demand (Forgejo 11+); `labels` is the runner's label set, returns a bare array or `null` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/tasks?status=waiting&page=1&limit=50` | Queued demand fallback for older servers | `GiteaClient.swift:191` |
-| GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:218` |
+| GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:216` |
 | GET | `/api/v1/repos/search?limit=50&private=true&sorted=updated&page=N` | Repository picker | `GiteaClient.swift:91` |
 
 ## Pipeline view
@@ -52,7 +52,7 @@ No output is shown: there is no stable public log endpoint across Gitea and Forg
 
 - Registration mode `sharedLongLived`, exit semantics `idleGrace` (`GiteaForge.swift`).
 - The token is fetched once in `GiteaForge.make` and reused by every runner.
-- Runner start: `gitea-runner register --no-interactive --token --labels`, then `gitea-runner daemon --config config.yaml` (`RunnerBootstrap+Linux.swift:258,267`). The config sets `log.job.dir` so the runner keeps a copy of each task's log in `run-N/joblogs`, which kinhin streams into the pipeline view while the job runs. In a guest with several runners, each `run-N` lives under `/opt/gitea-runner` and belongs to its own runner user (see [Runner users](../runner-images.md#runner-users-in-shared-vms)). The binary comes from gitea.com releases (`RunnerBootstrap+Verification.swift:62`).
+- Runner start: `gitea-runner register --no-interactive --token --labels`, then `gitea-runner daemon --config config.yaml` (`RunnerBootstrap+Linux.swift:262,271`). The config sets `log.job.dir` so the runner keeps a copy of each task's log in `run-N/joblogs`, which kinhin streams into the pipeline view while the job runs. In a guest with several runners, each `run-N` lives under `/opt/gitea-runner` and belongs to its own runner user (see [Runner users](../runner-images.md#runner-users-in-shared-vms)). The binary comes from gitea.com releases (`RunnerBootstrap+Verification.swift:62`).
 
 ## Demand and label matching
 

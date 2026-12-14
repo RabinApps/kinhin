@@ -20,15 +20,28 @@ extension RunnerBootstrap {
     /// shared guest (sudo's `env_reset` would drop them on macOS). `KINHIN_CACHE_MOUNT` names the share, so
     /// `kinhin_as` and `kinhin_cache_dirs` give each runner user its own subdirectory of each cache: the
     /// directories here are made by the SSH user (or root) with mode 0755, which another user cannot write.
-    static func cacheEnvExports(cacheEnvs: [ToolchainCacheEnv], mountPath: String) -> String {
+    ///
+    /// `onlyIfWritable` is for the per-job helper, which runs as the job's user: a baked image keeps an empty,
+    /// root-owned mount point, and a non-root install pointed there fails with "Permission denied".
+    static func cacheEnvExports(
+        cacheEnvs: [ToolchainCacheEnv], mountPath: String, onlyIfWritable: Bool = false
+    ) -> String {
         guard !cacheEnvs.isEmpty else { return "" }
         let lines = cacheEnvs.map { env -> String in
-            """
-            if [ -d "\(mountPath)" ]; then
-              export \(env.variable)="\(mountPath)/\(env.subdirectory)"
-              mkdir -p "\(mountPath)/\(env.subdirectory)" 2>/dev/null || true
-            fi
-            """
+            let directory = "\(mountPath)/\(env.subdirectory)"
+            if onlyIfWritable {
+                return """
+                    if [ -d "\(mountPath)" ] && mkdir -p "\(directory)" 2>/dev/null && [ -w "\(directory)" ]; then
+                      export \(env.variable)="\(directory)"
+                    fi
+                    """
+            }
+            return """
+                if [ -d "\(mountPath)" ]; then
+                  export \(env.variable)="\(directory)"
+                  mkdir -p "\(directory)" 2>/dev/null || true
+                fi
+                """
         }
         let names = cacheEnvs.map(\.variable).joined(separator: " ")
         return "# Shared toolchain cache (skipped gracefully when the host share is absent)\n"
@@ -87,6 +100,12 @@ extension RunnerBootstrap {
             lines.append(Self.cacheEnvExports(cacheEnvs: selection.cacheEnvs, mountPath: mountPath))
         }
 
+        // A job step may run as a runner user (kinhin-rN) that cannot write Homebrew: stop before brew fails on
+        // a lock file, and say where the tool can be installed from.
+        if session == .job, !selection.brewFormulas.isEmpty {
+            lines.append(homebrewWritableCheck(formulas: selection.brewFormulas.map(\.name)))
+        }
+
         if !selection.brewTaps.isEmpty {
             let taps = selection.brewTaps.map(shellQuote).joined(separator: " ")
             lines.append(
@@ -134,12 +153,14 @@ extension RunnerBootstrap {
         }
 
         if !selection.npmPackages.isEmpty {
-            lines.append("# npm globals (guarded so re-runs no-op)")
+            // The guard tests the pinned spec, not just the name: `npm ls -g <name>@<version>` passes only for a
+            // version the install would accept, so a version change reinstalls and a re-run still no-ops.
+            lines.append("# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)")
             for package in selection.npmPackages {
                 let spec = shellQuote(package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
                 lines.append(
                     """
-                    if ! npm ls -g --depth=0 \(shellQuote(package.name)) >/dev/null 2>&1; then
+                    if ! npm ls -g --depth=0 \(spec) >/dev/null 2>&1; then
                       npm install -g \(spec)
                     fi
                     """
@@ -177,6 +198,28 @@ extension RunnerBootstrap {
         }
 
         return lines.joined(separator: "\n\n")
+    }
+
+    /// Fails the helper's step when a formula still has to be installed and this user cannot write Homebrew's
+    /// prefix. A formula already there needs no write, so a tool added with `kinhin toolchains add` passes.
+    private static func homebrewWritableCheck(formulas: [String]) -> String {
+        let list = formulas.map(shellQuote).joined(separator: " ")
+        return """
+            # Homebrew belongs to the guest's own user: runner users can run its tools but not install them.
+            if command -v brew >/dev/null 2>&1; then
+              kt_prefix="$(brew --prefix)"
+              for f in \(list); do
+                if brew list --versions "$f" >/dev/null 2>&1; then continue; fi
+                if [ -w "$kt_prefix" ] && { [ ! -e "$kt_prefix/var/homebrew/locks" ] || [ -w "$kt_prefix/var/homebrew/locks" ]; }; then
+                  continue
+                fi
+                echo "kinhin-toolchain: '${KT_SPEC:-$f}' installs with Homebrew, and user $(id -un) cannot write $kt_prefix." >&2
+                echo "  On the kinhin host, run: kinhin toolchains add ${KT_SPEC:-$f}   (add --pool NAME for another pool or image)" >&2
+                echo "  See docs/toolchains.md#add-a-tool-to-running-runners" >&2
+                exit 1
+              done
+            fi
+            """
     }
 
     /// Base-image tweaks: disable sleep, enable SSH, autologin hint.
@@ -223,7 +266,9 @@ extension RunnerBootstrap {
         }
         var lines: [String] = ["set -euo pipefail", prerequisites]
         if let mountPath {
-            lines.append(Self.cacheEnvExports(cacheEnvs: selection.cacheEnvs, mountPath: mountPath))
+            lines.append(
+                Self.cacheEnvExports(
+                    cacheEnvs: selection.cacheEnvs, mountPath: mountPath, onlyIfWritable: runsAsRoot == nil))
         }
         if !selection.aptPackages.isEmpty {
             let packages = selection.aptPackages.map(shellQuote).joined(separator: " ")
@@ -279,12 +324,14 @@ extension RunnerBootstrap {
             }
         }
         if !selection.npmPackages.isEmpty {
-            lines.append("# npm globals (guarded so re-runs no-op)")
+            // The guard tests the pinned spec, not just the name: `npm ls -g <name>@<version>` passes only for a
+            // version the install would accept, so a version change reinstalls and a re-run still no-ops.
+            lines.append("# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)")
             for package in selection.npmPackages {
                 let spec = shellQuote(package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
                 lines.append(
                     """
-                    if ! npm ls -g --depth=0 \(shellQuote(package.name)) >/dev/null 2>&1; then
+                    if ! npm ls -g --depth=0 \(spec) >/dev/null 2>&1; then
                       \(s)npm install -g \(spec)
                     fi
                     """)
@@ -320,7 +367,8 @@ extension RunnerBootstrap {
         }
         let epilogue: String
         if let mountPath {
-            epilogue = Self.cacheEnvExports(cacheEnvs: selection.cacheEnvs, mountPath: mountPath)
+            epilogue = Self.cacheEnvExports(
+                cacheEnvs: selection.cacheEnvs, mountPath: mountPath, onlyIfWritable: runsAsRoot == nil)
         } else {
             epilogue = ""
         }

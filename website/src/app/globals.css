@@ -239,6 +239,8 @@ code, kbd, pre { font-family: var(--mono); }
 /* ---- robustness: long strings, wide screens, small screens, touch, print, contrast modes ---- */
 .prose { overflow-wrap: anywhere; }
 .prose pre, .prose code { overflow-wrap: normal; }
+/* `anywhere` lets table layout shrink a column to one character; `break-word` keeps whole words, and .table-wrap scrolls instead. */
+.prose table { overflow-wrap: break-word; }
 .docs-shell > *, .features > *, .faq > *, .banners > * { min-width: 0; }
 .code pre, .table-wrap { scrollbar-gutter: stable; }
 .article { max-width: 940px; }

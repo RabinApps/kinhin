@@ -25,7 +25,7 @@ extension GitHubDescriptor {
     private func tartScript(_ request: RegistrationRequest) throws -> String {
         let forge = request.forge
         let runnerCount = request.runnerCount
-        if case .jitConfig = forge.registration, runnerCount > 1 {
+        if case .jitConfig = forge.registration, runnerCount > 1 || request.route.runnerSandbox {
             // Isolated: runner N is user kinhin-rN in /opt/actions-runner-N (see RunnerBootstrap+RunnerUser.swift).
             return RunnerBootstrap.isolatedJitRunnersBlock(
                 try orderedJitConfigs(request).enumerated().map { index, config in
@@ -36,7 +36,7 @@ extension GitHubDescriptor {
                         workFolder: "_work-\(number)", pidFile: nil,
                         // Scale-set bases may not bake the template: download the runner instead of aborting.
                         runnerVersion: RunnerVersionResolver.fallback.github,
-                        runnerUserSudo: request.route.runnerUserSudo)
+                        runnerUserSudo: request.route.runnerUserSudo, sandbox: request.route.runnerSandbox)
                 })
         }
         if case .jitConfig = forge.registration {
@@ -81,7 +81,8 @@ extension GitHubDescriptor {
             name: request.name,
             runnerCount: runnerCount,
             isolatedUsers: true,
-            runnerUserSudo: request.route.runnerUserSudo
+            runnerUserSudo: request.route.runnerUserSudo,
+            sandbox: request.route.runnerSandbox
         )
     }
 
@@ -89,7 +90,7 @@ extension GitHubDescriptor {
         let forge = request.forge
         let name = request.name
         let runnerCount = request.runnerCount
-        if case .jitConfig = forge.registration, runnerCount > 1 {
+        if case .jitConfig = forge.registration, runnerCount > 1 || request.route.runnerSandbox {
             // Isolated: runner N is user kinhin-rN in /opt/actions-runner-N (see RunnerBootstrap+RunnerUser.swift).
             // The JIT config fixes the work folder at generate time (`_work`, inside the agent directory, see
             // GitHubScaleSetForge), so no separate work directory is made, and no pid file is written: nothing reads
@@ -100,7 +101,8 @@ extension GitHubDescriptor {
                     return RunnerBootstrap.IsolatedJitRunner(
                         user: RunnerBootstrap.RunnerUser(index: number), encodedJitConfig: config.config,
                         directory: "/opt/actions-runner-\(number)", templateDirectory: "/opt/actions-runner",
-                        workFolder: nil, pidFile: nil, runnerUserSudo: request.route.runnerUserSudo)
+                        workFolder: nil, pidFile: nil, runnerUserSudo: request.route.runnerUserSudo,
+                        sandbox: request.route.runnerSandbox)
                 })
         }
         if case .jitConfig = forge.registration {
@@ -137,6 +139,6 @@ extension GitHubDescriptor {
         return RunnerBootstrap.linuxGitHubRegistrationScript(
             configureURL: forge.registrationURL(), token: request.token, labels: request.labels ?? forge.labels,
             ephemeral: request.route.ephemeral, name: name, runnerCount: runnerCount, isolatedUsers: true,
-            runnerUserSudo: request.route.runnerUserSudo)
+            runnerUserSudo: request.route.runnerUserSudo, sandbox: request.route.runnerSandbox)
     }
 }

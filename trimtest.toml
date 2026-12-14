@@ -3,6 +3,8 @@
 max_depth = 1
 # A changed file no test is known to reach runs everything, so CI never reports "uncertain" and stops.
 on_unobserved = "full"
+# Agent skills are product docs for using kinhin, not test input: editing one must not force a full run.
+unobserved_exclude = ["skills/**"]
 
 # The Swift runner is the one CI and check.sh use: the swiftbuild backend, parallel.
 [runner]
