@@ -671,7 +671,7 @@ enum CommandCatalog {
             name: "task",
             command: .task,
             group: .running,
-            summary: "Scheduled and ad-hoc tasks: add, run, logs, history",
+            summary: "Scheduled and ad-hoc tasks: add, check, run, logs",
             subcommands: [
                 CommandSpec(
                     name: "add",
@@ -703,6 +703,34 @@ enum CommandCatalog {
                             + "The edit is validated like the whole config before it is written.",
                         "Each secret is an owner-only file the run reads, not an environment variable: "
                             + "cat \"$KINHIN_SECRETS_DIR/NAME\".",
+                    ]),
+                CommandSpec(
+                    name: "analyze",
+                    command: .task,
+                    summary: "Suggest a task from a file or folder",
+                    positionals: "PATH",
+                    flags: [jsonFlag],
+                    details: [
+                        "Scans a folder's manifests, or reads a script's shebang, extension and commands, and prints "
+                            + "the suggested tasks: entry on stdout, with the evidence on stderr. It writes nothing.",
+                        "A runner VM sees no folder of this Mac: a script's text is inlined, and a folder without a git "
+                            + "remote becomes an unisolated task on this Mac.",
+                    ]),
+                CommandSpec(
+                    name: "check",
+                    command: .task,
+                    summary: "Run a task once and report the tools it needs",
+                    positionals: "NAME|PATH",
+                    flags: [
+                        .value("--timeout", "DURATION", "Stop the check after this long (default 10m)"),
+                        jsonFlag,
+                    ],
+                    details: [
+                        "Runs on the task's own runner (VM, container, sandbox or this Mac) with a probe that looks "
+                            + "for each tool it needs, then the task's script as written. It is a real run: side "
+                            + "effects and all, with no retries.",
+                        "Exit 0 when every tool was found and the run succeeded, 1 otherwise. PATH analyzes a file or "
+                            + "folder first; the task is not added to the config.",
                     ]),
                 CommandSpec(
                     name: "list", command: .task, summary: "Tasks, their schedules and last runs", flags: [jsonFlag]),

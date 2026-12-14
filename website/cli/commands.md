@@ -78,6 +78,8 @@ RUNNING:
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
     task add NAME                           Add a task to the config
+    task analyze PATH                       Suggest a task from a file or folder
+    task check NAME|PATH                    Run a task once and report the tools it needs
     task list                               Tasks, their schedules and last runs
     task run NAME                           Run a task now
     task logs NAME                          The log of a task's latest (or chosen) run

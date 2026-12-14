@@ -1,0 +1,119 @@
+import Foundation
+
+/// Checks a task by running it once on its own runner: the probe looks for each tool the task needs, then the task's
+/// script runs unchanged. It goes through `TaskRunner` and the task's real executor, so a pass proves the image (or the
+/// Mac, for `isolation: none`) has what the task needs — the one thing a config cannot promise.
+///
+/// The probe prints one line per tool, then a start and an exit line around the run. A script that exits early leaves
+/// no exit line; the run's own record still says how it ended.
+public struct TaskCheck: Sendable {
+    /// The longest a check runs, unless the task's own timeout is shorter.
+    public static let defaultTimeout: TimeInterval = 10 * 60
+
+    let runner: TaskRunner
+    let store: TaskStore
+    let now: @Sendable () -> Date
+
+    public init(runner: TaskRunner, store: TaskStore, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.runner = runner
+        self.store = store
+        self.now = now
+    }
+
+    /// The check the app and the CLI use: one attempt on this Mac's executors, recorded in the task store.
+    public static func live(store: TaskStore = TaskStore()) -> TaskCheck {
+        TaskCheck(runner: TaskRunner(executor: DefaultTaskExecutor(), store: store), store: store)
+    }
+
+    /// Runs the probe and the task once, and reads the result from the log the run wrote.
+    public func run(
+        _ task: TaskDefinition, commands: [String], timeout: TimeInterval = TaskCheck.defaultTimeout
+    ) async -> TaskCheckReport {
+        let checked = Self.checked(task, commands: commands, timeout: timeout)
+        let record = await runner.run(checked, trigger: .check)
+        let log = await store.log(runID: record.id) ?? ""
+        return TaskCheckReport(
+            task: task.name, runID: record.id, checkedAt: now(), tools: Self.tools(from: log, commands: commands),
+            runStatus: record.status, runExitCode: record.exitCode, logTail: ""
+        ).tailed(log)
+    }
+
+    // MARK: - The task a check runs
+
+    /// The task as a check runs it: one attempt, no retries, no artifacts, no alert, and the probe in front of the
+    /// task's own `run`.
+    public static func checked(_ task: TaskDefinition, commands: [String], timeout: TimeInterval) -> TaskDefinition {
+        var checked = task
+        checked.run = script(for: task, commands: commands)
+        checked.retries = 0
+        checked.artifacts = []
+        checked.concurrency = .allow
+        checked.notify = false
+        checked.timeout = min(task.timeout, timeout)
+        return checked
+    }
+
+    /// The program the runner's shell reads: a probe per tool, then the task's own script, then the run's exit code.
+    public static func script(for task: TaskDefinition, commands: [String]) -> String {
+        var lines = ["set +e"]
+        for command in commands where isToolName(command) {
+            lines.append("if command -v \(command) >/dev/null 2>&1; then")
+            lines.append(
+                "  printf 'KINHIN_CHECK tool=%s state=found version=%s\\n' \(quoted(command)) "
+                    + "\"$(\(command) --version 2>&1 | head -n 1)\"")
+            lines.append("else")
+            lines.append("  printf 'KINHIN_CHECK tool=%s state=missing\\n' \(quoted(command))")
+            lines.append("fi")
+        }
+        lines.append("printf 'KINHIN_CHECK run=started\\n'")
+        lines.append(task.run)
+        lines.append("KINHIN_CHECK_RUN_EXIT=$?")
+        lines.append("printf 'KINHIN_CHECK run=exit code=%s\\n' \"$KINHIN_CHECK_RUN_EXIT\"")
+        lines.append("exit $KINHIN_CHECK_RUN_EXIT")
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    // MARK: - Reading the log
+
+    /// The probe's rows, in the order of `commands`. A command the log never mentions is `unknown`.
+    public static func tools(from log: String, commands: [String]) -> [TaskCheckReport.Tool] {
+        var found: [String: TaskCheckReport.Tool] = [:]
+        for line in log.split(separator: "\n") {
+            guard let tool = tool(from: line) else { continue }
+            found[tool.command] = tool
+        }
+        return commands.filter(isToolName).map { command in
+            found[command] ?? TaskCheckReport.Tool(command: command, state: .unknown)
+        }
+    }
+
+    /// One `KINHIN_CHECK tool=… state=… version=…` line, when that is what it is.
+    static func tool(from line: Substring) -> TaskCheckReport.Tool? {
+        guard line.hasPrefix("KINHIN_CHECK tool=") else { return nil }
+        let body = line.dropFirst("KINHIN_CHECK ".count)
+        let words = body.split(separator: " ", omittingEmptySubsequences: true)
+        guard let first = words.first, first.hasPrefix("tool=") else { return nil }
+        let command = String(first.dropFirst("tool=".count))
+        guard let stateWord = words.first(where: { $0.hasPrefix("state=") }) else { return nil }
+        let state = TaskCheckReport.ToolState(rawValue: String(stateWord.dropFirst("state=".count))) ?? .unknown
+        // A version may hold spaces: everything after the marker, to the end of the line.
+        var version: String?
+        if let marker = body.range(of: "version=") {
+            let text = String(body[marker.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            version = text.isEmpty ? nil : text
+        }
+        return TaskCheckReport.Tool(command: command, state: state, version: version)
+    }
+
+    // MARK: - Helpers
+
+    /// A command the probe may run: a plain tool name, never a shell word.
+    static func isToolName(_ command: String) -> Bool {
+        !command.isEmpty
+            && command.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._+-".contains($0)) }
+    }
+
+    static func quoted(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+}

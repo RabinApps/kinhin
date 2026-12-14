@@ -1,16 +1,18 @@
 import Foundation
 import KinhinKit
 
-/// `kinhin task add|list|run|logs|enable|disable|history|set-secret`: scheduled and ad-hoc tasks. The daemon's
-/// scheduler runs them; these commands edit the config, read the history and logs the scheduler keeps, and ask it for
-/// a run. Only `run` (with no daemon) executes anything in this process.
+/// `kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret`: scheduled and ad-hoc tasks. The
+/// daemon's scheduler runs them; these commands edit the config, read the history and logs the scheduler keeps, and ask
+/// it for a run. `check` (and `run` with no daemon) executes in this process.
 enum TaskCommand {
     static let usage =
-        "usage: kinhin task add|list|run|logs|enable|disable|history|set-secret (see kinhin task --help)"
+        "usage: kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret (see kinhin task --help)"
 
     static func run(_ rest: [String], subcommand: String?) async throws {
         switch subcommand {
         case "add": try add(rest)
+        case "analyze": try await analyze(rest)
+        case "check": try await check(rest)
         case "list": try await list(rest)
         case "run": try await runTask(rest)
         case "logs": try await logs(rest)
