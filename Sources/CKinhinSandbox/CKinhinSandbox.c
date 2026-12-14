@@ -2,9 +2,12 @@
 
 #ifdef __APPLE__
 
+#include <crt_externs.h>
 #include <dlfcn.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 // From xnu's <sys/codesign.h>.
@@ -30,6 +33,21 @@ int kinhin_mark_restricted(void) {
     return csops(0, KINHIN_CS_OPS_MARKRESTRICT, NULL, 0);
 }
 
+int kinhin_scrub_initial_environment(void) {
+    int result = 0;
+    for (char **entry = *_NSGetEnviron(); *entry != NULL; entry++) {
+        char *original = *entry;
+        char *copy = strdup(original);
+        if (copy == NULL) {
+            result = -1;
+            continue;
+        }
+        *entry = copy;
+        memset(original, 0, strlen(original));
+    }
+    return result;
+}
+
 int kinhin_is_restricted(void) {
     uint32_t flags = 0;
     if (csops(getpid(), KINHIN_CS_OPS_STATUS, &flags, sizeof flags) != 0) return -1;
@@ -45,6 +63,8 @@ int kinhin_sandbox_may_read(pid_t pid, const char *path) {
 }
 
 int kinhin_mark_restricted(void) { return -1; }
+
+int kinhin_scrub_initial_environment(void) { return -1; }
 
 int kinhin_is_restricted(void) { return -1; }
 

@@ -24,6 +24,19 @@ final class ProcessHardeningTests: XCTestCase {
         }
     #endif
 
+    /// A process always gets its own environment from `KERN_PROCARGS2`, restricted or not, so this shows what is left
+    /// for another process to read where System Integrity Protection is off.
+    func testMarkingErasesTheEnvironmentTheProcessStartedWith() throws {
+        #if !os(macOS)
+            throw XCTSkip("KERN_PROCARGS2 is macOS only")
+        #else
+            let path = try XCTUnwrap(ProcessInfo.processInfo.environment["PATH"])
+            ProcessHardening.markRestricted()
+            XCTAssertFalse(procargs(of: getpid()).contains("PATH=\(path)"))
+            XCTAssertEqual(ProcessInfo.processInfo.environment["PATH"], path, "the process keeps its environment")
+        #endif
+    }
+
     /// The built `kinhin`, started with a decoy variable.
     func testTheEnvironmentOfARunningKinhinCannotBeRead() throws {
         #if !os(macOS)
