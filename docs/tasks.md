@@ -62,6 +62,33 @@ tasks:
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
 | `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
 
+## Start from a file or folder
+
+You do not have to write the block yourself. Pick a file or a folder and kinhin reads it, then fills the task in:
+
+```bash
+kinhin task analyze ~/Projects/acme-web          # a folder
+kinhin task analyze ./scripts/backup.sh --json   # a file; machine-readable output
+```
+
+In the app it is **New Task → Choose a File or Folder…**. The sheet shows what was found, and every field stays editable.
+
+| Pick | What kinhin reads |
+| ---- | ----------------- |
+| Folder | The project detector's manifests and version files (`package.json`, `Package.swift`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `Gemfile`, Gradle, Maven), and the test command each one implies. |
+| File | Its extension and shebang for the language, and the first word of each command line for the tools. At most 64 KiB of UTF-8; a binary or larger file is refused with the reason. |
+
+From that it suggests `name`, `run`, `runtime`, `isolation`, `image`, `profile`, `timeout` and `network`. Two limits
+shape the result:
+
+- **A runner sees no folder on this Mac.** A folder that is a git repository with a remote becomes
+  `git clone --depth 1 <remote> repo && cd repo && <command>`. With no remote, a VM cannot get the code, so the task
+  becomes `isolation: none` and the analysis warns you. A file's text is put into `run` as it is, because a path alone
+  would not exist in the guest.
+- **An image bakes some tools and not others.** When the tools a task needs are not in the chosen image, the run starts
+  with `kinhin-toolchain install <specs> || exit 1`, so the run fails on the install instead of in the middle of the
+  work.
+
 ## Secrets
 
 A secret reaches a run as a file, not as an environment variable. `KINHIN_SECRETS_DIR` holds the directory, and each
@@ -171,6 +198,37 @@ kinhin task enable nightly
 kinhin keeps the last 50 runs of each task with their
 size-bounded logs and artifacts, and masks secrets it knows in logs. The app has a Tasks screen as well. See the
 [CLI reference](https://kinhin.dev/cli/commands).
+
+## Check a task
+
+A task can look right and still fail on the runner, because the image has no `node`, no `pnpm` or no `go`. Check it
+before you rely on the schedule:
+
+```bash
+kinhin task check nightly              # name from config.yaml
+kinhin task check ./scripts/backup.sh  # a file: analyze it, then check it
+```
+
+The app has the same **Check** button in the task's detail view. What it does:
+
+1. It builds a script: for each command the task's `run` names, catalog tool or not, a line that prints `KINHIN_CHECK
+   tool=<name> state=found|missing version=<v>`, then `KINHIN_CHECK run=started`, then the task's `run` unchanged, then
+   `KINHIN_CHECK run=exit code=<n>`. A run that fails on a tool no catalog lists, such as `jq` or `docker`, still gets a
+   row for it.
+2. It runs that script once through the task's own runner: same `runtime`, `image`, `isolation`, `profile`, `env` and
+   `secrets`. Retries are 0, artifacts are not copied, a run that overlaps is allowed, and the timeout is the task's
+   own capped at 10 minutes.
+3. It reports each tool as found or missing, and the run's exit code and log tail. The run is in the task's history with
+   the trigger `check`.
+
+It is a **real run**, on the real runner, so it has the run's side effects. It proves that the runner can start and that
+the tools are there; it does not replace a scheduled run.
+
+| Exit code | Meaning |
+| --------- | ------- |
+| 0 | Every tool was found and the run exited 0. |
+| 1 | A tool is missing, or the run failed. The report says which. |
+| 2 | Usage error. |
 
 ## When a run is missed
 

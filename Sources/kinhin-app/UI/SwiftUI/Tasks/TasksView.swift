@@ -22,7 +22,10 @@ struct TasksView: View {
             }
         }
         .sheet(item: $model.form) { form in
-            NewTaskSheet(form: form, add: { Task { await model.addTask() } }, cancel: { model.form = nil })
+            NewTaskSheet(
+                form: form, add: { Task { await model.addTask() } },
+                chooseSource: { Task { await model.chooseSource(for: form) } },
+                check: { Task { await model.check(form: form) } }, cancel: { model.form = nil })
         }
     }
 

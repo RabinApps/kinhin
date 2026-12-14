@@ -42,6 +42,9 @@ struct Chip: View {
     var solid = false
     /// An SF Symbol that leads the label (phase chips: "bolt.fill" busy, "flame" warm).
     var symbol: String?
+    /// A long label, such as a check's summary, takes the width it is given and breaks at spaces; any other chip keeps
+    /// its label on one line.
+    var wraps = false
 
     init(_ key: LocalizedStringKey, tone: Tone = .neutral, solid: Bool = false, symbol: String? = nil) {
         label = Text(key)
@@ -50,11 +53,13 @@ struct Chip: View {
         self.symbol = symbol
     }
 
-    init(verbatim text: String, tone: Tone = .neutral, solid: Bool = false, symbol: String? = nil) {
+    init(verbatim text: String, tone: Tone = .neutral, solid: Bool = false, symbol: String? = nil, wraps: Bool = false)
+    {
         label = Text(verbatim: text)
         self.tone = tone
         self.solid = solid
         self.symbol = symbol
+        self.wraps = wraps
     }
 
     init(verbatim text: String, style: StatusStyle, solid: Bool = false, symbol: String? = nil) {
@@ -71,7 +76,7 @@ struct Chip: View {
         .padding(.horizontal, Spacing.sm)
         .padding(.vertical, Spacing.xxs + 1)
         .background(Capsule().fill(solid ? tone.text : tone.fill.opacity(0.15)))
-        .fixedSize()
+        .fixedSize(horizontal: !wraps, vertical: true)
     }
 }
 

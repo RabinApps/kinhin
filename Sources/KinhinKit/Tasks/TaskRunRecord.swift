@@ -19,6 +19,8 @@ public enum TaskRunTrigger: String, Codable, Sendable {
     case manual
     /// `missed: run-once` catching up after the Mac slept or kinhin restarted.
     case catchUp = "catch-up"
+    /// `kinhin task check`: one run that proves the runner has the tools the task needs. Never scheduled.
+    case check
 }
 
 /// One entry of a task's history.
