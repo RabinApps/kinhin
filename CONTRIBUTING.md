@@ -80,7 +80,7 @@ node --test npm/test/*.test.js    # builds the npm packages from a fake release 
 picks the Swift work from the changed files. A PR that touches only `docs/`, `website/`, `skills/`, `video/`, `design/`,
 `npm/`, `packaging/`,
 `Tests/E2E` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
-+ `Tests/KinhinAppTests` runs only that test target (`swift test --filter`); anything else (KinhinKit, `KinhinTestSupport`,
++ `Tests/KinhinAppTests` runs only that test target (`swift test --filter`), and an app-only one skips the Linux jobs; anything else (KinhinKit, `KinhinTestSupport`,
 `Package.swift`, `scripts/`, `.github/`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
 manual dispatches always run everything. The same script also gates the non-Swift work: the `npm` job runs only for `npm/`,
 `packaging/` or an unrecognized path, and the docs job's rules lint, video suite and script tests run only when Swift, `video/`/`docs/`

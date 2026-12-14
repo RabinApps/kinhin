@@ -24,6 +24,7 @@ jobs:
     outputs:
       swift: ${{ steps.select.outputs.swift }}
       filter: ${{ steps.select.outputs.filter }}
+      linux: ${{ steps.select.outputs.linux }}
       video: ${{ steps.select.outputs.video }}
       npm: ${{ steps.select.outputs.npm }}
       scripts: ${{ steps.select.outputs.scripts }}
@@ -42,7 +43,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/ci-changes.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'swift=true\nfilter=\nvideo=true\nnpm=true\nscripts=true\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'swift=true\nfilter=\nlinux=true\nvideo=true\nnpm=true\nscripts=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -98,6 +99,14 @@ jobs:
           security default-keychain -d user -s "$keychain"
           echo "KINHIN_CI_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           echo "scratch keychain: $keychain"
+
+      # The runner VM starts empty, so without this every job clones each dependency again (about a minute).
+      - name: Cache SwiftPM dependency repositories
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm/repositories
+          key: swiftpm-repositories-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: swiftpm-repositories-${{ runner.os }}-
 
       - name: Install trimtest
         # Pinned to a release, and install.sh checks the binary's checksum. trimtest selects the Swift tests a pull
@@ -253,7 +262,7 @@ jobs:
     # installed by a step. Fork PRs never run on the fleet: they get the official Swift image on a throwaway Blacksmith
     # runner.
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'kinhin-linux-large' }}
     # An empty image runs the job on the runner itself.
     # --init: something has to reap the processes the tests orphan, or a killed one still looks alive.
@@ -286,7 +295,7 @@ jobs:
     # The x86_64 Linux release binary is built from the same sources as arm64, but Glibc's types differ between the
     # two. Compile only: the `linux` job already runs the tests. Not required by `gate`.
     needs: changes
-    if: needs.changes.outputs.swift == 'true'
+    if: needs.changes.outputs.linux == 'true'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     container:
       image: swift:6.3-jammy
@@ -385,6 +394,7 @@ jobs:
           TEST: ${{ needs.test.result }}
           FORK: ${{ needs.fork.result }}
           LINUX: ${{ needs.linux.result }}
+          LINUX_WANTED: ${{ needs.changes.outputs.linux }}
         run: |
           echo "job results: $RESULTS"
           case " $RESULTS " in
@@ -396,7 +406,7 @@ jobs:
             echo "::error::changes selected Swift work but neither test nor fork succeeded (test=$TEST fork=$FORK)"
             exit 1
           fi
-          if [ "$SWIFT" = "true" ] && [ "$LINUX" != "success" ]; then
-            echo "::error::changes selected Swift work but the linux job did not succeed (linux=$LINUX)"
+          if [ "$LINUX_WANTED" = "true" ] && [ "$LINUX" != "success" ]; then
+            echo "::error::changes selected Linux work but the linux job did not succeed (linux=$LINUX)"
             exit 1
           fi
