@@ -38,7 +38,7 @@ struct DockerRuntimeCard: View {
 
     private var baseImageRow: some View {
         LabeledControl("Base image") {
-            HStack(spacing: Spacing.sm) {
+            FlowLayout(spacing: Spacing.sm, lineSpacing: Spacing.sm, alignment: .center) {
                 BaseImagePicker(
                     value: mac.dockerBaseImage, onChange: { mac.saveBaseImage($0, for: .docker) },
                     catalog: .linuxContainer)
@@ -50,7 +50,7 @@ struct DockerRuntimeCard: View {
     }
 
     private var limitsRow: some View {
-        HStack(alignment: .top, spacing: Spacing.xxl) {
+        FlowLayout(spacing: Spacing.xxl) {
             LabeledControl("Architecture") {
                 Picker(
                     "Architecture",

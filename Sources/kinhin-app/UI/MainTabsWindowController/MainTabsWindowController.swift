@@ -28,7 +28,7 @@ final class MainTabsWindowController: NSWindowController, NSWindowDelegate {
         models = WindowModels(fleet: fleet, updates: updates, prefs: defaults)
         tabs = MainTabsModel(fleet: fleet, models: models)
 
-        let size = ShellLayout.defaultWindowSize
+        let size = ShellLayout.defaultWindowSize(fitting: NSScreen.main?.visibleFrame)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
             // The sidebar runs under the transparent title bar, with the traffic lights over it.
@@ -42,11 +42,11 @@ final class MainTabsWindowController: NSWindowController, NSWindowDelegate {
         window.appearance = nil  // follow the system (light & dark)
         window.backgroundColor = .windowBackgroundColor
         let host = NSHostingView(rootView: MainShellView(model: tabs))
-        // Fills the window; each page scrolls its own content.
-        host.sizingOptions = []
+        // Fills the window; each page scrolls its own content. `.minSize` carries MainShellView's minimum frame to the
+        // window (an NSWindow.minSize set here would be reset to zero when the hosting view lays out).
+        host.sizingOptions = [.minSize]
         window.contentView = host
         window.center()
-        window.minSize = NSSize(width: ShellLayout.minWindowWidth, height: 480)
         super.init(window: window)
         window.delegate = self
         tabs.onSetupFinished = { [weak self] in self?.delegate?.setupTabFinished() }

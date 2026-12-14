@@ -36626,6 +36626,53 @@
         }
       }
     },
+    "Widen the window to show the sidebar" : {
+      "comment" : ".help on the sidebar toggle while the window is compact (the sidebar is forced to its icon rail)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وسّع النافذة لإظهار الشريط الجانبي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster verbreitern, um die Seitenleiste anzuzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensancha la ventana para mostrar la barra lateral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargissez la fenêtre pour afficher la barre latérale"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרחיבו את החלון כדי להציג את סרגל הצד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allarga la finestra per mostrare la barra laterale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウを広げるとサイドバーを表示できます"
+          }
+        }
+      }
+    },
     "Show sidebar" : {
       "comment" : ".help in MainTabsView",
       "localizations" : {

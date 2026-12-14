@@ -1,4 +1,4 @@
-// Tasks and isolation landing page, desktop 1440 (dark and light). build.mjs appends the call.
+// Tasks and isolation landing page, desktop 1440 (dark and light) and mobile 390. build.mjs appends the call.
 // Copy here is design copy: ship it on the site only once the feature behind each claim has landed (see docs/plans/task-isolation.md).
 function tierPanel(parent, x, y, w, h, title, badge, body, yes, no, accent) {
   const c = panel(parent, "Tier " + title, x, y, w, h);
@@ -74,5 +74,62 @@ function desktop(themeName) {
   line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 114, 34, 32); text(ft, "kinhin", 150, 38, { size: 17, weight: 700 });
   mono(ft, "Apache-2.0 · Support · Used by · SupDesk", 120, 76, { size: 12.5, color: K.dim });
+  return f;
+}
+
+// ---- mobile 390: everything stacks into one column ------------------------------------------
+function tierCard(parent, y, title, badge, body, yes, no, accent) {
+  const c = panel(parent, "Tier " + title, 20, y, 350, 100, {});
+  chip(c, badge, 20, 20, { color: accent });
+  text(c, title, 20, 58, { size: 22, weight: 700, ls: -1.5, w: 310 });
+  let yy = 94; const b = text(c, body, 20, yy, { size: 14.5, color: K.mut, lh: 22, w: 310 }); yy += b.height + 14;
+  yes.forEach((s) => { mono(c, "✓", 20, yy + 2, { size: 13, color: K.a1, weight: 500 }); const x = text(c, s, 42, yy, { size: 14, lh: 21, w: 288 }); yy += x.height + 8; });
+  no.forEach((s) => { mono(c, "–", 20, yy + 2, { size: 13, color: K.dim }); const x = text(c, s, 42, yy, { size: 14, lh: 21, color: K.mut, w: 288 }); yy += x.height + 8; });
+  c.resize(350, yy + 12); return c.height;
+}
+function mobile(themeName) {
+  const W = 390; const f = pageFrame(`Tasks / Mobile / ${themeName}`, W, 4300, { gridH: 760 });
+  nav(f, W);
+  chip(f, "runner management for your Mac", 20, 100, { dot: K.a1 });
+  text(f, "Run anything\non your Mac.", 20, 150, { size: 40, weight: 700, ls: -3, w: 350, lh: 46, name: "H1 a" });
+  text(f, "Isolated per task.", 20, 246, { size: 40, weight: 700, ls: -3, w: 350, lh: 46, color: K.a1, name: "H1 b" });
+  text(f, "CI jobs from your forges, cron jobs on a schedule and one-off tasks all run in their own VM or sandbox, share toolchains read-only and keep their data apart.", 20, 330, { size: 16, color: K.mut, lh: 25, w: 350 });
+  button(f, "Get started", 20, 480, { primary: true, w: 350, h: 50 }); button(f, "How isolation works", 20, 540, { w: 350, h: 50 });
+  mono(f, "// ONE RUNNER SYSTEM", 20, 640, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Three ways in. One isolated way to run.", 20, 666, { size: 30, weight: 700, ls: -2, w: 350, lh: 36 });
+  const fd = panel(f, "Sources diagram", 20, 780, 350, 560, { r: 20 });
+  [["sources", [["CI jobs", "GitHub · GitLab · Gitea"], ["Cron jobs", "every 6h · 0 2 * * *"], ["Ad-hoc & agent tasks", "kinhin task run"]], false], ["kinhin", [["Schedules & queues", "missed-run and overlap rules"], ["Autoscales", "to your Mac's capacity"], ["Cleans up", "task data deleted after each run"]], true], ["isolation", [["VM per task", "Tart · Apple container"], ["Sandboxed", "own home, allow-listed network"], ["None", "explicit consent only"]], false]].forEach(([title, items, strong], i) => {
+    const b = frame(fd, "node " + title, 16, 16 + i * 180, 318, 164, { r: 14, fill: P(K.code), stroke: strong ? P(K.a1, 0.6) : BORDER() });
+    mono(b, title.toUpperCase(), 18, 14, { size: 12, color: strong ? K.a1 : K.dim, weight: 500, ls: 10 });
+    items.forEach(([s, sub], j) => { oval(b, 18, 48 + j * 36, 8, 8, { fill: P(K.a1), name: "dot" }); mono(b, s, 36, 42 + j * 36, { size: 13.5, color: K.tx }); mono(b, sub.length > 30 ? sub.slice(0, 29) + "…" : sub, 36, 58 + j * 36, { size: 11, color: K.dim }); });
+  });
+  mono(f, "// ISOLATION LEVELS", 20, 1400, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Pick the boundary. Know what it covers.", 20, 1426, { size: 30, weight: 700, ls: -2, w: 350, lh: 36 });
+  let y = 1540;
+  y += tierCard(f, y, "VM per task", "strongest", "A fresh Tart VM or Apple container for each task, deleted afterwards.", ["Own kernel, disk, network and processes", "Toolchain from a read-only base image", "Softnet blocks other VMs and your LAN"], ["macOS allows 2 VMs at once"], K.a1) + 16;
+  y += tierCard(f, y, "Sandboxed", "dense", "Your Mac or a guest runs the task in a sandbox built on Anthropic's open-source sandbox-runtime.", ["Writes only its own work folder", "Cannot read ~/.ssh, Keychain or other tasks", "Network limited to an allow-list"], ["Shares the Mac's kernel: not a VM boundary"], K.a1) + 16;
+  y += tierCard(f, y, "None", "unisolated", "Runs as your user with full access. Needs consent for each route.", ["Xcode, simulators and Keychain just work"], ["Anything it runs can read your files"], K.dim) + 48;
+  mono(f, "// CRON JOBS", 20, y, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(f, "A schedule in config. A fresh sandbox per run.", 20, y + 26, { size: 30, weight: 700, ls: -2, w: 350, lh: 36 }); y += 150;
+  const cb = codeBlock(f, 20, y, 350, [["tasks:", "#EAEEF6"], ["  - name: nightly-backup", "#EAEEF6"], ["    run: ./scripts/backup.sh", "#EAEEF6"], ["    schedule: \"0 2 * * *\"", K.a1], ["    isolation: sandboxed", K.a1], ["    missed: run-once", "#EAEEF6"]], { title: "config.yaml", name: "Tasks config" });
+  y += cb.height + 20;
+  const h = panel(f, "Run history", 20, y, 350, 290, { r: 14 });
+  mono(h, "RUN HISTORY · nightly-backup", 20, 20, { size: 11.5, color: K.dim, weight: 500, ls: 5 });
+  [["Today 02:00", "3 min", "succeeded"], ["Yesterday 02:00", "30 min", "timeout"], ["Sun 14:31", "3 min", "succeeded"], ["Sat 02:00", "3 min", "succeeded"]].forEach((r, i) => {
+    const yy = 56 + i * 48; line(h, 20, yy - 10, 310, 1, BORDER(), "sep");
+    mono(h, r[0], 20, yy, { size: 13, color: K.tx }); mono(h, r[1], 170, yy, { size: 13, color: K.mut }); mono(h, r[2], 230, yy, { size: 12.5, color: r[2] === "timeout" ? K.mut : K.a1, weight: 500 });
+  });
+  text(h, "Output and artifacts are kept for 14 days. Everything else is deleted.", 20, 250, { size: 13, color: K.mut, w: 310, lh: 19 });
+  y += 290 + 48;
+  const lim = panel(f, "Honest limits", 20, y, 350, 270, { r: 20 });
+  mono(lim, "// HONEST LIMITS", 24, 26, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(lim, "A sandbox is not a VM.", 24, 52, { size: 26, weight: 700, ls: -2, w: 302 });
+  text(lim, "Sandboxed tasks share your Mac's kernel and use Apple's Seatbelt, which Apple has deprecated. Run untrusted code, such as fork pull requests, in a VM. kinhin does that by default.", 24, 96, { size: 15, color: K.mut, lh: 24, w: 302 });
+  y += 270 + 48;
+  text(f, "Your Mac is your runner system.", 20, y, { size: 32, weight: 700, ls: -2, w: 350, align: "CENTER", lh: 38 });
+  button(f, "Get started", 20, y + 100, { primary: true, w: 350, h: 50 }); button(f, "Read the isolation guide", 20, y + 160, { w: 350, h: 50 });
+  const ft = frame(f, "Footer", 0, y + 250, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
+  logoMark(ft, 14, 28, 32); text(ft, "kinhin", 50, 32, { size: 17, weight: 700 }); mono(ft, "Apache-2.0 · Support · Used by", 20, 72, { size: 12, color: K.dim });
+  f.resize(W, y + 250 + 110);
   return f;
 }

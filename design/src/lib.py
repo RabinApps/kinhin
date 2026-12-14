@@ -1,5 +1,6 @@
 import json,subprocess,os
 DARK=os.environ.get("KDARK")=="1"
+_RTL={"on":False}  # compact.py flips it to draw right-to-left frames: rows reverse, fill text aligns trailing
 if DARK: P=dict(BG="#000000",SURF="#1C1C1E",SIDE="#2C2C2E",BOR="#38383A",TX="#FFFFFF",TX2="#AEAEB2",ACC="#0A84FF",ACCT="#4DA3FF",OK="#30D158",OKT="#30D158",WARN="#FF9F0A",WARNT="#FF9F0A",ERR="#FF453A",ERRT="#FF6961")
 else: P=dict(BG="#F2F2F7",SURF="#FFFFFF",SIDE="#E9E9EE",BOR="#C6C6C8",TX="#000000",TX2="#5C5C61",ACC="#007AFF",ACCT="#0062E0",OK="#34C759",OKT="#1F7A35",WARN="#FF9500",WARNT="#B34700",ERR="#FF3B30",ERRT="#C70014")
 BG,SURF,SIDE,BOR,TX,TX2,ACC,ACCT,OK,OKT,WARN,WARNT,ERR,ERRT=[P[k] for k in "BG SURF SIDE BOR TX TX2 ACC ACCT OK OKT WARN WARNT ERR ERRT".split()]
@@ -19,9 +20,13 @@ def sp(): return '<Frame w="fill" h={2}/>'
 def hrow(*a,gap=8,fill=True,items="center",justify=None): 
     j=f' justify="{justify}"' if justify else ''
     wf='w="fill" ' if fill else ''
+    if _RTL["on"]:  # right-to-left: leading items sit on the right
+        a=a[::-1]
+        if not justify: j=' justify="end"'
     return f'<Frame flex="row" {wf}gap={{{gap}}} items="{items}"{j}>{"".join(a)}</Frame>'
 def vcol(*a,gap=8,fill=True):
     wf='w="fill" ' if fill else ''
+    if _RTL["on"]: wf+='items="end" '
     return f'<Frame flex="col" {wf}gap={{{gap}}}>{"".join(a)}</Frame>'
 def chip(s,c=None,solid=False):
     c=c or TX2
@@ -45,7 +50,9 @@ def seg(opts,sel):
 def row(l,r="",sub="",dim=False):
     if r and not r.startswith("<"): r=T(r,13,400,TX2)
     left=vcol(T(l,13,500),T(sub,11,400,TX2) if sub else "",gap=2,fill=False)
-    return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{8}} rounded={{6}} bg="{BG}">{left}{sp()}{r}</Frame>'
+    kids=[left,sp(),r]
+    if _RTL["on"]: kids=kids[::-1]
+    return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{8}} rounded={{6}} bg="{BG}">{"".join(kids)}</Frame>'
 def dotc(c,s=8): return f'<Frame w={{{s}}} h={{{s}}} rounded={{{s//2}}} bg="{c}"/>'
 def card(title,sub="",body="",right="",collapsed=False):
     h=hrow(vcol(T(title,13,600),T(sub,11,400,TX2) if sub else "",gap=2,fill=False),sp(),right,justify="between") if title else ""
@@ -71,10 +78,30 @@ def sidebar(active,update=False,h=680):
     foot=(chip("Update available",ACC) if update else "")+f'<Frame name="Nav: Support" flex="row" w="fill" px={{12}} py={{8}} gap={{8}} rounded={{6}}>{T("★",13,400,"#7A5A00")}{T("Support kinhin",13)}</Frame>'
     top=f'<Frame name="Nav list" flex="col" w="fill" gap={{4}}>{T("kinhin",17,700)}{rows}</Frame>'
     return f'<Frame name="Sidebar" position="absolute" x={{0}} y={{0}} flex="col" justify="between" w={{200}} h={{{h}}} pl={{12}} pr={{12}} pb={{12}} pt={{44}} bg="{SIDE}">{LIGHTS}{top}<Frame name="Sidebar footer" flex="col" w="fill" gap={{8}}>{foot}</Frame></Frame>'
+RAIL=[("Fleet","server.rack"),("Tasks","clock"),("Runtimes","cpu"),("Accounts","person.2"),("Toolchains","wrench.and.screwdriver"),("Isolation","lock.shield"),("Diagnostics","stethoscope"),("Settings","gearshape")]
+RAIL_W=52   # the collapsed sidebar: icons only, 52pt
+COMPACT_BELOW=860  # windows narrower than this force the icon rail
+def rail(active,update=False,h=680,w=650):
+    """The compact sidebar: a 52pt icon rail. Each button holds an empty 20x20 'Rail icon: <symbol>' frame that
+    compact.py fills with the traced SF Symbol (copied from the expanded sidebar's 'Icon: <symbol>' frames)."""
+    active=_nav_index(active)
+    def b(i,n,ic,sel): return f'<Frame name="Rail: {n}" flex="row" w={{36}} h={{32}} items="center" justify="center" rounded={{6}} bg="{ACC+"26" if sel else SIDE}"><Frame name="Rail icon: {ic}" w={{20}} h={{20}}/></Frame>'
+    top="".join(b(i,n,ic,i==active) for i,(n,ic) in enumerate(RAIL))
+    foot=b(-1,"Support","star.fill",False)+(f'<Frame name="Update dot" w={{8}} h={{8}} rounded={{4}} bg="{ACC}"/>' if update else "")
+    x=(w-RAIL_W) if _RTL["on"] else 0
+    return (f'<Frame name="Sidebar (icon rail)" position="absolute" x={{{x}}} y={{0}} flex="col" justify="between" items="center" w={{{RAIL_W}}} h={{{h}}} px={{8}} pb={{12}} pt={{44}} bg="{SIDE}">'
+            f'{LIGHTS}<Frame name="Rail list" flex="col" gap={{4}}>{top}</Frame><Frame name="Rail footer" flex="col" items="center" gap={{8}}>{foot}</Frame></Frame>')
 def window(active,name,content,h=680,w=1000,gated=False,update=False):
-    sb="" if gated else sidebar(active,update,h)
+    """w >= 860: expanded sidebar (200). w < 860 (down to 650): the 52pt icon rail. h=None hugs the content."""
+    compact=w<COMPACT_BELOW and not gated
+    hh=f" h={{{h}}}" if h else ""
+    if compact:
+        sb=rail(active,update,h or 680,w)
+        pl,pr,pt=(24,RAIL_W+24,44) if _RTL["on"] else (RAIL_W+24,24,24)
+        return f'<Frame name="{name}" flex="col" w={{{w}}}{hh} bg="{BG}" rounded={{12}} stroke="{BOR}" pl={{{pl}}} pt={{{pt}}} pr={{{pr}}} pb={{24}} gap={{16}}>{sb}{content}</Frame>'
+    sb="" if gated else sidebar(active,update,h or 680)
     pl=24 if gated else 224
-    return f'<Frame name="{name}" flex="col" w={{{w}}} h={{{h}}} bg="{BG}" rounded={{12}} stroke="{BOR}" pl={{{pl}}} pt={{24}} pr={{24}} pb={{24}} gap={{16}}>{sb}{LIGHTS if gated else ""}{content}</Frame>'
+    return f'<Frame name="{name}" flex="col" w={{{w}}}{hh} bg="{BG}" rounded={{12}} stroke="{BOR}" pl={{{pl}}} pt={{24}} pr={{24}} pb={{24}} gap={{16}}>{sb}{LIGHTS if gated else ""}{content}</Frame>'
 def sheet(name,title,body,w=480,footer=None,h=None):
     ft=footer if footer is not None else hrow(sp(),btn("Done","p"),gap=8)
     hh=f' h={{{h}}}' if h else ''

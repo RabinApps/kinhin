@@ -35,7 +35,7 @@ struct ContainerRuntimeCard: View {
 
     private var baseImageRow: some View {
         LabeledControl("Base image") {
-            HStack(spacing: Spacing.sm) {
+            FlowLayout(spacing: Spacing.sm, lineSpacing: Spacing.sm, alignment: .center) {
                 BaseImagePicker(
                     value: mac.containerBaseImage, onChange: { mac.saveBaseImage($0, for: .appleContainer) },
                     catalog: .linuxContainer)
@@ -81,13 +81,15 @@ struct ContainerRuntimeCard: View {
 
     private func poolRow(_ row: RuntimesModel.ContainerPoolRow) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            HStack(spacing: Spacing.sm) {
-                Text(verbatim: row.id).typeStyle(.emphasis).monospaced()
-                if !row.isEnabled { Chip("Off", tone: .neutral) }
-                if let chip = RuntimesModel.builtChip(row.built) {
-                    Chip(verbatim: chip.text, style: chip.style)
+            AdaptiveRow { _ in
+                HStack(spacing: Spacing.sm) {
+                    Text(verbatim: row.id).typeStyle(.emphasis).monospaced().lineLimit(1).truncationMode(.middle)
+                    if !row.isEnabled { Chip("Off", tone: .neutral) }
+                    if let chip = RuntimesModel.builtChip(row.built) {
+                        Chip(verbatim: chip.text, style: chip.style)
+                    }
                 }
-                Spacer(minLength: Spacing.sm)
+            } trailing: {
                 Toggle(
                     "Default",
                     isOn: Binding(

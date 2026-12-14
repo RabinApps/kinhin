@@ -2,10 +2,11 @@
 # Render every screen of the desktop app to PNGs, offscreen, without launching it.
 #
 # Runs UICaptureTests (Tests/KinhinAppTests): the real window controller, every sidebar section, every Diagnostics pane
-# and the setup wizard, in light, dark and right-to-left. Use it for step 4 of "Design first" in CONTRIBUTING.md:
+# and the setup wizard, in light, dark and right-to-left, at 1000pt and at the 650pt minimum (compact-*). Use it for step 4 of "Design first" in CONTRIBUTING.md:
 # compare each image with its frame in design/exports/.
 #
-# It never touches your real setup: it points the app at a throwaway support directory with a small config
+# It never touches your real setup: the test sandbox gives the app a private support directory, into which the test
+# copies a small config
 # (a GitHub account, all three runtimes on, a named image, a container pool, routes and a budget, so Runtimes shows
 # every card), keeps tokens out of the Keychain
 # (KINHIN_TOKEN_STORE=env), and talks to no daemon or forge.
@@ -61,7 +62,7 @@ docker:
 YAML
 
 echo "==> rendering the screens into $OUT"
-KINHIN_SUPPORT_DIR="$SUPPORT" KINHIN_TOKEN_STORE=env KINHIN_CAPTURE_OUT="$OUT" \
+KINHIN_CAPTURE_CONFIG="$SUPPORT/config.yaml" KINHIN_TOKEN_STORE=env KINHIN_CAPTURE_OUT="$OUT" \
   swift test --build-system swiftbuild --filter UICaptureTests
 
 echo "==> done: $(find "$OUT" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ') images in $OUT"

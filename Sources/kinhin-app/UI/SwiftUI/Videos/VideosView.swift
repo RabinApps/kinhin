@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Sheet: make a video of a repository's `.kinhin/videos/`, with live build output, and find music for it.
 struct VideosView: View {
-    static let size = CGSize(width: 640, height: 640)
+    static let size = CGSize(width: 600, height: 640)
 
     @Bindable var model: VideosModel
     let onClose: () -> Void

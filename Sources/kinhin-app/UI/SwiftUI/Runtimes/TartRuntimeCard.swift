@@ -41,7 +41,7 @@ struct TartRuntimeCard: View {
                 )
             } else {
                 LabeledControl("Base image") {
-                    HStack(spacing: Spacing.sm) {
+                    FlowLayout(spacing: Spacing.sm, lineSpacing: Spacing.sm, alignment: .center) {
                         BaseImagePicker(
                             value: mac.tartBaseImage, onChange: { mac.saveBaseImage($0, for: .tart) },
                             catalog: .tartVM,
@@ -64,7 +64,7 @@ struct TartRuntimeCard: View {
 
     private var keepIdleRow: some View {
         let cap = MinIdleValidation.macOSVMsPerMac
-        return HStack(alignment: .top, spacing: Spacing.xxl) {
+        return FlowLayout(spacing: Spacing.xxl) {
             StepperRow(
                 "Keep idle",
                 value: Binding(
@@ -132,7 +132,7 @@ private struct MoreImagesSection: View {
             ForEach(mac.namedImages.rows) { row in
                 imageBlock(row)
             }
-            HStack(spacing: Spacing.sm) {
+            FlowLayout(spacing: Spacing.sm, lineSpacing: Spacing.sm, alignment: .center) {
                 TextField("New image name", text: $newImageName)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 160)
@@ -166,7 +166,7 @@ private struct MoreImagesSection: View {
                     mac.namedImages.remove(row.name)
                 }
             }
-            HStack(alignment: .top, spacing: Spacing.lg) {
+            FlowLayout(spacing: Spacing.lg) {
                 LabeledControl("Run jobs with labels") {
                     ImageLabelsField(
                         labels: row.labels, id: row.name, commit: { mac.namedImages.setLabels($0, for: row.name) })
@@ -177,7 +177,6 @@ private struct MoreImagesSection: View {
                         catalog: .tartVM,
                         pinDigest: { reference in await BaseImageChoice.pin(reference, in: .tartVM) })
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 WarmPoolStepper(
                     count: row.warmPool, id: row.name, commit: { mac.namedImages.setWarmPool($0, for: row.name) })
                 StepperRow(

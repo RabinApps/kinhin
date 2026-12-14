@@ -1,5 +1,6 @@
 import sys;sys.path.insert(0,".")
 from lib import *
+from sheets_wide import linux_chooser,test_workflow,make_video  # these three are capped at 600pt, see sheets_wide.py
 def W(s,size=13,w=400,c=None): return T(s,size,w,c,fill=True)
 page("Sheets");clear("Sheets")
 def pair(a,b): return hrow(a,b,gap=16,items="start",fill=False)
@@ -12,8 +13,7 @@ put(sheet("Alert webhook","Add webhook",field("Name","slack-ops",w=420)+field("U
 # install flow
 put(sheet("Install tool","Install tart?",W("kinhin installs tart with Homebrew.",12,400,TX2)+vcol(hrow(chk(True,"Homebrew"),W("brew install cirruslabs/cli/tart",11,400,TX2),gap=12),hrow(chk(False,"Download"),W("From github.com/cirruslabs/tart",11,400,TX2),gap=12),gap=6),w=480,footer=hrow(sbtn("Copy Command"),sp(),btn("Cancel"),btn("Install","p"))),0,1500,"install")
 put(sheet("Missing Homebrew","Homebrew isn't installed",W("kinhin installs tart with Homebrew. Install Homebrew first, or download tart yourself.",12,400,TX2),w=420,footer=hrow(sp(),btn("Download tart"),btn("Get Homebrew"),btn("Cancel"))),600,1500,"brew")
-def opt(n,sm,pre,inst,mat): return f'<Frame flex="col" w={{200}} p={{12}} gap={{6}} rounded={{8}} bg="{BG}" stroke="{BOR}">{hrow(W(n,13,700),maturity(mat) if mat else "")}{W(sm,11,400,TX2)}{W(pre,11,400,TX2)}{chip("installed ✓",OK) if inst else ""}{btn("Start install","p")}</Frame>'
-put(sheet("Linux runtime chooser","Choose a Linux runtime",hrow(opt("Apple container","Fast native Linux VMs","Needs macOS 15+ and the container tool",False,"Untested"),opt("Docker","Widest compatibility","Needs Docker Desktop",True,"Untested"),opt("Tart (Linux VM)","Reuses tart","Needs tart",False,""),gap=10,items="start"),w=700,footer=hrow(sp(),btn("Cancel"))),0,2200,"linux")
+put(linux_chooser(),0,2200,"linux")
 # confirmations
 put(alert("Delete instance","Delete vm-b1?","This cancels any job it is running. The VM is removed.",[btn("Delete","x"),btn("Cancel")]),0,2900,"delvm")
 put(alert("Remove pool","Remove container pool “small”?","Its image stays on disk.",[btn("Remove","x"),btn("Cancel")]),360,2900,"rmpool")
@@ -24,6 +24,6 @@ put(alert("Reset 3","Type reset to confirm","",[field("","reset",w=280),btn("Era
 # job views
 put(sheet("Pipeline · jobs","GitHub · build — acme/web",hrow(chip("vm-a1",TX2),W("Running on this VM",11,400,TX2))+row("build","running · 2:14 · this VM",hrow(W("›",13,600,TX2),fill=False))+row("test","pending")+row("lint","passed · 0:41"),w=560,footer=hrow(sbtn("‹ All jobs"),sp(),sbtn("Open in browser"),btn("Close"))),0,3700,"pipe1")
 put(sheet("Pipeline · output","build — steps",row("Set up job","✓ 0:03")+row("Checkout","✓ 0:08")+row("pnpm build","running","live")+f'<Frame flex="col" w="fill" p={{10}} rounded={{6}} bg="{BG}" gap={{2}}>{"".join(W(l,11,400,TX2) for l in ("● live","> pnpm build","vite v5 building for production…","✓ 142 modules transformed."))}</Frame>'+status("Showing only the most recent output. · GitHub reports jobs, not individual steps."),w=560,footer=hrow(sbtn("‹ Steps"),sp(),sbtn("Open in browser"),btn("Close"))),600,3700,"pipe2")
-put(sheet("Test workflow","Test a workflow",hrow(btn("Choose Workflow File…"),W(".github/workflows/ci.yml",12,400,TX2))+combo("Job","All jobs",w=200)+row("build","✓ 0:41")+row("test","running"),w=620,footer=hrow(sbtn("Run Workflow"),sp(),btn("Cancel"),btn("Done","p"))),0,4350,"wf")
-put(sheet("Make a video","Make a video",hrow(btn("Choose Repository…"),W("~/Projects/kinhin",12,400,TX2))+combo("Video","launch",w=240)+hrow(field("","New video name (default: launch)",ph=True,w=300),sbtn("New Video"))+hrow(chk(True,"Fast preview"),btn("Build","p"),status("Done.","ok"),sbtn("Show in Finder"),gap=12)+field("Search free music (CC0 and public domain)","",w=420)+status("Builds run in a container; the first build downloads the video image."),w=640,footer=hrow(sp(),btn("OK","p"))),700,4350,"video")
+put(test_workflow(),0,4350,"wf")
+put(make_video(),700,4350,"video")
 put(sheet("Sponsor","★ Support kinhin",W("kinhin is free and built by one developer.",12,400,TX2)+row("GitHub Sponsors","↗")+row("PayPal","↗")+row("Buy Me a Coffee","↗")+W("Want your logo here? Become a sponsor ↗",12,500,ACC),w=380),0,5000,"sponsor")
