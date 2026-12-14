@@ -6,7 +6,8 @@ import KinhinKit
 extension TaskCommand {
     // MARK: - analyze
 
-    /// Prints the suggested `tasks:` entry on stdout (so it pipes) and the evidence on stderr. Writes nothing.
+    /// Prints the suggested `tasks:` entry on stdout (so it pipes), and the tools it found and its warnings on
+    /// stderr. Writes nothing.
     static func analyze(_ rest: [String], analyzer: TaskAnalyzer = .live()) async throws {
         guard let path = operands(rest).first else {
             fail("task analyze needs a FILE or FOLDER", exit: .usage)

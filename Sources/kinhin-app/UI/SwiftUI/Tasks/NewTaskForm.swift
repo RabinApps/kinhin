@@ -34,7 +34,7 @@ final class NewTaskForm: Identifiable {
 
     /// The file or folder the fields were built from, when one was picked.
     private(set) var sourceURL: URL?
-    /// What the analyzer proposes: its evidence and warnings stay on screen next to the fields.
+    /// What the analyzer proposes: its tools and warnings stay on screen next to the fields.
     private(set) var analysis: TaskAnalysis?
     private(set) var isAnalyzing = false
     var analysisError: String?

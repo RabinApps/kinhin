@@ -100,53 +100,15 @@ struct TaskDetailView: View {
                 } else if let error = model.checkError {
                     StatusText(verbatim: error, style: .error).textSelection(.enabled)
                 } else if let report = model.detailCheck {
-                    checkReport(report)
+                    CheckReportCard(
+                        report: report,
+                        note: report.checkedAt.formatted(date: .abbreviated, time: .shortened))
                 } else {
                     HintText(
                         "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written."
                     )
                 }
             })
-    }
-
-    private func checkReport(_ report: TaskCheckReport) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            HStack(spacing: Spacing.sm) {
-                Chip(verbatim: report.summary, tone: report.succeeded ? .ok : .error)
-                Spacer(minLength: 0)
-                HintText(verbatim: report.checkedAt.formatted(date: .abbreviated, time: .shortened))
-            }
-            ForEach(report.tools) { tool in
-                InsetRow(
-                    content: { RowLabel(verbatim: tool.command) },
-                    trailing: {
-                        HStack(spacing: Spacing.sm) {
-                            if let version = tool.version {
-                                Text(verbatim: version).typeStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Chip(verbatim: tool.state.rawValue, tone: checkTone(tool.state))
-                        }
-                    })
-            }
-            if !report.succeeded, !report.logTail.isEmpty {
-                Text(verbatim: report.logTail)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Spacing.sm)
-                    .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
-            }
-        }
-    }
-
-    private func checkTone(_ state: TaskCheckReport.ToolState) -> Chip.Tone {
-        switch state {
-        case .found: return .ok
-        case .missing: return .error
-        case .unknown: return .warn
-        }
     }
 
     private var history: some View {

@@ -4,7 +4,7 @@ import Foundation
 /// reviews every field before the task is added; `draft()` turns the proposal into the same value the New Task sheet
 /// validates.
 public struct TaskAnalysis: Codable, Sendable, Equatable {
-    /// One tool the task's script needs, and the evidence for it.
+    /// One tool the task's script needs, and where the task found it.
     public struct Tool: Codable, Sendable, Equatable, Identifiable {
         /// The command a runner must have on its `PATH` (`node`, `cargo`, `swift`).
         public var command: String
@@ -41,13 +41,11 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
     public var tools: [Tool]
     /// What the user should know before adding the task (a missing remote, an image to prepare, a skipped file).
     public var warnings: [String]
-    /// Why each decision was made, in the order the analyzer made them.
-    public var evidence: [String]
 
     public init(
         source: String, name: String, run: String, runtime: TaskRuntimeKind, image: String?,
         isolation: TaskIsolation, profile: SandboxProfile, network: [String], timeout: TimeInterval,
-        languages: [String] = [], tools: [Tool] = [], warnings: [String] = [], evidence: [String] = []
+        languages: [String] = [], tools: [Tool] = [], warnings: [String] = []
     ) {
         self.source = source
         self.name = name
@@ -61,7 +59,6 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
         self.languages = languages
         self.tools = tools
         self.warnings = warnings
-        self.evidence = evidence
     }
 
     /// The task as typed fields, validated by the same rules as a `tasks:` entry.
@@ -86,15 +83,12 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
     /// The validated task, or the reason it is not one.
     public func definition() throws -> TaskDefinition { try draft().definition() }
 
-    /// The suggested `tasks:` entry, ready to paste into `config.yaml`.
+    /// The suggested `tasks:` entry, ready to paste into `config.yaml`. `run` is always a block scalar, so a command
+    /// with a quote, a `#` or a `: ` stays the command the analyzer read.
     public func yaml() -> String {
-        var lines = ["tasks:", "  - name: \(name)"]
-        let runLines = run.split(separator: "\n", omittingEmptySubsequences: false)
-        if runLines.count > 1 || runLines.first.map({ $0.count > 80 }) == true {
-            lines.append("    run: |")
-            for line in runLines { lines.append(line.isEmpty ? "" : "      \(line)") }
-        } else {
-            lines.append("    run: \(runLines.first.map(String.init) ?? "")")
+        var lines = ["tasks:", "  - name: \(name)", "    run: |"]
+        for line in run.split(separator: "\n", omittingEmptySubsequences: false) {
+            lines.append(line.isEmpty ? "" : "      \(line)")
         }
         lines.append("    isolation: \(isolation.rawValue)")
         if isolation != .none {

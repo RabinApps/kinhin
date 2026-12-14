@@ -276,7 +276,7 @@ struct NewTaskSheet: View {
                 } else if let error = form.checkError {
                     StatusText(verbatim: error, style: .error).textSelection(.enabled)
                 } else if let report = form.checkReport {
-                    checkReport(report)
+                    CheckReportCard(report: report, note: TaskText.status(report.runStatus))
                 } else {
                     HintText("Not checked yet. A check is a real run, so it can have side effects.")
                 }
@@ -285,45 +285,5 @@ struct NewTaskSheet: View {
 
     private var canCheck: Bool {
         !form.name.isEmpty && !form.command.isEmpty && !form.isChecking && !form.isAnalyzing
-    }
-
-    private func checkReport(_ report: TaskCheckReport) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            HStack(spacing: Spacing.sm) {
-                Chip(verbatim: report.summary, tone: report.succeeded ? .ok : .error)
-                Spacer(minLength: 0)
-                HintText(verbatim: TaskText.status(report.runStatus))
-            }
-            ForEach(report.tools) { tool in
-                InsetRow(
-                    content: { RowLabel(verbatim: tool.command) },
-                    trailing: {
-                        HStack(spacing: Spacing.sm) {
-                            if let version = tool.version {
-                                Text(verbatim: version).typeStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Chip(verbatim: tool.state.rawValue, tone: tone(tool.state))
-                        }
-                    })
-            }
-            if !report.succeeded, !report.logTail.isEmpty {
-                Text(verbatim: report.logTail)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Spacing.sm)
-                    .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
-            }
-        }
-    }
-
-    private func tone(_ state: TaskCheckReport.ToolState) -> Chip.Tone {
-        switch state {
-        case .found: return .ok
-        case .missing: return .error
-        case .unknown: return .warn
-        }
     }
 }

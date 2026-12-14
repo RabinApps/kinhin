@@ -54,7 +54,7 @@ final class UICaptureTests: MainWindowTestCase {
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
         try await seedTasks()
-        window.window?.orderBack(nil)
+        // The window stays off screen: an ordered window would appear over the user's work in every page size.
         guard let content = window.window?.contentView, let win = window.window else { return XCTFail("no window") }
 
         let variants = [
