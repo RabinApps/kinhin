@@ -69,8 +69,8 @@ extension Process {
 /// runner and the detached `tart run` launches) just before it runs. Always nil in the product; the tests install a
 /// check that stops a real `tart`, `container` or `docker` from being started (`KinhinTestSupport.TestSandbox`).
 enum ProcessLaunchGuard {
-    /// Boxed: a bare closure read out of the `Mutex` comes back wrapped in another thunk each time, and after enough
-    /// launches calling it overflows the stack.
+    /// The closure is boxed: held directly, `Mutex` rewraps it on every read, so each launch would add two stack
+    /// frames to the next one until the stack overflowed (see the Style section of CONTRIBUTING.md).
     private struct Hook: Sendable {
         let check: @Sendable (Process) -> Void
     }
@@ -82,6 +82,7 @@ enum ProcessLaunchGuard {
     }
 
     static func check(_ process: Process) {
-        hook.withLock { $0 }?.check(process)
+        let hook = hook.withLock { $0 }
+        hook?.check(process)
     }
 }
