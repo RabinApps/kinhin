@@ -55,6 +55,10 @@
 
 - `kinhin task check` gives a shell builtin such as `set` or `echo` a found row with no version, instead of
   printing something like `set: --: invalid option` as the version of a builtin. A real tool keeps its version.
+- `kinhin task check` says that tools were not probed when the run failed before the probe could look for them (a VM
+  that cannot start, for example), instead of claiming that all of them were found.
+- `kinhin task check` no longer reports a shell function name, a `case` pattern or a word from a quoted string as a
+  missing tool, so a script that defines `build()` or writes `targets="docker and jq"` is not failed for it.
 - `kinhin status` and the menu bar app no longer warn that the forge API budget is running low when polling is slowed only because the fleet is idle ([#257](https://github.com/RabinApps/kinhin/issues/257)).
 - `kinhin mcp` answers each request as it arrives. Before, a reply was held back until the client closed stdin or had sent 64 KiB, so MCP clients that wait for each answer stalled.
 - `kinhin-toolchain install` of a Homebrew tool by a runner user that cannot write Homebrew (`kinhin-rN` on macOS) now fails at once and names `kinhin toolchains add`, instead of failing on a lock file.
