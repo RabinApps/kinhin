@@ -34,6 +34,8 @@ final class FakeTart: TartControlling, Sendable {
         /// What `rotateGuestHostKey` returns; nil models a controller without guest-agent support.
         /// A well-formed key by default: a strict instance does not boot without one.
         var hostKey: String? = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeGuestHostKey"
+        /// Models a controller built with `tart_softnet: true`.
+        var bootsWithSoftnet = false
         var runWithDiskCalls: [(name: String, isoPath: String)] = []
         var failNextClone = false
         /// Makes every `list()` throw, like `tart list` failing to launch.
@@ -75,6 +77,11 @@ final class FakeTart: TartControlling, Sendable {
     var vms: [String: TartVM] {
         get { state.withLock { $0.vms } }
         set { state.withLock { $0.vms = newValue } }
+    }
+
+    var bootsWithSoftnet: Bool {
+        get { state.withLock { $0.bootsWithSoftnet } }
+        set { state.withLock { $0.bootsWithSoftnet = newValue } }
     }
 
     var cloneCalls: [(source: String, name: String)] {

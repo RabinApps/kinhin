@@ -45,6 +45,8 @@ public enum TartError: LocalizedError {
 }
 
 public protocol TartControlling: Sendable {
+    /// Whether this controller boots every VM behind Softnet (`tart_softnet: true`). The default is false.
+    var bootsWithSoftnet: Bool { get }
     func list() async throws -> [TartVM]
     func clone(source: String, to name: String) async throws
     /// Configure a cloned VM before its first boot. Tart's memory value is MB.
@@ -101,6 +103,8 @@ public protocol TartControlling: Sendable {
 }
 
 public extension TartControlling {
+    var bootsWithSoftnet: Bool { false }
+
     func set(name: String, cpu: Int, memoryMB: Int) async throws {}
 
     func grow(name: String, diskGB: Int) async throws {}
@@ -128,6 +132,7 @@ public struct TartController: TartControlling {
     let shell: ShellRunning
     /// Boot VMs with `--net-softnet` (isolated from each other and the LAN).
     let softnet: Bool
+    public var bootsWithSoftnet: Bool { softnet }
     /// Where the guest SSH key lives; overridden by tests.
     var guestKeyDirectory = GuestSSHKey.defaultDirectory
     /// Shares `tart list` answers between callers (see `TartListCache`): one per tart binary for the

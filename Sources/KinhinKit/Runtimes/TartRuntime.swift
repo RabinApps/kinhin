@@ -37,6 +37,9 @@ struct TartRuntime: Runtime {
     /// connecting without host key verification, and the pause between asks.
     let hostKeyWindow: TimeInterval
     let hostKeyInterval: Duration
+    /// The VMs booted behind Softnet because their route requires it, for the
+    /// unverified-host-key warning.
+    private let softnetRequired = Locked<Set<String>>([])
     /// Private copies of the shared toolchain cache, one per instance (`ToolchainCacheLayers`).
     var cacheLayers = ToolchainCacheLayers()
     /// Instances provisioned under `isolation: strict`, whose SSH host key must be pinned.
@@ -58,7 +61,7 @@ struct TartRuntime: Runtime {
         sshReadyWindow: TimeInterval = 120,
         sshRetryInterval: Duration = .seconds(1), sshProbeInterval: Duration = .milliseconds(500),
         sshProbeGrace: TimeInterval = TartRuntime.defaultSSHProbeGrace,
-        hostKeyWindow: TimeInterval = 30, hostKeyInterval: Duration = .seconds(2),
+        hostKeyWindow: TimeInterval = GuestHostKeyPinning.defaultWindow, hostKeyInterval: Duration = .seconds(2),
         cacheLayers: ToolchainCacheLayers = ToolchainCacheLayers()
     ) {
         self.cacheLayers = cacheLayers
@@ -112,9 +115,7 @@ struct TartRuntime: Runtime {
             // Teardown only cancels this task without waiting for it, so a VM
             // whose stop lands in this window must not be started again.
             try Task.checkCancellation()
-            try await tart.run(
-                name: id, mounts: try await cacheMounts(id: id, route: route),
-                network: TartNetwork(route.isolation))
+            try await boot(id: id, route: route)
             return
         }
         // A rebuild of this image may be between deleting the old one and cloning the new one.
@@ -127,9 +128,16 @@ struct TartRuntime: Runtime {
         // `tart.run`, the fresh clone stays a stopped VM for teardown's stop
         // instead of outliving it.
         try Task.checkCancellation()
+        try await boot(id: id, route: route)
+    }
+
+    private func boot(id: String, route: RepoRoute) async throws {
+        let required = route.isolation.requiresSoftnet
         try await tart.run(
             name: id, mounts: try await cacheMounts(id: id, route: route),
             network: TartNetwork(route.isolation))
+        // Only after a boot that succeeded: a VM kinhin did not start is not known to be isolated.
+        if required { softnetRequired.withLock { _ = $0.insert(id) } }
     }
 
     /// The `--dir` shares for the VM: none, the private clone of the cache (the shared cache is only a seed that guests
@@ -162,7 +170,9 @@ struct TartRuntime: Runtime {
         // guest agent, so the registration script (runner tokens) only reaches
         // the VM that booted here, not another VM answering on its address.
         try await GuestHostKeyPinning.pin(
-            vm: id, tart: tart, ssh: ssh, window: min(hostKeyWindow, timeout), interval: hostKeyInterval,
+            vm: id, tart: tart, ssh: ssh,
+            softnet: tart.bootsWithSoftnet || softnetRequired.withLock { $0.contains(id) },
+            window: min(hostKeyWindow, timeout), interval: hostKeyInterval,
             required: strictInstances.withLock { $0.contains(id) })
         return ip
     }
@@ -287,6 +297,7 @@ struct TartRuntime: Runtime {
         // caller keeps the record instead of losing track of the disk; so does
         // cancellation, since the VM may still exist.
         await ssh.forgetHostKey(vm: id)
+        softnetRequired.withLock { _ = $0.remove(id) }
         do {
             try await tart.stop(name: id)
         } catch is CancellationError {

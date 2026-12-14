@@ -6,10 +6,12 @@ import XCTest
 
 /// Records pin / forget / unpinned notes instead of touching ssh or the disk.
 private final class PinSpy: SSHExecuting, Sendable {
-    private let state = Mutex((pinned: [String: String](), forgotten: [String](), unpinned: [String: String]()))
+    private let state = Mutex(
+        (pinned: [String: String](), forgotten: [String](), unpinned: [String: String](), softnet: [String: Bool]()))
     var pinned: [String: String] { state.withLock { $0.pinned } }
     var forgotten: [String] { state.withLock { $0.forgotten } }
     var unpinned: [String: String] { state.withLock { $0.unpinned } }
+    var softnet: [String: Bool] { state.withLock { $0.softnet } }
 
     func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws -> ShellResult {
         ShellResult(exitCode: 0, stdout: "", stderr: "")
@@ -17,7 +19,12 @@ private final class PinSpy: SSHExecuting, Sendable {
     func allowKeys(_ key: String) async throws {}
     func pinHostKey(vm: String, publicKey: String) async throws { state.withLock { $0.pinned[vm] = publicKey } }
     func forgetHostKey(vm: String) async { state.withLock { $0.forgotten.append(vm) } }
-    func noteHostKeyUnpinned(vm: String, reason: String) async { state.withLock { $0.unpinned[vm] = reason } }
+    func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {
+        state.withLock {
+            $0.unpinned[vm] = reason
+            $0.softnet[vm] = softnet
+        }
+    }
 }
 
 final class GuestHostKeyPinningTests: XCTestCase {
@@ -145,11 +152,39 @@ final class GuestHostKeyPinningTests: XCTestCase {
         let dir = try tempDirectory()
         let ssh = executor(FakeShell(), dir)
         let marker = dir.appendingPathComponent("marker")
-        await ssh.noteHostKeyUnpinned(vm: "kinhin-1", reason: "the guest agent did not answer")
+        await ssh.noteHostKeyUnpinned(vm: "kinhin-1", reason: "the guest agent did not answer", softnet: false)
         XCTAssertEqual(
             GuestHostKeyPinning.recordedFallback(marker: marker), "kinhin-1: the guest agent did not answer")
         try await ssh.pinHostKey(vm: "kinhin-2", publicKey: key)
         XCTAssertNil(GuestHostKeyPinning.recordedFallback(marker: marker))
+    }
+
+    func testEveryUnverifiedInstanceIsLogged() async throws {
+        let ssh = executor(FakeShell(), try tempDirectory())
+        let ids = (1...3).map { "kinhin-\($0)-\(UUID().uuidString)" }
+        for id in ids { await ssh.noteHostKeyUnpinned(vm: id, reason: "no agent", softnet: true) }
+        let warned = Log.snapshot(limit: 1000).filter { $0.level == "warn" }.map(\.component)
+        for id in ids { XCTAssertEqual(warned.filter { $0 == id }.count, 1, "no once-per-process limit") }
+    }
+
+    func testTheWarningOnlyAdvisesSoftnetForAVMBootedWithoutIt() {
+        let isolated = GuestHostKeyPinning.unpinnedWarning(reason: "no agent", softnet: true)
+        XCTAssertTrue(isolated.contains("connecting without host key verification"))
+        XCTAssertTrue(isolated.contains("runs behind Softnet"))
+        XCTAssertFalse(isolated.contains("set tart_softnet"))
+        let shared = GuestHostKeyPinning.unpinnedWarning(reason: "no agent", softnet: false)
+        XCTAssertTrue(shared.contains("set tart_softnet: true"))
+    }
+
+    func testDoctorDoesNotAdviseSoftnetWhenItIsAlreadyOn() throws {
+        var config = makeTestConfig()
+        config.tartSoftnet = true
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(
+                config: config, softnetInstalled: true, hostKeyUnpinned: "kinhin-1: no agent"))
+        let warning = try XCTUnwrap(section.warnings.first { $0.contains("host key could not be pinned") })
+        XCTAssertTrue(warning.contains("Softnet keeps other runner VMs off its network"))
+        XCTAssertFalse(warning.contains("tart_softnet: true"))
     }
 
     func testDoctorWarnsWhenTheHostKeyCouldNotBePinned() throws {
@@ -158,6 +193,7 @@ final class GuestHostKeyPinningTests: XCTestCase {
                 config: makeTestConfig(), softnetInstalled: true, hostKeyUnpinned: "kinhin-1: no agent"))
         XCTAssertEqual(section.hostKeyUnpinned, "kinhin-1: no agent")
         XCTAssertTrue(section.warnings.contains { $0.contains("host key could not be pinned") })
+        XCTAssertTrue(section.warnings.contains { $0.contains("set tart_softnet: true (docs/security.md)") })
         XCTAssertTrue(section.ok, "an advisory never blocks readiness")
         let clean = try XCTUnwrap(DoctorReportBuilder.securitySection(config: makeTestConfig(), softnetInstalled: true))
         XCTAssertNil(clean.hostKeyUnpinned)
@@ -186,6 +222,36 @@ final class GuestHostKeyPinningTests: XCTestCase {
         XCTAssertNotNil(ip, "an unverifiable host key never blocks the boot")
         XCTAssertTrue(ssh.pinned.isEmpty)
         XCTAssertNotNil(ssh.unpinned["kinhin-1"])
+        XCTAssertEqual(ssh.softnet["kinhin-1"], false)
+    }
+
+    func testTheRuntimeReportsSoftnetForAVMItsRouteOrControllerIsolates() async throws {
+        func reported(_ policy: IsolationPolicy, controller: Bool) async throws -> Bool? {
+            let tart = FakeTart()
+            tart.bootsWithSoftnet = controller
+            tart.hostKey = nil
+            let ssh = PinSpy()
+            let runtime = TartRuntime(tart: tart, bootTimeout: { 30 }, ssh: ssh)
+            let route = RepoRoute(
+                repo: "acme/web", image: "img", ephemeral: true, bootTimeout: 30, isolation: policy)
+            try await runtime.provision(id: "kinhin-1", route: route)
+            _ = try await runtime.awaitReady(id: "kinhin-1", timeout: 5)
+            return ssh.softnet["kinhin-1"]
+        }
+        // Not `strict`, which connects to no VM it cannot verify, so it never reaches the warning.
+        let isolated = IsolationPolicy.make(.shared, explicit: true).requiringSoftnet()
+        let none = IsolationPolicy.make(.off, explicit: true)
+        let fromRoute = try await reported(isolated, controller: false)
+        let fromController = try await reported(none, controller: true)
+        let neither = try await reported(none, controller: false)
+        XCTAssertEqual(fromRoute, true)
+        XCTAssertEqual(fromController, true)
+        XCTAssertEqual(neither, false)
+    }
+
+    func testBootsAndBakesWaitNinetySecondsForTheGuestAgent() {
+        XCTAssertEqual(TartRuntime(tart: FakeTart(), bootTimeout: { 300 }).hostKeyWindow, 90)
+        XCTAssertEqual(ImagePreparer(tart: FakeTart(), ssh: FakeSSH()).hostKeyWindow, 90)
     }
 
     func testAnAgentThatNeverAnswersFallsBackAfterTheWindow() async throws {
