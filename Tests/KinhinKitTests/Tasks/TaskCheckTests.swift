@@ -250,6 +250,25 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertTrue(report.summary.contains("run failed"), report.summary)
     }
 
+    func testARunThatFailsBeforeTheProbeSaysTheToolsWereNotProbed() {
+        let report = TaskCheckReport(
+            task: "t", runID: "r", checkedAt: TaskTestDates.utc("2026-01-02T03:04:05Z"),
+            tools: [.init(command: "set", state: .unknown), .init(command: "echo", state: .unknown)],
+            runStatus: .failed, runExitCode: nil, logTail: "")
+        XCTAssertEqual(report.notProbed, ["set", "echo"])
+        XCTAssertEqual(report.missing, [])
+        XCTAssertFalse(report.succeeded)
+        XCTAssertEqual(report.summary, "2 tools not probed · the run failed (exit ?)")
+    }
+
+    func testAMissingToolAndAnUnprobedOneAreBothReported() {
+        let report = TaskCheckReport(
+            task: "t", runID: "r", checkedAt: TaskTestDates.utc("2026-01-02T03:04:05Z"),
+            tools: [.init(command: "jq", state: .missing), .init(command: "docker", state: .unknown)],
+            runStatus: .failed, runExitCode: 127, logTail: "")
+        XCTAssertEqual(report.summary, "missing jq, 1 tool not probed · the run failed (exit 127)")
+    }
+
     func testTheReportSurvivesJSON() throws {
         let report = TaskCheckReport(
             task: "t", runID: "abc12345", checkedAt: TaskTestDates.utc("2026-01-02T03:04:05Z"),

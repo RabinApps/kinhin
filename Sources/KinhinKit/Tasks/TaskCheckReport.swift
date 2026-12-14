@@ -52,6 +52,9 @@ public struct TaskCheckReport: Codable, Sendable, Equatable {
     /// The commands the probe did not find.
     public var missing: [String] { tools.filter { $0.state == .missing }.map(\.command) }
 
+    /// The commands the probe never reached: the run failed before it, as a VM that cannot start does.
+    public var notProbed: [String] { tools.filter { $0.state == .unknown }.map(\.command) }
+
     /// Whether the check passed: every tool was found and the run succeeded.
     public var succeeded: Bool {
         guard runStatus == .succeeded else { return false }
@@ -65,12 +68,17 @@ public struct TaskCheckReport: Codable, Sendable, Equatable {
     public var summary: String {
         let count = tools.count
         let toolsPart: String
-        if count == 0 {
+        var parts: [String] = []
+        if !missing.isEmpty { parts.append("missing " + missing.joined(separator: ", ")) }
+        if !notProbed.isEmpty {
+            parts.append(notProbed.count == 1 ? "1 tool not probed" : "\(notProbed.count) tools not probed")
+        }
+        if !parts.isEmpty {
+            toolsPart = parts.joined(separator: ", ")
+        } else if count == 0 {
             toolsPart = "no tools named"
-        } else if missing.isEmpty {
-            toolsPart = count == 1 ? "1 tool found" : "all \(count) tools found"
         } else {
-            toolsPart = "missing " + missing.joined(separator: ", ")
+            toolsPart = count == 1 ? "1 tool found" : "all \(count) tools found"
         }
         let runPart: String
         switch runStatus {
