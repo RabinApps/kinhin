@@ -110,6 +110,28 @@ final class StrictSharedGuestTests: XCTestCase {
         XCTAssertEqual(records.first?.runners, 1)
     }
 
+    // MARK: - Doctor
+
+    func testDoctorReportsTheKeyTheJobSlotsAndWhatHoldsItDown() throws {
+        var cfg = config()
+        let posture = DoctorReportBuilder.isolationPosture(config: cfg)
+        XCTAssertEqual(posture.strictRunnersPerVM, 2)
+        XCTAssertEqual(posture.strictRunnersPerVMInForce, 2)
+        XCTAssertEqual(posture.strictSharedGuestHeldBy, [])
+        let slots = try XCTUnwrap(DoctorReportBuilder.capacitySection(config: cfg, host: testHost))
+        XCTAssertEqual(slots.jobSlots, slots.maxConcurrent * 2)
+        XCTAssertFalse(slots.runnersPerVMIgnored)
+
+        cfg.accounts = [.init(name: "lab", forge: .gitlab, scope: "acme/platform")]
+        let held = DoctorReportBuilder.isolationPosture(config: cfg)
+        XCTAssertEqual(held.strictRunnersPerVMInForce, 1)
+        XCTAssertEqual(held.strictSharedGuestHeldBy, ["lab"])
+
+        cfg.runnersPerVM = 3
+        let ignored = try XCTUnwrap(DoctorReportBuilder.capacitySection(config: cfg, host: testHost))
+        XCTAssertTrue(ignored.runnersPerVMIgnored, "strict still ignores runners_per_vm")
+    }
+
     // MARK: - Retiring
 
     private func record(_ id: String, runners: Int, mode: String = "strict") -> VMRecord {

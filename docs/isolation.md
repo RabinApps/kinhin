@@ -25,7 +25,7 @@ earlier releases did:
 
 | | `strict` (default) | `shared` | `none` |
 | --- | --- | --- | --- |
-| Runners per VM | 1 | `runners_per_vm` | `runners_per_vm` |
+| Runners per VM | 1, or `strict_runners_per_vm` ([weaker](#several-strict-runners-in-one-vm)) | `runners_per_vm` | `runners_per_vm` |
 | Jobs per instance | 1, whatever `vm.ephemeral` says ([exception](#one-job-per-instance-has-an-exception)) | as configured | as configured |
 | Tart Softnet | required; the VM does not boot without it, and reaches only DNS and DHCP on this Mac | `tart_softnet` | `tart_softnet` |
 | Shared toolchain cache | not mounted | a private copy per instance; writes are discarded | the cache itself, writable |
@@ -113,7 +113,7 @@ trust was about the old one.
 
 ### What `strict` does not change
 
-- **The job's rights inside the guest.** With one runner per VM, the job runs as the image's own user (`admin`, with
+- **The job's rights inside the guest.** With one runner per VM (and with several, as [separate users](#several-strict-runners-in-one-vm) that have no sudo), the job runs as the image's own user (`admin`, with
   passwordless sudo in the stock Tart images; `root` in a container). `strict` relies on the VM or container boundary.
 - **Some setups start nothing under `strict`:** an Azure DevOps or Bitbucket account, or one on an older Gitea or
   Forgejo server ([above](#forges-strict-refuses)), a `container` pool with `docker: true` or with `flags:` that widen
@@ -123,6 +123,50 @@ trust was about the old one.
   its own network (`kinhin-net-…`), removed with it, and its own [firewall](#the-network-of-a-strict-container).
 - **Docker runtimes** (Docker Desktop, OrbStack, Colima) still share one Linux kernel.
 - **Host routes** (`runtime: host`) are [not sandboxed](#ci-jobs-on-host-routes).
+
+### Several `strict` runners in one VM
+
+`strict` puts one job in one VM, so a hostile job has only its own guest to attack. That halves the concurrent macOS
+jobs Apple's two-VM limit allows. `strict_runners_per_vm` trades part of the boundary for them:
+
+```yaml
+isolation: strict            # or unset
+strict_runners_per_vm: 2     # 1 (the default) to 8
+```
+
+Each runner of the VM is its own guest user (`kinhin-r1`, `kinhin-r2`, …), takes one job and is never reused. **There is
+no VM boundary between those jobs, only a Unix user boundary.** It is off unless you set it, and `kinhin doctor` warns
+while it is on. It applies to Tart VMs (macOS and Linux) and to GitHub runners (not scale sets), Gitea and Forgejo.
+One account on any other forge holds every `strict` VM to one runner, and `kinhin doctor` names it. Apple containers
+stay at one. `runners_per_vm` plays no part under `strict`. Everything else `strict` does still applies: Softnet,
+no shared cache, no sudo for runner users, one job per runner.
+
+What kinhin does for the users:
+
+- Before any runner starts, it replaces the password of the guest's own user (`admin`) with a random one that is kept
+  nowhere. That user has passwordless `sudo`, and the stock Tart images give it a known password, so otherwise any
+  runner user could `su admin` and be root. If the password cannot be replaced and checked, the VM is not used.
+- When a runner's job is over and its siblings are still at work, kinhin kills every process of its user, removes the
+  files it owns in the shared temporary directories, and deletes the account and its home. This waits for a fresh
+  answer from the forge that the runner is gone, never the few-second cached list. If the user cannot be removed
+  cleanly, the VM is deleted, siblings' jobs included. When the last runner is done the VM goes, as for any `strict` VM.
+- There is no refill: a finished runner's slot stays empty until the VM is deleted. With 2 VMs and
+  `strict_runners_per_vm: 2`, up to 4 jobs run at once if they arrive together; jobs that arrive one by one do not fill a
+  second slot after the first runner is gone.
+- Lowering `strict_runners_per_vm` deletes idle instances built with more runners, once the forge confirms them idle.
+
+What a job in one of these VMs can still do to the job beside it:
+
+| Reachable | |
+| --- | --- |
+| The other user's files, credentials, keychain, processes' arguments and environment, signals | No: Unix permissions. Not attacked live yet ([what is verified](#what-is-verified)) |
+| The loopback and VM network | **Yes.** One network stack: a job can connect to the other's `localhost` services, take its ports and flood it |
+| `/tmp`, `/private/var/tmp` and other shared directories | **Yes.** It can plant files there and read what the other leaves world-readable |
+| Disk, memory, CPU and the process table | **Yes.** Nothing is limited per user: one job can starve the other |
+| `launchd` | Not checked. Runner users keep `launchd` (builds need it), unlike the [sandbox users](#a-separate-macos-user) |
+| The kernel | **Yes.** A privilege-escalation bug in macOS or Linux gives root in the VM: the other job's secrets (`GITHUB_TOKEN`, repository secrets) and every job that VM still takes. In a one-runner VM such a bug gains nothing |
+
+Use it for your own repositories and trusted contributors. Keep one runner per VM for code you do not trust.
 
 ## The network of a `strict` container
 
@@ -356,6 +400,7 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | TCP and UDP to this Mac through the gateway and at its own addresses, its LAN address included; TCP to its IPv6 addresses and IPv6 multicast; a second `strict` VM over IPv4, IPv6 and ping. The internet and SSH from the Mac still work (IPv6 does not, in either direction). IPv4 multicast was checked by hand | Nothing tried |
 | `strict` (Apple containers, `container` 1.7.1, Ubuntu 24.04) | Another instance's files, processes and ports; capabilities; mounts. As root: this Mac's addresses and gateway (TCP, UDP), private, link-local and a stand-in public host address, IPv6 multicast, raw and packet sockets, vsock, `nft` flush and add; a connection into the container from this Mac. Public DNS and HTTPS still work | Nothing found. A real LAN host was not probed |
+| `strict_runners_per_vm` (Tart, macOS guest) | **Not attacked yet.** The guest scripts are checked only against stand-ins for `dscl`, `pgrep` and the rest. `RunnerUsersHostileLiveTests` attacks a real VM and has not been run: `su admin` with the stock password before and after the lock, a sibling's files, keychain, process arguments and environment, signals, `su` to the sibling, `launchctl` against the sibling's and admin's domains, and what a removed user leaves behind | Nothing tried |
 | `strict` (Tart, Ubuntu guest, Softnet 0.26.0) | This Mac at its own addresses over IPv4 and IPv6, and a second `strict` VM over IPv4, IPv6 and ping. The internet still works | Nothing tried |
 | `strict` (Docker on Ubuntu 24.04 in a VM: Docker 29, rootful and rootless, arm64 and emulated amd64) | As root: the host's addresses (one on its loopback interface included), the bridge gateway, metadata, a sibling container, IPv4-mapped IPv6, ping, raw, packet and vsock sockets; flushing the rules; mounts and the Docker socket; a connection from a sibling. Public HTTPS still works | Nothing found. A real LAN host was not probed |
 

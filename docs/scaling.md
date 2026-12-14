@@ -300,6 +300,9 @@ runs as its own Unix user, with its own copy of the toolchain state ([Runner use
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`
 cover the _sum_ of the jobs you expect on one VM.
 
+Under `strict`, `strict_runners_per_vm` puts several runners in one Tart VM as separate guest users, without the VM
+boundary between those jobs ([Isolation](isolation.md#several-strict-runners-in-one-vm)).
+
 With a GitHub scale set (`scale_set:`), keep `runners_per_vm: 1`: GitHub does not hand a second job to another idle
 runner in the same VM, and the scaler counts those slots as capacity, so the job waits for the first one to finish
 ([details](forges/github.md#a-second-job-stays-queued-while-the-vm-has-idle-runners-runners_per_vm--1)).
