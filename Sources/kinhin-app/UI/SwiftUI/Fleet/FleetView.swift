@@ -45,18 +45,40 @@ struct FleetView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: Spacing.sm) {
-            Text("Fleet")
-                .typeStyle(.display)
-                .accessibilityAddTraits(.isHeader)
-            let chip = model.stateChip
-            Chip(verbatim: chip.text, tone: chip.tone)
-                .accessibilityIdentifier("fleet-state-chip")
-            Chip(verbatim: model.fleetModeBadge ?? "—", tone: .neutral)
-                .accessibilityIdentifier("fleet-mode-badge")
-            Spacer(minLength: Spacing.md)
-            controls
+        Reflow { stacked in
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    title
+                    HStack(spacing: Spacing.sm) {
+                        chips
+                        Spacer(minLength: Spacing.md)
+                        controls
+                    }
+                }
+            } else {
+                HStack(spacing: Spacing.sm) {
+                    title
+                    chips
+                    Spacer(minLength: Spacing.md)
+                    controls
+                }
+            }
         }
+    }
+
+    private var title: some View {
+        Text("Fleet")
+            .typeStyle(.display)
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var chips: some View {
+        let chip = model.stateChip
+        Chip(verbatim: chip.text, tone: chip.tone)
+            .accessibilityIdentifier("fleet-state-chip")
+        Chip(verbatim: model.fleetModeBadge ?? "—", tone: .neutral)
+            .accessibilityIdentifier("fleet-mode-badge")
     }
 
     /// Only the actions that apply (`FleetControls`): Start when stopped; Stop and Pause/Resume when running. While a
@@ -70,6 +92,7 @@ struct FleetView: View {
             if controls.isVisible(.stop) { controlButton(.stop, controls) { model.stopClicked() } }
             if controls.isVisible(.start) { controlButton(.start, controls, prominent: true) { model.startClicked() } }
         }
+        .fixedSize()
     }
 
     private func controlButton(
@@ -143,28 +166,53 @@ struct FleetView: View {
             if model.working.isEmpty {
                 StatusText(text: "No jobs running.")
             } else {
-                VStack(alignment: .leading, spacing: Spacing.sm) {
-                    ForEach(model.working, id: \.id) { row in
-                        HStack(spacing: Spacing.sm) {
-                            Text(verbatim: model.jobTitle(for: row)).typeStyle(.body)
-                            Spacer(minLength: Spacing.md)
-                            Text(verbatim: model.jobLocation(for: row))
-                                .typeStyle(.caption)
-                                .foregroundStyle(.secondary)
-                            // Every row is a busy VM, and a busy VM always opens its pipeline.
-                            Button("View job") { model.pipelineClicked(row.vmID) }
-                                .controlSize(.small)
-                                .accessibilityLabel("View job \(model.jobTitle(for: row))")
-                        }
-                        .padding(.horizontal, Spacing.md - 2)
-                        .padding(.vertical, Spacing.sm)
-                        .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
-                        .accessibilityElement(children: .contain)
+                Reflow { stacked in
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        ForEach(model.working, id: \.id) { jobRow($0, stacked: stacked) }
                     }
                 }
             }
         }
         .accessibilityIdentifier("fleet-current-jobs")
+    }
+
+    private func jobRow(_ row: FleetModel.JobRow, stacked: Bool) -> some View {
+        let title = Text(verbatim: model.jobTitle(for: row))
+            .typeStyle(.body)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        let location = Text(verbatim: model.jobLocation(for: row))
+            .typeStyle(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        // Every row is a busy VM, and a busy VM always opens its pipeline.
+        let view = Button("View job") { model.pipelineClicked(row.vmID) }
+            .controlSize(.small)
+            .accessibilityLabel("View job \(model.jobTitle(for: row))")
+        return Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    title
+                    HStack(spacing: Spacing.sm) {
+                        location
+                        Spacer(minLength: Spacing.md)
+                        view
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: Spacing.sm) {
+                    title
+                    Spacer(minLength: Spacing.md)
+                    location
+                    view
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.md - 2)
+        .padding(.vertical, Spacing.sm)
+        .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Queued work
@@ -209,7 +257,11 @@ struct FleetView: View {
     /// The waiting jobs, oldest first (first in, first out).
     @ViewBuilder
     private var queueList: some View {
-        ForEach(model.queueRows) { FleetQueueRow(model: model, row: $0) }
+        Reflow { stacked in
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                ForEach(model.queueRows) { FleetQueueRow(model: model, row: $0, stacked: stacked) }
+            }
+        }
         if model.queueOverflow > 0 {
             Text("… and \(model.queueOverflow) more").typeStyle(.caption).foregroundStyle(.secondary)
         }

@@ -40,16 +40,18 @@ struct RoutesCard: View {
     // MARK: - Routes
 
     private func routeRow(_ route: RuntimesModel.RouteDisplay) -> some View {
-        HStack(spacing: Spacing.sm) {
-            Text(verbatim: route.pattern)
-                .typeStyle(.body)
-                .fontWeight(.medium)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            if route.isWorkflow {
-                Text("(workflow)").typeStyle(.caption).foregroundStyle(.secondary)
+        AdaptiveRow { _ in
+            HStack(spacing: Spacing.sm) {
+                Text(verbatim: route.pattern)
+                    .typeStyle(.body)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if route.isWorkflow {
+                    Text("(workflow)").typeStyle(.caption).foregroundStyle(.secondary).fixedSize()
+                }
             }
-            Spacer(minLength: Spacing.sm)
+        } trailing: {
             Chip(verbatim: RuntimesModel.routeChipTitle(route.runtime), tone: .neutral)
             if route.runtime == .host { Chip("unisolated", tone: .error) }
             Button("Remove") { model.removeRoute(pattern: route.pattern) }

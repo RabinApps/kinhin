@@ -65,16 +65,23 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         return Outcome(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
     }
 
+    /// Records argv, then stays alive as a runner would. It first drops every inherited descriptor above stderr:
+    /// Foundation on Linux learns that the script exited from one of them, so a stub holding it open would make
+    /// `waitForExit` wait out the whole `sleep`.
+    private static let runningStub = """
+        #!/bin/bash
+        printf '%s\\n' "$@" > argv
+        for fd in /proc/$$/fd/*; do
+          fd=${fd##*/}
+          case $fd in *[!0-9]* | 0 | 1 | 2 | 255) ;; *) eval "exec $fd>&-" ;; esac
+        done
+        exec sleep 30
+        """
+
     /// A stub `runner.sh` that records one argv entry per line into `argv` in its working directory, then stays alive.
     private func writeStubRunner(_ body: String? = nil, at name: String = "runner.sh") throws -> URL {
         let url = scratch.appendingPathComponent(name)
-        let script =
-            body
-                ?? """
-                #!/bin/bash
-                printf '%s\\n' "$@" > argv
-                exec sleep 30
-                """
+        let script = body ?? Self.runningStub
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         return url
@@ -128,8 +135,7 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         let dir = scratch.appendingPathComponent("Application Support", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("runner.sh")
-        try "#!/bin/bash\nprintf '%s\\n' \"$@\" > argv\nexec sleep 30\n".write(
-            to: url, atomically: true, encoding: .utf8)
+        try Self.runningStub.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         let script = RunnerBootstrap.bitbucketRegistrationScript(
             runners: [("kinhin-1", "{ws}||{r}|cli|sec")], runtime: "macos",

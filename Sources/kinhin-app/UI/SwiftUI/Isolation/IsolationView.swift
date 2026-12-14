@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The Isolation page (`design/exports/isolation.png`).
 struct IsolationView: View {
+    @Environment(\.isCompactWindow) private var isCompact
     @Bindable var model: IsolationModel
 
     var body: some View {
@@ -46,7 +47,11 @@ struct IsolationView: View {
             title: "Isolation level",
             subtitle: "What a job or task can see and touch. Set in config.yaml.", layout: .fill
         ) {
-            HStack(alignment: .top, spacing: Spacing.sm) {
+            let layout =
+                isCompact
+                ? AnyLayout(VStackLayout(spacing: Spacing.sm))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.sm))
+            layout {
                 level(
                     Text("Virtual machine"), chip: Chip("Default", tone: .ok),
                     summary: Text("A fresh Tart VM or Apple container. The default, `isolation: strict`."),

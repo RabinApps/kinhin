@@ -40,6 +40,48 @@ final class MainWindowTabsTests: MainWindowTestCase {
         XCTAssertEqual(delegate.closeCalls, 1, "the app re-evaluates its activation policy and quit-on-close")
     }
 
+    // MARK: - Window size
+
+    /// `NSWindow.minSize` set directly is reset to zero when the hosting view lays out; the minimum has to come from the
+    /// SwiftUI root's frame. Laying the window out first is what makes this test catch that regression.
+    func testLaidOutWindowKeepsItsMinimumWidth() throws {
+        let window = try XCTUnwrap(self.window.window)
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.layoutIfNeeded()
+        XCTAssertEqual(window.contentMinSize.width, ShellLayout.minWindowWidth, "650pt wide, not the 0 of a reset")
+        XCTAssertEqual(
+            window.contentMinSize.height, ShellLayout.minWindowHeight, "the title bar's inset is not added on top")
+    }
+
+    func testDefaultSizeIsClampedToTheScreen() {
+        XCTAssertEqual(ShellLayout.defaultWindowSize(fitting: nil), ShellLayout.defaultWindowSize)
+        let small = ShellLayout.defaultWindowSize(fitting: CGRect(x: 0, y: 0, width: 800, height: 600))
+        XCTAssertEqual(small, CGSize(width: 800, height: 600))
+        let tiny = ShellLayout.defaultWindowSize(fitting: CGRect(x: 0, y: 0, width: 500, height: 300))
+        XCTAssertEqual(tiny, CGSize(width: ShellLayout.minWindowWidth, height: ShellLayout.minWindowHeight))
+    }
+
+    func testCompactWidthFoldsTheSidebarWithoutChangingTheSavedChoice() {
+        XCTAssertFalse(tabs.sidebarCollapsed)
+        tabs.windowWidthChanged(ShellLayout.compactBreakpoint - 1)
+        XCTAssertTrue(tabs.isCompact)
+        XCTAssertTrue(tabs.sidebarCollapsed, "compact forces the icon rail")
+        XCTAssertFalse(models.prefs.bool(forKey: MainTabsModel.sidebarCollapsedKey), "the preference is untouched")
+        tabs.toggleSidebar()
+        XCTAssertFalse(tabs.sidebarFolded, "the toggle does nothing while compact")
+        tabs.windowWidthChanged(ShellLayout.compactBreakpoint)
+        XCTAssertFalse(tabs.sidebarCollapsed, "widening restores the expanded sidebar")
+    }
+
+    func testCompactKeepsTheUsersFoldedChoiceForWhenTheWindowWidens() {
+        tabs.toggleSidebar()
+        tabs.windowWidthChanged(700)
+        XCTAssertTrue(tabs.sidebarCollapsed)
+        tabs.windowWidthChanged(1000)
+        XCTAssertTrue(tabs.sidebarCollapsed, "still folded: the user chose it")
+        XCTAssertTrue(models.prefs.bool(forKey: MainTabsModel.sidebarCollapsedKey))
+    }
+
     // MARK: - Section structure
 
     func testSectionsInSidebarOrder() {

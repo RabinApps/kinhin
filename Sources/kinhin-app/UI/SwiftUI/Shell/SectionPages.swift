@@ -18,11 +18,12 @@ struct PageHeaderStack<Content: View, Trailing: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            HStack(alignment: .center) {
+            AdaptiveRow { _ in
                 Text(verbatim: title)
                     .typeStyle(.display)
+                    .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Spacing.md)
+            } trailing: {
                 trailing
             }
             content
