@@ -341,7 +341,11 @@ enum CommandCatalog {
                     command: .imagePrune,
                     summary: "Sweep stale records and delete unused local images",
                     flags: [yesFlag],
-                    details: ["Configured images, the base_image and anything in use are never touched."]),
+                    details: [
+                        "Considers every local image of each runtime, not only the ones kinhin built.",
+                        "Configured images, the base_image, images any container uses (kinhin's or not) and the images "
+                            + "isolation: strict needs (the firewall images, Apple's init image) are never touched.",
+                    ]),
                 CommandSpec(
                     name: "digest",
                     command: .imageDigest,
