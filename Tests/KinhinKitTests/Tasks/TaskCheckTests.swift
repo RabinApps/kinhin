@@ -42,6 +42,48 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertFalse(script.contains("command -v fi"), script)
     }
 
+    func testAFunctionAndACasePatternAreNotTools() {
+        let script = TaskCheck.script(
+            for: task {
+                $0.run = """
+                    #!/bin/bash
+                    build() {
+                      jq . package.json
+                    }
+                    case "$1" in
+                      start|stop)
+                        docker start app
+                        ;;
+                      *)
+                        echo usage
+                        ;;
+                    esac
+                    build
+                    """
+            })
+        XCTAssertTrue(script.contains("command -v jq"), "a real tool keeps its row:\n\(script)")
+        XCTAssertTrue(script.contains("command -v docker"), script)
+        XCTAssertFalse(script.contains("command -v build"), "a function is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v start"), script)
+        XCTAssertFalse(script.contains("command -v stop"), script)
+    }
+
+    func testAQuotedValueIsNotACommand() {
+        let script = TaskCheck.script(
+            for: task {
+                $0.run = """
+                    #!/bin/bash
+                    targets="docker and jq are here"
+                    jq . package.json
+                    echo "please run: docker ps"
+                    """
+            })
+        XCTAssertTrue(script.contains("command -v jq"), "a real command keeps its row:\n\(script)")
+        XCTAssertFalse(script.contains("command -v and"), "a word from a quote is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v are"), script)
+        XCTAssertFalse(script.contains("command -v docker"), "a quoted word runs nothing:\n\(script)")
+    }
+
     func testACommandThatIsNotAPlainToolNameIsNotProbed() {
         let script = TaskCheck.script(for: task { $0.run = "node -v\n$(whoami)" })
         XCTAssertTrue(script.contains("command -v node"))

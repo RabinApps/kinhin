@@ -49,13 +49,18 @@ extension TaskAnalyzer {
                 language = languagesByInterpreter[interpreter]
             }
         }
+        // A script that defines `build()` and then calls `build` names no tool twice: the definition is not a
+        // command, and the call is the script's own shell, not the runner's PATH.
+        let functions = Set(lines.compactMap { functionName(in: String($0)) })
         var commands: [String] = []
         var tools: [TaskAnalysis.Tool] = []
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#"), !isCasePattern(trimmed) else { continue }
             for segment in segments(of: trimmed) {
-                guard let name = command(in: segment), !commands.contains(name) else { continue }
+                guard let name = command(in: segment), !commands.contains(name), !functions.contains(name) else {
+                    continue
+                }
                 commands.append(name)
                 if let tool = catalogTool(command: name, source: "the script calls \(name)") {
                     tools.append(tool)
@@ -69,6 +74,25 @@ extension TaskAnalyzer {
     /// `docker` reports the tool that broke the run, not only the tools the catalog knows.
     static func commands(in script: String) -> [String] {
         scriptFacts(script).commands
+    }
+
+    /// The name a line defines as a shell function (`build() {`, `function build {`), nil for any other line.
+    static func functionName(in line: String) -> String? {
+        var rest = Substring(line.drop(while: \.isWhitespace))
+        if rest.hasPrefix("function") {
+            let after = rest.dropFirst("function".count)
+            guard after.first?.isWhitespace == true else { return nil }
+            rest = after.drop(while: \.isWhitespace)
+        }
+        let name = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+        guard !name.isEmpty else { return nil }
+        let after = rest.dropFirst(name.count).drop(while: \.isWhitespace)
+        return after.hasPrefix("()") ? String(name) : nil
+    }
+
+    /// A line that is a `case` pattern (`start)`, `start|stop)`, `*)`), which runs nothing by itself.
+    static func isCasePattern(_ line: String) -> Bool {
+        line.hasSuffix(")") && !line.contains(where: \.isWhitespace)
     }
 
     /// One shell line cut at `&&`, `||`, `;` and `|`, so `npm ci && jq .` names both. A separator inside quotes is
@@ -107,9 +131,40 @@ extension TaskAnalyzer {
         return segments
     }
 
+    /// The words of one segment, quotes dropped: `targets="docker and jq"` is one word, so the words inside a
+    /// quoted value never look like commands.
+    static func words(in line: String) -> [String] {
+        var words: [String] = []
+        var current = ""
+        var quote: Character?
+        var started = false
+        for character in line {
+            if let open = quote {
+                if character == open { quote = nil } else { current.append(character) }
+                started = true
+                continue
+            }
+            if character == "'" || character == "\"" {
+                quote = character
+                started = true
+                continue
+            }
+            if character.isWhitespace {
+                if started { words.append(current) }
+                current = ""
+                started = false
+                continue
+            }
+            current.append(character)
+            started = true
+        }
+        if started { words.append(current) }
+        return words
+    }
+
     /// The first command of one shell segment, past a `NAME=value` prefix and the wrappers that take a command.
     static func command(in line: String) -> String? {
-        var tokens = line.split(whereSeparator: \.isWhitespace).map(String.init)
+        var tokens = words(in: line)
         while let first = tokens.first {
             if first.contains("="), !first.hasPrefix("=") {
                 tokens.removeFirst()
@@ -124,7 +179,6 @@ extension TaskAnalyzer {
         guard let first = tokens.first else { return nil }
         // `npm ci && npm test` names npm once; the punctuation after a command is not part of its name.
         let name = (first.contains("/") ? URL(fileURLWithPath: first).lastPathComponent : first)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "'\""))
             .trimmingCharacters(in: CharacterSet(charactersIn: ";&|()"))
         guard !name.isEmpty, !shellKeywords.contains(name) else { return nil }
         return name
