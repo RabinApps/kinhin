@@ -31,7 +31,7 @@ extension TaskAnalyzer {
 
     struct ScriptFacts: Equatable {
         var language: String?
-        /// Every command the script names, in order, whatever the catalog says about it.
+        /// Every command the script names that is a plain tool name, in order, whatever the catalog says about it.
         var commands: [String] = []
         /// The commands in `commands` that a catalog tool provides.
         var tools: [TaskAnalysis.Tool] = []
@@ -57,10 +57,10 @@ extension TaskAnalyzer {
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty, !trimmed.hasPrefix("#"), !isCasePattern(trimmed) else { continue }
-            for segment in segments(of: trimmed) {
-                guard let name = command(in: segment), !commands.contains(name), !functions.contains(name) else {
-                    continue
-                }
+            for words in wordsBySegment(in: trimmed) {
+                guard let name = firstCommand(of: words), !commands.contains(name),
+                    !functions.contains(name)
+                else { continue }
                 commands.append(name)
                 if let tool = catalogTool(command: name, source: "the script calls \(name)") {
                     tools.append(tool)
@@ -70,8 +70,8 @@ extension TaskAnalyzer {
         return ScriptFacts(language: language, commands: commands, tools: tools)
     }
 
-    /// The commands a script names, catalog tool or not. The check probes these, so a script that calls `jq` or
-    /// `docker` reports the tool that broke the run, not only the tools the catalog knows.
+    /// The commands a script names, catalog tool or not. The check probes these as they are, so a script that calls
+    /// `jq` or `docker` reports the tool that broke the run, not only the tools the catalog knows.
     static func commands(in script: String) -> [String] {
         scriptFacts(script).commands
     }
@@ -95,93 +95,75 @@ extension TaskAnalyzer {
         line.hasSuffix(")") && !line.contains(where: \.isWhitespace)
     }
 
-    /// One shell line cut at `&&`, `||`, `;` and `|`, so `npm ci && jq .` names both. A separator inside quotes is
-    /// text, not a separator.
-    static func segments(of line: String) -> [String] {
-        var segments: [String] = []
-        var current = ""
+    /// The words of one shell line, grouped by command: the line is cut at `&&`, `||`, `;`, `|` and `&`, and a quote
+    /// keeps its text in one word, so `targets="docker and jq"` names no command and a quoted separator cuts nothing.
+    static func wordsBySegment(in line: String) -> [[String]] {
+        var segments: [[String]] = []
+        var words: [String] = []
+        var word = ""
+        var started = false
         var quote: Character?
         var index = line.startIndex
         while index < line.endIndex {
             let character = line[index]
             let next = line.index(after: index)
             if let open = quote {
-                if character == open { quote = nil }
-                current.append(character)
-                index = next
-                continue
-            }
-            if character == "'" || character == "\"" {
+                if character == open { quote = nil } else { word.append(character) }
+                started = true
+            } else if character == "'" || character == "\"" {
                 quote = character
-                current.append(character)
-                index = next
-                continue
+                started = true
+            } else if character.isWhitespace {
+                if started { words.append(word) }
+                word = ""
+                started = false
+            } else if character == ";" || character == "|" || character == "&" {
+                if started { words.append(word) }
+                word = ""
+                started = false
+                segments.append(words)
+                words = []
+                // `&&` and `||` cut the line once.
+                if line[next...].first == character {
+                    index = line.index(after: next)
+                    continue
+                }
+            } else {
+                word.append(character)
+                started = true
             }
-            let pair = line[index..<line.endIndex].prefix(2)
-            if character == ";" || character == "|" || pair == "&&" || pair == "||" {
-                segments.append(current)
-                current = ""
-                index = line.index(index, offsetBy: pair == "&&" || pair == "||" ? 2 : 1)
-                continue
-            }
-            current.append(character)
             index = next
         }
-        segments.append(current)
+        if started { words.append(word) }
+        segments.append(words)
         return segments
     }
 
-    /// The words of one segment, quotes dropped: `targets="docker and jq"` is one word, so the words inside a
-    /// quoted value never look like commands.
-    static func words(in line: String) -> [String] {
-        var words: [String] = []
-        var current = ""
-        var quote: Character?
-        var started = false
-        for character in line {
-            if let open = quote {
-                if character == open { quote = nil } else { current.append(character) }
-                started = true
-                continue
-            }
-            if character == "'" || character == "\"" {
-                quote = character
-                started = true
-                continue
-            }
-            if character.isWhitespace {
-                if started { words.append(current) }
-                current = ""
-                started = false
-                continue
-            }
-            current.append(character)
-            started = true
-        }
-        if started { words.append(current) }
-        return words
-    }
-
-    /// The first command of one shell segment, past a `NAME=value` prefix and the wrappers that take a command.
-    static func command(in line: String) -> String? {
-        var tokens = words(in: line)
-        while let first = tokens.first {
+    /// The command a segment runs: its first word, past a `NAME=value` prefix and the wrappers that take a command.
+    static func firstCommand(of words: [String]) -> String? {
+        var words = words
+        while let first = words.first {
             if first.contains("="), !first.hasPrefix("=") {
-                tokens.removeFirst()
+                words.removeFirst()
                 continue
             }
-            if ["sudo", "env", "time", "nohup", "command", "exec", "xcrun"].contains(first) {
-                tokens.removeFirst()
+            if wrappers.contains(first) {
+                words.removeFirst()
                 continue
             }
             break
         }
-        guard let first = tokens.first else { return nil }
-        // `npm ci && npm test` names npm once; the punctuation after a command is not part of its name.
+        guard let first = words.first else { return nil }
         let name = (first.contains("/") ? URL(fileURLWithPath: first).lastPathComponent : first)
-            .trimmingCharacters(in: CharacterSet(charactersIn: ";&|()"))
-        guard !name.isEmpty, !shellKeywords.contains(name) else { return nil }
+            .trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+        guard !name.isEmpty, !shellKeywords.contains(name), isToolName(name) else { return nil }
         return name
+    }
+
+    /// A command the probe may run: a plain tool name, never a shell word.
+    static func isToolName(_ command: String) -> Bool {
+        !command.isEmpty
+            && command.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._+-".contains($0)) }
     }
 
     static func interpreter(of shebang: String) -> String? {
@@ -197,8 +179,11 @@ extension TaskAnalyzer {
     /// report them missing.
     static let shellKeywords: Set<String> = [
         "if", "then", "else", "elif", "fi", "for", "while", "until", "select", "do", "done", "case", "esac", "in",
-        "function", "{", "}", "!", "[[", "]]",
+        "function",
     ]
+
+    /// Words that take the command after them: `jq` after one of these is the command that runs.
+    static let wrappers: Set<String> = ["sudo", "env", "time", "nohup", "command", "exec", "xcrun"]
 
     static let languagesByExtension: [String: String] = [
         "sh": "Shell", "bash": "Shell", "zsh": "Shell", "py": "Python", "js": "JavaScript",

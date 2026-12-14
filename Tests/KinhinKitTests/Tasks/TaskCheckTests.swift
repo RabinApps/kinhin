@@ -50,6 +50,9 @@ final class TaskCheckTests: XCTestCase {
                     build() {
                       jq . package.json
                     }
+                    function deploy {
+                      docker start app
+                    }
                     case "$1" in
                       start|stop)
                         docker start app
@@ -64,6 +67,8 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertTrue(script.contains("command -v jq"), "a real tool keeps its row:\n\(script)")
         XCTAssertTrue(script.contains("command -v docker"), script)
         XCTAssertFalse(script.contains("command -v build"), "a function is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v function"), script)
+        XCTAssertFalse(script.contains("command -v deploy"), script)
         XCTAssertFalse(script.contains("command -v start"), script)
         XCTAssertFalse(script.contains("command -v stop"), script)
     }
