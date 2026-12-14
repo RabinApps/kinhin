@@ -70,13 +70,17 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .docker).runMode, .unavailable)
     }
 
-    func testAVMTaskFromTheSheetNamesNoRuntime() throws {
+    func testAVMTaskFromTheSheetRunsInATartVMUnlessTheSheetSaysContainer() throws {
         let form = NewTaskForm()
         form.name = "job"
         form.command = "true"
         form.mode = .virtualMachine
         XCTAssertEqual(try form.definition().runMode, .virtualMachine)
-        XCTAssertNil(try form.definition().runtime)
+        XCTAssertEqual(try form.definition().runtime, .tart, "the runtime picker starts on Tart")
+        form.runtime = .container
+        form.image = "kinhin-ci-linux"
+        XCTAssertEqual(try form.definition().runtime, .container)
+        XCTAssertEqual(try form.definition().image, "kinhin-ci-linux")
     }
 
     func testTheSheetDefaultsToWhatATaskWithNoRuntimeGets() {
@@ -125,6 +129,84 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(model.shownRun?.id, "r1")
         XCTAssertTrue(model.detail.logTruncated)
         XCTAssertTrue(model.detail.log.hasSuffix("line 600"))
+    }
+
+    // MARK: - Analyze and check
+
+    private func analysis(_ path: String) -> TaskAnalysis {
+        TaskAnalysis(
+            source: path, name: "deploy", run: "echo hi", runtime: .container, image: "kinhin-ci-linux",
+            isolation: .strict, profile: .node, network: [], timeout: 1_800, languages: ["Shell"],
+            tools: [.init(command: "npm", spec: "node@22", verify: "node --version", source: "the script")],
+            warnings: ["a warning"])
+    }
+
+    func testChoosingASourceFillsTheSheetIn() async throws {
+        let file = root.appendingPathComponent("deploy.sh")
+        try "#!/bin/bash\nnpm test\n".write(to: file, atomically: true, encoding: .utf8)
+        let proposed = analysis(file.path)
+        model.pickSource = { file }
+        model.analyze = { url in
+            guard url == file else { throw TaskError.unreadableSource(url, "wrong file") }
+            return proposed
+        }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        await model.chooseSource(for: form)
+
+        XCTAssertEqual(form.name, "deploy")
+        XCTAssertEqual(form.command, "echo hi")
+        XCTAssertEqual(form.mode, .virtualMachine)
+        XCTAssertEqual(form.runtime, .container)
+        XCTAssertEqual(form.image, "kinhin-ci-linux")
+        XCTAssertEqual(form.timeoutMinutes, 30)
+        XCTAssertEqual(form.analysis?.tools.map(\.command), ["npm"])
+        XCTAssertFalse(form.isAnalyzing)
+        XCTAssertNil(form.analysisError)
+        XCTAssertEqual(try form.definition().run, "echo hi")
+    }
+
+    func testAFailedAnalysisKeepsTheSheetOpenWithTheReason() async throws {
+        let root = self.root!
+        model.pickSource = { root }
+        model.analyze = { url in throw TaskError.unsupportedSource(url, "the file is binary") }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        await model.chooseSource(for: form)
+        XCTAssertNotNil(form.analysisError)
+        XCTAssertNil(form.analysis)
+        XCTAssertFalse(form.isAnalyzing)
+    }
+
+    func testCheckingTheSheetRunsItOnceAndShowsTheTools() async throws {
+        let report = TaskCheckReport(
+            task: "deploy", runID: "r1", checkedAt: Date(),
+            tools: [.init(command: "npm", state: .missing)], runStatus: .succeeded, runExitCode: 0, logTail: "")
+        let seen = Locked<[String]>([])
+        model.check = { _, commands in
+            seen.withLock { $0.append(contentsOf: commands) }
+            return report
+        }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.apply(analysis(root.path))
+        await model.check(form: form)
+
+        XCTAssertEqual(seen.withLock { $0 }, ["npm"], "the checked task probes the analyzed tools")
+        XCTAssertEqual(form.checkReport?.missing, ["npm"])
+        XCTAssertFalse(form.isChecking)
+    }
+
+    func testCheckingTheTaskOnScreenKeepsItsReport() async throws {
+        await add("job")
+        model.select("job")
+        let report = TaskCheckReport(
+            task: "job", runID: "r2", checkedAt: Date(), tools: [.init(command: "node", state: .found)],
+            runStatus: .succeeded, runExitCode: 0, logTail: "")
+        model.check = { _, _ in report }
+        await model.checkSelected()
+        XCTAssertEqual(model.detailCheck?.runID, "r2")
+        XCTAssertFalse(model.isChecking)
     }
 
     func testAStoppedDaemonIsReported() async {

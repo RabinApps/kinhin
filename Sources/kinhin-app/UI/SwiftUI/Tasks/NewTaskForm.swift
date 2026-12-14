@@ -2,7 +2,9 @@ import Foundation
 import KinhinKit
 import Observation
 
-/// What is typed into the New Task sheet, validated by the same rules as a `tasks:` entry (`TaskDraft`).
+/// What is typed into the New Task sheet, validated by the same rules as a `tasks:` entry (`TaskDraft`). A chosen file
+/// or folder fills the fields in through `apply(_:)`; every one of them stays editable, and the check runs whatever the
+/// fields currently say.
 @MainActor
 @Observable
 final class NewTaskForm: Identifiable {
@@ -18,10 +20,71 @@ final class NewTaskForm: Identifiable {
     var missed = TaskMissedPolicy.skip
     /// The three modes an executor exists for. Defaults to what a task that names no runtime gets in config.yaml.
     var mode = TaskRunMode.virtualMachine
+    /// The runtime a VM task uses. The sandbox and unisolated modes decide their own.
+    var runtime = TaskRuntimeKind.tart
+    var image = ""
+    var profile = SandboxProfile.generic
+    var network = ""
     var consent = false
     var timeoutMinutes = 30
     var retries = 0
     var saveError: String?
+
+    // MARK: - Source and check
+
+    /// The file or folder the fields were built from, when one was picked.
+    private(set) var sourceURL: URL?
+    /// What the analyzer proposes: its evidence and warnings stay on screen next to the fields.
+    private(set) var analysis: TaskAnalysis?
+    private(set) var isAnalyzing = false
+    var analysisError: String?
+    private(set) var checkReport: TaskCheckReport?
+    private(set) var isChecking = false
+    var checkError: String?
+
+    /// Fills the fields from an analysis. The name is only replaced while it is still the analyzer's own suggestion
+    /// (or empty), so a name the user typed survives a second pick.
+    func apply(_ analysis: TaskAnalysis) {
+        let previousName = self.analysis?.name
+        self.analysis = analysis
+        sourceURL = URL(fileURLWithPath: analysis.source)
+        if name.isEmpty || name == previousName { name = analysis.name }
+        command = analysis.run
+        switch analysis.isolation {
+        case .none: mode = .unisolated
+        case .strict, .shared:
+            mode = analysis.runtime == .sandboxed ? .sandboxed : .virtualMachine
+        }
+        if analysis.runtime != .sandboxed { runtime = analysis.runtime }
+        image = analysis.image ?? ""
+        profile = analysis.profile
+        network = analysis.network.joined(separator: ", ")
+        timeoutMinutes = max(1, Int(analysis.timeout / 60))
+        checkReport = nil
+        checkError = nil
+        analysisError = nil
+    }
+
+    func analysisStarted(_ url: URL) {
+        sourceURL = url
+        isAnalyzing = true
+        analysisError = nil
+    }
+
+    func analysisFinished() { isAnalyzing = false }
+
+    func checkStarted() {
+        isChecking = true
+        checkError = nil
+    }
+
+    func checkFinished(_ report: TaskCheckReport?, error: String?) {
+        isChecking = false
+        checkReport = report
+        checkError = error
+    }
+
+    // MARK: - Validation
 
     func draft() -> TaskDraft {
         var draft = TaskDraft()
@@ -37,14 +100,27 @@ final class NewTaskForm: Identifiable {
         switch mode {
         case .unisolated: draft.isolation = TaskIsolation.none.rawValue
         // `strict` runs sandboxed only when the runtime says so; without a runtime it gets a fresh VM.
-        case .sandboxed: draft.runtime = TaskRuntimeKind.sandboxed.rawValue
-        case .virtualMachine, .unavailable: break
+        case .sandboxed:
+            draft.runtime = TaskRuntimeKind.sandboxed.rawValue
+            if profile != .generic { draft.profile = profile.rawValue }
+            draft.network = Self.hosts(network)
+        case .virtualMachine:
+            draft.runtime = runtime.rawValue
+            let trimmed = image.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty { draft.image = trimmed }
+        case .unavailable:
+            break
         }
         draft.timeout = "\(timeoutMinutes)m"
         draft.retries = retries
         draft.concurrency = concurrency.rawValue
         draft.missed = missed.rawValue
         return draft
+    }
+
+    /// Host names typed as `a, b` or `a b`.
+    static func hosts(_ text: String) -> [String] {
+        text.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init).filter { !$0.isEmpty }
     }
 
     func definition() throws -> TaskDefinition { try draft().definition() }
@@ -63,6 +139,8 @@ final class NewTaskForm: Identifiable {
     var canAdd: Bool {
         !name.isEmpty && !command.isEmpty && problem == nil && (mode != .unisolated || consent)
     }
+
+    // MARK: - Schedule preview
 
     /// The next slots of the schedule being typed, empty when it is not valid yet.
     func upcoming(after date: Date = Date(), count: Int = 3) -> [Date] {

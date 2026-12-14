@@ -59,6 +59,10 @@ enum TaskText {
             return String(
                 localized: "missed → run once", bundle: .l10n,
                 comment: "What started a task run: catching up after a missed slot")
+        case .check:
+            return String(
+                localized: "check", bundle: .l10n,
+                comment: "What started a task run: a check run from the task page")
         }
     }
 

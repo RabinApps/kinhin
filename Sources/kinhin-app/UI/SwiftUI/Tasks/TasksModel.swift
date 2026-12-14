@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import KinhinKit
 import Observation
@@ -50,6 +51,23 @@ final class TasksModel {
     @ObservationIgnored var now: () -> Date = { Date() }
     @ObservationIgnored var onOpenDaemonSettings: () -> Void = {}
     @ObservationIgnored var onOpenConfig: () -> Void = {}
+    /// Pick the file or folder a task is built from. Tests inject a stub; the app uses `NSOpenPanel`.
+    @ObservationIgnored var pickSource: () async -> URL? = { @MainActor in
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK else { return nil }
+        return panel.url
+    }
+    /// Analyze a file or folder. Injectable so the sheet's tests never read a real checkout.
+    @ObservationIgnored var analyze: @Sendable (URL) async throws -> TaskAnalysis = { url in
+        try await TaskAnalyzer.live().analyze(TaskSource.inspect(url))
+    }
+    /// Run a task once on its runner. Injectable so a test never starts a VM.
+    @ObservationIgnored var check: @Sendable (TaskDefinition, [String]) async -> TaskCheckReport = { task, commands in
+        await TaskCheck.live().run(task, commands: commands)
+    }
 
     private(set) var rows: [Row] = []
     private(set) var stats = Stats()
@@ -63,6 +81,10 @@ final class TasksModel {
     private(set) var detail = Detail()
     /// The New Task sheet, while it is up.
     var form: NewTaskForm?
+    /// The check of the task on screen, and whether one is running.
+    private(set) var detailCheck: TaskCheckReport?
+    private(set) var isChecking = false
+    var checkError: String?
 
     var selectedRow: Row? { rows.first { $0.id == selected } }
 
@@ -159,6 +181,8 @@ final class TasksModel {
         selected = task
         detail = Detail()
         actionError = nil
+        detailCheck = nil
+        checkError = nil
         Task { await loadDetail() }
     }
 
@@ -184,6 +208,46 @@ final class TasksModel {
         } catch {
             actionError = error.localizedDescription
         }
+        await reload()
+    }
+
+    // MARK: - Analyze and check
+
+    /// Picks a file or folder, analyzes it, and fills the sheet's fields in. The sheet stays open with the reason when
+    /// the source cannot be read.
+    func chooseSource(for form: NewTaskForm) async {
+        guard let url = await pickSource() else { return }
+        form.analysisStarted(url)
+        do {
+            form.apply(try await analyze(url))
+        } catch {
+            form.analysisError = error.localizedDescription
+        }
+        form.analysisFinished()
+    }
+
+    /// Runs the task the sheet describes once on its runner. The task is not saved: a check proves the runner, it does
+    /// not add anything to the config.
+    func check(form: NewTaskForm) async {
+        guard !form.isChecking, !form.isAnalyzing else { return }
+        form.checkStarted()
+        do {
+            let task = try form.definition()
+            let commands = form.analysis?.tools.map(\.command) ?? TaskAnalyzer.toolCommands(in: task.run)
+            form.checkFinished(await check(task, commands), error: nil)
+        } catch {
+            form.checkFinished(nil, error: error.localizedDescription)
+        }
+    }
+
+    /// Runs the task on screen once on its runner. A check is a real run, so its record and log join the history.
+    func checkSelected() async {
+        guard let row = selectedRow, !isChecking else { return }
+        isChecking = true
+        checkError = nil
+        let report = await check(row.task, TaskAnalyzer.toolCommands(in: row.task.run))
+        detailCheck = report
+        isChecking = false
         await reload()
     }
 

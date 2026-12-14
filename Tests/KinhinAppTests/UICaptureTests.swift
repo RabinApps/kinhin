@@ -44,6 +44,11 @@ final class UICaptureTests: MainWindowTestCase {
     func testCaptureEverything() async throws {
         try XCTSkipIf(outputFolder.isEmpty, "set KINHIN_CAPTURE_OUT (scripts/capture-ui.sh does) to render the screens")
         try FileManager.default.createDirectory(atPath: outputFolder, withIntermediateDirectories: true)
+        // The models build here look at tart, container and docker; a real one would reach this Mac's tools.
+        useFakeRuntimeProbes()
+        // A sheet's error path shows an alert, and a modal one would block the capture.
+        AlertKit.runModal = { _ in .alertFirstButtonReturn }
+        addTeardownBlock { @MainActor in AlertKit.runModal = { $0.runModal() } }
 
         fleet.status = Self.demoStatus()
         fleet.environment.configURL = Paths.config
@@ -141,6 +146,31 @@ final class UICaptureTests: MainWindowTestCase {
         return form
     }
 
+    /// The sheet after a file was analyzed, with a check that found one tool missing: the states the redesign adds.
+    private static func sampleAnalyzedForm() -> NewTaskForm {
+        let form = NewTaskForm()
+        form.apply(
+            TaskAnalysis(
+                source: "/Users/alex/Projects/acme-web/.nvmrc", name: "nvmrc",
+                run: "# kinhin: copied from .nvmrc\n20", runtime: .container, image: "kinhin-ci-linux",
+                isolation: .strict, profile: .node, network: [], timeout: 1_800, languages: ["JavaScript"],
+                tools: [
+                    .init(command: "node", spec: "node@20", verify: "node --version", source: ".nvmrc"),
+                    .init(command: "pnpm", spec: "pnpm@9", verify: "pnpm --version", source: "packageManager"),
+                ], warnings: ["Full Xcode is needed: prepare the image from a base that includes it."]))
+        form.command = "pnpm install --frozen-lockfile\npnpm test"
+        form.checkStarted()
+        form.checkFinished(
+            TaskCheckReport(
+                task: "nvmrc", runID: "a91c2b3d", checkedAt: Date(),
+                tools: [
+                    .init(command: "node", state: .found, version: "v20.11.1"),
+                    .init(command: "pnpm", state: .missing),
+                ], runStatus: .failed, runExitCode: 127, logTail: "sh: pnpm: command not found"),
+            error: nil)
+        return form
+    }
+
     // MARK: - Pages
 
     private var pages: [Page] {
@@ -233,10 +263,23 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
-        sheets.append(("new-task", AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task",
+                AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         let unisolated = Self.sampleForm()
         unisolated.mode = .unisolated
-        sheets.append(("new-task-none", AnyView(NewTaskSheet(form: unisolated, add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task-none",
+                AnyView(NewTaskSheet(form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        sheets.append(
+            (
+                "new-task-analyzed",
+                AnyView(NewTaskSheet(form: Self.sampleAnalyzedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
             let host = NSHostingView(rootView: view)

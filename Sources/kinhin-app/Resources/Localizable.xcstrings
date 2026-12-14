@@ -295,335 +295,6 @@
         }
       }
     },
-    "No longer in the Keychain: %@." : {
-      "comment" : "Diagnostics Keychain repair status; %@ lists deleted accounts",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يعد موجودًا في Keychain: %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht mehr im Schlüsselbund: %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya no están en el Llavero: %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Absents du trousseau désormais : %@."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כבר לא נמצאים ב-Keychain: %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non più nel Portachiavi: %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーチェーンに存在しなくなった項目: %@。"
-          }
-        }
-      }
-    },
-    "Prompt read %lld of %lld item(s). Could not verify in a new process." : {
-      "comment" : "Diagnostics Keychain repair status; counts and verification result",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تمت قراءة %1$lld من %2$lld من العناصر عبر مطالبة الوصول. تعذّر التحقق في عملية جديدة."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld Objekten über die Abfrage gelesen. Überprüfung in einem neuen Prozess nicht möglich."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leídos %1$lld de %2$lld elementos mediante la solicitud. No se pudo verificar en un proceso nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld élément(s) sur %2$lld lus via la demande d’accès. Vérification impossible dans un nouveau processus."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld מתוך %2$lld פריטים נקראו דרך בקשת הגישה. לא ניתן היה לאמת בתהליך חדש."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letti %1$lld di %2$lld elementi tramite la richiesta. Impossibile verificare in un nuovo processo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認ダイアログで %2$lld 件中 %1$lld 件を読み取りました。新しいプロセスで検証できませんでした。"
-          }
-        }
-      }
-    },
-    "Prompt read %lld of %lld item(s). Could not verify in a new process: %@" : {
-      "comment" : "Diagnostics Keychain repair status; counts and verification error",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تمت قراءة %1$lld من %2$lld من العناصر عبر مطالبة الوصول. تعذّر التحقق في عملية جديدة: %3$@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld Objekten über die Abfrage gelesen. Überprüfung in einem neuen Prozess nicht möglich: %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leídos %1$lld de %2$lld elementos mediante la solicitud. No se pudo verificar en un proceso nuevo: %3$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld élément(s) sur %2$lld lus via la demande d’accès. Vérification impossible dans un nouveau processus : %3$@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld מתוך %2$lld פריטים נקראו דרך בקשת הגישה. לא ניתן היה לאמת בתהליך חדש: %3$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letti %1$lld di %2$lld elementi tramite la richiesta. Impossibile verificare in un nuovo processo: %3$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認ダイアログで %2$lld 件中 %1$lld 件を読み取りました。新しいプロセスで検証できませんでした: %3$@"
-          }
-        }
-      }
-    },
-    "Prompt read %lld of %lld item(s); prompt failed for: %@. Could not verify in a new process. Click Always Allow on each prompt and run again." : {
-      "comment" : "Diagnostics Keychain repair status; counts and failed accounts",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تمت قراءة %1$lld من %2$lld من العناصر؛ فشلت المطالبة لـ: %3$@. تعذّر التحقق في عملية جديدة. انقر على «السماح دائمًا» في كل مطالبة ثم أعد المحاولة."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld Objekten gelesen; Abfrage fehlgeschlagen für: %3$@. Überprüfung in einem neuen Prozess nicht möglich. Klicke bei jeder Abfrage auf „Immer erlauben“ und versuche es erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leídos %1$lld de %2$lld elementos; la solicitud falló para: %3$@. No se pudo verificar en un proceso nuevo. Haz clic en «Permitir siempre» en cada solicitud y vuelve a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld élément(s) sur %2$lld lus ; la demande a échoué pour : %3$@. Vérification impossible dans un nouveau processus. Cliquez sur « Toujours autoriser » à chaque demande et recommencez."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld מתוך %2$lld פריטים נקראו; בקשת הגישה נכשלה עבור: %3$@. לא ניתן היה לאמת בתהליך חדש. לחצו על ״אפשר תמיד״ בכל בקשה והפעילו שוב."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letti %1$lld di %2$lld elementi; richiesta non riuscita per: %3$@. Impossibile verificare in un nuovo processo. Fai clic su “Consenti sempre” in ogni richiesta e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld 件中 %1$lld 件を読み取りました。確認に失敗した項目: %3$@。新しいプロセスで検証できませんでした。各ダイアログで「常に許可」をクリックして、もう一度実行してください。"
-          }
-        }
-      }
-    },
-    "Prompt read %lld of %lld item(s); prompt failed for: %@. Could not verify in a new process: %@" : {
-      "comment" : "Diagnostics Keychain repair status; counts, failed accounts and verification error",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تمت قراءة %1$lld من %2$lld من العناصر؛ فشلت المطالبة لـ: %3$@. تعذّر التحقق في عملية جديدة: %4$@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld Objekten gelesen; Abfrage fehlgeschlagen für: %3$@. Überprüfung in einem neuen Prozess nicht möglich: %4$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leídos %1$lld de %2$lld elementos; la solicitud falló para: %3$@. No se pudo verificar en un proceso nuevo: %4$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld élément(s) sur %2$lld lus ; la demande a échoué pour : %3$@. Vérification impossible dans un nouveau processus : %4$@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld מתוך %2$lld פריטים נקראו; בקשת הגישה נכשלה עבור: %3$@. לא ניתן היה לאמת בתהליך חדש: %4$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letti %1$lld di %2$lld elementi; richiesta non riuscita per: %3$@. Impossibile verificare in un nuovo processo: %4$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld 件中 %1$lld 件を読み取りました。確認に失敗した項目: %3$@。新しいプロセスで検証できませんでした: %4$@"
-          }
-        }
-      }
-    },
-    "Restored %lld of %lld; still blocked: %@. Click Always Allow on each prompt and run again." : {
-      "comment" : "Diagnostics Keychain repair status; verified counts and blocked accounts",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تمت استعادة %1$lld من %2$lld؛ لا يزال محظورًا: %3$@. انقر على «السماح دائمًا» في كل مطالبة ثم أعد المحاولة."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld wiederhergestellt; weiterhin blockiert: %3$@. Klicke bei jeder Abfrage auf „Immer erlauben“ und versuche es erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurados %1$lld de %2$lld; siguen bloqueados: %3$@. Haz clic en «Permitir siempre» en cada solicitud y vuelve a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld sur %2$lld rétablis ; toujours bloqués : %3$@. Cliquez sur « Toujours autoriser » à chaque demande et recommencez."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld מתוך %2$lld שוחזרו; עדיין חסומים: %3$@. לחצו על ״אפשר תמיד״ בכל בקשה והפעילו שוב."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ripristinati %1$lld di %2$lld; ancora bloccati: %3$@. Fai clic su “Consenti sempre” in ogni richiesta e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld 件中 %1$lld 件を復元しました。引き続きブロックされている項目: %3$@。各ダイアログで「常に許可」をクリックして、もう一度実行してください。"
-          }
-        }
-      }
-    },
-    "Restored access to %lld of %lld item(s). Verified in a new process." : {
-      "comment" : "Diagnostics Keychain repair status; verified counts",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تمت استعادة الوصول إلى %1$lld من %2$lld من العناصر. تم التحقق في عملية جديدة."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zugriff auf %1$lld von %2$lld Objekten wiederhergestellt. In einem neuen Prozess überprüft."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se restauró el acceso a %1$lld de %2$lld elementos. Verificado en un proceso nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès rétabli à %1$lld élément(s) sur %2$lld. Vérifié dans un nouveau processus."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "שוחזרה הגישה ל-%1$lld מתוך %2$lld פריטים. אומת בתהליך חדש."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accesso ripristinato per %1$lld di %2$lld elementi. Verificato in un nuovo processo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld 件中 %1$lld 件へのアクセスを復元しました。新しいプロセスで検証済みです。"
-          }
-        }
-      }
-    },
     "… and %lld more" : {
       "comment" : "Text in FleetView"
     },
@@ -1456,203 +1127,6 @@
         }
       }
     },
-    "%lld instances still starting" : {
-      "comment" : "Settings → Updates waiting; plural by instances",
-      "localizations" : {
-        "ar" : {
-          "variations" : {
-            "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيل ما زال يبدأ"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مثيل واحد ما زال يبدأ"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مثيلان ما زالا يبدآن"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيلات ما زالت تبدأ"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيلًا ما زال يبدأ"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيل ما زال يبدأ"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Instanz startet noch"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Instanzen starten noch"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instance still starting"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instances still starting"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instancia todavía arrancando"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instancias todavía arrancando"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instancias todavía arrancando"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instance encore en démarrage"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instances encore en démarrage"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instances encore en démarrage"
-                }
-              }
-            }
-          }
-        },
-        "he" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "מופע אחד עדיין בהפעלה"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld מופעים עדיין בהפעלה"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld מופעים עדיין בהפעלה"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld מופעים עדיין בהפעלה"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld istanza ancora in avvio"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld istanze ancora in avvio"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld istanze ancora in avvio"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 個のインスタンスが起動中"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%@ is unisolated: it runs as your user with no sandbox." : {
       "comment" : "Tasks page warning; %@ is a task name"
     },
@@ -1699,203 +1173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ がこの Mac にインストールされていません。Docker Desktop、OrbStack、colima、または Apple の container CLI をインストールしてください。"
-          }
-        }
-      }
-    },
-    "%lld jobs still running" : {
-      "comment" : "Settings → Updates waiting; plural by jobs",
-      "localizations" : {
-        "ar" : {
-          "variations" : {
-            "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهمة ما زالت قيد التشغيل"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مهمة واحدة ما زالت قيد التشغيل"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مهمتان ما زالتا قيد التشغيل"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهام ما زالت قيد التشغيل"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهمة ما زالت قيد التشغيل"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهمة ما زالت قيد التشغيل"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Job läuft noch"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Jobs laufen noch"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job still running"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld jobs still running"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld trabajo todavía en curso"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld trabajos todavía en curso"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld trabajos todavía en curso"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job encore en cours"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld jobs encore en cours"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld jobs encore en cours"
-                }
-              }
-            }
-          }
-        },
-        "he" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "משימה אחת עדיין רצה"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld משימות עדיין רצות"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld משימות עדיין רצות"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld משימות עדיין רצות"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job ancora in esecuzione"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job ancora in esecuzione"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job ancora in esecuzione"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 件のジョブが実行中"
-                }
-              }
-            }
           }
         }
       }
@@ -2903,6 +2180,203 @@
         }
       }
     },
+    "%lld instances still starting" : {
+      "comment" : "Settings → Updates waiting; plural by instances",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيلات ما زالت تبدأ"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيلًا ما زال يبدأ"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مثيل واحد ما زال يبدأ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيل ما زال يبدأ"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مثيلان ما زالا يبدآن"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مثيل ما زال يبدأ"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Instanz startet noch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Instanzen starten noch"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instance still starting"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instances still starting"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instancias todavía arrancando"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instancia todavía arrancando"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instancias todavía arrancando"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instances encore en démarrage"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instance encore en démarrage"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld instances encore en démarrage"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld מופעים עדיין בהפעלה"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "מופע אחד עדיין בהפעלה"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld מופעים עדיין בהפעלה"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld מופעים עדיין בהפעלה"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld istanze ancora in avvio"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld istanza ancora in avvio"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld istanze ancora in avvio"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個のインスタンスが起動中"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld jobs" : {
       "comment" : "Workflow test sheet job count; plural by number of jobs in the workflow",
       "localizations" : {
@@ -3290,6 +2764,203 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 件のジョブが待機中です。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld jobs still running" : {
+      "comment" : "Settings → Updates waiting; plural by jobs",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهام ما زالت قيد التشغيل"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهمة ما زالت قيد التشغيل"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مهمة واحدة ما زالت قيد التشغيل"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهمة ما زالت قيد التشغيل"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "مهمتان ما زالتا قيد التشغيل"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld مهمة ما زالت قيد التشغيل"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Job läuft noch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Jobs laufen noch"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job still running"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs still running"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld trabajos todavía en curso"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld trabajo todavía en curso"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld trabajos todavía en curso"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs encore en cours"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job encore en cours"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs encore en cours"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld משימות עדיין רצות"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "משימה אחת עדיין רצה"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld משימות עדיין רצות"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld משימות עדיין רצות"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job ancora in esecuzione"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job ancora in esecuzione"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job ancora in esecuzione"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 件のジョブが実行中"
                 }
               }
             }
@@ -4210,6 +3881,9 @@
         }
       }
     },
+    "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "A fresh Tart VM or Apple container. The default, `isolation: strict`." : {
       "comment" : "Text in IsolationView",
       "localizations" : {
@@ -4300,53 +3974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します"
-          }
-        }
-      }
-    },
-    "A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts." : {
-      "comment" : "HintText in NewTaskSheet",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جهاز Tart افتراضي جديد لكل تشغيل، يُحذف بعده. يحتاج إلى صورة مُعدّة وإلى Softnet، ولا يمكنه قصر الشبكة على المضيفين المدرجين."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro Lauf eine neue Tart-VM, danach gelöscht. Sie braucht ein vorbereitetes Image und Softnet und kann das Netzwerk nicht auf aufgelistete Hosts beschränken."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una VM de Tart nueva en cada ejecución, que se elimina después. Necesita una imagen preparada y Softnet, y no puede limitar la red a los hosts indicados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une nouvelle VM Tart à chaque exécution, supprimée ensuite. Elle nécessite une image préparée et Softnet, et ne peut pas limiter le réseau aux hôtes indiqués."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VM חדש של Tart לכל הרצה, שנמחק לאחריה. נדרשים תמונה מוכנה ו-Softnet, ואי אפשר להגביל את הרשת למארחים שברשימה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una nuova VM Tart a ogni esecuzione, eliminata alla fine. Richiede un’immagine preparata e Softnet e non può limitare la rete agli host elencati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します。準備済みのイメージと Softnet が必要で、ネットワークを指定したホストに制限することはできません。"
           }
         }
       }
@@ -5573,6 +5200,9 @@
           }
         }
       }
+    },
+    "Analyzing" : {
+      "comment" : ".accessibilityLabel in NewTaskSheet"
     },
     "Another change is still being saved — try again in a moment." : {
       "comment" : "Settings → App → Alerts status when an edit is refused because one is being written"
@@ -9006,6 +8636,12 @@
         }
       }
     },
+    "check" : {
+      "comment" : "What started a task run: a check run from the task page"
+    },
+    "Check" : {
+      "comment" : "Card in NewTaskSheet"
+    },
     "Check for Updates…" : {
       "comment" : "Settings → App button",
       "localizations" : {
@@ -9149,6 +8785,9 @@
           }
         }
       }
+    },
+    "Checking on the runner…" : {
+      "comment" : "StatusText in NewTaskSheet"
     },
     "Checking that no job is running…" : {
       "comment" : "Settings → Updates while confirming the fleet is idle before updating",
@@ -9387,6 +9026,9 @@
           }
         }
       }
+    },
+    "Choose a File or Folder…" : {
+      "comment" : "Button in NewTaskSheet"
     },
     "Choose a Linux runtime" : {
       "comment" : "Text in LinuxRuntimeSetupSheet",
@@ -9773,6 +9415,9 @@
         }
       }
     },
+    "Command" : {
+      "comment" : "Text in TaskDetailView"
+    },
     "Command line tool" : {
       "comment" : "Card in AppSectionView",
       "localizations" : {
@@ -9819,9 +9464,6 @@
           }
         }
       }
-    },
-    "Command" : {
-      "comment" : "Text in TaskDetailView"
     },
     "Command Line Tools" : {
       "comment" : "Diagnostics row title",
@@ -11087,6 +10729,9 @@
         }
       }
     },
+    "Couldn't ask for the run" : {
+      "comment" : "Alert title when Run Task failed"
+    },
     "Couldn't create the link: %@" : {
       "comment" : "Settings → Command line tool error; %@ is the reason",
       "localizations" : {
@@ -11133,9 +10778,6 @@
           }
         }
       }
-    },
-    "Couldn't ask for the run" : {
-      "comment" : "Alert title when Run Task failed"
     },
     "Couldn't delete %@" : {
       "comment" : "Alert title when deleting a VM fails; %@ is a VM id",
@@ -16820,6 +16462,9 @@
         }
       }
     },
+    "From the source" : {
+      "comment" : "Card in NewTaskSheet"
+    },
     "Full control: your distro, kernel modules, long sudo; lowest density, 50 GB/instance, needs an ISO or published image." : {
       "comment" : "Linux runtime comparison summary",
       "localizations" : {
@@ -16866,6 +16511,9 @@
           }
         }
       }
+    },
+    "Generic" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Get Homebrew" : {
       "comment" : "Button in MissingBrewSheet",
@@ -18359,6 +18007,9 @@
           }
         }
       }
+    },
+    "Image (optional)" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "image %@ not built yet (kinhin image prepare --container)" : {
       "comment" : "Diagnostics Apple container row; %@ is an image name; the command stays verbatim",
@@ -21231,6 +20882,9 @@
         }
       }
     },
+    "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk." : {
       "comment" : "Confirmation body for removing a container pool; keep kinhin",
       "localizations" : {
@@ -22053,6 +21707,9 @@
           }
         }
       }
+    },
+    "Language" : {
+      "comment" : "RowLabel in NewTaskSheet"
     },
     "Large" : {
       "comment" : "Benchmark suite name",
@@ -24861,6 +24518,12 @@
     "Network allow-list" : {
       "comment" : "SectionHeader in SandboxProfileCard"
     },
+    "Network hosts" : {
+      "comment" : "TextField in NewTaskSheet"
+    },
+    "Network hosts (optional)" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "never run" : {
       "comment" : "Task result: no run yet"
     },
@@ -25878,6 +25541,53 @@
         }
       }
     },
+    "No longer in the Keychain: %@." : {
+      "comment" : "Diagnostics Keychain repair status; %@ lists deleted accounts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد موجودًا في Keychain: %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr im Schlüsselbund: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no están en el Llavero: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absents du trousseau désormais : %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבר לא נמצאים ב-Keychain: %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non più nel Portachiavi: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンに存在しなくなった項目: %@。"
+          }
+        }
+      }
+    },
     "No named pools — every container job runs in the one pool container: describes." : {
       "comment" : "HintText in ContainerRuntimeCard",
       "localizations" : {
@@ -25925,6 +25635,15 @@
         }
       }
     },
+    "No network" : {
+      "comment" : "A sandboxed task with no allowed hosts"
+    },
+    "No network unless hosts are listed" : {
+      "comment" : "Text in IsolationView"
+    },
+    "No network." : {
+      "comment" : "StatusText in SandboxProfileCard"
+    },
     "No new instances start meanwhile. Updating now stops running jobs: this app's VMs are deleted when it quits." : {
       "comment" : "HintText in AppSectionView",
       "localizations" : {
@@ -25971,15 +25690,6 @@
           }
         }
       }
-    },
-    "No network" : {
-      "comment" : "A sandboxed task with no allowed hosts"
-    },
-    "No network unless hosts are listed" : {
-      "comment" : "Text in IsolationView"
-    },
-    "No network." : {
-      "comment" : "StatusText in SandboxProfileCard"
     },
     "No output yet." : {
       "comment" : "Pipeline output placeholder",
@@ -26227,6 +25937,9 @@
           }
         }
       }
+    },
+    "No tool was detected; the command below is a starting point." : {
+      "comment" : "HintText in NewTaskSheet"
     },
     "No toolchains" : {
       "comment" : "Toolchains tab row source label",
@@ -26654,6 +26367,9 @@
         }
       }
     },
+    "Node" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "none" : {
       "comment" : "Diagnostics isolation row: nothing to list"
     },
@@ -26900,6 +26616,12 @@
     },
     "not checked — nothing in the config uses the sandbox" : {
       "comment" : "Diagnostics isolation row detail"
+    },
+    "Not checked yet. A check is a real run, so it can have side effects." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
+    "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written." : {
+      "comment" : "HintText in TaskDetailView"
     },
     "Not connected yet." : {
       "comment" : "Forge card status line",
@@ -28194,53 +27916,6 @@
         }
       }
     },
-    "One pool is the default: it takes the container jobs no pool's labels claim that it can run — the job's architecture (x64 or arm64) and any tool labels it asks for match — and the instances whose pool is unknown. Marking this pool clears another pool's mark. If the marked pool is off or cannot run a job, the enabled pool with the fewest labels that can run it takes the job; with no mark, that pool is the default." : {
-      "comment" : "HintText in ContainerPoolSheet",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أحد المجمّعات هو الافتراضي: يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها — تطابق بنية المهمة (x64 أو arm64) وتسميات الأدوات التي تطلبها — والنسخ التي لا يُعرف مجمّعها. تعليم هذا المجمّع يزيل علامة مجمّع آخر. إذا كان المجمّع المُعلَّم متوقفًا أو لا يستطيع تشغيل مهمة، يتولاها المجمّع المفعّل ذو أقل عدد من التسميات القادر على تشغيلها؛ وبدون علامة، يكون ذلك المجمّع هو الافتراضي."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Pool ist der Standard: Er übernimmt die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann — Architektur des Jobs (x64 oder arm64) und angeforderte Tool-Labels stimmen überein — sowie die Instanzen, deren Pool unbekannt ist. Diesen Pool zu markieren löscht die Markierung eines anderen Pools. Ist der markierte Pool aus oder kann einen Job nicht ausführen, übernimmt der aktivierte Pool mit den wenigsten Labels, der ihn ausführen kann, den Job; ohne Markierung ist dieser Pool der Standard."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un pool es el predeterminado: toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar —la arquitectura del trabajo (x64 o arm64) y las etiquetas de herramientas que pide coinciden— y las instancias cuyo pool se desconoce. Marcar este pool borra la marca de otro. Si el pool marcado está desactivado o no puede ejecutar un trabajo, el pool activado con menos etiquetas que pueda ejecutarlo lo toma; sin marca, ese pool es el predeterminado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un pool est le pool par défaut : il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter — l'architecture du job (x64 ou arm64) et les étiquettes d'outils demandées correspondent — ainsi que les instances dont le pool est inconnu. Marquer ce pool efface la marque d'un autre pool. Si le pool marqué est désactivé ou ne peut pas exécuter un job, le pool activé avec le moins d'étiquettes capable de l'exécuter prend le job ; sans marque, ce pool est le pool par défaut."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מאגר אחד הוא ברירת המחדל: הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ — הארכיטקטורה של המשימה (x64 או arm64) ותוויות הכלים שהיא מבקשת תואמות — ואת המופעים שהמאגר שלהם לא ידוע. סימון המאגר הזה מבטל את הסימון של מאגר אחר. אם המאגר המסומן כבוי או לא יכול להריץ משימה, המאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה מקבל את המשימה; בלי סימון, המאגר הזה הוא ברירת המחדל."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un pool è quello predefinito: prende i job di container che nessun pool rivendica con le sue label e che può eseguire — architettura del job (x64 o arm64) e label degli strumenti richieste corrispondono — e le istanze il cui pool è sconosciuto. Contrassegnare questo pool cancella il contrassegno di un altro pool. Se il pool contrassegnato è disattivato o non può eseguire un job, lo prende il pool attivo con meno label in grado di eseguirlo; senza contrassegno, quel pool è il predefinito."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1つのプールが既定です。どのプールのラベルでも要求されないコンテナジョブのうち実行できるもの（ジョブのアーキテクチャ x64 または arm64 と求められるツールラベルが一致）と、プールが不明なインスタンスを受け持ちます。このプールをマークすると別のプールのマークが外れます。マークされたプールがオフかジョブを実行できない場合、実行可能な有効プールのうちラベルが最も少ないものがそのジョブを受け持ちます。マークがない場合、そのプールが既定です。"
-          }
-        }
-      }
-    },
     "on — each runner of a non-strict Linux guest is sandboxed" : {
       "comment" : "Diagnostics isolation row detail",
       "localizations" : {
@@ -28334,6 +28009,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "strict の VM のみオン — ほかのランナー VM はネットワークを共有します"
+          }
+        }
+      }
+    },
+    "One pool is the default: it takes the container jobs no pool's labels claim that it can run — the job's architecture (x64 or arm64) and any tool labels it asks for match — and the instances whose pool is unknown. Marking this pool clears another pool's mark. If the marked pool is off or cannot run a job, the enabled pool with the fewest labels that can run it takes the job; with no mark, that pool is the default." : {
+      "comment" : "HintText in ContainerPoolSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أحد المجمّعات هو الافتراضي: يستقبل مهام الحاويات التي لا يطالب بها أي مجمّع عبر تسمياته والتي يمكنه تشغيلها — تطابق بنية المهمة (x64 أو arm64) وتسميات الأدوات التي تطلبها — والنسخ التي لا يُعرف مجمّعها. تعليم هذا المجمّع يزيل علامة مجمّع آخر. إذا كان المجمّع المُعلَّم متوقفًا أو لا يستطيع تشغيل مهمة، يتولاها المجمّع المفعّل ذو أقل عدد من التسميات القادر على تشغيلها؛ وبدون علامة، يكون ذلك المجمّع هو الافتراضي."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Pool ist der Standard: Er übernimmt die Container-Jobs, die kein Pool über seine Labels beansprucht und die er ausführen kann — Architektur des Jobs (x64 oder arm64) und angeforderte Tool-Labels stimmen überein — sowie die Instanzen, deren Pool unbekannt ist. Diesen Pool zu markieren löscht die Markierung eines anderen Pools. Ist der markierte Pool aus oder kann einen Job nicht ausführen, übernimmt der aktivierte Pool mit den wenigsten Labels, der ihn ausführen kann, den Job; ohne Markierung ist dieser Pool der Standard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pool es el predeterminado: toma los trabajos de contenedor que ningún pool reclama por sus etiquetas y que puede ejecutar —la arquitectura del trabajo (x64 o arm64) y las etiquetas de herramientas que pide coinciden— y las instancias cuyo pool se desconoce. Marcar este pool borra la marca de otro. Si el pool marcado está desactivado o no puede ejecutar un trabajo, el pool activado con menos etiquetas que pueda ejecutarlo lo toma; sin marca, ese pool es el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pool est le pool par défaut : il prend les jobs de conteneurs qu'aucun pool ne réclame par ses étiquettes et qu'il peut exécuter — l'architecture du job (x64 ou arm64) et les étiquettes d'outils demandées correspondent — ainsi que les instances dont le pool est inconnu. Marquer ce pool efface la marque d'un autre pool. Si le pool marqué est désactivé ou ne peut pas exécuter un job, le pool activé avec le moins d'étiquettes capable de l'exécuter prend le job ; sans marque, ce pool est le pool par défaut."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאגר אחד הוא ברירת המחדל: הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ — הארכיטקטורה של המשימה (x64 או arm64) ותוויות הכלים שהיא מבקשת תואמות — ואת המופעים שהמאגר שלהם לא ידוע. סימון המאגר הזה מבטל את הסימון של מאגר אחר. אם המאגר המסומן כבוי או לא יכול להריץ משימה, המאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה מקבל את המשימה; בלי סימון, המאגר הזה הוא ברירת המחדל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pool è quello predefinito: prende i job di container che nessun pool rivendica con le sue label e che può eseguire — architettura del job (x64 o arm64) e label degli strumenti richieste corrispondono — e le istanze il cui pool è sconosciuto. Contrassegnare questo pool cancella il contrassegno di un altro pool. Se il pool contrassegnato è disattivato o non può eseguire un job, lo prende il pool attivo con meno label in grado di eseguirlo; senza contrassegno, quel pool è il predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1つのプールが既定です。どのプールのラベルでも要求されないコンテナジョブのうち実行できるもの（ジョブのアーキテクチャ x64 または arm64 と求められるツールラベルが一致）と、プールが不明なインスタンスを受け持ちます。このプールをマークすると別のプールのマークが外れます。マークされたプールがオフかジョブを実行できない場合、実行可能な有効プールのうちラベルが最も少ないものがそのジョブを受け持ちます。マークがない場合、そのプールが既定です。"
           }
         }
       }
@@ -30830,6 +30552,9 @@
         }
       }
     },
+    "Profile" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "Profile: %@ · own HOME, temp and work folders" : {
       "comment" : "RowLabel in TaskDetailView"
     },
@@ -31118,6 +30843,194 @@
     "Prometheus URL" : {
       "comment" : "Text in TelemetryCard"
     },
+    "Prompt read %lld of %lld item(s); prompt failed for: %@. Could not verify in a new process: %@" : {
+      "comment" : "Diagnostics Keychain repair status; counts, failed accounts and verification error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر؛ فشلت المطالبة لـ: %3$@. تعذّر التحقق في عملية جديدة: %4$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten gelesen; Abfrage fehlgeschlagen für: %3$@. Überprüfung in einem neuen Prozess nicht möglich: %4$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos; la solicitud falló para: %3$@. No se pudo verificar en un proceso nuevo: %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus ; la demande a échoué pour : %3$@. Vérification impossible dans un nouveau processus : %4$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו; בקשת הגישה נכשלה עבור: %3$@. לא ניתן היה לאמת בתהליך חדש: %4$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi; richiesta non riuscita per: %3$@. Impossibile verificare in un nuovo processo: %4$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を読み取りました。確認に失敗した項目: %3$@。新しいプロセスで検証できませんでした: %4$@"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s); prompt failed for: %@. Could not verify in a new process. Click Always Allow on each prompt and run again." : {
+      "comment" : "Diagnostics Keychain repair status; counts and failed accounts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر؛ فشلت المطالبة لـ: %3$@. تعذّر التحقق في عملية جديدة. انقر على «السماح دائمًا» في كل مطالبة ثم أعد المحاولة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten gelesen; Abfrage fehlgeschlagen für: %3$@. Überprüfung in einem neuen Prozess nicht möglich. Klicke bei jeder Abfrage auf „Immer erlauben“ und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos; la solicitud falló para: %3$@. No se pudo verificar en un proceso nuevo. Haz clic en «Permitir siempre» en cada solicitud y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus ; la demande a échoué pour : %3$@. Vérification impossible dans un nouveau processus. Cliquez sur « Toujours autoriser » à chaque demande et recommencez."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו; בקשת הגישה נכשלה עבור: %3$@. לא ניתן היה לאמת בתהליך חדש. לחצו על ״אפשר תמיד״ בכל בקשה והפעילו שוב."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi; richiesta non riuscita per: %3$@. Impossibile verificare in un nuovo processo. Fai clic su “Consenti sempre” in ogni richiesta e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を読み取りました。確認に失敗した項目: %3$@。新しいプロセスで検証できませんでした。各ダイアログで「常に許可」をクリックして、もう一度実行してください。"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s). Could not verify in a new process: %@" : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر عبر مطالبة الوصول. تعذّر التحقق في عملية جديدة: %3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten über die Abfrage gelesen. Überprüfung in einem neuen Prozess nicht möglich: %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos mediante la solicitud. No se pudo verificar en un proceso nuevo: %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus via la demande d’accès. Vérification impossible dans un nouveau processus : %3$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו דרך בקשת הגישה. לא ניתן היה לאמת בתהליך חדש: %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi tramite la richiesta. Impossibile verificare in un nuovo processo: %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認ダイアログで %2$lld 件中 %1$lld 件を読み取りました。新しいプロセスで検証できませんでした: %3$@"
+          }
+        }
+      }
+    },
+    "Prompt read %lld of %lld item(s). Could not verify in a new process." : {
+      "comment" : "Diagnostics Keychain repair status; counts and verification result",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت قراءة %1$lld من %2$lld من العناصر عبر مطالبة الوصول. تعذّر التحقق في عملية جديدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten über die Abfrage gelesen. Überprüfung in einem neuen Prozess nicht möglich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leídos %1$lld de %2$lld elementos mediante la solicitud. No se pudo verificar en un proceso nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld élément(s) sur %2$lld lus via la demande d’accès. Vérification impossible dans un nouveau processus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld פריטים נקראו דרך בקשת הגישה. לא ניתן היה לאמת בתהליך חדש."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letti %1$lld di %2$lld elementi tramite la richiesta. Impossibile verificare in un nuovo processo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認ダイアログで %2$lld 件中 %1$lld 件を読み取りました。新しいプロセスで検証できませんでした。"
+          }
+        }
+      }
+    },
     "Queue" : {
       "comment" : "Text in NewTaskSheet"
     },
@@ -31364,6 +31277,9 @@
           }
         }
       }
+    },
+    "Reading the source…" : {
+      "comment" : "StatusText in NewTaskSheet"
     },
     "ready" : {
       "comment" : "Runtime health chip"
@@ -33730,6 +33646,100 @@
         }
       }
     },
+    "Restored %lld of %lld; still blocked: %@. Click Always Allow on each prompt and run again." : {
+      "comment" : "Diagnostics Keychain repair status; verified counts and blocked accounts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت استعادة %1$lld من %2$lld؛ لا يزال محظورًا: %3$@. انقر على «السماح دائمًا» في كل مطالبة ثم أعد المحاولة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld wiederhergestellt; weiterhin blockiert: %3$@. Klicke bei jeder Abfrage auf „Immer erlauben“ und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurados %1$lld de %2$lld; siguen bloqueados: %3$@. Haz clic en «Permitir siempre» en cada solicitud y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld rétablis ; toujours bloqués : %3$@. Cliquez sur « Toujours autoriser » à chaque demande et recommencez."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld מתוך %2$lld שוחזרו; עדיין חסומים: %3$@. לחצו על ״אפשר תמיד״ בכל בקשה והפעילו שוב."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristinati %1$lld di %2$lld; ancora bloccati: %3$@. Fai clic su “Consenti sempre” in ogni richiesta e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を復元しました。引き続きブロックされている項目: %3$@。各ダイアログで「常に許可」をクリックして、もう一度実行してください。"
+          }
+        }
+      }
+    },
+    "Restored access to %lld of %lld item(s). Verified in a new process." : {
+      "comment" : "Diagnostics Keychain repair status; verified counts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت استعادة الوصول إلى %1$lld من %2$lld من العناصر. تم التحقق في عملية جديدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf %1$lld von %2$lld Objekten wiederhergestellt. In einem neuen Prozess überprüft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró el acceso a %1$lld de %2$lld elementos. Verificado en un proceso nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès rétabli à %1$lld élément(s) sur %2$lld. Vérifié dans un nouveau processus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שוחזרה הגישה ל-%1$lld מתוך %2$lld פריטים. אומת בתהליך חדש."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesso ripristinato per %1$lld di %2$lld elementi. Verificato in un nuovo processo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件へのアクセスを復元しました。新しいプロセスで検証済みです。"
+          }
+        }
+      }
+    },
     "Restoring Keychain access…" : {
       "comment" : "Diagnostics Keychain repair status while running",
       "localizations" : {
@@ -35061,6 +35071,12 @@
           }
         }
       }
+    },
+    "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries." : {
+      "comment" : "Card in TaskDetailView"
+    },
+    "Runs the task once on its runner, with a probe for each tool it needs." : {
+      "comment" : "Card in NewTaskSheet"
     },
     "Runtime" : {
       "comment" : "LabeledControl in AddRouteSheet"
@@ -39528,6 +39544,9 @@
     },
     "Tart Linux serves jobs with the macos label removed." : {
       "comment" : "HintText in TartRuntimeCard"
+    },
+    "Tart VM" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Tart VMs (macOS)" : {
       "comment" : "Runtime lane name; Tart runs macOS VMs",
@@ -45342,6 +45361,12 @@
         }
       }
     },
+    "When a run overlaps" : {
+      "comment" : "Text in TaskDetailView"
+    },
+    "When missed" : {
+      "comment" : "Text in TaskDetailView"
+    },
     "When this pool is on, it takes the container jobs no pool's labels claim that it can run (matching architecture and tool labels), and the instances whose pool is unknown. When it is off, the enabled fallback takes them instead" : {
       "comment" : ".help in ContainerRuntimeCard",
       "localizations" : {
@@ -45388,12 +45413,6 @@
           }
         }
       }
-    },
-    "When a run overlaps" : {
-      "comment" : "Text in TaskDetailView"
-    },
-    "When missed" : {
-      "comment" : "Text in TaskDetailView"
     },
     "Where does your code live?" : {
       "comment" : "Text in ConnectView",

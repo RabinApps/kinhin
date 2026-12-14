@@ -17,6 +17,7 @@ struct TaskDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     if let error = model.actionError { Banner(verbatim: error, kind: .error) }
                     failureBanner
+                    checkCard
                     history
                     if let run = model.shownRun { log(run) }
                     if !model.detail.artifacts.isEmpty { artifacts }
@@ -72,6 +73,79 @@ struct TaskDetailView: View {
             } else {
                 banner
             }
+        }
+    }
+
+    // MARK: - Check
+
+    /// Runs the task once to prove its runner has the tools it needs. The check's own run joins the history below.
+    private var checkCard: some View {
+        Card(
+            title: "Check",
+            subtitle:
+                "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.",
+            layout: .fill,
+            trailing: {
+                Button("Check") { Task { await model.checkSelected() } }
+                    .controlSize(.small)
+                    .disabled(model.isChecking || task.runMode == .unavailable)
+                    .accessibilityIdentifier("task-check")
+            },
+            content: {
+                if model.isChecking {
+                    HStack(spacing: Spacing.sm) {
+                        ProgressView().controlSize(.small)
+                        StatusText(text: "Checking on the runner…")
+                    }
+                } else if let error = model.checkError {
+                    StatusText(verbatim: error, style: .error).textSelection(.enabled)
+                } else if let report = model.detailCheck {
+                    checkReport(report)
+                } else {
+                    HintText(
+                        "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written."
+                    )
+                }
+            })
+    }
+
+    private func checkReport(_ report: TaskCheckReport) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack(spacing: Spacing.sm) {
+                Chip(verbatim: report.summary, tone: report.succeeded ? .ok : .error)
+                Spacer(minLength: 0)
+                HintText(verbatim: report.checkedAt.formatted(date: .abbreviated, time: .shortened))
+            }
+            ForEach(report.tools) { tool in
+                InsetRow(
+                    content: { RowLabel(verbatim: tool.command) },
+                    trailing: {
+                        HStack(spacing: Spacing.sm) {
+                            if let version = tool.version {
+                                Text(verbatim: version).typeStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Chip(verbatim: tool.state.rawValue, tone: checkTone(tool.state))
+                        }
+                    })
+            }
+            if !report.succeeded, !report.logTail.isEmpty {
+                Text(verbatim: report.logTail)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Spacing.sm)
+                    .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
+            }
+        }
+    }
+
+    private func checkTone(_ state: TaskCheckReport.ToolState) -> Chip.Tone {
+        switch state {
+        case .found: return .ok
+        case .missing: return .error
+        case .unknown: return .warn
         }
     }
 
