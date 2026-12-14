@@ -70,6 +70,20 @@ final class PollCadenceTests: XCTestCase {
         XCTAssertEqual(cadence.next(base: 20, idle: false, paused: false, budget: budget(400), now: start).seconds, 80)
     }
 
+    /// Only a budget slowdown reports a reset: an idle fleet with a healthy
+    /// budget is not running low.
+    func testOnlyABudgetSlowdownReportsTheReset() {
+        var cadence = PollCadence()
+        let healthy = budget(4983)
+        _ = cadence.next(base: 20, idle: true, paused: false, budget: healthy, now: start)
+        let idle = cadence.next(
+            base: 20, idle: true, paused: false, budget: healthy, now: start.addingTimeInterval(PollCadence.idleGrace))
+        XCTAssertEqual(idle.slowdown, .idle)
+        XCTAssertNil(PollCadence.budgetReset(slowdown: idle.slowdown, budget: healthy))
+        XCTAssertNil(PollCadence.budgetReset(slowdown: nil, budget: healthy))
+        XCTAssertEqual(PollCadence.budgetReset(slowdown: .apiBudget, budget: healthy), healthy.resetAt)
+    }
+
     func testExhaustedBudgetWaitsForTheResetWithinABound() {
         var cadence = PollCadence()
         let soon = cadence.next(base: 20, idle: false, paused: false, budget: budget(0, resetIn: 300), now: start)
