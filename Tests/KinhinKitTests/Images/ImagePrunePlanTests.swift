@@ -178,4 +178,102 @@ final class ImagePrunePlanTests: XCTestCase {
         XCTAssertEqual(plan.targets, [])
         XCTAssertEqual(plan.unavailable, ["docker": "could not list docker instances: boom"])
     }
+
+    // MARK: - Issue 270
+
+    func testAnImageAnyContainerRunsFromIsKeptEvenWhenKinhinDidNotStartIt() {
+        let inventory = ImageInventory.build(
+            config: config(), tart: .init(names: ["tahoe-base"]),
+            container: .init(
+                names: ["swift:6.2-noble", "old:1"], imageUsers: ["swift:6.2-noble": ["vapor-dev"]]))
+
+        let plan = ImagePrunePlan.plan(inventory: inventory, config: config())
+
+        XCTAssertEqual(plan.targets.map(\.name), ["old:1"])
+        XCTAssertEqual(plan.inUse.map(\.name), ["swift:6.2-noble"])
+        XCTAssertEqual(plan.inUse.first?.runners, ["vapor-dev"])
+    }
+
+    func testTheImagesTheCurrentBuildNeedsAreKeptButOlderFirewallTagsAreNot() {
+        let current = GuestFirewallImages.tag(GuestFirewallImages.initImage, inputs: ["vminit:1"])
+        let inventory = ImageInventory.build(
+            config: config(), tart: .init(names: ["tahoe-base"]),
+            container: .init(
+                names: [current, "kinhin-firewall-init:00000000", "vminit:1"], keep: ["vminit:1", current]))
+
+        let plan = ImagePrunePlan.plan(inventory: inventory, config: config())
+
+        XCTAssertEqual(plan.targets.map(\.name), ["kinhin-firewall-init:00000000"])
+    }
+
+    func testEveryFirewallInitTagIsKeptWhenTheCurrentOneCannotBeWorkedOut() {
+        let inventory = ImageInventory.build(
+            config: config(), tart: .init(names: ["tahoe-base"]),
+            container: .init(
+                names: ["kinhin-firewall-init:aaaaaaaa", "old:1"],
+                keepTagPrefixes: [GuestFirewallImages.initImage + ":"]))
+
+        XCTAssertEqual(ImagePrunePlan.plan(inventory: inventory, config: config()).targets.map(\.name), ["old:1"])
+    }
+
+    func testTagsSharingOneStoredCopyAreCountedOnce() {
+        let shared = "/cache/ghcr.io/x/img/sha256:abc"
+        let inventory = ImageInventory.build(
+            config: config(),
+            tart: .init(
+                names: ["tahoe-base", "ghcr.io/x/img:latest", "ghcr.io/x/img:v1", "ghcr.io/y/other:latest"],
+                sizesGB: ["ghcr.io/x/img:latest": 40, "ghcr.io/x/img:v1": 40, "ghcr.io/y/other:latest": 7],
+                storageKeys: ["ghcr.io/x/img:latest": shared, "ghcr.io/x/img:v1": shared]))
+
+        let plan = ImagePrunePlan.plan(inventory: inventory, config: config())
+
+        XCTAssertEqual(plan.reclaimGB, 47)
+    }
+
+    func testATagOfAPinnedBaseImageFreesNothing() {
+        let shared = "/cache/ghcr.io/x/img/sha256:abc"
+        var cfg = config()
+        cfg.baseImage = "ghcr.io/x/img@sha256:abc"
+        let inventory = ImageInventory.build(
+            config: cfg,
+            tart: .init(
+                names: ["tahoe-base", "ghcr.io/x/img@sha256:abc", "ghcr.io/x/img:latest"],
+                sizesGB: ["ghcr.io/x/img@sha256:abc": 40, "ghcr.io/x/img:latest": 40],
+                storageKeys: ["ghcr.io/x/img@sha256:abc": shared, "ghcr.io/x/img:latest": shared]))
+
+        let plan = ImagePrunePlan.plan(inventory: inventory, config: cfg)
+
+        XCTAssertEqual(plan.reclaimGB, 0)
+    }
+
+    func testOCICachePathAndStorageKeysFollowTheLinkedDirectory() throws {
+        XCTAssertEqual(ImageInventory.ociCachePath(of: "ghcr.io/x/img:latest"), "ghcr.io/x/img/latest")
+        XCTAssertEqual(ImageInventory.ociCachePath(of: "localhost:5000/img@sha256:ab"), "localhost:5000/img/sha256:ab")
+        XCTAssertEqual(ImageInventory.ociCachePath(of: "tahoe-base"), "")
+        let repo = dir.appendingPathComponent("cache/OCIs/ghcr.io/x/img")
+        try FileManager.default.createDirectory(
+            at: repo.appendingPathComponent("sha256:abc"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: repo.appendingPathComponent("latest").path, withDestinationPath: "sha256:abc")
+
+        let keys = ImageInventory.tartStorageKeys(
+            for: ["ghcr.io/x/img:latest", "ghcr.io/x/img@sha256:abc", "tahoe-base"], home: dir)
+
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(keys["ghcr.io/x/img:latest"], keys["ghcr.io/x/img@sha256:abc"])
+    }
+
+    func testContainerListingsParseIntoImageUsers() throws {
+        let json = """
+            [{"configuration":{"id":"vapor-dev","image":{"reference":"docker.io/library/swift:6.2-noble"}}}]
+            """
+        let pairs = try AppleContainerRuntime.parseContainerImages(json)
+        XCTAssertEqual(pairs.map(\.container), ["vapor-dev"])
+        XCTAssertEqual(pairs.map(\.image), ["docker.io/library/swift:6.2-noble"])
+        XCTAssertThrowsError(try AppleContainerRuntime.parseContainerImages("nope"))
+        let docker = DockerRuntime.parseContainerImages("bao\topenbao/openbao\n")
+        XCTAssertEqual(docker.map(\.image), ["openbao/openbao"])
+        XCTAssertTrue(LinuxContainerCLI.referenceForms("openbao/openbao").contains("openbao/openbao:latest"))
+        XCTAssertTrue(LinuxContainerCLI.referenceForms("docker.io/library/swift:6.2-noble").contains("swift:6.2-noble"))
+    }
 }

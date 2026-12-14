@@ -67,6 +67,13 @@ public struct ImagePrunePlan: Sendable, Equatable {
         // A section that could not be listed, or whose instances could not
         // be, is never swept: "nothing uses it" is unknown there.
         let trusted = inventory.sections.filter { $0.unavailable == nil && $0.usageUnknown == nil }
+        // Tags that link to one stored copy free it only once, and not at all while an image that stays holds it.
+        var storageHeld = Set(
+            trusted.flatMap(\.entries).filter { entry in
+                entry.present
+                    && (entry.role != .local || entry.required || !entry.usedBy.isEmpty
+                        || protected.contains(entry.name))
+            }.compactMap(\.storageKey))
         for entry in trusted.flatMap(\.entries) {
             if entry.stale {
                 // A live VM still answers to this name; keep the record.
@@ -77,7 +84,9 @@ public struct ImagePrunePlan: Sendable, Equatable {
                         present: false, stale: true))
                 continue
             }
-            guard entry.present, entry.role == .local, !protected.contains(entry.name) else { continue }
+            guard entry.present, entry.role == .local, !entry.required, !protected.contains(entry.name) else {
+                continue
+            }
             let key = "\(entry.runtime.rawValue):\(entry.name)"
             guard seenTargets.insert(key).inserted else { continue }
             if !entry.usedBy.isEmpty {
@@ -87,7 +96,7 @@ public struct ImagePrunePlan: Sendable, Equatable {
             targets.append(
                 ImageDeletePlan.Target(
                     name: entry.name, runtime: entry.runtime, role: entry.role,
-                    present: true, sizeGB: entry.sizeGB))
+                    present: true, sizeGB: sharedSize(entry, held: &storageHeld)))
         }
         var unavailable: [String: String] = [:]
         for section in inventory.sections {
@@ -96,6 +105,13 @@ public struct ImagePrunePlan: Sendable, Equatable {
             }
         }
         return ImagePrunePlan(targets: targets, inUse: inUse, unavailable: unavailable)
+    }
+
+    /// What deleting `entry` frees: its size the first time its storage is reached, 0 when another image that stays or
+    /// an earlier target already holds the same copy.
+    private static func sharedSize(_ entry: ImageInventory.Entry, held: inout Set<String>) -> Int? {
+        guard let key = entry.storageKey else { return entry.sizeGB }
+        return held.insert(key).inserted ? entry.sizeGB : 0
     }
 
     /// Every name the config cares about: the configured images themselves
