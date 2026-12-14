@@ -268,6 +268,7 @@ extension FleetEngine {
                 unlisted.insert(runtimeID)
             }
         }
+        await sweepOrphanNetworks(now: now)
         // A record created while we were listing makes its instance managed.
         let nowKnown = Set(store.all.map(\.id))
         unmanaged = unmanaged.filter { !nowKnown.contains($0.key) }
@@ -303,5 +304,19 @@ extension FleetEngine {
                 + (failed.isEmpty
                     ? " (removed if they stay unclaimed)" : " (removal failed: \(failed.joined(separator: ", ")))")
         await statusBox.modify { $0.setAlert("orphans", message) }
+    }
+
+    /// Removes the private networks of `strict` Apple containers (CI runners and tasks) that no longer exist.
+    private func sweepOrphanNetworks(now: Date) async {
+        guard let apple = runtimesByRuntime[.appleContainer] as? AppleContainerRuntime else { return }
+        do {
+            try await apple.sweepOrphanNetworks(grace: watchdog.orphanGrace.timeInterval, now: now) {
+                InstanceNaming.isOurs($0) || $0.hasPrefix(VMTaskExecutor.namePrefix)
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            Log.warn("engine", "orphan sweep could not check container networks: \(error.localizedDescription)")
+        }
     }
 }

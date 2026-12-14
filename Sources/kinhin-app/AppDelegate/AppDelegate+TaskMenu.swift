@@ -44,7 +44,7 @@ extension AppDelegate {
                     comment: "Status-bar menu row in the Tasks block"))
         } else {
             for row in model.rows where row.last?.status == .running {
-                let badge = TaskText.badge(row.task.runMode)
+                let badge = TaskText.badge(row.task)
                 line(
                     String(
                         localized: "  Running: \(row.task.name) · \(badge)", bundle: .l10n,

@@ -3,7 +3,7 @@ import Foundation
 /// Runs a task in a fresh Tart VM (macOS or Linux, `runtime: tart`, the default) or Apple container
 /// (`runtime: container`), destroyed afterwards. Instances are built by the same runtime layer as CI runners:
 /// `TartRuntime` (clone, boot, pinned SSH host key; Softnet required under `isolation: strict`) and
-/// `AppleContainerRuntime` (hardened under `strict`).
+/// `AppleContainerRuntime` (hardened, on a network of its own, under `strict`).
 ///
 /// A VM cannot enforce a host allow-list, so a task with `network:` is refused. Everything the task is given
 /// (command, variables, secrets) reaches the guest on stdin, never in an argv. No host directory is shared with it.
@@ -93,6 +93,8 @@ public struct VMTaskExecutor: TaskExecutor {
                     try await runtime.teardown(id: entry.name)
                     keep = false
                 } else {
+                    // Its container removed itself, or never started; its private network is still there.
+                    try await (runtime as? AppleContainerRuntime)?.networks.remove(for: entry.name)
                     keep = Date().timeIntervalSince(entry.since) < Self.unlistedRecordAge
                 }
             } catch {

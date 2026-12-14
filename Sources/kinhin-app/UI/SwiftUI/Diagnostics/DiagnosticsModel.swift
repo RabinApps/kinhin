@@ -41,7 +41,7 @@ final class DiagnosticsModel {
     /// Runs the doctor probe set (the same builder `kinhin doctor --json`
     /// uses) and renders the result. Injectable so tests can render a
     /// fixture report instead of subprocess-probing the host.
-    @ObservationIgnored var loadReport: () async -> DoctorReport = { await DoctorReportBuilder().build() }
+    @ObservationIgnored var loadReport: () async -> DoctorReport = { await DoctorReportBuilder.forApp().build() }
 
     /// A probe is running: the Re-check button disables.
     private(set) var isChecking = false

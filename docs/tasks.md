@@ -31,6 +31,7 @@ tasks:
     isolation: strict
     runtime: sandboxed        # the sandbox on this Mac; leave out for a fresh Tart VM
     network: [api.example.com]
+    allow_read: [~/Projects/site]
     timeout: 30m
     retries: 2
     missed: run-once
@@ -47,7 +48,7 @@ tasks:
 | `run` | A shell command line. Each run starts in an empty working directory, so use absolute paths (`none`) or fetch what you need. | required |
 | `schedule` | `cron:` (five fields) with an optional IANA `timezone:`, or `every: 6h` (at least `1m`). Leave it out for a task you start by hand. | none |
 | `isolation` | `strict`, `shared` or `none`; see [where a task runs](#where-a-task-runs). | `strict` |
-| `runtime` | `tart`, `container` or `sandboxed`. `docker` is accepted by validation but refused when the task runs. | see below |
+| `runtime` | `tart`, `container` or `sandboxed` (under `strict` it needs the [sandbox users](isolation.md#a-separate-macos-user)). `docker` is accepted by validation but refused when the task runs. | see below |
 | `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. | `generic` |
 | `image` | Image for the VM or container. Needs `runtime` set to `tart` or `container`. | `tart`: the top-level `image:` |
 | `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
@@ -56,8 +57,9 @@ tasks:
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
 | `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets). Store the value with `kinhin task set-secret ITEM`. | none |
-| `network` | Hosts a sandboxed task may reach, on top of the profile's. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
-| `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). | none |
+| `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
+| `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
+| `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
 | `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
 
 ## Start from a file or folder
@@ -100,8 +102,9 @@ The directory is `0700` and each file `0600`. A file holds the Keychain value by
 The files are removed when the run ends. Every tier works this way, so a script that read `$API_TOKEN` has to read the
 file instead; there is no variable with the value. Names you set under `env:` are ordinary variables.
 
-A sandboxed task can read the [environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox),
-other tasks' included, so keep the value out of both:
+A sandboxed task that runs as your own user can read the
+[environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox), other tasks' included, so keep the
+value out of both:
 
 - Do not `export` it, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts it in `ps`).
 - Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
@@ -113,12 +116,16 @@ other tasks' included, so keep the value out of both:
 | ----------- | --------- | ------------- |
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
 | `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
-| `strict` | `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac |
-| `shared` | unset or `sandboxed` | in the task sandbox on this Mac |
+| `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox install` has made one |
+| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac, as your user |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
 | `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
 
-kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why.
+kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why. So a
+`strict` task with `runtime: sandboxed` fails, naming the install command, until the sandbox users are installed. That
+tier was [attacked](isolation.md#what-is-verified) in a macOS 26 VM only. `kinhin task list` shows where each task runs
+(`sandbox user`, `sandbox`, `VM`, `container`); the app says **Sandbox user** or **Sandbox (you)** for the two sandbox
+kinds.
 
 ### VM and container runs
 
@@ -148,7 +155,7 @@ Known gaps:
 
 - Docker and host-mode runners are not counted against that limit. VMs of another macOS user, or of a process with a
   different support directory, count only once `tart list` shows them running, or not at all for another user's.
-- Apple containers have no Softnet equivalent: a task there can reach your LAN. Use a Tart VM for code you do not trust.
+- A `strict` task in an Apple container reaches public addresses only ([firewall](isolation.md#the-network-of-a-strict-container)). A `shared` one reaches your LAN and this Mac.
 
 ### Sandboxed runs
 
@@ -159,8 +166,21 @@ The sandbox needs Node.js 22.12 or later, ripgrep and one exact release of Anthr
 brew install node ripgrep && npm install -g @anthropic-ai/sandbox-runtime@0.0.83
 ```
 
-`kinhin doctor` checks these when a task or host route needs them. What the sandbox protects, and what it does not, is
+`kinhin doctor` checks these when a task or host route needs them. A task that runs as a sandbox user needs them
+installed system-wide, not under your home. What the sandbox protects, and what it does not, is
 in [Isolation](isolation.md#tier-b-the-task-sandbox). Read it before running anything you do not trust there.
+
+A `strict` sandboxed task also needs the sandbox users, installed once:
+
+```bash
+sudo "$(command -v kinhin)" sandbox install   # add --dry-run (no sudo needed) to see what it would do
+```
+
+It creates hidden users and a sudoers rule, copies the `kinhin` you ran to `/private/var/kinhin-sandbox/bin` and adds a
+line per user to `/etc/passwd`. If `kinhin sandbox status` says the users were installed by an older build, run
+`install` again. These runs have no connection to `launchd`, so `launchctl` and `open` do not work in them. With
+`profile: xcode`, `xcodebuild` runs with device lookup switched off. See
+[A separate macOS user](isolation.md#a-separate-macos-user).
 
 ## Running and watching tasks
 

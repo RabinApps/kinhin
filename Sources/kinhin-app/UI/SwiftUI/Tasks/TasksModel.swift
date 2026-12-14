@@ -68,6 +68,10 @@ final class TasksModel {
     @ObservationIgnored var check: @Sendable (TaskDefinition) async -> TaskCheckReport = { task in
         await TaskCheck.live().run(task)
     }
+    /// Whether the sandbox users are installed, for the sheet's Sandboxed hint.
+    @ObservationIgnored var sandboxUserProbe: @Sendable () async throws -> SandboxUserReadiness = {
+        try await SandboxUserReadiness.probe()
+    }
 
     private(set) var rows: [Row] = []
     private(set) var stats = Stats()
@@ -252,7 +256,11 @@ final class TasksModel {
 
     // MARK: - New task
 
-    func newTask() { form = NewTaskForm() }
+    func newTask() {
+        let form = NewTaskForm()
+        form.sandboxUserProbe = sandboxUserProbe
+        self.form = form
+    }
 
     /// Writes the sheet's task to the config; the sheet stays up with the reason when it is refused.
     func addTask() async {

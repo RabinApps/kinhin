@@ -357,6 +357,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     public let hostRuntime: HostSection?
     /// Sandbox prerequisites; null when nothing in the config would use the sandbox.
     public var sandbox: SandboxSection? = nil
+    /// The separate sandbox user; null when it is neither installed nor needed.
+    public var sandboxUser: SandboxUserSection? = nil
     /// Shared toolchain cache state.
     public let toolchainCache: ToolchainCacheSection
     /// Stored-token state for every forge (static, no network probes).

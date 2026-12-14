@@ -64,7 +64,7 @@ public protocol TaskSecretResolving: Sendable {
 /// |---|---|---|
 /// | `none` | | on this Mac (`HostTaskExecutor`) |
 /// | `shared` | unset or `sandboxed` | under `srt` (`SandboxTaskExecutor`) |
-/// | `strict` | `sandboxed` | under `srt` |
+/// | `strict` | `sandboxed` | under `srt` as a separate macOS user (`SandboxUserTaskExecutor`) |
 /// | `strict` | unset or `tart` | in a fresh Tart VM (`VMTaskExecutor`) |
 /// | `strict` | `container` | in a fresh Apple container (`VMTaskExecutor`) |
 /// | `shared` | `tart` or `container` | the same: a fresh instance per run |
@@ -74,6 +74,7 @@ public protocol TaskSecretResolving: Sendable {
 public struct DefaultTaskExecutor: TaskExecutor {
     private let host: any TaskExecutor
     private let sandbox: any TaskExecutor
+    private let sandboxUser: any TaskExecutor
     private let virtualMachine: any TaskExecutor
     private let workRoot: URL?
 
@@ -85,29 +86,38 @@ public struct DefaultTaskExecutor: TaskExecutor {
         self.init(
             host: HostTaskExecutor(shell: processShell, workRoot: workRoot),
             sandbox: SandboxTaskExecutor(shell: processShell, workRoot: workRoot),
+            sandboxUser: SandboxUserTaskExecutor(shell: processShell),
             virtualMachine: VMTaskExecutor(shell: shell), workRoot: workRoot)
     }
 
     init(
-        host: any TaskExecutor, sandbox: any TaskExecutor, virtualMachine: any TaskExecutor, workRoot: URL? = nil
+        host: any TaskExecutor, sandbox: any TaskExecutor, sandboxUser: any TaskExecutor,
+        virtualMachine: any TaskExecutor, workRoot: URL? = nil
     ) {
+        self.sandboxUser = sandboxUser
         self.host = host
         self.sandbox = sandbox
         self.virtualMachine = virtualMachine
         self.workRoot = workRoot
     }
 
-    /// Removes what runs of dead processes left behind: task VMs and containers, and secret files.
+    /// Removes what runs of dead processes left behind: task VMs and containers, secret files, and the processes and
+    /// files of a sandbox user.
     public func sweepLeftovers() async {
         if let workRoot { TaskSecretFiles.sweep(workRoot) }
         await (virtualMachine as? VMTaskExecutor)?.sweepLeftovers()
+        await (sandboxUser as? SandboxUserTaskExecutor)?.sweepLeftovers()
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
         if let workRoot { TaskSecretFiles.sweep(workRoot) }
         let task = request.task
         if task.isolation == .none { return try await host.start(request) }
-        if task.runsSandboxed { return try await sandbox.start(request) }
+        switch task.sandboxAccount {
+        case .yours: return try await sandbox.start(request)
+        case .separate: return try await sandboxUser.start(request)
+        case nil: break
+        }
         switch task.runtime {
         case nil, .tart, .container: return try await virtualMachine.start(request)
         case .docker, .sandboxed: throw TaskError.isolationUnavailable(task.isolation)

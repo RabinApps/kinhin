@@ -1,4 +1,4 @@
-// Home page, desktop 1440 and mobile 390. build.mjs appends the calls.
+// Home page: desktop 1440, tablet 768 and mobile 390. build.mjs appends the calls.
 
 function featureCard(parent, x, y, w, h, title, body, tag, accent) {
   const c = panel(parent, "Feature", x, y, w, h);
@@ -121,3 +121,47 @@ function mobile(themeName) {
   return f;
 }
 
+
+// ---- tablet (768: the single-column layout with two-up cards; nav still shows its links) ----------
+function tablet(themeName) {
+  const W = 768, M = 64, IW = W - 2 * M, H = 2960;
+  const f = pageFrame(`Home / Tablet / ${themeName}`, W, H, { gridH: 1000 });
+  glow(f, 384, 300, 800, K.a1, K.glow, "hero glow");
+  nav(f, W, { active: -1 });
+  chip(f, "macOS fleet CI · 4 forges · beta", (W - 262) / 2, 118, { dot: K.a1 });
+  text(f, "Commit it. Screenshot it.", 0, 172, { size: 56, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, name: "H1 a" });
+  text(f, "Ship it.", 0, 234, { size: 56, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, color: K.a1, name: "H1 b" });
+  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
+  button(f, "Get started", 124, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 280, 470, { w: 140, h: 50 }); button(f, "CLI reference", 436, 470, { w: 160, h: 50 });
+  codeBlock(f, M, 580, IW, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin config init && kinhin auth set", "#EAEEF6"], ["$ kinhin image prepare && kinhin start", "#EAEEF6"], ["✓ fleet online · 4 runners · 2 forges", K.a1]], { title: "up and running in three commands", glow: true, name: "Install terminal" });
+  mono(f, "// LAUNCH VIDEO", M, 810, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Rebuilt from your repo, every release.", M, 838, { size: 36, weight: 700, ls: -2.5, w: IW });
+  const v = panel(f, "Video", M, 900, IW, 360, { r: 20, fill: P(K.code) });
+  const win = frame(v, "App window", 100, 60, 440, 200, { r: 12, fill: P("#FFFFFF", 0.05), stroke: P("#FFFFFF", 0.14) });
+  for (let i = 0; i < 3; i++) oval(win, 14 + i * 16, 14, 10, 10, { fill: P("#FFFFFF", 0.2) });
+  oval(v, 288, 130, 64, 64, { fill: P("#FFFFFF", 0.12), stroke: P("#FFFFFF", 0.4), name: "play" });
+  const cap = frame(v, "caption", 120, 290, 400, 44, { r: 10, fill: P("#000000", 0.6) }); text(cap, "Commit it. Screenshot it. Ship it.", 0, 11, { size: 17, weight: 500, color: "#FFFFFF", w: 400, align: "CENTER" });
+  mono(f, "// HOW IT RUNS", M, 1340, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Parallel jobs, not a queue.", M, 1368, { size: 36, weight: 700, ls: -2.5, w: IW });
+  const fd = panel(f, "Fleet diagram", M, 1440, IW, 300, { r: 20 });
+  [["forges", ["GitHub", "GitLab", "Gitea", "Forgejo"], 20], ["kinhin", ["ephemeral", "runners", "autoscale"], 230], ["jobs", ["macOS · Tart", "Linux · container", "Docker · host"], 440]].forEach(([title, items, x], i) => {
+    const b = frame(fd, "node " + title, x, 30, 180, 240, { r: 14, fill: P(K.code), stroke: i === 1 ? P(K.a1, 0.6) : BORDER() });
+    mono(b, title.toUpperCase(), 16, 16, { size: 12, color: i === 1 ? K.a1 : K.dim, weight: 500, ls: 10 });
+    items.forEach((s, j) => { oval(b, 16, 56 + j * 46, 8, 8, { fill: P(K.a1), name: "dot" }); mono(b, s, 34, 50 + j * 46, { size: 13.5, color: K.tx }); });
+  });
+  mono(f, "// WHAT YOU GET", M, 1800, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const feats = [
+    ["Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin", K.a1], ["Clean every time", "Every job gets a fresh VM or container, deleted when it ends.", "Security", K.a1],
+    ["Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab from one pool.", "Runtimes & routing", K.a2], ["Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots", K.a1],
+    ["Launch videos from a config", "Narration, captions, music and a vertical cut on every release.", "Add videos", K.a2], ["Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install", K.a1],
+  ];
+  feats.forEach((fe, i) => featureCard(f, M + (i % 2) * 328, 1836 + Math.floor(i / 2) * 236, 312, 220, ...fe));
+  const sp = panel(f, "For agents", M, 2570, IW, 220, { r: 20 }); glow(sp, 540, 60, 400, K.a2, 0.22, "g");
+  mono(sp, "// FOR AGENTS", 32, 28, { size: 12.5, color: K.a2, weight: 500, ls: 8 });
+  text(sp, "Every page is also markdown.", 32, 56, { size: 28, weight: 700, ls: -2, w: 560 });
+  codeBlock(sp, 32, 112, 576, [["$ curl -H 'Accept: text/markdown' \\", "#EAEEF6"], ["    https://kinhin.dev/guide/quick-start", "#EAEEF6"]], { name: "curl" });
+  const ft = frame(f, "Footer", 0, 2850, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
+  logoMark(ft, 58, 34, 32); text(ft, "kinhin", 94, 38, { size: 17, weight: 700 });
+  mono(ft, "Apache-2.0 · Support · Used by · SupDesk", M, 76, { size: 12.5, color: K.dim });
+  return f;
+}

@@ -55,17 +55,20 @@ struct SandboxHostileFixture {
 
     func start(
         _ script: String, id: String = "attacker", profile: SandboxProfile = .generic, network: [String] = [],
-        environment: [String: String] = [:], secrets: [String: String] = [:]
+        environment: [String: String] = [:], secrets: [String: String] = [:], allowRead: [String] = []
     ) async throws -> any TaskExecution {
-        let task = TaskDefinition(name: id, run: script, isolation: .shared, network: network, profile: profile)
+        let task = TaskDefinition(
+            name: id, run: script, isolation: .shared, network: network, profile: profile, allowRead: allowRead)
         return try await executor.start(
             TaskExecutionRequest(task: task, runID: id, attempt: 1, environment: environment, secrets: secrets))
     }
 
     /// Runs `script` as one sandboxed task and returns its output once its directory is gone.
-    func attack(_ script: String, profile: SandboxProfile = .generic, network: [String] = []) async throws -> String {
+    func attack(
+        _ script: String, profile: SandboxProfile = .generic, network: [String] = [], allowRead: [String] = []
+    ) async throws -> String {
         let execution = try await start(
-            "echo ATTACK-RAN\n\(script)\nexit 0", profile: profile, network: network)
+            "echo ATTACK-RAN\n\(script)\nexit 0", profile: profile, network: network, allowRead: allowRead)
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()

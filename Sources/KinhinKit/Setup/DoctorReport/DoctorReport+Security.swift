@@ -3,7 +3,8 @@ import Foundation
 extension DoctorReport {
     /// Isolation and transport settings that decide how far a hostile job
     /// can reach: Softnet, plain-http accounts, the shared toolchain cache.
-    /// Advisories (`warnings`) never make the report not-ready; only missing required Softnet does.
+    /// Advisories (`warnings`) alone never make the report not-ready; missing required Softnet and a config entry
+    /// `isolation: strict` refuses (named in `warnings`) do.
     public struct SecuritySection: Codable, Equatable, Sendable {
         /// Every runner VM boots behind Softnet (`tart_softnet`, or `strict` for all of them).
         public let softnetEnabled: Bool
@@ -11,7 +12,8 @@ extension DoctorReport {
         public let softnetRequired: Bool?
         /// Whether the `softnet` binary was found.
         public let softnetInstalled: Bool
-        /// False only when Softnet is required but not installed: those VMs are refused.
+        /// False when something the config asks for cannot start: Softnet is required but not installed, or
+        /// `isolation: strict` refuses a `docker` or `container` entry.
         public let ok: Bool
         /// Repair command for the not-ok state, null otherwise.
         public let fix: String?

@@ -14,8 +14,10 @@ import Synchronization
 final class HostileProtocol: URLProtocol, @unchecked Sendable {
     enum Reply: Sendable {
         case respond(status: Int, headers: [String: String] = [:], body: Data = Data())
-        /// `chunk` over and over, up to `hardStop` bytes, unless the client cancels first.
-        case endless(chunk: Data, hardStop: Int, headers: [String: String] = [:])
+        /// `chunk` over and over, up to `hardStop` bytes, unless the client cancels first. A `URLProtocol` gets no
+        /// backpressure, so only the first `burst` bytes (set it just past the reader's cap) are sent at full speed;
+        /// the rest trickle, so that a slow reader (a sanitizer build, a busy Mac) is not buried before it cancels.
+        case endless(chunk: Data, hardStop: Int, burst: Int = 1_310_720, headers: [String: String] = [:])
     }
 
     typealias Script = @Sendable (URLRequest) -> Reply
@@ -25,10 +27,12 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
         var requests: [URLRequest] = []
         var bytesSent = 0
         var finishedNormally = false
+        var cancelledEarly = false
     }
 
     private static let state = Mutex(State())
     private let cancelled = Locked(false)
+    private let streaming = Locked(false)
 
     static func install(_ script: @escaping Script) {
         state.withLock { $0 = State(script: script) }
@@ -41,6 +45,9 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
     static var bytesSent: Int { state.withLock { $0.bytesSent } }
     /// True once an `.endless` reply ran to its hard stop (nobody cut it off).
     static var endlessRanToTheEnd: Bool { state.withLock { $0.finishedNormally } }
+    /// True once the client stopped an `.endless` reply before its hard stop. It does so some time after the caller's
+    /// error, so wait for it.
+    static var endlessWasCancelled: Bool { state.withLock { $0.cancelledEarly } }
 
     /// A session whose only transport is this protocol.
     static func session() -> URLSession {
@@ -79,7 +86,8 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
-        case .endless(let chunk, let hardStop, let headers):
+        case .endless(let chunk, let hardStop, let burst, let headers):
+            streaming.withLock { $0 = true }
             let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             let stop = cancelled
@@ -91,7 +99,7 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
                     proto.client?.urlProtocol(proto, didLoad: chunk)
                     sent += chunk.count
                     Self.state.withLock { $0.bytesSent += chunk.count }
-                    usleep(200)  // let the reader (and its cancel) keep up
+                    usleep(sent < burst ? 200 : 20_000)
                 }
                 guard let proto = weakSelf.value, !stop.withLock({ $0 }) else { return }
                 Self.state.withLock { $0.finishedNormally = true }
@@ -100,7 +108,11 @@ final class HostileProtocol: URLProtocol, @unchecked Sendable {
         }
     }
 
-    override func stopLoading() { cancelled.withLock { $0 = true } }
+    override func stopLoading() {
+        cancelled.withLock { $0 = true }
+        guard streaming.withLock({ $0 }) else { return }
+        Self.state.withLock { if !$0.finishedNormally { $0.cancelledEarly = true } }
+    }
 }
 
 /// A weak reference that may cross into a `@Sendable` closure; the protocol is only touched through its `client`.

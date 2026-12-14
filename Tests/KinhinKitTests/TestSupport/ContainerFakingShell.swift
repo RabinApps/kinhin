@@ -11,8 +11,9 @@ import Synchronization
 /// fails with the CLI's "container not found" for an unknown name. `image list`
 /// prints the images `setImages` stored (one per line, like `container image
 /// list --quiet`), or fails after `failImageList()`. An `exec` whose script
-/// contains a needle given to `answerExec` prints that answer on stdout. Other
-/// argvs return success. Matches the binary on any install prefix so the test
+/// contains a needle given to `answerExec` prints that answer on stdout. It names
+/// the `vminit` image and answers the `strict` firewall probe as a container the
+/// rules hold in would. Other argvs return success. Matches the binary on any install prefix so the test
 /// stays independent of the host PATH.
 final class ContainerFakingShell: ShellRunning, Sendable {
     private struct State: Sendable {
@@ -22,7 +23,7 @@ final class ContainerFakingShell: ShellRunning, Sendable {
         var addresses: [String: Int] = [:]
         var images: [String] = []
         var imageListFails = false
-        var execAnswers: [(needle: String, stdout: String)] = []
+        var execAnswers: [(needle: String, stdout: String)] = [("kinhin-firewall-holds", "kinhin-firewall-holds\n")]
 
         mutating func handle(_ argv: [String]) -> ShellResult {
             argvs.append(argv)
@@ -33,6 +34,9 @@ final class ContainerFakingShell: ShellRunning, Sendable {
                 return ShellResult(exitCode: 0, stdout: "", stderr: "")
             }
             switch argv.dropFirst().first {
+            case "system" where argv.contains("property"):
+                let vminit = #"{"vminit":{"image":"ghcr.io/apple/containerization/vminit:0.54.0"}}"#
+                return ShellResult(exitCode: 0, stdout: vminit, stderr: "")
             case "list":
                 return ShellResult(exitCode: 0, stdout: containers.joined(separator: "\n"), stderr: "")
             case "run":

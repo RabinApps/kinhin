@@ -136,4 +136,13 @@ extension DoctorReportBuilder {
             ok: ok, required: config.tasks.contains(where: \.runsSandboxed), checks: checks,
             fix: ok ? nil : SandboxRequirements.installCommand, hostWouldBlock: wouldBlock)
     }
+
+    static func sandboxUserSection(config: KinhinConfig?, status: SandboxUserStatus?)
+        -> DoctorReport.SandboxUserSection?
+    {
+        guard let status else { return nil }
+        let required = config?.tasks.contains { $0.sandboxAccount == .separate } ?? false
+        guard required || status.installed else { return nil }
+        return DoctorReport.SandboxUserSection(required: required, status: status)
+    }
 }

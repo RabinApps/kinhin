@@ -250,7 +250,29 @@ struct NewTaskSheet: View {
                     TextField("Network hosts", text: $form.network).accessibilityIdentifier("task-form-network")
                 }
             }
-            HintText("No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts.")
+            sandbox
+        }
+    }
+
+    /// "Sandboxed" from this sheet leaves `isolation:` strict, so it runs as a sandbox user and is refused without one.
+    private var sandbox: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HintText(
+                "Runs as a separate sandbox user, not as you, so it can't read your processes. No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. To run it as you instead, set `isolation: shared` in config.yaml."
+            )
+            if let readiness = form.sandboxUser {
+                if readiness.state == .ready {
+                    StatusText(text: "The sandbox users are installed.", style: .ok)
+                } else {
+                    SandboxUserNotice(readiness: readiness)
+                }
+            } else {
+                StatusText(text: "Checking the sandbox users…")
+            }
+        }
+        .task { await form.checkSandboxUser() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await form.checkSandboxUser() }
         }
     }
 

@@ -4122,8 +4122,52 @@
     "A scheduled run was missed. %@ ran once to catch up." : {
       "comment" : "Tasks page banner; %@ is a task name"
     },
-    "A task picks one with `profile:` and adds hosts with `network:`." : {
-      "comment" : "Card in SandboxProfileCard"
+    "A task picks one with `profile:`, and adds hosts with `network:` and paths with `allow_read:`." : {
+      "comment" : "Card in SandboxProfileCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تختار المهمة واحدًا باستخدام `profile:`، وتضيف المضيفين باستخدام `network:` والمسارات باستخدام `allow_read:`."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Aufgabe wählt eines mit `profile:` und ergänzt Hosts mit `network:` und Pfade mit `allow_read:`."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea elige uno con `profile:` y añade hosts con `network:` y rutas con `allow_read:`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une tâche en choisit un avec `profile:`, puis ajoute des hôtes avec `network:` et des chemins avec `allow_read:`."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימה בוחרת אחד באמצעות `profile:`, ומוסיפה מארחים באמצעות `network:` ונתיבים באמצעות `allow_read:`."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’attività ne sceglie uno con `profile:` e aggiunge host con `network:` e percorsi con `allow_read:`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タスクは `profile:` で 1 つを選び、`network:` でホストを、`allow_read:` でパスを追加します。"
+          }
+        }
+      }
     },
     "A task runs on this Mac in a sandbox with its own home and temp folders." : {
       "comment" : "Text in IsolationView"
@@ -7907,6 +7951,53 @@
         }
       }
     },
+    "Busy" : {
+      "comment" : "Chip in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشغول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belegt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocupado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Occupé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תפוס"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Occupato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
+          }
+        }
+      }
+    },
     "busy, running a job" : {
       "comment" : "VoiceOver phase description",
       "localizations" : {
@@ -8251,8 +8342,52 @@
     "Cannot read" : {
       "comment" : "Text in SandboxProfileCard"
     },
-    "Cannot read ~/.ssh or the Keychains folder" : {
-      "comment" : "Text in IsolationView"
+    "Cannot read your home folder or other volumes" : {
+      "comment" : "Text in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكنه قراءة مجلد المنزل أو وحدات التخزين الأخرى"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kann weder deinen Benutzerordner noch andere Volumes lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede leer tu carpeta personal ni otros volúmenes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne peut pas lire votre dossier personnel ni les autres volumes"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא יכול לקרוא את תיקיית הבית או כרכים אחרים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non può leggere la tua cartella Inizio né altri volumi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームフォルダやほかのボリュームは読み取れません"
+          }
+        }
+      }
     },
     "cap %lld" : {
       "comment" : "Capacity table cell: the pool's instance cap"
@@ -8879,6 +9014,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートを確認中…"
+          }
+        }
+      }
+    },
+    "Checking the sandbox users…" : {
+      "comment" : "StatusText in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق من مستخدمي صندوق الحماية…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer werden geprüft…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando los usuarios del sandbox…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification des utilisateurs du bac à sable…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בודק את משתמשי ארגז החול…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllo degli utenti sandbox…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス用ユーザを確認中…"
           }
         }
       }
@@ -14881,9 +15063,6 @@
     "Every setting without a control lives in config.yaml." : {
       "comment" : "HintText in RoutesCard"
     },
-    "Everything else your user can read, including your documents, stays readable." : {
-      "comment" : "HintText in SandboxProfileCard"
-    },
     "Everything here is saved in config.yaml — open it for settings that have no control." : {
       "comment" : "Card in AppSectionView"
     },
@@ -15971,6 +16150,53 @@
         }
       }
     },
+    "First, install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):" : {
+      "comment" : "Text in SandboxUserNotice",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أولاً، ثبّت الأدوات في مكان يمكن لمستخدمي صندوق الحماية الوصول إليه (يتطلب Homebrew في /opt/homebrew):"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiere zuerst die Werkzeuge dort, wo die Sandbox-Benutzer sie erreichen (erfordert Homebrew in /opt/homebrew):"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero, instala las herramientas donde los usuarios del sandbox puedan acceder a ellas (requiere Homebrew en /opt/homebrew):"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’abord, installez les outils là où les utilisateurs du bac à sable peuvent y accéder (nécessite Homebrew dans /opt/homebrew) :"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תחילה, התקן את הכלים במקום שמשתמשי ארגז החול יכולים להגיע אליו (נדרש Homebrew ב-/opt/homebrew):"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima installa gli strumenti dove gli utenti sandbox possano raggiungerli (richiede Homebrew in /opt/homebrew):"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず、サンドボックス用ユーザがアクセスできる場所にツールをインストールしてください（/opt/homebrew の Homebrew が必要）:"
+          }
+        }
+      }
+    },
     "Fix failed" : {
       "comment" : "Healing event outcome",
       "localizations" : {
@@ -16609,49 +16835,49 @@
         }
       }
     },
-    "Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted." : {
+    "Gitea or Forgejo runners on older servers can take a second job before they are deleted." : {
       "comment" : "HintText in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا تلغي مشغّلات Gitea وForgejo وBitbucket تسجيلها، لذا قد يأخذ أحدها مهمة ثانية قبل حذفه."
+            "value" : "قد تأخذ مشغّلات Gitea أو Forgejo على الخوادم الأقدم مهمة ثانية قبل حذفها."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Runner von Gitea, Forgejo und Bitbucket melden sich nicht ab, daher kann einer vor dem Löschen einen zweiten Job annehmen."
+            "value" : "Runner von Gitea oder Forgejo auf älteren Servern können vor dem Löschen einen zweiten Job annehmen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los runners de Gitea, Forgejo y Bitbucket no se dan de baja, así que uno puede aceptar un segundo trabajo antes de eliminarse."
+            "value" : "Los runners de Gitea o Forgejo en servidores antiguos pueden aceptar un segundo trabajo antes de eliminarse."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les runners Gitea, Forgejo et Bitbucket ne se désinscrivent pas : l’un d’eux peut prendre un second job avant sa suppression."
+            "value" : "Les runners Gitea ou Forgejo sur des serveurs plus anciens peuvent prendre un second job avant leur suppression."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ה-runners של Gitea, Forgejo ו-Bitbucket לא מבטלים את הרישום שלהם, ולכן runner עשוי לקבל עבודה שנייה לפני שהוא נמחק."
+            "value" : "runners של Gitea או Forgejo בשרתים ישנים יותר, עשויים לקבל עבודה שנייה לפני שהם נמחקים."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I runner di Gitea, Forgejo e Bitbucket non annullano la registrazione, quindi uno può accettare un secondo job prima di essere eliminato."
+            "value" : "I runner di Gitea o Forgejo su server meno recenti possono accettare un secondo job prima di essere eliminati."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gitea、Forgejo、Bitbucket のランナーは登録を解除しないため、削除される前に 2 つ目のジョブを受け取ることがあります。"
+            "value" : "古いサーバー上の Gitea や Forgejo のランナーは、削除される前に 2 つ目のジョブを受け取ることがあります。"
           }
         }
       }
@@ -17902,6 +18128,53 @@
         }
       }
     },
+    "Idle" : {
+      "comment" : "Chip in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خامل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פנוי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き"
+          }
+        }
+      }
+    },
     "Idle runners" : {
       "comment" : "poolField in ContainerPoolSheet"
     },
@@ -18950,6 +19223,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "インストールに失敗しました — %@"
+          }
+        }
+      }
+    },
+    "Install the sandbox users in Terminal:" : {
+      "comment" : "Text in SandboxUserNotice",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ثبّت مستخدمي صندوق الحماية في Terminal:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiere die Sandbox-Benutzer im Terminal:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala los usuarios del sandbox en Terminal:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez les utilisateurs du bac à sable dans Terminal :"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התקן את משתמשי ארגז החול ב-Terminal:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installa gli utenti sandbox in Terminale:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルでサンドボックス用ユーザをインストールしてください:"
+          }
+        }
+      }
+    },
+    "Install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):" : {
+      "comment" : "Text in SandboxUserNotice",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ثبّت الأدوات في مكان يمكن لمستخدمي صندوق الحماية الوصول إليه (يتطلب Homebrew في /opt/homebrew):"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiere die Werkzeuge dort, wo die Sandbox-Benutzer sie erreichen (erfordert Homebrew in /opt/homebrew):"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instala las herramientas donde los usuarios del sandbox puedan acceder a ellas (requiere Homebrew en /opt/homebrew):"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez les outils là où les utilisateurs du bac à sable peuvent y accéder (nécessite Homebrew dans /opt/homebrew) :"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התקן את הכלים במקום שמשתמשי ארגז החול יכולים להגיע אליו (נדרש Homebrew ב-/opt/homebrew):"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installa gli strumenti dove gli utenti sandbox possano raggiungerli (richiede Homebrew in /opt/homebrew):"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス用ユーザがアクセスできる場所にツールをインストールしてください（/opt/homebrew の Homebrew が必要）:"
           }
         }
       }
@@ -24412,6 +24779,53 @@
         }
       }
     },
+    "Needs attention" : {
+      "comment" : "Chip in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج إلى انتباه"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfordert Aufmerksamkeit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere atención"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À vérifier"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דורש טיפול"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richiede attenzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要確認"
+          }
+        }
+      }
+    },
     "Needs setup" : {
       "comment" : "Fleet state chip"
     },
@@ -25161,53 +25575,6 @@
     },
     "No iOS Simulator or login-Keychain signing" : {
       "comment" : "Text in IsolationView"
-    },
-    "No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts." : {
-      "comment" : "HintText in NewTaskSheet",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يوجد iOS Simulator ولا توقيع بسلسلة مفاتيح تسجيل الدخول، ولا شبكة ما لم يُدرج config.yaml مضيفين."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein iOS-Simulator, keine Signierung mit dem Anmeldeschlüsselbund und kein Netzwerk, außer config.yaml listet Hosts auf."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin iOS Simulator ni firma con el llavero de inicio de sesión, y sin red salvo que config.yaml indique hosts."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ni simulateur iOS ni signature avec le trousseau de session, et pas de réseau sauf si config.yaml indique des hôtes."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אין iOS Simulator ואין חתימה עם צרור המפתחות של ההתחברות, ואין רשת אלא אם config.yaml מפרט מארחים."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niente iOS Simulator né firma con il portachiavi di login, e nessuna rete a meno che config.yaml non elenchi degli host."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS シミュレータとログインキーチェーンによる署名は使えません。config.yaml にホストを指定しない限りネットワークもありません。"
-          }
-        }
-      }
     },
     "No job is running on this VM." : {
       "comment" : "Pipeline sheet empty state",
@@ -28251,49 +28618,49 @@
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
     },
-    "Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed." : {
+    "Only partly tested against hostile jobs, and some attacks on the sandbox succeed." : {
       "comment" : "Banner in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية. لم تُختبر أجهزة Tart ولا Softnet، وتنجح بعض الهجمات على البيئة المعزولة."
+            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية، وتنجح بعض الهجمات على البيئة المعزولة."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur teilweise gegen feindliche Jobs getestet. Tart-VMs und Softnet nicht, und einige Angriffe auf die Sandbox gelingen."
+            "value" : "Nur teilweise gegen feindliche Jobs getestet, und einige Angriffe auf die Sandbox gelingen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probado solo en parte contra trabajos hostiles. Las VM de Tart y Softnet no, y algunos ataques al sandbox tienen éxito."
+            "value" : "Probado solo en parte contra trabajos hostiles, y algunos ataques al sandbox tienen éxito."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testé en partie seulement contre des jobs hostiles. Pas les VM Tart ni Softnet, et certaines attaques contre le bac à sable réussissent."
+            "value" : "Testé en partie seulement contre des jobs hostiles, et certaines attaques contre le bac à sable réussissent."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "נבדק רק בחלקו מול עבודות עוינות. מכונות Tart ו-Softnet לא נבדקו, וחלק מההתקפות על ארגז החול מצליחות."
+            "value" : "נבדק רק בחלקו מול עבודות עוינות, וחלק מההתקפות על ארגז החול מצליחות."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testato solo in parte contro job ostili. Le VM Tart e Softnet no, e alcuni attacchi alla sandbox riescono."
+            "value" : "Testato solo in parte contro job ostili, e alcuni attacchi alla sandbox riescono."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "悪意のあるジョブに対する検証は一部のみです。Tart VM と Softnet は未検証で、サンドボックスへの攻撃の一部は成功します。"
+            "value" : "悪意のあるジョブに対する検証は一部のみで、サンドボックスへの攻撃の一部は成功します。"
           }
         }
       }
@@ -29077,49 +29444,49 @@
         }
       }
     },
-    "partly run — Tart VMs, Softnet and Docker are not attacked (docs/isolation.md)" : {
+    "partly run — some attacks on the sandbox succeed (docs/isolation.md)" : {
       "comment" : "Diagnostics isolation row detail",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نُفِّذ جزئيًا — لم تُهاجَم أجهزة Tart ولا Softnet ولا Docker ‏(docs/isolation.md)"
+            "value" : "نُفِّذ جزئيًا — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "teilweise ausgeführt — Tart-VMs, Softnet und Docker werden nicht angegriffen (docs/isolation.md)"
+            "value" : "teilweise ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ejecutada en parte: no se atacan las VM de Tart, Softnet ni Docker (docs/isolation.md)"
+            "value" : "ejecutada en parte: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "exécutée en partie — les VM Tart, Softnet et Docker ne sont pas attaqués (docs/isolation.md)"
+            "value" : "exécutée en partie — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הורצה חלקית — מכונות Tart,‏ Softnet ו-Docker לא הותקפו (docs/isolation.md)"
+            "value" : "הורצה חלקית — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eseguita in parte — VM Tart, Softnet e Docker non vengono attaccati (docs/isolation.md)"
+            "value" : "eseguita in parte — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一部のみ実行 — Tart VM、Softnet、Docker は攻撃対象外です（docs/isolation.md）"
+            "value" : "一部のみ実行 — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
           }
         }
       }
@@ -30555,8 +30922,99 @@
     "Profile" : {
       "comment" : "Text in NewTaskSheet"
     },
-    "Profile: %@ · own HOME, temp and work folders" : {
-      "comment" : "RowLabel in TaskDetailView"
+    "Profile: %@ · runs as a separate sandbox user" : {
+      "comment" : "RowLabel in TaskDetailView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف التعريف: %@ · تعمل باسم مستخدم منفصل لصندوق الحماية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil: %@ · läuft als eigener Sandbox-Benutzer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil: %@ · se ejecuta como un usuario de sandbox aparte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil : %@ · s’exécute sous un utilisateur de bac à sable distinct"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פרופיל: %@ · רצה בשם משתמש נפרד של ארגז החול"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profilo: %@ · eseguita come utente sandbox separato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル: %@ · 専用のサンドボックスユーザとして実行"
+          }
+        }
+      }
+    },
+    "Profile: %@ · runs as you, so it can read your other processes" : {
+      "comment" : "RowLabel in TaskDetailView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف التعريف: %@ · تعمل باسمك، فيمكنها قراءة عملياتك الأخرى"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil: %@ · läuft als du und kann deine anderen Prozesse lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil: %@ · se ejecuta como tú, así que puede leer tus otros procesos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil : %@ · s’exécute sous votre compte et peut lire vos autres processus"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פרופיל: %@ · רצה בשמך, ולכן יכולה לקרוא את התהליכים האחרים שלך"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profilo: %@ · eseguita come te, quindi può leggere gli altri tuoi processi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル: %@ · あなたとして実行されるため、他のプロセスを読み取れます"
+          }
+        }
+      }
     },
     "Project %@" : {
       "comment" : "Isolation page row; %@ is a repository pattern",
@@ -32411,6 +32869,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」を削除しました。"
+          }
+        }
+      }
+    },
+    "Repair them in Terminal:" : {
+      "comment" : "Text in SandboxUserNotice",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصلحهم في Terminal:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repariere sie im Terminal:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repáralos en Terminal:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réparez-les dans Terminal :"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תקן אותם ב-Terminal:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riparali in Terminale:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルで修復してください:"
           }
         }
       }
@@ -35019,6 +35524,53 @@
     "Running now" : {
       "comment" : "Text in TasksView"
     },
+    "Runs as a separate sandbox user, not as you, so it can't read your processes. No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. To run it as you instead, set `isolation: shared` in config.yaml." : {
+      "comment" : "HintText in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعمل باسم مستخدم منفصل لصندوق الحماية، لا باسمك، فلا يمكنها قراءة عملياتك. لا يتوفر iOS Simulator ولا التوقيع بسلسلة مفاتيح تسجيل الدخول، ولا شبكة ما لم تُذكر المضيفات في config.yaml. لتشغيلها باسمك، اضبط `isolation: shared` في config.yaml."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft als eigener Sandbox-Benutzer, nicht als du, und kann deine Prozesse nicht lesen. Kein iOS-Simulator, keine Signatur mit dem Anmeldeschlüsselbund und kein Netzwerk ohne Hosts in config.yaml. Um sie als du auszuführen, setze `isolation: shared` in config.yaml."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ejecuta como un usuario de sandbox aparte, no como tú, así que no puede leer tus procesos. Sin simulador de iOS ni firma con el llavero de inicio de sesión, y sin red salvo los hosts de config.yaml. Para ejecutarla como tú, define `isolation: shared` en config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’exécute sous un utilisateur de bac à sable distinct, pas sous le vôtre : elle ne peut pas lire vos processus. Pas de simulateur iOS ni de signature avec le trousseau de session, et pas de réseau sauf les hôtes de config.yaml. Pour l’exécuter sous votre compte, définissez `isolation: shared` dans config.yaml."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רצה בשם משתמש נפרד של ארגז החול, לא בשמך, ולכן אינה יכולה לקרוא את התהליכים שלך. אין iOS Simulator ואין חתימה עם צרור המפתחות של ההתחברות, ואין רשת אלא אם config.yaml מפרט מארחים. כדי להריץ אותה בשמך, הגדר `isolation: shared` ב-config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene eseguita come utente sandbox separato, non come te, quindi non può leggere i tuoi processi. Niente simulatore iOS né firma con il portachiavi di login, e niente rete se config.yaml non elenca host. Per eseguirla come te, imposta `isolation: shared` in config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたではなく専用のサンドボックスユーザとして実行されるため、あなたのプロセスを読み取れません。iOS シミュレータとログインキーチェーンでの署名は使えず、config.yaml にホストを指定しない限りネットワークもありません。自分のユーザで実行するには、config.yaml で `isolation: shared` を指定してください。"
+          }
+        }
+      }
+    },
     "Runs as your user with full access." : {
       "comment" : "Text in IsolationView"
     },
@@ -35269,11 +35821,152 @@
         }
       }
     },
+    "Sandbox (you)" : {
+      "comment" : "Isolation badge: runs in the sandbox as your own macOS user",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صندوق حماية (أنت)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox (du)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox (tú)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bac à sable (vous)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ארגז חול (אתה)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox (tu)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス(自分)"
+          }
+        }
+      }
+    },
     "Sandbox engine" : {
       "comment" : "Diagnostics isolation row"
     },
     "Sandbox profile" : {
       "comment" : "Card in SandboxProfileCard"
+    },
+    "Sandbox user" : {
+      "comment" : "Isolation badge: runs in the sandbox as a separate macOS user",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم منفصل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Nutzer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuario aparte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateur séparé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש נפרד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utente separato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "専用ユーザ"
+          }
+        }
+      }
+    },
+    "Sandbox users" : {
+      "comment" : "Card in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدمو صندوق الحماية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuarios del sandbox"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateurs du bac à sable"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמשי ארגז החול"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utenti sandbox"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス用ユーザ"
+          }
+        }
+      }
     },
     "Sandboxed" : {
       "comment" : "Isolation badge: runs in the sandbox"
@@ -36638,6 +37331,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ のパイプラインを表示"
+          }
+        }
+      }
+    },
+    "Widen the window to show the sidebar" : {
+      "comment" : ".help on the sidebar toggle while the window is compact (the sidebar is forced to its icon rail)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وسّع النافذة لإظهار الشريط الجانبي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster verbreitern, um die Seitenleiste anzuzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensancha la ventana para mostrar la barra lateral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargissez la fenêtre pour afficher la barre latérale"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרחיבו את החלון כדי להציג את סרגל הצד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allarga la finestra per mostrare la barra laterale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウを広げるとサイドバーを表示できます"
           }
         }
       }
@@ -38161,6 +38901,53 @@
         }
       }
     },
+    "Status" : {
+      "comment" : "Text in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحالة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מצב"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状態"
+          }
+        }
+      }
+    },
     "Step" : {
       "comment" : "Pipeline output title when no step name is known",
       "localizations" : {
@@ -39607,6 +40394,53 @@
     "Tasks are read-only until the daemon is back." : {
       "comment" : "HintText in TasksView"
     },
+    "Tasks with `isolation: strict` and `runtime: sandboxed` run as one of these macOS users, not as you, so they can't read your processes." : {
+      "comment" : "HintText in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعمل المهام ذات `isolation: strict` و`runtime: sandboxed` باسم أحد مستخدمي macOS هؤلاء، لا باسمك، فلا يمكنها قراءة عملياتك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben mit `isolation: strict` und `runtime: sandboxed` laufen als einer dieser macOS-Benutzer, nicht als du, und können deine Prozesse nicht lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tareas con `isolation: strict` y `runtime: sandboxed` se ejecutan como uno de estos usuarios de macOS, no como tú, así que no pueden leer tus procesos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les tâches avec `isolation: strict` et `runtime: sandboxed` s’exécutent sous l’un de ces utilisateurs macOS, pas sous le vôtre : elles ne peuvent pas lire vos processus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות עם `isolation: strict` ו-`runtime: sandboxed` רצות בשם אחד ממשתמשי macOS האלה, לא בשמך, ולכן אינן יכולות לקרוא את התהליכים שלך."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le attività con `isolation: strict` e `runtime: sandboxed` vengono eseguite come uno di questi utenti macOS, non come te, quindi non possono leggere i tuoi processi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: strict` と `runtime: sandboxed` のタスクは、あなたではなくこれらの macOS ユーザのいずれかとして実行されるため、あなたのプロセスを読み取れません。"
+          }
+        }
+      }
+    },
     "Telemetry" : {
       "comment" : "Settings → App card title",
       "localizations" : {
@@ -39997,6 +40831,100 @@
     },
     "The add form is hidden until config.yaml loads." : {
       "comment" : "HintText in MoreAccountsCard"
+    },
+    "The app never runs sudo. `kinhin sandbox status` also checks that sudo lets you run as them." : {
+      "comment" : "HintText in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يشغّل التطبيق sudo أبداً. يتحقق `kinhin sandbox status` أيضاً من أن sudo يسمح لك بالتشغيل باسمهم."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App führt nie sudo aus. `kinhin sandbox status` prüft auch, ob sudo dich als diese Benutzer ausführen lässt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app nunca ejecuta sudo. `kinhin sandbox status` comprueba además que sudo te permita ejecutar como ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app n’exécute jamais sudo. `kinhin sandbox status` vérifie aussi que sudo vous laisse exécuter en leur nom."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האפליקציה לעולם לא מריצה sudo. `kinhin sandbox status` בודק גם ש-sudo מאפשר לך להריץ בשמם."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non esegue mai sudo. `kinhin sandbox status` controlla anche che sudo ti consenta di eseguire a loro nome."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリは sudo を実行しません。`kinhin sandbox status` は、sudo でこれらのユーザとして実行できるかも確認します。"
+          }
+        }
+      }
+    },
+    "The app never runs sudo. Run these commands yourself." : {
+      "comment" : "HintText in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يشغّل التطبيق sudo أبداً. شغّل هذه الأوامر بنفسك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App führt nie sudo aus. Führe diese Befehle selbst aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app nunca ejecuta sudo. Ejecuta estos comandos tú mismo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app n’exécute jamais sudo. Exécutez vous-même ces commandes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האפליקציה לעולם לא מריצה sudo. הרץ את הפקודות האלה בעצמך."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non esegue mai sudo. Esegui tu questi comandi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリは sudo を実行しません。これらのコマンドは自分で実行してください。"
+          }
+        }
+      }
     },
     "The background daemon is still starting. Reopen kinhin in a minute." : {
       "comment" : "Status line when the daemon hasn't answered after a wait; no in-process engine is started",
@@ -41523,8 +42451,196 @@
         }
       }
     },
+    "The run’s own folder, its tools and what `allow_read:` names can still be read." : {
+      "comment" : "HintText in SandboxProfileCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يظل بالإمكان قراءة مجلد التشغيل نفسه وأدواته وما يسميه `allow_read:`."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der eigene Ordner des Laufs, seine Werkzeuge und das in `allow_read:` Genannte bleiben lesbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se pueden seguir leyendo la carpeta de la ejecución, sus herramientas y lo que indique `allow_read:`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de l’exécution, ses outils et ce que désigne `allow_read:` restent lisibles."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עדיין אפשר לקרוא את התיקייה של ההרצה, את הכלים שלה ואת מה שמצוין ב-`allow_read:`."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restano leggibili la cartella dell’esecuzione, i suoi strumenti e ciò che è indicato in `allow_read:`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとのフォルダ、そのツール、`allow_read:` で指定したものは引き続き読み取れます。"
+          }
+        }
+      }
+    },
     "The runtime list hasn't loaded yet. If this keeps happening, check that config.yaml exists and is valid (Settings → Files → Open config file)." : {
       "comment" : "Alert body"
+    },
+    "The sandbox users are installed." : {
+      "comment" : "StatusText in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدمو صندوق الحماية مثبّتون."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sandbox-Benutzer sind installiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los usuarios del sandbox están instalados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les utilisateurs du bac à sable sont installés."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמשי ארגז החול מותקנים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli utenti sandbox sono installati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス用ユーザはインストール済みです。"
+          }
+        }
+      }
+    },
+    "The sandbox users aren't installed. Strict sandboxed tasks are refused until they are." : {
+      "comment" : "Banner in SandboxUserNotice",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدمو صندوق الحماية غير مثبّتين. تُرفض المهام الصارمة في صندوق الحماية إلى أن يتم تثبيتهم."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los usuarios del sandbox no están instalados. Hasta entonces se rechazan las tareas estrictas en sandbox."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמשי ארגז החול אינם מותקנים. עד אז משימות strict בארגז חול נדחות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli utenti sandbox non sono installati. Fino ad allora le attività strict in sandbox vengono rifiutate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス用ユーザがインストールされていません。インストールするまで、strict のサンドボックスタスクは拒否されます。"
+          }
+        }
+      }
+    },
+    "The sandbox users aren't ready. Strict sandboxed tasks may be refused." : {
+      "comment" : "Banner in SandboxUserNotice",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدمو صندوق الحماية غير جاهزين. قد تُرفض المهام الصارمة في صندوق الحماية."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sandbox-Benutzer sind nicht bereit. Strikte Sandbox-Aufgaben werden möglicherweise abgelehnt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los usuarios del sandbox no están listos. Las tareas estrictas en sandbox pueden rechazarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les utilisateurs du bac à sable ne sont pas prêts. Les tâches strictes en bac à sable risquent d’être refusées."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמשי ארגז החול אינם מוכנים. ייתכן שמשימות strict בארגז חול יידחו."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli utenti sandbox non sono pronti. Le attività strict in sandbox potrebbero essere rifiutate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス用ユーザの準備ができていません。strict のサンドボックスタスクは拒否される可能性があります。"
+          }
+        }
+      }
     },
     "The start is in progress — check the fleet status in a moment." : {
       "comment" : "Spoken reply to a start request",
@@ -41858,8 +42974,52 @@
         }
       }
     },
-    "This profile opens folders shared by all your tasks and apps: use it for code you trust." : {
-      "comment" : "HintText in SandboxProfileCard"
+    "This profile opens the temporary folder your apps share: use it for code you trust." : {
+      "comment" : "HintText in SandboxProfileCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتح هذا الملف الشخصي المجلد المؤقت الذي تتشاركه تطبيقاتك: استخدمه للشيفرة التي تثق بها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil öffnet den temporären Ordner, den deine Apps gemeinsam nutzen: nur für Code verwenden, dem du vertraust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil abre la carpeta temporal que comparten tus apps: úsalo con código en el que confíes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil ouvre le dossier temporaire partagé par vos apps : réservez-le au code de confiance."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פרופיל זה פותח את התיקייה הזמנית המשותפת ליישומים שלך: להשתמש בו רק לקוד מהימן."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo profilo apre la cartella temporanea condivisa dalle tue app: usalo per codice di cui ti fidi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロファイルはアプリ共通の一時フォルダを開きます。信頼できるコードにだけ使ってください。"
+          }
+        }
+      }
     },
     "This removes its account and token." : {
       "comment" : "Text in ConnectView",
@@ -42728,6 +43888,53 @@
         }
       }
     },
+    "uid %@" : {
+      "comment" : "RowLabel in SandboxUsersCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uid %@"
+          }
+        }
+      }
+    },
     "Undo" : {
       "comment" : "Edit menu item",
       "localizations" : {
@@ -43068,53 +44275,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一致しないジョブ → %@"
-          }
-        }
-      }
-    },
-    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level `isolation:` can loosen it." : {
-      "comment" : "HintText in IsolationView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` في المستوى الأعلى."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur `isolation:` auf oberster Ebene das lockern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo el `isolation:` de nivel superior puede relajarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul `isolation:` au niveau supérieur peut assouplir cela."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` ברמה העליונה יכול להקל."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo `isolation:` al livello principale può allentarlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、最上位の `isolation:` だけが緩和できます。"
           }
         }
       }
@@ -45954,6 +47114,288 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。"
+          }
+        }
+      }
+    },
+    "An account can choose its own level for its runners. Unset follows the fleet." : {
+      "comment" : "Isolation page: subtitle of the Accounts card",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لكل حساب اختيار مستوى خاص به لمشغّلاته. وإن لم يُضبط، يتبع الأسطول."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Konto kann für seine Runner eine eigene Stufe wählen. Ohne Angabe gilt die der Flotte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta puede elegir su propio nivel para sus runners. Sin definir, sigue el de la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un compte peut choisir son propre niveau pour ses runners. Non défini, il suit celui de la flotte."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חשבון יכול לבחור רמה משלו עבור ה-runners שלו. כשלא מוגדר, הוא הולך לפי הצי."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un account può scegliere un proprio livello per i suoi runner. Se non impostato, segue la flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウントごとに、そのランナーのレベルを選べます。未設定の場合はフリートに従います。"
+          }
+        }
+      }
+    },
+    "Strict starts no runner for this account, so its jobs wait." : {
+      "comment" : "Isolation page: under an account that strict refuses",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يشغّل strict أي مشغّل لهذا الحساب، لذا تنتظر مهامه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict startet für dieses Konto keinen Runner, seine Jobs warten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict no inicia ningún runner para esta cuenta, así que sus trabajos esperan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict ne démarre aucun runner pour ce compte : ses jobs attendent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "במצב strict לא מופעל אף runner לחשבון הזה, ולכן העבודות שלו ממתינות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict non avvia alcun runner per questo account, quindi i suoi job restano in attesa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strict ではこのアカウントのランナーを起動しないため、ジョブは待機します。"
+          }
+        }
+      }
+    },
+    "`shared` or `none` means you trust everything that account runs." : {
+      "comment" : "Isolation page: what a looser level of an account means",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختيار `shared` أو `none` يعني أنك تثق بكل ما يشغّله هذا الحساب."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` oder `none` heißt: Du vertraust allem, was dieses Konto ausführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` o `none` significa que confías en todo lo que ejecuta esa cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` או `none` פירושם שאתם סומכים על כל מה שהחשבון הזה מריץ."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` o `none` significa che ti fidi di tutto ciò che quell'account esegue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` や `none` は、そのアカウントが実行するすべてを信頼することを意味します。"
+          }
+        }
+      }
+    },
+    "Isolation level of %@" : {
+      "comment" : "Isolation page: accessibility label of an account's level menu; %@ is the account name",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستوى العزل للحساب %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isolationsstufe von %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nivel de aislamiento de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niveau d’isolation de %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רמת הבידוד של %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livello di isolamento di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の分離レベル"
+          }
+        }
+      }
+    },
+    "Fleet (%@)" : {
+      "comment" : "Isolation page: menu choice that follows the fleet's level; %@ is that level as written in config.yaml",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأسطول (%@)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flota (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte (%@)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצי (%@)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotta (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリート(%@)"
+          }
+        }
+      }
+    },
+    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
+      "comment" : "HintText in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
           }
         }
       }

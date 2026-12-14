@@ -46,8 +46,8 @@ enum BootBenchmark {
                 let ip = booted.value
                 let ready = try await BenchmarkContext.measure {
                     try await GuestHostKeyPinning.pin(
-                        vm: name, tart: env.tart, ssh: env.ssh, window: min(30, ctx.bootTimeout),
-                        interval: .seconds(2))
+                        vm: name, tart: env.tart, ssh: env.ssh, softnet: env.tart.bootsWithSoftnet,
+                        window: min(GuestHostKeyPinning.defaultWindow, ctx.bootTimeout), interval: .seconds(2))
                     try await awaitSSH(ctx, vm: name, ip: ip)
                 }
                 try Task.checkCancellation()

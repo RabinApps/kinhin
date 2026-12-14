@@ -18,6 +18,9 @@ every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure De
 - After every edit run `kinhin config validate`. It exits 3 when the config is invalid.
 - `isolation:` (builds newer than `v0.0.1-beta-9`): unset means `strict` (one runner per VM, Tart Softnet required, no
   shared cache). `runners_per_vm` above 1 and `share_cache` in runners need `isolation: shared`; ask the user first.
+  `strict` also starts no runner for an Azure DevOps or Bitbucket account, or a Gitea older than 1.24 or Forgejo older
+  than 15, and a `strict` Linux container reaches only public addresses, so a forge or mirror on a private network is out
+  of reach. All of these need `isolation: shared`.
 - Prefer `kinhin help` and `kinhin config init` output over this page if they disagree.
 - **Public repository?** Fork pull requests must not reach the fleet: follow `docs/open-source.md` (runner group
   without public repos, fork PRs routed to hosted runners, approval for external contributors). For such a fleet set

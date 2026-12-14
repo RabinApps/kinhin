@@ -37,6 +37,16 @@ final class FakeTartContractTests: XCTestCase {
         }
     }
 
+    // MARK: - Softnet
+
+    func testBootsWithSoftnetMatchesHowTheRealControllerWasBuilt() throws {
+        let fake = FakeTart()
+        XCTAssertEqual(fake.bootsWithSoftnet, try makeReal(FakeShell()).bootsWithSoftnet)
+        fake.bootsWithSoftnet = true
+        let real = try TartController(configuredPath: "/bin/sh", shell: FakeShell(), softnet: true)
+        XCTAssertEqual(fake.bootsWithSoftnet, real.bootsWithSoftnet)
+    }
+
     // MARK: - Failures
 
     func testFailedCloneThrowsTheSameErrorTheRealControllerThrows() async throws {

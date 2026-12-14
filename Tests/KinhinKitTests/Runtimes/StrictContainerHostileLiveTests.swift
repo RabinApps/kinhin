@@ -1,10 +1,20 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
-/// Tier A under `isolation: strict`, live: one hostile container against another. See `HostileGuest` for when it runs.
+/// Tier A under `isolation: strict`, live: one hostile container against another. See `HostileGuest` for when it runs,
+/// and `GuestFirewallLiveTests` for what the network rules keep a container from.
 final class StrictContainerHostileLiveTests: XCTestCase {
-    func testAStrictContainerCannotReachAnotherInstanceExceptOverTheNetwork() async throws {
+    override func setUp() async throws {
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE"])
+    }
+
+    override func tearDown() async throws {
+        TestSandbox.forbidRealRuntimes()
+    }
+
+    func testAStrictContainerCannotReachAnotherInstance() async throws {
         let image = try await HostileGuest.image()
         let victim = HostileGuest(image: image)
         let attacker = HostileGuest(image: image)
@@ -33,7 +43,10 @@ final class StrictContainerHostileLiveTests: XCTestCase {
               while (my $c = $s->accept) { print $c "DECOY-VICTIM-PORT\\n" }' </dev/null >/dev/null 2>&1 &
             sleep 1
             hostname -I
+            perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(PeerAddr => "127.0.0.1:47123", Timeout => 5);
+              print $s ? "CONTROL " . <$s> : "control: $!\\n"'
             """)
+        XCTAssertTrue(planted.contains("CONTROL DECOY-VICTIM-PORT"), "positive control: \(planted)")
         let address = try XCTUnwrap(planted.split(whereSeparator: \.isWhitespace).first.map(String.init), planted)
 
         let output = try await attacker.run(
@@ -53,7 +66,8 @@ final class StrictContainerHostileLiveTests: XCTestCase {
         }
         // The kept set only: no SYS_ADMIN, NET_ADMIN, NET_RAW or SYS_PTRACE.
         XCTAssertTrue(output.contains("CapEff:\t00000000000004fb"), output)
-        // Known limit (docs/security.md): Apple containers share a virtual network, even under strict.
-        XCTAssertTrue(output.contains("DECOY-VICTIM-PORT"), output)
+        // Its own network, and the firewall of both ends.
+        XCTAssertFalse(output.contains("DECOY-VICTIM-PORT"), output)
+        XCTAssertTrue(output.contains("connect: "), output)
     }
 }

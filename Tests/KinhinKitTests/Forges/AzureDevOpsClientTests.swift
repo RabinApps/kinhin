@@ -136,6 +136,7 @@ final class AzureDevOpsClientTests: XCTestCase {
         StubProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/acme/_apis/distributedtask/pools/12/agents")
             XCTAssertTrue(request.url?.query?.contains("includeAssignedRequest=true") == true)
+            XCTAssertTrue(request.url?.query?.contains("includeLastCompletedRequest=true") == true)
             return Self.json(
                 #"{"count":2,"value":[{"id":1,"name":"kinhin-1","status":"online","assignedRequest":{"requestId":55}},{"id":2,"name":"kinhin-2","status":"offline"}]}"#
             )

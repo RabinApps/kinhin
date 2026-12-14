@@ -84,7 +84,9 @@ extension DoctorReportBuilder {
     /// and whether the shared cache is writable by every job.
     public static func securitySection(
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
-        hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true
+        hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
+        softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = [],
+        softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil, containerHasVMInit: Bool? = nil
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
@@ -96,6 +98,18 @@ extension DoctorReportBuilder {
         var fix: String?
         if required, !installed {
             fix = "brew install openai/tools/softnet (then follow Tart's Softnet setup)"
+        } else if softnetHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
+            // A strict VM boots with allow and block rules, which an older Softnet rejects.
+            fix = "brew upgrade openai/tools/softnet (then repeat Tart's Softnet setup)"
+        } else if tartHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
+            fix = "brew upgrade openai/tools/tart (isolation: strict needs --net-softnet-block)"
+        } else if containerHasVMInit == false, config.runnerIsolationModes.contains(.strict) {
+            fix = "upgrade Apple container to 1.7 or later (isolation: strict needs it for its network firewall)"
+        }
+        if required, installed, softnetRunsAsRoot == false {
+            warnings.append(
+                "Softnet is not set-user-ID root: Tart VMs that need it start only if sudo runs it without a password (follow Tart's Softnet setup)"
+            )
         }
         if !enabled, usesTart, tartHealthy {
             let scope = required ? "runner VMs that are not isolation: strict" : "runner VMs"
@@ -104,8 +118,13 @@ extension DoctorReportBuilder {
             )
         }
         if let hostKeyUnpinned {
+            let remedy = "Re-run `kinhin image prepare` to refresh the image's guest agent"
+            let advice =
+                enabled
+                ? "Softnet keeps other runner VMs off its network, but its identity was not verified. \(remedy)"
+                : "A hostile VM on a shared network could impersonate it. \(remedy), or set tart_softnet: true"
             warnings.append(
-                "the last runner VM's SSH host key could not be pinned (\(hostKeyUnpinned)): the host connected without host key verification, so a hostile VM on a shared network could impersonate it. Re-run `kinhin image prepare` to refresh the image's guest agent, or set tart_softnet: true (docs/security.md)"
+                "the last runner VM's SSH host key could not be pinned (\(hostKeyUnpinned)): the host connected without host key verification. \(advice) (docs/security.md)"
             )
         }
         // Only Linux hosts keep tokens in a file; the caller passes false elsewhere.
@@ -118,6 +137,11 @@ extension DoctorReportBuilder {
         for name in insecure {
             warnings.append(
                 "account '\(name)' sends its access token over plain http (allow_insecure_http): use https if you can")
+        }
+        for account in oneJobUnenforced {
+            warnings.append(
+                "account '\(account)': its server cannot limit a runner to one job, so isolation: strict starts no runner for it and its jobs wait. Upgrade to Gitea 1.24+ or Forgejo 15+, or set isolation: shared (docs/security.md)"
+            )
         }
         let posture = isolationPosture(config: config, usesTart: usesTart)
         let sharedCache = config.projects.contains {
@@ -136,10 +160,68 @@ extension DoctorReportBuilder {
                 "account '\(name)' shares VMs between runners (runners_per_vm \(posture.runnersPerVM)) and its forge does not keep them apart: runners in one VM can read each other's credentials"
             )
         }
+        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
+        for entry in refused {
+            warnings.append(
+                "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))). \(entry.refusal.remedy) (docs/isolation.md)"
+            )
+        }
         return DoctorReport.SecuritySection(
-            softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil, fix: fix,
+            softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil && refused.isEmpty, fix: fix,
             insecureHTTPAccounts: insecure, sharedCacheWritable: sharedCache, warnings: warnings,
             hostKeyUnpinned: hostKeyUnpinned, isolation: posture, softnetRequired: required)
+    }
+
+    /// Whether the file is owned by root with the set-user-ID bit, as Tart's Softnet setup leaves it.
+    static func isSetUIDRoot(_ path: String) -> Bool {
+        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        // A file that cannot be read is reported as not set up, which only adds a warning.
+        let attributes = try? FileManager.default.attributesOfItem(atPath: resolved)
+        let owner = (attributes?[.ownerAccountID] as? NSNumber)?.intValue
+        let mode = (attributes?[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        return owner == 0 && mode & 0o4000 != 0
+    }
+
+    /// Whether this Tart takes Softnet rules; nil when it cannot be asked.
+    static func tartAcceptsRules(_ path: String, shell: ShellRunning) async -> Bool? {
+        do {
+            let result = try await shell.run([path, "run", "--help"], cwd: nil, timeout: 20)
+            return result.succeeded ? result.stdout.contains("--net-softnet-block") : nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// Whether this Apple container names an init image (1.7 or later); nil when it cannot be asked.
+    static func containerNamesVMInit(_ path: String, shell: ShellRunning) async -> Bool? {
+        do {
+            let result = try await shell.run(
+                [path, "system", "property", "list", "--format", "json"], cwd: nil, timeout: 20)
+            return result.succeeded ? GuestFirewallImages.vminitReference(in: result.stdout) != nil : nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// Whether this Softnet takes the rules a `strict` VM boots with: its help names the `@host` target. nil when it
+    /// cannot be asked.
+    static func softnetAcceptsRules(_ path: String, shell: ShellRunning) async -> Bool? {
+        do {
+            let result = try await shell.run([path, "--help"], cwd: nil, timeout: 20)
+            return result.succeeded ? result.stdout.contains("@host") : nil
+        } catch {
+            // Not being able to ask is not evidence the binary is old; a boot would still fail closed.
+            return nil
+        }
+    }
+
+    /// The `strict` accounts whose server cannot limit a runner to one job (`OneJobEnforcement`).
+    static func oneJobUnenforcedAccounts(config: KinhinConfig?, directory: URL) -> [String] {
+        guard let config else { return [] }
+        return config.accounts.filter {
+            FleetEngine.requiredMode(config: config, account: $0.name) == .strict
+                && OneJobEnforcement.isUnenforced(account: $0.name, in: directory)
+        }.map(\.name)
     }
 
     /// Whether a `strict` runner VM or task VM has to boot behind Softnet.
@@ -157,6 +239,11 @@ extension DoctorReportBuilder {
         var overrides: [String: String] = [:]
         var unisolated: [String] = []
         if config.isolation == .off { unisolated.append("the fleet") }
+        for account in config.accounts {
+            guard let mode = account.isolation else { continue }
+            overrides["account \(account.name)"] = mode.rawValue
+            if mode == .off { unisolated.append("account \(account.name)") }
+        }
         for project in config.projects {
             guard let mode = project.isolation else { continue }
             overrides["project \(project.pattern)"] = mode.rawValue
@@ -168,8 +255,7 @@ extension DoctorReportBuilder {
             if mode == .off { unisolated.append("route \(route.pattern)") }
         }
         let exposed =
-            config.runnersPerVM > 1 && config.isolation != .strict
-                && config.runnerSandbox != true
+            FleetEngine.effectiveRunnersPerVM(config: config) > 1 && config.runnerSandbox != true
             ? config.accounts.filter { !$0.forge.hasPerRunnerUsers }.map(\.name) : []
         return DoctorReport.SecuritySection.IsolationPosture(
             fleetMode: config.isolation?.rawValue, runnersPerVM: config.runnersPerVM,

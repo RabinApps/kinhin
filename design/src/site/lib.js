@@ -119,8 +119,10 @@ function nav(parent, w, o = {}) {
   if (w >= 600) {
     chip(f, "BETA", px + 112, 21, { color: K.a2 });
     ["Guide", "Blog", "Docs"].forEach((s, i) => mono(f, s, px + 196 + i * 72, 24, { size: 13.5, color: i === (o.active ?? -1) ? K.tx : K.mut, weight: 500 }));
-    const gh = frame(f, "Stars", w - px - 330, 16, 120, 36, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
-    mono(gh, "★ 1.2k", 0, 10, { size: 13, color: K.mut, w: 120, align: "CENTER" });
+    if (w >= 900) { // the stars button drops out below 900 so the links never collide with the buttons
+      const gh = frame(f, "Stars", w - px - 330, 16, 120, 36, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
+      mono(gh, "★ 1.2k", 0, 10, { size: 13, color: K.mut, w: 120, align: "CENTER" });
+    }
     const sr = frame(f, "Search", w - px - 200, 16, 90, 36, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
     mono(sr, "⌘ K", 0, 10, { size: 13, color: K.mut, w: 90, align: "CENTER" });
     const dl = frame(f, "Download", w - px - 100, 16, 110, 36, { r: 10, fill: ACC() });

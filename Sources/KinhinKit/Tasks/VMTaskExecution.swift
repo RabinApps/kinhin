@@ -97,15 +97,26 @@ struct VMTaskExecution: TaskExecution {
     /// The guest is not trusted: nothing it sends is unpacked on this Mac. Each file's name is checked, its bytes
     /// come back as base64 and this side writes them.
     func collectArtifacts(matching patterns: [String], into destination: URL) async throws -> [String] {
+        try await Self.collect(
+            matching: patterns, into: destination, directory: TaskGuest.workDirectory
+        ) { try await guestOutput($0, limit: $1) }
+    }
+
+    /// Fetches the matching files of `directory` (a shell word) through `run`, which runs a script where the files
+    /// are and returns its output, at most the given number of bytes. The sandbox user's runs use this too.
+    static func collect(
+        matching patterns: [String], into destination: URL, directory: String,
+        run: (_ script: String, _ limit: Int) async throws -> String
+    ) async throws -> [String] {
         guard !patterns.isEmpty else { return [] }
         let marker = "kinhin-artifact-\(UUID().uuidString)"
-        let listing = try await guestOutput(Self.listScript(marker: marker), limit: Self.maxListingBytes)
+        let listing = try await run(Self.listScript(marker: marker, directory: directory), Self.maxListingBytes)
         let files = Self.parseListing(listing, marker: marker)
         let selected = Self.select(files, matching: patterns)
         guard !selected.isEmpty else { return [] }
-        let transfer = try await guestOutput(
-            Self.fetchScript(selected, marker: marker),
-            limit: Self.transferLimit(files, selected: selected, marker: marker))
+        let transfer = try await run(
+            Self.fetchScript(selected, marker: marker, directory: directory),
+            Self.transferLimit(files, selected: selected, marker: marker))
         let parts = transfer.components(separatedBy: marker).dropFirst().dropLast()
         guard parts.count == selected.count else {
             throw TaskError.runtime("the guest returned \(parts.count) of \(selected.count) artifacts")
@@ -152,17 +163,20 @@ struct VMTaskExecution: TaskExecution {
         return result.stdout
     }
 
-    /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed).
-    static func listScript(marker: String) -> String {
+    /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed, and nothing
+    /// named `.git` is entered).
+    static func listScript(marker: String, directory: String = TaskGuest.workDirectory) -> String {
         """
-        cd \(TaskGuest.workDirectory) || exit 1
+        cd \(directory) || exit 1
         printf '%s' '\(marker)'
-        find . -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
+        find . -iname .git -prune -o -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
         """
     }
 
-    static func fetchScript(_ paths: [String], marker: String) -> String {
-        var lines = ["cd \(TaskGuest.workDirectory) || exit 1"]
+    static func fetchScript(
+        _ paths: [String], marker: String, directory: String = TaskGuest.workDirectory
+    ) -> String {
+        var lines = ["cd \(directory) || exit 1"]
         for path in paths {
             lines.append("printf '%s' '\(marker)'")
             lines.append("base64 < \(HostTaskExecutor.singleQuoted("./" + path)) || exit 1")
@@ -188,11 +202,12 @@ struct VMTaskExecution: TaskExecution {
         }
     }
 
-    /// A relative path with no control characters and no empty, `.` or `..` component.
+    /// A relative path with no control characters and no empty, `.`, `..` or `.git` component.
     private static func isArtifactPath(_ path: String) -> Bool {
         !path.unicodeScalars.contains { $0.properties.generalCategory == .control }
             && path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).allSatisfy {
                 !$0.isEmpty && !$0.elementsEqual(".".utf8) && !$0.elementsEqual("..".utf8)
+                    && !ArtifactCopier.isGit(String(decoding: $0, as: UTF8.self))
             }
     }
 

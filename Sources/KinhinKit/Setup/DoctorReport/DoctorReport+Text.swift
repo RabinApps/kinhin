@@ -200,6 +200,17 @@ extension DoctorReport {
             }
         }
 
+        if let sandboxUser {
+            let status = sandboxUser.status
+            row(
+                "task user",
+                status.ok
+                    ? "\(status.users.count) installed ✓"
+                    : status.installed ? "installed, with problems ✗" : "NOT INSTALLED ✗ (a task needs it)")
+            for problem in status.problems { more("⚠ \(problem)") }
+            if let fix = status.fix { more("install with: \(fix)") }
+        }
+
         // Image disk usage per runtime — the bloat number `kinhin image
         // list` prints under each section title, in the same runtime order.
         // A runtime whose sizes were not read has no total and is left out

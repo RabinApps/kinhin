@@ -93,6 +93,8 @@ struct HostTaskExecution: TaskExecution {
     let scratch: URL
     /// Held while the execution exists: tells a sweep the run's files are in use.
     var owner: FileLock?
+    /// Ends what a sandboxed run left behind.
+    var reaper: SandboxReaper?
 
     func wait() async throws -> Int32 {
         try await process.value
@@ -111,6 +113,8 @@ struct HostTaskExecution: TaskExecution {
 
     func destroy() async {
         process.cancel()
+        // Before the run's directory goes: the markers that identify its processes are in it.
+        reaper?.reap()
         let directory = scratch
         // First and on its own: whatever else cannot be removed, the secrets go.
         TaskSecretFiles.remove(directory.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true))

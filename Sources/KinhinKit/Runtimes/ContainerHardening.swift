@@ -37,7 +37,7 @@ struct ContainerHardening: Sendable, Equatable {
     }
 
     /// The hardening for a container, or nil when the policy does not ask for it or the container cannot take it
-    /// (`dockerd` inside needs every capability, so a Docker-in-container pool is left as configured).
+    /// (`dockerd` inside needs every capability; `strict` refuses such a pool before this, see `StrictRefusal`).
     static func resolve(
         policy: IsolationPolicy, startsDocker: Bool, readOnlyRootSupported: Bool, user: String? = nil,
         extraFlags: [String] = []

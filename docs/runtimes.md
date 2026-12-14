@@ -194,7 +194,10 @@ when `isolation:` is unset (unreleased, see [Isolation](isolation.md)), requires
 tart_softnet: true # boots runner VMs with `tart run --net-softnet`
 ```
 
-Each VM can then reach the internet but not its neighbours or your local network. Softnet needs a one-time setup:
+Each VM can then reach the internet but not its neighbours or your local network. It can still reach ports on this Mac
+through its gateway. A `strict` VM cannot: kinhin adds Softnet rules that block the Mac and multicast, keeping DNS, DHCP
+and the Mac's own connections. Those rules need a current Softnet (checked with 0.26.0); an older one does not boot the
+VM, and `kinhin doctor` says to upgrade it. Softnet needs a one-time setup:
 
 ```bash
 brew install openai/tools/softnet
@@ -288,7 +291,7 @@ runners registered and idle, so one is always listed for these labels, even whil
 
 #### Docker inside container runners
 
-`docker: true` under `container:` gives every runner container its own Docker daemon, so jobs can run `docker run`,
+Needs `isolation: shared`; `strict`, the default, refuses it. `docker: true` under `container:` gives every runner container its own Docker daemon, so jobs can run `docker run`,
 `docker build` (with buildx), `docker compose`, published ports and networks. Each runner starts with every Linux
 capability (`--cap-add ALL`), which dockerd needs for its iptables chains; before the runner registers, kinhin remounts
 `/proc/sys` read-write (Apple container mounts it read-only, and dockerd writes `net.ipv4.ip_forward`), starts
@@ -398,7 +401,18 @@ trust alike, never on a pool that runs pull requests from forks. Apple container
 default, do not use the volume: set `isolation: shared` for pools that should ([Isolation](isolation.md)). Images baked into the runner image's own
 `/var/lib/docker` are hidden by the volume.
 
+#### The network under `strict`
+
+A `strict` runner container (Apple `container`, or Docker on a Linux host) reaches public IPv4 addresses only: not this
+machine, your LAN, a VPN or other containers, and it resolves names through public DNS. A self-hosted forge or a mirror
+on a private address needs `isolation: shared`. kinhin builds the firewall image on first use (about 80 MB downloaded)
+and needs Apple `container` 1.7 or later for it (checked with 1.7.1 only). Details and limits:
+[Isolation](isolation.md#the-network-of-a-strict-container).
+
 #### Extra `container run` flags
+
+Under `strict`, the default, a flag that widens the container's access stops the pool from starting
+([Isolation](isolation.md#what-strict-does-not-change)).
 
 `flags:` under `container:` appends arguments to the `container run` that starts each runner container, after kinhin's
 own flags and before the image. Give each flag and each value as its own list element (`["--shm-size", "2g", "--dns",

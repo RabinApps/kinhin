@@ -105,6 +105,11 @@ enum TaskCommand {
                 print(
                     "added task '\(task.name)'"
                         + (task.schedule.map { " (\($0.summary))" } ?? " (run it with `kinhin task run \(task.name)`)"))
+                if task.sandboxAccount == .separate {
+                    print(
+                        "it runs as a sandbox user, which `\(SandboxUserStatus.installCommand)` installs once "
+                            + "(`--isolation shared` runs it in the sandbox as you)")
+                }
                 if !task.secrets.isEmpty {
                     print("store each secret with `kinhin task set-secret ITEM` before the first run")
                 }
@@ -129,11 +134,11 @@ enum TaskCommand {
         }
         print(
             table(
-                ["TASK", "SCHEDULE", "ISOLATION", "NEXT", "LAST"],
+                ["TASK", "SCHEDULE", "ISOLATION", "RUNS IN", "NEXT", "LAST"],
                 rows.map { row in
                     [
                         row.enabled ? row.name : "\(row.name) (disabled)", row.schedule ?? "ad hoc",
-                        row.isolation.rawValue,
+                        row.isolation.rawValue, row.runsIn,
                         row.nextRun.map(shortDate) ?? "-",
                         row.lastStatus.map { "\($0.rawValue) \(row.lastRunAt.map(shortDate) ?? "")" } ?? "-",
                     ]

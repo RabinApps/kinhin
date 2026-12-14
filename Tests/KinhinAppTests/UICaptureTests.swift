@@ -28,6 +28,8 @@ final class UICaptureTests: MainWindowTestCase {
         let tag: String
         let dark: Bool
         let rightToLeft: Bool
+        /// The window's width: the regular 1000pt, or the narrowest window (`ShellLayout.minWindowWidth`).
+        var width: CGFloat = 1000
     }
 
     private struct Page {
@@ -50,6 +52,18 @@ final class UICaptureTests: MainWindowTestCase {
         AlertKit.runModal = { _ in .alertFirstButtonReturn }
         addTeardownBlock { @MainActor in AlertKit.runModal = { $0.runModal() } }
 
+        // The test sandbox replaces KINHIN_SUPPORT_DIR, so the script's sample config is copied into it.
+        if let sample = ProcessInfo.processInfo.environment["KINHIN_CAPTURE_CONFIG"] {
+            try? FileManager.default.removeItem(at: Paths.config)
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: sample), to: Paths.config)
+        }
+        // A fixture report: the live doctor probe would start the real tart, container and docker.
+        let report = DoctorReportBuilder(
+            host: HostResources(logicalCores: 10, memoryGB: 32, freeDiskGB: 200, arm64: true),
+            clt: .ok(version: "26.0"), tartHealth: .healthy, tartList: [], config: .missing,
+            authLoad: { _ in nil }, accountLoad: { _, _ in nil }, containerHealth: .ready, dockerHealth: .ready,
+            hostHealth: .ready)
+        window.models.ensureDiagnosticsModel().loadReport = { await report.build() }
         fleet.status = Self.demoStatus()
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
@@ -61,20 +75,24 @@ final class UICaptureTests: MainWindowTestCase {
             Variant(tag: "light", dark: false, rightToLeft: false),
             Variant(tag: "dark", dark: true, rightToLeft: false),
             Variant(tag: "rtl", dark: false, rightToLeft: true),
+            Variant(tag: "compact-light", dark: false, rightToLeft: false, width: ShellLayout.minWindowWidth),
+            Variant(tag: "compact-rtl", dark: false, rightToLeft: true, width: ShellLayout.minWindowWidth),
         ]
         for variant in variants {
-            for page in pages where variant.tag == "light" || page.allVariants {
+            for page in pages where variant.tag.hasSuffix("light") || page.allVariants {
                 guard onlyPages?.contains(page.name) ?? true else { continue }
                 await page.show()
                 // Lay the page out first: its models are created when it first renders, so there is nothing to wait for before.
-                layout(content, window: win, size: NSSize(width: 1000, height: page.height), variant: variant)
+                layout(content, window: win, size: NSSize(width: variant.width, height: page.height), variant: variant)
                 await waitForLoads()
                 await snap(
-                    content, window: win, size: NSSize(width: 1000, height: page.height),
+                    content, window: win, size: NSSize(width: variant.width, height: page.height),
                     name: "\(page.name)-\(variant.tag)", variant: variant)
             }
         }
-        for variant in variants.prefix(2) { await captureWizard(variant) }
+        for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
+            await captureWizard(variant)
+        }
         for variant in variants.prefix(2) { await captureSheets(variant) }
         captureMenus()
     }
@@ -111,7 +129,16 @@ final class UICaptureTests: MainWindowTestCase {
         model.store = store
         model.daemonProbe = { true }
         let isolation = window.models.ensureIsolationModel()
-        isolation.configURL = config
+        // Its own copy, so the Accounts card shows a refused and a `shared` account without changing other pages.
+        let isolationConfig = root.appendingPathComponent("isolation.yaml")
+        try FileManager.default.copyItem(at: config, to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "ado", forge: .azuredevops, scope: "Default", instance: "https://dev.azure.com/acme"),
+            to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "team", forge: .bitbucket, scope: "acme", isolation: .shared), to: isolationConfig)
+        isolation.configURL = isolationConfig
+        isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }
@@ -128,6 +155,7 @@ final class UICaptureTests: MainWindowTestCase {
           - name: sync-assets
             run: ./sync.sh
             runtime: sandboxed
+            isolation: shared
             schedule: { every: 6h }
           - name: legacy-script
             run: ./legacy.sh
@@ -138,6 +166,22 @@ final class UICaptureTests: MainWindowTestCase {
             runtime: tart
 
         """
+
+    /// Fixed, so the screens do not depend on what is installed on the Mac that renders them.
+    private nonisolated static func sandboxUsers(installed: Bool) -> SandboxUserReadiness {
+        guard installed else {
+            return SandboxUserReadiness(
+                status: SandboxUserStatus(installed: false, ok: false, fix: SandboxUserStatus.installCommand),
+                toolProblems: [
+                    "srt is not installed where the sandbox users can reach it (/usr/local or /opt/homebrew)"
+                ])
+        }
+        let users = [
+            SandboxUserStatus.User(name: "_kinhinsb1", uid: 450, busy: false),
+            SandboxUserStatus.User(name: "_kinhinsb2", uid: 451, busy: true),
+        ]
+        return SandboxUserReadiness(status: SandboxUserStatus(installed: true, ok: true, users: users))
+    }
 
     private static func sampleForm() -> NewTaskForm {
         let form = NewTaskForm()
@@ -231,10 +275,13 @@ final class UICaptureTests: MainWindowTestCase {
         model.connect.hasStoredToken = { _ in false }
         model.mac.configURL = Paths.config
         model.mac.autoEnableLinuxRuntime = false
-        let host = NSHostingView(rootView: WizardView(model: model))
+        // The shell passes the window class down; on its own the wizard has to be told.
+        let compact = variant.width < ShellLayout.compactBreakpoint
+        let host = NSHostingView(rootView: WizardView(model: model).environment(\.isCompactWindow, compact))
         host.sizingOptions = []
         let wizardWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 820, height: 900), styleMask: [.titled], backing: .buffered,
+            contentRect: NSRect(x: 0, y: 0, width: min(variant.width, 820), height: 900), styleMask: [.titled],
+            backing: .buffered,
             defer: false)
         wizardWindow.contentView = host
         // Jump to each step: Continue is blocked until a forge is connected, so `next()` would stay on step 1.
@@ -242,7 +289,7 @@ final class UICaptureTests: MainWindowTestCase {
         for (index, (step, height)) in steps.enumerated() {
             model.show(step)
             await snap(
-                host, window: wizardWindow, size: NSSize(width: 820, height: height),
+                host, window: wizardWindow, size: NSSize(width: min(variant.width, 820), height: height),
                 name: "wizard\(index + 1)-\(variant.tag)", variant: variant)
         }
     }
@@ -300,6 +347,14 @@ final class UICaptureTests: MainWindowTestCase {
             (
                 "new-task-none",
                 AnyView(NewTaskSheet(form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        let sandboxed = Self.sampleForm()
+        sandboxed.mode = .sandboxed
+        sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }
+        sheets.append(
+            (
+                "new-task-sandboxed",
+                AnyView(NewTaskSheet(form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}))
             ))
         sheets.append(
             (

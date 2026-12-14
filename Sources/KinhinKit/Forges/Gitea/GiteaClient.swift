@@ -107,6 +107,17 @@ public struct GiteaClient: Sendable {
         }
     }
 
+    /// The server's release (`1.24.0`; Forgejo: `15.0.0+gitea-1.22.0`).
+    public func serverVersion() async throws -> String {
+        let data = try await send(path: "/api/v1/version").0
+        do {
+            struct VersionResponse: Decodable { let version: String }
+            return try JSONDecoder().decode(VersionResponse.self, from: data).version
+        } catch {
+            throw ForgeAPIError.decoding(forge: .gitea, what: "version: \(error.localizedDescription)")
+        }
+    }
+
     /// Repos the token can see (own + collaborator + org-affiliated, the
     /// same surface the web dashboard shows) for the repo pickers. Actions
     /// availability is not reported uniformly across Gitea versions, so it
@@ -191,15 +202,63 @@ public struct GiteaClient: Sendable {
         }
     }
 
+    /// Every runner of the scope. The server pages the list (30 by default, usually 50 at most), and the exit watch
+    /// reads "not listed" as "gone", so one page is not enough.
     public func listRunners() async throws -> [GiteaRunner] {
-        let (data, _) = try await send(path: "\(credentials.actionsBase)/runners")
+        var runners: [GiteaRunner] = []
+        var seen = Set<Int>()
+        for page in 1...ForgePagination.maxPages {
+            let (batch, total) = try await runnerPage(page)
+            let fresh = batch.filter { seen.insert($0.id).inserted }
+            runners += fresh
+            // A bare array names no total: a short page is the last one.
+            if fresh.isEmpty || runners.count >= total ?? (batch.count < Self.pageSize ? 0 : .max) { break }
+        }
+        return runners
+    }
+
+    /// The names of the runners the scope's in-progress jobs run on. Gitea 1.25+ (probed on 1.26) lists them; 1.24
+    /// and Forgejo have no such list and answer 404. Nil when there are more jobs than the walk reads.
+    func runnersWithJobsInProgress() async throws -> Set<String>? {
+        struct Page: Decodable {
+            struct Job: Decodable {
+                let status: String?
+                let runner_name: String?
+            }
+            let total_count: Int
+            let jobs: [Job]?
+        }
+        var names: Set<String> = []
+        var read = 0
+        for page in 1...ForgePagination.maxPages {
+            let (data, _) = try await send(
+                path: "\(credentials.actionsBase)/jobs?status=in_progress&page=\(page)&limit=\(Self.pageSize)")
+            let decoded: Page
+            do {
+                decoded = try JSONDecoder().decode(Page.self, from: data)
+            } catch {
+                throw ForgeAPIError.decoding(forge: .gitea, what: "jobs: \(error.localizedDescription)")
+            }
+            let jobs = decoded.jobs ?? []
+            names.formUnion(jobs.filter { $0.status ?? "in_progress" == "in_progress" }.compactMap(\.runner_name))
+            read += jobs.count
+            if read >= decoded.total_count { return names }
+            if jobs.isEmpty { break }
+        }
+        return nil
+    }
+
+    private func runnerPage(_ page: Int) async throws -> (runners: [GiteaRunner], total: Int?) {
+        let (data, _) = try await send(
+            path: "\(credentials.actionsBase)/runners?page=\(page)&limit=\(Self.pageSize)")
         do {
             struct Wrapper: Decodable { let total_count: Int; let runners: [GiteaRunner] }
-            return try JSONDecoder().decode(Wrapper.self, from: data).runners
+            let wrapper = try JSONDecoder().decode(Wrapper.self, from: data)
+            return (wrapper.runners, wrapper.total_count)
         } catch {
             // Some Gitea versions return a bare array.
             do {
-                return try JSONDecoder().decode([GiteaRunner].self, from: data)
+                return (try JSONDecoder().decode([GiteaRunner].self, from: data), nil)
             } catch {
                 throw ForgeAPIError.decoding(forge: .gitea, what: "runners: \(error.localizedDescription)")
             }

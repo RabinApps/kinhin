@@ -29,7 +29,8 @@ final class GitLabForgeTests: XCTestCase {
             session: URLSession(configuration: config))
         return GitLabForge(
             credentials: .gitlab(token: "glpat", scope: "acme/api", instance: GitLabCredentials.defaultInstance),
-            labels: labels, poolLabels: poolLabels, client: client, scope: scope, runnerListTTL: 0)
+            labels: labels, poolLabels: poolLabels, client: client, scope: scope, runnerListTTL: 0,
+            jobCheckInterval: 0)
     }
 
     // MARK: - Forge surface
@@ -144,7 +145,69 @@ final class GitLabForgeTests: XCTestCase {
         XCTAssertEqual(runner?.online, true)
     }
 
+    // MARK: - Single-job runners
+
+    func testAStrictRunnerIsDeletedByIDOnceItsJobsAreFinished() async throws {
+        let server = FakeGitLabServer()
+        let forge = makeForge(server: server)
+        _ = try await forge.registrationTokens(runnerNames: ["kinhin-1"], labels: [])
+        server.setStatus("kinhin-1", "online")
+        let runners = try await forge.runners()
+
+        // No job yet, a running one, and one still cancelling (its `after_script` runs): all stay.
+        for statuses in [[], ["running"], ["canceling"]] {
+            server.runnerJobs = statuses
+            let retired = await forge.retireSingleJobRunners(runners)
+            XCTAssertEqual(retired, [], "\(statuses)")
+        }
+        XCTAssertEqual(server.runnerNames, ["kinhin-1"])
+        let before = await forge.runnersReportedFinished(["kinhin-1"])
+        XCTAssertEqual(before, [])
+
+        server.runnerJobs = ["failed"]
+        let retired = await forge.retireSingleJobRunners(runners)
+        XCTAssertEqual(retired, Set(runners.map(\.id)))
+        XCTAssertEqual(server.runnerNames, [], "deleted by id")
+        let after = await forge.runnersReportedFinished(["kinhin-1", "kinhin-2"])
+        XCTAssertEqual(after, ["kinhin-1"])
+    }
+
     // MARK: - Engine round trip
+
+    /// Unset isolation is `strict`: the runner's token is revoked before the job, so the runner stays registered.
+    func testEngineDeletesAStrictRunnerAfterItsJob() async throws {
+        let server = FakeGitLabServer()
+        server.pending = [(1, "build", ["macos"])]
+        let forge = makeForge(server: server)
+        var config = try ConfigLoader.parse(
+            """
+            labels: [macos]
+            accounts:
+              - name: gitlab
+                forge: gitlab
+                scope: acme/api
+            """)
+        config.pollInterval = 5
+        config.vmBootTimeout = 30
+        let tart = FakeTart()
+        let ssh = FakeSSH()
+        let engine = FleetEngine(
+            config: config, github: FakeGitHub(), tart: tart, store: makeTestStore(), ssh: ssh, host: testHost)
+        engine.forgeState.withLock { $0.byPlatform["gitlab"] = forge }
+
+        try await engine.reconcileOnce()
+        try await waitUntil { !ssh.scripts.isEmpty }
+        let id = try XCTUnwrap(server.runnerNames.first)
+        XCTAssertTrue(ssh.scripts.last?.contains("reset_authentication_token") == true)
+
+        // A short job no poll sees running.
+        server.pending = []
+        server.runnerJobs = ["success"]
+        server.setStatus(id, "online")
+        try await waitUntil { await engine.status().records.isEmpty }
+        XCTAssertEqual(server.runnerNames, [])
+        XCTAssertTrue(tart.deleteCalls.contains(id))
+    }
 
     func testEngineRunsAGitLabInstanceUntilItsRunnerDeletesItself() async throws {
         let server = FakeGitLabServer()
@@ -208,6 +271,7 @@ final class FakeGitLabServer: Sendable {
         var pending: [(Int, String, [String])] = []
         var running: [(Int, String, [String], String)] = []
         var mergeRequestJobIDs: Set<Int> = []
+        var runnerJobs: [String] = []
     }
 
     private let state = Mutex(State())
@@ -226,6 +290,12 @@ final class FakeGitLabServer: Sendable {
     var mergeRequestJobIDs: Set<Int> {
         get { state.withLock { $0.mergeRequestJobIDs } }
         set { state.withLock { $0.mergeRequestJobIDs = newValue } }
+    }
+
+    /// The statuses `GET /runners/:id/jobs` reports.
+    var runnerJobs: [String] {
+        get { state.withLock { $0.runnerJobs } }
+        set { state.withLock { $0.runnerJobs = newValue } }
     }
 
     func setStatus(_ name: String, _ status: String) {
@@ -258,6 +328,9 @@ final class FakeGitLabServer: Sendable {
                 $0.runners.map { #"{"id":\#($0.id),"description":"\#($0.name)","status":"\#($0.status)"}"# }
             }
             return (200, Data("[\(body.joined(separator: ","))]".utf8), [:])
+        case ("GET", _) where path.hasPrefix("/api/v4/runners/") && path.hasSuffix("/jobs"):
+            let rows = runnerJobs.map { #"{"status":"\#($0)"}"# }
+            return (200, Data("[\(rows.joined(separator: ","))]".utf8), [:])
         case ("GET", "/api/v4/projects/7/jobs"):
             let rows: [String]
             let mergeRequests = mergeRequestJobIDs

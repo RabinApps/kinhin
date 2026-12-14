@@ -123,4 +123,14 @@ extension ScalePlan.Input {
         }
         minIdle = minIdle.filter { !($0.key.runtime == .appleContainer && names.contains($0.key.pool)) }
     }
+
+    /// Takes `account`'s queued jobs of the named container pool `name` out of the demand: it may start no runner of
+    /// that pool, while other accounts still may.
+    mutating func exclude(containerPool name: String, account: String) {
+        guard let dropped = perAccount.containerPools[account]?.removeValue(forKey: name), dropped > 0 else { return }
+        if let jobs = containerPoolDemand[name] { containerPoolDemand[name] = max(0, jobs - dropped) }
+        if let jobs = demand[account]?[.appleContainer] {
+            demand[account]?[.appleContainer] = jobs > dropped ? jobs - dropped : nil
+        }
+    }
 }

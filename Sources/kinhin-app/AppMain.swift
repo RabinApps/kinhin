@@ -32,6 +32,7 @@ func kinhinPresentCrashAlert(reason: String) {
 @main
 struct kinhinApp {
     static func main() {
+        ProcessHardening.markRestricted()
         if CommandLine.arguments.contains("--keychain-verify") {
             runKeychainVerify()
             return

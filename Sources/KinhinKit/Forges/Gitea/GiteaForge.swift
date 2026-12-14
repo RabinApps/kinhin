@@ -83,6 +83,9 @@ struct GiteaForge: Forge {
     var poolLabels: [String] = []
     let registration: ForgeRegistration = .sharedLongLived
     let exitSemantics: ForgeExitSemantics = .idleGrace
+    /// Gitea 1.24+ and Forgejo 15+ do. Older servers never do, and the ones with no runner list report every runner
+    /// as present, so there this changes nothing.
+    let removesOneJobRunners = true
     let client: GiteaClient
     /// Demand floor: when the task-count endpoint reports 0 but the instance
     /// has busy runners, wait on the floor instead of scaling to zero.
@@ -92,11 +95,31 @@ struct GiteaForge: Forge {
     /// What this server turned out to offer (shared by the copies of the forge).
     let runnerListSupport = RunnerListSupport()
     let scopeActivity: ScopeActivityCache
+    /// The list of jobs in progress, and what stands in for it for an organization where the server has none.
+    let jobListSupport = RunnerListSupport()
+    let idleSettle: IdleSettle
+    let oneJobSupport = GiteaOneJobSupport()
+
+    var runnersLimitedToOneJob: Bool? { oneJobSupport.supported }
+
+    func markRunnersNotLimitedToOneJob() { oneJobSupport.record(false) }
+
+    /// Asks the server's release whether it can hold a runner to one job. A failure leaves it unknown.
+    func checkOneJobSupport() async {
+        do {
+            let version = try await client.serverVersion()
+            oneJobSupport.record(GiteaOneJobSupport.limitsRunnersToOneJob(version: version, forge: id))
+        } catch {
+            Log.debug(name, "could not read the server version: \(error.localizedDescription)")
+        }
+    }
 
     init(
         credentials: ForgeCredentials, labels: [String], client: GiteaClient, demandFloor: Int = 0,
-        registrationToken: String, account: String? = nil, activityTTL: Duration = .seconds(3)
+        registrationToken: String, account: String? = nil, activityTTL: Duration = .seconds(3),
+        idleSettle: IdleSettle = IdleSettle()
     ) {
+        self.idleSettle = idleSettle
         scopeActivity = ScopeActivityCache(ttl: activityTTL)
         id = credentials.forge == .forgejo ? .forgejo : .gitea
         self.account = account ?? id.rawValue
@@ -125,6 +148,7 @@ struct GiteaForge: Forge {
             account: account
         )
         built.poolLabels = poolLabels
+        await built.checkOneJobSupport()
         return built
     }
 
@@ -156,8 +180,77 @@ struct GiteaForge: Forge {
 
     func runners() async throws -> [ForgeRunner] {
         // No list on this server: nothing to report; the engine reads `unlistedRunnerActivity` instead.
-        (try await listedRunners() ?? []).map { runner in
-            ForgeRunner(id: String(runner.id), name: runner.name, busy: runner.isBusy)
+        let listed = try await listedRunners() ?? []
+        // Both servers call a runner busy only if it reported in the last 10 s or so, and a quiet job's runner reports
+        // about that often: it reads idle in between, and just after it takes a task.
+        var working: Set<String>?
+        if listed.contains(where: Self.readsIdle) { working = await runnersWithJobs() }
+        let busy: Set<Int>
+        if let working {
+            busy = Set(listed.filter { $0.isBusy || working.contains($0.name) }.map(\.id))
+        } else if client.credentials.isOrgScope {
+            busy = await busyAfterSettling(listed)
+        } else {
+            busy = await busyInRepository(listed)
+        }
+        return listed.map { ForgeRunner(id: String($0.id), name: $0.name, busy: busy.contains($0.id)) }
+    }
+
+    private static func readsIdle(_ runner: GiteaRunner) -> Bool { !runner.isBusy && runner.status != "offline" }
+
+    /// With no job list, a repository still says how many tasks run. A task stays running all along, so while more run
+    /// than runners read busy, one of those reading idle has it.
+    private func busyInRepository(_ listed: [GiteaRunner]) async -> Set<Int> {
+        var busy = Set(listed.filter(\.isBusy).map(\.id))
+        if listed.contains(where: Self.readsIdle), await runningTaskCount() > busy.count {
+            busy.formUnion(listed.filter { $0.status != "offline" }.map(\.id))
+        }
+        return busy
+    }
+
+    /// An organization has no task list: a runner that was busy is held busy for a while (`IdleSettle`), and one that
+    /// reads idle is asked about again, which catches the moment after it takes a job.
+    private func busyAfterSettling(_ listed: [GiteaRunner]) async -> Set<Int> {
+        idleSettle.forget(allBut: Set(listed.map(\.id)))
+        var busy = settled(listed)
+        guard listed.contains(where: { Self.readsIdle($0) && !busy.contains($0.id) }) else { return busy }
+        do {
+            try await Task.sleep(for: idleSettle.confirm)
+            busy.formUnion(settled(try await client.listRunners()))
+        } catch {
+            // Unconfirmed: nobody is called idle on one reading.
+            Log.debug(name, "could not list the runners again: \(error.localizedDescription)")
+            busy.formUnion(listed.filter { $0.status != "offline" }.map(\.id))
+        }
+        return busy
+    }
+
+    private func settled(_ listed: [GiteaRunner]) -> Set<Int> {
+        Set(listed.filter { idleSettle.isBusy($0.id, reads: $0.isBusy, online: $0.status != "offline") }.map(\.id))
+    }
+
+    private func runnersWithJobs() async -> Set<String>? {
+        if credentials.forge == .forgejo || jobListSupport.isAbsent { return nil }
+        do {
+            let names = try await client.runnersWithJobsInProgress()
+            jobListSupport.markPresent()
+            return names
+        } catch ForgeAPIError.notFound {
+            jobListSupport.markAbsent()
+            return nil
+        } catch {
+            Log.debug(name, "could not read the jobs in progress: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// The scope's running tasks; 0 when the server cannot say, leaving the runner list's word.
+    private func runningTaskCount() async -> Int {
+        do {
+            return try await client.activeTaskCount()
+        } catch {
+            Log.debug(name, "could not read the running tasks: \(error.localizedDescription)")
+            return 0
         }
     }
 
@@ -191,6 +284,8 @@ struct GiteaForge: Forge {
     }
 
     func queuedJobs() async throws -> [ForgeJob] {
+        // A refused server may have been upgraded since.
+        if oneJobSupport.needsRecheck { await checkOneJobSupport() }
         // Preferred: the server's own queue endpoint when it exists (Gitea
         // 1.25+, Forgejo 11+). It reports real queued jobs, so the floor is
         // not needed there.

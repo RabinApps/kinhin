@@ -292,6 +292,7 @@ final class WindowModels {
         let model = IsolationModel()
         model.configURL = fleet.environment.configURL
         model.onOpenConfig = { [weak self] in self?.delegate?.openConfig() }
+        model.onChanged = { [weak self] in self?.runtimesEdited?() }
         isolationModel = model
         return model
     }

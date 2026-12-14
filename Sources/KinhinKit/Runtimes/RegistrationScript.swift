@@ -21,7 +21,8 @@ struct RegistrationRequest {
     let forge: Forge
     /// The shared registration token (`sharedShortLived`/`sharedLongLived`).
     let token: String
-    /// Per-runner credentials (`perRunner`/`jitConfig`), keyed by runner name.
+    /// Per-runner credentials (`perRunner`/`jitConfig`), keyed by runner name. With a one-job credential in `token`
+    /// (`ForgeWithJobAcquisition`), the job each runner is to take.
     let runnerTokens: [String: String]
     /// The instance name.
     let name: String
