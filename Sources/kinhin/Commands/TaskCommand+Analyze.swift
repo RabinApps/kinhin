@@ -53,12 +53,10 @@ extension TaskCommand {
             fail("\(error.localizedDescription)", exit: .usage)
         }
         let task: TaskDefinition
-        let commands: [String]
         do {
             if FileManager.default.fileExists(atPath: argument) {
                 let analysis = try await analyzer.analyze(TaskSource.inspect(URL(fileURLWithPath: argument)))
                 task = try analysis.definition()
-                commands = analysis.tools.map(\.command)
                 printError("analyzed \(analysis.source): \(analysis.languages.joined(separator: ", "))")
                 for warning in analysis.warnings { printError("warning: \(warning)") }
             } else {
@@ -67,7 +65,6 @@ extension TaskCommand {
                     fail(TaskError.unknownTask(argument))
                 }
                 task = saved
-                commands = TaskAnalyzer.toolCommands(in: saved.run)
             }
         } catch {
             fail(error)
@@ -77,7 +74,7 @@ extension TaskCommand {
                 TaskError.checkUnavailable(
                     "it asks for runtime docker, and tasks do not run in Docker. Use tart, container or sandboxed"))
         }
-        let report = await checks.run(task, commands: commands, timeout: timeout)
+        let report = await checks.run(task, timeout: timeout)
         if hasFlag("--json", in: rest) {
             try emitJSON(report, dates: .iso8601)
         } else {

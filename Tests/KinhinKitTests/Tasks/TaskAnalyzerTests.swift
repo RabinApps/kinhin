@@ -200,10 +200,10 @@ final class TaskAnalyzerTests: XCTestCase {
         XCTAssertEqual(try TaskSource.inspect(url).suggestedName, "nightly-backup")
     }
 
-    func testASavedTasksToolsComeFromItsOwnScript() {
+    func testASavedTasksToolsComeFromItsOwnScriptEvenWhenNoCatalogListsThem() {
         XCTAssertEqual(
-            TaskAnalyzer.toolCommands(in: "kinhin-toolchain install node@22\nnpm ci\ngo test ./...\ncargo build"),
-            ["npm", "go", "cargo"])
+            TaskAnalyzer.commands(in: "kinhin-toolchain install node@22\nnpm ci\njq . package.json && docker build ."),
+            ["kinhin-toolchain", "npm", "jq", "docker"])
     }
 
     func testTheDraftPassesTheSameValidationTheConfigUses() async throws {

@@ -65,8 +65,8 @@ final class TasksModel {
         try await TaskAnalyzer.live().analyze(TaskSource.inspect(url))
     }
     /// Run a task once on its runner. Injectable so a test never starts a VM.
-    @ObservationIgnored var check: @Sendable (TaskDefinition, [String]) async -> TaskCheckReport = { task, commands in
-        await TaskCheck.live().run(task, commands: commands)
+    @ObservationIgnored var check: @Sendable (TaskDefinition) async -> TaskCheckReport = { task in
+        await TaskCheck.live().run(task)
     }
 
     private(set) var rows: [Row] = []
@@ -233,8 +233,7 @@ final class TasksModel {
         form.checkStarted()
         do {
             let task = try form.definition()
-            let commands = form.analysis?.tools.map(\.command) ?? TaskAnalyzer.toolCommands(in: task.run)
-            form.checkFinished(await check(task, commands), error: nil)
+            form.checkFinished(await check(task), error: nil)
         } catch {
             form.checkFinished(nil, error: error.localizedDescription)
         }
@@ -245,7 +244,7 @@ final class TasksModel {
         guard let row = selectedRow, !isChecking else { return }
         isChecking = true
         checkError = nil
-        let report = await check(row.task, TaskAnalyzer.toolCommands(in: row.task.run))
+        let report = await check(row.task)
         detailCheck = report
         isChecking = false
         await reload()

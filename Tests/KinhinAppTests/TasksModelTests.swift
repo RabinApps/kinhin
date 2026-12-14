@@ -183,8 +183,8 @@ final class TasksModelTests: XCTestCase {
             task: "deploy", runID: "r1", checkedAt: Date(),
             tools: [.init(command: "npm", state: .missing)], runStatus: .succeeded, runExitCode: 0, logTail: "")
         let seen = Locked<[String]>([])
-        model.check = { _, commands in
-            seen.withLock { $0.append(contentsOf: commands) }
+        model.check = { task in
+            seen.withLock { $0.append(task.run) }
             return report
         }
         model.newTask()
@@ -192,7 +192,7 @@ final class TasksModelTests: XCTestCase {
         form.apply(analysis(root.path))
         await model.check(form: form)
 
-        XCTAssertEqual(seen.withLock { $0 }, ["npm"], "the checked task probes the analyzed tools")
+        XCTAssertEqual(seen.withLock { $0 }, ["echo hi"], "the checked task is the sheet's own task")
         XCTAssertEqual(form.checkReport?.missing, ["npm"])
         XCTAssertFalse(form.isChecking)
     }
@@ -203,7 +203,7 @@ final class TasksModelTests: XCTestCase {
         let report = TaskCheckReport(
             task: "job", runID: "r2", checkedAt: Date(), tools: [.init(command: "node", state: .found)],
             runStatus: .succeeded, runExitCode: 0, logTail: "")
-        model.check = { _, _ in report }
+        model.check = { _ in report }
         await model.checkSelected()
         XCTAssertEqual(model.detailCheck?.runID, "r2")
         XCTAssertFalse(model.isChecking)

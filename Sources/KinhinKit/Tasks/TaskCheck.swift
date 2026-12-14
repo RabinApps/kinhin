@@ -26,10 +26,9 @@ public struct TaskCheck: Sendable {
     }
 
     /// Runs the probe and the task once, and reads the result from the log the run wrote.
-    public func run(
-        _ task: TaskDefinition, commands: [String], timeout: TimeInterval = TaskCheck.defaultTimeout
-    ) async -> TaskCheckReport {
-        let checked = Self.checked(task, commands: commands, timeout: timeout)
+    public func run(_ task: TaskDefinition, timeout: TimeInterval = TaskCheck.defaultTimeout) async -> TaskCheckReport {
+        let commands = TaskAnalyzer.commands(in: task.run)
+        let checked = Self.checked(task, timeout: timeout)
         let record = await runner.run(checked, trigger: .check)
         let log = await store.log(runID: record.id) ?? ""
         return TaskCheckReport(
@@ -42,9 +41,9 @@ public struct TaskCheck: Sendable {
 
     /// The task as a check runs it: one attempt, no retries, no artifacts, no alert, and the probe in front of the
     /// task's own `run`.
-    public static func checked(_ task: TaskDefinition, commands: [String], timeout: TimeInterval) -> TaskDefinition {
+    public static func checked(_ task: TaskDefinition, timeout: TimeInterval) -> TaskDefinition {
         var checked = task
-        checked.run = script(for: task, commands: commands)
+        checked.run = script(for: task)
         checked.retries = 0
         checked.artifacts = []
         checked.concurrency = .allow
@@ -53,10 +52,12 @@ public struct TaskCheck: Sendable {
         return checked
     }
 
-    /// The program the runner's shell reads: a probe per tool, then the task's own script, then the run's exit code.
-    public static func script(for task: TaskDefinition, commands: [String]) -> String {
+    /// The program the runner's shell reads: a probe per command the run names, then the task's own script, then the
+    /// run's exit code. The commands are every command in `run`, not only the catalog's tools, so a run that fails on
+    /// a missing `jq` or `docker` says so.
+    public static func script(for task: TaskDefinition) -> String {
         var lines = ["set +e"]
-        for command in commands where isToolName(command) {
+        for command in TaskAnalyzer.commands(in: task.run) where isToolName(command) {
             lines.append("if command -v \(command) >/dev/null 2>&1; then")
             lines.append(
                 "  printf 'KINHIN_CHECK tool=%s state=found version=%s\\n' \(quoted(command)) "

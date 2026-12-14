@@ -19,7 +19,7 @@ final class TaskCheckTests: XCTestCase {
     // MARK: - The script
 
     func testTheScriptProbesEachToolAndRunsTheTaskUnchanged() {
-        let script = TaskCheck.script(for: task { $0.run = "npm test" }, commands: ["node", "go"])
+        let script = TaskCheck.script(for: task { $0.run = "node -v\ngo version\nnpm test" })
         XCTAssertTrue(script.contains("if command -v node >/dev/null 2>&1; then"))
         XCTAssertTrue(script.contains("if command -v go >/dev/null 2>&1; then"))
         XCTAssertTrue(script.contains("KINHIN_CHECK tool=%s state=found version=%s"))
@@ -29,11 +29,28 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertTrue(script.contains("exit $KINHIN_CHECK_RUN_EXIT"))
     }
 
+    func testTheCommandsTheRunNamesAreTheOnesProbed() {
+        let script = TaskCheck.script(for: task { $0.run = "jq . config.json\ndocker build ." })
+        XCTAssertTrue(script.contains("command -v jq"), "a tool no catalog lists is still probed:\n\(script)")
+        XCTAssertTrue(script.contains("command -v docker"), script)
+    }
+
+    func testAShellKeywordIsNotProbed() {
+        let script = TaskCheck.script(for: task { $0.run = "if true; then\n  jq .\nfi" })
+        XCTAssertTrue(script.contains("command -v jq"), script)
+        XCTAssertFalse(script.contains("command -v if"), "a keyword is not a tool:\n\(script)")
+        XCTAssertFalse(script.contains("command -v fi"), script)
+    }
+
     func testACommandThatIsNotAPlainToolNameIsNotProbed() {
-        let script = TaskCheck.script(for: task(), commands: ["node", "rm -rf /", "$(whoami)"])
+        let script = TaskCheck.script(for: task { $0.run = "node -v\n$(whoami)" })
         XCTAssertTrue(script.contains("command -v node"))
-        XCTAssertFalse(script.contains("rm -rf"))
-        XCTAssertFalse(script.contains("whoami"))
+        XCTAssertFalse(script.contains("command -v '$(whoami)'"), script)
+    }
+
+    func testRepeatedCommandsAreProbedOnce() {
+        let script = TaskCheck.script(for: task { $0.run = "npm ci\nnpm test" })
+        XCTAssertEqual(script.components(separatedBy: "command -v npm").count - 1, 1, script)
     }
 
     func testACheckRunsOnceWithNoRetriesArtifactsOrAlert() {
@@ -43,8 +60,9 @@ final class TaskCheckTests: XCTestCase {
                 $0.artifacts = ["*.log"]
                 $0.concurrency = .forbid
                 $0.timeout = 3_600
+                $0.run = "node -v"
                 $0.notify = true
-            }, commands: ["node"], timeout: 600)
+            }, timeout: 600)
 
         XCTAssertEqual(checked.retries, 0)
         XCTAssertEqual(checked.artifacts, [])
@@ -55,7 +73,7 @@ final class TaskCheckTests: XCTestCase {
     }
 
     func testAShortTaskTimeoutIsKept() {
-        let checked = TaskCheck.checked(task { $0.timeout = 30 }, commands: [], timeout: 600)
+        let checked = TaskCheck.checked(task { $0.timeout = 30 }, timeout: 600)
         XCTAssertEqual(checked.timeout, 30)
     }
 
@@ -98,7 +116,7 @@ final class TaskCheckTests: XCTestCase {
                     "KINHIN_CHECK run=exit code=0\n",
                 ]))
         let (check, store) = harness(executor)
-        let report = await check.run(task(), commands: ["node", "go"])
+        let report = await check.run(task { $0.run = "node -v\ngo version" })
 
         XCTAssertEqual(report.tools.map(\.state), [.found, .missing])
         XCTAssertEqual(report.missing, ["go"])
@@ -118,7 +136,7 @@ final class TaskCheckTests: XCTestCase {
         let executor = FakeTaskExecutor(
             .init(output: ["KINHIN_CHECK tool=node state=found version=v22\n", "KINHIN_CHECK run=exit code=0\n"]))
         let (check, _) = harness(executor)
-        let report = await check.run(task(), commands: ["node"])
+        let report = await check.run(task { $0.run = "node -v" })
         XCTAssertTrue(report.succeeded)
         XCTAssertEqual(report.exitCode, 0)
         XCTAssertEqual(report.summary, "1 tool found · the run succeeded")
@@ -130,7 +148,7 @@ final class TaskCheckTests: XCTestCase {
                 exitCode: 2,
                 output: ["KINHIN_CHECK tool=node state=found version=v22\n", "KINHIN_CHECK run=exit code=2\n"]))
         let (check, _) = harness(executor)
-        let report = await check.run(task(), commands: ["node"])
+        let report = await check.run(task { $0.run = "node -v" })
         XCTAssertEqual(report.runStatus, .failed)
         XCTAssertEqual(report.runExitCode, 2)
         XCTAssertFalse(report.succeeded)

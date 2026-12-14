@@ -191,8 +191,10 @@ kinhin task check ./scripts/backup.sh  # a file: analyze it, then check it
 
 The app has the same **Check** button in the task's detail view. What it does:
 
-1. It builds a script: for each tool the task names, a line that prints `KINHIN_CHECK tool=<name> state=found|missing
-   version=<v>`, then `KINHIN_CHECK run=started`, then the task's `run` unchanged, then `KINHIN_CHECK run=exit code=<n>`.
+1. It builds a script: for each command the task's `run` names, catalog tool or not, a line that prints `KINHIN_CHECK
+   tool=<name> state=found|missing version=<v>`, then `KINHIN_CHECK run=started`, then the task's `run` unchanged, then
+   `KINHIN_CHECK run=exit code=<n>`. A run that fails on a tool no catalog lists, such as `jq` or `docker`, still gets a
+   row for it.
 2. It runs that script once through the task's own runner: same `runtime`, `image`, `isolation`, `profile`, `env` and
    `secrets`. Retries are 0, artifacts are not copied, a run that overlaps is allowed, and the timeout is the task's
    own capped at 10 minutes.
