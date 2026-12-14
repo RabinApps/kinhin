@@ -172,7 +172,8 @@ that the base image has the runner in `~/actions-runner` (`/opt/actions-runner` 
 
 A boot/SSH reachability issue, not a registration-material issue — see
 [Known limits](../security.md#known-limits). Establish that one VM can boot and register before
-scaling it.
+scaling it. The warning is logged for every VM kinhin could not verify. It suggests
+`tart_softnet: true` only for a VM that booted without Softnet.
 
 #### A job stays queued with no `[scaleset]` error
 

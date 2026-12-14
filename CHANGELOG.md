@@ -51,6 +51,7 @@
 
 **Fixed**
 
+- Every Tart VM whose SSH host key could not be pinned is now logged, not just the first one per process, and neither the warning nor `kinhin doctor` tells you to turn on `tart_softnet` when Softnet is already on. kinhin also waits 90 seconds instead of 30 for a booting VM's guest agent before connecting unverified, so an ordinary slow boot is still verified; an image whose agent never answers boots up to 60 seconds slower ([#258](https://github.com/RabinApps/kinhin/issues/258)).
 - `kinhin status` and the menu bar app no longer warn that the forge API budget is running low when polling is slowed only because the fleet is idle ([#257](https://github.com/RabinApps/kinhin/issues/257)).
 - `kinhin mcp` answers each request as it arrives. Before, a reply was held back until the client closed stdin or had sent 64 KiB, so MCP clients that wait for each answer stalled.
 - `kinhin-toolchain install` of a Homebrew tool by a runner user that cannot write Homebrew (`kinhin-rN` on macOS) now fails at once and names `kinhin toolchains add`, instead of failing on a lock file.
