@@ -56,9 +56,18 @@ final class BoundedResponseTests: XCTestCase {
         }
     #endif
 
-    private func endless(chunk: Data? = nil, headers: [String: String] = [:]) {
+    private func endless(chunk: Data? = nil, burst: Int? = nil) {
         let chunk = chunk ?? Data(repeating: 0x41, count: 64 * 1024)
-        HostileProtocol.install { _ in .endless(chunk: chunk, hardStop: 256 * 1_048_576, headers: headers) }
+        let burst = burst ?? megabyte + megabyte / 4
+        HostileProtocol.install { _ in .endless(chunk: chunk, hardStop: 64 * 1_048_576, burst: burst) }
+    }
+
+    private func assertTransferCancelled(file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            try await waitUntil(timeout: 30) { HostileProtocol.endlessWasCancelled }
+        } catch {
+            XCTFail("the transfer must be cancelled", file: file, line: line)
+        }
     }
 
     private func assertCutOff(
@@ -71,7 +80,7 @@ final class BoundedResponseTests: XCTestCase {
         } catch {
             XCTFail("expected ResponseTooLarge, got \(error)", file: file, line: line)
         }
-        XCTAssertFalse(HostileProtocol.endlessRanToTheEnd, "the transfer must be cancelled", file: file, line: line)
+        await assertTransferCancelled(file: file, line: line)
         // Some slack: chunks already in flight when the cut-off happens still arrive.
         XCTAssertLessThan(HostileProtocol.bytesSent, limit + 32 * megabyte, file: file, line: line)
     }
@@ -168,7 +177,7 @@ final class BoundedResponseTests: XCTestCase {
     func testTheSignedLogDownloadOnAnotherHostIsCutOffToo() async {
         HostileProtocol.install { request in
             request.url?.host == "blob.example.net"
-                ? .endless(chunk: Data(repeating: 0x41, count: 64 * 1024), hardStop: 256 * 1_048_576)
+                ? .endless(chunk: Data(repeating: 0x41, count: 64 * 1024), hardStop: 64 * 1_048_576)
                 : .respond(status: 302, headers: ["Location": "https://blob.example.net/log?sig=x"])
         }
         var client = gitHub()
@@ -191,7 +200,7 @@ final class BoundedResponseTests: XCTestCase {
         } catch {
             XCTFail("\(error)")
         }
-        XCTAssertFalse(HostileProtocol.endlessRanToTheEnd)
+        await assertTransferCancelled()
         XCTAssertLessThan(
             HostileProtocol.bytesSent, 2 * megabyte, "the read stops just past \(ProjectFileLoader.maxBytes) bytes")
         XCTAssertEqual(HostileProtocol.requests.count, 1)
@@ -249,7 +258,7 @@ final class BoundedResponseTests: XCTestCase {
     // MARK: - Ollama
 
     func testOllamaCutsOffAnEndlessReply() async {
-        endless()
+        endless(burst: OllamaClient.maxResponseBytes + megabyte / 4)
         let client = OllamaClient(host: URL(string: "http://127.0.0.1:11434")!, session: HostileProtocol.session())
         do {
             _ = try await client.post("api/chat", body: Data("{}".utf8), timeout: 20)
@@ -258,7 +267,6 @@ final class BoundedResponseTests: XCTestCase {
         } catch {
             XCTFail("\(error)")
         }
-        // (A debug build reads slower than this stub writes, so how far the stub got says nothing here.)
-        XCTAssertFalse(HostileProtocol.endlessRanToTheEnd, "the transfer must be cancelled")
+        await assertTransferCancelled()
     }
 }

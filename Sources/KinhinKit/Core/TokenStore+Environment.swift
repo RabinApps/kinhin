@@ -25,12 +25,15 @@ extension KeychainTokenStore {
     #if DEBUG
         /// Test seam: the process environment the environment source reads.
         static var environmentProvider: @Sendable () -> [String: String] {
-            get { environmentProviderStorage.withLock { $0 } }
-            set { environmentProviderStorage.withLock { $0 = newValue } }
+            get { environmentProviderStorage.withLock { $0 }.read }
+            set { environmentProviderStorage.withLock { $0 = EnvironmentProvider(read: newValue) } }
         }
-        private static let environmentProviderStorage = Mutex<@Sendable () -> [String: String]>({
-            ProcessInfo.processInfo.environment
-        })
+        /// Boxed so that reading it under the lock does not rewrap the closure each time (CONTRIBUTING.md, Style).
+        private struct EnvironmentProvider: Sendable {
+            let read: @Sendable () -> [String: String]
+        }
+        private static let environmentProviderStorage = Mutex(
+            EnvironmentProvider(read: { ProcessInfo.processInfo.environment }))
         /// Tokens entered in the UI/CLI this process; never persisted.
         private static let sessionTokens = Mutex<[String: String]>([:])
         private static let announcedMode = Mutex(false)
