@@ -20,7 +20,7 @@ public struct ImagePreparer: Sendable {
     var guestKeyRetryDelay: Duration = .seconds(1)
     /// How long to ask the guest agent for a fresh SSH host key before the
     /// bake connects without host key verification; tests shorten these.
-    var hostKeyWindow: TimeInterval = 30
+    var hostKeyWindow: TimeInterval = GuestHostKeyPinning.defaultWindow
     var hostKeyInterval: Duration = .seconds(2)
     /// Where a finished bake records the registry digest it was made from. nil (the default) records nothing and
     /// makes no registry request; the app, CLI and engine set it so an update check has a baseline.

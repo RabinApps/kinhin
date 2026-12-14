@@ -121,7 +121,7 @@ final class FakeSSHContractTests: XCTestCase {
 
         try await fake.pinHostKey(vm: "vm-1", publicKey: "ssh-ed25519 AAAA")
         await fake.forgetHostKey(vm: "vm-1")
-        await fake.noteHostKeyUnpinned(vm: "vm-1", reason: "unreachable")
+        await fake.noteHostKeyUnpinned(vm: "vm-1", reason: "unreachable", softnet: false)
         XCTAssertTrue(fake.scripts.isEmpty, "the hooks never reach exec")
     }
 }
