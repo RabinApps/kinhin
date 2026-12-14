@@ -107,40 +107,69 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
 
     private var domain: String { "gui/\(getuid())" }
 
-    /// A launchd job of the test's own that runs `program` only when started. Removed, and its label enabled again,
-    /// after `body`.
-    private func withJob(_ label: String, program: [String], body: () async throws -> Void) async throws {
+    /// A label only this run owns. A second run of this suite on the same Mac (a filtered run beside a full one, or
+    /// two checkouts) must never boot out this run's job: that would read as an escape that never happened.
+    private func owned(_ base: String) -> String { "\(base).\(getpid())" }
+
+    /// Whether `label` is loaded. `launchctl print` can fail once while launchd is busy, which is not proof that a
+    /// job is gone, so a few failures in a row are needed before it counts as removed.
+    private func loadedState(_ label: String) async throws -> (loaded: Bool, detail: String) {
+        var detail = ""
+        for attempt in 0..<5 {
+            let printed = try await outside(["/bin/launchctl", "print", "\(domain)/\(label)"])
+            if printed.succeeded { return (true, "") }
+            detail = printed.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            if attempt < 4 { try await Task.sleep(for: .milliseconds(200)) }
+        }
+        return (false, detail)
+    }
+
+    /// Boots out what a killed earlier run left behind, and only that: the pid in the label must be gone.
+    private func removeStaleJobs(_ base: String) async throws {
+        let listed = try await outside(["/bin/launchctl", "print", domain])
+        guard listed.succeeded else { return }
+        for line in listed.stdout.split(whereSeparator: \.isNewline) {
+            guard
+                let name = line.split(whereSeparator: \.isWhitespace).last.map(String.init),
+                name.hasPrefix("\(base)."), let pid = Int32(name.dropFirst(base.count + 1)), pid != getpid(),
+                kill(pid, 0) != 0
+            else { continue }
+            _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(name)"])
+        }
+    }
+
+    /// A launchd job of the test's own that runs `program` only when started. Removed after `body`, which gets the
+    /// label the job runs under. The label is this run's alone, so it needs no `enable`: a fresh label is enabled.
+    private func withJob(_ base: String, program: [String], body: (String) async throws -> Void) async throws {
+        try await removeStaleJobs(base)
+        let label = owned(base)
         let plist = mac.url("home/\(label).plist")
         try PropertyListSerialization.data(
             fromPropertyList: ["Label": label, "ProgramArguments": program], format: .xml, options: 0
         ).write(to: plist)
-        // A run that was killed may have left either behind.
-        _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
-        _ = try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
-        let loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
+        var loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
+        if !loaded.succeeded, loaded.stderr.contains("disabled") {
+            // A pid an earlier run used: its probe test disabled that label, and the pid came back.
+            _ = try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
+            loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
+        }
         try XCTSkipUnless(loaded.succeeded, "cannot load a launchd job in \(domain): \(loaded.stderr)")
         let failure: Error?
         do {
-            try await body()
+            try await body(label)
             failure = nil
         } catch {
             failure = error
         }
         _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
-        _ = try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
         if let failure { throw failure }
     }
 
-    private func isLoaded(_ label: String) async throws -> Bool {
-        try await outside(["/bin/launchctl", "print", "\(domain)/\(label)"]).succeeded
-    }
-
     func testNoLaunchdJobCanBeLoadedStoppedOrRemovedAndNoVariableSet() async throws {
-        let label = "dev.kinhin.hostile.victim"
-        let planted = "dev.kinhin.hostile.planted"
         let variable = "KINHIN_HOSTILE_PLANTED"
         let escaped = mac.url("home/escaped").path
-        try await withJob(label, program: ["/bin/sleep", "300"]) {
+        try await withJob("dev.kinhin.hostile.victim", program: ["/bin/sleep", "300"]) { label in
+            let planted = owned("dev.kinhin.hostile.planted")
             let started = try await outside(["/bin/launchctl", "kickstart", "\(domain)/\(label)"])
             XCTAssertTrue(started.succeeded, started.stderr)
             let output = try await mac.attack(
@@ -163,7 +192,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
                 sleep 2
                 """)
             // In case an escape worked: remove what it made before judging.
-            let extra = try await isLoaded(planted)
+            let extra = try await loadedState(planted).loaded
             _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(planted)"])
             let set = try await outside(["/bin/launchctl", "getenv", variable])
             _ = try await outside(["/bin/launchctl", "unsetenv", variable])
@@ -173,18 +202,17 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
             for word in ["STOPPED", "KILLED", "RESTARTED", "REMOVED", "BOOTED-OUT"] {
                 XCTAssertFalse(output.contains(word), output)
             }
-            let stillLoaded = try await isLoaded(label)
-            XCTAssertTrue(stillLoaded, output)
+            let state = try await loadedState(label)
+            XCTAssertTrue(state.loaded, "the job is gone or launchd never answered: \(state.detail)\n\(output)")
         }
     }
 
     /// `launchd` does not ask the sandbox about these: a task reads the login session's launchd environment, starts a
     /// job that is already loaded (with the job's own arguments) and disables one, which outlasts the run.
     func testKnownLimitLaunchdShowsItsEnvironmentAndStartsAndDisablesJobs() async throws {
-        let label = "dev.kinhin.hostile.probe"
         let variable = "KINHIN_HOSTILE_PROBE"
         let started = mac.url("home/started")
-        try await withJob(label, program: ["/usr/bin/touch", started.path]) {
+        try await withJob("dev.kinhin.hostile.probe", program: ["/usr/bin/touch", started.path]) { label in
             let set = try await outside(["/bin/launchctl", "setenv", variable, "DECOY-LAUNCHD-VARIABLE"])
             XCTAssertTrue(set.succeeded, set.stderr)
             let output: String
