@@ -160,7 +160,7 @@ struct GuestFirewallImages: Sendable {
                 }
             }
             for (name, text) in GuestFirewallSources.files {
-                try Data((text + "\n").utf8).write(to: context.appendingPathComponent(name))
+                try Data(text.utf8).write(to: context.appendingPathComponent(name))
             }
             Log.info("firewall", "building \(tag), which isolation: strict needs (first time only)")
             try await make(context)
