@@ -25,6 +25,8 @@ final class IsolationModel {
     private(set) var sandboxUser: SandboxUserReadiness?
     /// Why the last change to an account's level was not written.
     private(set) var saveStatus: StatusLine?
+    /// Why the last change to `strict_runners_per_vm` was not written.
+    private(set) var strictRunnersStatus: StatusLine?
     var profile = SandboxProfile.generic
 
     var engineMissing: Bool { checks?.contains { !$0.ok } ?? false }
@@ -43,6 +45,7 @@ final class IsolationModel {
 
     func reload() async {
         saveStatus = nil
+        strictRunnersStatus = nil
         loadConfig()
         do {
             checks = try await probe()
@@ -90,6 +93,36 @@ final class IsolationModel {
             saveStatus = nil
         } catch {
             saveStatus = .notSaved(error)
+            return
+        }
+        loadConfig()
+        onChanged?()
+    }
+
+    // MARK: - Runners per strict VM
+
+    static let strictRunnersRange = 1...8
+
+    /// `strict_runners_per_vm` as written (1 when unset).
+    var strictRunners: Int { config?.strictRunnersPerVM ?? 1 }
+
+    /// What the fleet does: 1 while an account that can't share a VM holds it down.
+    var strictRunnersInForce: Int { config?.strictRunnersPerVMInForce ?? 1 }
+
+    /// The accounts that hold every `strict` VM to one runner, as "name (Forge)".
+    var strictRunnersHeldBy: [String] {
+        (config?.accountsHoldingStrictToOneRunner ?? []).map { "\($0.name) (\($0.forge.displayName))" }
+    }
+
+    /// Writes `strict_runners_per_vm` to config.yaml, clamped to 1...8.
+    func setStrictRunners(_ count: Int) {
+        let count = min(max(count, Self.strictRunnersRange.lowerBound), Self.strictRunnersRange.upperBound)
+        guard count != strictRunners else { return }
+        do {
+            try GeneralConfigEditor.apply(.strictRunnersPerVM(count), to: configURL)
+            strictRunnersStatus = nil
+        } catch {
+            strictRunnersStatus = .notSaved(error)
             return
         }
         loadConfig()

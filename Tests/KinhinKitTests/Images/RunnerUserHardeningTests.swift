@@ -82,7 +82,7 @@ final class RunnerUserHardeningTests: XCTestCase {
         XCTAssertLessThan(makeDefault.lowerBound, unlock.lowerBound)
         XCTAssertTrue(script.contains("could not give kinhin-r2 a keychain"), "a failure warns")
         let block = String(script[check.lowerBound...])
-        let end = try XCTUnwrap(block.range(of: "if [ \"$(uname -s)\" = Linux ]; then"))
+        let end = try XCTUnwrap(block.range(of: "if [ \"$(uname -s)\" = Linux ] && [ -z"))
         XCTAssertFalse(block[..<end.lowerBound].contains("exit"), "a keychain failure must not stop provisioning")
         XCTAssertTrue(script.contains("if [ \"$(uname -s)\" != Linux ]; then\n  kinhin_keychain="), "macOS only")
     }

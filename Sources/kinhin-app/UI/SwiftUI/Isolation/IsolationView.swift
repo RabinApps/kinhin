@@ -22,6 +22,7 @@ struct IsolationView: View {
                         kind: .warn)
                     levels
                     jobs
+                    StrictRunnersCard(model: model)
                     if !model.accounts.isEmpty { accounts }
                     SandboxProfileCard(model: model)
                     cache

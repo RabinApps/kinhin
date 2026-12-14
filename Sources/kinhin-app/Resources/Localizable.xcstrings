@@ -3784,6 +3784,147 @@
         }
       }
     },
+    "`shared` or `none` means you trust everything that account runs." : {
+      "comment" : "Isolation page: what a looser level of an account means",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختيار `shared` أو `none` يعني أنك تثق بكل ما يشغّله هذا الحساب."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` oder `none` heißt: Du vertraust allem, was dieses Konto ausführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` o `none` significa que confías en todo lo que ejecuta esa cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` או `none` פירושם שאתם סומכים על כל מה שהחשבון הזה מריץ."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` o `none` significa che ti fidi di tutto ciò che quell'account esegue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`shared` や `none` は、そのアカウントが実行するすべてを信頼することを意味します。"
+          }
+        }
+      }
+    },
+    "`strict_runners_per_vm` in config.yaml. Off by default." : {
+      "comment" : "Isolation page, subtitle of the Runners per strict VM card; strict_runners_per_vm is a config key and stays verbatim",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`strict_runners_per_vm` في config.yaml. معطّل افتراضيًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`strict_runners_per_vm` in config.yaml. Standardmäßig aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`strict_runners_per_vm` en config.yaml. Desactivado por defecto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`strict_runners_per_vm` dans config.yaml. Désactivé par défaut."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`strict_runners_per_vm` ב-config.yaml. כבוי כברירת מחדל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`strict_runners_per_vm` in config.yaml. Disattivato per impostazione predefinita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml の `strict_runners_per_vm`。既定ではオフです。"
+          }
+        }
+      }
+    },
+    "1 to 8. At 1, every job has a VM to itself." : {
+      "comment" : "Isolation page, hint under the Runners per strict VM stepper",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من 1 إلى 8. عند 1 تحصل كل مهمة على جهاز افتراضي خاص بها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bis 8. Bei 1 hat jeder Job eine eigene VM."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 a 8. Con 1, cada trabajo tiene su propia VM."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 à 8. À 1, chaque job a sa propre VM."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 עד 8. ב-1 לכל משימה יש מכונה וירטואלית משלה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da 1 a 8. Con 1, ogni job ha una VM tutta per sé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1〜8。1 の場合、各ジョブが専用の VM を使います。"
+          }
+        }
+      }
+    },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
     },
@@ -4306,6 +4447,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin について"
+          }
+        }
+      }
+    },
+    "Above 1, runners share one Tart VM as separate guest users. There is no VM boundary between those jobs, only a Unix user. Apple containers stay at 1." : {
+      "comment" : "Isolation page, the trade-off of Runners per strict VM; Tart and Apple are product names, VM is virtual machine",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فوق 1 تتشارك المشغّلات جهاز Tart افتراضيًا واحدًا كمستخدمي ضيف منفصلين. لا يوجد حدّ لجهاز افتراضي بين هذه المهام، بل مستخدم Unix فقط. تبقى حاويات Apple عند 1."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über 1 teilen sich Runner eine Tart-VM als getrennte Gastbenutzer. Zwischen diesen Jobs gibt es keine VM-Grenze, nur einen Unix-Benutzer. Apple-Container bleiben bei 1."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por encima de 1, los runners comparten una VM de Tart como usuarios invitados distintos. No hay frontera de VM entre esos trabajos, solo un usuario Unix. Los contenedores de Apple se quedan en 1."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-dessus de 1, les runners partagent une VM Tart comme utilisateurs invités distincts. Il n’y a aucune frontière de VM entre ces jobs, seulement un utilisateur Unix. Les conteneurs Apple restent à 1."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מעל 1, ראנרים חולקים מכונת Tart וירטואלית אחת כמשתמשי אורח נפרדים. אין גבול של מכונה וירטואלית בין המשימות האלה, רק משתמש Unix. קונטיינרים של Apple נשארים ב-1."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sopra 1, i runner condividono una VM Tart come utenti ospiti separati. Tra quei job non c’è alcun confine di VM, solo un utente Unix. I container Apple restano a 1."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 より大きい場合、ランナーは 1 つの Tart VM を別々のゲストユーザーとして共有します。それらのジョブの間に VM の境界はなく、Unix ユーザーだけが分けます。Apple コンテナは 1 のままです。"
           }
         }
       }
@@ -5285,6 +5473,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "amd64 (エミュレーション)"
+          }
+        }
+      }
+    },
+    "An account can choose its own level for its runners. Unset follows the fleet." : {
+      "comment" : "Isolation page: subtitle of the Accounts card",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لكل حساب اختيار مستوى خاص به لمشغّلاته. وإن لم يُضبط، يتبع الأسطول."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Konto kann für seine Runner eine eigene Stufe wählen. Ohne Angabe gilt die der Flotte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta puede elegir su propio nivel para sus runners. Sin definir, sigue el de la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un compte peut choisir son propre niveau pour ses runners. Non défini, il suit celui de la flotte."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חשבון יכול לבחור רמה משלו עבור ה-runners שלו. כשלא מוגדר, הוא הולך לפי הצי."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un account può scegliere un proprio livello per i suoi runner. Se non impostato, segue la flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウントごとに、そのランナーのレベルを選べます。未設定の場合はフリートに従います。"
           }
         }
       }
@@ -16461,6 +16696,53 @@
         }
       }
     },
+    "Fleet (%@)" : {
+      "comment" : "Isolation page: menu choice that follows the fleet's level; %@ is that level as written in config.yaml",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأسطول (%@)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flota (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte (%@)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצי (%@)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotta (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリート(%@)"
+          }
+        }
+      }
+    },
     "Fleet base labels" : {
       "comment" : "Text in RoutesCard"
     },
@@ -17189,6 +17471,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正常"
+          }
+        }
+      }
+    },
+    "Held at 1" : {
+      "comment" : "Isolation page, chip on the Runners per strict VM card: the setting is above 1 but an account holds it at 1",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّت عند 1"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 gehalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenido en 1"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenu à 1"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוחזק ב-1"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloccato a 1"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 に固定"
+          }
+        }
+      }
+    },
+    "Held at 1: %@ can't share a VM, and one such account holds every strict VM to one runner." : {
+      "comment" : "Isolation page, Runners per strict VM card; %@ is a list of accounts, each as name (forge); strict is a config value and stays verbatim",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّت عند 1: %@ لا يمكنها مشاركة جهاز افتراضي، وحساب واحد كهذا يُبقي كل جهاز `strict` على مشغّل واحد."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 gehalten: %@ können keine VM teilen, und ein solches Konto hält jede strict-VM bei einem Runner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenido en 1: %@ no pueden compartir una VM, y una sola cuenta así deja cada VM strict con un runner."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenu à 1 : %@ ne peuvent pas partager une VM, et un seul compte de ce type limite chaque VM strict à un runner."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוחזק ב-1: %@ לא יכולים לחלוק מכונה וירטואלית, וחשבון אחד כזה מחזיק כל מכונת strict על ראנר אחד."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloccato a 1: %@ non possono condividere una VM, e un solo account del genere tiene ogni VM strict a un runner."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 に固定: %@ は VM を共有できず、そのようなアカウントが 1 つあるだけで、すべての strict VM がランナー 1 つに制限されます。"
           }
         }
       }
@@ -19972,6 +20348,53 @@
     },
     "Isolation level" : {
       "comment" : "Card in IsolationView"
+    },
+    "Isolation level of %@" : {
+      "comment" : "Isolation page: accessibility label of an account's level menu; %@ is the account name",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستوى العزل للحساب %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isolationsstufe von %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nivel de aislamiento de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niveau d’isolation de %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רמת הבידוד של %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livello di isolamento di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の分離レベル"
+          }
+        }
+      }
     },
     "Isolation posture" : {
       "comment" : "Text in IsolationPaneView"
@@ -35408,6 +35831,100 @@
     "runners can read each other's credentials: %@" : {
       "comment" : "Diagnostics isolation row; %@ lists account names"
     },
+    "Runners per strict VM" : {
+      "comment" : "Isolation page, title of the card and label of its stepper: how many runners share one strict VM",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المشغّلات لكل جهاز strict"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner pro strict-VM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runners por VM strict"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runners par VM strict"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ראנרים לכל מכונת strict"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner per VM strict"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strict VM あたりのランナー数"
+          }
+        }
+      }
+    },
+    "Runners share each strict Tart VM. Those jobs share the guest's network, disk, memory and kernel." : {
+      "comment" : "Isolation page, warning on the Runners per strict VM card while it is on",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتشارك المشغّلات كل جهاز Tart من نوع strict. تتشارك هذه المهام شبكة الضيف وقرصه وذاكرته ونواته."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner teilen sich jede strict-Tart-VM. Diese Jobs teilen Netzwerk, Datenträger, Speicher und Kernel des Gasts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los runners comparten cada VM de Tart strict. Esos trabajos comparten la red, el disco, la memoria y el kernel del invitado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les runners partagent chaque VM Tart strict. Ces jobs partagent le réseau, le disque, la mémoire et le noyau de l’invité."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ראנרים חולקים כל מכונת Tart מסוג strict. המשימות האלה חולקות את הרשת, הדיסק, הזיכרון והליבה של האורח."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I runner condividono ogni VM Tart strict. Quei job condividono rete, disco, memoria e kernel dell’ospite."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーは strict の Tart VM ごとに共有されます。それらのジョブはゲストのネットワーク、ディスク、メモリ、カーネルを共有します。"
+          }
+        }
+      }
+    },
     "running" : {
       "comment" : "VoiceOver state of a busy runtime lane",
       "localizations" : {
@@ -37315,53 +37832,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ のパイプラインを表示"
-          }
-        }
-      }
-    },
-    "Widen the window to show the sidebar" : {
-      "comment" : ".help on the sidebar toggle while the window is compact (the sidebar is forced to its icon rail)",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "وسّع النافذة لإظهار الشريط الجانبي"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fenster verbreitern, um die Seitenleiste anzuzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ensancha la ventana para mostrar la barra lateral"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Élargissez la fenêtre pour afficher la barre latérale"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הרחיבו את החלון כדי להציג את סרגל הצד"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allarga la finestra per mostrare la barra laterale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ウインドウを広げるとサイドバーを表示できます"
           }
         }
       }
@@ -39601,6 +40071,53 @@
     },
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
+    },
+    "Strict starts no runner for this account, so its jobs wait." : {
+      "comment" : "Isolation page: under an account that strict refuses",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يشغّل strict أي مشغّل لهذا الحساب، لذا تنتظر مهامه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict startet für dieses Konto keinen Runner, seine Jobs warten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict no inicia ningún runner para esta cuenta, así que sus trabajos esperan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict ne démarre aucun runner pour ce compte : ses jobs attendent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "במצב strict לא מופעל אף runner לחשבון הזה, ולכן העבודות שלו ממתינות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict non avvia alcun runner per questo account, quindi i suoi job restano in attesa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strict ではこのアカウントのランナーを起動しないため、ジョブは待機します。"
+          }
+        }
+      }
     },
     "succeeded" : {
       "comment" : "Task result"
@@ -44260,6 +44777,53 @@
         }
       }
     },
+    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
+      "comment" : "HintText in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
+          }
+        }
+      }
+    },
     "untested" : {
       "comment" : ".accessibilityLabel in MaturityBadge",
       "localizations" : {
@@ -46655,6 +47219,53 @@
         }
       }
     },
+    "Widen the window to show the sidebar" : {
+      "comment" : ".help on the sidebar toggle while the window is compact (the sidebar is forced to its icon rail)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وسّع النافذة لإظهار الشريط الجانبي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster verbreitern, um die Seitenleiste anzuzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensancha la ventana para mostrar la barra lateral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargissez la fenêtre pour afficher la barre latérale"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרחיבו את החלון כדי להציג את סרגל הצד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allarga la finestra per mostrare la barra laterale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウを広げるとサイドバーを表示できます"
+          }
+        }
+      }
+    },
     "Window" : {
       "comment" : "Title of the Window menu in the menu bar",
       "localizations" : {
@@ -47095,288 +47706,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。"
-          }
-        }
-      }
-    },
-    "An account can choose its own level for its runners. Unset follows the fleet." : {
-      "comment" : "Isolation page: subtitle of the Accounts card",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يمكن لكل حساب اختيار مستوى خاص به لمشغّلاته. وإن لم يُضبط، يتبع الأسطول."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Konto kann für seine Runner eine eigene Stufe wählen. Ohne Angabe gilt die der Flotte."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cuenta puede elegir su propio nivel para sus runners. Sin definir, sigue el de la flota."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un compte peut choisir son propre niveau pour ses runners. Non défini, il suit celui de la flotte."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "חשבון יכול לבחור רמה משלו עבור ה-runners שלו. כשלא מוגדר, הוא הולך לפי הצי."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un account può scegliere un proprio livello per i suoi runner. Se non impostato, segue la flotta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アカウントごとに、そのランナーのレベルを選べます。未設定の場合はフリートに従います。"
-          }
-        }
-      }
-    },
-    "Strict starts no runner for this account, so its jobs wait." : {
-      "comment" : "Isolation page: under an account that strict refuses",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يشغّل strict أي مشغّل لهذا الحساب، لذا تنتظر مهامه."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strict startet für dieses Konto keinen Runner, seine Jobs warten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strict no inicia ningún runner para esta cuenta, así que sus trabajos esperan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strict ne démarre aucun runner pour ce compte : ses jobs attendent."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "במצב strict לא מופעל אף runner לחשבון הזה, ולכן העבודות שלו ממתינות."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strict non avvia alcun runner per questo account, quindi i suoi job restano in attesa."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "strict ではこのアカウントのランナーを起動しないため、ジョブは待機します。"
-          }
-        }
-      }
-    },
-    "`shared` or `none` means you trust everything that account runs." : {
-      "comment" : "Isolation page: what a looser level of an account means",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختيار `shared` أو `none` يعني أنك تثق بكل ما يشغّله هذا الحساب."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`shared` oder `none` heißt: Du vertraust allem, was dieses Konto ausführt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`shared` o `none` significa que confías en todo lo que ejecuta esa cuenta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`shared` או `none` פירושם שאתם סומכים על כל מה שהחשבון הזה מריץ."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`shared` o `none` significa che ti fidi di tutto ciò che quell'account esegue."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`shared` や `none` は、そのアカウントが実行するすべてを信頼することを意味します。"
-          }
-        }
-      }
-    },
-    "Isolation level of %@" : {
-      "comment" : "Isolation page: accessibility label of an account's level menu; %@ is the account name",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مستوى العزل للحساب %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Isolationsstufe von %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nivel de aislamiento de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niveau d’isolation de %@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "רמת הבידוד של %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Livello di isolamento di %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ の分離レベル"
-          }
-        }
-      }
-    },
-    "Fleet (%@)" : {
-      "comment" : "Isolation page: menu choice that follows the fleet's level; %@ is that level as written in config.yaml",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأسطول (%@)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flotte (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flota (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flotte (%@)"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הצי (%@)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flotta (%@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フリート(%@)"
-          }
-        }
-      }
-    },
-    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
-      "comment" : "HintText in IsolationView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
           }
         }
       }

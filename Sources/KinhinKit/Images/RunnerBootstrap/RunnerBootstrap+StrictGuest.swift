@@ -58,7 +58,7 @@ extension RunnerBootstrap {
     }
 
     /// Removes runner N's user and everything of it from a guest whose other runners keep working: every process of
-    /// the user is killed (repeatedly, until none is left), its launchd domain is booted out (macOS), its crontab and
+    /// the user is killed (repeatedly, until none is left), its launchd domain is booted out (macOS), its crontab, its System V IPC (Linux) and
     /// the files it owns in the shared directories and the agent directories are deleted, and then its account, group
     /// and home. Runs as the SSH user, which has `sudo`. It ends non-zero unless afterwards the user, its processes and
     /// its files are gone, so the caller can delete the guest instead. A user that is already gone is success.
@@ -72,16 +72,33 @@ extension RunnerBootstrap {
             id "$u" >/dev/null 2>&1 || exit 0
             uid="$(id -u "$u")"
             linux=false; [ "$(uname -s)" = Linux ] && linux=true
+            # Linux: a killed process whose parent does not reap it stays a zombie, which `pgrep` still lists and
+            # which can neither be killed nor do anything. It is not "alive". `ps` failing falls back to `pgrep`.
+            alive() {
+              if $linux && command -v ps >/dev/null 2>&1; then
+                [ -n "$(ps -U "$uid" -u "$uid" -o stat= 2>/dev/null | grep -v '^Z')" ]
+              else
+                pgrep -U "$uid" >/dev/null 2>&1
+              fi
+            }
+            # Linux: System V shared memory, semaphores and queues outlive their creator and are not files. ipcs names
+            # each owner, so this lists `KIND ID` of those owned by $1 (a name before the account is gone, the uid after).
+            ipc_ids() {
+              command -v ipcs >/dev/null 2>&1 || return 0
+              for k in m s q; do
+                ipcs "-$k" 2>/dev/null | awk -v k="$k" -v o="$1" '$3 == o && $2 ~ /^[0-9]+$/ { print k, $2 }'
+              done
+            }
             n=0
             while [ "$n" -lt 30 ]; do
-              pgrep -U "$uid" >/dev/null 2>&1 || break
+              alive || break
               sudo -n -u "$u" kill -9 -1 >/dev/null 2>&1 || true
               pkill -9 -U "$uid" >/dev/null 2>&1 || true
               pkill -9 -u "$uid" >/dev/null 2>&1 || true
               n=$((n + 1))
               sleep 1
             done
-            pgrep -U "$uid" >/dev/null 2>&1 && exit 1
+            alive && exit 1
             if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
             crontab -r -u "$u" >/dev/null 2>&1 || true
             if $linux; then
@@ -94,6 +111,7 @@ extension RunnerBootstrap {
             done
             rm -f "/etc/sudoers.d/$u"
             if $linux; then
+              ipc_ids "$u" | while read -r k id; do ipcrm "-$k" "$id" >/dev/null 2>&1; done
               userdel -r -f "$u" >/dev/null 2>&1 || true
               getent group "$u" >/dev/null 2>&1 && groupdel "$u" >/dev/null 2>&1
             else
@@ -103,8 +121,14 @@ extension RunnerBootstrap {
               [ -n "$home" ] && [ "$home" = "/Users/$u" ] && rm -rf "$home"
             fi
             id "$u" >/dev/null 2>&1 && exit 1
-            pgrep -U "$uid" >/dev/null 2>&1 && exit 1
-            [ -z "$(find /Users /home /tmp /private/tmp /private/var/tmp /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+            alive && exit 1
+            if $linux; then
+              # The same places the deletion covered, and the user's IPC, which the files check cannot see.
+              [ -z "$(ipc_ids "$uid")" ] || exit 1
+              [ -z "$(find /home /tmp /var/tmp /dev/shm /var/mail /var/spool /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+            else
+              [ -z "$(find /Users /home /tmp /private/tmp /private/var/tmp /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+            fi
             exit 0
             """
         return """

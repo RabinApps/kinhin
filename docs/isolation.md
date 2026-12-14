@@ -145,7 +145,11 @@ What kinhin does for the users:
 
 - Before any runner starts, it replaces the password of the guest's own user (`admin`) with a random one that is kept
   nowhere. That user has passwordless `sudo`, and the stock Tart images give it a known password, so otherwise any
-  runner user could `su admin` and be root. If the password cannot be replaced and checked, the VM is not used.
+  runner user could `su admin` and be root. If the password cannot be replaced and checked, the VM is not used. The
+  same lock applies to every Tart guest with several runners, under `shared` and `none` as well (`runners_per_vm`
+  above 1), and not to a single-runner guest, whose job runs as `admin`. With `runner_user_sudo: true` the runner
+  users are root anyway, so the lock changes nothing there; it is applied all the same. kinhin reaches the guest by
+  SSH key and the guest agent, never by password, so the lock does not affect it.
 - When a runner's job is over and its siblings are still at work, kinhin kills every process of its user, removes the
   files it owns in the shared temporary directories, and deletes the account and its home. This waits for a fresh
   answer from the forge that the runner is gone, never the few-second cached list. If the user cannot be removed
@@ -159,8 +163,9 @@ What a job in one of these VMs can still do to the job beside it:
 
 | Reachable | |
 | --- | --- |
-| The other user's files, credentials, keychain, processes' arguments and environment, signals | No: Unix permissions. Not attacked live yet ([what is verified](#what-is-verified)) |
-| The loopback and VM network | **Yes.** One network stack: a job can connect to the other's `localhost` services, take its ports and flood it |
+| The other user's files, credentials, keychain, processes' environment, signals | No: Unix permissions. Not attacked live yet ([what is verified](#what-is-verified)) |
+| The other user's process arguments | **Yes on Linux.** `/proc` is not mounted with `hidepid`, so `/proc/<pid>/cmdline` and `ps` show every user's command lines (`/proc/<pid>/environ` is owner-only). Keep secrets out of arguments. macOS hides them, not attacked live yet |
+| The loopback and VM network | **Partly.** One network stack. On a macOS guest, pf rules refuse a runner user's loopback and VM-address connections to a socket another runner user owns, and kinhin probes that in the guest and fails the instance if it does not hold (not yet attacked live). A job can still take the other's ports (it then gets refused, not answered) and flood it. On a Linux guest no per-user network rule can express this (nftables cannot see a listener's owner), so the stack is fully shared |
 | `/tmp`, `/private/var/tmp` and other shared directories | **Yes.** It can plant files there and read what the other leaves world-readable |
 | Disk, memory, CPU and the process table | **Yes.** Nothing is limited per user: one job can starve the other |
 | `launchd` | Not checked. Runner users keep `launchd` (builds need it), unlike the [sandbox users](#a-separate-macos-user) |
@@ -400,7 +405,8 @@ The hostile-job tests aim decoy attacks at each tier. The checks of generated po
 | `runner_sandbox` (Apple container, Ubuntu 24.04, stub agent) | Sibling's files, processes, `/tmp`, IPC and token; privileges; mounts | Reaching a sibling's ports |
 | `strict` (Tart, macOS guest, Softnet 0.26.0) | TCP and UDP to this Mac through the gateway and at its own addresses, its LAN address included; TCP to its IPv6 addresses and IPv6 multicast; a second `strict` VM over IPv4, IPv6 and ping. The internet and SSH from the Mac still work (IPv6 does not, in either direction). IPv4 multicast was checked by hand | Nothing tried |
 | `strict` (Apple containers, `container` 1.7.1, Ubuntu 24.04) | Another instance's files, processes and ports; capabilities; mounts. As root: this Mac's addresses and gateway (TCP, UDP), private, link-local and a stand-in public host address, IPv6 multicast, raw and packet sockets, vsock, `nft` flush and add; a connection into the container from this Mac. Public DNS and HTTPS still work | Nothing found. A real LAN host was not probed |
-| `strict_runners_per_vm` (Tart, macOS guest) | **Not attacked yet.** The guest scripts are checked only against stand-ins for `dscl`, `pgrep` and the rest. `RunnerUsersHostileLiveTests` attacks a real VM and has not been run: `su admin` with the stock password before and after the lock, a sibling's files, keychain, process arguments and environment, signals, `su` to the sibling, `launchctl` against the sibling's and admin's domains, and what a removed user leaves behind | Nothing tried |
+| `strict_runners_per_vm` (Tart, macOS guest) | **Not attacked yet.** The guest scripts are checked only against stand-ins for `dscl`, `pgrep` and the rest. The per-user pf rules for the network (`runnerUserNetworkRulesScript`) are checked only against stand-ins for `pfctl` and `perl`; that pf's `user` match and tags behave as the rules assume on `lo0` is a belief, which the script itself probes in the guest. `RunnerUsersNetworkHostileLiveTests` and `RunnerUsersHostileLiveTests` attack a real VM and have not been run: `su admin` with the stock password before and after the lock, a sibling's files, keychain, process arguments and environment, signals, `su` to the sibling, `launchctl` against the sibling's and admin's domains, and what a removed user leaves behind | Nothing tried |
+| `strict_runners_per_vm` (Tart, Ubuntu guest) | **Not attacked yet.** The Linux branches of the guest scripts are checked only against stand-ins (`StrictGuestLinuxScriptTests`). `RunnerUsersLinuxHostileLiveTests` attacks a real Linux VM and has not been run: `su` to the admin user with the stock password before and after the lock, a sibling's files, `/proc` entries, signals, `su`, `sudo`, privileged groups (`docker`), System V shared memory, `/tmp`, `/var/tmp` and `/dev/shm`, a loopback port, and what a removed user leaves behind. It records as open the sibling's command line in `/proc`, the shared temporary directories and the loopback network | Nothing tried |
 | `strict` (Tart, Ubuntu guest, Softnet 0.26.0) | This Mac at its own addresses over IPv4 and IPv6, and a second `strict` VM over IPv4, IPv6 and ping. The internet still works | Nothing tried |
 | `strict` (Docker on Ubuntu 24.04 in a VM: Docker 29, rootful and rootless, arm64 and emulated amd64) | As root: the host's addresses (one on its loopback interface included), the bridge gateway, metadata, a sibling container, IPv4-mapped IPv6, ping, raw, packet and vsock sockets; flushing the rules; mounts and the Docker socket; a connection from a sibling. Public HTTPS still works | Nothing found. A real LAN host was not probed |
 
