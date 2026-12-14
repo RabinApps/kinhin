@@ -51,7 +51,8 @@ extension ConfigLoader {
         let strictRunners = partial.strictRunnersPerVM ?? defaults.strictRunnersPerVM
         if !(1...8).contains(strictRunners) {
             throw ConfigError.invalid(
-                "strict_runners_per_vm must be between 1 and 8, got \(strictRunners) (each runner shares the VM's CPU and RAM)")
+                "strict_runners_per_vm must be between 1 and 8, got \(strictRunners) (each runner shares the VM's CPU and RAM)"
+            )
         }
         cfg.strictRunnersPerVM = strictRunners
         // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: `runners_per_vm` plays no

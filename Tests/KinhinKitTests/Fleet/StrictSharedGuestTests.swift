@@ -211,7 +211,8 @@ final class StrictSharedGuestTests: XCTestCase {
 
     func testAFinishedRunnersUserIsRemovedWhileTheSiblingKeepsWorking() async throws {
         let forge = Forge()
-        forge.set(cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
         let ssh = FakeSSH()
         let (engine, task) = try await watch(ssh: ssh, forge: forge)
         defer { task.cancel() }
@@ -227,7 +228,8 @@ final class StrictSharedGuestTests: XCTestCase {
 
     func testAStaleListNeverRemovesARunnersUser() async throws {
         let forge = Forge()
-        forge.set(cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
         let ssh = FakeSSH()
         let (_, task) = try await watch(ssh: ssh, forge: forge)
         defer { task.cancel() }
@@ -241,7 +243,8 @@ final class StrictSharedGuestTests: XCTestCase {
 
     func testAUserThatCannotBeRemovedDeletesTheVM() async throws {
         let forge = Forge()
-        forge.set(cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
         let ssh = FakeSSH()
         let (engine, task) = try await watch(ssh: ssh, forge: forge)
         defer { task.cancel() }
@@ -254,7 +257,8 @@ final class StrictSharedGuestTests: XCTestCase {
 
     func testASharedNotStrictGuestKeepsItsUsersUntilTheGuestIsDeleted() async throws {
         let forge = Forge()
-        forge.set(cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
         let ssh = FakeSSH()
         let (_, task) = try await watch(mode: "shared", ssh: ssh, forge: forge)
         defer { task.cancel() }

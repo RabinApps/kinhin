@@ -215,7 +215,8 @@ final class StrictGuestScriptTests: XCTestCase {
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
         XCTAssertNotEqual(result.status, 0, "the caller must delete the guest")
         XCTAssertFalse(
-            result.log.contains { $0.hasPrefix("dscl . -delete") }, "an account with live processes is not half-removed")
+            result.log.contains { $0.hasPrefix("dscl . -delete") }, "an account with live processes is not half-removed"
+        )
     }
 
     func testOnlyTheNamedUsersFilesAreTouched() throws {
