@@ -19,6 +19,7 @@ public struct PartialConfig: Decodable {
     var warmMaxAgeMinutes: Int?
     var runnersPerVM: Int?
     var isolation: String?
+    var strictRunnersPerVM: Int?
     var pollInterval: Int?
     var autoResume: Bool?
     var tokenTTL: Int?
@@ -320,6 +321,7 @@ public struct PartialConfig: Decodable {
         case warmMaxAgeMinutes = "warm_max_age_minutes"
         case runnersPerVM = "runners_per_vm"
         case isolation
+        case strictRunnersPerVM = "strict_runners_per_vm"
         case pollInterval = "poll_interval"
         case autoResume = "auto_resume"
         case tokenTTL = "token_ttl"

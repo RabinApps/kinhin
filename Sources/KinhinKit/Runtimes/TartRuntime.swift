@@ -278,8 +278,12 @@ struct TartRuntime: Runtime {
         let request = RegistrationRequest(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
             route: route, labels: labels)
+        // Runners that share a `strict` guest are only as separate as their users: the guest's own user, which has
+        // sudo, must not be one `su` away from them (`strict_runners_per_vm`).
+        let adminLock =
+            route.isolation.mode == .strict && runnerCount > 1 ? RunnerBootstrap.lockGuestAdminScript() + "\n" : ""
         // The agents the script starts pass its PATH on to every job; see `guestLoginPathPrelude`.
-        return RunnerBootstrap.guestLoginPathPrelude + "\n" + cachePrefix
+        return RunnerBootstrap.guestLoginPathPrelude + "\n" + adminLock + cachePrefix
             + (try forge.credentials.forge.descriptor.registrationScript(for: .tartVM, request))
     }
 

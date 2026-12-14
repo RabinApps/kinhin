@@ -101,7 +101,8 @@ extension DoctorReportBuilder {
             bindingConstraint: plan.bindingConstraint,
             fits: plan.fits,
             jobSlots: plan.maxConcurrent * runnersPerVM,
-            runnersPerVMIgnored: cfg.runnersPerVM > 1 && runnersPerVM == 1
+            runnersPerVMIgnored: cfg.runnersPerVM > 1
+                && FleetEngine.requiredMode(config: cfg, account: nil) == .strict
         )
     }
 }

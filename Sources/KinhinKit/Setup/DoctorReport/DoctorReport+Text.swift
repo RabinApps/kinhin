@@ -258,7 +258,7 @@ extension DoctorReport {
             row("job slots", "up to \(capacity.jobSlots) concurrent jobs")
             if capacity.runnersPerVMIgnored {
                 lines.append(
-                    "  note: runners_per_vm has no effect under strict isolation (the default); set isolation: shared to use it"
+                    "  note: runners_per_vm has no effect under strict isolation (the default); set isolation: shared to use it, or strict_runners_per_vm to put several strict runners in one VM (weaker: docs/isolation.md)"
                 )
             }
             if !capacity.fits {
@@ -294,6 +294,15 @@ extension DoctorReport {
                     "isolation",
                     "\(fleet), runners_per_vm \(isolation.runnersPerVM)"
                         + (isolation.runnerSandbox == true ? ", runner_sandbox on" : ""))
+                if let requested = isolation.strictRunnersPerVM, requested > 1 {
+                    let held = isolation.strictRunnersPerVMInForce ?? 1
+                    row(
+                        "strict guests",
+                        held > 1
+                            ? "\(held) runners per Tart VM, each its own guest user: no VM boundary between those jobs"
+                            : "1 runner per VM (strict_runners_per_vm \(requested) is held down by "
+                                + "\((isolation.strictSharedGuestHeldBy ?? []).joined(separator: ", ")))")
+                }
             }
             if security.warnings.isEmpty {
                 row("security", "no advisories ✓")
