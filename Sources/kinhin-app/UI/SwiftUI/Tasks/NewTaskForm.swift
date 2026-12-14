@@ -38,7 +38,11 @@ final class NewTaskForm: Identifiable {
     private(set) var analysis: TaskAnalysis?
     private(set) var isAnalyzing = false
     var analysisError: String?
-    private(set) var checkReport: TaskCheckReport?
+    /// The report of the last check, and the draft it ran. The sheet reads `checkReport`, which hides the report as
+    /// soon as a field changes: a result for one command must never stand next to another.
+    private var checkedDraft: TaskDraft?
+    private var result: TaskCheckReport?
+    var checkReport: TaskCheckReport? { checkedDraft == draft() ? result : nil }
     private(set) var isChecking = false
     var checkError: String?
 
@@ -60,7 +64,8 @@ final class NewTaskForm: Identifiable {
         profile = analysis.profile
         network = analysis.network.joined(separator: ", ")
         timeoutMinutes = max(1, Int(analysis.timeout / 60))
-        checkReport = nil
+        checkedDraft = nil
+        result = nil
         checkError = nil
         analysisError = nil
     }
@@ -76,11 +81,14 @@ final class NewTaskForm: Identifiable {
     func checkStarted() {
         isChecking = true
         checkError = nil
+        // A field edited while the check runs leaves the report hidden when it lands.
+        checkedDraft = draft()
     }
 
     func checkFinished(_ report: TaskCheckReport?, error: String?) {
         isChecking = false
-        checkReport = report
+        result = report
+        if report == nil { checkedDraft = nil }
         checkError = error
     }
 

@@ -197,6 +197,30 @@ final class TasksModelTests: XCTestCase {
         XCTAssertFalse(form.isChecking)
     }
 
+    func testEditingTheSheetAfterACheckHidesTheOldResult() async throws {
+        let old = TaskCheckReport(
+            task: "deploy", runID: "r1", checkedAt: Date(),
+            tools: [.init(command: "npm", state: .missing)], runStatus: .failed, runExitCode: 127, logTail: "")
+        let new = TaskCheckReport(
+            task: "deploy", runID: "r2", checkedAt: Date(),
+            tools: [.init(command: "jq", state: .found, version: "jq-1.7.1")], runStatus: .succeeded,
+            runExitCode: 0, logTail: "")
+        let reports = Locked<[TaskCheckReport]>([old, new])
+        model.check = { _ in reports.withLock { $0.removeFirst() } }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.apply(analysis(root.path))
+        await model.check(form: form)
+        XCTAssertEqual(form.checkReport?.runID, "r1")
+
+        form.command = "jq . config.json"
+        XCTAssertNil(form.checkReport, "a result for another command is not shown")
+
+        await model.check(form: form)
+        XCTAssertEqual(form.checkReport?.runID, "r2")
+        XCTAssertEqual(form.checkReport?.missing, [])
+    }
+
     func testCheckingTheTaskOnScreenKeepsItsReport() async throws {
         await add("job")
         model.select("job")
