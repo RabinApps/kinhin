@@ -104,8 +104,13 @@ extension DoctorReportBuilder {
             )
         }
         if let hostKeyUnpinned {
+            let remedy = "Re-run `kinhin image prepare` to refresh the image's guest agent"
+            let advice =
+                enabled
+                ? "Softnet keeps other runner VMs off its network, but its identity was not verified. \(remedy)"
+                : "A hostile VM on a shared network could impersonate it. \(remedy), or set tart_softnet: true"
             warnings.append(
-                "the last runner VM's SSH host key could not be pinned (\(hostKeyUnpinned)): the host connected without host key verification, so a hostile VM on a shared network could impersonate it. Re-run `kinhin image prepare` to refresh the image's guest agent, or set tart_softnet: true (docs/security.md)"
+                "the last runner VM's SSH host key could not be pinned (\(hostKeyUnpinned)): the host connected without host key verification. \(advice) (docs/security.md)"
             )
         }
         // Only Linux hosts keep tokens in a file; the caller passes false elsewhere.
