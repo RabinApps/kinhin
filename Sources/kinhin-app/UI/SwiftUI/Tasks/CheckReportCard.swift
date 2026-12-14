@@ -11,9 +11,10 @@ struct CheckReportCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: Spacing.sm) {
-                Chip(verbatim: report.summary, tone: report.succeeded ? .ok : .error)
+                Chip(verbatim: report.summary, tone: report.succeeded ? .ok : .error, wraps: true)
                 Spacer(minLength: 0)
-                HintText(verbatim: note)
+                // The note is one short word or a date: it keeps one line, so the chip gets the rest of the width.
+                HintText(verbatim: note).fixedSize(horizontal: true, vertical: false)
             }
             ForEach(report.tools) { tool in
                 InsetRow(
