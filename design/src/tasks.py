@@ -51,7 +51,16 @@ cfg=card("Settings","Edit changes apply to the next run.",
 fail=banner("error","Yesterday's run was stopped after 30 minutes (timeout). Retry now or raise the timeout.",hrow(sbtn("Retry"),sbtn("Edit timeout"),fill=False))
 logv=log(["02:00:01 starting in sandbox (generic) · HOME=/private/var/kinhin/tasks/a91c/home","02:00:03 $ ./scripts/backup.sh --target s3","02:00:41 uploaded 412 files (1.8 GB)","02:03:12 done · exit 0 · artifacts: 2"])
 art=card("Artifacts","Copied out before the sandbox was deleted",row("dist/backup-2026-12-09.tar.gz","1.8 GB")+row("report.json","12 KB"))
-detail=head("nightly-backup","Every day at 02:00 · next run in 12 min",hrow(iso("sandbox"),toggle(True),sbtn("Run now"),btn("Edit…"),fill=False,gap=10))+fail+hist+logv+art+cfg
-render(window("Tasks","Task detail · nightly-backup",detail,h=1230),0,1000,"detail")
+# The check: one real run on the task's own runner, with a probe in front of the command.
+check=card("Check","Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.",
+  row("node","found · v20.11.1")+row("pnpm","missing")
+ +status("missing pnpm · the run failed (exit 127)","error")
+ +code("sh: pnpm: command not found"),sbtn("Check"))
+check_notrun=card("Check","Runs the task once on its runner and lists the tools it finds.",
+  status("Not checked yet. A check starts the task's sandbox once and runs the command as written."),sbtn("Check"))
+detail=head("nightly-backup","Every day at 02:00 · next run in 12 min",hrow(iso("sandbox"),toggle(True),sbtn("Run now"),btn("Edit…"),fill=False,gap=10))+fail+check+hist+logv+art+cfg
+render(window("Tasks","Task detail · nightly-backup",detail,h=1380),0,1000,"detail")
+detail_clean=head("db-vacuum","By hand · never run",hrow(iso("vm"),sbtn("Run now"),fill=False,gap=10))+check_notrun+hist+cfg
+render(window("Tasks","Task detail · not checked",detail_clean,h=900),1100,2800,"detail not checked")
 run=head("sync-assets","Running · started 12:04 · 1 of 3 retries used",hrow(iso("vm"),btn("Cancel run","x"),fill=False,gap=10))+log(["12:04:01 starting in VM (tart · xcode image) · fresh clone","12:04:19 $ ./sync.sh","12:05:02 fetching 214 assets…","12:05:40 ● running"],live=True)+status("Output shows the newest 500 lines. The full log is saved when the run ends.")
 render(window("Tasks","Task detail · running",run,h=520),0,2800,"running")
