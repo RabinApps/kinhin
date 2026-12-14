@@ -51,6 +51,9 @@
 
 **Fixed**
 
+- Every Tart VM whose SSH host key could not be pinned is now logged, not just the first one per process, and neither the warning nor `kinhin doctor` tells you to turn on `tart_softnet` when Softnet is already on. kinhin also waits 90 seconds instead of 30 for a booting VM's guest agent before connecting unverified, so an ordinary slow boot is still verified; an image whose agent never answers boots up to 60 seconds slower ([#258](https://github.com/RabinApps/kinhin/issues/258)).
+- `kinhin status` and the menu bar app no longer warn that the forge API budget is running low when polling is slowed only because the fleet is idle ([#257](https://github.com/RabinApps/kinhin/issues/257)).
+- `kinhin mcp` answers each request as it arrives. Before, a reply was held back until the client closed stdin or had sent 64 KiB, so MCP clients that wait for each answer stalled.
 - `kinhin-toolchain install` of a Homebrew tool by a runner user that cannot write Homebrew (`kinhin-rN` on macOS) now fails at once and names `kinhin toolchains add`, instead of failing on a lock file.
 - `elixir` now lists `erlang` as a requirement, since it does not run without it. A `toolchains:` block, repo file or `kinhin-toolchain install` that names `elixir` alone is rejected with the fix: add `erlang`.
 - The clipboard works again in a job on a macOS guest with several runners (`runners_per_vm`): `pbcopy` failed and `NSPasteboard` read back nothing. Each runner user now gets a pasteboard server of its own, so runners also no longer share one clipboard.
@@ -72,6 +75,7 @@
   left from when it was on still resume, recover and tear down through Docker, while new work never routes there. The
   orphan sweep stops warning about a switched-off pool that has no records left, and still warns while records remain.
 - Saving a token (or an alert or telemetry token) no longer blocks forever when the login keychain is locked and nobody can answer its unlock prompt — on a headless machine the write now fails after a few seconds as `errSecInteractionNotAllowed` (“keychain not writable”), which callers already report, instead of hanging. This also unhangs CI on headless runners, whose locked keychain stalled the test suite in `SecItemAdd`.
+- `install.sh` also looks for Homebrew's `openssl@4` when `openssl` on `PATH` is not OpenSSL 3 or newer, so a Mac that has only that version still gets the release signature checked.
 
 ## v0.0.1-beta-9
 

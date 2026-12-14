@@ -116,8 +116,8 @@ extension ImagePreparer {
         // Give the scratch VM its own SSH host key, learned over the agent
         // channel, so the SSH calls below cannot be answered by another VM.
         try await GuestHostKeyPinning.pin(
-            vm: tmp, tart: tart, ssh: ssh, window: keyInstallFailure == nil ? hostKeyWindow : 0,
-            interval: hostKeyInterval)
+            vm: tmp, tart: tart, ssh: ssh, softnet: tart.bootsWithSoftnet,
+            window: keyInstallFailure == nil ? hostKeyWindow : 0, interval: hostKeyInterval)
 
         // Detect the guest OS (unless overridden) so a tart Linux base VM
         // gets the Linux agent binaries and the Linux toolchain path. The

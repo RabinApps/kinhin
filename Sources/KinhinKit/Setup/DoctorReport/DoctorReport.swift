@@ -168,8 +168,34 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let bindingConstraint: String
         /// Whether the configured single-VM shape fits at all.
         public let fits: Bool
-        /// maxConcurrent × runners_per_vm — concurrent jobs.
+        /// maxConcurrent × the effective runners per VM (`runners_per_vm` after the isolation cap) — concurrent jobs.
         public let jobSlots: Int
+        /// `runners_per_vm` is above 1 but strict isolation holds it to 1, so the setting changes nothing.
+        public let runnersPerVMIgnored: Bool
+
+        public init(maxConcurrent: Int, bindingConstraint: String, fits: Bool, jobSlots: Int, runnersPerVMIgnored: Bool)
+        {
+            self.maxConcurrent = maxConcurrent
+            self.bindingConstraint = bindingConstraint
+            self.fits = fits
+            self.jobSlots = jobSlots
+            self.runnersPerVMIgnored = runnersPerVMIgnored
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case maxConcurrent, bindingConstraint, fits, jobSlots, runnersPerVMIgnored
+        }
+
+        /// `runnersPerVMIgnored` arrived after the first reports, so a report without it (an older daemon's, or a saved
+        /// one) still decodes, as "nothing ignored".
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            maxConcurrent = try c.decode(Int.self, forKey: .maxConcurrent)
+            bindingConstraint = try c.decode(String.self, forKey: .bindingConstraint)
+            fits = try c.decode(Bool.self, forKey: .fits)
+            jobSlots = try c.decode(Int.self, forKey: .jobSlots)
+            runnersPerVMIgnored = try c.decodeIfPresent(Bool.self, forKey: .runnersPerVMIgnored) ?? false
+        }
     }
 
     /// The configured top-level `base_image:` — what `image prepare` starts

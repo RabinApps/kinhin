@@ -83,7 +83,7 @@ stage() {
 # The same places scripts/install-test.sh looks.
 has_openssl3() {
     local candidate
-    for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+    for candidate in openssl /opt/homebrew/opt/openssl@{3,4}/bin/openssl /usr/local/opt/openssl@{3,4}/bin/openssl; do
         [[ "$("$candidate" version 2>/dev/null || true)" =~ ^OpenSSL\ [3-9]\. ]] && return 0
     done
     return 1
@@ -187,12 +187,12 @@ if [[ $swift == 1 ]]; then
     stage "rules lint (try!, as!, force unwraps, locks, try?, file length)"
     bash scripts/rules-lint.sh
 
-    # The signature cases need OpenSSL 3, which macOS does not ship.
+    # The signature cases need OpenSSL 3 or newer, which macOS does not ship.
     if has_openssl3; then
         stage "installer tests (fake signed release)"
         bash scripts/install-test.sh
     else
-        stage "installer tests (SKIPPED: no OpenSSL 3; brew install openssl@3. CI runs them)"
+        stage "installer tests (SKIPPED: no OpenSSL 3 or newer; brew install openssl. CI runs them)"
     fi
 else
     stage "Swift gates (skipped: no Swift changes per ci-changes.sh)"

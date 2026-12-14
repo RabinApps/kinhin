@@ -72,7 +72,7 @@ swift format format -i -r Sources Tests
 bash scripts/skills-lint.sh       # skills/*/SKILL.md frontmatter + command drift (in check.sh too)
 bash scripts/warnings-check.sh     # clean build of Sources/Tests; fails on any compiler warning (in check.sh and CI too)
 bash scripts/rules-lint.sh        # try!, as!, force unwraps, locks, uncommented try?, files over 450 lines (in check.sh too)
-bash scripts/install-test.sh      # install.sh against a fake signed release in temp folders; needs OpenSSL 3
+bash scripts/install-test.sh      # install.sh against a fake signed release in temp folders; needs OpenSSL 3 or newer
 node --test npm/test/*.test.js    # builds the npm packages from a fake release and runs them
 ```
 

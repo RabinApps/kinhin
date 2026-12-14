@@ -1,7 +1,7 @@
 #!/bin/bash
 # Exercises scripts/install.sh against a fake, signed release served over file://, with every destination in a temp
 # folder: command line install, upgrade, rollback, retention, the refusals, uninstall, and on macOS the app path.
-# Also checks scripts/stamp-version.sh. Needs OpenSSL 3 (the signature cases) and, on macOS, `cc`.
+# Also checks scripts/stamp-version.sh. Needs OpenSSL 3 or newer (the signature cases) and, on macOS, `cc`.
 #
 #   scripts/install-test.sh
 set -uo pipefail
@@ -29,7 +29,7 @@ refused() {
 }
 
 OPENSSL=""
-for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+for candidate in openssl /opt/homebrew/opt/openssl@{3,4}/bin/openssl /usr/local/opt/openssl@{3,4}/bin/openssl; do
     if [[ "$("$candidate" version 2>/dev/null)" =~ ^OpenSSL\ [3-9]\. ]]; then OPENSSL="$candidate"; break; fi
 done
 [[ -n "$OPENSSL" ]] || { echo "install-test: OpenSSL 3 or newer is required" >&2; exit 1; }
@@ -43,6 +43,10 @@ for tool in launchctl systemctl osascript open; do
     printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$tool" "$T" > "$T/stubs/$tool"
     chmod +x "$T/stubs/$tool"
 done
+# The installer runs under a clean PATH, so hand it the OpenSSL found above; otherwise its own find_openssl sees only
+# the system one (LibreSSL on macOS), skips the signature check and the signature cases fail.
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v "$OPENSSL")" > "$T/stubs/openssl"
+chmod +x "$T/stubs/openssl"
 
 # --- Fake releases ----------------------------------------------------------
 "$OPENSSL" genpkey -algorithm ed25519 -out "$T/key.pem" 2>/dev/null
@@ -171,6 +175,8 @@ check "refusals: nothing installed" untouched
 # --- Install, upgrade, retention, rollback ----------------------------------
 latest 1.0.0
 succeeds "fresh install of the latest" cli
+# The installer skips the signature on a Mac where it finds no OpenSSL 3, and the refusals below would then not test it.
+check "fresh: signature verified" grep -q "Signature OK" "$T/log"
 check "fresh: version runs" installed 1.0.0
 check "fresh: layout" has_versions 1.0.0
 check "fresh: current is relative" test "$(readlink "$DATA/current")" = versions/1.0.0

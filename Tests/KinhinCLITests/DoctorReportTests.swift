@@ -152,6 +152,51 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertNil(absent.capacity, "no parsed config → no capacity section (nothing to plan)")
     }
 
+    /// A capacity section from before `runnersPerVMIgnored` existed (an older daemon's report, the app's fixtures)
+    /// must still decode, as "nothing ignored".
+    func testCapacityDecodesWithoutTheRunnersPerVMIgnoredKey() throws {
+        let old = #"{"maxConcurrent": 4, "bindingConstraint": "cpu", "fits": true, "jobSlots": 8}"#
+        let section = try JSONDecoder().decode(DoctorReport.CapacitySection.self, from: Data(old.utf8))
+        XCTAssertEqual(section.jobSlots, 8)
+        XCTAssertFalse(section.runnersPerVMIgnored)
+
+        let new =
+            #"{"maxConcurrent": 4, "bindingConstraint": "cpu", "fits": true, "jobSlots": 4, "runnersPerVMIgnored": true}"#
+        let flagged = try JSONDecoder().decode(DoctorReport.CapacitySection.self, from: Data(new.utf8))
+        XCTAssertTrue(flagged.runnersPerVMIgnored)
+        // Round trip keeps the key.
+        let again = try JSONDecoder().decode(DoctorReport.CapacitySection.self, from: JSONEncoder().encode(flagged))
+        XCTAssertEqual(again, flagged)
+    }
+
+    /// Regression (#243): doctor multiplied by the raw `runners_per_vm`, so strict isolation (the default) showed
+    /// twice what `status` and the fleet enforce.
+    func testJobSlotsApplyTheIsolationCapOnRunnersPerVM() async {
+        var cfg = Self.config()
+        cfg.maxRunners = 3
+        cfg.runnersPerVM = 2
+        let strict = await builder(config: cfg).build()
+        let vms = strict.capacity?.maxConcurrent ?? 0
+        XCTAssertGreaterThan(vms, 0)
+        XCTAssertEqual(
+            strict.capacity?.jobSlots, vms, "strict allows one runner per VM, so runners_per_vm: 2 adds nothing")
+        XCTAssertEqual(strict.capacity?.runnersPerVMIgnored, true)
+        let text = strict.plainText
+        XCTAssertTrue(text.contains("up to \(vms) concurrent jobs"), text)
+        XCTAssertTrue(text.contains("runners_per_vm has no effect under strict isolation"), text)
+
+        cfg.isolation = .shared
+        let shared = await builder(config: cfg).build()
+        XCTAssertEqual(shared.capacity?.jobSlots, vms * 2, "shared keeps the configured runners per VM")
+        XCTAssertEqual(shared.capacity?.runnersPerVMIgnored, false)
+        XCTAssertFalse(shared.plainText.contains("has no effect"), shared.plainText)
+
+        cfg.isolation = nil
+        cfg.runnersPerVM = 1
+        let single = await builder(config: cfg).build()
+        XCTAssertEqual(single.capacity?.runnersPerVMIgnored, false, "nothing to ignore at runners_per_vm: 1")
+    }
+
     func testChecklistEmbedsGiteaTokenRowOnlyWhenConfigured() async {
         let withGitea = await builder(
             stored: [.github: "ghp_x", .gitea: "gt_x"],

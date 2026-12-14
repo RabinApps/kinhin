@@ -149,7 +149,7 @@ fetch() {
 # The first OpenSSL that can verify Ed25519 (3 or newer; macOS ships LibreSSL, which cannot).
 find_openssl() {
     local candidate
-    for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+    for candidate in openssl /opt/homebrew/opt/openssl@{3,4}/bin/openssl /usr/local/opt/openssl@{3,4}/bin/openssl; do
         if [[ "$("$candidate" version 2>/dev/null || true)" =~ ^OpenSSL\ ([3-9]|[1-9][0-9])\. ]]; then
             echo "$candidate"
             return 0

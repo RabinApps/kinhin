@@ -275,6 +275,10 @@ another version than the CLI:
 kinhin daemon restart          # waits for starting instances and tasks; --force does not
 ```
 
+The command then waits up to 90 seconds for the new daemon to answer and prints its version. If it never does (for
+example it exits at startup because it cannot read a token from the Keychain, and launchd keeps respawning it), the
+command exits non-zero with the last error from the daemon log. Run `kinhin auth repair`, then restart again.
+
 > **First update from v0.0.1-beta-9.** The app that installs this update is the old one, so it does not wait for
 > anything before it relaunches. Update while no job is running.
 

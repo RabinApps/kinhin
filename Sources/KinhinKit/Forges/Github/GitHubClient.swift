@@ -16,12 +16,15 @@ public protocol GitHubServing: Sendable {
     func deleteRunner(id: Int) async throws
     func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob]
     func runningJobs(matching labels: Set<String>) async throws -> [RunningJob]
-    /// Cancel the queued workflow runs `ids` (their jobs are re-queued
-    /// downstream). False when a run is not found or the caller cannot cancel it.
+    /// Cancel the queued workflow runs `ids`. False when a run was left alone (no longer queued, or a job in it is
+    /// running); a request GitHub rejects throws.
     func cancelWorkflowRun(ids: [Int]) async throws -> Bool
-    /// Mark the queued workflow runs `ids` as skipped (their jobs are
-    /// dropped). False when a run is not found or the caller cannot skip it.
+    /// Skip the queued workflow runs `ids` (their jobs are dropped). GitHub can only cancel a run, so this cancels it.
+    /// Same result and errors as `cancelWorkflowRun`.
     func skipWorkflowRun(ids: [Int]) async throws -> Bool
+    /// Cancel the queued workflow runs `ids`, wait for each to stop, then rerun it so its jobs queue afresh. Same
+    /// result as `cancelWorkflowRun`; a run still cancelling after a bounded wait throws.
+    func requeueWorkflowRun(ids: [Int]) async throws -> Bool
     /// The API budget the last response reported; nil when unknown.
     var rateLimit: ForgeRateLimit? { get }
     /// `.kinhin.yml` of `repository` at `ref` (nil = default branch), or nil
@@ -52,6 +55,10 @@ public struct GitHubClient: GitHubServing {
     var retryPolicy = ForgeRetryPolicy(retries: 3)
     /// The most of one job's log read (`jobLog`); tests lower it.
     var maxLogBytes = GitHubClient.defaultMaxLogBytes
+    /// How long a requeue waits between reads of a run it cancelled, and how many reads it makes before giving up
+    /// (`queueActionTimedOut`); tests shorten both.
+    var cancelPollInterval = Duration.seconds(2)
+    var maxCancelPolls = 30
 
     public var configureURL: String { credentials.configureURL }
 
@@ -323,23 +330,11 @@ public struct GitHubClient: GitHubServing {
         return Array(queued.prefix(queuedTake)) + Array(active.prefix(limit - queuedTake))
     }
 
-    /// The repository a queued run belongs to, or nil when the run can't be
-    /// read. Org scope fans out per repository, so the scoped runs endpoint
-    /// answers instead of the job payload. Only fully queued runs resolve:
-    /// cancelling or skipping an `in_progress` run (one with queued siblings
-    /// that `queuedJobs` still counts) would kill its running jobs, so those
-    /// are left alone.
-    func runRepository(for id: Int) async throws -> String? {
-        let runs = try await runs(status: "queued")
-        guard let run = runs.first(where: { $0.id == id }) else { return nil }
-        return run.attributedRepository
-    }
-
     /// Fetch jobs currently executing on this scope's runners. `runnerName`
     /// maps each job back to the VM that registered that runner — the basis
     /// for per-repo attribution of running work.
     public func runningJobs(matching labels: Set<String>) async throws -> [RunningJob] {
-        let runs = try await runs(status: "in_progress")
+        let runs = try await activeRuns()
         let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
             try await self.fetchJobs(runID: run.id, repository: run.scopedRepository)
         }
@@ -359,59 +354,6 @@ public struct GitHubClient: GitHubServing {
             }
         }
         return jobs
-    }
-
-    /// Cancel the queued workflow runs `ids` (their jobs are re-queued
-    /// downstream). False when any run is not found or the caller cannot
-    /// cancel it.
-    public func cancelWorkflowRun(ids: [Int]) async throws -> Bool {
-        try await withThrowingTaskGroup(of: Bool.self) { group in
-            for id in ids {
-                group.addTask { try await self.cancelWorkflowRun(id: id) }
-            }
-            var allOk = true
-            for try await ok in group {
-                if !ok { allOk = false }
-            }
-            return allOk
-        }
-    }
-
-    /// Mark the queued workflow runs `ids` as skipped (their jobs are dropped).
-    /// False when any run is not found or the caller cannot skip it.
-    public func skipWorkflowRun(ids: [Int]) async throws -> Bool {
-        try await withThrowingTaskGroup(of: Bool.self) { group in
-            for id in ids {
-                group.addTask { try await self.skipWorkflowRun(id: id) }
-            }
-            var allOk = true
-            for try await ok in group {
-                if !ok { allOk = false }
-            }
-            return allOk
-        }
-    }
-
-    private func cancelWorkflowRun(id: Int) async throws -> Bool {
-        guard let repository = try await runRepository(for: id) else { return false }
-        let req = try request(method: "POST", path: "/repos/\(repository)/actions/runs/\(id)/cancel")
-        do {
-            let (_, _) = try await send(req)
-            return true
-        } catch GitHubError.notFound {
-            return false
-        }
-    }
-
-    private func skipWorkflowRun(id: Int) async throws -> Bool {
-        guard let repository = try await runRepository(for: id) else { return false }
-        let req = try request(method: "POST", path: "/repos/\(repository)/actions/runs/\(id)/disable")
-        do {
-            let (_, _) = try await send(req)
-            return true
-        } catch GitHubError.notFound {
-            return false
-        }
     }
 }
 
