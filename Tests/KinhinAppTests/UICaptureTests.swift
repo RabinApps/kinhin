@@ -148,6 +148,27 @@ final class UICaptureTests: MainWindowTestCase {
 
     /// The sheet after a file was analyzed, with a check that found one tool missing: the states the redesign adds.
     private static func sampleAnalyzedForm() -> NewTaskForm {
+        analyzedForm(
+            report: TaskCheckReport(
+                task: "nvmrc", runID: "a91c2b3d", checkedAt: Date(),
+                tools: [
+                    .init(command: "node", state: .found, version: "v20.11.1"),
+                    .init(command: "pnpm", state: .missing),
+                ], runStatus: .failed, runExitCode: 127, logTail: "sh: pnpm: command not found"))
+    }
+
+    /// The same sheet when the run failed before the probe could report any tool, so the rows say `unknown`.
+    private static func sampleNotProbedForm() -> NewTaskForm {
+        analyzedForm(
+            report: TaskCheckReport(
+                task: "nvmrc", runID: "c8d41a2e", checkedAt: Date(),
+                tools: [
+                    .init(command: "node", state: .unknown),
+                    .init(command: "pnpm", state: .unknown),
+                ], runStatus: .failed, runExitCode: nil, logTail: "cloning from tahoe-base"))
+    }
+
+    private static func analyzedForm(report: TaskCheckReport) -> NewTaskForm {
         let form = NewTaskForm()
         form.apply(
             TaskAnalysis(
@@ -160,14 +181,7 @@ final class UICaptureTests: MainWindowTestCase {
                 ], warnings: ["Full Xcode is needed: prepare the image from a base that includes it."]))
         form.command = "pnpm install --frozen-lockfile\npnpm test"
         form.checkStarted()
-        form.checkFinished(
-            TaskCheckReport(
-                task: "nvmrc", runID: "a91c2b3d", checkedAt: Date(),
-                tools: [
-                    .init(command: "node", state: .found, version: "v20.11.1"),
-                    .init(command: "pnpm", state: .missing),
-                ], runStatus: .failed, runExitCode: 127, logTail: "sh: pnpm: command not found"),
-            error: nil)
+        form.checkFinished(report, error: nil)
         return form
     }
 
@@ -279,6 +293,12 @@ final class UICaptureTests: MainWindowTestCase {
             (
                 "new-task-analyzed",
                 AnyView(NewTaskSheet(form: Self.sampleAnalyzedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        sheets.append(
+            (
+                "new-task-not-probed",
+                AnyView(
+                    NewTaskSheet(form: Self.sampleNotProbedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
             ))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
