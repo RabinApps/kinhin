@@ -38,7 +38,7 @@ final class UICaptureTests: MainWindowTestCase {
         let height: CGFloat
         /// Also rendered in dark and right-to-left (the pages whose layout differs most).
         let allVariants: Bool
-        let show: () -> Void
+        let show: @MainActor () async -> Void
     }
 
     // MARK: - Test
@@ -46,6 +46,11 @@ final class UICaptureTests: MainWindowTestCase {
     func testCaptureEverything() async throws {
         try XCTSkipIf(outputFolder.isEmpty, "set KINHIN_CAPTURE_OUT (scripts/capture-ui.sh does) to render the screens")
         try FileManager.default.createDirectory(atPath: outputFolder, withIntermediateDirectories: true)
+        // The models build here look at tart, container and docker; a real one would reach this Mac's tools.
+        useFakeRuntimeProbes()
+        // A sheet's error path shows an alert, and a modal one would block the capture.
+        AlertKit.runModal = { _ in .alertFirstButtonReturn }
+        addTeardownBlock { @MainActor in AlertKit.runModal = { $0.runModal() } }
 
         // The test sandbox replaces KINHIN_SUPPORT_DIR, so the script's sample config is copied into it.
         if let sample = ProcessInfo.processInfo.environment["KINHIN_CAPTURE_CONFIG"] {
@@ -63,7 +68,7 @@ final class UICaptureTests: MainWindowTestCase {
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
         try await seedTasks()
-        window.window?.orderBack(nil)
+        // The window stays off screen: an ordered window would appear over the user's work in every page size.
         guard let content = window.window?.contentView, let win = window.window else { return XCTFail("no window") }
 
         let variants = [
@@ -76,7 +81,7 @@ final class UICaptureTests: MainWindowTestCase {
         for variant in variants {
             for page in pages where variant.tag.hasSuffix("light") || page.allVariants {
                 guard onlyPages?.contains(page.name) ?? true else { continue }
-                page.show()
+                await page.show()
                 // Lay the page out first: its models are created when it first renders, so there is nothing to wait for before.
                 layout(content, window: win, size: NSSize(width: variant.width, height: page.height), variant: variant)
                 await waitForLoads()
@@ -185,6 +190,49 @@ final class UICaptureTests: MainWindowTestCase {
         return form
     }
 
+    /// The sheet after a file was analyzed, with a check that found one tool missing: the states the redesign adds.
+    private static func sampleAnalyzedForm() -> NewTaskForm {
+        analyzedForm(
+            report: TaskCheckReport(
+                task: "nvmrc", runID: "a91c2b3d", checkedAt: Date(),
+                tools: [
+                    .init(command: "node", state: .found, version: "v20.11.1"),
+                    .init(command: "pnpm", state: .missing),
+                ], runStatus: .failed, runExitCode: 127, logTail: "sh: pnpm: command not found"))
+    }
+
+    /// The same sheet when the run failed before the probe could report any tool, so the rows say `unknown`.
+    private static func sampleNotProbedForm() -> NewTaskForm {
+        analyzedForm(report: notProbedReport(task: "nvmrc"))
+    }
+
+    /// A check whose run failed before the probe, so every row says `unknown` and the summary says so too.
+    private static func notProbedReport(task: String) -> TaskCheckReport {
+        TaskCheckReport(
+            task: task, runID: "c8d41a2e", checkedAt: Date(),
+            tools: [
+                .init(command: "node", state: .unknown),
+                .init(command: "pnpm", state: .unknown),
+            ], runStatus: .failed, runExitCode: nil, logTail: "cloning from tahoe-base")
+    }
+
+    private static func analyzedForm(report: TaskCheckReport) -> NewTaskForm {
+        let form = NewTaskForm()
+        form.apply(
+            TaskAnalysis(
+                source: "/Users/alex/Projects/acme-web/.nvmrc", name: "nvmrc",
+                run: "# kinhin: copied from .nvmrc\n20", runtime: .container, image: "kinhin-ci-linux",
+                isolation: .strict, profile: .node, network: [], timeout: 1_800, languages: ["JavaScript"],
+                tools: [
+                    .init(command: "node", spec: "node@20", verify: "node --version", source: ".nvmrc"),
+                    .init(command: "pnpm", spec: "pnpm@9", verify: "pnpm --version", source: "packageManager"),
+                ], warnings: ["Full Xcode is needed: prepare the image from a base that includes it."]))
+        form.command = "pnpm install --frozen-lockfile\npnpm test"
+        form.checkStarted()
+        form.checkFinished(report, error: nil)
+        return form
+    }
+
     // MARK: - Pages
 
     private var pages: [Page] {
@@ -198,6 +246,14 @@ final class UICaptureTests: MainWindowTestCase {
             Page(name: "tasks-detail", height: 1500, allVariants: false) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select("nightly-backup")
+            },
+            Page(name: "tasks-detail-not-probed", height: 1500, allVariants: false) {
+                tabs.select(.tasks)
+                guard let model = self.window.models.tasksModel else { return }
+                let report = Self.notProbedReport(task: "nightly-backup")
+                model.check = { _ in report }
+                model.select("nightly-backup")
+                await model.checkSelected()
             },
             Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
             Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
@@ -280,14 +336,37 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
-        sheets.append(("new-task", AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task",
+                AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         let unisolated = Self.sampleForm()
         unisolated.mode = .unisolated
-        sheets.append(("new-task-none", AnyView(NewTaskSheet(form: unisolated, add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task-none",
+                AnyView(NewTaskSheet(form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         let sandboxed = Self.sampleForm()
         sandboxed.mode = .sandboxed
         sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }
-        sheets.append(("new-task-sandboxed", AnyView(NewTaskSheet(form: sandboxed, add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task-sandboxed",
+                AnyView(NewTaskSheet(form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        sheets.append(
+            (
+                "new-task-analyzed",
+                AnyView(NewTaskSheet(form: Self.sampleAnalyzedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        sheets.append(
+            (
+                "new-task-not-probed",
+                AnyView(
+                    NewTaskSheet(form: Self.sampleNotProbedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
             let host = NSHostingView(rootView: view)

@@ -20,6 +20,12 @@ public enum TaskError: LocalizedError, Equatable {
     /// `concurrency: forbid` and a run of the task is still going.
     case alreadyRunning(String)
     case store(String)
+    /// The picked file or folder cannot become a task: a binary file, a file over the size cap, or nothing to run.
+    case unsupportedSource(URL, String)
+    /// The picked file or folder is not there, or cannot be read.
+    case unreadableSource(URL, String)
+    /// A check cannot run here: the task asks for a runtime no executor provides.
+    case checkUnavailable(String)
 
     public var errorDescription: String? {
         switch self {
@@ -39,6 +45,9 @@ public enum TaskError: LocalizedError, Equatable {
                 "secret \(env) is not stored: no Keychain item '\(item)'; store it with `kinhin task set-secret \(item)`"
         case .alreadyRunning(let name): return "task '\(name)' is already running (concurrency: forbid)"
         case .store(let why): return "task store: \(why)"
+        case .unsupportedSource(let url, let why): return "cannot build a task from \(url.path): \(why)"
+        case .unreadableSource(let url, let why): return "cannot read \(url.path): \(why)"
+        case .checkUnavailable(let why): return "cannot check the task: \(why)"
         }
     }
 }

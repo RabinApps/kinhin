@@ -77,6 +77,8 @@ RUNNING:
     sandbox uninstall                       Remove what install created (run with sudo)
     sandbox status                          Whether the sandbox users are usable
     task add NAME                           Add a task to the config
+    task analyze PATH                       Suggest a task from a file or folder
+    task check NAME|PATH                    Run a task once and report the tools it needs
     task list                               Tasks, their schedules and last runs
     task run NAME                           Run a task now
     task logs NAME                          The log of a task's latest (or chosen) run

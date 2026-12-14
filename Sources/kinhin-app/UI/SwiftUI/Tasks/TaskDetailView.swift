@@ -17,6 +17,7 @@ struct TaskDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     if let error = model.actionError { Banner(verbatim: error, kind: .error) }
                     failureBanner
+                    checkCard
                     history
                     if let run = model.shownRun { log(run) }
                     if !model.detail.artifacts.isEmpty { artifacts }
@@ -75,6 +76,41 @@ struct TaskDetailView: View {
                 banner
             }
         }
+    }
+
+    // MARK: - Check
+
+    /// Runs the task once to prove its runner has the tools it needs. The check's own run joins the history below.
+    private var checkCard: some View {
+        Card(
+            title: "Check",
+            subtitle:
+                "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.",
+            layout: .fill,
+            trailing: {
+                Button("Check") { Task { await model.checkSelected() } }
+                    .controlSize(.small)
+                    .disabled(model.isChecking || task.runMode == .unavailable)
+                    .accessibilityIdentifier("task-check")
+            },
+            content: {
+                if model.isChecking {
+                    HStack(spacing: Spacing.sm) {
+                        ProgressView().controlSize(.small)
+                        StatusText(text: "Checking on the runner…")
+                    }
+                } else if let error = model.checkError {
+                    StatusText(verbatim: error, style: .error).textSelection(.enabled)
+                } else if let report = model.detailCheck {
+                    CheckReportCard(
+                        report: report,
+                        note: report.checkedAt.formatted(date: .abbreviated, time: .shortened))
+                } else {
+                    HintText(
+                        "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written."
+                    )
+                }
+            })
     }
 
     private var history: some View {
