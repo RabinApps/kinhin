@@ -209,6 +209,24 @@ public struct DockerRuntime: Runtime {
             arguments: ["images", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}"], parse: Self.parseImageSizes)
     }
 
+    /// Image reference → ids of every container (any owner, any state) that runs from it. Throws when Docker cannot
+    /// list its containers.
+    public func imageUsers() async throws -> [String: [String]] {
+        try await cli.containerImageUsers(
+            arguments: ["ps", "--all", "--format", "{{.Names}}\t{{.Image}}"], parse: Self.parseContainerImages)
+    }
+
+    /// `docker ps` rows (`<name>\t<image>`). Pure so tests pin it.
+    static func parseContainerImages(_ text: String) -> [(container: String, image: String)] {
+        text.split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { return nil }
+            let name = parts[0].trimmingCharacters(in: .whitespaces)
+            let image = parts[1].trimmingCharacters(in: .whitespaces)
+            return name.isEmpty || image.isEmpty ? nil : (name, image)
+        }
+    }
+
     /// `docker images` rows (`<repo>:<tag>\t<size>`) as whole GB. Pure so
     /// tests pin the unit handling.
     static func parseImageSizes(_ text: String) -> [String: Int] {

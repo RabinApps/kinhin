@@ -18,9 +18,14 @@ final class RPCHostileServerTests: XCTestCase {
 
     func testTricklingClientsAreDroppedAtTheRequestDeadlineAndFreeTheirSlots() async throws {
         let socket = dir.appendingPathComponent("d.sock")
-        let server = try await RPCHostile.startServer(socket: socket, requestDeadline: 1.0)
+        // Long enough that no slot comes back while the test fills them: the setup below takes ~0.3 s on an idle
+        // machine, but a loaded CI runner can stretch it, and a reclaimed slot would make the ping answerable.
+        let deadline: TimeInterval = 4
+        let server = try await RPCHostile.startServer(socket: socket, requestDeadline: deadline)
         defer { server.cancel() }
 
+        // No connection can be dropped before `started + deadline`, the earliest any of them reaches its deadline.
+        let started = Date()
         // The listen backlog is 8, so open them with a breath in between.
         var fds: [Int32] = []
         for _ in 0..<RPCServer.maxConcurrentConnections {
@@ -42,10 +47,17 @@ final class RPCHostileServerTests: XCTestCase {
             stop.withLock { $0 = true }
             fds.forEach { close($0) }
         }
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertFalse(RPCHostile.pingWorks(socket, timeout: 0.5), "all slots are taken, so the ping starves")
+        // Ping until every slot is taken: a connection that is not yet accepted holds no slot, so the ping can answer
+        // an undrained queue. Waiting for it to starve removes the guess about how fast the setup runs.
+        let starveUntil = started.addingTimeInterval(deadline - 0.5)
+        var starved = false
+        while Date() < starveUntil, !starved {
+            starved = !RPCHostile.pingWorks(socket, timeout: 0.5)
+            if !starved { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        XCTAssertTrue(starved, "all slots are taken, so the ping starves")
 
-        let end = Date().addingTimeInterval(6)
+        let end = Date().addingTimeInterval(deadline + 4)
         var served = false
         while Date() < end, !served {
             served = RPCHostile.pingWorks(socket, timeout: 1)

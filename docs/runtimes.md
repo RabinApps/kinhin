@@ -174,9 +174,12 @@ is refused until you `kinhin stop` (a runner VM or a leftover bake scratch VM is
 `kinhin image prepare` again before the fleet can run from it.
 
 `kinhin image prune` is the whole-machine sweep in one confirmed pass: it clears every stale derived-image record
-(the index remembers an image tart no longer has) and deletes the local images nothing uses. Configured images, every
-`base_image:`, and anything a runner is using are never candidates — in-use images are listed as kept and the rest of
-the sweep proceeds without them. A runtime whose images could not be listed is skipped and said so, never swept blind.
+(the index remembers an image tart no longer has) and deletes the local images nothing uses. It looks at every local
+image of each runtime, not only the ones kinhin built. Configured images, every `base_image:`, anything a runner is
+using, images any other container runs from (stopped ones too, whoever started them), and the images `isolation: strict`
+needs (the firewall images at their current tags, Apple's init image) are never candidates — in-use images are listed as
+kept and the rest of the sweep proceeds without them. The space estimate counts tart tags that link to one stored copy
+once, and not at all while an image that stays holds that copy. A runtime whose images could not be listed is skipped and said so, never swept blind.
 
 You don't have to remember that, though: when unused images are wasting disk, `kinhin doctor` says so — a `prune:` row
 under its `images:` row with the count, the reclaimable space and the command, the app's Diagnostics tab shows the
