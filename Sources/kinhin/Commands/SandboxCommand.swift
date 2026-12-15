@@ -11,11 +11,11 @@ import KinhinKit
 /// `runtime: sandboxed` run as. `install` and `uninstall` are run once with sudo; they read no config, write no log
 /// and run no program the caller can write.
 enum SandboxCommand {
-    static let usage = "usage: kinhin sandbox install|uninstall|status (see kinhin sandbox --help)"
+    static let usage = "usage: kinhin sandbox install|setup|uninstall|status (see kinhin sandbox --help)"
 
     static func run(_ rest: [String], subcommand: String?) async throws {
         switch subcommand {
-        case "install": try install(rest)
+        case "install", "setup": try install(rest)
         case "uninstall": try uninstall(rest)
         case "status": try await status(rest)
         default: fail(usage, exit: .usage)
@@ -46,6 +46,16 @@ enum SandboxCommand {
             lookup: host.lookup)
         let installer = SandboxUserInstaller(system: host.system)
         let plan = try installer.installPlan(owner: owner, users: count)
+        // Provision Node/ripgrep/srt into a system-wide location the sandbox users can read, so the
+        // installing user does not have to run the Homebrew/npm commands by hand.
+        if !hasFlag("--dry-run", in: rest), host.effectiveUID == 0 {
+            do {
+                let tools = try SandboxToolProvisioner().provision()
+                host.say("provisioned sandbox tools: \(tools.node), \(tools.ripgrep), \(tools.srt)")
+            } catch {
+                host.say("warning: could not provision sandbox tools: \(error.localizedDescription)")
+            }
+        }
         try carryOut(plan, with: installer, rest, host: host, command: "install")
         for problem in host.toolProblems() { host.say("warning: \(problem)") }
         if !hasFlag("--dry-run", in: rest) {

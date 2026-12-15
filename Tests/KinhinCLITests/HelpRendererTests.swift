@@ -49,8 +49,8 @@ final class HelpRendererTests: XCTestCase {
         for group in HelpGroup.allCases {
             XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
         }
-        // 129 lines now.
-        XCTAssertLessThan(lines.count, 130, "the overview is a command index; details are in per-command help")
+        // 131 lines: the task secrets, the relay commands and the sandbox setup command set added sections.
+        XCTAssertLessThan(lines.count, 140, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {
@@ -77,7 +77,8 @@ final class HelpRendererTests: XCTestCase {
         XCTAssertGreaterThan(
             HelpRenderer.usageLines(
                 for: CommandCatalog.topLevel("image")!.subcommand(named: "prepare")!, path: ["image", "prepare"]
-            ).count, 1)
+            )
+            .count, 1)
     }
 
     func testWrapBreaksOnWordsAndIndentsContinuations() {

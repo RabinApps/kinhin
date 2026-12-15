@@ -18809,53 +18809,6 @@
         }
       }
     },
-    "First, install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):" : {
-      "comment" : "Text in SandboxUserNotice",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أولاً، ثبّت الأدوات في مكان يمكن لمستخدمي صندوق الحماية الوصول إليه (يتطلب Homebrew في /opt/homebrew):"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installiere zuerst die Werkzeuge dort, wo die Sandbox-Benutzer sie erreichen (erfordert Homebrew in /opt/homebrew):"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primero, instala las herramientas donde los usuarios del sandbox puedan acceder a ellas (requiere Homebrew en /opt/homebrew):"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "D’abord, installez les outils là où les utilisateurs du bac à sable peuvent y accéder (nécessite Homebrew dans /opt/homebrew) :"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "תחילה, התקן את הכלים במקום שמשתמשי ארגז החול יכולים להגיע אליו (נדרש Homebrew ב-/opt/homebrew):"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prima installa gli strumenti dove gli utenti sandbox possano raggiungerli (richiede Homebrew in /opt/homebrew):"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まず、サンドボックス用ユーザがアクセスできる場所にツールをインストールしてください（/opt/homebrew の Homebrew が必要）:"
-          }
-        }
-      }
-    },
     "Fix failed" : {
       "comment" : "Healing event outcome",
       "localizations" : {
@@ -22080,99 +22033,8 @@
         }
       }
     },
-    "Install the sandbox users in Terminal:" : {
-      "comment" : "Text in SandboxUserNotice",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ثبّت مستخدمي صندوق الحماية في Terminal:"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installiere die Sandbox-Benutzer im Terminal:"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instala los usuarios del sandbox en Terminal:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installez les utilisateurs du bac à sable dans Terminal :"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "התקן את משתמשי ארגז החול ב-Terminal:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installa gli utenti sandbox in Terminale:"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ターミナルでサンドボックス用ユーザをインストールしてください:"
-          }
-        }
-      }
-    },
-    "Install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):" : {
-      "comment" : "Text in SandboxUserNotice",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ثبّت الأدوات في مكان يمكن لمستخدمي صندوق الحماية الوصول إليه (يتطلب Homebrew في /opt/homebrew):"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installiere die Werkzeuge dort, wo die Sandbox-Benutzer sie erreichen (erfordert Homebrew in /opt/homebrew):"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instala las herramientas donde los usuarios del sandbox puedan acceder a ellas (requiere Homebrew en /opt/homebrew):"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installez les outils là où les utilisateurs du bac à sable peuvent y accéder (nécessite Homebrew dans /opt/homebrew) :"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "התקן את הכלים במקום שמשתמשי ארגז החול יכולים להגיע אליו (נדרש Homebrew ב-/opt/homebrew):"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installa gli strumenti dove gli utenti sandbox possano raggiungerli (richiede Homebrew in /opt/homebrew):"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サンドボックス用ユーザがアクセスできる場所にツールをインストールしてください（/opt/homebrew の Homebrew が必要）:"
-          }
-        }
-      }
+    "Install the sandbox users and their tools in Terminal (one command):" : {
+      "comment" : "Text in SandboxUserNotice"
     },
     "Install Update…" : {
       "comment" : "Settings → App button",
@@ -37277,52 +37139,8 @@
         }
       }
     },
-    "Repair them in Terminal:" : {
-      "comment" : "Text in SandboxUserNotice",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أصلحهم في Terminal:"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repariere sie im Terminal:"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repáralos en Terminal:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réparez-les dans Terminal :"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "תקן אותם ב-Terminal:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riparali in Terminale:"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ターミナルで修復してください:"
-          }
-        }
-      }
+    "Repair them in Terminal (one command):" : {
+      "comment" : "Text in SandboxUserNotice"
     },
     "Repeat" : {
       "comment" : "Picker in NewTaskSheet"
