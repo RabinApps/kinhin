@@ -20,6 +20,13 @@ final class StrictGuestScriptTests: XCTestCase {
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: log.path, contents: nil)
+        // The reap script's macOS directories must exist, or its `find` deletion lines never run (Linux CI has none).
+        for d in [
+            "/private/tmp", "/private/var/tmp", "/private/var/folders", "/Users/Shared",
+            "/Library", "/private/var/at", "/private/var/db", "/opt", "/usr/local",
+        ] {
+            try? FileManager.default.createDirectory(at: URL(fileURLWithPath: d), withIntermediateDirectories: true)
+        }
     }
 
     override func tearDown() {

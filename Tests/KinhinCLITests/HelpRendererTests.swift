@@ -49,9 +49,9 @@ final class HelpRendererTests: XCTestCase {
         for group in HelpGroup.allCases {
             XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
         }
-        // 119: `image update`, `image rollback` and `toolchains add` each add one line to the index, and `task` and
-        // `sandbox` add one per subcommand.
-        XCTAssertLessThan(lines.count, 119, "the overview is a command index; details are in per-command help")
+        // 119 lines now: `image update`, `image rollback` and `toolchains add` each add one to the index, `task` and
+        // `sandbox` one per subcommand, and `task analyze` and `task check` two more.
+        XCTAssertLessThan(lines.count, 120, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {

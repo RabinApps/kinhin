@@ -54,7 +54,13 @@ let package = Package(
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             ],
-            path: "Sources/KinhinKit"
+            path: "Sources/KinhinKit",
+            // The guest firewall's sources, compiled into the binary (GuestFirewallImages writes them out to build
+            // the images). `Runtimes/GuestFirewall/firewall` is a symlink to `firewall/`, so there is no copy to keep
+            // in step, and Dependabot's bumps of that module need nothing else.
+            resources: ["Dockerfile", "go.mod", "go.sum", "main.go"].map {
+                .embedInCode("Runtimes/GuestFirewall/firewall/\($0)")
+            }
         ),
         // Headless CLI.
         .executableTarget(

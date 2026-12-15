@@ -3,27 +3,8 @@ from lib import *
 # Additive frames for the Tasks / Isolation work on existing pages. Does not clear any page: names are unique,
 # and `dedupe` removes older copies of the same name on re-run.
 def W(s,size=13,w=400,c=None): return T(s,size,w,c,fill=True)
-# ---- Sheets: schedule editor (valid + error), install sandbox engine
+# ---- Sheets: install sandbox engine. The New task sheet now lives in sheets.py, with its source analysis and check.
 page("Sheets")
-prev=card("","",vcol(T("Every day at 02:00 (Europe/Berlin)",13,600),T("Next: Tue 10 Dec 02:00 · Wed 11 Dec 02:00 · Thu 12 Dec 02:00 · Fri 13 Dec 02:00 · Sat 14 Dec 02:00",11,400,TX2,fill=True),gap=4))
-sched=sheet("Schedule editor","New task",
-  field("Name","nightly-backup",w=440)+field("Command or script","./scripts/backup.sh --target s3",w=440)
- +vcol(W("Repeat",11,500,TX2),seg(["Cron","Every"],"Cron"),gap=4)
- +hrow(field("Cron expression","0 2 * * *",w=200),combo("Time zone","Europe/Berlin",w=220),gap=12,items="end")
- +prev
- +vcol(W("If the previous run is still going",11,500,TX2),seg(["Skip","Queue","Allow overlap"],"Skip"),gap=4)
- +vcol(W("If the Mac was asleep at the time",11,500,TX2),seg(["Skip","Run once on wake"],"Run once on wake"),gap=4)
- +vcol(W("Isolation",11,500,TX2),seg(["VM","Sandboxed","None"],"VM"),W("A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts.",11,400,TX2),gap=4)
- +hrow(stepper("Timeout (min)",30),stepper("Retries",1),gap=20,fill=False),w=520,footer=hrow(sp(),btn("Cancel"),btn("Add Task","p")))
-render(sched,0,5500,"schedule")
-sched_err=sheet("Schedule editor · error","New task",
-  field("Name","",ph=True,w=440,err=True)+status("Give the task a name.","error")
- +hrow(field("Cron expression","0 2 * *",w=200,err=True),combo("Time zone","Europe/Berlin",w=220),gap=12,items="end")
- +status("A cron expression has 5 fields: minute, hour, day, month, weekday. Found 4.","error")
- +vcol(W("Isolation",11,500,TX2),seg(["VM","Sandboxed","None"],"None"),gap=4)
- +banner("warn","None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files.")
- +chk(False,"I understand this task is not isolated"),w=520,footer=hrow(sp(),btn("Cancel"),btn("Add Task","p")))
-render(sched_err,620,5500,"schedule err")
 inst=sheet("Install sandbox engine","Install the sandbox engine?",W("Sandboxed tasks need sandbox-runtime (srt) 0.0.83 and Node.js 22.12 or newer.",12,400,TX2)
  +vcol(hrow(chk(True,"npm"),W("npm install -g @anthropic-ai/sandbox-runtime@0.0.83",11,400,TX2),gap=12),hrow(chk(False,"Homebrew"),W("brew install node ripgrep",11,400,TX2),gap=12),gap=6)
  +status("srt is a beta research preview and kinhin pins this version.","warn"),w=520,footer=hrow(sbtn("Copy Command"),sp(),btn("Cancel"),btn("Install","p")))

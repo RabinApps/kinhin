@@ -264,6 +264,32 @@ struct LinuxContainerCLI: Sendable {
         }
     }
 
+    /// Which containers run from which image, from the CLI's own listing of every container, stopped ones too and
+    /// whoever made them (`arguments`, parsed by the runtime into `(container, image reference)` pairs). Keyed by every
+    /// name the image can be listed under (`referenceForms`). Throws when the CLI fails: "nobody uses it" would be a guess.
+    func containerImageUsers(
+        arguments: [String], parse: (String) throws -> [(container: String, image: String)]
+    ) async throws -> [String: [String]] {
+        let result = try await run([bin] + arguments)
+        try require(result, "listing containers")
+        var users: [String: [String]] = [:]
+        for (container, image) in try parse(result.stdout) {
+            for form in Self.referenceForms(image) { users[form, default: []].append(container) }
+        }
+        return users.mapValues { Array(Set($0)).sorted() }
+    }
+
+    /// The names one image reference can be listed under: the reference itself, with and without a registry or
+    /// `library/` prefix, and with the implied `:latest` spelled out (`docker ps` prints `alpine`, `docker images` `alpine:latest`).
+    static func referenceForms(_ reference: String) -> [String] {
+        var forms = AppleContainerRuntime.nameForms(of: reference)
+        let last = reference.split(separator: "/").last.map(String.init) ?? reference
+        if !last.contains(":"), !last.contains("@") {
+            forms += forms.map { $0 + ":latest" }
+        }
+        return forms
+    }
+
     /// A byte count as whole GB, rounded to nearest but never 0 for an image
     /// that exists (a row that says "0 GB" reads as broken, not small).
     static func wholeGigabytes(bytes: Double) -> Int {

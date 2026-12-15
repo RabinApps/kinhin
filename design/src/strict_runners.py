@@ -89,13 +89,10 @@ return 1""")
 if __name__ == "__main__":
     shutil.copyfile(su.REAL, su.FIG)
     insert(FULL, False)
-    insert(COMPACT, True)
     base = int(float(su.js(f'return Math.max(...{PAGE}.children.filter(f=>f.x<3000&&!f.name.startsWith("Isolation · strict runners")).map(f=>f.y+f.height))'))) + 100
     state_frame("off", "off", 0, base)
     state_frame("on", "on", 1100, base)
     state_frame("held at 1", "held", 0, base + 460)
     state_frame("German", "de", 1100, base + 460)
-    state_frame("off · Compact 650", "off", 3600, 2300, True)
-    state_frame("held at 1 · Compact 650", "held", 3600, 2300 + 460, True)
     shutil.move(su.FIG, su.REAL)
     print("done")

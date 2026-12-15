@@ -183,10 +183,12 @@ final class GuestFirewallTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("firewall")
         let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
-        XCTAssertEqual(Set(names), Set(GuestFirewallSources.files.keys), "run scripts/firewall-embed.py")
+        XCTAssertEqual(
+            Set(names), Set(GuestFirewallSources.files.keys),
+            "list every file of firewall/ in Package.swift and GuestFirewallSources")
         for (name, text) in GuestFirewallSources.files {
             let disk = try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
-            XCTAssertEqual(disk, text + "\n", "\(name): run scripts/firewall-embed.py")
+            XCTAssertEqual(disk, text, name)
         }
     }
 

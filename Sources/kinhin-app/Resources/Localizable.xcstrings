@@ -3832,98 +3832,10 @@
       }
     },
     "`strict_runners_per_vm` in config.yaml. Off by default." : {
-      "comment" : "Isolation page, subtitle of the Runners per strict VM card; strict_runners_per_vm is a config key and stays verbatim",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`strict_runners_per_vm` في config.yaml. معطّل افتراضيًا."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`strict_runners_per_vm` in config.yaml. Standardmäßig aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`strict_runners_per_vm` en config.yaml. Desactivado por defecto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`strict_runners_per_vm` dans config.yaml. Désactivé par défaut."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`strict_runners_per_vm` ב-config.yaml. כבוי כברירת מחדל."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`strict_runners_per_vm` in config.yaml. Disattivato per impostazione predefinita."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml の `strict_runners_per_vm`。既定ではオフです。"
-          }
-        }
-      }
+      "comment" : "Card in StrictRunnersCard"
     },
     "1 to 8. At 1, every job has a VM to itself." : {
-      "comment" : "Isolation page, hint under the Runners per strict VM stepper",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "من 1 إلى 8. عند 1 تحصل كل مهمة على جهاز افتراضي خاص بها."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 bis 8. Bei 1 hat jeder Job eine eigene VM."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De 1 a 8. Con 1, cada trabajo tiene su propia VM."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De 1 à 8. À 1, chaque job a sa propre VM."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 עד 8. ב-1 לכל משימה יש מכונה וירטואלית משלה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Da 1 a 8. Con 1, ogni job ha una VM tutta per sé."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1〜8。1 の場合、各ジョブが専用の VM を使います。"
-          }
-        }
-      }
+      "comment" : "Text in StrictRunnersCard"
     },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
@@ -4022,6 +3934,9 @@
         }
       }
     },
+    "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "A fresh Tart VM or Apple container. The default, `isolation: strict`." : {
       "comment" : "Text in IsolationView",
       "localizations" : {
@@ -4112,53 +4027,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します"
-          }
-        }
-      }
-    },
-    "A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts." : {
-      "comment" : "HintText in NewTaskSheet",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جهاز Tart افتراضي جديد لكل تشغيل، يُحذف بعده. يحتاج إلى صورة مُعدّة وإلى Softnet، ولا يمكنه قصر الشبكة على المضيفين المدرجين."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro Lauf eine neue Tart-VM, danach gelöscht. Sie braucht ein vorbereitetes Image und Softnet und kann das Netzwerk nicht auf aufgelistete Hosts beschränken."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una VM de Tart nueva en cada ejecución, que se elimina después. Necesita una imagen preparada y Softnet, y no puede limitar la red a los hosts indicados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une nouvelle VM Tart à chaque exécution, supprimée ensuite. Elle nécessite une image préparée et Softnet, et ne peut pas limiter le réseau aux hôtes indiqués."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VM חדש של Tart לכל הרצה, שנמחק לאחריה. נדרשים תמונה מוכנה ו-Softnet, ואי אפשר להגביל את הרשת למארחים שברשימה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una nuova VM Tart a ogni esecuzione, eliminata alla fine. Richiede un’immagine preparata e Softnet e non può limitare la rete agli host elencati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します。準備済みのイメージと Softnet が必要で、ネットワークを指定したホストに制限することはできません。"
           }
         }
       }
@@ -4452,51 +4320,7 @@
       }
     },
     "Above 1, runners share one Tart VM as separate guest users. There is no VM boundary between those jobs, only a Unix user. Apple containers stay at 1." : {
-      "comment" : "Isolation page, the trade-off of Runners per strict VM; Tart and Apple are product names, VM is virtual machine",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فوق 1 تتشارك المشغّلات جهاز Tart افتراضيًا واحدًا كمستخدمي ضيف منفصلين. لا يوجد حدّ لجهاز افتراضي بين هذه المهام، بل مستخدم Unix فقط. تبقى حاويات Apple عند 1."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Über 1 teilen sich Runner eine Tart-VM als getrennte Gastbenutzer. Zwischen diesen Jobs gibt es keine VM-Grenze, nur einen Unix-Benutzer. Apple-Container bleiben bei 1."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por encima de 1, los runners comparten una VM de Tart como usuarios invitados distintos. No hay frontera de VM entre esos trabajos, solo un usuario Unix. Los contenedores de Apple se quedan en 1."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Au-dessus de 1, les runners partagent une VM Tart comme utilisateurs invités distincts. Il n’y a aucune frontière de VM entre ces jobs, seulement un utilisateur Unix. Les conteneurs Apple restent à 1."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מעל 1, ראנרים חולקים מכונת Tart וירטואלית אחת כמשתמשי אורח נפרדים. אין גבול של מכונה וירטואלית בין המשימות האלה, רק משתמש Unix. קונטיינרים של Apple נשארים ב-1."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sopra 1, i runner condividono una VM Tart come utenti ospiti separati. Tra quei job non c’è alcun confine di VM, solo un utente Unix. I container Apple restano a 1."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 より大きい場合、ランナーは 1 つの Tart VM を別々のゲストユーザーとして共有します。それらのジョブの間に VM の境界はなく、Unix ユーザーだけが分けます。Apple コンテナは 1 のままです。"
-          }
-        }
-      }
+      "comment" : "HintText in StrictRunnersCard"
     },
     "Access token" : {
       "comment" : "HintText in ForgeCard"
@@ -5523,6 +5347,9 @@
           }
         }
       }
+    },
+    "Analyzing" : {
+      "comment" : ".accessibilityLabel in NewTaskSheet"
     },
     "Another change is still being saved — try again in a moment." : {
       "comment" : "Settings → App → Alerts status when an edit is refused because one is being written"
@@ -9047,6 +8874,12 @@
         }
       }
     },
+    "check" : {
+      "comment" : "What started a task run: a check run from the task page"
+    },
+    "Check" : {
+      "comment" : "Card in NewTaskSheet"
+    },
     "Check for Updates…" : {
       "comment" : "Settings → App button",
       "localizations" : {
@@ -9190,6 +9023,9 @@
           }
         }
       }
+    },
+    "Checking on the runner…" : {
+      "comment" : "StatusText in NewTaskSheet"
     },
     "Checking that no job is running…" : {
       "comment" : "Settings → Updates while confirming the fleet is idle before updating",
@@ -9475,6 +9311,9 @@
           }
         }
       }
+    },
+    "Choose a File or Folder…" : {
+      "comment" : "Button in NewTaskSheet"
     },
     "Choose a Linux runtime" : {
       "comment" : "Text in LinuxRuntimeSetupSheet",
@@ -16999,6 +16838,9 @@
         }
       }
     },
+    "From the source" : {
+      "comment" : "Card in NewTaskSheet"
+    },
     "Full control: your distro, kernel modules, long sudo; lowest density, 50 GB/instance, needs an ISO or published image." : {
       "comment" : "Linux runtime comparison summary",
       "localizations" : {
@@ -17045,6 +16887,9 @@
           }
         }
       }
+    },
+    "Generic" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Get Homebrew" : {
       "comment" : "Button in MissingBrewSheet",
@@ -17476,98 +17321,10 @@
       }
     },
     "Held at 1" : {
-      "comment" : "Isolation page, chip on the Runners per strict VM card: the setting is above 1 but an account holds it at 1",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مثبّت عند 1"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf 1 gehalten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantenido en 1"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenu à 1"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מוחזק ב-1"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloccato a 1"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 に固定"
-          }
-        }
-      }
+      "comment" : "Chip in StrictRunnersCard"
     },
     "Held at 1: %@ can't share a VM, and one such account holds every strict VM to one runner." : {
-      "comment" : "Isolation page, Runners per strict VM card; %@ is a list of accounts, each as name (forge); strict is a config value and stays verbatim",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مثبّت عند 1: %@ لا يمكنها مشاركة جهاز افتراضي، وحساب واحد كهذا يُبقي كل جهاز `strict` على مشغّل واحد."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf 1 gehalten: %@ können keine VM teilen, und ein solches Konto hält jede strict-VM bei einem Runner."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantenido en 1: %@ no pueden compartir una VM, y una sola cuenta así deja cada VM strict con un runner."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenu à 1 : %@ ne peuvent pas partager une VM, et un seul compte de ce type limite chaque VM strict à un runner."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מוחזק ב-1: %@ לא יכולים לחלוק מכונה וירטואלית, וחשבון אחד כזה מחזיק כל מכונת strict על ראנר אחד."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bloccato a 1: %@ non possono condividere una VM, e un solo account del genere tiene ogni VM strict a un runner."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 に固定: %@ は VM を共有できず、そのようなアカウントが 1 つあるだけで、すべての strict VM がランナー 1 つに制限されます。"
-          }
-        }
-      }
+      "comment" : "Isolation page; %@ is a list of accounts, each as name (forge)"
     },
     "Help" : {
       "comment" : "Title of the Help menu in the menu bar",
@@ -18679,6 +18436,9 @@
           }
         }
       }
+    },
+    "Image (optional)" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "image %@ not built yet (kinhin image prepare --container)" : {
       "comment" : "Diagnostics Apple container row; %@ is an image name; the command stays verbatim",
@@ -21692,6 +21452,9 @@
         }
       }
     },
+    "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk." : {
       "comment" : "Confirmation body for removing a container pool; keep kinhin",
       "localizations" : {
@@ -22514,6 +22277,9 @@
           }
         }
       }
+    },
+    "Language" : {
+      "comment" : "RowLabel in NewTaskSheet"
     },
     "Large" : {
       "comment" : "Benchmark suite name",
@@ -25369,6 +25135,12 @@
     "Network allow-list" : {
       "comment" : "SectionHeader in SandboxProfileCard"
     },
+    "Network hosts" : {
+      "comment" : "TextField in NewTaskSheet"
+    },
+    "Network hosts (optional)" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "never run" : {
       "comment" : "Task result: no run yet"
     },
@@ -26736,6 +26508,9 @@
         }
       }
     },
+    "No tool was detected; the command below is a starting point." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "No toolchains" : {
       "comment" : "Toolchains tab row source label",
       "localizations" : {
@@ -27162,6 +26937,9 @@
         }
       }
     },
+    "Node" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "none" : {
       "comment" : "Diagnostics isolation row: nothing to list"
     },
@@ -27408,6 +27186,12 @@
     },
     "not checked — nothing in the config uses the sandbox" : {
       "comment" : "Diagnostics isolation row detail"
+    },
+    "Not checked yet. A check is a real run, so it can have side effects." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
+    "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written." : {
+      "comment" : "HintText in TaskDetailView"
     },
     "Not connected yet." : {
       "comment" : "Forge card status line",
@@ -31338,6 +31122,9 @@
         }
       }
     },
+    "Profile" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "Profile: %@ · runs as a separate sandbox user" : {
       "comment" : "RowLabel in TaskDetailView",
       "localizations" : {
@@ -32151,6 +31938,9 @@
           }
         }
       }
+    },
+    "Reading the source…" : {
+      "comment" : "StatusText in NewTaskSheet"
     },
     "ready" : {
       "comment" : "Runtime health chip"
@@ -35832,98 +35622,10 @@
       "comment" : "Diagnostics isolation row; %@ lists account names"
     },
     "Runners per strict VM" : {
-      "comment" : "Isolation page, title of the card and label of its stepper: how many runners share one strict VM",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المشغّلات لكل جهاز strict"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runner pro strict-VM"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runners por VM strict"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runners par VM strict"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ראנרים לכל מכונת strict"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runner per VM strict"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "strict VM あたりのランナー数"
-          }
-        }
-      }
+      "comment" : "Card in StrictRunnersCard"
     },
     "Runners share each strict Tart VM. Those jobs share the guest's network, disk, memory and kernel." : {
-      "comment" : "Isolation page, warning on the Runners per strict VM card while it is on",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تتشارك المشغّلات كل جهاز Tart من نوع strict. تتشارك هذه المهام شبكة الضيف وقرصه وذاكرته ونواته."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runner teilen sich jede strict-Tart-VM. Diese Jobs teilen Netzwerk, Datenträger, Speicher und Kernel des Gasts."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los runners comparten cada VM de Tart strict. Esos trabajos comparten la red, el disco, la memoria y el kernel del invitado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les runners partagent chaque VM Tart strict. Ces jobs partagent le réseau, le disque, la mémoire et le noyau de l’invité."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ראנרים חולקים כל מכונת Tart מסוג strict. המשימות האלה חולקות את הרשת, הדיסק, הזיכרון והליבה של האורח."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I runner condividono ogni VM Tart strict. Quei job condividono rete, disco, memoria e kernel dell’ospite."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランナーは strict の Tart VM ごとに共有されます。それらのジョブはゲストのネットワーク、ディスク、メモリ、カーネルを共有します。"
-          }
-        }
-      }
+      "comment" : "StatusText in StrictRunnersCard"
     },
     "running" : {
       "comment" : "VoiceOver state of a busy runtime lane",
@@ -36130,6 +35832,12 @@
           }
         }
       }
+    },
+    "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries." : {
+      "comment" : "Card in TaskDetailView"
+    },
+    "Runs the task once on its runner, with a probe for each tool it needs." : {
+      "comment" : "Card in NewTaskSheet"
     },
     "Runtime" : {
       "comment" : "LabeledControl in AddRouteSheet"
@@ -40832,6 +40540,9 @@
     },
     "Tart Linux serves jobs with the macos label removed." : {
       "comment" : "HintText in TartRuntimeCard"
+    },
+    "Tart VM" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Tart VMs (macOS)" : {
       "comment" : "Runtime lane name; Tart runs macOS VMs",

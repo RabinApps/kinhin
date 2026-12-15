@@ -432,7 +432,8 @@ below. Edit frames in the app, or change `design/src/` and rebuild the page (the
    `openpencil tool call eval` (as `_remove` in `design/src/lib.py` does).
 2. Redraw the page: `(cd design/src && KFILE=../kinhin-app.fig python3 <page>.py)` (`KFILE` is resolved from the
    current directory, hence `../`).
-3. Bind the tokens by running `design/src/bind.js` through `openpencil tool call eval design/kinhin-app.fig --write`.
+3. Bind the tokens: `openpencil eval design/kinhin-app.fig --stdin --write < design/src/bind.js`. The script walks
+   every page, and `openpencil.bindVariable` is what keeps a binding through a headless save.
 4. Apply the lint fixes and adopt the result:
    `openpencil lint design/kinhin-app.fig --fix -o /tmp/kinhin-fixed.fig && cp /tmp/kinhin-fixed.fig design/kinhin-app.fig`.
 5. Export. A headless export has no fonts: run `python3 design/src/headless-fonts.py` once. It cuts static SF Pro Text
