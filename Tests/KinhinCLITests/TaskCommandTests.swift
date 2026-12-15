@@ -63,6 +63,7 @@ final class TaskCommandTests: XCTestCase {
         XCTAssertThrowsError(try TaskCommand.secretEntries(file: ["API_TOKEN": "a"], env: ["API_TOKEN": "b"])) {
             error in
             XCTAssertEqual((error as? CLIError)?.exit, .usage)
+            XCTAssertTrue(error.localizedDescription.contains("both --secret and --env-secret"), "\(error)")
         }
         XCTAssertEqual(TaskCommand.operands(["t", "--env-secret", "A=1"]), ["t"])
     }

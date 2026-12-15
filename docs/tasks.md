@@ -116,7 +116,7 @@ npm test   # reads process.env.DATABASE_URL
 
 `value: db-url` is the Keychain item name stored with `kinhin task set-secret db-url`; the secret itself is never in
 the config. `kinhin task add` writes the same entry with `--env-secret DATABASE_URL=db-url`; `--secret NAME=ITEM` stays
-file only, and env secrets are refused under `isolation: shared` and `isolation: none`. In the New Task sheet, the
+file only. In the New Task sheet, the
 **Env** toggle sets `env: true` on a secret row, and is disabled when Isolation is None. A saved task's detail view shows
 **Also an env var** on its env secrets; edit `config.yaml` to change them.
 

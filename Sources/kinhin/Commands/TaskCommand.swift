@@ -126,11 +126,12 @@ enum TaskCommand {
     /// The `secrets:` map from `--secret` (file only) and `--env-secret` (also an environment variable). A name given
     /// to both is refused; the strict isolation rule is checked by `TaskDraft.definition()`.
     static func secretEntries(file: [String: String], env: [String: String]) throws -> [String: TaskSecret] {
-        if let clash = Set(file.keys).intersection(env.keys).sorted().first {
+        if let clash = file.keys.sorted().first(where: { env[$0] != nil }) {
             throw CLIError("'\(clash)' is given to both --secret and --env-secret; use one", exit: .usage)
         }
-        return file.mapValues { TaskSecret(value: $0) }
-            .merging(env.mapValues { TaskSecret(value: $0, env: true) }) { _, new in new }
+        var entries = file.mapValues { TaskSecret(value: $0) }
+        for (name, item) in env { entries[name] = TaskSecret(value: item, env: true) }
+        return entries
     }
 
     // MARK: - list, history, logs

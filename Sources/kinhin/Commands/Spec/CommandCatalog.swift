@@ -748,7 +748,7 @@ enum CommandCatalog {
                         .value("--secret", "NAME=ITEM", "A secret file NAME from a Keychain item (repeatable)"),
                         .value(
                             "--env-secret", "NAME=ITEM",
-                            "A secret file NAME that is also an environment variable (repeatable); needs isolation strict"
+                            "A secret file NAME, also exported as $NAME (repeatable); needs isolation strict"
                         ),
                         .value("--network", "HOST", "A host the task may reach (repeatable)"),
                         .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
