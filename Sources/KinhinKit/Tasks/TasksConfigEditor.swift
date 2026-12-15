@@ -8,12 +8,20 @@ public enum TasksConfigEditor {
     /// result would not load (a bad cron expression, `isolation: none` with an `image:`…).
     @discardableResult
     public static func add(_ task: TaskDefinition, to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { yaml in
-            if try ConfigLoader.parse(yaml).tasks.contains(where: { $0.name == task.name }) {
-                throw TaskError.duplicateTask(task.name)
-            }
-            return try inserting(task, into: yaml)
+        try ConfigFileEdit.apply(to: url) { yaml in try inserted(task, into: yaml) }
+    }
+
+    /// Throws the same errors as `add` without writing the file: a duplicate name or a config that would not load.
+    public static func validate(_ task: TaskDefinition, to url: URL = Paths.config) throws {
+        let yaml = try ConfigFileEdit.read(url)
+        try ConfigFileEdit.validate(try inserted(task, into: yaml))
+    }
+
+    private static func inserted(_ task: TaskDefinition, into yaml: String) throws -> String {
+        if try ConfigLoader.parse(yaml).tasks.contains(where: { $0.name == task.name }) {
+            throw TaskError.duplicateTask(task.name)
         }
+        return try inserting(task, into: yaml)
     }
 
     static func inserting(_ task: TaskDefinition, into yaml: String) throws -> String {
