@@ -70,6 +70,15 @@ public struct DockerRuntime: Runtime {
     /// Private cache layers; nil = live ones (tests inject).
     var cacheLayers: ToolchainCacheLayers?
 
+    /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
+    var isMacOSHost = HostPlatform.hasMacRuntimes
+
+    /// Why this runtime starts no `strict` container; nil when it can.
+    var strictRefusal: StrictRefusal? { StrictRefusal.docker(isMacOSHost: isMacOSHost) }
+
+    /// This host's addresses, which a `strict` container must not reach (tests inject).
+    var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
+
     /// The shared container-CLI driver in Docker's dialect.
     var cli: LinuxContainerCLI {
         LinuxContainerCLI(
@@ -84,7 +93,9 @@ public struct DockerRuntime: Runtime {
                 runFlags: ["--platform", platform.rawValue, "--pids-limit", "4096"], shapeNote: platform.rawValue,
                 // Added only to `isolation: strict` containers (`ContainerHardening`).
                 hardeningFlags: ["--security-opt", "no-new-privileges"]),
-            image: image, cpus: cpus, memoryBytes: memoryBytes, cacheLayerStore: cacheLayers)
+            image: image, cpus: cpus, memoryBytes: memoryBytes, strictRefusal: strictRefusal,
+            firewall: GuestFirewall(method: .helper, shell: shell, bin: bin, addresses: hostAddresses),
+            cacheLayerStore: cacheLayers)
     }
 
     // MARK: - Health
@@ -196,6 +207,24 @@ public struct DockerRuntime: Runtime {
     public func localImageSizes() async -> [String: Int] {
         await cli.localImageSizes(
             arguments: ["images", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}"], parse: Self.parseImageSizes)
+    }
+
+    /// Image reference → ids of every container (any owner, any state) that runs from it. Throws when Docker cannot
+    /// list its containers.
+    public func imageUsers() async throws -> [String: [String]] {
+        try await cli.containerImageUsers(
+            arguments: ["ps", "--all", "--format", "{{.Names}}\t{{.Image}}"], parse: Self.parseContainerImages)
+    }
+
+    /// `docker ps` rows (`<name>\t<image>`). Pure so tests pin it.
+    static func parseContainerImages(_ text: String) -> [(container: String, image: String)] {
+        text.split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { return nil }
+            let name = parts[0].trimmingCharacters(in: .whitespaces)
+            let image = parts[1].trimmingCharacters(in: .whitespaces)
+            return name.isEmpty || image.isEmpty ? nil : (name, image)
+        }
     }
 
     /// `docker images` rows (`<repo>:<tag>\t<size>`) as whole GB. Pure so

@@ -51,13 +51,17 @@ final class SandboxHostilePolicyTests: XCTestCase {
         XCTAssertTrue(policy.unwritable.contains("/tmp/claude"), "srt's shared scratch is closed")
     }
 
-    /// Known limit (docs/security.md): reads are allowed unless denied, and the `node` and `xcode` profiles write
-    /// directories every other task and the user read, so a hostile task can plant cache entries there.
-    func testKnownLimitUnlistedFilesAreReadableAndSharedCachesAreWritable() {
-        XCTAssertFalse(covered("/Users/me/.aws/credentials", by: policy(.generic).unreadable))
-        XCTAssertTrue(covered("/var/f/T/planted", by: policy(.node).writable))
-        for path in ["/var/f/C/planted", "/Users/me/Library/org.swift.swiftpm/configuration/mirrors.json"] {
-            XCTAssertTrue(covered(path, by: policy(.xcode).writable), path)
+    /// Known limit (docs/security.md): the `xcode` profile reads and writes the Darwin temp directory, which the user
+    /// and every other such run share. No other profile writes anything shared, and none reads the user's files.
+    func testKnownLimitOnlyTheXcodeProfileSharesAFolder() {
+        for profile in SandboxProfile.allCases {
+            let policy = policy(profile)
+            XCTAssertTrue(covered("/Users/me/.aws/credentials", by: policy.unreadable), "\(profile)")
+            XCTAssertFalse(covered("/Users/me/.aws/credentials", by: policy.readable), "\(profile)")
+            XCTAssertEqual(covered("/var/f/T/planted", by: policy.writable), profile == .xcode, "\(profile)")
+            for path in ["/var/f/C/planted", "/Users/me/Library/org.swift.swiftpm/configuration/mirrors.json"] {
+                XCTAssertFalse(covered(path, by: policy.writable), "\(profile): \(path)")
+            }
         }
     }
 
@@ -111,5 +115,68 @@ final class SandboxHostilePolicyTests: XCTestCase {
         let copied = try await execution.collectArtifacts(
             matching: ["*", "*/*"], into: base.appendingPathComponent("artifacts", isDirectory: true))
         XCTAssertEqual(copied, ["report.txt"])
+    }
+
+    /// A task's `.git` carries hooks and config that run on whoever later uses git there, so no copy includes it.
+    func testArtifactCollectionSkipsGit() async throws {
+        let base = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: base) }  // scratch directory
+        let work = base.appendingPathComponent("kinhin-task", isDirectory: true)
+        for file in ["report.txt", ".gitignore", ".git/config", "repo/.GIT/hooks/pre-commit", "sub/.git"] {
+            let url = work.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+        }
+        let execution = HostTaskExecution(
+            output: AsyncStream { $0.finish() }, process: Task { 0 }, workDirectory: work, scratch: work)
+        let copied = try await execution.collectArtifacts(
+            matching: ["*"], into: base.appendingPathComponent("artifacts", isDirectory: true))
+        XCTAssertEqual(copied, [".gitignore", "report.txt"])
+
+        // The guest's listing, run here against the same files.
+        let listing = try await Shell().run(
+            ["/usr/bin/env", "HOME=\(base.path)", "/bin/sh", "-c", VMTaskExecution.listScript(marker: "MARK")],
+            cwd: base, timeout: 30)
+        XCTAssertEqual(
+            VMTaskExecution.parseListing(listing.stdout, marker: "MARK").map(\.path).sorted(),
+            [".gitignore", "report.txt"])
+    }
+
+    /// The guest is not trusted: a `.git` path it lists anyway is dropped on this Mac.
+    func testAGuestCannotListGitFiles() {
+        let listing = ["1 ./.git/config", "1 ./a/.Git/hooks/x", "1 ./.git", "1 ./.github/ok"].map { $0 + "\0" }.joined()
+        XCTAssertEqual(
+            VMTaskExecution.parseListing("MARK" + listing, marker: "MARK").map(\.path), [".github/ok"])
+    }
+
+    /// `network:` may not open the services of this Mac or its network by address.
+    func testNetworkRefusesBareLoopbackAndPrivateAddresses() throws {
+        func parse(_ host: String) throws -> [String] {
+            var partial = PartialConfig.PartialTask()
+            partial.name = "t"
+            partial.run = "true"
+            partial.isolation = "shared"
+            partial.network = [host]
+            return try ConfigLoader.parseTask(partial, key: "tasks[0]").network
+        }
+        for host in [
+            "localhost", "LocalHost", "api.localhost", "*.localhost", "127.0.0.1", "127.1", "0x7f000001",
+            "2130706433", "127.0.0.1.", "localhost.",
+        ] {
+            XCTAssertThrowsError(try parse(host), host)
+        }
+        for host in [
+            "10.0.0.1", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0",
+            "0", "224.0.0.1", "192.168.1.1:80", "0xa000001", "*.168.1.1",
+        ] {
+            XCTAssertThrowsError(try parse(host), host)
+        }
+        for host in [
+            "localhost:3000", "127.0.0.1:8080", "example.com", "*.example.com:443", "8.8.8.8", "172.32.0.1",
+            "10.example.com",
+        ] {
+            XCTAssertEqual(try parse(host), [host])
+        }
     }
 }

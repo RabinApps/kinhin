@@ -28,6 +28,8 @@ final class UICaptureTests: MainWindowTestCase {
         let tag: String
         let dark: Bool
         let rightToLeft: Bool
+        /// The window's width: the regular 1000pt, or the narrowest window (`ShellLayout.minWindowWidth`).
+        var width: CGFloat = 1000
     }
 
     private struct Page {
@@ -36,7 +38,7 @@ final class UICaptureTests: MainWindowTestCase {
         let height: CGFloat
         /// Also rendered in dark and right-to-left (the pages whose layout differs most).
         let allVariants: Bool
-        let show: () -> Void
+        let show: @MainActor () async -> Void
     }
 
     // MARK: - Test
@@ -44,32 +46,53 @@ final class UICaptureTests: MainWindowTestCase {
     func testCaptureEverything() async throws {
         try XCTSkipIf(outputFolder.isEmpty, "set KINHIN_CAPTURE_OUT (scripts/capture-ui.sh does) to render the screens")
         try FileManager.default.createDirectory(atPath: outputFolder, withIntermediateDirectories: true)
+        // The models build here look at tart, container and docker; a real one would reach this Mac's tools.
+        useFakeRuntimeProbes()
+        // A sheet's error path shows an alert, and a modal one would block the capture.
+        AlertKit.runModal = { _ in .alertFirstButtonReturn }
+        addTeardownBlock { @MainActor in AlertKit.runModal = { $0.runModal() } }
 
+        // The test sandbox replaces KINHIN_SUPPORT_DIR, so the script's sample config is copied into it.
+        if let sample = ProcessInfo.processInfo.environment["KINHIN_CAPTURE_CONFIG"] {
+            try? FileManager.default.removeItem(at: Paths.config)
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: sample), to: Paths.config)
+        }
+        // A fixture report: the live doctor probe would start the real tart, container and docker.
+        let report = DoctorReportBuilder(
+            host: HostResources(logicalCores: 10, memoryGB: 32, freeDiskGB: 200, arm64: true),
+            clt: .ok(version: "26.0"), tartHealth: .healthy, tartList: [], config: .missing,
+            authLoad: { _ in nil }, accountLoad: { _, _ in nil }, containerHealth: .ready, dockerHealth: .ready,
+            hostHealth: .ready)
+        window.models.ensureDiagnosticsModel().loadReport = { await report.build() }
         fleet.status = Self.demoStatus()
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
         try await seedTasks()
-        window.window?.orderBack(nil)
+        // The window stays off screen: an ordered window would appear over the user's work in every page size.
         guard let content = window.window?.contentView, let win = window.window else { return XCTFail("no window") }
 
         let variants = [
             Variant(tag: "light", dark: false, rightToLeft: false),
             Variant(tag: "dark", dark: true, rightToLeft: false),
             Variant(tag: "rtl", dark: false, rightToLeft: true),
+            Variant(tag: "compact-light", dark: false, rightToLeft: false, width: ShellLayout.minWindowWidth),
+            Variant(tag: "compact-rtl", dark: false, rightToLeft: true, width: ShellLayout.minWindowWidth),
         ]
         for variant in variants {
-            for page in pages where variant.tag == "light" || page.allVariants {
+            for page in pages where variant.tag.hasSuffix("light") || page.allVariants {
                 guard onlyPages?.contains(page.name) ?? true else { continue }
-                page.show()
+                await page.show()
                 // Lay the page out first: its models are created when it first renders, so there is nothing to wait for before.
-                layout(content, window: win, size: NSSize(width: 1000, height: page.height), variant: variant)
+                layout(content, window: win, size: NSSize(width: variant.width, height: page.height), variant: variant)
                 await waitForLoads()
                 await snap(
-                    content, window: win, size: NSSize(width: 1000, height: page.height),
+                    content, window: win, size: NSSize(width: variant.width, height: page.height),
                     name: "\(page.name)-\(variant.tag)", variant: variant)
             }
         }
-        for variant in variants.prefix(2) { await captureWizard(variant) }
+        for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
+            await captureWizard(variant)
+        }
         for variant in variants.prefix(2) { await captureSheets(variant) }
         captureMenus()
     }
@@ -106,7 +129,16 @@ final class UICaptureTests: MainWindowTestCase {
         model.store = store
         model.daemonProbe = { true }
         let isolation = window.models.ensureIsolationModel()
-        isolation.configURL = config
+        // Its own copy, so the Accounts card shows a refused and a `shared` account without changing other pages.
+        let isolationConfig = root.appendingPathComponent("isolation.yaml")
+        try FileManager.default.copyItem(at: config, to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "ado", forge: .azuredevops, scope: "Default", instance: "https://dev.azure.com/acme"),
+            to: isolationConfig)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "team", forge: .bitbucket, scope: "acme", isolation: .shared), to: isolationConfig)
+        isolation.configURL = isolationConfig
+        isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }
@@ -123,6 +155,7 @@ final class UICaptureTests: MainWindowTestCase {
           - name: sync-assets
             run: ./sync.sh
             runtime: sandboxed
+            isolation: shared
             schedule: { every: 6h }
           - name: legacy-script
             run: ./legacy.sh
@@ -134,10 +167,69 @@ final class UICaptureTests: MainWindowTestCase {
 
         """
 
+    /// Fixed, so the screens do not depend on what is installed on the Mac that renders them.
+    private nonisolated static func sandboxUsers(installed: Bool) -> SandboxUserReadiness {
+        guard installed else {
+            return SandboxUserReadiness(
+                status: SandboxUserStatus(installed: false, ok: false, fix: SandboxUserStatus.installCommand),
+                toolProblems: [
+                    "srt is not installed where the sandbox users can reach it (/usr/local or /opt/homebrew)"
+                ])
+        }
+        let users = [
+            SandboxUserStatus.User(name: "_kinhinsb1", uid: 450, busy: false),
+            SandboxUserStatus.User(name: "_kinhinsb2", uid: 451, busy: true),
+        ]
+        return SandboxUserReadiness(status: SandboxUserStatus(installed: true, ok: true, users: users))
+    }
+
     private static func sampleForm() -> NewTaskForm {
         let form = NewTaskForm()
         form.name = "nightly-backup"
         form.command = "./scripts/backup.sh --target s3"
+        return form
+    }
+
+    /// The sheet after a file was analyzed, with a check that found one tool missing: the states the redesign adds.
+    private static func sampleAnalyzedForm() -> NewTaskForm {
+        analyzedForm(
+            report: TaskCheckReport(
+                task: "nvmrc", runID: "a91c2b3d", checkedAt: Date(),
+                tools: [
+                    .init(command: "node", state: .found, version: "v20.11.1"),
+                    .init(command: "pnpm", state: .missing),
+                ], runStatus: .failed, runExitCode: 127, logTail: "sh: pnpm: command not found"))
+    }
+
+    /// The same sheet when the run failed before the probe could report any tool, so the rows say `unknown`.
+    private static func sampleNotProbedForm() -> NewTaskForm {
+        analyzedForm(report: notProbedReport(task: "nvmrc"))
+    }
+
+    /// A check whose run failed before the probe, so every row says `unknown` and the summary says so too.
+    private static func notProbedReport(task: String) -> TaskCheckReport {
+        TaskCheckReport(
+            task: task, runID: "c8d41a2e", checkedAt: Date(),
+            tools: [
+                .init(command: "node", state: .unknown),
+                .init(command: "pnpm", state: .unknown),
+            ], runStatus: .failed, runExitCode: nil, logTail: "cloning from tahoe-base")
+    }
+
+    private static func analyzedForm(report: TaskCheckReport) -> NewTaskForm {
+        let form = NewTaskForm()
+        form.apply(
+            TaskAnalysis(
+                source: "/Users/alex/Projects/acme-web/.nvmrc", name: "nvmrc",
+                run: "# kinhin: copied from .nvmrc\n20", runtime: .container, image: "kinhin-ci-linux",
+                isolation: .strict, profile: .node, network: [], timeout: 1_800, languages: ["JavaScript"],
+                tools: [
+                    .init(command: "node", spec: "node@20", verify: "node --version", source: ".nvmrc"),
+                    .init(command: "pnpm", spec: "pnpm@9", verify: "pnpm --version", source: "packageManager"),
+                ], warnings: ["Full Xcode is needed: prepare the image from a base that includes it."]))
+        form.command = "pnpm install --frozen-lockfile\npnpm test"
+        form.checkStarted()
+        form.checkFinished(report, error: nil)
         return form
     }
 
@@ -154,6 +246,14 @@ final class UICaptureTests: MainWindowTestCase {
             Page(name: "tasks-detail", height: 1500, allVariants: false) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select("nightly-backup")
+            },
+            Page(name: "tasks-detail-not-probed", height: 1500, allVariants: false) {
+                tabs.select(.tasks)
+                guard let model = self.window.models.tasksModel else { return }
+                let report = Self.notProbedReport(task: "nightly-backup")
+                model.check = { _ in report }
+                model.select("nightly-backup")
+                await model.checkSelected()
             },
             Page(name: "isolation", height: 2200, allVariants: true) { tabs.select(.isolation) },
             Page(name: "diag-isolation", height: 800, allVariants: false) { tabs.showDiagnostics(.isolation) },
@@ -175,22 +275,21 @@ final class UICaptureTests: MainWindowTestCase {
         model.connect.hasStoredToken = { _ in false }
         model.mac.configURL = Paths.config
         model.mac.autoEnableLinuxRuntime = false
-        let host = NSHostingView(rootView: WizardView(model: model))
+        // The shell passes the window class down; on its own the wizard has to be told.
+        let compact = variant.width < ShellLayout.compactBreakpoint
+        let host = NSHostingView(rootView: WizardView(model: model).environment(\.isCompactWindow, compact))
         host.sizingOptions = []
         let wizardWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 820, height: 900), styleMask: [.titled], backing: .buffered,
+            contentRect: NSRect(x: 0, y: 0, width: min(variant.width, 820), height: 900), styleMask: [.titled],
+            backing: .buffered,
             defer: false)
         wizardWindow.contentView = host
-        // The first screen (Single host / Multi-host) comes before step 1.
-        await snap(
-            host, window: wizardWindow, size: NSSize(width: 820, height: 640), name: "wizard0-\(variant.tag)",
-            variant: variant)
         // Jump to each step: Continue is blocked until a forge is connected, so `next()` would stay on step 1.
         let steps: [(WizardModel.Step, CGFloat)] = [(.connect, 900), (.mac, 1100), (.review, 900)]
         for (index, (step, height)) in steps.enumerated() {
             model.show(step)
             await snap(
-                host, window: wizardWindow, size: NSSize(width: 820, height: height),
+                host, window: wizardWindow, size: NSSize(width: min(variant.width, 820), height: height),
                 name: "wizard\(index + 1)-\(variant.tag)", variant: variant)
         }
     }
@@ -237,11 +336,37 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
-        sheets += await relaySheets()
-        sheets.append(("new-task", AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task",
+                AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         let unisolated = Self.sampleForm()
         unisolated.mode = .unisolated
-        sheets.append(("new-task-none", AnyView(NewTaskSheet(form: unisolated, add: {}, cancel: {}))))
+        sheets.append(
+            (
+                "new-task-none",
+                AnyView(NewTaskSheet(form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        let sandboxed = Self.sampleForm()
+        sandboxed.mode = .sandboxed
+        sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }
+        sheets.append(
+            (
+                "new-task-sandboxed",
+                AnyView(NewTaskSheet(form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        sheets.append(
+            (
+                "new-task-analyzed",
+                AnyView(NewTaskSheet(form: Self.sampleAnalyzedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
+        sheets.append(
+            (
+                "new-task-not-probed",
+                AnyView(
+                    NewTaskSheet(form: Self.sampleNotProbedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+            ))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }
             let host = NSHostingView(rootView: view)
@@ -256,42 +381,6 @@ final class UICaptureTests: MainWindowTestCase {
                 host, window: sheetWindow, size: NSSize(width: max(fit.width, 300), height: max(fit.height, 200)),
                 name: "sheet-\(name)-\(variant.tag)", variant: variant)
         }
-    }
-
-    /// The Kinhin Relay surfaces against a fake relay (design: the relay frames on Setup & Menu, Accounts, Fleet and
-    /// Settings): the welcome choice, the signed-in card, the Fleet card and both sign-in sheets.
-    private func relaySheets() async -> [(String, AnyView)] {
-        let backend = FakeRelayBackend()
-        backend.state.withLock {
-            $0.accounts = [AccountConfig(name: "relay", forge: .kinhinRelay, scope: "m_1")]
-            $0.tokens = ["relay": "kmt_1"]
-        }
-        let relay = backend.model()
-        relay.reload()
-        for _ in 0..<100 where relay.load != .loaded { await settle(0.02) }
-        let busy = RelayAccountStatus(
-            account: "relay", connected: true, paused: false, pausedBy: nil, queued: 0, running: 1, waiting: 3,
-            spilledLastHour: 2, error: nil, oldestWaitingSince: Date().addingTimeInterval(-240))
-        let wizard = WizardModel(relay: FakeRelayBackend().model())
-        let holding = FakeRelayBackend()
-        holding.state.withLock { $0.holdsSignIn = true }
-        let waiting = holding.model()
-        waiting.signInHosted()
-        for _ in 0..<100 where !waiting.showsSignInSheet { await settle(0.02) }
-        let selfHost = FakeRelayBackend().model()
-        selfHost.startSelfHost()
-        return [
-            ("relay-choice", AnyView(RelayChoiceView(wizard: wizard).frame(width: 820, height: 640))),
-            ("relay-account", AnyView(RelayAccountCard(model: relay).frame(width: 760))),
-            (
-                "relay-fleet",
-                AnyView(
-                    RelayFleetCard(status: busy, server: "relay.kinhin.dev", onRaiseCapacity: {}).frame(width: 760))
-            ),
-            ("relay-settings", AnyView(RelaySettingsCards(model: relay).frame(width: 760))),
-            ("relay-code", AnyView(RelayCodeSheet(model: waiting))),
-            ("relay-self-host", AnyView(RelaySelfHostSheet(model: selfHost))),
-        ]
     }
 
     /// The menu bar menu as text (an NSMenu has no offscreen render): one `menu-<state>.txt` per fleet state, hidden

@@ -8,10 +8,13 @@ final class FleetEdgeTests: XCTestCase {
     /// Free disk the disk guard sees (tests move it between passes).
     private final class FreeDisk: Sendable {
         private let gb = Mutex(testHost.freeDiskGB)
-        /// Runs on each read, so a test can act in the middle of a pass.
-        let onRead = Mutex<(@Sendable () -> Void)?>(nil)
+        /// Runs on each read, so a test can act in the middle of a pass. Boxed, so the lock does not rewrap it.
+        struct Hook: Sendable {
+            let run: @Sendable () -> Void
+        }
+        let onRead = Mutex<Hook?>(nil)
         var value: Int {
-            onRead.withLock { $0 }?()
+            onRead.withLock { $0 }?.run()
             return gb.withLock { $0 }
         }
         func set(_ value: Int) { gb.withLock { $0 = value } }
@@ -231,7 +234,7 @@ final class FleetEdgeTests: XCTestCase {
         github.queueDepth = 2
         let engine = makeEngine(tart: FakeTart(), github: github, ssh: FakeSSH())
         freeDisk.onRead.withLock { hook in
-            hook = { [weak engine] in engine?.runState.withLock { $0.drainHold = DrainHold() } }
+            hook = .init(run: { [weak engine] in engine?.runState.withLock { $0.drainHold = DrainHold() } })
         }
 
         try await engine.reconcileOnce()

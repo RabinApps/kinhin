@@ -52,6 +52,12 @@ struct LinuxContainerCLI: Sendable {
     var keepsDockerState = false
     /// The image copes with a read-only root filesystem (`ContainerHardening.readOnlyRoot`). No baked image does yet.
     var readOnlyRootSupported = false
+    /// Set when this pool may not start a `strict` container at all.
+    var strictRefusal: StrictRefusal?
+    /// Gives each `strict` container a network of its own; nil = this CLI's containers stay on its default network.
+    var networks: ContainerNetworks?
+    /// Keeps each `strict` container off this machine, the LAN and other private ranges; nil = none (tests).
+    var firewall: GuestFirewall?
     /// Private cache layers; nil = live ones over `shell`.
     var cacheLayerStore: ToolchainCacheLayers?
 
@@ -63,9 +69,13 @@ struct LinuxContainerCLI: Sendable {
 
     /// Starts the runner container (or restarts an existing one: recovery).
     func provision(id: String, route: RepoRoute, extraRunFlags: [String] = []) async throws {
+        let isStrict = route.isolation.mode == .strict
+        if isStrict, let strictRefusal { throw strictRefusal }
         if try await containerIDs(all: true).contains(id) {
             Log.info(id, "container already exists; starting it (recovery)")
             try await require(run([bin, "start", id]), "starting container \(id)")
+            // A new network namespace has none of the rules, and an earlier build may have made it without them.
+            if isStrict { try await enforceFirewall(id) }
             return
         }
         let shape = ["\(cpus) vCPU", "\(memoryBytes / 1_073_741_824) GB"] + [dialect.shapeNote].compactMap { $0 }
@@ -94,17 +104,40 @@ struct LinuxContainerCLI: Sendable {
         let hardening = ContainerHardening.resolve(
             policy: route.isolation, startsDocker: startsDocker, readOnlyRootSupported: readOnlyRootSupported,
             extraFlags: dialect.hardeningFlags)
-        if let hardening {
-            argv += hardening.arguments
-        } else if route.isolation.hardenContainers {
-            Log.warn(id, "isolation: strict, but this pool runs Docker inside the container: it keeps its capabilities")
-        }
+        if let hardening { argv += hardening.arguments }
+        // Before the container: without its firewall and its own network a strict one does not start.
+        if isStrict, let firewall { argv += try await firewall.runFlags() }
+        let network = isStrict ? networks : nil
+        if let network { argv += ["--network", try await network.create(for: id)] }
         argv += [
             "--rm",  // a container that stops (crash, engine kill) removes itself
             image,
             "/bin/bash", "-lc", "while true; do sleep 3600; done",
         ]
-        try await require(run(argv), "starting a container from \(image)")
+        do {
+            try await require(run(argv), "starting a container from \(image)")
+        } catch {
+            // Teardown and the orphan sweep come back to one this cannot remove (a half-made container holds it).
+            await bestEffortAsync(id, "removing its network") {
+                try await withoutCancellation { try await network?.remove(for: id) }
+            }
+            throw error
+        }
+        if isStrict { try await enforceFirewall(id) }
+    }
+
+    /// Loads and checks the firewall of the running container `id`; one it does not hold in is removed, and the
+    /// error thrown: nothing of a job may run in it.
+    private func enforceFirewall(_ id: String) async throws {
+        guard let firewall else { return }
+        do {
+            try await firewall.enforce(id)
+        } catch {
+            await bestEffortAsync(id, "removing the container its firewall does not hold in") {
+                try await withoutCancellation { try await teardown(id: id) }
+            }
+            throw error
+        }
     }
 
     // MARK: - Registration
@@ -174,6 +207,7 @@ struct LinuxContainerCLI: Sendable {
                 || result.stderr.localizedCaseInsensitiveContains("not found")
             if !gone { try require(result, "removing container \(id)") }
             await cacheLayers.discard(id: id)
+            try await networks?.remove(for: id)
         } catch is CancellationError {
             return
         } catch {
@@ -231,6 +265,32 @@ struct LinuxContainerCLI: Sendable {
             Log.warn(dialect.tag, "could not list image sizes: \(error.localizedDescription)")
             return [:]
         }
+    }
+
+    /// Which containers run from which image, from the CLI's own listing of every container, stopped ones too and
+    /// whoever made them (`arguments`, parsed by the runtime into `(container, image reference)` pairs). Keyed by every
+    /// name the image can be listed under (`referenceForms`). Throws when the CLI fails: "nobody uses it" would be a guess.
+    func containerImageUsers(
+        arguments: [String], parse: (String) throws -> [(container: String, image: String)]
+    ) async throws -> [String: [String]] {
+        let result = try await run([bin] + arguments)
+        try require(result, "listing containers")
+        var users: [String: [String]] = [:]
+        for (container, image) in try parse(result.stdout) {
+            for form in Self.referenceForms(image) { users[form, default: []].append(container) }
+        }
+        return users.mapValues { Array(Set($0)).sorted() }
+    }
+
+    /// The names one image reference can be listed under: the reference itself, with and without a registry or
+    /// `library/` prefix, and with the implied `:latest` spelled out (`docker ps` prints `alpine`, `docker images` `alpine:latest`).
+    static func referenceForms(_ reference: String) -> [String] {
+        var forms = AppleContainerRuntime.nameForms(of: reference)
+        let last = reference.split(separator: "/").last.map(String.init) ?? reference
+        if !last.contains(":"), !last.contains("@") {
+            forms += forms.map { $0 + ":latest" }
+        }
+        return forms
     }
 
     /// A byte count as whole GB, rounded to nearest but never 0 for an image

@@ -87,7 +87,12 @@ RUNNING:
     relay jobs [ID]                         A week of this Mac's Relay jobs, or one job's steps
     relay feedback MESSAGE                  Send feedback or a crash report to Kinhin Relay
     relay cache [clear]                     Show the Relay jobs' caches on this Mac, or clear them
+    sandbox install                         Create the sandbox users (run with sudo)
+    sandbox uninstall                       Remove what install created (run with sudo)
+    sandbox status                          Whether the sandbox users are usable
     task add NAME                           Add a task to the config
+    task analyze PATH                       Suggest a task from a file or folder
+    task check NAME|PATH                    Run a task once and report the tools it needs
     task list                               Tasks, their schedules and last runs
     task run NAME                           Run a task now
     task logs NAME                          The log of a task's latest (or chosen) run

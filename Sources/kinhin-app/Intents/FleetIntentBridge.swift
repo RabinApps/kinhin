@@ -56,7 +56,7 @@ struct AppFleetIntentBridge: FleetIntentBridge {
     /// Capacity tab's Apply runs (including the not-set-up check).
     func setAutoResume(_ on: Bool) async throws { try await fleet.setAutoResumePolicy(on) }
 
-    func doctor() async -> DoctorReport { await DoctorReportBuilder().build() }
+    func doctor() async -> DoctorReport { await DoctorReportBuilder.forApp().build() }
 }
 
 /// Swappable so tests can drive the intents without an `AppDelegate`.

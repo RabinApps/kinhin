@@ -31,10 +31,15 @@ public struct AccountConfig: Sendable, Equatable, Codable {
     /// classic REST workflow-runs poller (today's default); present enables the
     /// actions/scaleset-style message API path.
     public var scaleSet: ScaleSetConfig?
+    /// `isolation:` for this account's runners; nil = the fleet's. It is the account's own base mode, so one account
+    /// can be `shared` (an Azure DevOps pool or Bitbucket workspace that only runs jobs you trust) while the rest of
+    /// the fleet stays `strict`. A project or route override that is stricter still tightens it.
+    public var isolation: IsolationMode?
 
     public init(
         name: String, forge: ForgeID, scope: String, instance: String? = nil, labels: [String]? = nil,
-        allowInsecureHTTP: Bool? = nil, scaleSet: ScaleSetConfig? = nil
+        allowInsecureHTTP: Bool? = nil, scaleSet: ScaleSetConfig? = nil,
+        isolation: IsolationMode? = nil
     ) {
         self.name = name
         self.forge = forge
@@ -43,6 +48,19 @@ public struct AccountConfig: Sendable, Equatable, Codable {
         self.labels = labels
         self.allowInsecureHTTP = allowInsecureHTTP
         self.scaleSet = scaleSet
+        self.isolation = isolation
+    }
+
+    /// This entry pointed at another scope or server, keeping what was not edited. An opt-in that was about the old
+    /// target does not follow it: `allow_insecure_http` is dropped with the old server, and an `isolation:` looser than
+    /// `strict` (the user's word that what the account runs is trusted) with the old scope or server.
+    public func retargeted(scope: String, instance: String?) -> AccountConfig {
+        var account = self
+        account.scope = scope
+        account.instance = instance
+        if instance != self.instance { account.allowInsecureHTTP = nil }
+        if (scope != self.scope || instance != self.instance), isolation != .strict { account.isolation = nil }
+        return account
     }
 
     /// True when this account's instance is a plain `http://` URL to a host
@@ -53,7 +71,7 @@ public struct AccountConfig: Sendable, Equatable, Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, forge, scope, instance, labels
+        case name, forge, scope, instance, labels, isolation
         case allowInsecureHTTP = "allow_insecure_http"
         case scaleSet = "scale_set"
     }

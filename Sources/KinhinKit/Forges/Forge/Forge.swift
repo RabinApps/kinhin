@@ -107,7 +107,9 @@ public enum ForgeExitSemantics: Sendable {
     /// the instance goes once every runner has come and gone.
     case deregisters
     /// Runner daemons stay registered (Gitea family): "busy, then idle for a
-    /// grace period" is the job-done signal.
+    /// grace period" is the job-done signal. A `strict` Gitea/Forgejo runner is
+    /// removed by a server that supports it (`removesOneJobRunners`), which ends
+    /// the watch too.
     case idleGrace
 }
 
@@ -132,6 +134,15 @@ public protocol Forge: Sendable {
     var registration: ForgeRegistration { get }
     /// How the engine detects that an ephemeral instance is finished.
     var exitSemantics: ForgeExitSemantics { get }
+    /// Whether the server removes a `strict` instance's runner once its one job ends, so a registered runner that is
+    /// gone from the list has finished, even if no poll ever saw it online. Only for `.idleGrace` forges.
+    var removesOneJobRunners: Bool { get }
+
+    /// False when the server cannot hold a `strict` runner to one job, so `strict` starts none for this account; nil
+    /// when the forge always can, or nobody knows yet.
+    var runnersLimitedToOneJob: Bool? { get }
+    /// A registration showed that the server cannot.
+    func markRunnersNotLimitedToOneJob()
     /// Whether queued jobs carry a useful per-repo breakdown (org/group
     /// scopes; a single-repo scope's breakdown would carry no information).
     var attributesByRepo: Bool { get }
@@ -165,6 +176,10 @@ public protocol Forge: Sendable {
     /// listener's `JobCompleted`). A short job can start and end between two runner-list reads, so
     /// the list alone never shows the runner; this is the evidence it ran. Empty by default.
     func runnersReportedFinished(_ names: [String]) async -> Set<String>
+    /// For an instance that serves exactly one job (`isolation: strict`): closes `runners`, which are its own, to
+    /// further jobs and removes the ones whose job is done, returning the removed ids. For forges whose runner stays
+    /// registered after its job when the job can read its credential. Empty by default.
+    func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String>
     func deleteRunner(id: String) async throws
     /// Jobs waiting for a runner (per-repo attribution when the API gives it).
     func queuedJobs() async throws -> [ForgeJob]
@@ -210,6 +225,10 @@ public protocol ForgeWithQueuedJobs: Forge {
 }
 
 extension Forge {
+    var removesOneJobRunners: Bool { false }
+    var runnersLimitedToOneJob: Bool? { nil }
+    func markRunnersNotLimitedToOneJob() {}
+
     func mintRegistrationTokenExpiring() async throws -> (token: String, expiresAt: Date?) {
         (try await mintRegistrationToken(), nil)
     }
@@ -217,6 +236,8 @@ extension Forge {
     func unlistedRunnerActivity(fresh: Bool) async throws -> Int? { nil }
 
     func runnersReportedFinished(_ names: [String]) async -> Set<String> { [] }
+
+    func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> { [] }
 
     func freshRunners() async throws -> [ForgeRunner] { try await runners() }
 

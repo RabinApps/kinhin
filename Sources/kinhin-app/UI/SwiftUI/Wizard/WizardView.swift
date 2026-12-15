@@ -3,6 +3,7 @@ import SwiftUI
 /// The first-run wizard: a step header, the current step's form, and a
 /// Skip / Back / Continue footer.
 struct WizardView: View {
+    @Environment(\.isCompactWindow) private var isCompact
     let model: WizardModel
 
     var body: some View {
@@ -55,6 +56,16 @@ struct WizardView: View {
     /// Skip / Open config / Back / Continue, with what blocks Continue said
     /// beside the disabled button instead of leaving it silently inert.
     private var footer: some View {
+        VStack(alignment: .trailing, spacing: Spacing.sm) {
+            // A narrow window has no room for the note between the buttons: it gets its own line.
+            if isCompact, !model.canContinue {
+                blockerNote
+            }
+            footerButtons
+        }
+    }
+
+    private var footerButtons: some View {
         HStack(spacing: 8) {
             if model.canSkip {
                 Button(model.skipTitle) { model.skip() }
@@ -66,7 +77,7 @@ struct WizardView: View {
                     .accessibilityIdentifier("wizard-open-config")
             }
             Spacer()
-            if !model.canContinue {
+            if !isCompact, !model.canContinue {
                 blockerNote
             }
             Button("Back") { model.back() }

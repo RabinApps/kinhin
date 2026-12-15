@@ -6,7 +6,7 @@ import SwiftUI
 /// execution via `LocalWorkflowRunner`) before pushing to the forge.
 struct WorkflowTestView: View {
     @State private var selectedJob: String?
-    static let size = CGSize(width: 620, height: 560)
+    static let size = CGSize(width: 600, height: 560)
 
     let model: WorkflowTestModel
     let onClose: () -> Void

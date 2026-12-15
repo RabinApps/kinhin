@@ -1,9 +1,9 @@
 import KinhinKit
 import SwiftUI
 
-/// How wide a `Card` is: the fixed form width of the existing screens, or as wide as its column.
+/// How wide a `Card` is: up to the form width of the existing screens, or as wide as its column.
 enum CardLayout {
-    /// `FormMetrics.width` (680). The existing forms are laid out for it.
+    /// At most `FormMetrics.width` (680), narrower in a narrower column.
     case form
     /// Fills the column it sits in (the design's "fill + max width" cards).
     case fill
@@ -65,8 +65,7 @@ struct Card<Content: View, Trailing: View>: View {
             content
         }
         .padding(Spacing.lg)
-        .frame(width: layout == .form ? FormMetrics.width : nil, alignment: .leading)
-        .frame(maxWidth: layout == .fill ? .infinity : nil, alignment: .leading)
+        .frame(maxWidth: layout == .form ? FormMetrics.width : .infinity, alignment: .leading)
         .formSurface(cornerRadius: Radius.xl)
     }
 }
@@ -160,8 +159,7 @@ struct CollapsibleFormCard<Content: View>: View {
             }
         }
         .padding(Spacing.lg)
-        .frame(width: layout == .form ? FormMetrics.width : nil, alignment: .leading)
-        .frame(maxWidth: layout == .fill ? .infinity : nil, alignment: .leading)
+        .frame(maxWidth: layout == .form ? FormMetrics.width : .infinity, alignment: .leading)
         .formSurface(cornerRadius: Radius.xl)
     }
 }

@@ -174,9 +174,12 @@ is refused until you `kinhin stop` (a runner VM or a leftover bake scratch VM is
 `kinhin image prepare` again before the fleet can run from it.
 
 `kinhin image prune` is the whole-machine sweep in one confirmed pass: it clears every stale derived-image record
-(the index remembers an image tart no longer has) and deletes the local images nothing uses. Configured images, every
-`base_image:`, and anything a runner is using are never candidates — in-use images are listed as kept and the rest of
-the sweep proceeds without them. A runtime whose images could not be listed is skipped and said so, never swept blind.
+(the index remembers an image tart no longer has) and deletes the local images nothing uses. It looks at every local
+image of each runtime, not only the ones kinhin built. Configured images, every `base_image:`, anything a runner is
+using, images any other container runs from (stopped ones too, whoever started them), and the images `isolation: strict`
+needs (the firewall images at their current tags, Apple's init image) are never candidates — in-use images are listed as
+kept and the rest of the sweep proceeds without them. The space estimate counts tart tags that link to one stored copy
+once, and not at all while an image that stays holds that copy. A runtime whose images could not be listed is skipped and said so, never swept blind.
 
 You don't have to remember that, though: when unused images are wasting disk, `kinhin doctor` says so — a `prune:` row
 under its `images:` row with the count, the reclaimable space and the command, the app's Diagnostics tab shows the
@@ -194,8 +197,10 @@ when `isolation:` is unset (unreleased, see [Isolation](isolation.md)), requires
 tart_softnet: true # boots runner VMs with `tart run --net-softnet`
 ```
 
-Each VM can then reach the internet but not its neighbours or your local network. Softnet needs a one-time setup,
-which `kinhin setup repair softnet` does for you; by hand it is:
+Each VM can then reach the internet but not its neighbours or your local network. It can still reach ports on this Mac
+through its gateway. A `strict` VM cannot: kinhin adds Softnet rules that block the Mac and multicast, keeping DNS, DHCP
+and the Mac's own connections. Those rules need a current Softnet (checked with 0.26.0); an older one does not boot the
+VM, and `kinhin doctor` says to upgrade it. Softnet needs a one-time setup:
 
 ```bash
 brew install openai/tools/softnet
@@ -289,7 +294,7 @@ runners registered and idle, so one is always listed for these labels, even whil
 
 #### Docker inside container runners
 
-`docker: true` under `container:` gives every runner container its own Docker daemon, so jobs can run `docker run`,
+Needs `isolation: shared`; `strict`, the default, refuses it. `docker: true` under `container:` gives every runner container its own Docker daemon, so jobs can run `docker run`,
 `docker build` (with buildx), `docker compose`, published ports and networks. Each runner starts with every Linux
 capability (`--cap-add ALL`), which dockerd needs for its iptables chains; before the runner registers, kinhin remounts
 `/proc/sys` read-write (Apple container mounts it read-only, and dockerd writes `net.ipv4.ip_forward`), starts
@@ -399,7 +404,18 @@ trust alike, never on a pool that runs pull requests from forks. Apple container
 default, do not use the volume: set `isolation: shared` for pools that should ([Isolation](isolation.md)). Images baked into the runner image's own
 `/var/lib/docker` are hidden by the volume.
 
+#### The network under `strict`
+
+A `strict` runner container (Apple `container`, or Docker on a Linux host) reaches public IPv4 addresses only: not this
+machine, your LAN, a VPN or other containers, and it resolves names through public DNS. A self-hosted forge or a mirror
+on a private address needs `isolation: shared`. kinhin builds the firewall image on first use (about 80 MB downloaded)
+and needs Apple `container` 1.7 or later for it (checked with 1.7.1 only). Details and limits:
+[Isolation](isolation.md#the-network-of-a-strict-container).
+
 #### Extra `container run` flags
+
+Under `strict`, the default, a flag that widens the container's access stops the pool from starting
+([Isolation](isolation.md#what-strict-does-not-change)).
 
 `flags:` under `container:` appends arguments to the `container run` that starts each runner container, after kinhin's
 own flags and before the image. Give each flag and each value as its own list element (`["--shm-size", "2g", "--dns",

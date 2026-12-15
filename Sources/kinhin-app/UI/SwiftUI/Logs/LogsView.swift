@@ -23,23 +23,26 @@ struct LogsView: View {
 
     var body: some View {
         VStack(spacing: Spacing.sm + 2) {
-            HStack(spacing: Spacing.md) {
-                TextField("Search logs (message, component, level)", text: $model.query)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 380)
-                    .accessibilityLabel("Search logs")
-                Picker("Level", selection: $model.minLevel) {
-                    ForEach(LogsModel.levels, id: \.level) { item in
-                        Text(verbatim: item.title).tag(item.level)
+            Reflow { stacked in
+                if stacked {
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        search
+                        HStack(spacing: Spacing.md) {
+                            levelPicker
+                            follow
+                            Spacer(minLength: Spacing.sm)
+                            status
+                        }
+                    }
+                } else {
+                    HStack(spacing: Spacing.md) {
+                        search.frame(minWidth: 240, maxWidth: 380)
+                        levelPicker
+                        follow
+                        Spacer(minLength: Spacing.sm)
+                        status
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityLabel("Filter by log level")
-                Toggle("Follow", isOn: $model.follow)
-                Spacer(minLength: Spacing.sm)
-                HintText(verbatim: model.statusText)
             }
             LogTextView(
                 text: model.text, appended: model.appended, revision: model.revision,
@@ -49,6 +52,32 @@ struct LogsView: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.md))
             .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(Palette.separator, lineWidth: 1))
         }
+    }
+
+    private var search: some View {
+        TextField("Search logs (message, component, level)", text: $model.query)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("Search logs")
+    }
+
+    private var levelPicker: some View {
+        Picker("Level", selection: $model.minLevel) {
+            ForEach(LogsModel.levels, id: \.level) { item in
+                Text(verbatim: item.title).tag(item.level)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel("Filter by log level")
+    }
+
+    private var follow: some View {
+        Toggle("Follow", isOn: $model.follow).fixedSize()
+    }
+
+    private var status: some View {
+        HintText(verbatim: model.statusText).lineLimit(1)
     }
 }
 

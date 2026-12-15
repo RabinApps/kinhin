@@ -6,7 +6,7 @@ import Foundation
 /// `strict` is the safe tier for code you do not trust; `shared` is today's behaviour (several runners may share a
 /// guest); `off` is the explicit opt-out. The raw value of `off` is `none` in YAML; the Swift case is `off` so it can
 /// never be confused with `Optional.none`.
-public enum IsolationMode: String, Sendable, Equatable, CaseIterable {
+public enum IsolationMode: String, Sendable, Equatable, CaseIterable, Codable {
     case strict
     case shared
     case off = "none"
@@ -135,11 +135,16 @@ extension KinhinConfig {
     /// else the matching project, else the fleet-level `isolation:`. nil when none of them says.
     public func configuredIsolation(repository: String?, workflow: String? = nil) -> IsolationMode? {
         guard let repository else { return isolation }
+        return repositoryIsolation(repository: repository, workflow: workflow) ?? isolation
+    }
+
+    /// `configuredIsolation` without the fleet-level fallback: only a route or project that names `repository`.
+    func repositoryIsolation(repository: String, workflow: String? = nil) -> IsolationMode? {
         if let route = isolationRoute(for: repository, workflow: workflow), let mode = route.isolation { return mode }
         if let project = ProjectToolchainResolver.project(for: repository, in: projects), let mode = project.isolation {
             return mode
         }
-        return isolation
+        return nil
     }
 
     /// The policy for a job of `repository` with the given origin.

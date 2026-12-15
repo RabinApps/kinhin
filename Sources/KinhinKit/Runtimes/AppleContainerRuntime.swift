@@ -91,7 +91,26 @@ public struct AppleContainerRuntime: Runtime {
             image: image, cpus: cpus, memoryBytes: memoryBytes,
             poolRunFlags: Self.poolRunFlags(docker: docker, flags: flags), startsDocker: docker,
             buildsThroughBuildxBuilder: platform == .amd64, keepsDockerState: docker && buildCacheVolumes != nil,
-            cacheLayerStore: cacheLayers)
+            strictRefusal: strictRefusal, networks: networks, firewall: firewall, cacheLayerStore: cacheLayers)
+    }
+
+    /// Why this pool starts no `strict` container; nil when it can.
+    var strictRefusal: StrictRefusal? { StrictRefusal.containerPool(docker: docker, flags: flags) }
+
+    /// The private networks `strict` containers run on.
+    var networks: ContainerNetworks { ContainerNetworks(shell: shell, bin: bin) }
+
+    /// The firewall of `strict` containers: an init image.
+    var firewall: GuestFirewall {
+        GuestFirewall(method: .initImage, shell: shell, bin: bin, addresses: hostAddresses)
+    }
+
+    /// This Mac's addresses, which a `strict` container must not reach (tests inject).
+    var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
+
+    /// Removes the networks left by instances that no longer exist (`ContainerNetworks.sweep`).
+    func sweepOrphanNetworks(grace: TimeInterval, now: Date = Date(), owns: (String) -> Bool) async throws {
+        try await networks.sweep(grace: grace, now: now, owns: owns) { try await existingInstanceIDs() }
     }
 
     /// The runtime for one Apple container pool: its image, shape, Docker, flags and platform, the engine's shared
@@ -229,6 +248,42 @@ public struct AppleContainerRuntime: Runtime {
     /// rows then read "—", never a wrong number.
     public func localImageSizes() async -> [String: Int] {
         await cli.localImageSizes(arguments: ["image", "list", "--format", "json"], parse: Self.parseImageSizes)
+    }
+
+    /// The init image (vminit) the installed `container` release boots its VMs with; nil when it cannot be read.
+    public func initImageReference() async -> String? {
+        // A failed read only means the current init image is unknown, and the caller then keeps every firewall tag.
+        guard let result = try? await run([bin, "system", "property", "list", "--format", "json"], timeout: 60),
+            result.succeeded
+        else { return nil }
+        return GuestFirewallImages.vminitReference(in: result.stdout)
+    }
+
+    /// Image reference → ids of every container (any owner, any state) that runs from it. Throws when the CLI cannot
+    /// list its containers.
+    public func imageUsers() async throws -> [String: [String]] {
+        try await cli.containerImageUsers(
+            arguments: ["list", "--all", "--format", "json"], parse: Self.parseContainerImages)
+    }
+
+    /// `container list --format json` as `(id, image reference)` pairs. Pure so tests pin it.
+    static func parseContainerImages(_ text: String) throws -> [(container: String, image: String)] {
+        // Unreadable output is an error, not "no containers": the caller would then call every image unused.
+        guard let data = text.data(using: .utf8),
+            // Unreadable output falls to the throw below, never to "no containers".
+            let containers = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        else {
+            throw ContainerManagerError.commandFailed(
+                what: "container: listing containers", stderr: "could not read the output")
+        }
+        return containers.compactMap { container in
+            guard let configuration = container["configuration"] as? [String: Any],
+                let id = configuration["id"] as? String,
+                let image = configuration["image"] as? [String: Any],
+                let reference = image["reference"] as? String
+            else { return nil }
+            return (id, reference)
+        }
     }
 
     /// `container image list --format json` as whole GB: each entry's

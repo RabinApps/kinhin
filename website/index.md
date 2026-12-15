@@ -24,7 +24,7 @@ features:
     linkText: Why kinhin
   - icon: { src: /icons/clean.svg }
     title: Clean every time
-    details: Every job gets a fresh VM or container, deleted when the job ends. Nothing leaks between jobs.
+    details: By default, every job gets a fresh VM or container, deleted when the job ends.
     link: /guide/security
     linkText: Security
   - icon: { src: /icons/clean.svg }
@@ -34,7 +34,7 @@ features:
     linkText: Tasks
   - icon: { src: /icons/clean.svg }
     title: Isolation you can choose (unreleased)
-    details: A VM per job by default, a task sandbox or none, with the limits of each written down. Not tested against hostile code.
+    details: A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.
     link: /guide/isolation
     linkText: Isolation
   - icon: { src: /icons/forge.svg }

@@ -1,5 +1,6 @@
 import KinhinKit
 import Observation
+import SwiftUI
 
 /// A sheet over the main window. Logs and Diagnostics are not sheets any more: they are panes of the Diagnostics
 /// section.
@@ -37,13 +38,17 @@ final class MainTabsModel {
     private var requestedSection: MainSection = .fleet
     private(set) var diagnosticsPane: DiagnosticsPane = .health
     var sheet: MainSheet?
-    /// The sidebar is folded to its icon rail. Persisted across launches.
-    private(set) var sidebarCollapsed: Bool
+    /// The user's choice to fold the sidebar to its icon rail. Persisted across launches; a narrow window never changes it.
+    private(set) var sidebarFolded: Bool
+    /// The window is in the Compact class (narrower than `ShellLayout.compactBreakpoint`).
+    private(set) var isCompact = false
+    /// The sidebar shows as the icon rail: the user folded it, or the window is compact.
+    var sidebarCollapsed: Bool { sidebarFolded || isCompact }
 
     init(fleet: FleetController, models: WindowModels) {
         self.fleet = fleet
         self.models = models
-        sidebarCollapsed = models.prefs.bool(forKey: Self.sidebarCollapsedKey)
+        sidebarFolded = models.prefs.bool(forKey: Self.sidebarCollapsedKey)
         models.fleetModel.onNeedsSetup = { [weak self] in self?.showSetup() }
         models.fleetModel.onShowLogs = { [weak self] in self?.showDiagnostics(.logs) }
         models.fleetModel.onShowDiagnostics = { [weak self] in self?.showDiagnostics(.health) }
@@ -175,8 +180,15 @@ final class MainTabsModel {
     static let sidebarCollapsedKey = "advancedSidebarCollapsed"
 
     func toggleSidebar() {
-        sidebarCollapsed.toggle()
-        models.prefs.set(sidebarCollapsed, forKey: Self.sidebarCollapsedKey)
+        guard !isCompact else { return }  // the rail is forced; the toggle is disabled until the window widens
+        sidebarFolded.toggle()
+        models.prefs.set(sidebarFolded, forKey: Self.sidebarCollapsedKey)
+    }
+
+    /// Called with the window's content width whenever it changes.
+    func windowWidthChanged(_ width: CGFloat) {
+        let compact = width < ShellLayout.compactBreakpoint
+        if compact != isCompact { isCompact = compact }
     }
 
     // MARK: - Health probe

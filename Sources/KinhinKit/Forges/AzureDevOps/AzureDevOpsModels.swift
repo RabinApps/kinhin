@@ -79,6 +79,8 @@ public struct AzureDevOpsAgent: Decodable, Sendable, Equatable {
     /// "online" or "offline".
     public let status: String?
     let assignedRequest: RequestRef?
+    /// The last job the agent finished; nil while it has run none.
+    let lastCompletedRequest: RequestRef?
     /// Azure's `enabled` flag; a disabled agent is never given a job. Absent counts as enabled.
     let enabled: Bool?
     /// Only present when listed with `includeCapabilities`.
@@ -104,8 +106,9 @@ public struct AzureDevOpsAgent: Decodable, Sendable, Equatable {
 
     init(
         id: Int, name: String, status: String? = "online", assignedRequestID: Int64? = nil,
-        userCapabilities: [String: String]? = nil, enabled: Bool? = nil
+        userCapabilities: [String: String]? = nil, enabled: Bool? = nil, lastCompletedRequestID: Int64? = nil
     ) {
+        self.lastCompletedRequest = lastCompletedRequestID.map(RequestRef.init(requestId:))
         self.id = id
         self.name = name
         self.enabled = enabled

@@ -84,6 +84,14 @@ public enum RuntimeKind: String, CaseIterable, Sendable, CustomStringConvertible
         }
     }
 
+    /// Runs `script` in a container instance as root, for a test that looks at a guest from outside its job.
+    public func exec(_ instance: String, _ script: String) async throws -> String {
+        guard isContainer else { throw E2EError.unavailable("exec is for container runtimes") }
+        let result = try await Shell.run(
+            self == .docker ? "docker" : "container", ["exec", instance, "bash", "-c", script], timeout: 120)
+        return result.output
+    }
+
     var imageFlags: [String] {
         switch self {
         case .docker: return ["--docker"]
@@ -147,6 +155,9 @@ public struct FleetConfig: Sendable {
         ]
         switch runtime {
         case .docker:
+            // A Mac refuses the Docker runtime under `isolation: strict` (the default); a Linux host keeps it.
+            // There the host is a Docker VM, whose memory the default reserve would eat.
+            lines += E2E.linuxHost ? ["reserve:", "  cpu: 1", "  memory_gb: 1"] : ["isolation: shared"]
             lines += [
                 "runtimes:", "  default: docker", "docker:", "  image: \"\(image)\"", "  base_image: \"ubuntu:24.04\"",
                 "  cpus: 2", "  memory_gb: 2", "  max_slots: \(max(1, maxRunners))",
@@ -191,9 +202,9 @@ public enum Instances {
             guard let configuration = entry["configuration"] as? [String: Any],
                 let id = configuration["id"] as? String,
                 let imageInfo = configuration["image"] as? [String: Any],
-                let descriptor = imageInfo["descriptor"] as? [String: Any],
-                let annotations = descriptor["annotations"] as? [String: String],
-                (annotations["com.apple.containerization.image.name"] ?? "").hasPrefix(image)
+                let reference = imageInfo["reference"] as? String,
+                // An image loaded from Docker is named with Docker Hub's implied prefix.
+                reference.replacingOccurrences(of: "docker.io/library/", with: "").hasPrefix(image)
             else { return nil }
             return id
         }
@@ -203,7 +214,7 @@ public enum Instances {
     /// A real fleet's `kinhin-*` instances never carry it, so the suite neither adopts nor deletes them. It must not be
     /// `ke2e-`: the suite names its own forge containers and baked images `ke2e-*`, and a daemon that adopted them would
     /// try to register a runner inside a forge.
-    public static let ownPrefix = "ke2ed-"
+    public static let ownPrefix = E2E.flag("KINHIN_E2E_INSTANCE_PREFIX") ?? "ke2ed-"
     /// A real kinhin install's prefix. A Tart macOS lane refuses to run only while these hold Apple's macOS VM cap (see
     /// `tartBlockers`).
     public static let fleetPrefix = "kinhin-"

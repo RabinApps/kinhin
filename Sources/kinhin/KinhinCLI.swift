@@ -19,6 +19,14 @@ struct KinhinCLI {
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
 
+        // Run by a sandbox user from the copy `sandbox install` made: nothing but giving up launchd and becoming the
+        // run's shell, before anything here could read a config or write a file.
+        if args.starts(with: SandboxDetach.arguments) {
+            printError("kinhin: \(SandboxDetach.exec(Array(args.dropFirst(SandboxDetach.arguments.count))))")
+            exit(98)
+        }
+        ProcessHardening.markRestricted()
+
         // Headless Keychain re-check: parents use it to tell Always Allow
         // from a one-time Allow (a new process shares no prompt grant).
         if args == ["--keychain-verify"] {
@@ -250,6 +258,9 @@ struct KinhinCLI {
 
         case .task:
             try await TaskCommand.run(invocation.rest, subcommand: invocation.subcommand)
+
+        case .sandbox:
+            try await SandboxCommand.run(invocation.rest, subcommand: invocation.subcommand)
 
         case .support:
             print(SupportLinks.summary())

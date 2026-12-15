@@ -17,6 +17,7 @@ struct TaskDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     if let error = model.actionError { Banner(verbatim: error, kind: .error) }
                     failureBanner
+                    checkCard
                     history
                     if let run = model.shownRun { log(run) }
                     if !model.detail.artifacts.isEmpty { artifacts }
@@ -34,13 +35,15 @@ struct TaskDetailView: View {
             Button("‹ All tasks") { model.select(nil) }
                 .buttonStyle(.link)
                 .accessibilityIdentifier("tasks-back")
-            HStack(spacing: Spacing.sm) {
+            AdaptiveRow { _ in
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(verbatim: task.name).typeStyle(.display).accessibilityAddTraits(.isHeader)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     HintText(verbatim: headerDetail)
                 }
-                Spacer(minLength: Spacing.md)
-                IsolationBadge(mode: task.runMode)
+            } trailing: {
+                IsolationBadge(task: task)
                 Toggle(
                     isOn: Binding(get: { row.enabled }, set: { on in Task { await model.setEnabled(row.id, on) } })
                 ) {
@@ -75,34 +78,92 @@ struct TaskDetailView: View {
         }
     }
 
+    // MARK: - Check
+
+    /// Runs the task once to prove its runner has the tools it needs. The check's own run joins the history below.
+    private var checkCard: some View {
+        Card(
+            title: "Check",
+            subtitle:
+                "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.",
+            layout: .fill,
+            trailing: {
+                Button("Check") { Task { await model.checkSelected() } }
+                    .controlSize(.small)
+                    .disabled(model.isChecking || task.runMode == .unavailable)
+                    .accessibilityIdentifier("task-check")
+            },
+            content: {
+                if model.isChecking {
+                    HStack(spacing: Spacing.sm) {
+                        ProgressView().controlSize(.small)
+                        StatusText(text: "Checking on the runner…")
+                    }
+                } else if let error = model.checkError {
+                    StatusText(verbatim: error, style: .error).textSelection(.enabled)
+                } else if let report = model.detailCheck {
+                    CheckReportCard(
+                        report: report,
+                        note: report.checkedAt.formatted(date: .abbreviated, time: .shortened))
+                } else {
+                    HintText(
+                        "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written."
+                    )
+                }
+            })
+    }
+
     private var history: some View {
         Card(title: "Run history", subtitle: "The last 50 runs, with their logs and artifacts.", layout: .fill) {
             if model.detail.runs.isEmpty {
                 StatusText(text: "No runs yet.")
             } else {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    ForEach(model.detail.runs.prefix(10)) { historyRow($0) }
+                    Reflow { stacked in
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            ForEach(model.detail.runs.prefix(10)) { historyRow($0, stacked: stacked) }
+                        }
+                    }
                 }
             }
         }
     }
 
-    private func historyRow(_ run: TaskRunRecord) -> some View {
-        Button {
+    private func historyRow(_ run: TaskRunRecord, stacked: Bool) -> some View {
+        let date = Text(verbatim: run.startedAt.formatted(date: .abbreviated, time: .shortened))
+            .typeStyle(.body)
+            .lineLimit(1)
+        let trigger = Chip(verbatim: TaskText.trigger(run.trigger))
+        let duration = HintText(verbatim: run.duration.map { AppFormat.duration($0) } ?? "—")
+        let exit = HintText(verbatim: run.exitCode.map { String($0) } ?? "—")
+        let status = Chip(verbatim: TaskText.status(run.status), tone: TaskText.tone(run.status))
+        return Button {
             model.show(run: run.id)
         } label: {
-            HStack(spacing: Spacing.sm) {
-                Text(verbatim: run.startedAt.formatted(date: .abbreviated, time: .shortened))
-                    .typeStyle(.body)
+            Group {
+                if stacked {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        HStack(spacing: Spacing.sm) {
+                            date
+                            Spacer(minLength: Spacing.md)
+                            status
+                        }
+                        HStack(spacing: Spacing.md) {
+                            trigger
+                            duration
+                            exit
+                        }
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Chip(verbatim: TaskText.trigger(run.trigger))
-                    .frame(width: 140, alignment: .leading)
-                HintText(verbatim: run.duration.map { AppFormat.duration($0) } ?? "—")
-                    .frame(width: 70, alignment: .leading)
-                HintText(verbatim: run.exitCode.map { String($0) } ?? "—")
-                    .frame(width: 36, alignment: .leading)
-                Chip(verbatim: TaskText.status(run.status), tone: TaskText.tone(run.status))
-                    .frame(width: 90, alignment: .leading)
+                } else {
+                    HStack(spacing: Spacing.sm) {
+                        date.frame(maxWidth: .infinity, alignment: .leading)
+                        trigger.frame(width: 140, alignment: .leading)
+                        duration.frame(width: 70, alignment: .leading)
+                        exit.frame(width: 36, alignment: .leading)
+                        status.frame(width: 90, alignment: .leading)
+                    }
+                }
             }
             .padding(.horizontal, Spacing.sm)
             .padding(.vertical, Spacing.xs)
@@ -164,7 +225,7 @@ struct TaskDetailView: View {
                     setting(Text("Command"), task.run)
                     InsetRow(
                         content: { isolationLabel },
-                        trailing: { IsolationBadge(mode: task.runMode) })
+                        trailing: { IsolationBadge(task: task) })
                     setting(Text("When a run overlaps"), TaskText.concurrency(task.concurrency))
                     setting(Text("When missed"), TaskText.missed(task.missed))
                     setting(Text("Timeout"), TaskDuration.format(task.timeout))
@@ -182,10 +243,15 @@ struct TaskDetailView: View {
                 ? RowLabel("Isolation", detail: "A fresh Apple container per run, deleted afterwards")
                 : RowLabel("Isolation", detail: "A fresh Tart VM per run, deleted afterwards")
         }
-        guard task.runMode == .sandboxed else { return RowLabel("Isolation") }
-        return RowLabel(
-            "Isolation",
-            detail: "Profile: \(task.profile.rawValue) · own HOME, temp and work folders")
+        switch task.sandboxAccount {
+        case .separate:
+            return RowLabel("Isolation", detail: "Profile: \(task.profile.rawValue) · runs as a separate sandbox user")
+        case .yours:
+            return RowLabel(
+                "Isolation",
+                detail: "Profile: \(task.profile.rawValue) · runs as you, so it can read your other processes")
+        case nil: return RowLabel("Isolation")
+        }
     }
 
     private var network: String {

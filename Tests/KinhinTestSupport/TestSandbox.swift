@@ -13,6 +13,30 @@ enum TestSandbox {
     static let forbiddenTools: Set<String> = ["tart", "container", "docker"]
 
     nonisolated(unsafe) private static var root = ""
+    /// Set only around one live attack test; XCTest runs the tests of a process one at a time.
+    nonisolated(unsafe) private static var realRuntimesAllowed = false
+    nonisolated(unsafe) private static var sandboxTartHome: String?
+
+    /// For a live attack test, which attacks real VMs and containers that it makes itself. Allows them, and this Mac's
+    /// own Tart images, only when one of `variables` (the `KINHIN_HOSTILE_*` image names) is set, so an ordinary
+    /// `swift test` stays sealed. Pair it with ``forbidRealRuntimes()`` in `tearDown`.
+    static func allowRealRuntimes(ifSet variables: [String]) {
+        let environment = ProcessInfo.processInfo.environment
+        guard variables.contains(where: { environment[$0] != nil }) else { return }
+        realRuntimesAllowed = true
+        sandboxTartHome = environment["TART_HOME"]
+        if let original = environment["KINHIN_ORIGINAL_TART_HOME"] {
+            setenv("TART_HOME", original, 1)
+        } else {
+            unsetenv("TART_HOME")
+        }
+    }
+
+    static func forbidRealRuntimes() {
+        realRuntimesAllowed = false
+        if let sandboxTartHome { setenv("TART_HOME", sandboxTartHome, 1) }
+        sandboxTartHome = nil
+    }
 
     static func install(root: String, supportDir: String) {
         self.root = root
@@ -23,7 +47,9 @@ enum TestSandbox {
         }
         atexit { _ = try? FileManager.default.removeItem(atPath: TestSandbox.root) }
         ProcessLaunchGuard.install { process in
-            guard let violation = violation(executable: process.executableURL?.path, arguments: process.arguments ?? [])
+            guard !realRuntimesAllowed,
+                let violation = violation(
+                    executable: process.executableURL?.path, arguments: process.arguments ?? [])
             else { return }
             die("a test started a real \(violation) (\((process.arguments ?? []).joined(separator: " ")))")
         }

@@ -35,6 +35,9 @@ hand against github.com; its e2e lane needs a throwaway repository and is not ru
 | Forgejo Actions       | 11                               | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
 
+Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
+cannot limit a runner to one job: set `isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)).
+
 Gitea 1.24 and older report no queued job until a runner exists, so they need `min_runners: 1`; Gitea 1.25+ and
 Forgejo 11+ list queued jobs themselves and work with `min_runners: 0`. If something doesn't work for you, please open a
 "Forge report" issue.
@@ -115,6 +118,8 @@ work. You can still set them up: the app badges them and `kinhin auth add` warns
 
 **Kinhin Relay** is opt-in and experimental too. It routes GitHub Actions jobs from Relay's GitHub App to this Mac, so
 the Mac needs no GitHub token for them. Sign in with `kinhin auth relay`; see [Kinhin Relay](relay.md).
+`isolation: strict`, the default in unreleased builds, starts no runner for Azure Pipelines or Bitbucket Pipelines: set
+`isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)).
 
 Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
 or add a 👍 to an existing one. With enough interest, a forge becomes supported once its

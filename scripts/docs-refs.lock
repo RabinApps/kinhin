@@ -1,14 +1,14 @@
-docs/forges/azuredevops.mdAzureDevOpsClient.swift119let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)")
+docs/forges/azuredevops.mdAzureDevOpsClient.swift128let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)")
 docs/forges/azuredevops.mdAzureDevOpsClient.swift15static let apiVersion = "7.0"
 docs/forges/azuredevops.mdAzureDevOpsClient.swift33func resolvePool() async throws -> AzureDevOpsPool {
 docs/forges/azuredevops.mdAzureDevOpsClient.swift40return pool
 docs/forges/azuredevops.mdAzureDevOpsClient.swift51/// scope pickers.
 docs/forges/azuredevops.mdAzureDevOpsClient.swift62/// The pool's agents with their assigned request.
-docs/forges/azuredevops.mdAzureDevOpsClient.swift70func listAgentsWithCapabilities(pool: AzureDevOpsPool) async throws -> [AzureDevOpsAgent] {
-docs/forges/azuredevops.mdAzureDevOpsClient.swift82Log.info("azuredevops", "agent \(id) is already gone from pool \(pool.name)")
+docs/forges/azuredevops.mdAzureDevOpsClient.swift73func listAgentsWithCapabilities(pool: AzureDevOpsPool) async throws -> [AzureDevOpsAgent] {
+docs/forges/azuredevops.mdAzureDevOpsClient.swift85Log.info("azuredevops", "agent \(id) is already gone from pool \(pool.name)")
 docs/forges/azuredevops.mdAzureDevOpsForge.swift36let registration: ForgeRegistration = .sharedLongLived
 docs/forges/azuredevops.mdAzureDevOpsForge.swift37let exitSemantics: ForgeExitSemantics = .deregisters
-docs/forges/azuredevops.mdForgeTransport.swift157return ("Authorization", "Basic \(Data(":\(token)".utf8).base64EncodedString())")
+docs/forges/azuredevops.mdForgeTransport.swift160return ("Authorization", "Basic \(Data(":\(token)".utf8).base64EncodedString())")
 docs/forges/bitbucket.mdBitbucketClient.swift112/// to their steps (they lead the newest-first list, so one page per repo
 docs/forges/bitbucket.mdBitbucketClient.swift114/// passes; repository scopes poll their one repo.
 docs/forges/bitbucket.mdBitbucketClient.swift122/// "workspace/repo" the pipeline was read from.
@@ -39,23 +39,23 @@ docs/forges/buildkite.mdBuildkiteClient.swift50/// The organization's cluster
 docs/forges/buildkite.mdBuildkiteClient.swift72/// A cluster's queues (agents must join one that exists).
 docs/forges/buildkite.mdBuildkiteClient.swift79public func listScopes() async throws -> [RepoRef] {
 docs/forges/buildkite.mdBuildkiteClient.swift96/// The cluster's agent tokens (values are not included).
-docs/forges/buildkite.mdBuildkiteForge.swift207id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
-docs/forges/buildkite.mdBuildkiteForge.swift34let registration: ForgeRegistration = .sharedLongLived
-docs/forges/buildkite.mdBuildkiteForge.swift35let exitSemantics: ForgeExitSemantics = .deregisters
+docs/forges/buildkite.mdBuildkiteForge.swift225id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
+docs/forges/buildkite.mdBuildkiteForge.swift35let registration: ForgeRegistration = .sharedLongLived
+docs/forges/buildkite.mdBuildkiteForge.swift36let exitSemantics: ForgeExitSemantics = .deregisters
 docs/forges/buildkite.mdBuildkiteModels.swift41static let requiredScopes = ["read_agents", "write_agents", "read_builds", "read_clusters", "write_clusters"]
-docs/forges/buildkite.mdForgeTransport.swift153case .bearer(let token): return ("Authorization", "Bearer \(token)")
-docs/forges/buildkite.mdRunnerBootstrap+Buildkite.swift91(umask 077 && printf '%s' \(shellQuote(token)) > token)
-docs/forges/gitea.mdGiteaClient.swift168// Shape probe: the wrapped decode throws on the bare-array
-docs/forges/gitea.mdGiteaClient.swift183})
-docs/forges/gitea.mdGiteaClient.swift191}
-docs/forges/gitea.mdGiteaClient.swift216func queuedTaskCount() async throws -> Int {
-docs/forges/gitea.mdGiteaClient.swift260// ever had, finished ones included, so the filter is applied here too. An entry with no status of its own
+docs/forges/buildkite.mdForgeTransport.swift155case .bearer(let token): return ("Authorization", "Bearer \(token)")
+docs/forges/buildkite.mdRunnerBootstrap+Buildkite.swift93(umask 077 && printf '%s' \(shellQuote(token)) > token)
+docs/forges/gitea.mdGiteaClient.swift179// Shape probe: the wrapped decode throws on the bare-array
+docs/forges/gitea.mdGiteaClient.swift190}
+docs/forges/gitea.mdGiteaClient.swift194})
+docs/forges/gitea.mdGiteaClient.swift275func queuedTaskCount() async throws -> Int {
+docs/forges/gitea.mdGiteaClient.swift319// ever had, finished ones included, so the filter is applied here too. An entry with no status of its own
 docs/forges/gitea.mdGiteaClient.swift36token: token, scope: scope, instance: instance, allowInsecureHTTP: allowInsecureHTTP, forge: forge)
 docs/forges/gitea.mdGiteaClient.swift44var actionsBase: String {
 docs/forges/gitea.mdGiteaClient.swift91// GET is what Gitea up to 1.25 and every Forgejo release answer.
-docs/forges/gitea.mdGiteaForge.swift102self.account = account ?? id.rawValue
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift262"\(agentDirectory)/gitea-runner" register --no-interactive \\
-docs/forges/gitea.mdRunnerBootstrap+Linux.swift271nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
+docs/forges/gitea.mdGiteaForge.swift125self.account = account ?? id.rawValue
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift261"\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
+docs/forges/gitea.mdRunnerBootstrap+Linux.swift277nohup "\(agentDirectory)/gitea-runner" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
 docs/forges/github.mdGitHubClient+Runs.swift166/// `steps[]`, so this costs no request beyond the runs/jobs reads the
 docs/forges/github.mdGitHubClient+Runs.swift168public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
@@ -68,7 +68,7 @@ docs/forges/github.mdGitHubClient.swift340}
 docs/forges/github.mdGitHubCredentials.swift108request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
 docs/forges/github.mdRunnerBootstrap+Linux.swift194mkdir -p "\(dir)"
 docs/forges/github.mdRunnerBootstrap+Linux.swift210
-docs/forges/gitlab.mdForgeTransport.swift154case .privateToken(let token): return ("PRIVATE-TOKEN", token)
+docs/forges/gitlab.mdForgeTransport.swift157case .privateToken(let token): return ("PRIVATE-TOKEN", token)
 docs/forges/gitlab.mdGitLabClient.swift103switch scope {
 docs/forges/gitlab.mdGitLabClient.swift112let (data, _) = try await send("POST", "/user/runners", body: json)
 docs/forges/gitlab.mdGitLabClient.swift115
@@ -86,8 +86,8 @@ docs/forges/gitlab.mdGitLabClient.swift50}
 docs/forges/gitlab.mdGitLabClient.swift57let encoded = Self.encodePathSegment(credentials.scope)
 docs/forges/gitlab.mdGitLabClient.swift70} catch ForgeAPIError.notFound {
 docs/forges/gitlab.mdGitLabClient.swift79"/projects",
-docs/forges/gitlab.mdGitLabForge.swift75}
-docs/forges/gitlab.mdGitLabForge.swift96func registrationTokens(runnerNames: [String], labels poolLabels: [String]) async throws -> [String: String] {
+docs/forges/gitlab.mdGitLabForge.swift101func registrationTokens(runnerNames: [String], labels poolLabels: [String]) async throws -> [String: String] {
+docs/forges/gitlab.mdGitLabForge.swift80}
 docs/forges/gitlab.mdGitLabModels.swift10public static let defaultInstance = "https://gitlab.com"
 docs/forges/gitlab.mdGitLabModels.swift173let name: String
-docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift67printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '
+docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift83printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '

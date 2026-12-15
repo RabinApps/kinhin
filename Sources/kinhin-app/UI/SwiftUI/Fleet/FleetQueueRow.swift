@@ -8,6 +8,8 @@ import SwiftUI
 struct FleetQueueRow: View {
     let model: FleetModel
     let row: FleetModel.QueueRow
+    /// Two lines, for a list too narrow to hold a row on one.
+    var stacked = false
     @State private var isDropTarget = false
 
     var body: some View {
@@ -22,25 +24,27 @@ struct FleetQueueRow: View {
     }
 
     private var content: some View {
-        HStack(spacing: Spacing.sm) {
-            // The same width on every row, so titles line up whether or not a row has the drag handle.
-            Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).opacity(row.pinned ? 1 : 0)
-                .frame(width: Spacing.lg - 2).accessibilityHidden(true)
-            Text(verbatim: place).typeStyle(.caption)
-                .foregroundStyle(row.pinned ? Palette.accentText : Palette.secondaryText)
-                .frame(minWidth: 28, alignment: .leading)
-            Text(verbatim: row.title).typeStyle(.body)
-            Spacer(minLength: Spacing.md)
-            if row.pinned { Chip("Next", tone: .accent, solid: true) }
-            if let runtime = row.runtime { Chip(verbatim: runtime, tone: .accent) }
-            Text(verbatim: row.detail).typeStyle(.caption).foregroundStyle(.secondary)
-            if row.entryID != nil {
-                if row.pinned {
-                    Button("Clear") { model.clearPin(row) }
-                        .accessibilityLabel("Clear run next on \(row.title)")
-                } else {
-                    Button("Run next") { model.runNext(row) }
-                        .accessibilityLabel("Run \(row.title) next")
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.xs + 2) {
+                    HStack(spacing: Spacing.sm) {
+                        lead
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: Spacing.sm) {
+                        chips
+                        detail
+                        Spacer(minLength: Spacing.md)
+                        action
+                    }
+                }
+            } else {
+                HStack(spacing: Spacing.sm) {
+                    lead
+                    Spacer(minLength: Spacing.md)
+                    chips
+                    detail
+                    action
                 }
             }
         }
@@ -51,6 +55,39 @@ struct FleetQueueRow: View {
             RoundedRectangle(cornerRadius: Radius.md).fill(row.pinned ? Palette.accent.opacity(0.1) : Palette.grouped)
         )
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var lead: some View {
+        // The same width on every row, so titles line up whether or not a row has the drag handle.
+        Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).opacity(row.pinned ? 1 : 0)
+            .frame(width: Spacing.lg - 2).accessibilityHidden(true)
+        Text(verbatim: place).typeStyle(.caption)
+            .foregroundStyle(row.pinned ? Palette.accentText : Palette.secondaryText)
+            .frame(minWidth: 28, alignment: .leading)
+        Text(verbatim: row.title).typeStyle(.body).lineLimit(1).truncationMode(.middle)
+    }
+
+    @ViewBuilder private var chips: some View {
+        if row.pinned { Chip("Next", tone: .accent, solid: true) }
+        if let runtime = row.runtime { Chip(verbatim: runtime, tone: .accent) }
+    }
+
+    private var detail: some View {
+        Text(verbatim: row.detail).typeStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+    }
+
+    @ViewBuilder private var action: some View {
+        if row.entryID != nil {
+            if row.pinned {
+                Button("Clear") { model.clearPin(row) }
+                    .fixedSize()
+                    .accessibilityLabel("Clear run next on \(row.title)")
+            } else {
+                Button("Run next") { model.runNext(row) }
+                    .fixedSize()
+                    .accessibilityLabel("Run \(row.title) next")
+            }
+        }
     }
 
     /// "▲" for a lone pin, "▲1", "▲2" when several are ordered, "#3" for the others.

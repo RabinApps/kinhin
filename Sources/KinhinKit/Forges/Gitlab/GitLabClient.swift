@@ -399,3 +399,17 @@ struct GitLabProjectRef: Decodable, Sendable, Equatable {
         case path = "path_with_namespace"
     }
 }
+
+// MARK: - Runner jobs
+
+extension GitLabClient {
+    /// The statuses of the jobs a runner was given, newest first.
+    func runnerJobStatuses(runnerID: Int) async throws -> [String] {
+        struct Job: Decodable { let status: String }
+        let (data, _) = try await send(
+            "GET", "/runners/\(runnerID)/jobs",
+            [URLQueryItem(name: "order_by", value: "id"), URLQueryItem(name: "sort", value: "desc")])
+        let jobs: [Job] = try decode(data, "runner jobs")
+        return jobs.map(\.status)
+    }
+}

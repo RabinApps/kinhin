@@ -58,10 +58,10 @@ folder and your Keychain turns every job into a risk. kinhin starts from the opp
 linked-clone VM or container that is deleted afterwards, so one job cannot see another's files, processes or caches
 ([Security](security.md)).
 
-There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and lets them
-read most of your files, and no isolation at all. [Isolation](isolation.md) says what each does not protect. The honest
-status: the choice between tiers is not in a release yet, and none of it has been tested against a deliberately hostile
-job.
+There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and hides your
+home folder but not the whole Mac, and no isolation at all. [Isolation](isolation.md) says what each does not protect. The
+honest status: the choice between tiers is not in a release yet, and it is only partly tested against hostile jobs
+([what is verified](isolation.md#what-is-verified)).
 
 ## Scheduled tasks
 

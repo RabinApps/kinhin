@@ -6,6 +6,7 @@ import SwiftUI
 /// wizard. Navigation state lives in `MainTabsModel`; each page is the existing per-domain view.
 struct MainShellView: View {
     @Bindable var model: MainTabsModel
+    @State private var titlebarInset: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -17,7 +18,18 @@ struct MainShellView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Palette.grouped)
+        .environment(\.isCompactWindow, model.isCompact)
         .ignoresSafeArea(.container, edges: .top)
+        .onGeometryChange(for: CGSize.self) {
+            CGSize(width: $0.size.width, height: $0.safeAreaInsets.top)
+        } action: {
+            model.windowWidthChanged($0.width)
+            titlebarInset = $0.height
+        }
+        // The window's minimum size. The hosting view (sizingOptions [.minSize]) reports it to the window; setting
+        // `NSWindow.minSize` instead is reset to zero by the hosting view on layout. The hosting view adds the title
+        // bar's safe-area inset to the height, so it is taken off here to leave the window's minimum at 480.
+        .frame(minWidth: ShellLayout.minWindowWidth, minHeight: ShellLayout.minWindowHeight - titlebarInset)
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
             case .pipeline(let vmID):

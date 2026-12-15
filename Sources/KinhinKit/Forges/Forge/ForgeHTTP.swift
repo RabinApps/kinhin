@@ -1,5 +1,11 @@
 import Foundation
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -24,6 +30,27 @@ enum ForgeHTTP {
         let host = host.lowercased()
         return host == "localhost" || host.hasSuffix(".localhost") || host == "127.0.0.1" || host == "::1"
             || host == "[::1]"
+    }
+
+    /// Whether an IPv4 address (host byte order) is this machine's, a private, shared (CGNAT, Tailscale) or
+    /// link-local network's, or no unicast address at all.
+    static func isPrivateIPv4(_ value: UInt32) -> Bool {
+        let first = value >> 24
+        let second = (value >> 16) & 0xff
+        return first == 0 || first == 10 || first == 127 || first >= 224
+            || (first == 100 && (64...127).contains(second)) || (first == 169 && second == 254)
+            || (first == 172 && (16...31).contains(second)) || (first == 192 && second == 168)
+    }
+
+    /// Whether `host` is plainly on this machine or a private network, as written: a private address, any IPv6
+    /// address, a name without a dot or one under a local suffix. A public name that resolves to such an address is
+    /// not seen.
+    static func isPrivateNetwork(host: String) -> Bool {
+        let host = host.lowercased()
+        if isLoopback(host: host) || host.contains(":") { return true }
+        var address = in_addr()
+        if inet_aton(host, &address) != 0 { return isPrivateIPv4(UInt32(bigEndian: address.s_addr)) }
+        return !host.contains(".") || [".local", ".lan", ".internal", ".home.arpa"].contains(where: host.hasSuffix)
     }
 
     /// The scheme rule for a self-hosted instance URL: https always; http only

@@ -18,7 +18,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 
 ## Auth
 
-`Authorization: Bearer <token>` (`ForgeTransport.swift:153`). The token is a REST API access token. `BuildkiteModels.swift:41` requires these scopes and `BuildkiteClient.swift:42` checks them against `GET /v2/access-token`:
+`Authorization: Bearer <token>` (`ForgeTransport.swift:155`). The token is a REST API access token. `BuildkiteModels.swift:41` requires these scopes and `BuildkiteClient.swift:42` checks them against `GET /v2/access-token`:
 
 `read_agents`, `write_agents`, `read_builds`, `read_clusters`, `write_clusters`
 
@@ -56,22 +56,48 @@ Output is `GET /organizations/{org}/pipelines/{slug}/builds/{n}/jobs/{id}/log`, 
 
 ## Registration flow
 
-- Registration mode `sharedLongLived`, exit semantics `deregisters` (`BuildkiteForge.swift:34-35`).
+- Registration mode `sharedLongLived`, exit semantics `deregisters` (`BuildkiteForge.swift:35-36`).
 - `BuildkiteForge.make` verifies scopes, resolves the cluster, checks that the `queue=` tag names a queue of the cluster (`default` when there is none; the error lists the queues that exist), revokes tokens left by dead processes of this account on this host, and creates a fresh agent token. The token value is shown only once. Listing queues is a clusters read, so it needs the `read_clusters` scope kinhin already requires.
 - The token description is `kinhin: <account> @ <host>/<pid>`, so a second engine or host never revokes another's token. Tokens in the older `kinhin: <account>` form are left alone: **revoke them once by hand** in the cluster's agent tokens.
 - The agent start script waits 5 s and, when an agent has already exited non-zero (bad token, unknown queue), fails registration with the tail of that agent's `agent.log` and stops the others.
 - Pool runtime markers travel as a `kinhin-runtime=<x>` tag: `kinhin-docker`, `kinhin-container` and `kinhin-host` become `kinhin-runtime=docker`, `=container` and `=host`, the only form an agent query rule can target. A job's `kinhin-runtime=docker` rule is translated back to the `kinhin-docker` marker for routing.
 - The agent archive is extracted whole and the script asserts `./buildkite-agent` exists, whichever member name the tarball uses; the SHA256SUMS lookup strips `*` and `./` prefixes.
-- Agents register at `https://agent.buildkite.com/v3` and run `buildkite-agent start --name --tags --disconnect-after-job` (`RunnerBootstrap+Buildkite.swift:91`).
+- Agents register at `https://agent.buildkite.com/v3` and run `buildkite-agent start --name --tags --disconnect-after-job` (`RunnerBootstrap+Buildkite.swift:93`).
+
+## One job per agent under `strict`
+
+The cluster agent token registers any number of agents, and a job can read the token of its own agent. So a `strict`
+instance never gets it. kinhin acts as a [stack](https://buildkite.com/docs/apis/agent-api/stacks) and gives the agent a
+[job acquisition token](https://buildkite.com/docs/agent/self-hosted/job-acquisition-tokens) (`bkjat_…`), which
+registers one agent that can acquire one job. These calls go to `https://agent.buildkite.com/v3` with
+`Authorization: Token <cluster agent token>`, from your Mac:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/stacks/register` | Register the stack `kinhin-<account>-<host>-<queue>`, type `custom` |
+| GET | `/stacks/{key}/scheduled-jobs?queue_key=…` | Jobs nothing holds; the ones the agent's tags satisfy are candidates |
+| PUT | `/stacks/{key}/scheduled-jobs/batch-reserve` | Reserve one job for 300 s |
+| POST | `/stacks/{key}/job-acquisition-tokens` | Its token, lifetime 300 s |
+| POST | `/stacks/{key}/jobs/get-states` | Whether the job has ended (a short one can run between two agent-list reads) |
+
+The agent starts with `BUILDKITE_AGENT_TOKEN=bkjat_…` and `BUILDKITE_AGENT_ACQUIRE_JOB=<job id>`, runs that job and
+exits. An instance with no job to take (a `min_runners` or `min_idle` floor, or a job cancelled while it booted) waits
+booted and unregistered, counts as an idle runner and is scaled down when surplus. A `strict` instance therefore shows
+no agent in Buildkite until a job arrives. Reserved jobs show as `reserved` there; one whose runner never acquires it
+returns to the queue after 300 s, since the Stacks API has no way to release it. The cluster agent token kinhin creates
+has every permission, which includes `operate_stacks`.
+
+Built from Buildkite's docs and the agent's source (`v4.0.9`), and tested with fakes only.
 
 ## Demand and label matching
 
 - Labels are agent tags in `key=value` form. Default: `["queue=kinhin"]`.
-- `tags(_:satisfy:)` (`BuildkiteForge.swift:207`) requires every `agent_query_rule` to match a same-key tag, with `*` as a glob. A job with no `queue` rule is treated as `queue=default`.
+- `tags(_:satisfy:)` (`BuildkiteForge.swift:225`) requires every `agent_query_rule` to match a same-key tag, with `*` as a glob. A job with no `queue` rule, and an account whose labels name no `queue`, use the cluster's default queue (`default_queue_id`; `default` when the cluster names none).
 - A `kinhin-runtime` rule is the pool's to satisfy (the router picks the pool), so it is ignored when matching the account's labels.
 - Jobs from another cluster (`cluster_id`) are excluded. Only `script` jobs count.
 - Queued and running jobs and the pipeline view share one cached builds read per interval.
-- Queued means job state `scheduled`. Running means `assigned`, `accepted` or `running` with an agent name.
+- Queued means job state `scheduled`, or `reserved` when this kinhin reserved it for a `strict` runner that has not
+  acquired it yet. Running means `assigned`, `accepted` or `running` with an agent name.
 
 ## Pagination, rate limits, retries
 
@@ -94,6 +120,9 @@ None for the server. The REST API is a single v2. The `buildkite-agent` binary v
 - That a real release archive extracts to `./buildkite-agent` and that `SHA256SUMS` entries match the lookup for every asset name.
 - That host name and pid in a token description round-trip through the API, and that the one-time manual revoke of legacy `kinhin: <account>` tokens is enough.
 - That an agent that fails to register exits non-zero within the 5 s settle window.
+- Under `strict`: that the Stacks API accepts the stack key and `custom` type, that the token kinhin creates may reserve
+  and issue, that a job-token agent shows in the REST agent list under its `--name`, and that the builds list reports a
+  reserved job as `reserved`.
 
 ## Verified
 

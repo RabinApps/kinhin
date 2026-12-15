@@ -1,0 +1,71 @@
+#include "CKinhinSandbox.h"
+
+#ifdef __APPLE__
+
+#include <crt_externs.h>
+#include <dlfcn.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+// From xnu's <sys/codesign.h>.
+#define KINHIN_CS_OPS_STATUS 0
+#define KINHIN_CS_OPS_MARKRESTRICT 8
+#define KINHIN_CS_RESTRICT 0x00000800
+// SANDBOX_FILTER_PATH.
+#define KINHIN_SANDBOX_FILTER_PATH 1
+
+int sandbox_check(pid_t pid, const char *operation, int type, ...);
+int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
+
+int kinhin_sandbox_may_read(pid_t pid, const char *path) {
+    // SANDBOX_CHECK_NO_REPORT: without it every denied check is logged as a sandbox violation.
+    const int *no_report = (const int *)dlsym(RTLD_DEFAULT, "SANDBOX_CHECK_NO_REPORT");
+    int type = KINHIN_SANDBOX_FILTER_PATH | (no_report ? *no_report : 0);
+    int result = sandbox_check(pid, "file-read-data", type, path);
+    if (result < 0) return -1;
+    return result == 0 ? 1 : 0;
+}
+
+int kinhin_mark_restricted(void) {
+    return csops(0, KINHIN_CS_OPS_MARKRESTRICT, NULL, 0);
+}
+
+int kinhin_scrub_initial_environment(void) {
+    int result = 0;
+    for (char **entry = *_NSGetEnviron(); *entry != NULL; entry++) {
+        char *original = *entry;
+        char *copy = strdup(original);
+        if (copy == NULL) {
+            result = -1;
+            continue;
+        }
+        *entry = copy;
+        memset(original, 0, strlen(original));
+    }
+    return result;
+}
+
+int kinhin_is_restricted(void) {
+    uint32_t flags = 0;
+    if (csops(getpid(), KINHIN_CS_OPS_STATUS, &flags, sizeof flags) != 0) return -1;
+    return (flags & KINHIN_CS_RESTRICT) != 0;
+}
+
+#else
+
+int kinhin_sandbox_may_read(pid_t pid, const char *path) {
+    (void)pid;
+    (void)path;
+    return -1;
+}
+
+int kinhin_mark_restricted(void) { return -1; }
+
+int kinhin_scrub_initial_environment(void) { return -1; }
+
+int kinhin_is_restricted(void) { return -1; }
+
+#endif

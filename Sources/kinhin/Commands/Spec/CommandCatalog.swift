@@ -362,7 +362,11 @@ enum CommandCatalog {
                     command: .imagePrune,
                     summary: "Sweep stale records and delete unused local images",
                     flags: [yesFlag],
-                    details: ["Configured images, the base_image and anything in use are never touched."]),
+                    details: [
+                        "Considers every local image of each runtime, not only the ones kinhin built.",
+                        "Configured images, the base_image, images any container uses (kinhin's or not) and the images "
+                            + "isolation: strict needs (the firewall images, Apple's init image) are never touched.",
+                    ]),
                 CommandSpec(
                     name: "digest",
                     command: .imageDigest,
@@ -760,10 +764,45 @@ enum CommandCatalog {
             docs: "docs/relay.md",
             requiresSubcommand: true),
         CommandSpec(
+            name: "sandbox",
+            command: .sandbox,
+            group: .running,
+            summary: "A separate macOS user for strict sandboxed tasks",
+            subcommands: [
+                CommandSpec(
+                    name: "install",
+                    command: .sandbox,
+                    summary: "Create the sandbox users (run with sudo)",
+                    flags: [
+                        .value("--users", "N", "How many tasks can run at once (default 2, at most 8)"),
+                        .bool("--dry-run", "Print what it would do as root, and change nothing"),
+                    ],
+                    details: [
+                        "Creates hidden users with no password, their own group, and a sudoers rule that lets you "
+                            + "run a shell as them and as nobody else. --dry-run needs no sudo."
+                    ]),
+                CommandSpec(
+                    name: "uninstall",
+                    command: .sandbox,
+                    summary: "Remove what install created (run with sudo)",
+                    flags: [.bool("--dry-run", "Print what it would do as root, and change nothing")]),
+                CommandSpec(
+                    name: "status",
+                    command: .sandbox,
+                    summary: "Whether the sandbox users are usable",
+                    flags: [jsonFlag, quietFlag]),
+            ],
+            details: [
+                "isolation: strict tasks with runtime: sandboxed run as these users, so they cannot read your "
+                    + "processes, environment or home. Exits 1 from status when they are missing or broken."
+            ],
+            docs: "docs/isolation.md",
+            requiresSubcommand: true),
+        CommandSpec(
             name: "task",
             command: .task,
             group: .running,
-            summary: "Scheduled and ad-hoc tasks: add, run, logs, history",
+            summary: "Scheduled and ad-hoc tasks: add, check, run, logs",
             subcommands: [
                 CommandSpec(
                     name: "add",
@@ -795,6 +834,35 @@ enum CommandCatalog {
                             + "The edit is validated like the whole config before it is written.",
                         "Each secret is an owner-only file the run reads, not an environment variable: "
                             + "cat \"$KINHIN_SECRETS_DIR/NAME\".",
+                    ]),
+                CommandSpec(
+                    name: "analyze",
+                    command: .task,
+                    summary: "Suggest a task from a file or folder",
+                    positionals: "PATH",
+                    flags: [jsonFlag],
+                    details: [
+                        "Scans a folder's manifests, or reads a script's shebang, extension and commands, and prints "
+                            + "the suggested tasks: entry on stdout, with the tools it found and its warnings on stderr. It writes "
+                            + "nothing.",
+                        "A runner VM sees no folder of this Mac: a script's text is inlined, and a folder without a git "
+                            + "remote becomes an unisolated task on this Mac.",
+                    ]),
+                CommandSpec(
+                    name: "check",
+                    command: .task,
+                    summary: "Run a task once and report the tools it needs",
+                    positionals: "NAME|PATH",
+                    flags: [
+                        .value("--timeout", "DURATION", "Stop the check after this long (default 10m)"),
+                        jsonFlag,
+                    ],
+                    details: [
+                        "Runs on the task's own runner (VM, container, sandbox or this Mac) with a probe that looks "
+                            + "for each tool it needs, then the task's script as written. It is a real run: side "
+                            + "effects and all, with no retries.",
+                        "Exit 0 when every tool was found and the run succeeded, 1 otherwise. PATH analyzes a file or "
+                            + "folder first; the task is not added to the config.",
                     ]),
                 CommandSpec(
                     name: "list", command: .task, summary: "Tasks, their schedules and last runs", flags: [jsonFlag]),

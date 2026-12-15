@@ -14,19 +14,15 @@ extension ForgeConnectionModel {
             case .github, .gitea, .forgejo, .gitlab, .buildkite, .azuredevops, .bitbucket, .kinhinRelay:
                 let instanceValue = instanceIfAny
                 guard scopeValue != lastWrittenScope || instanceValue != lastWrittenInstanceIfAny else { return }
-                var account = AccountConfig(name: accountName, forge: forge, scope: scopeValue)
-                account.instance = instanceValue
-                if try AccountsConfigEditor.accounts(at: configURL).contains(where: {
+                if let current = try AccountsConfigEditor.accounts(at: configURL).first(where: {
                     $0.name == accountName
                 }) {
-                    try AccountsConfigEditor.update(account, at: configURL)
+                    try AccountsConfigEditor.update(
+                        current.retargeted(scope: scopeValue, instance: instanceValue), at: configURL)
                 } else {
+                    var account = AccountConfig(name: accountName, forge: forge, scope: scopeValue)
+                    account.instance = instanceValue
                     try AccountsConfigEditor.add(account, to: configURL)
-                    if let fresh = try AccountsConfigEditor.accounts(at: configURL).first(where: {
-                        $0.name == accountName
-                    }) {
-                        account = fresh
-                    }
                 }
                 lastWrittenScope = scopeValue
                 lastWrittenInstance = instanceValue ?? ""

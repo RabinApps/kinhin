@@ -140,6 +140,8 @@ struct ForgeTransport: Sendable {
     enum Authorization: Sendable {
         /// `Authorization: Bearer <token>` (Buildkite, Bitbucket).
         case bearer(String)
+        /// `Authorization: Token <token>` (Buildkite's agent API).
+        case agentToken(String)
         /// `PRIVATE-TOKEN: <token>` (GitLab).
         case privateToken(String)
         /// `Authorization: token <token>` (Gitea, Forgejo).
@@ -151,6 +153,7 @@ struct ForgeTransport: Sendable {
         var header: (field: String, value: String) {
             switch self {
             case .bearer(let token): return ("Authorization", "Bearer \(token)")
+            case .agentToken(let token): return ("Authorization", "Token \(token)")
             case .privateToken(let token): return ("PRIVATE-TOKEN", token)
             case .giteaToken(let token): return ("Authorization", "token \(token)")
             case .basicPassword(let token):

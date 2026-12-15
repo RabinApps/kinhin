@@ -11,6 +11,8 @@ public enum SandboxError: LocalizedError, Equatable {
     case relativePath(String)
     /// A host CI route asks for a sandbox, which kinhin cannot put around a runner agent yet.
     case hostRunnersUnsupported(String)
+    /// The separate sandbox user cannot be installed, removed or used.
+    case separateUser(String)
 
     public var errorDescription: String? {
         switch self {
@@ -25,6 +27,7 @@ public enum SandboxError: LocalizedError, Equatable {
             return "\(scope) asks for isolation on the host, but kinhin cannot run a CI runner agent inside the "
                 + "sandbox yet; no runner was started. Use a VM or container runtime, or set isolation: none on the "
                 + "route (it needs consent: true)"
+        case .separateUser(let why): return "sandbox user: \(why)"
         }
     }
 }

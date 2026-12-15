@@ -87,7 +87,7 @@ final class SandboxLiveTests: XCTestCase {
                 echo '[x]' >> \(SrtLauncher.quoted(sourceConfig.path)) && echo source-written
                 exit 0
                 """,
-            isolation: .shared)
+            isolation: .shared, allowRead: [source.path])
         let execution = try await executor.start(
             TaskExecutionRequest(task: task, runID: "run-1", attempt: 1, environment: [:]))
         var output = ""
@@ -100,6 +100,40 @@ final class SandboxLiveTests: XCTestCase {
         XCTAssertFalse(output.contains("hook-written"), output)
         XCTAssertFalse(output.contains("source-written"), output)
         XCTAssertEqual(try Data(contentsOf: sourceConfig), before)
+    }
+
+    /// SwiftPM and `xcodebuild` build with every cache inside the run. The work root is in `/tmp`: inside the Darwin
+    /// temp directory, which this profile reads, `srt` would deny the run along with the other runs.
+    func testTheXcodeProfileBuildsAPackage() async throws {
+        let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
+        let requirements = SandboxRequirements(locate: { name in
+            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+        })
+        let (checks, tools) = try await requirements.probe()
+        try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
+        let workRoot = URL(fileURLWithPath: "/tmp/kinhin-live-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: workRoot) }  // scratch directory
+        let executor = SandboxTaskExecutor(
+            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+        let task = TaskDefinition(
+            name: "live",
+            run: """
+                mkdir -p p/Sources/hello && cd p || exit 1
+                printf '// swift-tools-version:6.0\\nimport PackageDescription\\n' > Package.swift
+                echo 'let package = Package(name: "hello", targets: [.executableTarget(name: "hello")])' >> Package.swift
+                echo 'print("BUILT-AND-RAN")' > Sources/hello/main.swift
+                swift run hello && xcodebuild -scheme hello -destination platform=macOS build
+                """,
+            isolation: .shared, profile: .xcode)
+        let execution = try await executor.start(
+            TaskExecutionRequest(task: task, runID: "run-1", attempt: 1, environment: [:]))
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        let code = try await execution.wait()
+        await execution.destroy()
+        XCTAssertEqual(code, 0, output)
+        XCTAssertTrue(output.contains("BUILT-AND-RAN"), output)
+        XCTAssertTrue(output.contains("** BUILD SUCCEEDED **"), output)
     }
 
     func testCancellingEndsTheTasksChildProcesses() async throws {

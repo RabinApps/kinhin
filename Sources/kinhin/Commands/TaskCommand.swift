@@ -1,16 +1,18 @@
 import Foundation
 import KinhinKit
 
-/// `kinhin task add|list|run|logs|enable|disable|history|set-secret`: scheduled and ad-hoc tasks. The daemon's
-/// scheduler runs them; these commands edit the config, read the history and logs the scheduler keeps, and ask it for
-/// a run. Only `run` (with no daemon) executes anything in this process.
+/// `kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret`: scheduled and ad-hoc tasks. The
+/// daemon's scheduler runs them; these commands edit the config, read the history and logs the scheduler keeps, and ask
+/// it for a run. `check` (and `run` with no daemon) executes in this process.
 enum TaskCommand {
     static let usage =
-        "usage: kinhin task add|list|run|logs|enable|disable|history|set-secret (see kinhin task --help)"
+        "usage: kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret (see kinhin task --help)"
 
     static func run(_ rest: [String], subcommand: String?) async throws {
         switch subcommand {
         case "add": try add(rest)
+        case "analyze": try await analyze(rest)
+        case "check": try await check(rest)
         case "list": try await list(rest)
         case "run": try await runTask(rest)
         case "logs": try await logs(rest)
@@ -103,6 +105,11 @@ enum TaskCommand {
                 print(
                     "added task '\(task.name)'"
                         + (task.schedule.map { " (\($0.summary))" } ?? " (run it with `kinhin task run \(task.name)`)"))
+                if task.sandboxAccount == .separate {
+                    print(
+                        "it runs as a sandbox user, which `\(SandboxUserStatus.installCommand)` installs once "
+                            + "(`--isolation shared` runs it in the sandbox as you)")
+                }
                 if !task.secrets.isEmpty {
                     print("store each secret with `kinhin task set-secret ITEM` before the first run")
                 }
@@ -127,11 +134,11 @@ enum TaskCommand {
         }
         print(
             table(
-                ["TASK", "SCHEDULE", "ISOLATION", "NEXT", "LAST"],
+                ["TASK", "SCHEDULE", "ISOLATION", "RUNS IN", "NEXT", "LAST"],
                 rows.map { row in
                     [
                         row.enabled ? row.name : "\(row.name) (disabled)", row.schedule ?? "ad hoc",
-                        row.isolation.rawValue,
+                        row.isolation.rawValue, row.runsIn,
                         row.nextRun.map(shortDate) ?? "-",
                         row.lastStatus.map { "\($0.rawValue) \(row.lastRunAt.map(shortDate) ?? "")" } ?? "-",
                     ]

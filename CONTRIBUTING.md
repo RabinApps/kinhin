@@ -80,7 +80,7 @@ node --test npm/test/*.test.js    # builds the npm packages from a fake release 
 picks the Swift work from the changed files. A PR that touches only `docs/`, `website/`, `skills/`, `video/`, `design/`,
 `npm/`, `packaging/`,
 `Tests/E2E` or Markdown skips the Swift jobs (except the few files tests read from the repo, such as `video/themes`, `video/music` and `docs/telemetry`, which run everything); one confined to `Sources/kinhin` + `Tests/KinhinCLITests` or `Sources/kinhin-app`
-+ `Tests/KinhinAppTests` runs only that test target (`swift test --filter`); anything else (KinhinKit, `KinhinTestSupport`,
++ `Tests/KinhinAppTests` runs only that test target (`swift test --filter`), and an app-only one skips the Linux jobs; anything else (KinhinKit, `KinhinTestSupport`,
 `Package.swift`, `scripts/`, `.github/`, an unrecognized path) runs everything. Pushes to `main`/`develop`, the nightly run and
 manual dispatches always run everything. The same script also gates the non-Swift work: the `npm` job runs only for `npm/`,
 `packaging/` or an unrecognized path, and the docs job's rules lint, video suite and script tests run only when Swift, `video/`/`docs/`
@@ -237,6 +237,7 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
 - Access control defaults to `internal`. Mark `public` only what `kinhin` or `kinhin-app` actually imports. Tests use `@testable import`.
 - Classes are `final` unless subclassing is required. Prefer composition over subclassing view controllers.
 - Concurrency: `async/await`. UI classes are `@MainActor` at the class level (no per-method repeats, no `MainActor.run` inside them). Sleep with `Task.sleep(for:)`. Do not add new `DispatchQueue`, semaphores, or raw `NSLock`; use `Mutex` or an actor.
+- Never make a closure the value of a `Mutex` or `Locked` (`Mutex<(@Sendable () -> Void)?>`); put it in a small `struct` and guard that. Every `withLock` on a bare closure, even a plain read, stores it back with one more wrapper around it, so calls go ever deeper until the stack overflows.
 - **Build with CI's compiler in mind.** CI uses Xcode 26.5 (Swift 6.3.x); a newer Xcode here accepts code that CI's compiler rejects or crashes on. Two patterns have bitten: a local `let x = Mutex(...)` that a `Task` or `addTask` closure captures while the enclosing task also uses it (`SendingClosureRisksDataRace`: use `Locked` from `KinhinKit` instead, it has the same `withLock`), and handing a main-actor method to a SwiftUI `Binding(set:)` or similar as a function value, which crashes IR generation (write `{ method($0) }`). Swift 6.3's default (native) build system only copies a String Catalog instead of compiling it, so plural forms are missing and the localization tests fail; every build and test command here passes `--build-system swiftbuild` (Swift 6.4 already defaults to it). Run the CI `test` job on your branch (Actions → CI → Run workflow) before assuming a green local build is green. The causes and fixes of each CI failure we have hit are in [Troubleshooting](website/guide/troubleshooting.md#building-kinhin-and-ci-failures-for-contributors).
 - Logging goes through `Log` (`Log.info/warn/error`) with a subsystem tag. No `print` in `KinhinKit` or the app; the CLI uses `print` only for command output on stdout.
 - Dependencies (shell, HTTP session, keychain, paths) are injected through protocols with a production default, so they can be faked in tests.
@@ -347,12 +348,15 @@ push, and uploads the HTML report on failure. `scripts/smoke.sh` stays as the fa
 ## Design first (website)
 
 The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, search,
-404, version banner, mobile and light variants, plus a tokens and components sheet), with PNG exports in
+404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
 `design/exports/site/`. It is generated headlessly by `design/src/site/` (`node design/src/site/build.mjs [frame]`,
 which needs the CLI: `npm i -g @open-pencil/cli`; it only bundles Inter, so register Geist and Geist Mono as the
 script's header explains). Rules: one blue accent, solid fills only (no gradients, no glows), Geist and Geist Mono.
 The tokens sheet maps 1:1 to the CSS variables in `website/src/app/globals.css`. Change the design first, then
 implement from the export and compare a screenshot of the built page against it.
+
+Draw every page at phone (390), tablet (768) and desktop (1440) widths, and compare at each. The widths and breakpoints
+the built site is checked at, for overflow and a one-line header, are in `website/e2e/theme-and-layout.spec.ts`.
 
 ## Design first (desktop app)
 
@@ -370,20 +374,42 @@ controls, switches, checkboxes, sheets, alerts). Don't introduce a new color, fo
 it to the tokens first. In Swift, use the matching system colors and fonts (`Color.accentColor`, semantic
 `NSColor`s, system text styles), never raw hex values.
 
+### Window sizes
+
+The main window resizes from 650pt wide, so no screen may assume one width.
+
+| Window class | Window width | Sidebar | Content width |
+| ------------ | ------------ | ------- | ------------- |
+| Regular      | 860 and up   | Expanded, unless folded | About 610–704 |
+| Compact      | 650–859      | Always the 52pt icon rail | About 550–704 |
+
+- The numbers are `ShellLayout` in `SidebarView.swift`. The minimum height is 480; the default size, 1000×680, is
+  clamped to the screen. The minimum is set with `.frame(minWidth:minHeight:)` on the SwiftUI root and
+  `sizingOptions = [.minSize]`: the hosting view resets `NSWindow.minSize`.
+- Sheets are at most 600pt wide, so they fit inside the smallest window.
+- Text never wraps letter by letter. A name is one line with middle truncation, a control keeps its natural size, and a
+  row that doesn't fit moves its trailing items to a second line.
+- Use the helpers in `DesignSystem/Reflow.swift`: `AdaptiveRow` for one row, `Reflow` for a whole list so its rows stay
+  alike, `FlowLayout` for groups of fields and steppers, and `isCompactWindow` only for columns of prose. Don't give a
+  page view a fixed width that a compact window can't hold.
+- Compact disables the sidebar toggle and never overwrites the saved choice.
+
 **Every change to `Sources/kinhin-app` that adds, moves, removes or restyles a screen, control, state, message or
 layout follows these steps, in this order:**
 
 1. **Update the design first.** Change the matching page in `design/kinhin-app.fig` before writing Swift. Design every
    state the code can reach, not just the happy path: empty, loading, busy, disabled, error and validation, and the long
-   (German) and right-to-left (Arabic, Hebrew) cases. Use the shared tokens and components (colors, type scale, spacing
+   (German) and right-to-left (Arabic, Hebrew) cases. Draw each screen at both 1000pt and 650pt (`design/src/compact.py`
+   adds the 650pt frames). Use the shared tokens and components (colors, type scale, spacing
    2/4/8/12/16/20/24, radii 2/4/6/8/12) instead of one-off values, and keep each piece of information in one place.
 2. **Check the design.** `openpencil lint design/kinhin-app.fig` must report no errors (text contrast, minimum text
    size) and no new warnings. Re-export the changed pages to `design/exports/`.
 3. **Implement from the design.** Build the Swift views to match the design: same layout, grouping, copy, states and
    tokens. If the design is missing something the code needs, go back to step 1; do not invent it in code.
 4. **Compare against the design.** Run `scripts/capture-ui.sh`: it renders every sidebar section, every Diagnostics
-   pane and the setup wizard offscreen, in light, dark and right-to-left, against a throwaway config (no Keychain,
-   daemon or forge), and writes PNGs to `shots/out/`. Check each against its export in `design/exports/`. For states it
+   pane and the setup wizard offscreen, in light, dark and right-to-left, at 1000pt and at 650pt (`compact-*`), against
+   a throwaway config (no Keychain, daemon or forge), and writes PNGs to `shots/out/`. Check each against its export in
+   `design/exports/`. For states it
    doesn't cover, run the app (`scripts/dev-run.sh`, or `KINHIN_DEMO` for scripted fleet states). If the
    implementation has to differ, update the design in the same change so the two never drift. When you add a screen or
    a Diagnostics pane, add it to `UICaptureTests` too.
@@ -406,7 +432,8 @@ below. Edit frames in the app, or change `design/src/` and rebuild the page (the
    `openpencil tool call eval` (as `_remove` in `design/src/lib.py` does).
 2. Redraw the page: `(cd design/src && KFILE=../kinhin-app.fig python3 <page>.py)` (`KFILE` is resolved from the
    current directory, hence `../`).
-3. Bind the tokens by running `design/src/bind.js` through `openpencil tool call eval design/kinhin-app.fig --write`.
+3. Bind the tokens: `openpencil eval design/kinhin-app.fig --stdin --write < design/src/bind.js`. The script walks
+   every page, and `openpencil.bindVariable` is what keeps a binding through a headless save.
 4. Apply the lint fixes and adopt the result:
    `openpencil lint design/kinhin-app.fig --fix -o /tmp/kinhin-fixed.fig && cp /tmp/kinhin-fixed.fig design/kinhin-app.fig`.
 5. Export. A headless export has no fonts: run `python3 design/src/headless-fonts.py` once. It cuts static SF Pro Text

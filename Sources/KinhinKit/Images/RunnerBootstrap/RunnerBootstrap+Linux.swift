@@ -237,7 +237,8 @@ extension RunnerBootstrap {
         agentDirectory: String = "/opt/gitea-runner",
         isolatedUsers: Bool = true,
         runnerUserSudo: Bool = false,
-        sandbox: Bool = false
+        sandbox: Bool = false,
+        ephemeral: Bool = false
     ) -> String {
         if isolatedUsers && (runnerCount > 1 || sandbox) {
             return """
@@ -246,24 +247,29 @@ extension RunnerBootstrap {
 
                 \(isolatedGiteaRegistrationBody(
                     instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
-                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo, sandbox: sandbox))
+                    agentDirectory: agentDirectory, runnerUserSudo: runnerUserSudo, sandbox: sandbox, ephemeral: ephemeral))
                 """
         }
         let labelList = labels.joined(separator: ",")
         let count = max(1, runnerCount)
+        let ephemeralFlag = ephemeral ? "--ephemeral " : ""
         var blocks = ""
         for index in 1...count {
             let runnerName = count == 1 ? name : "\(name)-r\(index)"
+            let register = giteaRegisterCommand(
+                """
+                "\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
+                    --instance \(shellQuote(instance)) \\
+                    --token \(shellQuote(token)) \\
+                    --labels \(shellQuote(labelList)) \\
+                    --name \(shellQuote(runnerName))
+                """, ephemeral: ephemeral)
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(count)
                 mkdir -p "\(agentDirectory)/run-\(index)"
                 cd "\(agentDirectory)/run-\(index)"
                 rm -f .runner
-                "\(agentDirectory)/gitea-runner" register --no-interactive \\
-                    --instance \(shellQuote(instance)) \\
-                    --token \(shellQuote(token)) \\
-                    --labels \(shellQuote(labelList)) \\
-                    --name \(shellQuote(runnerName)) >/dev/null
+                \(register)
                 # Keep a copy of each task's log in joblogs/ as the job runs: the Gitea API has no log, and kinhin
                 # streams these files into the pipeline view.
                 mkdir -p joblogs

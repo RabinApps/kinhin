@@ -27,6 +27,8 @@ public struct DoctorReportBuilder: Sendable {
     /// The sandbox prerequisites (fixture). nil probes them when the config would use the sandbox, but only when the
     /// host health is live too, so a test that injects the health never runs `node`.
     let sandboxChecks: [SandboxRequirements.Check]?
+    /// The sandbox user's state (fixture). nil probes it, under the same condition as `sandboxChecks`.
+    let sandboxUserStatus: SandboxUserStatus?
     /// Whether the docker CLI is installed (fixture). nil infers it from an
     /// injected `dockerHealth`, else looks it up on PATH.
     let dockerInstalled: Bool?
@@ -36,6 +38,7 @@ public struct DoctorReportBuilder: Sendable {
     let softnetInstalled: Bool?
     /// Where the daemon records an unpinned guest SSH host key (tests point it elsewhere).
     let hostKeyMarker: URL?
+    let oneJobDirectory: URL?
     /// Whether this host keeps tokens in a plain file (fixture). nil asks the real token file; always false where the
     /// Keychain holds the tokens.
     let tokenFileIsPlain: Bool?
@@ -59,6 +62,8 @@ public struct DoctorReportBuilder: Sendable {
     /// `kinhin doctor --check-tokens`: probe every configured account's token
     /// against its forge (network). Off by default, so doctor stays offline.
     public var checkTokens: Bool
+    /// Whether the sandbox users' check runs `sudo -n` for each of them. The app turns it off: it never runs `sudo`.
+    public var checksSandboxSudo = true
     /// The install row's probe (`InstallSection.probe` for the CLI). nil leaves the row out, and the report offline.
     public var installProbe: (@Sendable () async -> DoctorReport.InstallSection?)?
     /// The per-account token probe (`TokenHealthCheck.account` live); tests
@@ -85,10 +90,12 @@ public struct DoctorReportBuilder: Sendable {
         dockerImages: ImageInventory.RuntimeImages? = nil,
         hostHealth: RuntimeHealth? = nil,
         sandboxChecks: [SandboxRequirements.Check]? = nil,
+        sandboxUserStatus: SandboxUserStatus? = nil,
         dockerInstalled: Bool? = nil,
         osVersion: OperatingSystemVersion? = nil,
         softnetInstalled: Bool? = nil,
         hostKeyMarker: URL? = nil,
+        oneJobDirectory: URL? = nil,
         tokenFileIsPlain: Bool? = nil,
         checkTokens: Bool = false,
         tokenCheck: @escaping @Sendable (AccountConfig, String) async -> TokenHealthCheck.Report = {
@@ -119,10 +126,12 @@ public struct DoctorReportBuilder: Sendable {
         self.dockerImages = dockerImages
         self.hostHealth = hostHealth
         self.sandboxChecks = sandboxChecks
+        self.sandboxUserStatus = sandboxUserStatus
         self.dockerInstalled = dockerInstalled
         self.osVersion = osVersion
         self.softnetInstalled = softnetInstalled
         self.hostKeyMarker = hostKeyMarker
+        self.oneJobDirectory = oneJobDirectory
         self.tokenFileIsPlain = tokenFileIsPlain
         self.checkTokens = checkTokens
         self.tokenCheck = tokenCheck
@@ -316,6 +325,12 @@ public struct DoctorReportBuilder: Sendable {
             resolvedSandboxChecks = try? await SandboxRequirements().probe().checks
         }
         let sandboxSection = Self.sandboxSection(config: parsed, checks: resolvedSandboxChecks)
+        var resolvedSandboxUser = sandboxUserStatus
+        if resolvedSandboxUser == nil, hostHealth == nil, sandboxChecks == nil {
+            // Throws only CancellationError, as above.
+            resolvedSandboxUser = try? await SandboxUserStatus.probe(checkingSudo: checksSandboxSudo)
+        }
+        let sandboxUserSection = Self.sandboxUserSection(config: parsed, status: resolvedSandboxUser)
         // Shared toolchain cache — directory state only (no live mounts probed).
         let cacheSection = Self.toolchainCacheSection(config: parsed)
 
@@ -336,12 +351,35 @@ public struct DoctorReportBuilder: Sendable {
         #else
             let tokenFileIsPlain = self.tokenFileIsPlain ?? (TokenFile.forService("doctor").keySource == .none)
         #endif
+        // Probed only for a real report: an injected `softnetInstalled` says nothing about the binary on this Mac.
+        var softnetHasRules: Bool?
+        var softnetRunsAsRoot: Bool?
+        var tartHasRules: Bool?
+        var containerHasVMInit: Bool?
+        if softnetInstalled == nil {
+            if let softnet = Paths.findExecutable(named: "softnet", override: nil) {
+                softnetHasRules = await Self.softnetAcceptsRules(softnet, shell: Shell())
+                softnetRunsAsRoot = Self.isSetUIDRoot(softnet)
+            }
+            // Only where Tart itself is probed: an injected health means no real `tart` runs.
+            if tartHealth == nil, let tart = Paths.findExecutable(named: "tart", override: tartPath) {
+                tartHasRules = await Self.tartAcceptsRules(tart, shell: Shell())
+            }
+            if wantsContainer, containerHealth == nil, resolvedContainerHealth?.isReady == true,
+                let container = Paths.findExecutable(named: "container", override: nil)
+            {
+                containerHasVMInit = await Self.containerNamesVMInit(container, shell: Shell())
+            }
+        }
         let security = Self.securitySection(
             config: parsed, softnetInstalled: softnetInstalled, tartHealthy: Self.tartSection(from: resolvedTart).ok,
             hostKeyUnpinned: GuestHostKeyPinning.recordedFallback(
                 marker: hostKeyMarker ?? GuestHostKeyPinning.markerURL),
             tokenFileIsPlain: tokenFileIsPlain,
-            usesTart: parsed?.usesTart(host: resolvedHost) ?? true)
+            usesTart: parsed?.usesTart(host: resolvedHost) ?? true, softnetHasRules: softnetHasRules,
+            oneJobUnenforced: Self.oneJobUnenforcedAccounts(
+                config: parsed, directory: oneJobDirectory ?? OneJobEnforcement.directory),
+            softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit)
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =
@@ -363,7 +401,8 @@ public struct DoctorReportBuilder: Sendable {
             checks: status.checks,
             ready: status.ready && authReport.allGood && (security?.ok ?? true) && (alertsSection?.ok ?? true)
                 && (storageSection?.ok ?? true) && (tokenChecks?.allSatisfy(\.ok) ?? true)
-                && (sandboxSection.map { !$0.required || $0.ok } ?? true),
+                && (sandboxSection.map { !$0.required || $0.ok } ?? true)
+                && (sandboxUserSection.map { !$0.required || $0.status.ok } ?? true),
             capacity: capacitySection,
             tartBaseImage: tartBaseImageSection,
             security: security,
@@ -374,6 +413,7 @@ public struct DoctorReportBuilder: Sendable {
             imageToolchains: images.toolchains
         )
         report.sandbox = sandboxSection
+        report.sandboxUser = sandboxUserSection
         report.install = await install
         return report
     }

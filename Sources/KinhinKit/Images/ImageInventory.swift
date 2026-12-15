@@ -42,12 +42,18 @@ public struct ImageInventory: Sendable, Equatable, Codable {
         public let usedBy: [String]
         /// What the bake installed from `toolchains:` (`baked-images.json`).
         public let toolchains: [String]?
+        /// The current kinhin build needs this image (the firewall images, Apple's init image): never swept.
+        public let required: Bool
+        /// Entries with the same key occupy the same disk space (tart tags linking to one `sha256:` directory).
+        public let storageKey: String?
 
         public init(
             name: String, runtime: Runtime, role: Role, present: Bool, stale: Bool = false,
             source: String? = nil, sizeGB: Int? = nil, lastUsedAt: Date? = nil, summary: String? = nil,
-            usedBy: [String] = [], toolchains: [String]? = nil
+            usedBy: [String] = [], toolchains: [String]? = nil, required: Bool = false, storageKey: String? = nil
         ) {
+            self.required = required
+            self.storageKey = storageKey
             self.toolchains = toolchains
             self.name = name
             self.runtime = runtime
@@ -111,11 +117,25 @@ public struct ImageInventory: Sendable, Equatable, Codable {
         /// nil = `instances` is the real list; a string = listing them
         /// failed (and says why), so `instances` is empty but not "unused".
         public let usageUnknown: String?
+        /// Image name (every form the listing may print) → ids of the containers running from it, whoever made them.
+        public let imageUsers: [String: [String]]
+        /// Images the current kinhin build depends on besides the config's own (Apple's init image, the firewall
+        /// images at their current tags): never swept. `keepTagPrefixes` keeps every tag of a repository instead.
+        public let keep: [String]
+        public let keepTagPrefixes: [String]
+        /// tart image name → what it shares storage with (the `sha256:` directory an OCI tag links to).
+        public let storageKeys: [String: String]
 
         public init(
             unavailable: String? = nil, names: [String] = [], sizesGB: [String: Int] = [:],
-            sources: [String: String] = [:], instances: [String] = [], usageUnknown: String? = nil
+            sources: [String: String] = [:], instances: [String] = [], usageUnknown: String? = nil,
+            imageUsers: [String: [String]] = [:], keep: [String] = [], keepTagPrefixes: [String] = [],
+            storageKeys: [String: String] = [:]
         ) {
+            self.imageUsers = imageUsers
+            self.keep = keep
+            self.keepTagPrefixes = keepTagPrefixes
+            self.storageKeys = storageKeys
             self.unavailable = unavailable
             self.names = names
             self.sizesGB = sizesGB
@@ -126,7 +146,7 @@ public struct ImageInventory: Sendable, Equatable, Codable {
 
         /// The listing shape for tart's `list` output — name, source and
         /// size, everything the image rows reason over.
-        public init(tartEntries: [TartVM], instances: [String] = []) {
+        public init(tartEntries: [TartVM], instances: [String] = [], storageKeys: [String: String] = [:]) {
             var sizes: [String: Int] = [:]
             var sources: [String: String] = [:]
             for vm in tartEntries {
@@ -136,7 +156,9 @@ public struct ImageInventory: Sendable, Equatable, Codable {
                 // capacity alone over-states freeable space.
                 if let size = vm.sizeGB ?? vm.diskGB { sizes[vm.name] = size }
             }
-            self.init(names: tartEntries.map(\.name), sizesGB: sizes, sources: sources, instances: instances)
+            self.init(
+                names: tartEntries.map(\.name), sizesGB: sizes, sources: sources, instances: instances,
+                storageKeys: storageKeys)
         }
     }
 
@@ -205,130 +227,8 @@ public struct ImageInventory: Sendable, Equatable, Codable {
         }
     }
 
-    private static func requested(_ runtime: Runtime, in only: Set<Runtime>?) -> Bool {
+    static func requested(_ runtime: Runtime, in only: Set<Runtime>?) -> Bool {
         only?.contains(runtime) ?? true
-    }
-
-    /// The production gatherer: `tart list`, the container/docker listings
-    /// (only for runtimes that are installed or configured), and the two
-    /// kinhin stores (fleet VMs, derived-image index). `only` restricts both
-    /// the probing and the result — a filtered listing never shells out to
-    /// the runtimes it was not asked about.
-    public static func probe(config: KinhinConfig, only: Set<Runtime>? = nil) async throws -> ImageInventory {
-        let fleet = FleetStore().all
-        let records = ProjectImageStore().all
-        let baked = BakedImageStore().all
-        let tart =
-            requested(.tart, in: only)
-            ? await listTart(config, fleet: fleet)
-            : RuntimeImages()  // unused: the section is filtered out below
-        return build(
-            config: config,
-            tart: tart,
-            container: requested(.container, in: only) ? try await probeContainer(config) : nil,
-            docker: requested(.docker, in: only) ? try await probeDocker(config) : nil,
-            fleet: fleet, projectRecords: records, bakedImages: baked, only: only)
-    }
-
-    /// Asks one runtime for its local images — the single implementation
-    /// behind `image list`, the checklist's image rows and the doctor's
-    /// runtime sections, so no surface ships its own copy of "list the
-    /// images". Deliberately no health check: the checklist and the doctor
-    /// report readiness as their own row and list only when it is green.
-    /// Who is running from those images is `withInstances`, used only by
-    /// the full inventory. `sizes` adds each image's disk usage (one more
-    /// CLI call) for the same reason: the inventory's per-runtime totals,
-    /// not the checklist's image-present row.
-    public static func listing(
-        runtime: Runtime, config: KinhinConfig?, fleet: [VMRecord] = [], sizes: Bool = false
-    ) async -> RuntimeImages {
-        switch runtime {
-        case .tart:
-            return await listTart(config, fleet: fleet)
-        case .container:
-            let container = AppleContainerRuntime()
-            let names = await container.localImageNames()
-            return RuntimeImages(names: names, sizesGB: sizes ? await container.localImageSizes() : [:])
-        case .docker:
-            let docker = DockerRuntime(image: config?.docker?.image ?? "kinhin-ci-linux")
-            let names = await docker.localImageNames()
-            return RuntimeImages(names: names, sizesGB: sizes ? await docker.localImageSizes() : [:])
-        }
-    }
-
-    /// `images` plus the kinhin instances `list` reports. A failed listing
-    /// does not read as "nothing is running": the result carries
-    /// `usageUnknown`, which keeps delete and prune away from the runtime's
-    /// images. Cancellation propagates.
-    static func withInstances(
-        _ images: RuntimeImages, runtime: Runtime, list: () async throws -> [String]
-    ) async throws -> RuntimeImages {
-        let users: [String]
-        let usageUnknown: String?
-        do {
-            users = try await list().filter { $0.hasPrefix(InstanceNaming.prefix) }
-            usageUnknown = nil
-        } catch let cancelled as CancellationError {
-            throw cancelled
-        } catch {
-            users = []
-            usageUnknown = "could not list \(runtime.rawValue) instances: \(error.localizedDescription)"
-        }
-        return RuntimeImages(
-            unavailable: images.unavailable, names: images.names, sizesGB: images.sizesGB,
-            sources: images.sources, instances: users, usageUnknown: usageUnknown)
-    }
-
-    /// `tart list` as a listing: names, sources, sizes — plus the fleet's VM
-    /// ids as this runtime's instances (they came from that listing too).
-    private static func listTart(_ config: KinhinConfig?, fleet: [VMRecord]) async -> RuntimeImages {
-        let tart: TartController
-        do {
-            tart = try TartController(configuredPath: config?.tartPath)
-        } catch {
-            // The error names the configured `tart_path:` (or PATH) and the install command.
-            return RuntimeImages(unavailable: error.localizedDescription)
-        }
-        do {
-            return RuntimeImages(tartEntries: try await tart.list(), instances: fleet.map(\.id))
-        } catch {
-            return RuntimeImages(unavailable: "could not list tart images: \(error.localizedDescription)")
-        }
-    }
-
-    /// The apple-container section, or nil when the runtime is neither
-    /// configured nor installed (nothing to say about it).
-    private static func probeContainer(_ config: KinhinConfig) async throws -> RuntimeImages? {
-        guard config.container != nil || Paths.findExecutable(named: "container") != nil else { return nil }
-        if config.container == nil, await AppleContainerRuntime().health() != .ready { return nil }
-        switch await AppleContainerRuntime().health() {
-        case .ready:
-            let images = await listing(runtime: .container, config: config, sizes: true)
-            return try await withInstances(images, runtime: .container) {
-                try await AppleContainerRuntime().existingInstanceIDs()
-            }
-        case .missing(_, let fix):
-            return RuntimeImages(unavailable: "the container CLI is not installed — \(fix)")
-        case .broken(let why):
-            return RuntimeImages(unavailable: why)
-        }
-    }
-
-    /// The Docker section, or nil when the runtime is neither configured nor
-    /// installed. Same shape as `probeContainer`.
-    private static func probeDocker(_ config: KinhinConfig) async throws -> RuntimeImages? {
-        guard config.docker != nil || Paths.findExecutable(named: "docker") != nil else { return nil }
-        if config.docker == nil, await DockerRuntime(image: "kinhin-ci-linux").health() != .ready { return nil }
-        let docker = DockerRuntime(image: config.docker?.image ?? "kinhin-ci-linux")
-        switch await docker.health() {
-        case .ready:
-            let images = await listing(runtime: .docker, config: config, sizes: true)
-            return try await withInstances(images, runtime: .docker) { try await docker.existingInstanceIDs() }
-        case .missing(_, let fix):
-            return RuntimeImages(unavailable: "docker is not available — \(fix)")
-        case .broken(let why):
-            return RuntimeImages(unavailable: why)
-        }
     }
 
     // MARK: - Tart
@@ -362,7 +262,8 @@ public struct ImageInventory: Sendable, Equatable, Codable {
                     name: name, runtime: .tart, role: role, present: true,
                     source: images.sources[name], sizeGB: images.sizesGB[name],
                     lastUsedAt: records[name]?.lastUsedAt, summary: records[name]?.summary, usedBy: usedBy,
-                    toolchains: bakedToolchains(bakedImages, runtime: .tart, name: name)))
+                    toolchains: bakedToolchains(bakedImages, runtime: .tart, name: name),
+                    storageKey: images.storageKeys[name]))
         }
 
         // "Configured but not built" and stale index entries need to know
@@ -409,12 +310,15 @@ public struct ImageInventory: Sendable, Equatable, Codable {
         for name in listed.sorted() {
             let matches = known.contains { ociMatches(name: name, wanted: $0) }
             let uses = known.contains { ociMatches(name: name, wanted: $0) && ociUses(name: name, wanted: $0) }
+            let users = Set((uses ? images.instances : []) + (images.imageUsers[name] ?? []))
+            let required =
+                images.keep.contains { LinuxContainerCLI.referenceForms($0).contains(name) }
+                || images.keepTagPrefixes.contains { name.hasPrefix($0) }
             entries.append(
                 Entry(
                     name: name, runtime: runtime, role: matches ? .base : .local, present: true,
-                    sizeGB: images.sizesGB[name],
-                    usedBy: uses ? images.instances.sorted() : [],
-                    toolchains: bakedToolchains(bakedImages, runtime: runtime, name: name)))
+                    sizeGB: images.sizesGB[name], usedBy: users.sorted(),
+                    toolchains: bakedToolchains(bakedImages, runtime: runtime, name: name), required: required))
         }
         func present(_ image: String) -> Bool {
             listed.contains { exactTag ? ociUses(name: $0, wanted: image) : ociMatches(name: $0, wanted: image) }

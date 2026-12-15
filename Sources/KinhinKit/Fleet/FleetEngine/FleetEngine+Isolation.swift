@@ -28,11 +28,12 @@ extension FleetEngine {
         if entry.isSingleRepositoryScope, entry.forge != .gitlab {
             let prefix = entry.scope.lowercased() + "@"
             modes =
-                [config.configuredIsolation(repository: entry.scope) ?? .strict]
+                [config.repositoryIsolation(repository: entry.scope) ?? entry.isolation ?? config.isolation ?? .strict]
                 + routes.filter { $0.pattern.lowercased().hasPrefix(prefix) }.compactMap(\.isolation)
         } else {
             modes =
-                [config.isolation ?? .strict] + config.projects.compactMap(\.isolation) + routes.compactMap(\.isolation)
+                [entry.isolation ?? config.isolation ?? .strict] + config.projects.compactMap(\.isolation)
+                + routes.compactMap(\.isolation)
         }
         return strictest(modes) ?? .strict
     }
@@ -65,11 +66,16 @@ extension FleetEngine {
         return canBuildUnisolated ? IsolationMode.off.rawValue : nil
     }
 
-    /// Whether `record`'s instance may serve `account`. Host runners are left to `HostSandboxMode`.
+    /// Whether `record`'s instance may serve `account`. Host runners are left to `HostSandboxMode`, except that no
+    /// runner serves an account whose forge `strict` refuses.
     func satisfiesIsolation(_ record: VMRecord, account: String?) -> Bool {
+        if strictForgeRefusal(account: account) != nil { return false }
         if record.runtimeID == .host { return true }
         let required = Self.requiredMode(config: config, account: account)
         guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
+        // Built from a pool `strict` now refuses (by an earlier kinhin, say): no new job goes to it.
+        let runtime = record.runtimeID ?? .tart
+        guard strictRefusal(runtime: runtime, pool: record.pool, account: account) == nil else { return false }
         return meetsSettings(record)
     }
 
@@ -99,7 +105,11 @@ extension FleetEngine {
 
     /// Records on a new instance what it is about to be built with.
     func stampIsolation(_ record: inout VMRecord) {
-        guard record.runtimeID != .host else { return }
+        guard record.runtimeID != .host else {
+            // A job acquisition token is for one job, so a `strict` Buildkite instance has one runner on the Mac too.
+            if acquiresPerJob(account: record.platform) { record.runners = 1 }
+            return
+        }
         let mode = Self.requiredMode(config: config, account: record.platform)
         record.isolation = mode.rawValue
         let policy = IsolationPolicy.make(mode, explicit: false)
@@ -140,6 +150,12 @@ extension FleetEngine {
     func isEphemeral(_ id: String) -> Bool {
         if config.vm.ephemeral { return true }
         return store.all.first { $0.id == id }.map { Self.builtMode($0) == .strict } ?? false
+    }
+
+    /// Whether `names` are the runners of a `strict` instance: one runner, one job.
+    func isStrictSingleRunner(_ names: [String]) -> Bool {
+        guard names.count == 1, let record = store.all.first(where: { $0.id == names[0] }) else { return false }
+        return record.runtimeID != .host && Self.builtMode(record) == .strict
     }
 
     // MARK: - Retiring

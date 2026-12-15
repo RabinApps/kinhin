@@ -156,7 +156,7 @@ final class DoctorSecuritySectionTests: XCTestCase {
         )
         XCTAssertEqual(section.insecureHTTPAccounts, ["lab"], "loopback and https accounts are not flagged")
         XCTAssertTrue(section.sharedCacheWritable, "isolation: none shares the cache itself")
-        XCTAssertEqual(section.warnings.count, 3)
+        XCTAssertEqual(section.warnings.count, 5, "the two forges a strict runner cannot reach are named too")
         XCTAssertTrue(section.warnings.contains { $0.contains("'lab'") && $0.contains("plain http") })
         XCTAssertTrue(section.warnings.contains { $0.contains("share_cache") })
         XCTAssertTrue(section.warnings.contains { $0.contains("isolation: none for project acme/widgets") })
@@ -201,6 +201,21 @@ final class DoctorSecuritySectionTests: XCTestCase {
         XCTAssertEqual(posture.unisolated, ["route acme/scripts"])
         let warnings = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true)).warnings
         XCTAssertTrue(warnings.contains { $0.contains("isolation: none for route acme/scripts") })
+    }
+
+    func testPostureListsAccountsThatChooseTheirOwnLevel() throws {
+        var cfg = config(softnet: true)
+        // Only accounts that are not strict: one that is would cap every VM at one runner.
+        cfg.accounts = [
+            AccountConfig(name: "ci", forge: .bitbucket, scope: "acme", isolation: .shared),
+            AccountConfig(name: "lab", forge: .github, scope: "lab", isolation: .off),
+        ]
+        cfg.runnersPerVM = 2
+        let posture = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: true)?.isolation)
+        XCTAssertEqual(posture.overrides, ["account ci": "shared", "account lab": "none"])
+        XCTAssertEqual(posture.unisolated, ["account lab"])
+        XCTAssertEqual(posture.sharedGuestsWithoutRunnerUsers, ["ci"])
     }
 
     func testPostureFlagsSharedGuestsOnForgesWithoutRunnerUsers() throws {
@@ -293,5 +308,21 @@ final class DoctorSecuritySectionTests: XCTestCase {
         let original = await report(config(softnet: true, shareCache: true))
         let decoded = try JSONDecoder().decode(DoctorReport.self, from: JSONEncoder().encode(original))
         XCTAssertEqual(decoded.security, original.security)
+    }
+
+    func testStrictNamesAnOldTartAnOldContainerAndSoftnetWithoutRoot() throws {
+        let config = config()
+        let tart = DoctorReportBuilder.securitySection(
+            config: config, softnetInstalled: true, softnetHasRules: true, isMacOSHost: true, tartHasRules: false)
+        XCTAssertTrue(try XCTUnwrap(tart?.fix).contains("openai/tools/tart"))
+        let container = DoctorReportBuilder.securitySection(
+            config: config, softnetInstalled: true, softnetHasRules: true, isMacOSHost: true,
+            containerHasVMInit: false)
+        XCTAssertTrue(try XCTUnwrap(container?.fix).contains("1.7"))
+        let softnet = DoctorReportBuilder.securitySection(
+            config: config, softnetInstalled: true, softnetHasRules: true, isMacOSHost: true,
+            softnetRunsAsRoot: false)
+        XCTAssertNil(softnet?.fix)
+        XCTAssertTrue(try XCTUnwrap(softnet?.warnings).contains { $0.contains("set-user-ID") })
     }
 }

@@ -248,7 +248,8 @@ final class UnlistedRunnerWatchTests: XCTestCase {
 
     // MARK: - A runner list (Gitea 1.24+)
 
-    /// The listing path is untouched: busy per the list, idle per the list, and the task queue is never consulted.
+    /// Busy per the list, and idle per the list once no task runs: the list calls a quiet job's runner idle, so the
+    /// task list is asked before believing it.
     func testListedRunnersStillDriveTheWatch() async throws {
         server.state.withLock {
             $0.runners = [(name: "kinhin-gt1", status: "busy")]
@@ -266,6 +267,6 @@ final class UnlistedRunnerWatchTests: XCTestCase {
 
         server.state.withLock { $0.runners = [(name: "kinhin-gt1", status: "idle")] }
         try await waitUntil(timeout: 10) { self.isGone("kinhin-gt1", engine: engine) }
-        XCTAssertEqual(server.state.withLock { $0.taskRequests }, 0, "a listing server never reads the task queue")
+        XCTAssertGreaterThan(server.state.withLock { $0.taskRequests }, 0, "an idle answer is checked")
     }
 }

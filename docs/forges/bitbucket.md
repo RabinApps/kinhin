@@ -62,6 +62,9 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
 - If a create call returns no OAuth secret, or a later runner of the same call fails, the half-created runner records are deleted again; records left under the same name by an earlier crashed run are deleted first.
 - The credential bundle `workspaceUUID|repoUUID|runnerUUID|clientId|secret` is stored as the runner token (`BitbucketForge.swift:133`). The agent starts with `--accountUuid --runnerUuid ...` (`RunnerBootstrap+Bitbucket.swift`), plus `--repositoryUuid` when the bundle carries one. The registration script waits 5 s and fails, with each dead runner's log tail, when a runner process has already exited.
 
+- `isolation: strict` starts no Bitbucket runner: the OAuth secret is in the runner's arguments, the runner takes further
+  steps, and the runner API has no ephemeral or one-step option ([Isolation](../isolation.md#forges-strict-refuses)); set `isolation: shared` on the account to run it anyway.
+
 ## Demand and label matching
 
 - The public API has no queued-steps endpoint, so demand is derived from steps of `PENDING` or `IN_PROGRESS` pipelines.

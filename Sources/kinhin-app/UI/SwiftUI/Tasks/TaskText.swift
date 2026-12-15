@@ -28,6 +28,25 @@ enum TaskText {
         }
     }
 
+    /// Like `badge(_ mode:)`, but a sandboxed task says which account it runs as.
+    static func badge(_ task: TaskDefinition) -> String {
+        switch task.sandboxAccount {
+        case .separate:
+            return String(
+                localized: "Sandbox user", bundle: .l10n,
+                comment: "Isolation badge: runs in the sandbox as a separate macOS user")
+        case .yours:
+            return String(
+                localized: "Sandbox (you)", bundle: .l10n,
+                comment: "Isolation badge: runs in the sandbox as your own macOS user")
+        case nil: return badge(task.runMode)
+        }
+    }
+
+    static func tone(_ task: TaskDefinition) -> Chip.Tone {
+        task.sandboxAccount == .yours ? .neutral : tone(task.runMode)
+    }
+
     static func status(_ status: TaskRunStatus?) -> String {
         switch status {
         case nil: return String(localized: "never run", bundle: .l10n, comment: "Task result: no run yet")
@@ -59,6 +78,10 @@ enum TaskText {
             return String(
                 localized: "missed → run once", bundle: .l10n,
                 comment: "What started a task run: catching up after a missed slot")
+        case .check:
+            return String(
+                localized: "check", bundle: .l10n,
+                comment: "What started a task run: a check run from the task page")
         }
     }
 
@@ -93,7 +116,19 @@ enum TaskText {
 }
 
 struct IsolationBadge: View {
-    let mode: TaskRunMode
+    private let text: String
+    private let tone: Chip.Tone
 
-    var body: some View { Chip(verbatim: TaskText.badge(mode), tone: TaskText.tone(mode)) }
+    /// For what is not a task, such as a host route.
+    init(mode: TaskRunMode) {
+        text = TaskText.badge(mode)
+        tone = TaskText.tone(mode)
+    }
+
+    init(task: TaskDefinition) {
+        text = TaskText.badge(task)
+        tone = TaskText.tone(task)
+    }
+
+    var body: some View { Chip(verbatim: text, tone: tone) }
 }

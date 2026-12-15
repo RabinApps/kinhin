@@ -19,7 +19,7 @@ struct BudgetCard: View {
         }
         .padding(.horizontal, Spacing.md)
         .padding(.vertical, Spacing.md - 2)
-        .frame(width: FormMetrics.width, alignment: .leading)
+        .frame(maxWidth: FormMetrics.width, alignment: .leading)
         .formSurface(cornerRadius: Radius.lg)
     }
 }
@@ -71,10 +71,12 @@ struct BudgetRowsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             BudgetAllocationBar(rows: model.budgetRows)
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                columnHeader
-                ForEach(model.budgetRows) { row in
-                    shareRow(row)
+            Reflow { stacked in
+                VStack(alignment: .leading, spacing: stacked ? Spacing.md : Spacing.sm) {
+                    if !stacked { columnHeader }
+                    ForEach(model.budgetRows) { row in
+                        shareRow(row, stacked: stacked)
+                    }
                 }
             }
             if !model.budgetNotice.isEmpty {
@@ -102,7 +104,37 @@ struct BudgetRowsView: View {
         .accessibilityHidden(true)
     }
 
-    private func shareRow(_ row: RuntimesModel.BudgetRow) -> some View {
+    @ViewBuilder
+    private func shareRow(_ row: RuntimesModel.BudgetRow, stacked: Bool) -> some View {
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.xs + 2) {
+                    HStack(spacing: Spacing.sm) {
+                        poolName(row)
+                        Spacer(minLength: Spacing.xs)
+                        lockButton(row)
+                    }
+                    HStack(spacing: Spacing.sm) {
+                        shareSlider(row).frame(maxWidth: .infinity)
+                        sharePercent(row)
+                        shareCap(row)
+                    }
+                }
+            } else {
+                HStack(spacing: Spacing.sm) {
+                    poolName(row)
+                    Spacer(minLength: Spacing.xs)
+                    lockButton(row)
+                    shareSlider(row).frame(width: Column.slider)
+                    sharePercent(row)
+                    shareCap(row)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func poolName(_ row: RuntimesModel.BudgetRow) -> some View {
         HStack(spacing: Spacing.sm) {
             RuntimeDot(runtime: row.id)
             Text(verbatim: RuntimesModel.cardTitle(row.id))
@@ -113,31 +145,34 @@ struct BudgetRowsView: View {
             if row.isDefault {
                 Chip("default", tone: .accent)
             }
-            Spacer(minLength: Spacing.xs)
-            lockButton(row)
-            Slider(
-                value: Binding(
-                    get: { model.percentShares[row.id.rawValue] ?? model.budgetShare(for: row.id) },
-                    set: { model.budgetSliderChanged(runtime: row.id, fraction: $0) }
-                ),
-                in: 0...1,
-                onEditingChanged: { model.budgetDragEditingChanged($0) }
-            )
-            .controlSize(.small)
-            .frame(width: Column.slider)
-            .disabled(!model.canMoveBudget(row.id))
-            .accessibilityLabel("\(row.id.rawValue) budget share")
-            PercentField(
-                runtime: row.id, share: row.share, isEnabled: model.canMoveBudget(row.id), model: model
-            )
-            .frame(width: Column.percent, alignment: .trailing)
-            Text(capText(row))
-                .typeStyle(.caption)
-                .foregroundStyle(row.cap == 0 ? StatusStyle.error.color : Color.secondary)
-                .frame(width: Column.cap, alignment: .trailing)
-                .accessibilityLabel(capAccessibilityText(row))
         }
-        .accessibilityElement(children: .contain)
+    }
+
+    private func shareSlider(_ row: RuntimesModel.BudgetRow) -> some View {
+        Slider(
+            value: Binding(
+                get: { model.percentShares[row.id.rawValue] ?? model.budgetShare(for: row.id) },
+                set: { model.budgetSliderChanged(runtime: row.id, fraction: $0) }
+            ),
+            in: 0...1,
+            onEditingChanged: { model.budgetDragEditingChanged($0) }
+        )
+        .controlSize(.small)
+        .disabled(!model.canMoveBudget(row.id))
+        .accessibilityLabel("\(row.id.rawValue) budget share")
+    }
+
+    private func sharePercent(_ row: RuntimesModel.BudgetRow) -> some View {
+        PercentField(runtime: row.id, share: row.share, isEnabled: model.canMoveBudget(row.id), model: model)
+            .frame(width: Column.percent, alignment: .trailing)
+    }
+
+    private func shareCap(_ row: RuntimesModel.BudgetRow) -> some View {
+        Text(capText(row))
+            .typeStyle(.caption)
+            .foregroundStyle(row.cap == 0 ? StatusStyle.error.color : Color.secondary)
+            .frame(width: Column.cap, alignment: .trailing)
+            .accessibilityLabel(capAccessibilityText(row))
     }
 
     private func lockButton(_ row: RuntimesModel.BudgetRow) -> some View {

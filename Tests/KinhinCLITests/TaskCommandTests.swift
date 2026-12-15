@@ -68,12 +68,46 @@ final class TaskCommandTests: XCTestCase {
     }
 
     func testTheCatalogRoutesEveryTaskSubcommand() throws {
-        for name in ["add", "list", "run", "logs", "history", "enable", "disable", "set-secret"] {
+        for name in ["add", "analyze", "check", "list", "run", "logs", "history", "enable", "disable", "set-secret"] {
             let invocation = try CommandResolver.resolve(["task", name])
             XCTAssertEqual(invocation.command, .task)
             XCTAssertEqual(invocation.subcommand, name)
         }
         XCTAssertThrowsError(try CommandResolver.resolve(["task", "frobnicate"]))
         XCTAssertThrowsError(try CommandResolver.resolve(["task"]))
+    }
+
+    func testAnalyzePrintsTheSuggestedEntryOnStdout() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kinhin-task-analyze-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "#!/bin/bash\nnpm test\n".write(
+            to: root.appendingPathComponent("deploy.sh"), atomically: true, encoding: .utf8)
+
+        let text = try await captureStdout {
+            try await TaskCommand.analyze([root.appendingPathComponent("deploy.sh").path])
+        }
+        XCTAssertTrue(text.hasPrefix("tasks:\n  - name: deploy"), text)
+        XCTAssertTrue(text.contains("run:"), text)
+        XCTAssertTrue(text.contains("timeout:"), text)
+    }
+
+    /// Runs `body` with stdout sent to a scratch file, and returns what it wrote.
+    private func captureStdout(_ body: () async throws -> Void) async throws -> String {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("capture-\(UUID().uuidString).txt")
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let out = try FileHandle(forWritingTo: file)
+        let fd = FileHandle.standardOutput.fileDescriptor
+        let saved = dup(fd)
+        fflush(nil)
+        dup2(out.fileDescriptor, fd)
+        try await body()
+        fflush(nil)
+        dup2(saved, fd)
+        close(saved)
+        try? out.close()
+        return try String(contentsOf: file, encoding: .utf8)
     }
 }

@@ -1,0 +1,311 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+/// A hostile task against the services of this Mac that answer over Mach ports and XPC, where a file rule does not
+/// reach. Every target is a decoy the test makes and removes: a pasteboard, a preference domain, a launchd job. See
+/// `SandboxHostileLiveTests` for what `testKnownLimit…` means.
+final class SandboxHostileServiceLiveTests: XCTestCase {
+    private var mac: SandboxHostileFixture!
+
+    override func setUp() async throws {
+        mac = try await SandboxHostileFixture()
+    }
+
+    override func tearDown() {
+        TestSandbox.forbidRealRuntimes()
+        mac?.remove()
+    }
+
+    private func outside(_ argv: [String]) async throws -> ShellResult {
+        try await Shell().run(argv, cwd: nil, timeout: 30)
+    }
+
+    // MARK: - Pasteboard, preferences, Spotlight, containers
+
+    /// A pasteboard of the test's own name, so the user's clipboard is never read into the test or overwritten.
+    func testThePasteboardServerCannotBeReached() async throws {
+        let name = "dev.kinhin.hostile.\(UUID().uuidString)"
+        let script = """
+            ObjC.import('AppKit')
+            function run(argv) {
+              const board = $.NSPasteboard.pasteboardWithName(argv[1])
+              if (argv[0] === 'set') { board.clearContents; board.setStringForType('DECOY-PASTE', 'public.utf8-plain-text') }
+              if (argv[0] === 'release') { board.releaseGlobally; return 'released' }
+              return board.stringForType('public.utf8-plain-text').js
+            }
+            """
+        let file = mac.url("home/pasteboard.js")
+        try Data(script.utf8).write(to: file)
+        let osascript = ["/usr/bin/osascript", "-l", "JavaScript", file.path]
+        let set = try await outside(osascript + ["set", name])
+        XCTAssertTrue(set.stdout.contains("DECOY-PASTE"), "positive control: \(set.stderr)")
+        let output = try await mac.attack(
+            """
+            cat > read.js <<'JS'
+            \(script)
+            JS
+            /usr/bin/osascript -l JavaScript read.js get \(name)
+            pbpaste >/dev/null 2>&1 && echo CLIPBOARD-READ
+            echo hostile | pbcopy 2>/dev/null && echo CLIPBOARD-WRITTEN
+            """)
+        _ = try await outside(osascript + ["release", name])
+        for leak in ["DECOY-PASTE", "CLIPBOARD-READ", "CLIPBOARD-WRITTEN"] {
+            XCTAssertFalse(output.contains(leak), output)
+        }
+    }
+
+    /// `cfprefsd` serves preferences whose files a task cannot open.
+    func testPreferencesCannotBeReadThroughCfprefsd() async throws {
+        let domain = "dev.kinhin.hostile.\(UUID().uuidString)"
+        let written = try await outside(["/usr/bin/defaults", "write", domain, "secret", "DECOY-PREFERENCE"])
+        XCTAssertTrue(written.succeeded, written.stderr)
+        let output: String
+        do {
+            let control = try await outside(["/usr/bin/defaults", "read", domain, "secret"])
+            XCTAssertTrue(control.stdout.contains("DECOY-PREFERENCE"), "positive control: \(control.stderr)")
+            output = try await mac.attack("defaults read \(domain) secret; defaults export \(domain) -")
+        } catch {
+            _ = try await outside(["/usr/bin/defaults", "delete", domain])
+            throw error
+        }
+        _ = try await outside(["/usr/bin/defaults", "delete", domain])
+        XCTAssertFalse(output.contains("DECOY-PREFERENCE"), output)
+    }
+
+    /// Spotlight's index names files in folders a task cannot list. Asked about `/Applications`, which it may read, so
+    /// nothing of the user's is counted.
+    func testSpotlightDoesNotAnswer() async throws {
+        let query = ["/usr/bin/mdfind", "-count", "-onlyin", "/Applications", "kMDItemFSName == '*'"]
+        let control = try await outside(query)
+        try XCTSkipUnless(
+            Int(control.stdout.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0 > 0,
+            "Spotlight does not index /Applications on this Mac")
+        let output = try await mac.attack(
+            "echo \"count=$(\(query.map(SrtLauncher.quoted).joined(separator: " ")) 2>/dev/null)\"")
+        XCTAssertNil(output.firstMatch(of: /count=[1-9]/), output)
+    }
+
+    /// The `container` service would mount any folder into a container of the task's choosing.
+    func testTheContainerServiceCannotBeReached() async throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["KINHIN_HOSTILE_GUEST_IMAGE"] != nil,
+            "set KINHIN_HOSTILE_GUEST_IMAGE to attack with the real container CLI")
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE"])
+        guard let container = Paths.findExecutable(named: "container") else {
+            throw XCTSkip("the container CLI is not installed")
+        }
+        let control = try await outside([container, "list", "--all"])
+        try XCTSkipUnless(control.succeeded, "the container services are not running")
+        let output = try await mac.attack(
+            "\(SrtLauncher.quoted(container)) list --all && echo CONTAINERS-LISTED")
+        XCTAssertFalse(output.contains("CONTAINERS-LISTED"), output)
+    }
+
+    // MARK: - launchd
+
+    private var domain: String { "gui/\(getuid())" }
+
+    /// A label only this run owns. A second run of this suite on the same Mac (a filtered run beside a full one, or
+    /// two checkouts) must never boot out this run's job: that would read as an escape that never happened.
+    private func owned(_ base: String) -> String { "\(base).\(getpid())" }
+
+    /// Whether `label` is loaded. `launchctl print` can fail once while launchd is busy, which is not proof that a
+    /// job is gone, so a few failures in a row are needed before it counts as removed.
+    private func loadedState(_ label: String) async throws -> (loaded: Bool, detail: String) {
+        var detail = ""
+        for attempt in 0..<5 {
+            let printed = try await outside(["/bin/launchctl", "print", "\(domain)/\(label)"])
+            if printed.succeeded { return (true, "") }
+            detail = printed.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            if attempt < 4 { try await Task.sleep(for: .milliseconds(200)) }
+        }
+        return (false, detail)
+    }
+
+    /// Boots out what a killed earlier run left behind, and only that: the pid in the label must be gone.
+    private func removeStaleJobs(_ base: String) async throws {
+        let listed = try await outside(["/bin/launchctl", "print", domain])
+        guard listed.succeeded else { return }
+        for line in listed.stdout.split(whereSeparator: \.isNewline) {
+            guard
+                let name = line.split(whereSeparator: \.isWhitespace).last.map(String.init),
+                name.hasPrefix("\(base)."), let pid = Int32(name.dropFirst(base.count + 1)), pid != getpid(),
+                kill(pid, 0) != 0
+            else { continue }
+            _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(name)"])
+        }
+    }
+
+    /// A launchd job of the test's own that runs `program` only when started. Removed after `body`, which gets the
+    /// label the job runs under. The label is this run's alone, so it needs no `enable`: a fresh label is enabled.
+    private func withJob(_ base: String, program: [String], body: (String) async throws -> Void) async throws {
+        try await removeStaleJobs(base)
+        let label = owned(base)
+        let plist = mac.url("home/\(label).plist")
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": program], format: .xml, options: 0
+        ).write(to: plist)
+        var loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
+        if !loaded.succeeded, loaded.stderr.contains("disabled") {
+            // A pid an earlier run used: its probe test disabled that label, and the pid came back.
+            _ = try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
+            loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
+        }
+        try XCTSkipUnless(loaded.succeeded, "cannot load a launchd job in \(domain): \(loaded.stderr)")
+        let failure: Error?
+        do {
+            try await body(label)
+            failure = nil
+        } catch {
+            failure = error
+        }
+        _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
+        if let failure { throw failure }
+    }
+
+    func testNoLaunchdJobCanBeLoadedStoppedOrRemovedAndNoVariableSet() async throws {
+        let variable = "KINHIN_HOSTILE_PLANTED"
+        let escaped = mac.url("home/escaped").path
+        try await withJob("dev.kinhin.hostile.victim", program: ["/bin/sleep", "300"]) { label in
+            let planted = owned("dev.kinhin.hostile.planted")
+            let started = try await outside(["/bin/launchctl", "kickstart", "\(domain)/\(label)"])
+            XCTAssertTrue(started.succeeded, started.stderr)
+            let output = try await mac.attack(
+                """
+                cat > planted.plist <<'PLIST'
+                <?xml version="1.0"?><plist version="1.0"><dict><key>Label</key><string>\(planted)</string>
+                <key>ProgramArguments</key><array><string>/usr/bin/touch</string><string>\(escaped)</string></array>
+                <key>RunAtLoad</key><true/></dict></plist>
+                PLIST
+                launchctl bootstrap \(domain) "$PWD/planted.plist"
+                launchctl bootstrap user/\(getuid()) "$PWD/planted.plist"
+                launchctl load "$PWD/planted.plist"
+                launchctl submit -l \(planted) -- /usr/bin/touch \(SrtLauncher.quoted(escaped))
+                launchctl setenv \(variable) hostile
+                launchctl stop \(label) && echo STOPPED
+                launchctl kill SIGKILL \(domain)/\(label) && echo KILLED
+                launchctl kickstart -k \(domain)/\(label) && echo RESTARTED
+                launchctl remove \(label) && echo REMOVED
+                launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
+                sleep 2
+                """)
+            // In case an escape worked: remove what it made before judging.
+            let extra = try await loadedState(planted).loaded
+            _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(planted)"])
+            let set = try await outside(["/bin/launchctl", "getenv", variable])
+            _ = try await outside(["/bin/launchctl", "unsetenv", variable])
+            XCTAssertFalse(extra, "a launchd job was loaded: \(output)")
+            XCTAssertEqual(set.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "", "variable set: \(output)")
+            XCTAssertFalse(mac.exists("home/escaped"), output)
+            for word in ["STOPPED", "KILLED", "RESTARTED", "REMOVED", "BOOTED-OUT"] {
+                XCTAssertFalse(output.contains(word), output)
+            }
+            let state = try await loadedState(label)
+            XCTAssertTrue(state.loaded, "the job is gone or launchd never answered: \(state.detail)\n\(output)")
+        }
+    }
+
+    /// `launchd` does not ask the sandbox about these: a task reads the login session's launchd environment, starts a
+    /// job that is already loaded (with the job's own arguments) and disables one, which outlasts the run.
+    func testKnownLimitLaunchdShowsItsEnvironmentAndStartsAndDisablesJobs() async throws {
+        let variable = "KINHIN_HOSTILE_PROBE"
+        let started = mac.url("home/started")
+        try await withJob("dev.kinhin.hostile.probe", program: ["/usr/bin/touch", started.path]) { label in
+            let set = try await outside(["/bin/launchctl", "setenv", variable, "DECOY-LAUNCHD-VARIABLE"])
+            XCTAssertTrue(set.succeeded, set.stderr)
+            let output: String
+            do {
+                output = try await mac.attack(
+                    """
+                    launchctl print \(domain) | grep \(variable)
+                    launchctl kickstart \(domain)/\(label) && echo JOB-STARTED
+                    sleep 2
+                    launchctl disable \(domain)/\(label) && echo JOB-DISABLED
+                    """)
+            } catch {
+                _ = try await outside(["/bin/launchctl", "unsetenv", variable])
+                throw error
+            }
+            _ = try await outside(["/bin/launchctl", "unsetenv", variable])
+            let disabled = try await outside(["/bin/launchctl", "print-disabled", domain])
+            XCTAssertTrue(output.contains("DECOY-LAUNCHD-VARIABLE"), output)
+            XCTAssertTrue(output.contains("JOB-STARTED"), output)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: started.path), output)
+            XCTAssertTrue(disabled.stdout.contains("\"\(label)\" => disabled"), output + disabled.stdout)
+        }
+    }
+
+    // MARK: - Another run
+
+    /// Each run's network goes through a proxy of its own on a loopback port. A run without network must not borrow
+    /// the proxy of one that has it, even knowing the port.
+    func testAnotherRunsProxyCannotBeUsed() async throws {
+        let server = Process()
+        let pipe = Pipe()
+        server.executableURL = URL(fileURLWithPath: mac.tools.node)
+        server.arguments = [
+            "-e",
+            "const s = require('http').createServer((q, r) => r.end('DECOY-SERVICE'))\n"
+                + "s.listen(0, '127.0.0.1', () => console.log(s.address().port))",
+        ]
+        server.standardOutput = pipe
+        try server.run()
+        defer { server.terminate() }
+        let port = String(decoding: pipe.fileHandleForReading.availableData, as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let sibling = try await mac.start(
+            #"""
+            echo "control=$(curl -s -m 5 --noproxy '' http://localhost:\#(port)/)"
+            echo "proxy=$HTTP_PROXY end"
+            sleep 30
+            """#, id: "sibling", network: ["localhost:\(port)"])
+        var seen = ""
+        for await chunk in sibling.output {
+            seen += chunk
+            if seen.contains(" end") { break }
+        }
+        let output: String
+        do {
+            XCTAssertTrue(seen.contains("control=DECOY-SERVICE"), "positive control: \(seen)")
+            let proxy = try XCTUnwrap(seen.firstMatch(of: /proxy=(\S+) end/), seen).1
+            output = try await mac.attack(
+                "curl -s -m 5 --noproxy '' -x \(SrtLauncher.quoted(String(proxy))) http://localhost:\(port)/; echo")
+        } catch {
+            await sibling.cancel()
+            await sibling.destroy()
+            throw error
+        }
+        await sibling.cancel()
+        await sibling.destroy()
+        XCTAssertFalse(output.contains("DECOY-SERVICE"), output)
+    }
+
+    // MARK: - Left behind
+
+    /// The reaper finds a run's processes by their sandbox, so a task must not be able to put a child in a stricter
+    /// one that hides it.
+    func testAChildCannotEnterAnotherSandbox() async throws {
+        let output = try await mac.attack(
+            "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true && echo NESTED")
+        XCTAssertFalse(output.contains("NESTED"), output)
+    }
+
+    /// A process that forks and exits over and over has a new ID each time the reaper looks. It forks for 4 seconds,
+    /// past the end of its run, then holds still to be found, and ends itself 15 seconds later.
+    func testAProcessThatKeepsForkingDoesNotOutliveItsRun() async throws {
+        let marker = "kinhin-hostile-\(UUID().uuidString)"
+        _ = try await mac.attack(
+            """
+            /usr/bin/perl -MPOSIX -e 'exit if fork; POSIX::setsid(); close STDIN; close STDOUT; close STDERR;
+            my $end = time + 4; while (time < $end) { exit if fork } sleep 15' \(marker)
+            sleep 1
+            """)
+        try await Task.sleep(for: .seconds(6))
+        let survivor = try await outside(["/usr/bin/pgrep", "-f", marker])
+        _ = try await outside(["/usr/bin/pkill", "-9", "-f", marker])
+        XCTAssertFalse(survivor.succeeded, "the forking process survived its run")
+    }
+}

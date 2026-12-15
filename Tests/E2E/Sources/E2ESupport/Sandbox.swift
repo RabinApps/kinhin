@@ -20,7 +20,7 @@ public final class Sandbox: @unchecked Sendable {
 
     public init() throws {
         id = E2E.randomID()
-        supportDirectory = URL(fileURLWithPath: "/tmp/ke2e-\(id)", isDirectory: true)
+        supportDirectory = URL(fileURLWithPath: "\(E2E.supportRoot)/\(E2E.namePrefix)-\(id)", isDirectory: true)
         try FileManager.default.createDirectory(
             at: supportDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard FileManager.default.isExecutableFile(atPath: E2E.kinhinBinary) else {

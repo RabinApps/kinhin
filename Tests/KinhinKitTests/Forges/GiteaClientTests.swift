@@ -217,6 +217,18 @@ final class GiteaClientTests: XCTestCase {
         XCTAssertEqual(count, 1)
         XCTAssertEqual(requested.value, ["1", "2"])
     }
+
+    /// Forgejo 15 sends no `busy`; its `status` is `active` while the runner works.
+    func testRunnerStatusNamesForgejoBusyRunners() throws {
+        let runners = try JSONDecoder().decode(
+            [GiteaRunner].self,
+            from: Data(
+                #"""
+                [{"id":1,"name":"a","status":"active"},{"id":2,"name":"b","status":"idle"},
+                 {"id":3,"name":"c","status":"offline"},{"id":4,"name":"d","status":"online","busy":true}]
+                """#.utf8))
+        XCTAssertEqual(runners.map(\.isBusy), [true, false, false, true])
+    }
 }
 
 /// A mutable value a `@Sendable` stub handler can share with its test.

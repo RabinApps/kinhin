@@ -50,7 +50,7 @@ extension DiagnosticsModel {
             Row(
                 title: String(localized: "Hostile-job test suite", bundle: .l10n, comment: "Diagnostics isolation row"),
                 detail: String(
-                    localized: "partly run — Tart VMs, Softnet and Docker are not attacked (docs/isolation.md)",
+                    localized: "partly run — some attacks on the sandbox succeed (docs/isolation.md)",
                     bundle: .l10n,
                     comment: "Diagnostics isolation row detail"),
                 ok: false))

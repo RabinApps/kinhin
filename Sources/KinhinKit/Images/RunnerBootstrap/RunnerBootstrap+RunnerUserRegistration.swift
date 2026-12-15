@@ -189,7 +189,8 @@ extension RunnerBootstrap {
         runnerCount: Int,
         agentDirectory: String,
         runnerUserSudo: Bool = false,
-        sandbox: Bool = false
+        sandbox: Bool = false,
+        ephemeral: Bool = false
     ) -> String {
         let base = "/opt/gitea-runner"
         let binary = "\(base)/gitea-runner"
@@ -214,9 +215,17 @@ extension RunnerBootstrap {
             let setup = runnerDirectorySetupScript(user: user, directory: dir, template: nil, sudo: runnerUserSudo)
             // The token reaches `register` through `<run-N>/.kinhin-token`; the `sh -c` removes the file after it.
             let tokenFile = guestPathWord(dir + "/.kinhin-token")
+            let ephemeralFlag = ephemeral ? "--ephemeral " : ""
+            // An ephemeral register keeps its log, which says whether the server honoured the flag.
+            let output = ephemeral ? "2>&1" : ">/dev/null"
             let register =
-                "\"$1\" register --no-interactive --instance \"$2\" --token \"$(cat \"$3\")\" --labels \"$4\" "
-                + "--name \"$5\" >/dev/null; rc=$?; rm -f \"$3\"; exit $rc"
+                "\"$1\" register --no-interactive \(ephemeralFlag)--instance \"$2\" --token \"$(cat \"$3\")\" "
+                + "--labels \"$4\" --name \"$5\" \(output); rc=$?; rm -f \"$3\"; exit $rc"
+            let registerCommand = giteaRegisterCommand(
+                """
+                kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(binary)) \(shellQuote(instance)) \\
+                    \(tokenFile) \(shellQuote(labelList)) \(shellQuote(runnerName))
+                """, ephemeral: ephemeral)
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(runnerCount), as \(user.name).
                 \(setup)
@@ -225,8 +234,7 @@ extension RunnerBootstrap {
                 cd \(shellQuote(dir))
                 \(secretFileScript(value: token, path: tokenFile, user: user))
                 $kinhin_sudo rm -f .runner
-                kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(binary)) \(shellQuote(instance)) \\
-                    \(tokenFile) \(shellQuote(labelList)) \(shellQuote(runnerName)) >/dev/null
+                \(registerCommand)
                 \(credentialLockdownScript(user: user))
 
                 """
