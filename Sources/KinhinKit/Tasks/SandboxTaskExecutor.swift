@@ -37,7 +37,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
         } catch let error as SandboxError {
             // A refusal: retrying cannot change it.
             directory.remove()
-            throw TaskError.sandbox(error.localizedDescription)
+            throw TaskError.sandbox(TaskSandboxProblem(error))
         } catch {
             directory.remove()
             throw error

@@ -6,7 +6,7 @@ import Foundation
 ///
 /// This reads the command text only. A script file that calls these tools is not seen; the sandbox still blocks it,
 /// and `explanation(forOutput:)` names the reason when the output shows it.
-public enum SandboxLimit: String, Sendable, CaseIterable {
+public enum SandboxLimit: String, Codable, Sendable, CaseIterable {
     case simulator
     case codeSigning
 

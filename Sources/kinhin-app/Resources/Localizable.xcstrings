@@ -521,6 +521,147 @@
         }
       }
     },
+    "'%@' is not a number" : {
+      "comment" : "Task cron error: %@ is the typed text that is not a number",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ليس رقمًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ist keine Zahl"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' no es un número"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' n’est pas un nombre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' אינו מספר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' non è un numero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' は数値ではありません"
+          }
+        }
+      }
+    },
+    "'%@' needs 5 fields (minute hour day-of-month month day-of-week)" : {
+      "comment" : "Task cron error: %@ is the typed expression. Keep the five field names as examples; translate them after the first %@ only if the CLI tokens stay readable.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' يحتاج إلى 5 حقول (minute hour day-of-month month day-of-week)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' braucht 5 Felder (minute hour day-of-month month day-of-week)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' necesita 5 campos (minute hour day-of-month month day-of-week)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' a besoin de 5 champs (minute hour day-of-month month day-of-week)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' צריך 5 שדות (minute hour day-of-month month day-of-week)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' richiede 5 campi (minute hour day-of-month month day-of-week)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' には 5 個のフィールドが必要です (minute hour day-of-month month day-of-week)"
+          }
+        }
+      }
+    },
+    "'%@' never matches a real date" : {
+      "comment" : "Task cron error: %@ is the typed expression",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' لا يطابق أي تاريخ حقيقي أبدًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' passt nie auf ein echtes Datum"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' nunca coincide con una fecha real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ne correspond jamais à une date réelle"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' אף פעם לא תואם תאריך אמיתי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' non corrisponde mai a una data reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' は実際の日付に一致しません"
+          }
+        }
+      }
+    },
     "‹ All tasks" : {
       "comment" : "Button in TaskDetailView",
       "localizations" : {
@@ -1012,6 +1153,53 @@
         }
       }
     },
+    "%@ asks for isolation on the host, but kinhin cannot run a CI runner agent inside the sandbox yet; no runner was started. Use a VM or container runtime, or set isolation: none on the route (it needs consent: true)" : {
+      "comment" : "Task sandbox error: %@ is the route scope. Keep CI, VM, container, isolation: none and consent: true verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ يطلب عزلاً على المضيف، لكن kinhin لا يستطيع تشغيل وكيل runner للـ CI داخل الـ sandbox بعد؛ لم يبدأ أي runner. استخدم وقت تشغيل VM أو container، أو اضبط isolation: none في المسار (يتطلب consent: true)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verlangt Isolation auf dem Host, aber kinhin kann noch keinen CI-Runner-Agent in der Sandbox ausführen; kein Runner wurde gestartet. Verwende eine VM- oder Container-Laufzeit oder setze isolation: none auf der Route (dafür ist consent: true nötig)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pide aislamiento en el host, pero kinhin aún no puede ejecutar un agente runner de CI dentro del sandbox; no se inició ningún runner. Usa un entorno de ejecución de VM o container, o pon isolation: none en la ruta (necesita consent: true)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ demande une isolation sur l’hôte, mais kinhin ne peut pas encore exécuter un agent runner CI dans le bac à sable ; aucun runner n’a été démarré. Utilisez un runtime VM ou container, ou définissez isolation: none sur la route (il faut consent: true)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ מבקש בידוד על המארח, אבל kinhin עדיין לא יכול להריץ סוכן runner של CI בתוך ה-sandbox; לא הופעל runner. השתמשו ב-runtime מסוג VM או container, או הגדירו isolation: none בנתיב (נדרש consent: true)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ richiede isolamento sull'host, ma kinhin non può ancora eseguire un agente runner CI nel sandbox; nessun runner è stato avviato. Usa un runtime VM o container, oppure imposta isolation: none sulla rotta (serve consent: true)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はホスト上での分離を求めていますが、kinhin はまだサンドボックス内で CI ランナーエージェントを実行できません。ランナーは起動されませんでした。VM またはコンテナのランタイムを使うか、ルートで isolation: none を設定してください（consent: true が必要です）"
+          }
+        }
+      }
+    },
     "%@ budget percent" : {
       "comment" : ".accessibilityLabel in BudgetCard",
       "localizations" : {
@@ -1297,6 +1485,53 @@
         }
       }
     },
+    "%@ field '%@': %@" : {
+      "comment" : "Task cron error: %@ is a field name such as minute; the second %@ is the typed field; the last %@ is what is wrong with it.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حقل %@ '%@': %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Feld '%@': %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "campo %@ '%@': %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "champ %@ '%@' : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שדה %@ '%@': %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "campo %@ '%@': %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ フィールド '%@': %@"
+          }
+        }
+      }
+    },
     "%@ has no output for this job (yet)." : {
       "comment" : "Pipeline output placeholder; %@ is a forge name",
       "localizations" : {
@@ -1387,6 +1622,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ には、このステップの出力がまだありません。"
+          }
+        }
+      }
+    },
+    "%@ is not available in the sandbox, so nothing was run. Use a VM runtime, or set isolation: none to run it on this Mac without isolation" : {
+      "comment" : "Task sandbox error: %@ is the unavailable feature. Keep VM, isolation: none and Mac readable; translate Mac if your locale does.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ غير متاح في الـ sandbox، لذا لم يُشغَّل شيء. استخدم وقت تشغيل VM، أو اضبط isolation: none لتشغيله على هذا الـ Mac دون عزل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist in der Sandbox nicht verfügbar, daher wurde nichts ausgeführt. Verwende eine VM-Laufzeit oder setze isolation: none, um es ohne Isolation auf diesem Mac auszuführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no está disponible en el sandbox, así que no se ejecutó nada. Usa un entorno de ejecución de VM o pon isolation: none para ejecutarlo en este Mac sin aislamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas disponible dans le bac à sable, donc rien n’a été exécuté. Utilisez un runtime VM ou définissez isolation: none pour l’exécuter sur ce Mac sans isolation"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ אינו זמין ב-sandbox, ולכן לא הורץ דבר. השתמשו ב-runtime של VM, או הגדירו isolation: none כדי להריץ אותו ב-Mac הזה בלי בידוד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è disponibile nel sandbox, quindi non è stato eseguito nulla. Usa un runtime VM o imposta isolation: none per eseguirlo su questo Mac senza isolamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はサンドボックスで利用できないため、何も実行されませんでした。VM ランタイムを使うか、分離なしでこの Mac で実行するには isolation: none を設定してください"
           }
         }
       }
@@ -2773,6 +3055,53 @@
         }
       }
     },
+    "%lld is outside %lld-%lld" : {
+      "comment" : "Task cron error: %lld is the number; the other two are the allowed range endpoints",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld خارج النطاق %lld-%lld"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld liegt außerhalb von %lld-%lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld está fuera de %lld-%lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld est en dehors de %lld-%lld"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld מחוץ לטווח %lld-%lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld è fuori da %lld-%lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld は %lld-%lld の範囲外です"
+          }
+        }
+      }
+    },
     "%lld jobs" : {
       "comment" : "Workflow test sheet job count; plural by number of jobs in the workflow",
       "localizations" : {
@@ -4049,6 +4378,203 @@
         }
       }
     },
+    "%lld tools not probed" : {
+      "comment" : "Task check summary; plural by number of tools; %lld is how many tools were not probed before the run ended",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tool not probed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tools not probed"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld أداة لم تُفحص"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أداة واحدة لم تُفحص"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أداتان لم تُفحصا"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld أدوات لم تُفحص"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld أداة لم تُفحص"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld أداة لم تُفحص"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Werkzeug nicht geprüft"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Werkzeuge nicht geprüft"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld herramienta no sondeada"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld herramientas no sondeadas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld herramientas no sondeadas"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld outil non sondé"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld outils non sondés"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld outils non sondés"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld כלי לא נבדק"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld כלים לא נבדקו"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld כלים לא נבדקו"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld כלים לא נבדקו"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld strumento non verificato"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld strumenti non verificati"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld strumenti non verificati"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個のツールが未確認"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unapplied changes — Apply restarts the fleet if needed." : {
       "comment" : "Capacity form status; plural by number of pending edits",
       "localizations" : {
@@ -4581,6 +5107,53 @@
     "1 to 8. At 1, every job has a VM to itself." : {
       "comment" : "Text in StrictRunnersCard"
     },
+    "1 tool found" : {
+      "comment" : "Task check summary: the one tool the task names was found",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وُجدت أداة واحدة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Werkzeug gefunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se encontró 1 herramienta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 outil trouvé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נמצא כלי אחד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trovato 1 strumento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個のツールが見つかりました"
+          }
+        }
+      }
+    },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
     },
@@ -4956,6 +5529,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」のルートはすでに存在します。"
+          }
+        }
+      }
+    },
+    "A runner VM cannot see a folder on this Mac, so this task runs here with no isolation. Give the folder a git remote to run it in a VM." : {
+      "comment" : "Task analysis warning: the folder has no git remote, so the task runs on this Mac. Keep VM, Mac and git verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تستطيع VM المشغّل رؤية مجلد على هذا الـ Mac، لذا تعمل هذه المهمة هنا دون عزل. أضف عنوان git بعيد إلى المجلد لتشغيلها في VM."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Runner-VM kann keinen Ordner auf diesem Mac sehen, daher läuft diese Aufgabe hier ohne Isolation. Gib dem Ordner ein Git-Remote, um ihn in einer VM auszuführen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una VM del runner no ve ninguna carpeta de este Mac, así que esta tarea se ejecuta aquí sin aislamiento. Añade un remoto de git a la carpeta para ejecutarla en una VM."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une VM de runner ne voit aucun dossier de ce Mac, cette tâche s’exécute donc ici sans isolation. Ajoutez un dépôt git distant au dossier pour l’exécuter dans une VM."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM של runner אינו יכול לראות תיקייה ב-Mac הזה, ולכן המשימה הזאת רצה כאן ללא בידוד. הוסיפו remote של git לתיקייה כדי להריץ אותה ב-VM."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una VM del runner non vede alcuna cartella su questo Mac, quindi questa attività viene eseguita qui senza isolamento. Aggiungi un remote git alla cartella per eseguirla in una VM."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーの VM はこの Mac のフォルダーを見えないため、このタスクは分離なしでここで実行されます。VM で実行するには、フォルダーに git リモートを追加してください。"
           }
         }
       }
@@ -6205,6 +6825,203 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべて"
+          }
+        }
+      }
+    },
+    "all %lld tools found" : {
+      "comment" : "Task check summary; plural by number of tools; %lld is how many tools were found",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld tool found"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld tools found"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لم يُعثر على أي أداة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على الأداة الوحيدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على الأداتين"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على جميع الأدوات الـ %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على جميع الأدوات الـ %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على جميع الأدوات الـ %lld"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "das %lld Werkzeug gefunden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "alle %lld Werkzeuge gefunden"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se encontró %lld herramienta"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se encontraron todas las %lld herramientas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se encontraron todas las %lld herramientas"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "l’unique outil (%lld) trouvé"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "tous les %lld outils trouvés"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "tous les %lld outils trouvés"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "הכלי היחיד (%lld) נמצא"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "שני הכלים (%lld) נמצאו"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "כל %lld הכלים נמצאו"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "כל %lld הכלים נמצאו"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "trovato l'unico strumento (%lld)"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "trovati tutti i %lld strumenti"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "trovati tutti i %lld strumenti"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 個すべてのツールが見つかりました"
+                }
+              }
+            }
           }
         }
       }
@@ -11336,6 +12153,53 @@
         }
       }
     },
+    "code signing with the login Keychain" : {
+      "comment" : "Sandbox limitation name: signing code with the login Keychain. Keep Keychain consistent with the app.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقيع الشيفرة باستخدام Keychain تسجيل الدخول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code-Signierung mit dem Anmelde-Schlüsselbund"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "firma de código con el Llavero de inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "signature de code avec le trousseau de connexion"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חתימת קוד עם ה-Keychain של הכניסה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "firma del codice con il Portachiavi di accesso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログインキーチェーンでのコード署名"
+          }
+        }
+      }
+    },
     "Collapse" : {
       "comment" : "Button in ToolchainsGuideView"
     },
@@ -12209,6 +13073,53 @@
         }
       }
     },
+    "container" : {
+      "comment" : "Task runtime name: an Apple container",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Container"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contenedor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conteneur"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "container"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテナ"
+          }
+        }
+      }
+    },
     "Container" : {
       "comment" : "Chip in FleetDiagramView",
       "localizations" : {
@@ -12779,6 +13690,53 @@
         }
       }
     },
+    "could not delete Keychain item '%@': %@" : {
+      "comment" : "Task store error: %@ is the item name; %@ is the system error. Keep Keychain verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حذف عنصر Keychain '%@': %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbund-Eintrag '%@' konnte nicht gelöscht werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo eliminar el elemento del Llavero '%@': %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de supprimer l’élément du trousseau '%@' : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן למחוק את פריט ה-Keychain '%@': %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile eliminare l'elemento del Portachiavi '%@': %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目 '%@' を削除できませんでした: %@"
+          }
+        }
+      }
+    },
     "Could not list Keychain items: %@" : {
       "comment" : "Diagnostics Keychain repair status; %@ is the error",
       "localizations" : {
@@ -12826,6 +13784,194 @@
         }
       }
     },
+    "could not lock the task: %@" : {
+      "comment" : "Task run failure: %@ is the system detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر قفل المهمة: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe konnte nicht gesperrt werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo bloquear la tarea: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de verrouiller la tâche : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לנעול את המשימה: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile bloccare l'attività: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タスクをロックできませんでした: %@"
+          }
+        }
+      }
+    },
+    "could not reach the guest booted from %@: %@\nThe image must be one `kinhin image prepare` built" : {
+      "comment" : "Task runtime error: %@ is the image name; %@ is the system detail. Keep kinhin image prepare and backticks verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى الضيف المُقلَع من %@: %@\nيجب أن تكون الصورة من صورة أنشأها `kinhin image prepare`"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Gast von %@ war nicht erreichbar: %@\nDas Image muss mit `kinhin image prepare` gebaut worden sein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo contactar con el invitado iniciado desde %@: %@\nLa imagen debe ser una creada con `kinhin image prepare`"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de joindre l’invité démarré depuis %@ : %@\nL’image doit être une image construite par `kinhin image prepare`"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להגיע לאורח שהופעל מ-%@: %@\nהאימג' חייב להיות כזה ש-`kinhin image prepare` בנה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile raggiungere il guest avviato da %@: %@\nL'immagine deve essere una creata con `kinhin image prepare`"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ から起動したゲストに接続できませんでした: %@\nイメージは `kinhin image prepare` でビルドしたものである必要があります"
+          }
+        }
+      }
+    },
+    "could not read '%@' from the token file: %@" : {
+      "comment" : "Task store error: %@ is the item name; %@ is the system error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة '%@' من ملف الرموز: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' konnte nicht aus der Token-Datei gelesen werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo leer '%@' del archivo de tokens: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de lire '%@' depuis le fichier de jetons : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לקרוא את '%@' מקובץ האסימונים: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile leggere '%@' dal file dei token: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トークンファイルから '%@' を読み込めませんでした: %@"
+          }
+        }
+      }
+    },
+    "could not read Keychain item '%@': %@" : {
+      "comment" : "Task store error: %@ is the item name; %@ is the system error. Keep Keychain verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة عنصر Keychain '%@': %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbund-Eintrag '%@' konnte nicht gelesen werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo leer el elemento del Llavero '%@': %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de lire l’élément du trousseau '%@' : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לקרוא את פריט ה-Keychain '%@': %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile leggere l'elemento del Portachiavi '%@': %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目 '%@' を読み込めませんでした: %@"
+          }
+        }
+      }
+    },
     "Could not read that report — %@" : {
       "comment" : "Benchmarks status line; %@ is the error's description",
       "localizations" : {
@@ -12869,6 +14015,194 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "そのレポートを読み込めませんでした — %@"
+          }
+        }
+      }
+    },
+    "could not read the config: %@" : {
+      "comment" : "Task runtime error: %@ is the system error. Keep config verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة ملف الإعدادات: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Konfiguration konnte nicht gelesen werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo leer la configuración: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de lire la configuration : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לקרוא את ההגדרות: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile leggere la configurazione: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を読み込めませんでした: %@"
+          }
+        }
+      }
+    },
+    "could not start: %@" : {
+      "comment" : "Task run failure: %@ is the system detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر البدء: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start nicht möglich: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo iniciar: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de démarrer : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן להתחיל: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile avviare: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始できませんでした: %@"
+          }
+        }
+      }
+    },
+    "could not store Keychain item '%@': %@" : {
+      "comment" : "Task store error: %@ is the item name; %@ is the system error. Keep Keychain verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تخزين عنصر Keychain '%@': %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbund-Eintrag '%@' konnte nicht gespeichert werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo guardar el elemento del Llavero '%@': %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible d’enregistrer l’élément du trousseau '%@' : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לשמור את פריט ה-Keychain '%@': %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile salvare l'elemento del Portachiavi '%@': %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン項目 '%@' を保存できませんでした: %@"
+          }
+        }
+      }
+    },
+    "could not write %@: %@" : {
+      "comment" : "Task store error: %@ is the file name; %@ is the system error",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت كتابة %@: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht geschrieben werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo escribir %@: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible d’écrire %@ : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לכתוב את %@: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile scrivere %@: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を書き込めませんでした: %@"
           }
         }
       }
@@ -14198,6 +15532,100 @@
         }
       }
     },
+    "day-of-month" : {
+      "comment" : "Cron field name: the day-of-month part of the expression",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوم الشهر"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag des Monats"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "día del mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jour du mois"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יום בחודש"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "giorno del mese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日"
+          }
+        }
+      }
+    },
+    "day-of-week" : {
+      "comment" : "Cron field name: the day-of-week part of the expression",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوم الأسبوع"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochentag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "día de la semana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jour de la semaine"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יום בשבוע"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "giorno della settimana"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曜日"
+          }
+        }
+      }
+    },
     "default" : {
       "comment" : "Text in BudgetCard",
       "localizations" : {
@@ -15326,6 +16754,53 @@
         }
       }
     },
+    "detected" : {
+      "comment" : "Task tool source: the analyzer found the tool in the folder",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مُكتشَف"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "erkannt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "detectado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "détecté"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זוהה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rilevato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検出済み"
+          }
+        }
+      }
+    },
     "Diagnose VM" : {
       "comment" : "AppShortcut in KinhinShortcuts",
       "localizations" : {
@@ -15378,6 +16853,53 @@
     },
     "Diagnostics sections" : {
       "comment" : "VoiceOver label of the segmented control that switches Diagnostics between Health, Logs, Benchmarks, Containers and Tools"
+    },
+    "did not start" : {
+      "comment" : "Task run failure: the run never started",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يبدأ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht gestartet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se inició"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "n’a pas démarré"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא הופעל"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è stato avviato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始されませんでした"
+          }
+        }
+      }
     },
     "Disable Auto-Resume" : {
       "comment" : "AppShortcut in KinhinShortcuts",
@@ -16898,6 +18420,53 @@
         }
       }
     },
+    "empty or malformed" : {
+      "comment" : "Task cron error: one field of the expression is empty or malformed",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فارغ أو غير صالح"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leer oder fehlerhaft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vacío o mal formado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vide ou mal formé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ריק או פגום"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vuoto o malformato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空または不正です"
+          }
+        }
+      }
+    },
     "Enable %@ pool" : {
       "comment" : "Routing tab: accessibility label of a pool's on/off switch; %@ is the runtime name",
       "localizations" : {
@@ -17614,6 +19183,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "例"
+          }
+        }
+      }
+    },
+    "exceeded the %@ timeout and was stopped" : {
+      "comment" : "Task run result: %@ is a duration such as 1h or 30m",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجاوز مهلة %@ وأوقِف"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hat das Zeitlimit von %@ überschritten und wurde gestoppt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "superó el tiempo de espera de %@ y se detuvo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a dépassé le délai de %@ et a été arrêté"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חריגה ממגבלת הזמן %@ והתהליך הופסק"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ha superato il timeout di %@ ed è stato fermato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムアウト %@ を超えたため停止されました"
+          }
+        }
+      }
+    },
+    "exited with code %lld" : {
+      "comment" : "Task run result: %lld is the process exit code",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى بالرمز %lld"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beendet mit Code %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "terminó con el código %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "terminé avec le code %lld"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסתיים עם קוד %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "terminato con codice %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了コード %lld で終了しました"
           }
         }
       }
@@ -19099,6 +20762,53 @@
     "Format" : {
       "comment" : "Picker in AlertsCard"
     },
+    "found" : {
+      "comment" : "Task check tool state: the probe found the command",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موجود"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gefunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "encontrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trouvé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נמצא"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trovato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見つかりました"
+          }
+        }
+      }
+    },
     "Fresh VM for every job (recommended)" : {
       "comment" : "Toggle in CapacityView",
       "localizations" : {
@@ -19236,6 +20946,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完全な制御: 任意のディストロ、カーネルモジュール、長時間の sudo。密度は最も低く、1 インスタンスあたり 50 GB で、ISO または公開イメージが必要です。"
+          }
+        }
+      }
+    },
+    "Full Xcode is needed (pins Xcode %@) and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as %@" : {
+      "comment" : "Task analysis warning: %@ is the pinned Xcode version; the last %@ is the suggested image. Keep Xcode, base_image:, `image prepare --source` and backticks verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطلوب Xcode الكامل (يثبّت Xcode %@) ولا يمكن تثبيته كسلسلة أدوات: اضبط base_image: (أو `image prepare --source`) على صورة تتضمنه، مثل %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständiges Xcode ist nötig (legte Xcode %@ fest) und kann nicht als Toolchain installiert werden: setze base_image: (oder `image prepare --source`) auf ein Image, das es enthält, etwa %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita Xcode completo (fija Xcode %@) y no se puede instalar como toolchain: pon base_image: (o `image prepare --source`) en una imagen que lo incluya, como %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode complet est requis (épingle Xcode %@) et ne peut pas être installé comme toolchain : définissez base_image: (ou `image prepare --source`) sur une image qui l’inclut, comme %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נדרש Xcode מלא (מצמיד Xcode %@) ולא ניתן להתקינו כ-toolchain: הגדירו base_image: (או `image prepare --source`) לאימג' שכולל אותו, مثل %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve Xcode completo (fissa Xcode %@) e non può essere installato come toolchain: imposta base_image: (oppure `image prepare --source`) su un'immagine che lo includa, come %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全な Xcode が必要です（Xcode %@ を固定）。toolchain としてインストールできないため、base_image:（または `image prepare --source`）を Xcode を含むイメージに設定してください（例: %@）"
+          }
+        }
+      }
+    },
+    "Full Xcode is needed and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as %@" : {
+      "comment" : "Task analysis warning: %@ is the suggested image. Keep Xcode, base_image:, `image prepare --source` and backticks verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطلوب Xcode الكامل ولا يمكن تثبيته كسلسلة أدوات: اضبط base_image: (أو `image prepare --source`) على صورة تتضمنه، مثل %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständiges Xcode ist nötig und kann nicht als Toolchain installiert werden: setze base_image: (oder `image prepare --source`) auf ein Image, das es enthält, etwa %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita Xcode completo y no se puede instalar como toolchain: pon base_image: (o `image prepare --source`) en una imagen que lo incluya, como %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode complet est requis et ne peut pas être installé comme toolchain : définissez base_image: (ou `image prepare --source`) sur une image qui l’inclut, comme %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נדרש Xcode מלא ולא ניתן להתקינו כ-toolchain: הגדירו base_image: (או `image prepare --source`) לאימג' שכולל אותו, مثل %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve Xcode completo e non può essere installato come toolchain: imposta base_image: (oppure `image prepare --source`) su un'immagine che lo includa, come %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全な Xcode が必要ですが、toolchain としてインストールできません。base_image:（または `image prepare --source`）を Xcode を含むイメージに設定してください（例: %@）"
           }
         }
       }
@@ -20480,6 +22284,53 @@
     "Hostile-job test suite" : {
       "comment" : "Diagnostics isolation row"
     },
+    "hour" : {
+      "comment" : "Cron field name: the hour part of the expression",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الساعة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stunde"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "heure"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שעה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時"
+          }
+        }
+      }
+    },
     "How images bake" : {
       "comment" : "Text in ToolchainsCatalogCards",
       "localizations" : {
@@ -21008,6 +22859,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "イメージ"
+          }
+        }
+      }
+    },
+    "image '%@' %@" : {
+      "comment" : "Task runtime error: %@ is the image name; %@ is what is wrong with it",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصورة '%@' %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image '%@' %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "imagen '%@' %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "image '%@' %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האימג' '%@' %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "immagine '%@' %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イメージ '%@' %@"
+          }
+        }
+      }
+    },
+    "image '%@' is not an image reference" : {
+      "comment" : "Task runtime error: %@ is the image name",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصورة '%@' ليست مرجع صورة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ist keine Image-Referenz"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la imagen '%@' no es una referencia de imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’image '%@' n’est pas une référence d’image"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האימג' '%@' אינו מראה של אימג'"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'immagine '%@' non è un riferimento a un'immagine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イメージ '%@' はイメージ参照ではありません"
           }
         }
       }
@@ -22622,6 +24567,53 @@
         }
       }
     },
+    "interrupted: the process running it ended" : {
+      "comment" : "Task run result: the process running the task ended unexpectedly",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قُوطع: انتهت العملية التي كانت تشغّله"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unterbrochen: Der Prozess, der es ausführte, wurde beendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "interrumpido: el proceso que lo ejecutaba terminó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "interrompu : le processus qui l’exécutait s’est arrêté"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הופסק: התהליך שהריץ אותו הסתיים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "interrotto: il processo che lo eseguiva è terminato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断: 実行していたプロセスが終了しました"
+          }
+        }
+      }
+    },
     "Interval" : {
       "comment" : "TextField in NewTaskSheet",
       "localizations" : {
@@ -23003,6 +24995,53 @@
     },
     "Isolation posture" : {
       "comment" : "Text in IsolationPaneView"
+    },
+    "it asks for runtime docker, and tasks do not run in Docker. Use tart, container or sandboxed" : {
+      "comment" : "Task check error: keep runtime docker, Docker, tart, container and sandboxed verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطلب runtime docker، والمهام لا تعمل في Docker. استخدم tart أو container أو sandboxed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es verlangt runtime docker, und Aufgaben laufen nicht in Docker. Verwende tart, container oder sandboxed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pide runtime docker y las tareas no se ejecutan en Docker. Usa tart, container o sandboxed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il demande runtime docker, et les tâches ne s’exécutent pas dans Docker. Utilisez tart, container ou sandboxed"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הוא דורש runtime docker, ומשימות אינן רצות ב-Docker. השתמשו ב-tart, container או sandboxed"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "richiede runtime docker e le attività non vengono eseguite in Docker. Usa tart, container o sandboxed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "runtime docker を要求していますが、タスクは Docker では実行されません。tart、container、sandboxed のいずれかを使ってください"
+          }
+        }
+      }
     },
     "It is working on job %@." : {
       "comment" : "Spoken VM diagnosis; %@ is a job name",
@@ -23821,6 +25860,53 @@
         }
       }
     },
+    "kinhin cannot read it" : {
+      "comment" : "Task source error: the picked path exists but kinhin cannot read it",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin لا يستطيع قراءته"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin kann ihn nicht lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin no puede leerlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin ne peut pas le lire"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin לא יכול לקרוא אותו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin non può leggerlo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin は読み込めません"
+          }
+        }
+      }
+    },
     "kinhin could not be added to your login items: %@" : {
       "comment" : "Launch-at-login alert message; %@ is the system's error",
       "localizations" : {
@@ -23911,6 +25997,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin をログイン項目から削除できませんでした: %@"
+          }
+        }
+      }
+    },
+    "kinhin could not read config.yaml, so it does not know what the image bakes. The check shows which tools are missing." : {
+      "comment" : "Task analysis warning: config.yaml could not be read. Keep kinhin and config.yaml verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت على kinhin قراءة config.yaml، لذا لا يعرف ما الذي تتضمنه الصورة. يُظهر الفحص الأدوات المفقودة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin konnte config.yaml nicht lesen und weiß daher nicht, was das Image enthält. Die Prüfung zeigt, welche Werkzeuge fehlen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin no pudo leer config.yaml, así que no sabe qué incluye la imagen. La comprobación muestra qué herramientas faltan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin n’a pas pu lire config.yaml et ne sait donc pas ce que contient l’image. La vérification montre quels outils manquent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin לא הצליח לקרוא את config.yaml, ולכן הוא לא יודע מה האימג' כולל. הבדיקה מראה אילו כלים חסרים."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin non è riuscito a leggere config.yaml, quindi non sa cosa includa l'immagine. Il controllo mostra quali strumenti mancano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin は config.yaml を読み込めなかったため、イメージに何が含まれるか分かりません。チェックで不足しているツールが表示されます。"
           }
         }
       }
@@ -26601,6 +28734,53 @@
     "Look for jobs every (s)" : {
       "comment" : "capacityStepper in FleetCapacityCard"
     },
+    "lost the task: %@" : {
+      "comment" : "Task run failure: %@ is the system detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فُقدت المهمة: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgabe verloren: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se perdió la tarea: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tâche perdue : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשימה אבדה: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "attività persa: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タスクを見失いました: %@"
+          }
+        }
+      }
+    },
     "macOS · Linux" : {
       "comment" : "Toolchain catalog: platforms an entry supports",
       "localizations" : {
@@ -27080,6 +29260,53 @@
         }
       }
     },
+    "malformed range '%@'" : {
+      "comment" : "Task cron error: %@ is the malformed range text",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نطاق غير صالح '%@'"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fehlerhafter Bereich '%@'"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rango mal formado '%@'"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plage mal formée '%@'"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "טווח פגום '%@'"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "intervallo malformato '%@'"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不正な範囲 '%@'"
+          }
+        }
+      }
+    },
     "manual" : {
       "comment" : "What started a task run",
       "localizations" : {
@@ -27515,6 +29742,53 @@
     "Minimum severity" : {
       "comment" : "Picker in AlertsCard"
     },
+    "minute" : {
+      "comment" : "Cron field name: the minute part of the expression",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدقيقة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minute"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דקה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minuto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分"
+          }
+        }
+      }
+    },
     "missed" : {
       "comment" : "Task result",
       "localizations" : {
@@ -27558,6 +29832,203 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "逃した"
+          }
+        }
+      }
+    },
+    "missed %lld scheduled runs since %@ while kinhin was not running" : {
+      "comment" : "Task run result; plural by number of missed runs; %@ is the first missed slot in ISO 8601 while kinhin was not running",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "فقدت %lld عمليات تشغيل مجدولة منذ %@ بينما لم يكن kinhin قيد التشغيل"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "فقدت %lld عملية تشغيل مجدولة منذ %@ بينما لم يكن kinhin قيد التشغيل"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "فقدت تشغيلًا مجدولًا واحدًا منذ %@ بينما لم يكن kinhin قيد التشغيل"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "فقدت %lld عملية تشغيل مجدولة منذ %@ بينما لم يكن kinhin قيد التشغيل"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "فقدت تشغيلين مجدولين منذ %@ بينما لم يكن kinhin قيد التشغيل"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "فقدت %lld تشغيل مجدول منذ %@ بينما لم يكن kinhin قيد التشغيل"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld geplanter Lauf seit %@ wurde verpasst, während kinhin nicht lief"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld geplante Läufe seit %@ wurden verpasst, während kinhin nicht lief"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "missed %lld scheduled run since %@ while kinhin was not running"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "missed %lld scheduled runs since %@ while kinhin was not running"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se perdieron %lld ejecuciones programadas desde %@ mientras kinhin no estaba en ejecución"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se perdió %lld ejecución programada desde %@ mientras kinhin no estaba en ejecución"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se perdieron %lld ejecuciones programadas desde %@ mientras kinhin no estaba en ejecución"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exécutions planifiées ont été manquées depuis %@ pendant que kinhin n’était pas en cours d’exécution"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exécution planifiée a été manquée depuis %@ pendant que kinhin n’était pas en cours d’exécution"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exécutions planifiées ont été manquées depuis %@ pendant que kinhin n’était pas en cours d’exécution"
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "הוחמצו %lld הפעלות מתוזמנות מאז %@ בזמן ש-kinhin לא היה פעיל"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "הוחמצה %lld הפעלה מתוזמנת מאז %@ בזמן ש-kinhin לא היה פעיל"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "הוחמצו %lld הפעלות מתוזמנות מאז %@ בזמן ש-kinhin לא היה פעיל"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "הוחמצו %lld הפעלות מתוזמנות מאז %@ בזמן ש-kinhin לא היה פעיל"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "mancate %lld esecuzioni pianificate da %@ mentre kinhin non era in esecuzione"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "mancata %lld esecuzione pianificata da %@ mentre kinhin non era in esecuzione"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "mancate %lld esecuzioni pianificate da %@ mentre kinhin non era in esecuzione"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "kinhin が実行されていない間に %@ 以降の予約実行が %lld 回逃されました"
+                }
+              }
+            }
           }
         }
       }
@@ -27652,6 +30123,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未保存"
+          }
+        }
+      }
+    },
+    "missing %@" : {
+      "comment" : "Task check summary: %@ is a list of missing tool commands",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفقود: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fehlt: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falta: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "manquant : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חסר: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "manca: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不足: %@"
+          }
+        }
+      }
+    },
+    "month" : {
+      "comment" : "Cron field name: the month part of the expression",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشهر"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mois"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חודש"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月"
           }
         }
       }
@@ -28037,6 +30602,194 @@
     },
     "Music" : {
       "comment" : "fieldLabel in VideosView"
+    },
+    "must end with a sha256 digest of 64 lowercase hex characters (sha256:<hex>)" : {
+      "comment" : "Image reference error: the digest pin is malformed. Keep sha256 and <hex> verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب أن ينتهي بملخص sha256 من 64 حرفًا سداسيًا عشريًا صغيرًا (sha256:<hex>)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "muss mit einem sha256-Digest aus 64 hexadezimalen Kleinbuchstaben enden (sha256:<hex>)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "debe terminar con un resumen sha256 de 64 caracteres hexadecimales en minúscula (sha256:<hex>)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "doit se terminer par un condensé sha256 de 64 caractères hexadécimaux minuscules (sha256:<hex>)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חייב להסתיים ב-digest sha256 של 64 תווים hex קטנים (sha256:<hex>)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deve terminare con un digest sha256 di 64 caratteri esadecimali minuscoli (sha256:<hex>)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "64 文字の小文字 16 進数の sha256 ダイジェストで終わる必要があります (sha256:<hex>)"
+          }
+        }
+      }
+    },
+    "must not be empty" : {
+      "comment" : "Image reference error: the image name is empty",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب ألا يكون فارغًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darf nicht leer sein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no debe estar vacío"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne doit pas être vide"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא יכול להיות ריק"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non deve essere vuoto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空にできません"
+          }
+        }
+      }
+    },
+    "must not contain spaces" : {
+      "comment" : "Image reference error: the image name contains spaces",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب ألا يحتوي على مسافات"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darf keine Leerzeichen enthalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no debe contener espacios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne doit pas contenir d’espaces"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא יכול להכיל רווחים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non deve contenere spazi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空白を含められません"
+          }
+        }
+      }
+    },
+    "must not start with '-'" : {
+      "comment" : "Image reference error: the image name starts with a dash",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب ألا يبدأ بـ '-'"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darf nicht mit '-' beginnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no debe empezar por '-'"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ne doit pas commencer par '-'"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא יכול להתחיל ב-'-'"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non deve iniziare con '-'"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'-' で始めることはできません"
+          }
+        }
+      }
     },
     "Name" : {
       "comment" : "Container pool sheet field label: the pool's name",
@@ -28560,6 +31313,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ネットワークホスト (任意)"
+          }
+        }
+      }
+    },
+    "network: cannot be enforced in a %@ (it has no host allow-list); the task was not run. Remove network:, or use runtime: sandboxed" : {
+      "comment" : "Task runtime error: %@ is 'Tart VM' or 'container'. Keep network:, runtime: and sandboxed verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: لا يمكن فرضه في %@ (لا يملك قائمة مضيفين مسموحين)؛ لم تُشغَّل المهمة. أزل network:، أو استخدم runtime: sandboxed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: kann in %@ nicht durchgesetzt werden (es gibt keine Host-Allowlist); die Aufgabe wurde nicht ausgeführt. Entferne network: oder verwende runtime: sandboxed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: no se puede aplicar en %@ (no tiene lista de hosts permitidos); la tarea no se ejecutó. Quita network: o usa runtime: sandboxed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: ne peut pas être appliqué dans %@ (pas de liste d’hôtes autorisés) ; la tâche n’a pas été exécutée. Retirez network: ou utilisez runtime: sandboxed"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: לא ניתן לאכוף ב-%@ (אין לה רשימת מארחים מותרים); המשימה לא הורצה. הסירו את network: או השתמשו ב-runtime: sandboxed"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: non può essere applicato in %@ (non ha un elenco di host consentiti); l'attività non è stata eseguita. Rimuovi network: o usa runtime: sandboxed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "network: は %@ では適用できません（許可ホスト一覧がありません）。タスクは実行されませんでした。network: を削除するか、runtime: sandboxed を使ってください"
           }
         }
       }
@@ -29178,6 +31978,53 @@
         }
       }
     },
+    "No build or test command was found in the folder; edit run before adding the task." : {
+      "comment" : "Task analysis warning: no command was detected in the folder. Keep run verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على أمر بناء أو اختبار في المجلد؛ عدّل run قبل إضافة المهمة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Ordner wurde kein Build- oder Testbefehl gefunden; bearbeite run, bevor du die Aufgabe hinzufügst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ningún comando de compilación o prueba en la carpeta; edita run antes de añadir la tarea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune commande de compilation ou de test n’a été trouvée dans le dossier ; modifiez run avant d’ajouter la tâche."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא נמצא פקודת build או test בתיקייה; ערכו את run לפני הוספת המשימה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato trovato alcun comando di build o test nella cartella; modifica run prima di aggiungere l'attività."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダーにビルドまたはテストのコマンドが見つかりませんでした。タスクを追加する前に run を編集してください。"
+          }
+        }
+      }
+    },
     "No capacity split yet" : {
       "comment" : "VoiceOver summary of the capacity split bar",
       "localizations" : {
@@ -29609,6 +32456,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キーチェーン項目が見つかりません。"
+          }
+        }
+      }
+    },
+    "No language or tool was detected in the file; edit run before adding the task." : {
+      "comment" : "Task analysis warning: no tool was detected in the file. Keep run verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُكتشف لغة أو أداة في الملف؛ عدّل run قبل إضافة المهمة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Datei wurde keine Sprache und kein Werkzeug erkannt; bearbeite run, bevor du die Aufgabe hinzufügst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se detectó ningún lenguaje ni herramienta en el archivo; edita run antes de añadir la tarea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun langage ni outil n’a été détecté dans le fichier ; modifiez run avant d’ajouter la tâche."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא זוהה שפה או כלי בקובץ; ערכו את run לפני הוספת המשימה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato rilevato alcun linguaggio o strumento nel file; modifica run prima di aggiungere l'attività."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル内に言語またはツールが検出されませんでした。タスクを追加する前に run を編集してください。"
           }
         }
       }
@@ -30609,6 +33503,53 @@
         }
       }
     },
+    "no tools named" : {
+      "comment" : "Task check summary: the task names no tools to probe",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُسمَّ أدوات"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Werkzeuge genannt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se indica ninguna herramienta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aucun outil indiqué"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא צוינו כלים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nessuno strumento indicato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールは指定されていません"
+          }
+        }
+      }
+    },
     "No videos here yet. Create one below." : {
       "comment" : "Text in VideosView",
       "localizations" : {
@@ -31322,6 +34263,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "まだ接続されていません。"
+          }
+        }
+      }
+    },
+    "Not in the catalog, so no task can install them: %@" : {
+      "comment" : "Task analysis warning: %@ is a list of tool names the catalog cannot install",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ليست في الكتالوج، لذا لا تستطيع أي مهمة تثبيتها: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht im Katalog, daher kann keine Aufgabe sie installieren: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No están en el catálogo, así que ninguna tarea puede instalarlas: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absents du catalogue, aucune tâche ne peut les installer : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא בקטלוג, ולכן אף משימה לא יכולה להתקין אותם: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non sono nel catalogo, quindi nessuna attività può installarli: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カタログにないため、どのタスクもインストールできません: %@"
           }
         }
       }
@@ -36286,6 +39274,53 @@
         }
       }
     },
+    "range %@ runs backwards" : {
+      "comment" : "Task cron error: %@ is the range whose end is before its start",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النطاق %@ يسير بالعكس"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich %@ läuft rückwärts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el rango %@ va hacia atrás"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la plage %@ est à l’envers"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הטווח %@ הולך אחורה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'intervallo %@ è al contrario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範囲 %@ が逆順です"
+          }
+        }
+      }
+    },
     "Re-check" : {
       "comment" : "Button in DiagnosticsView"
     },
@@ -36332,6 +39367,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ドキュメントを読む: プロジェクトごとのツールチェーン"
+          }
+        }
+      }
+    },
+    "reading artifacts from the guest failed: %@" : {
+      "comment" : "Task runtime error: %@ is the system detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة المخرجات من الضيف: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artefakte konnten nicht vom Gast gelesen werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudieron leer los artefactos del invitado: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de lire les artefacts depuis l’invité : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לקרוא ארטיפקטים מהאורח: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile leggere gli artefatti dal guest: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲストからアーティファクトを読み込めませんでした: %@"
+          }
+        }
+      }
+    },
+    "reading artifacts from the sandbox user failed: %@" : {
+      "comment" : "Task runtime error: %@ is the system detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة المخرجات من مستخدم الـ sandbox: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artefakte konnten nicht vom Sandbox-Benutzer gelesen werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudieron leer los artefactos del usuario del sandbox: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de lire les artefacts depuis l’utilisateur du bac à sable : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לקרוא ארטיפקטים ממשתמש ה-sandbox: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile leggere gli artefatti dall'utente sandbox: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザーからアーティファクトを読み込めませんでした: %@"
           }
         }
       }
@@ -41231,6 +44360,53 @@
     "Sandbox engine" : {
       "comment" : "Diagnostics isolation row"
     },
+    "sandbox paths must be absolute, got '%@'" : {
+      "comment" : "Task sandbox error: %@ is the relative path",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسارات الـ sandbox يجب أن تكون مطلقة، وُجد '%@'"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Pfade müssen absolut sein, erhalten: '%@'"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "las rutas del sandbox deben ser absolutas; se recibió '%@'"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "les chemins du bac à sable doivent être absolus, reçu '%@'"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נתיבי sandbox חייבים להיות מוחלטים, התקבל '%@'"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "i percorsi del sandbox devono essere assoluti, ricevuto '%@'"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスのパスは絶対パスである必要があります: '%@'"
+          }
+        }
+      }
+    },
     "Sandbox profile" : {
       "comment" : "Card in SandboxProfileCard"
     },
@@ -41277,6 +44453,288 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "専用ユーザ"
+          }
+        }
+      }
+    },
+    "sandbox user: %@" : {
+      "comment" : "Task sandbox error: %@ is the reason. Keep sandbox user wording consistent with the Isolation pages.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم الـ sandbox: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "usuario del sandbox: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utilisateur du bac à sable : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש sandbox: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utente sandbox: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザー: %@"
+          }
+        }
+      }
+    },
+    "sandbox user: a sandbox user has your own user id; nothing was run" : {
+      "comment" : "Task sandbox user error: a sandbox user has the same user id as the person running kinhin",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم الـ sandbox: أحد مستخدمي الـ sandbox يملك معرّف المستخدم الخاص بك؛ لم يُشغَّل شيء"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer: Ein Sandbox-Benutzer hat deine eigene Benutzer-ID; nichts wurde ausgeführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "usuario del sandbox: un usuario del sandbox tiene tu mismo id de usuario; no se ejecutó nada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utilisateur du bac à sable : un utilisateur du bac à sable a votre propre identifiant utilisateur ; rien n’a été exécuté"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש sandbox: לאחד ממשתמשי ה-sandbox יש את מזהה המשתמש שלך; לא הורץ דבר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utente sandbox: un utente sandbox ha il tuo stesso id utente; non è stato eseguito nulla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザー: サンドボックスユーザーがあなたと同じユーザー ID を持っています。何も実行されませんでした"
+          }
+        }
+      }
+    },
+    "sandbox user: could not clean %@ (%@), so it was not used. Check `kinhin sandbox status`" : {
+      "comment" : "Task sandbox user error: %@ is the sandbox user name; the second %@ is the cleanup error. Keep kinhin sandbox status and backticks verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم الـ sandbox: تعذّر تنظيف %@ (%@)، لذا لم يُستخدم. تحقّق من `kinhin sandbox status`"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer: %@ (%@) konnte nicht bereinigt werden und wurde daher nicht verwendet. Prüfe `kinhin sandbox status`"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "usuario del sandbox: no se pudo limpiar %@ (%@), así que no se usó. Comprueba `kinhin sandbox status`"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utilisateur du bac à sable : impossible de nettoyer %@ (%@), il n’a donc pas été utilisé. Vérifiez `kinhin sandbox status`"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש sandbox: לא ניתן לנקות את %@ (%@), ולכן הוא לא שימש. בדקו את `kinhin sandbox status`"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utente sandbox: impossibile pulire %@ (%@), quindi non è stato usato. Controlla `kinhin sandbox status`"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザー: %@（%@）をクリーンアップできなかったため使用しませんでした。`kinhin sandbox status` を確認してください"
+          }
+        }
+      }
+    },
+    "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which is not installed, so nothing was run. Install it with: %@ (or set isolation: shared to run in the sandbox as your own user)" : {
+      "comment" : "Task sandbox user error: %@ is the install command. Keep isolation: strict, runtime: sandboxed, isolation: shared and commands verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم الـ sandbox: isolation: strict مع runtime: sandboxed يعمل كمستخدم macOS منفصل، وهو غير مثبّت، لذا لم يُشغَّل شيء. ثبّته باستخدام: %@ (أو اضبط isolation: shared لتشغيله في الـ sandbox كمستخدمك)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer: isolation: strict mit runtime: sandboxed läuft als separater macOS-Benutzer, der nicht installiert ist, daher wurde nichts ausgeführt. Installiere ihn mit: %@ (oder setze isolation: shared, um in der Sandbox als eigener Benutzer zu laufen)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "usuario del sandbox: isolation: strict con runtime: sandboxed se ejecuta como un usuario de macOS aparte, que no está instalado, así que no se ejecutó nada. Instálalo con: %@ (o pon isolation: shared para ejecutarlo en el sandbox como tu usuario)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utilisateur du bac à sable : isolation: strict avec runtime: sandboxed s’exécute en tant qu’utilisateur macOS distinct, qui n’est pas installé, donc rien n’a été exécuté. Installez-le avec : %@ (ou définissez isolation: shared pour l’exécuter dans le bac à sable en tant qu’utilisateur actuel)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש sandbox: isolation: strict עם runtime: sandboxed רץ כמשתמש macOS נפרד, שלא מותקן, ולכן לא הורץ דבר. התקינו אותו עם: %@ (או הגדירו isolation: shared כדי להריץ ב-sandbox כמשתמש שלכם)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utente sandbox: isolation: strict con runtime: sandboxed viene eseguito come utente macOS separato, che non è installato, quindi non è stato eseguito nulla. Installalo con: %@ (oppure imposta isolation: shared per eseguirlo nel sandbox come il tuo utente)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザー: isolation: strict と runtime: sandboxed は別の macOS ユーザーとして実行されますが、そのユーザーがインストールされていないため何も実行されませんでした。次でインストールしてください: %@（または isolation: shared を設定してサンドボックス内で自分のユーザーとして実行）"
+          }
+        }
+      }
+    },
+    "sandbox user: the sandbox users are installed for %@, not for you" : {
+      "comment" : "Task sandbox user error: %@ is the macOS user name that installed them",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم الـ sandbox: مستخدمو الـ sandbox مثبّتون لـ %@، وليس لك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer: Die Sandbox-Benutzer sind für %@ installiert, nicht für dich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "usuario del sandbox: los usuarios del sandbox están instalados para %@, no para ti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utilisateur du bac à sable : les utilisateurs du bac à sable sont installés pour %@, pas pour vous"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש sandbox: משתמשי ה-sandbox מותקנים עבור %@, לא עבורך"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utente sandbox: gli utenti sandbox sono installati per %@, non per te"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザー: サンドボックスユーザーは %@ 用にインストールされており、あなた用ではありません"
+          }
+        }
+      }
+    },
+    "sandbox user: the sandbox users were installed by an older kinhin, or their files were changed, so nothing was run. Install again with: %@" : {
+      "comment" : "Task sandbox user error: %@ is the repair command. Keep kinhin and the command verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستخدم الـ sandbox: ثُبّت مستخدمو الـ sandbox بواسطة إصدار أقدم من kinhin، أو تغيّرت ملفاتهم، لذا لم يُشغَّل شيء. ثبّتهم مجددًا باستخدام: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox-Benutzer: Die Sandbox-Benutzer wurden von einer älteren kinhin-Version installiert oder ihre Dateien wurden geändert, daher wurde nichts ausgeführt. Installiere sie erneut mit: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "usuario del sandbox: los usuarios del sandbox se instalaron con una versión anterior de kinhin o se cambiaron sus archivos, así que no se ejecutó nada. Vuelve a instalarlos con: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utilisateur du bac à sable : les utilisateurs du bac à sable ont été installés par une ancienne version de kinhin ou leurs fichiers ont changé, donc rien n’a été exécuté. Réinstallez-les avec : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמש sandbox: משתמשי ה-sandbox הותקנו על ידי גרסה ישנה יותר של kinhin או שהקבצים שלהם השתנו, ולכן לא הורץ דבר. התקינו שוב עם: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "utente sandbox: gli utenti sandbox sono stati installati da una versione precedente di kinhin o i loro file sono cambiati, quindi non è stato eseguito nulla. Reinstallali con: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザー: サンドボックスユーザーは古い kinhin でインストールされたか、ファイルが変更されたため、何も実行されませんでした。次で再インストールしてください: %@"
           }
         }
       }
@@ -43758,6 +47216,100 @@
         }
       }
     },
+    "skipped: an earlier run is still going (concurrency: forbid)" : {
+      "comment" : "Task run result: keep concurrency: forbid verbatim",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التخطي: تشغيل سابق ما زال جاريًا (concurrency: forbid)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "übersprungen: Ein früherer Lauf läuft noch (concurrency: forbid)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "omitida: una ejecución anterior sigue en curso (concurrency: forbid)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ignoré : une exécution précédente est toujours en cours (concurrency: forbid)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דולג: הפעלה קודמת עדיין נמשכת (concurrency: forbid)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saltata: un'esecuzione precedente è ancora in corso (concurrency: forbid)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキップ: 前の実行がまだ続いています (concurrency: forbid)"
+          }
+        }
+      }
+    },
+    "skipped: the queue of waiting runs is full" : {
+      "comment" : "Task run result: the waiting queue already holds the maximum runs",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التخطي: قائمة انتظار التشغيلات ممتلئة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "übersprungen: Die Warteschlange ist voll"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "omitida: la cola de ejecuciones en espera está llena"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ignoré : la file des exécutions en attente est pleine"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דולג: תור ההפעלות הממתינות מלא"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saltata: la coda delle esecuzioni in attesa è piena"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキップ: 待機中の実行キューがいっぱいです"
+          }
+        }
+      }
+    },
     "Softnet is required but not installed — %@. Runner VMs will not boot." : {
       "comment" : "Diagnostics security row; %@ is the fix command",
       "localizations" : {
@@ -44844,6 +48396,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ステップ"
+          }
+        }
+      }
+    },
+    "step '%@' must be a positive number" : {
+      "comment" : "Task cron error: %@ is the step value after the slash",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخطوة '%@' يجب أن تكون رقمًا موجبًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt '%@' muss eine positive Zahl sein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el paso '%@' debe ser un número positivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le pas '%@' doit être un nombre positif"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצעד '%@' חייב להיות מספר חיובי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il passo '%@' deve essere un numero positivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステップ '%@' は正の数である必要があります"
           }
         }
       }
@@ -47707,6 +51306,194 @@
         }
       }
     },
+    "the file is binary" : {
+      "comment" : "Task source error: the picked file is binary",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملف ثنائي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ist binär"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo es binario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier est binaire"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הקובץ בינארי"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file è binario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルはバイナリです"
+          }
+        }
+      }
+    },
+    "the file is empty" : {
+      "comment" : "Task source error: the picked file has no content",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملف فارغ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ist leer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo está vacío"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier est vide"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הקובץ ריק"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file è vuoto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは空です"
+          }
+        }
+      }
+    },
+    "the file is larger than %lld KiB" : {
+      "comment" : "Task source error: %lld is the size limit in KiB",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم الملف أكبر من %lld KiB"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ist größer als %lld KiB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo es mayor que %lld KiB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier est plus grand que %lld KiB"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הקובץ גדול מ-%lld KiB"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file è più grande di %lld KiB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは %lld KiB より大きいです"
+          }
+        }
+      }
+    },
+    "the file is not UTF-8 text" : {
+      "comment" : "Task source error: the picked file is not UTF-8 text",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملف ليس نصًا بترميز UTF-8"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ist kein UTF-8-Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo no es texto UTF-8"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier n’est pas du texte UTF-8"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הקובץ אינו טקסט UTF-8"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file non è testo UTF-8"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは UTF-8 テキストではありません"
+          }
+        }
+      }
+    },
     "The fleet didn't start at launch: %@. Start it from the menu or the Fleet screen." : {
       "comment" : "Status line when auto-start at launch fails; %@ is the reason"
     },
@@ -48565,6 +52352,147 @@
         }
       }
     },
+    "the guest named an artifact outside the destination: %@" : {
+      "comment" : "Task runtime error: %@ is the artifact path",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سمّى الضيف مخرجًا خارج الوجهة: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Gast nannte ein Artefakt außerhalb des Ziels: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el invitado nombró un artefacto fuera del destino: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’invité a nommé un artefact en dehors de la destination : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האורח ציין ארטיפקט מחוץ ליעד: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il guest ha indicato un artefatto fuori dalla destinazione: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲストが保存先の外にあるアーティファクトを指定しました: %@"
+          }
+        }
+      }
+    },
+    "the guest returned %lld of %lld artifacts" : {
+      "comment" : "Task runtime error: %lld is how many artifacts arrived; the second %lld is how many were expected",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرجع الضيف %lld من %lld مخرجات"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Gast hat %lld von %lld Artefakten zurückgegeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el invitado devolvió %lld de %lld artefactos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’invité a renvoyé %lld artefacts sur %lld"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האורח החזיר %lld מתוך %lld ארטיפקטים"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il guest ha restituito %lld artefatti su %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲストは %lld / %lld 個のアーティファクトを返しました"
+          }
+        }
+      }
+    },
+    "the guest sent artifact %@ unreadably" : {
+      "comment" : "Task runtime error: %@ is the artifact path",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل الضيف المخرج %@ بشكل غير قابل للقراءة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Gast hat Artefakt %@ unlesbar gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el invitado envió el artefacto %@ ilegible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’invité a envoyé l’artefact %@ illisible"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "האורח שלח את הארטיפקט %@ בצורה שלא ניתן לקרוא"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il guest ha inviato l'artefatto %@ in modo illeggibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲストがアーティファクト %@ を読み取れない形で送信しました"
+          }
+        }
+      }
+    },
     "The image every job starts from. Per-repo images with toolchains are cloned from it." : {
       "comment" : "FormCard in ToolchainsView",
       "localizations" : {
@@ -48608,6 +52536,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのジョブが開始時に使用するイメージです。ツールチェーンを含むリポジトリごとのイメージは、これからクローンされます。"
+          }
+        }
+      }
+    },
+    "the iOS Simulator" : {
+      "comment" : "Sandbox limitation name: the iOS Simulator. Keep iOS and Simulator readable; use your locale's product name if one exists.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محاكي iOS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der iOS-Simulator"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el simulador de iOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le simulateur iOS"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מכשיר ה-iOS Simulator"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il simulatore iOS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS シミュレータ"
           }
         }
       }
@@ -48803,6 +52778,382 @@
         }
       }
     },
+    "the run failed (exit %@)" : {
+      "comment" : "Task check summary: %@ is the exit code, or ? when unknown",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فشل التشغيل (رمز الخروج %@)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf ist fehlgeschlagen (Exit %@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución falló (código de salida %@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution a échoué (code de sortie %@)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה נכשלה (קוד יציאה %@)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è fallita (uscita %@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行は失敗しました（終了コード %@）"
+          }
+        }
+      }
+    },
+    "the run is still going" : {
+      "comment" : "Task check summary: the check's test run is still going",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زال التشغيل جاريًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf läuft noch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución sigue en curso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution est toujours en cours"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה עדיין נמשכת"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è ancora in corso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行はまだ進行中です"
+          }
+        }
+      }
+    },
+    "The run references environment variables (%@). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME." : {
+      "comment" : "Task analysis warning: %@ is a list of variable names. Keep VM, Mac, env:, secrets: and $KINHIN_SECRETS_DIR/NAME verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يشير التشغيل إلى متغيرات البيئة (%@). لا ترث VM المشغّل بيئة هذا الـ Mac: ضع القيم غير الحساسة في env: والأسرار في secrets:، وتُقرأ عبر $KINHIN_SECRETS_DIR/NAME."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf verweist auf Umgebungsvariablen (%@). Eine Runner-VM erbt nicht die Umgebung dieses Macs: Lege nicht sensible Werte in env: und Geheimnisse in secrets: ab, gelesen als $KINHIN_SECRETS_DIR/NAME."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ejecución hace referencia a variables de entorno (%@). Una VM del runner no hereda el entorno de este Mac: pon los valores no sensibles en env: y los secretos en secrets:, leídos como $KINHIN_SECRETS_DIR/NAME."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’exécution référence des variables d’environnement (%@). Une VM de runner n’hérite pas de l’environnement de ce Mac : placez les valeurs non sensibles dans env: et les secrets dans secrets:, lus comme $KINHIN_SECRETS_DIR/NAME."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה מפנה למשתני סביבה (%@). VM של runner אינו יורש את הסביבה של ה-Mac הזה: שימו ערכים לא רגישים ב-env: וסודות ב-secrets:, הנקראים כ-$KINHIN_SECRETS_DIR/NAME."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'esecuzione fa riferimento a variabili d'ambiente (%@). Una VM del runner non eredita l'ambiente di questo Mac: metti i valori non sensibili in env: e i segreti in secrets:, letti come $KINHIN_SECRETS_DIR/NAME."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行は環境変数 (%@) を参照しています。ランナーの VM はこの Mac の環境を継承しません。機密でない値は env: に、シークレットは secrets: に置き、$KINHIN_SECRETS_DIR/NAME として読み取ってください。"
+          }
+        }
+      }
+    },
+    "the run succeeded" : {
+      "comment" : "Task check summary: the check's test run succeeded",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نجح التشغيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf war erfolgreich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución se completó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution a réussi"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה הצליחה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è riuscita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行は成功しました"
+          }
+        }
+      }
+    },
+    "the run timed out" : {
+      "comment" : "Task check summary: the check's test run timed out",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت مهلة التشغيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf hat das Zeitlimit überschritten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución agotó el tiempo de espera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution a expiré"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה חרגה ממגבלת הזמן"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è scaduta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行がタイムアウトしました"
+          }
+        }
+      }
+    },
+    "the run was cancelled" : {
+      "comment" : "Task check summary: the check's test run was cancelled",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغي التشغيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf wurde abgebrochen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución se canceló"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution a été annulée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה בוטלה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è stata annullata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行はキャンセルされました"
+          }
+        }
+      }
+    },
+    "the run was missed" : {
+      "comment" : "Task check summary: the check's test run was missed",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فُوّت التشغيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf wurde verpasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución se perdió"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution a été manquée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה הוחמצה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è stata mancata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行は逃されました"
+          }
+        }
+      }
+    },
+    "the run was skipped" : {
+      "comment" : "Task check summary: the check's test run was skipped",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تخطي التشغيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lauf wurde übersprungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la ejecución se omitió"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’exécution a été ignorée"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההרצה דולגה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'esecuzione è stata saltata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行はスキップされました"
+          }
+        }
+      }
+    },
     "The run’s own folder, its tools and what `allow_read:` names can still be read." : {
       "comment" : "HintText in SandboxProfileCard",
       "localizations" : {
@@ -48852,6 +53203,53 @@
     },
     "The runtime list hasn't loaded yet. If this keeps happening, check that config.yaml exists and is valid (Settings → Files → Open config file)." : {
       "comment" : "Alert body"
+    },
+    "the sandbox is not available, so nothing was run: %@. Install it with: %@" : {
+      "comment" : "Task sandbox error: %@ is what is missing; the last %@ is the install command. Keep commands verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الـ sandbox غير متاح، لذا لم يُشغَّل شيء: %@. ثبّته باستخدام: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sandbox ist nicht verfügbar, daher wurde nichts ausgeführt: %@. Installiere sie mit: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el sandbox no está disponible, así que no se ejecutó nada: %@. Instálalo con: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le bac à sable n’est pas disponible, donc rien n’a été exécuté : %@. Installez-le avec : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ה-sandbox אינו זמין, ולכן לא הורץ דבר: %@. התקינו אותו עם: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il sandbox non è disponibile, quindi non è stato eseguito nulla: %@. Installalo con: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスが利用できないため、何も実行されませんでした: %@。次でインストールしてください: %@"
+          }
+        }
+      }
     },
     "The sandbox users are installed." : {
       "comment" : "StatusText in NewTaskSheet",
@@ -48994,6 +53392,53 @@
         }
       }
     },
+    "the script calls %@" : {
+      "comment" : "Task tool source: %@ is the command the script calls",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستدعي السكربت %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript ruft %@ auf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el script llama a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le script appelle %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסקריפט קורא ל-%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lo script chiama %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリプトが %@ を呼び出します"
+          }
+        }
+      }
+    },
     "The start is in progress — check the fleet status in a moment." : {
       "comment" : "Spoken reply to a start request",
       "localizations" : {
@@ -49131,6 +53576,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ボリュームとその中のすべてのデータは完全に削除されます。この操作は取り消せません。"
+          }
+        }
+      }
+    },
+    "there is no file or folder there" : {
+      "comment" : "Task source error: the picked path does not exist",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ملف أو مجلد هناك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dort gibt es keine Datei und keinen Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no hay ningún archivo o carpeta ahí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il n’y a ni fichier ni dossier à cet endroit"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין שם קובץ או תיקייה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lì non c'è nessun file o cartella"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そこにファイルまたはフォルダはありません"
           }
         }
       }
@@ -49322,6 +53814,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin の CI ランナーのようです — 停止すると、実行中のジョブはキャンセルされます。"
+          }
+        }
+      }
+    },
+    "this Mac has no room for the task's instance: %@" : {
+      "comment" : "Task runtime error: %@ explains which host resource is the limit",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد متسع على هذا الـ Mac لنسخة المهمة: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac hat keinen Platz für die Instanz der Aufgabe: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac no tiene espacio para la instancia de la tarea: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce Mac n’a pas de place pour l’instance de la tâche : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין ל-Mac הזה מקום עבור מופע המשימה: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questo Mac non ha spazio per l'istanza dell'attività: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac にはタスクのインスタンス用の空きがありません: %@"
+          }
+        }
+      }
+    },
+    "This needs full Xcode: prepare the image from a base that includes it, such as %@." : {
+      "comment" : "Task analysis warning: %@ is a suggested image name. Keep Xcode verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتطلب هذا Xcode الكامل: جهّز الصورة من أساس يتضمنه، مثل %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies braucht vollständiges Xcode: Bereite das Image aus einer Basis vor, die es enthält, etwa %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto necesita Xcode completo: prepara la imagen a partir de una base que lo incluya, como %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela nécessite Xcode complet : préparez l’image à partir d’une base qui l’inclut, comme %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זה דורש Xcode מלא: הכן את האימג' מבסיס שכולל אותו, כמו %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo richiede Xcode completo: prepara l'immagine da una base che lo includa, come %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これには完全な Xcode が必要です。Xcode を含むベースからイメージを準備してください（例: %@）。"
           }
         }
       }
@@ -50706,6 +55292,53 @@
     },
     "Unisolated routes and tasks" : {
       "comment" : "Diagnostics isolation row"
+    },
+    "unknown" : {
+      "comment" : "Task check tool state: the run ended before the probe reported this tool",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير معروف"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unbekannt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inconnu"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ידוע"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sconosciuto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不明"
+          }
+        }
+      }
     },
     "unknown time zone '%@': use an IANA name such as Europe/London" : {
       "comment" : "Task error: %@ is the time zone name. Keep IANA and Europe/London verbatim.",

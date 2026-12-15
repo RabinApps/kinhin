@@ -90,7 +90,8 @@ struct NewTaskSheet: View {
                         content: {
                             RowLabel(
                                 verbatim: tool.command,
-                                detail: tool.spec.map { "\($0) · \(tool.source)" } ?? tool.source)
+                                detail: tool.spec.map { "\($0) · \(TaskAnalysisText.source(tool.sourceKind))" }
+                                    ?? TaskAnalysisText.source(tool.sourceKind))
                         },
                         trailing: {
                             if let verify = tool.verify {
@@ -101,8 +102,8 @@ struct NewTaskSheet: View {
                 if analysis.tools.isEmpty {
                     HintText("No tool was detected; the command below is a starting point.")
                 }
-                ForEach(analysis.warnings, id: \.self) { warning in
-                    StatusText(verbatim: warning, style: .warn).textSelection(.enabled)
+                ForEach(analysis.warningReasons, id: \.self) { warning in
+                    StatusText(verbatim: TaskAnalysisText.warning(warning), style: .warn).textSelection(.enabled)
                 }
             }
         }

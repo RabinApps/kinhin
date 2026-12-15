@@ -62,7 +62,7 @@ enum ToolchainNormalizer {
         return ToolchainDetection(
             specs: specs.values.sorted(), stacks: stacks.values.sorted(),
             evidence: evidence.sorted { ($0.spec, $0.source) < ($1.spec, $1.source) },
-            unmatched: unmatched.sorted(), recommendations: [])
+            unmatched: unmatched.sorted(), recommendations: [], xcodeRecommendation: nil)
     }
 
     // MARK: - Specs

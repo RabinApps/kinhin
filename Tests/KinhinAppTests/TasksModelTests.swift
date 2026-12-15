@@ -165,7 +165,7 @@ final class TasksModelTests: XCTestCase {
         let proposed = analysis(file.path)
         model.pickSource = { file }
         model.analyze = { url in
-            guard url == file else { throw TaskError.unreadableSource(url, "wrong file") }
+            guard url == file else { throw TaskError.unreadableSource(url, .readFailed(detail: "wrong file")) }
             return proposed
         }
         model.newTask()
@@ -187,7 +187,7 @@ final class TasksModelTests: XCTestCase {
     func testAFailedAnalysisKeepsTheSheetOpenWithTheReason() async throws {
         let root = self.root!
         model.pickSource = { root }
-        model.analyze = { url in throw TaskError.unsupportedSource(url, "the file is binary") }
+        model.analyze = { url in throw TaskError.unsupportedSource(url, .binary) }
         model.newTask()
         let form = try XCTUnwrap(model.form)
         await model.chooseSource(for: form)
@@ -379,7 +379,7 @@ final class TasksModelTests: XCTestCase {
     }
 
     func testAKeychainSaveFailureKeepsTheSheetOpen() async throws {
-        model.saveSecret = { _, _ in throw TaskError.store("denied") }
+        model.saveSecret = { _, item in throw TaskError.store(.keychainStoreFailed(item: item, detail: "denied")) }
         model.secretExists = { _ in false }
         model.newTask()
         let form = try XCTUnwrap(model.form)
