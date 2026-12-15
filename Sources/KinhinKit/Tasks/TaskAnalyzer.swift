@@ -173,6 +173,20 @@ public struct TaskAnalyzer: Sendable {
             }
         }
         let fullRun = setup.isEmpty ? run : (setup + [run]).joined(separator: "\n")
+        // NSRegularExpression init cannot fail for a literal pattern; the optional keeps the call total.
+        let placeholderPattern = try? NSRegularExpression(pattern: "\\$\\{?[A-Z_][A-Z0-9_]*\\}?", options: [])
+        let range = NSRange(fullRun.startIndex..., in: fullRun)
+        if let matches = placeholderPattern?.matches(in: fullRun, range: range), !matches.isEmpty {
+            let names = Set(
+                matches.compactMap { match in
+                    Range(match.range, in: fullRun).map { String(fullRun[$0]) }
+                })
+            let nameList = names.sorted().joined(separator: ", ")
+            warnings.append(
+                "The run references environment variables (\(nameList)). "
+                    + "A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and "
+                    + "secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME.")
+        }
         return TaskAnalysis(
             source: source.url.path, name: source.suggestedName, run: fullRun, runtime: runtime, image: image,
             isolation: isolation, profile: profile, network: network, timeout: Self.defaultTimeout,

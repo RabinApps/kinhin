@@ -244,13 +244,20 @@ public struct TaskRunner: Sendable {
     /// Each secret read from the Keychain, by the name its file gets.
     private func resolveSecrets(_ task: TaskDefinition) throws -> [String: String] {
         var values: [String: String] = [:]
+        var missing: [String] = []
         for (name, item) in task.secrets {
-            guard let value = try secrets.secret(item: item) else {
-                throw TaskError.secretMissing(env: name, item: item)
+            do {
+                guard let value = try secrets.secret(item: item) else {
+                    missing.append("\(name) (\(item))")
+                    continue
+                }
+                LogRedactor.registerSecret(value)
+                values[name] = value
+            } catch {
+                missing.append("\(name) (\(item)): \(error.localizedDescription)")
             }
-            LogRedactor.registerSecret(value)
-            values[name] = value
         }
+        if !missing.isEmpty { throw TaskError.secretsMissing(missing) }
         return values
     }
 

@@ -110,7 +110,40 @@ value out of both:
 - Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
   `printf '%s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" | tool --token-stdin` starts no process with the value.
 
+## Managing secrets
+
+Store a value for a Keychain item (hidden prompt):
+
+```bash
+kinhin task set-secret report-token
+```
+
+Or without a TTY:
+
+```bash
+kinhin task set-secret report-token --token-stdin < secret.txt
+kinhin task set-secret report-token --from-file ./secret.txt
+```
+
+List the items tasks reference (names only, never values):
+
+```bash
+kinhin task secrets list
+```
+
+Check, rotate or delete one:
+
+```bash
+kinhin task secrets check report-token
+kinhin task secrets rotate report-token
+kinhin task secrets delete report-token
+```
+
+A run resolves every `secrets:` entry before it starts. If an item is missing, the run fails once with the full list of
+missing items, not one at a time.
+
 ## Where a task runs
+
 
 | `isolation` | `runtime` | The task runs |
 | ----------- | --------- | ------------- |

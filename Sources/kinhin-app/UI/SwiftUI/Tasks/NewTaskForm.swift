@@ -25,6 +25,10 @@ final class NewTaskForm: Identifiable {
     var image = ""
     var profile = SandboxProfile.generic
     var network = ""
+    /// Plain variables, one `NAME=VALUE` per line.
+    var envText = ""
+    /// Secrets, one `NAME=ITEM` per line (file name -> Keychain item).
+    var secretsText = ""
     var consent = false
     var timeoutMinutes = 30
     var retries = 0
@@ -126,6 +130,8 @@ final class NewTaskForm: Identifiable {
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             if profile != .generic { draft.profile = profile.rawValue }
             draft.network = Self.hosts(network)
+            draft.env = Self.env(envText)
+            draft.secrets = Self.secrets(secretsText)
         case .virtualMachine:
             draft.runtime = runtime.rawValue
             let trimmed = image.trimmingCharacters(in: .whitespaces)
@@ -143,6 +149,32 @@ final class NewTaskForm: Identifiable {
     /// Host names typed as `a, b` or `a b`.
     static func hosts(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init).filter { !$0.isEmpty }
+    }
+
+    /// Plain variables, one `NAME=VALUE` per line.
+    static func env(_ text: String) -> [String: String] {
+        var result: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, let eq = trimmed.firstIndex(of: "=") else { continue }
+            let key = String(trimmed[..<eq]).trimmingCharacters(in: .whitespaces)
+            let value = String(trimmed[trimmed.index(after: eq)...])
+            if !key.isEmpty { result[key] = value }
+        }
+        return result
+    }
+
+    /// Secrets, one `NAME=ITEM` per line.
+    static func secrets(_ text: String) -> [String: String] {
+        var result: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, let eq = trimmed.firstIndex(of: "=") else { continue }
+            let key = String(trimmed[..<eq]).trimmingCharacters(in: .whitespaces)
+            let item = String(trimmed[trimmed.index(after: eq)...]).trimmingCharacters(in: .whitespaces)
+            if !key.isEmpty, !item.isEmpty { result[key] = item }
+        }
+        return result
     }
 
     func definition() throws -> TaskDefinition { try draft().definition() }

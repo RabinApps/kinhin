@@ -13,6 +13,8 @@ public enum TaskError: LocalizedError, Equatable {
     case isolationUnavailable(TaskIsolation)
     /// A `secrets:` reference names a Keychain item that is not stored.
     case secretMissing(env: String, item: String)
+    /// Several `secrets:` references name Keychain items that are not stored.
+    case secretsMissing([String])
     /// The sandbox refused or could not start the task. Nothing was run.
     case sandbox(String)
     /// A VM or container cannot give the task what it asks for. Nothing less protected is used instead.
@@ -43,6 +45,9 @@ public enum TaskError: LocalizedError, Equatable {
         case .secretMissing(let env, let item):
             return
                 "secret \(env) is not stored: no Keychain item '\(item)'; store it with `kinhin task set-secret \(item)`"
+        case .secretsMissing(let items):
+            return "secrets not stored: " + items.joined(separator: ", ")
+                + "; store each with `kinhin task set-secret ITEM`"
         case .alreadyRunning(let name): return "task '\(name)' is already running (concurrency: forbid)"
         case .store(let why): return "task store: \(why)"
         case .unsupportedSource(let url, let why): return "cannot build a task from \(url.path): \(why)"

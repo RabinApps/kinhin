@@ -233,6 +233,19 @@ struct TaskDetailView: View {
                     if !task.artifacts.isEmpty {
                         setting(Text("Keep artifacts"), task.artifacts.formatted(.list(type: .and)))
                     }
+                    if !task.env.isEmpty {
+                        setting(Text("Environment"), task.env.keys.sorted().joined(separator: ", "))
+                    }
+                    if !task.secrets.isEmpty {
+                        ForEach(task.secrets.keys.sorted(), id: \.self) { name in
+                            let item = task.secrets[name] ?? ""
+                            InsetRow(
+                                content: { Text(verbatim: "Secret \(name)").typeStyle(.body).fontWeight(.medium) },
+                                trailing: {
+                                    SecretStoredStatus(item: item)
+                                })
+                        }
+                    }
                 }
             })
     }
