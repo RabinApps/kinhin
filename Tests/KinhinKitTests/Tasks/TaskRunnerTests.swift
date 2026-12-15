@@ -168,6 +168,7 @@ final class TaskRunnerTests: XCTestCase {
         let (runner, store) = harness(executor, secrets: ["key-item": "s3cr3t-value-123"])
         let record = await runner.run(
             task {
+                $0.isolation = .strict
                 $0.env = ["A": "1"]
                 $0.secrets = [
                     "API_KEY": TaskSecret(value: "key-item", env: true),

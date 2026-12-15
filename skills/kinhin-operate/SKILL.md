@@ -70,9 +70,9 @@ carries only command output, so JSON stays parseable.
 than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files by default: the script reads
 `"$KINHIN_SECRETS_DIR/NAME"`. Add `env: true` to an entry (`NAME: {value: ITEM, env: true}`) when the program reads
 `process.env.NAME`, as most projects do; the value is then also an environment variable and the file is still written.
-Under `isolation: shared` or `none`, other processes of your user can read the run's environment, so keep a secret as
-a file there when that matters. Never ask the user to paste a secret value into the chat: `kinhin task set-secret ITEM`
-prompts for it.
+`env: true` is refused under `isolation: shared` and `isolation: none`: another job of your user can read that
+environment. Use a `strict` task for an env secret. Never ask the user to paste a secret value into the chat:
+`kinhin task set-secret ITEM` prompts for it.
 A `runtime: sandboxed` task under `isolation: strict` (the default) needs the sandbox users: check with
 `kinhin sandbox status`. Installing them, or installing again when it says they are from an older build, takes `sudo`,
 so give the user the command and let them run it.

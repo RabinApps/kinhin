@@ -166,6 +166,23 @@ final class TaskConfigTests: XCTestCase {
         XCTAssertEqual(task.secrets["DATABASE_URL"], TaskSecret(value: "db-url", env: true))
     }
 
+    func testAnEnvSecretNeedsStrictIsolation() throws {
+        for isolation in ["shared", "none"] {
+            let envSecret =
+                "tasks:\n  - name: t\n    run: x\n    isolation: \(isolation)\n"
+                + "    secrets:\n      API_TOKEN:\n        value: item\n        env: true\n"
+            assertRejects(
+                envSecret,
+                containing: "env: true needs isolation strict, because under isolation \(isolation) another job")
+            let fileOnly =
+                "tasks:\n  - name: t\n    run: x\n    isolation: \(isolation)\n"
+                + "    secrets:\n      API_TOKEN: item\n"
+            XCTAssertEqual(
+                try tasks(fileOnly).first?.secrets["API_TOKEN"], TaskSecret(value: "item"),
+                "a file-only secret is still allowed under isolation \(isolation)")
+        }
+    }
+
     func testDraftValidatesLikeTheConfig() throws {
         var draft = TaskDraft()
         draft.name = "d"

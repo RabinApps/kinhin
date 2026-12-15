@@ -143,6 +143,11 @@ extension ConfigLoader {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")
             }
         }
+        if let name = task.secrets.filter({ $0.value.env }).keys.sorted().first, task.isolation != .strict {
+            throw ConfigError.invalid(
+                "\(key).secrets.\(name): env: true needs isolation strict, because under isolation "
+                    + "\(task.isolation.rawValue) another job of your user can read the environment")
+        }
         if !task.allowRead.isEmpty, !task.runsSandboxed {
             throw ConfigError.invalid("\(key): allow_read applies to the sandbox; remove it")
         }

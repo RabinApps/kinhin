@@ -56,7 +56,7 @@ tasks:
 | `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
-| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets); `{value: ITEM, env: true}` also sets it as an environment variable. Store the value with `kinhin task set-secret ITEM`. | none |
+| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets); `{value: ITEM, env: true}` also sets it as an environment variable (needs `isolation: strict`). Store the value with `kinhin task set-secret ITEM`. | none |
 | `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
 | `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
@@ -122,11 +122,11 @@ The files are removed when the run ends. With `env: true`, the value is exported
 whole run, and the file is still written. Every tier delivers the files this way. Names you set under `env:` are
 ordinary variables and cannot share a name with a secret.
 
-A sandboxed task that runs as your own user (`isolation: shared`) or on the host (`isolation: none`) can have its
-environment read by the [other processes of that user](isolation.md#tier-b-the-task-sandbox), other tasks' included. Use
-`env: true` there only when the program needs it; a `strict` task runs in its own VM, container or sandbox user, which
-keeps its environment inside that instance. Keep a secret that another process must not see out of the environment and
-out of arguments:
+A task with `isolation: shared` runs in the sandbox as your own user, and `isolation: none` runs on the host as you.
+Another job of your user can read the [environment and arguments of those processes](isolation.md#tier-b-the-task-sandbox),
+so `env: true` is refused for both: the config check names the entry and says that `isolation: strict` is needed. A
+`strict` task runs in its own VM, container or sandbox user, which keeps its environment inside that instance. Keep a
+file-only secret that another process must not see out of the environment and out of arguments:
 
 - Do not `export` a file-only secret, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts
   it in `ps`).

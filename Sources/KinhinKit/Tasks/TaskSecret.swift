@@ -9,7 +9,8 @@ public struct TaskSecret: Codable, Sendable, Equatable {
     /// The Keychain item name, stored with `kinhin task set-secret`.
     public var value: String
     /// Also export the value as the variable the entry is named after, for programs that read `process.env`.
-    /// The owner-only file under `$KINHIN_SECRETS_DIR` is written either way.
+    /// The owner-only file under `$KINHIN_SECRETS_DIR` is written either way. The config refuses this under
+    /// `isolation: shared` and `isolation: none`, where another job of your user can read the environment.
     public var env: Bool
 
     public init(value: String, env: Bool = false) {

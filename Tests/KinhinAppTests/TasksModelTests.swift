@@ -280,6 +280,19 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(task.secrets, ["DATABASE_URL": TaskSecret(value: "db-url", env: true)])
     }
 
+    func testAnEnvSecretIsRefusedWithoutStrictIsolation() {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "npm test"
+        form.mode = .unisolated
+        form.consent = true
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", env: true)]
+
+        XCTAssertNotNil(form.problem)
+        XCTAssertTrue(form.problem?.contains("env: true needs isolation strict") == true, form.problem ?? "")
+        XCTAssertFalse(form.canAdd)
+    }
+
     func testPartialCredentialRowsBlockAdding() {
         let form = NewTaskForm()
         form.name = "job"
