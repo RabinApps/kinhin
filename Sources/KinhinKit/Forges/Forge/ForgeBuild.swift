@@ -44,4 +44,6 @@ struct ForgeBuild {
     let minRunners: Int
     let githubClient: (GitHubCredentials) -> GitHubServing
     let scaleSetTargets: (GitHubServing, AccountConfig.ScaleSetConfig) async -> [ScaleSetTarget]
+    /// The listener of a Kinhin Relay account, wired to the engine (fleet facts, token saving, demand wake-ups).
+    let relayListener: (RelayCredentials) -> RelayListener
 }

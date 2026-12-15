@@ -4,8 +4,19 @@ The main window, launch modes, Siri & Shortcuts, and how the app coexists with t
 
 [← Back to README](../README.md)
 
-Install kinhin (see [Install](install.md)), then launch **kinhin** from Applications. On first run a three-step setup
-wizard covers what the CLI quick start does:
+Install kinhin (see [Install](install.md)), then launch **kinhin** from Applications. Setup opens on a welcome with
+two ways to run jobs, each card listing what it means for machines, failover, forge tokens and cost:
+
+- **Single host** runs jobs on this Mac with a token for each forge, as kinhin always has. It goes straight into the
+  three-step wizard below.
+- **Multi-host** signs this Mac in to a [Kinhin Relay](relay.md), so several Macs and other providers share the work.
+  **Try Kinhin Relay free for 7 days** signs in to the hosted relay at `relay.kinhin.dev`; **Self-host with one-click
+  deploy** opens the alchemy.new deploy, asks for your relay's address, checks it, then signs in; **Already run a
+  relay?** takes the address of one you already run (`http://localhost:3000` works too). Each way the app shows a code
+  to approve in your browser. Step 1 then shows the Relay account in place of forge tokens.
+
+Relay is opt-in: single host stays fully usable, and you can add a relay later from Accounts. **Setup…** in the menu bar
+opens the choice again. The three-step setup wizard covers what the CLI quick start does:
 
 1. **Connect your code**: pick forges, paste a token, choose the repo, project or group to serve.
 2. **Get this Mac ready**: choose the runtimes and install tart or the Linux runtime. The macOS image is large, so the
@@ -30,7 +41,7 @@ The list comes from one table in the code (`MaturityTable`).
 
 <!-- docs-sync:begin maturity -->
 Live-tested forges (`MaturityTable`): `github`, `gitea`, `forgejo`, `gitlab`. Live-tested runtimes: `tart`, `appleContainer`, `docker`, `host` (`tart` means macOS VMs).
-Experimental forges (not tested by the project): `azuredevops`, `buildkite`, `bitbucket`, shown with an **experimental** badge.
+Experimental forges (not tested by the project): `azuredevops`, `buildkite`, `bitbucket`, `kinhinRelay`, shown with an **experimental** badge.
 Tart serving Linux VMs is live-tested too. Every other forge and runtime is shown with an **untested** badge.
 <!-- docs-sync:end maturity -->
 
@@ -71,6 +82,31 @@ virtual machines. **Linux jobs** lists, in order, **Tart (Linux VM)**, **Apple c
 
 Additional accounts (another org, a second server) are not part of first-run setup; add them under
 **Accounts → More accounts…**, which opens by itself when extra accounts already exist.
+
+## Kinhin Relay
+
+With a Relay account (see [Kinhin Relay](relay.md)) the app shows it in four places:
+
+- **Accounts** has a **Kinhin Relay** card. Signed out it offers **Try Kinhin Relay free for 7 days** or your own relay. Signed in it
+  shows the server and machine name, the days left in a hosted trial when the relay reports one, the workspaces this
+  Mac takes jobs from (tick or untick each) and **Sharing**: only your jobs, or anyone in those workspaces. **Remove**
+  deletes the account and its token.
+- **Fleet** adds a **Kinhin Relay** card while the fleet runs: connected or paused (and by whom), how many jobs wait for
+  a free slot here with a **Raise capacity…** shortcut to Runtimes, and how many went to another provider in the last
+  hour. A **Relay jobs** card lists this week's jobs on this Mac with their results.
+- **Settings** adds **Notify me when a relay job fails** (on by default) and the machine settings the relay keeps for
+  this Mac: cache sizes, how long unused caches are kept, the Docker cache and whether jobs may reach the local network.
+- **Settings** also shows how much the Relay jobs' caches take on this Mac, with **Clear Caches…** (see
+  [Caches](relay.md#caches)).
+- **Quit When It's Done.** Quitting while a Relay job runs on the app's own fleet asks first: **Quit Now** (the job
+  fails and the relay runs it on another machine), **Quit When It's Done** (no new Relay jobs start, jobs still
+  waiting go back to the relay, and the app quits once the running one ends) or **Cancel**. While it waits, the menu
+  bar says so and offers **Don't Quit When It's Done** and **Quit Now**. A fleet run by the daemon keeps running
+  after the app quits, so it doesn't ask.
+- **Crash reports.** If kinhin quit unexpectedly last time and a Relay account exists, the next launch offers to send
+  a crash report to the relay: the error kinhin recorded and the last lines of its log, with tokens removed. Nothing
+  is sent unless you choose **Send Report**.
+- A sign-in the relay refuses because kinhin is too old says so and points to **Check for Updates…**.
 
 ## Live pipeline view
 

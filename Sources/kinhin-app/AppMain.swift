@@ -38,6 +38,7 @@ struct kinhinApp {
             return
         }
         NSSetUncaughtExceptionHandler { exception in
+            RelayCrashReport().record(reason: exception.reason ?? exception.name.rawValue)
             MainActor.assumeIsolated {
                 kinhinPresentCrashAlert(reason: exception.reason ?? exception.name.rawValue)
             }

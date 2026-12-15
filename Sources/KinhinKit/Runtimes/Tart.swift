@@ -30,6 +30,8 @@ public enum TartError: LocalizedError {
     case missingBinary(path: String)
     case commandFailed(what: String, stderr: String)
     case ipNotFound(vm: String)
+    /// A VM must boot with `--net-softnet` (a Relay run with the local network off) and `softnet` isn't installed.
+    case softnetMissing
 
     public var errorDescription: String? {
         switch self {
@@ -40,6 +42,9 @@ public enum TartError: LocalizedError {
             return "tart \(what) failed: \(stderr.prefix(400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
+        case .softnetMissing:
+            return
+                "softnet isn't installed, and this job's VM must not reach the local network. Run `kinhin setup repair softnet`, or allow the local network in the relay's settings."
         }
     }
 }
@@ -243,7 +248,7 @@ public struct TartController: TartControlling {
         let requireSoftnet = network != .configured
         let softnet = self.softnet || requireSoftnet
         if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-            throw TartError.missingBinary(path: "softnet (isolation: strict; brew install openai/tools/softnet)")
+            throw TartError.softnetMissing
         }
         try StoragePreflight.live.requireReady(.tartHome)
         defer { listCache?.invalidate() }

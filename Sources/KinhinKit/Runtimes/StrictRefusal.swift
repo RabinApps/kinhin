@@ -39,7 +39,7 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
         case .bitbucket:
             return refusedForge(
                 "a Bitbucket runner's OAuth secret is visible to its job, and the runner takes further steps")
-        case .github, .gitlab, .gitea, .forgejo, .buildkite:
+        case .github, .gitlab, .gitea, .forgejo, .buildkite, .kinhinRelay:
             return nil
         }
     }

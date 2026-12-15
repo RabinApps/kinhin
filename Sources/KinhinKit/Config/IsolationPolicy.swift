@@ -186,7 +186,7 @@ extension AccountConfig {
         switch forge {
         case .github: return !isScaleSet
         case .gitea, .forgejo: return true
-        case .gitlab, .buildkite, .azuredevops, .bitbucket: return false
+        case .gitlab, .buildkite, .azuredevops, .bitbucket, .kinhinRelay: return false
         }
     }
 }
@@ -211,6 +211,8 @@ extension ForgeID {
     public var hasPerRunnerUsers: Bool {
         switch self {
         case .github, .gitea, .forgejo, .gitlab, .buildkite, .azuredevops: return true
+        // A Kinhin Relay instance hosts one runner (one pushed job), so there is no sibling to keep it from.
+        case .kinhinRelay: return true
         case .bitbucket: return false
         }
     }

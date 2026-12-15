@@ -48,7 +48,7 @@ extension WorkflowRoutePreFlight {
         switch account.forge {
         case .github, .gitea, .forgejo, .bitbucket:
             return nil
-        case .gitlab, .buildkite, .azuredevops:
+        case .gitlab, .buildkite, .azuredevops, .kinhinRelay:
             return .unavailability(WorkflowRoutePreFlight.labelTargetingNotSupported(account.forge))
         }
     }
@@ -105,6 +105,7 @@ private extension ForgeID {
         case .gitlab: return "GitLab"
         case .azuredevops: return "Azure DevOps"
         case .buildkite: return "Buildkite"
+        case .kinhinRelay: return "Kinhin Relay"
         }
     }
 }

@@ -25,12 +25,15 @@ SETUP:
     auth repair                             Restore this build's access to the Keychain tokens
     auth status                             Check that stored tokens exist and work
     auth clear                              Remove a stored token
+    auth relay                              Sign this Mac in to Kinhin Relay as a machine
     doctor                                  Check prerequisites and the computed capacity
     setup status                            Show the first-run checklist
     setup repair host-agent                 Install the runner agents for host runs
     setup repair docker                     Install Docker
     setup repair container                  Install Apple container and its service
     setup repair tart                       Install tart for macOS VMs
+    setup repair softnet                    Install softnet, which keeps runner VMs off your local
+                                            network
     runtimes                                Pools, capacity, budget, health and routes
     runtimes route add <pattern> <runtime>  Route a repo or workflow to a runtime
     runtimes route remove <pattern>         Delete a route
@@ -77,6 +80,13 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
+    relay workspaces [add|remove NAME]      Which workspaces this Mac takes Relay jobs from
+    relay share [only-me|anyone]            Who may send it jobs: only-me or anyone
+    relay settings [KEY VALUE]              Show or change its Relay settings (caches, local
+                                            network…)
+    relay jobs [ID]                         A week of this Mac's Relay jobs, or one job's steps
+    relay feedback MESSAGE                  Send feedback or a crash report to Kinhin Relay
+    relay cache [clear]                     Show the Relay jobs' caches on this Mac, or clear them
     sandbox setup                           Install the sandbox users and their tools (run with
                                             sudo)
     sandbox install                         Create the sandbox users (run with sudo)

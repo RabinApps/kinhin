@@ -67,7 +67,7 @@ struct GitHubDescriptor: ForgeDescriptor {
 extension RunnerAgentSpec {
     /// GitHub's actions-runner.
     static let github = RunnerAgentSpec(
-        key: "github", forges: [.github], order: 0, credential: "GitHub PAT", artifact: "actions-runner",
+        key: "github", forges: [.github, .kinhinRelay], order: 0, credential: "GitHub PAT", artifact: "actions-runner",
         version: { $0.github },
         feed: ReleaseFeed(
             name: "GitHub", url: ReleaseFeed.literal("https://api.github.com/repos/actions/runner/releases/latest")),
@@ -81,7 +81,10 @@ extension RunnerAgentSpec {
         host: HostAgentSpec(
             required: true, installedPath: "config.sh", mustBeExecutable: false, missingWhat: "config.sh",
             missingLocation: "", summaryName: "actions-runner",
-            stop: { await $0.stopGitHubRunners(id: $1) },
+            stop: {
+                await $0.stopGitHubRunners(id: $1)
+                await $0.stopRelayRunners(id: $1)
+            },
             installScript: { versions, arm64, _ in
                 """
                 \(RunnerBootstrap.githubRunnerDownloadScript(version: versions.github, platform: arm64 ? "osx-arm64" : "osx-x64", file: "runner.tar.gz"))

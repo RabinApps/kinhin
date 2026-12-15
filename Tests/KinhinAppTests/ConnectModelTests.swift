@@ -56,8 +56,8 @@ final class ConnectModelTests: XCTestCase {
 
     func testTheGridOffersAllSevenForgesAndEachCanBeSelected() {
         let model = makeModel()
-        XCTAssertEqual(Set(ConnectModel.allForges), Set(ForgeID.allCases))
-        XCTAssertEqual(ConnectModel.allForges.count, 7)
+        XCTAssertEqual(Set(ConnectModel.allForges), Set(ForgeID.allCases).subtracting([.kinhinRelay]))
+        XCTAssertEqual(ConnectModel.allForges.count, 7, "Kinhin Relay is opt-in and has no app design yet")
         for forge in ConnectModel.allForges {
             model.setSelected(true, for: forge)
             XCTAssertNotNil(model.card(for: forge), "\(forge)")

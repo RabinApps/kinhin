@@ -24,9 +24,14 @@ final class FleetAlerts {
     /// first snapshot that reports healing, whose successes are history, not
     /// news (no burst on launch).
     private var knownHealingSuccesses: Set<String>?
+    /// Ids of the Relay jobs already known to have failed, per account. Nil until the first snapshot, whose
+    /// failures are history (no burst on launch).
+    private var knownRelayFailures: [String: Set<Int>]?
+    private let defaults: UserDefaults
 
-    init(poster: any FleetAlertPosting = UserNotificationPoster()) {
+    init(poster: any FleetAlertPosting = UserNotificationPoster(), defaults: UserDefaults = .standard) {
         self.poster = poster
+        self.defaults = defaults
     }
 
     /// Call after every poll. `status` is nil when the fleet could not be read;
@@ -44,6 +49,7 @@ final class FleetAlerts {
             }
             lastError = error
             if let healing = status.healing { observe(healing) }
+            if let relay = status.relay { observe(relay) }
         } else if let unreachableReason {
             // Only the reachable → unreachable edge: polls repeat every few seconds.
             if wasReachable {
@@ -55,6 +61,29 @@ final class FleetAlerts {
             }
             wasReachable = false
         }
+    }
+
+    /// One notification per Relay job that newly failed here, unless turned off in Settings.
+    private func observe(_ relay: [RelayAccountStatus]) {
+        var seen: [String: Set<Int>] = [:]
+        for account in relay {
+            let failed = account.failedJobs ?? []
+            seen[account.account] = Set(failed.map(\.jobID))
+            guard let known = knownRelayFailures, AppPreferences.notifyRelayFailures(in: defaults) else { continue }
+            for job in failed where !(known[account.account]?.contains(job.jobID) ?? false) {
+                poster.post(
+                    FleetAlert(
+                        title: String(
+                            localized: "A relay job failed on this Mac", bundle: .l10n,
+                            comment: "Notification title when a Kinhin Relay job that ran here failed"),
+                        body: job.message.isEmpty
+                            ? String(
+                                localized: "Job \(job.jobID) failed.", bundle: .l10n,
+                                comment: "Notification body; the number is the GitHub job id")
+                            : job.message))
+            }
+        }
+        knownRelayFailures = seen
     }
 
     /// One notification per fix that newly succeeded. The ids kept are only

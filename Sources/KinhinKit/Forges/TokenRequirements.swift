@@ -191,6 +191,21 @@ public struct TokenRequirements: Equatable, Sendable {
     /// Bitbucket Cloud: a workspace access token (workspace scope) or a
     /// repository access token (`workspace/repo` scope). App passwords lack
     /// the runner scopes.
+    /// Kinhin Relay has no token to create by hand: `kinhin auth relay` signs
+    /// the Mac in through the browser and saves the machine token it is issued.
+    public static func kinhinRelay(scope: String) -> TokenRequirements {
+        TokenRequirements(
+            title: "Kinhin Relay machine token",
+            options: [
+                Option(
+                    kind: "Machine token (from signing in)", url: RelayCredentials.defaultServer,
+                    permissions: ["Run: kinhin auth relay  (signs this Mac in and saves its machine token)"])
+            ],
+            note:
+                "The machine token is issued when this Mac is claimed as a Relay machine; Relay rotates it on connect."
+        )
+    }
+
     public static func bitbucket(scope: String) -> TokenRequirements {
         let scope = scope.trimmingCharacters(in: .whitespaces)
         let isRepo = scope.contains("/")
