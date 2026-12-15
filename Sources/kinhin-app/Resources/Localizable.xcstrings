@@ -18761,6 +18761,12 @@
     "Env" : {
       "comment" : "Text in TaskSecretsEditor"
     },
+    "Env needs Isolation VM or Sandboxed" : {
+      "comment" : ".help on a disabled Env toggle in TaskSecretsEditor when isolation is none"
+    },
+    "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment." : {
+      "comment" : "HintText in TaskSecretsEditor"
+    },
     "Environment" : {
       "comment" : "Text in TaskDetailView",
       "localizations" : {

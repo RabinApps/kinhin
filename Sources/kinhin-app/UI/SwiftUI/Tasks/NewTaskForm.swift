@@ -40,7 +40,13 @@ final class NewTaskForm: Identifiable {
     var concurrency = TaskConcurrency.forbid
     var missed = TaskMissedPolicy.skip
     /// The three modes an executor exists for. Defaults to what a task that names no runtime gets in config.yaml.
-    var mode = TaskRunMode.virtualMachine
+    var mode = TaskRunMode.virtualMachine {
+        didSet {
+            // None runs as your user, where another job can read the environment, so env secrets are not allowed.
+            guard mode == .unisolated else { return }
+            for index in secretRows.indices { secretRows[index].env = false }
+        }
+    }
     /// The runtime a VM task uses. The sandbox and unisolated modes decide their own.
     var runtime = TaskRuntimeKind.tart
     var image = ""

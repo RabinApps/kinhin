@@ -14,6 +14,11 @@ struct TaskSecretsEditor: View {
             layout: .fill
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
+                if form.mode == .unisolated {
+                    HintText(
+                        "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment."
+                    )
+                }
                 if !form.secretRows.isEmpty {
                     HStack(spacing: Spacing.sm) {
                         Text("Name")
@@ -48,7 +53,8 @@ struct TaskSecretsEditor: View {
                             .labelsHidden()
                             .toggleStyle(.checkbox)
                             .frame(width: 30, alignment: .leading)
-                            .help("Also set as an environment variable")
+                            .disabled(form.mode == .unisolated)
+                            .help(envHelp)
                             .accessibilityLabel(Text("Also set as an environment variable"))
                             Group {
                                 if showStatus {
@@ -80,5 +86,15 @@ struct TaskSecretsEditor: View {
             }
             .accessibilityIdentifier("task-form-secrets")
         }
+    }
+
+    /// What the Env toggle does, or why it is disabled under None.
+    private var envHelp: String {
+        if form.mode == .unisolated {
+            return String(
+                localized: "Env needs Isolation VM or Sandboxed",
+                comment: ".help on a disabled Env toggle in TaskSecretsEditor when isolation is none")
+        }
+        return String(localized: "Also set as an environment variable", comment: ".help in TaskSecretsEditor")
     }
 }

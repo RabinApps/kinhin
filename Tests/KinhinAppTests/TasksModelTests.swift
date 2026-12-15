@@ -293,6 +293,18 @@ final class TasksModelTests: XCTestCase {
         XCTAssertFalse(form.canAdd)
     }
 
+    func testSwitchingToNoIsolationTurnsEnvOff() {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "npm test"
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", env: true)]
+
+        form.mode = .unisolated
+
+        XCTAssertEqual(form.secretRows.first?.env, false, "None cannot deliver a secret as an env var")
+        XCTAssertNil(form.problem)
+    }
+
     func testPartialCredentialRowsBlockAdding() {
         let form = NewTaskForm()
         form.name = "job"
