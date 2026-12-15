@@ -1,0 +1,139 @@
+import Foundation
+
+// MARK: - Several `strict` runners in one Tart guest (`strict_runners_per_vm`)
+
+/// A `strict` guest normally holds one runner, so the VM is the boundary around its job. With `strict_runners_per_vm`
+/// above 1, each runner is its own guest user (`kinhin-rN`, see `RunnerBootstrap+RunnerUser.swift`) and the boundary
+/// between jobs is that user. Two things make the user boundary mean something, and both live here:
+///
+/// - `lockGuestAdminScript`: the guest's SSH user keeps passwordless `sudo`, and the stock Tart images give it a known
+///   password, so any runner user could `su` to it and be root. The password is replaced before any runner starts.
+/// - `reapRunnerUserScript`: a runner takes one job, ever. When it is done, everything of its user is removed while its
+///   siblings keep running, so nothing a job left behind (a process, a listener, a file in a shared directory) is
+///   there for the next one. No user is reused.
+extension RunnerBootstrap {
+    /// Replaces the SSH user's password with a random one nothing keeps, and fails (so the instance is deleted) unless
+    /// that is verified. Runs as the SSH user, before the runner scripts. The new password never appears in an
+    /// argument of the logged `sudo` command: it is made and used inside one `sh -c`.
+    ///
+    /// - macOS: `dscl . -passwd`, then `dscl . -authonly` must accept the new password and refuse the image's default
+    ///   (`admin`).
+    /// - Linux: `chpasswd` (stdin), then the shadow hash must differ from what it was. The account is not locked
+    ///   (`passwd -l`): `sshd` with PAM can refuse a locked account even for a key.
+    ///
+    /// `sshd` allows keys only (`sshHardeningScript`), and kinhin reaches the guest through its key and the guest
+    /// agent, so neither needs the password.
+    static func lockGuestAdminScript() -> String {
+        let randomPassword = "head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \\n'"
+        let mac = """
+            pw="$(\(randomPassword))" || exit 1
+            [ "${#pw}" -ge 32 ] || exit 1
+            dscl . -passwd "/Users/$1" "$pw" || exit 1
+            dscl . -authonly "$1" "$pw" >/dev/null 2>&1 || exit 1
+            if dscl . -authonly "$1" admin >/dev/null 2>&1; then exit 1; fi
+            """
+        let linux = """
+            before="$(getent shadow "$1" | cut -d: -f2)"
+            pw="$(\(randomPassword))" || exit 1
+            [ "${#pw}" -ge 32 ] || exit 1
+            printf '%s:%s\\n' "$1" "$pw" | chpasswd || exit 1
+            after="$(getent shadow "$1" | cut -d: -f2)"
+            [ -n "$after" ] && [ "$after" != "$before" ] || exit 1
+            """
+        let inner = """
+            if [ "$(uname -s)" = Linux ]; then
+            \(linux)
+            else
+            \(mac)
+            fi
+            """
+        return """
+            # strict_runners_per_vm: no runner user may become the guest's admin user with a known password.
+            kinhin_admin="$(id -un)"
+            if ! sudo -n sh -c \(shellQuote(inner)) sh "$kinhin_admin"; then
+              echo "kinhin: could not replace the password of $kinhin_admin; refusing to share this guest between runners" >&2
+              exit 1
+            fi
+            """
+    }
+
+    /// Removes runner N's user and everything of it from a guest whose other runners keep working: every process of
+    /// the user is killed (repeatedly, until none is left), its launchd domain is booted out (macOS), its crontab, its System V IPC (Linux) and
+    /// the files it owns in the shared directories and the agent directories are deleted, and then its account, group
+    /// and home. Runs as the SSH user, which has `sudo`. It ends non-zero unless afterwards the user, its processes and
+    /// its files are gone, so the caller can delete the guest instead. A user that is already gone is success.
+    ///
+    /// `kill -9 -1` as the user signals every process it can, in one system call, which a job that keeps forking cannot
+    /// outrun the way it can a `pkill` loop; the loop then catches the stragglers.
+    static func reapRunnerUserScript(index: Int) -> String {
+        let name = RunnerUser(index: index).name
+        let inner = """
+            u="$1"
+            id "$u" >/dev/null 2>&1 || exit 0
+            uid="$(id -u "$u")"
+            linux=false; [ "$(uname -s)" = Linux ] && linux=true
+            # Linux: a killed process whose parent does not reap it stays a zombie, which `pgrep` still lists and
+            # which can neither be killed nor do anything. It is not "alive". `ps` failing falls back to `pgrep`.
+            alive() {
+              if $linux && command -v ps >/dev/null 2>&1; then
+                [ -n "$(ps -U "$uid" -u "$uid" -o stat= 2>/dev/null | grep -v '^Z')" ]
+              else
+                pgrep -U "$uid" >/dev/null 2>&1
+              fi
+            }
+            # Linux: System V shared memory, semaphores and queues outlive their creator and are not files. ipcs names
+            # each owner, so this lists `KIND ID` of those owned by $1 (a name before the account is gone, the uid after).
+            ipc_ids() {
+              command -v ipcs >/dev/null 2>&1 || return 0
+              for k in m s q; do
+                ipcs "-$k" 2>/dev/null | awk -v k="$k" -v o="$1" '$3 == o && $2 ~ /^[0-9]+$/ { print k, $2 }'
+              done
+            }
+            n=0
+            while [ "$n" -lt 30 ]; do
+              alive || break
+              sudo -n -u "$u" kill -9 -1 >/dev/null 2>&1 || true
+              pkill -9 -U "$uid" >/dev/null 2>&1 || true
+              pkill -9 -u "$uid" >/dev/null 2>&1 || true
+              n=$((n + 1))
+              sleep 1
+            done
+            alive && exit 1
+            if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
+            crontab -r -u "$u" >/dev/null 2>&1 || true
+            if $linux; then
+              dirs="/tmp /var/tmp /dev/shm /var/mail /var/spool /opt"
+            else
+              dirs="/private/tmp /private/var/tmp /private/var/folders /Users/Shared /Library /private/var/at /private/var/db /opt /usr/local"
+            fi
+            for d in $dirs; do
+              [ -d "$d" ] && find "$d" -xdev -uid "$uid" -delete >/dev/null 2>&1
+            done
+            rm -f "/etc/sudoers.d/$u"
+            if $linux; then
+              ipc_ids "$u" | while read -r k id; do ipcrm "-$k" "$id" >/dev/null 2>&1; done
+              userdel -r -f "$u" >/dev/null 2>&1 || true
+              getent group "$u" >/dev/null 2>&1 && groupdel "$u" >/dev/null 2>&1
+            else
+              home="$(dscl . -read "/Users/$u" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')"
+              dscl . -delete "/Users/$u" >/dev/null 2>&1 || true
+              dscl . -delete "/Groups/$u" >/dev/null 2>&1 || true
+              [ -n "$home" ] && [ "$home" = "/Users/$u" ] && rm -rf "$home"
+            fi
+            id "$u" >/dev/null 2>&1 && exit 1
+            alive && exit 1
+            if $linux; then
+              # The same places the deletion covered, and the user's IPC, which the files check cannot see.
+              [ -z "$(ipc_ids "$uid")" ] || exit 1
+              [ -z "$(find /home /tmp /var/tmp /dev/shm /var/mail /var/spool /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+            else
+              [ -z "$(find /Users /home /tmp /private/tmp /private/var/tmp /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+            fi
+            exit 0
+            """
+        return """
+            # strict_runners_per_vm: \(name)'s job is over; nothing of it stays beside its siblings.
+            sudo -n sh -c \(shellQuote(inner)) sh \(name)
+            """
+    }
+}

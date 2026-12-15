@@ -278,8 +278,17 @@ struct TartRuntime: Runtime {
         let request = RegistrationRequest(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
             route: route, labels: labels)
+        // Several runners in one guest are only as separate as their users, in every isolation mode: the guest's own
+        // user, which has sudo, must not be one `su` away from them (stock Tart images give it a known password).
+        // A single runner runs as that user, so there is nothing to protect and it is left alone. With
+        // `runner_user_sudo` the runner users are root anyway; the lock is then moot but harmless.
+        var adminLock = runnerCount > 1 ? RunnerBootstrap.lockGuestAdminScript() + "\n" : ""
+        // Under `strict` the users also get no Docker group and no network path to each other.
+        if route.isolation.mode == .strict, runnerCount > 1 {
+            adminLock += RunnerBootstrap.strictSharedGuestPrefix(runnerCount: runnerCount)
+        }
         // The agents the script starts pass its PATH on to every job; see `guestLoginPathPrelude`.
-        return RunnerBootstrap.guestLoginPathPrelude + "\n" + cachePrefix
+        return RunnerBootstrap.guestLoginPathPrelude + "\n" + adminLock + cachePrefix
             + (try forge.credentials.forge.descriptor.registrationScript(for: .tartVM, request))
     }
 

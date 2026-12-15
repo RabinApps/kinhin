@@ -17,6 +17,20 @@ final class IsolationPolicyTests: XCTestCase {
         XCTAssertTrue(policy.effectiveSoftnet(false))
     }
 
+    func testStrictHostsAsManyRunnersAsItIsToldAndStaysStrictOtherwise() {
+        let policy = IsolationPolicy.make(.strict, explicit: true, strictRunnersPerVM: 3)
+        XCTAssertEqual(policy.maxRunnersPerVM, 3)
+        XCTAssertEqual(policy.effectiveRunnersPerVM(1), 3, "runners_per_vm plays no part under strict")
+        XCTAssertTrue(policy.sharesStrictGuest)
+        XCTAssertTrue(policy.requiresSoftnet)
+        XCTAssertFalse(policy.runnerUserSudo)
+        XCTAssertFalse(policy.dockerGroup)
+        XCTAssertEqual(policy.cache, .off)
+        XCTAssertFalse(IsolationPolicy.make(.strict, explicit: true).sharesStrictGuest)
+        XCTAssertFalse(IsolationPolicy.make(.shared, explicit: true, strictRunnersPerVM: 3).sharesStrictGuest)
+        XCTAssertEqual(IsolationPolicy.make(.shared, explicit: true, strictRunnersPerVM: 3).effectiveRunnersPerVM(2), 2)
+    }
+
     func testSharedKeepsTodaysBehaviourWithASeededCache() {
         let policy = IsolationPolicy.make(.shared, explicit: true)
         XCTAssertNil(policy.maxRunnersPerVM)

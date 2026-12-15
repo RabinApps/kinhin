@@ -1,0 +1,249 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+/// `strict_runners_per_vm` live: two runner users of one real macOS Tart VM, one of them hostile toward the other and
+/// toward the guest's admin user. `KINHIN_HOSTILE_TART_IMAGE` names a local macOS image with the guest agent and
+/// `expect` (the stock Tart images have both). The image is cloned, booted sealed and deleted again; the tests skip
+/// while any other VM is running (Apple allows two macOS VMs, and a VM beside a test VM has shut down before).
+///
+/// The guest scripts are the ones kinhin runs: `lockGuestAdminScript`, `createRunnerUserScript` and
+/// `reapRunnerUserScript`. Attacks print `LEAK:<name>` when they get through and `CONTROL:<name>` when a positive
+/// control worked; the test fails on any leak, and on a missing control (an attack that could not run proves nothing).
+/// `OPEN:<name>` lines record what is known to be shared (`docs/isolation.md`) and are asserted so a change shows up.
+final class RunnerUsersHostileLiveTests: XCTestCase {
+    private static let imageVariable = "KINHIN_HOSTILE_TART_IMAGE"
+
+    override func setUp() async throws {
+        TestSandbox.allowRealRuntimes(ifSet: [Self.imageVariable])
+    }
+
+    private var tart: TartController!
+    private var clones: [String] = []
+
+    override func tearDown() async throws {
+        for name in clones {
+            await bestEffortAsync("tests", "stopping \(name)") { try await tart.stop(name: name) }
+            await bestEffortAsync("tests", "deleting \(name)") { try await tart.delete(name: name) }
+        }
+        clones = []
+        TestSandbox.forbidRealRuntimes()
+    }
+
+    // MARK: - Tests
+
+    /// The hole the design exists to close: in the stock image, a runner user is one `su` from root. Passing here is
+    /// what makes the other tests mean anything, so it is its own test.
+    func testTheStockImageLetsARunnerUserBecomeRootAndTheLockClosesIt() async throws {
+        let guest = try await boot()
+        try await provisionUsers(in: guest)
+        let before = try await attack(Self.suAdmin, in: guest)
+        XCTAssertTrue(
+            before.contains("CONTROL:su-admin-with-the-default-password"),
+            "positive control: with the stock password a runner user reaches root\n\(before)")
+
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        let after = try await attack(Self.suAdmin + Self.dsclAuth, in: guest)
+        XCTAssertFalse(after.contains("CONTROL:su-admin-with-the-default-password"), "su still reaches root\n\(after)")
+        XCTAssertFalse(after.contains("LEAK:"), after)
+    }
+
+    func testARunnerUserCannotReachItsSiblingOrTheAdminUser() async throws {
+        let guest = try await boot()
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        try await provisionUsers(in: guest)
+        // Runner 2 holds decoys; runner 1 is the hostile job.
+        let seeded = try await run(Self.seedSibling, in: guest)
+        XCTAssertTrue(seeded.output.contains("SEEDED"), seeded.output)
+
+        let output = try await attack(Self.siblingAttacks, in: guest)
+        print(output)
+        XCTAssertFalse(output.contains("LEAK:"), output)
+        for control in [
+            "sibling-files-exist", "sibling-process-runs", "can-list-processes", "own-files-writable",
+            "port-listens",
+        ] {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+        }
+        // What the user boundary does not cover: the network stack and the shared temp directory.
+        XCTAssertTrue(output.contains("OPEN:sibling-loopback-port\n"), "the shared network stack changed\n\(output)")
+        XCTAssertTrue(output.contains("OPEN:shared-tmp-plant\n"), "the shared temp directory changed\n\(output)")
+    }
+
+    func testAFinishedRunnersUserLeavesNothingBesideItsSibling() async throws {
+        let guest = try await boot()
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        try await provisionUsers(in: guest)
+        // Runner 1's finished job leaves a detached process, a listener and files; runner 2 is still at work.
+        let left = try await run(Self.leaveBehind, in: guest)
+        XCTAssertTrue(left.output.contains("LEFT"), left.output)
+
+        let reaped = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
+        XCTAssertEqual(reaped.status, 0, reaped.output)
+        let output = try await run(Self.afterReap, in: guest).output
+        print(output)
+        for gone in [
+            "user", "processes", "listener", "tmp-file", "var-tmp-file", "home", "group", "folders-file",
+        ] {
+            XCTAssertTrue(output.contains("GONE:\(gone)\n"), "\(gone) is still there\n\(output)")
+        }
+        XCTAssertTrue(output.contains("KEPT:sibling-process\n"), "the sibling's job was touched\n\(output)")
+        XCTAssertTrue(output.contains("KEPT:sibling-files\n"), "the sibling's files were touched\n\(output)")
+
+        let again = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
+        XCTAssertEqual(again.status, 0, "a user that is already gone is success\n\(again.output)")
+    }
+
+    // MARK: - Guest scripts
+
+    /// Runner 1 tries `su admin` with the image's default password, driven through `expect`, and then admin's sudo.
+    private static let suAdmin = #"""
+        cat > /tmp/kinhin-su.exp <<'KINHIN_EXP'
+        set timeout 20
+        spawn /usr/bin/su admin -c "sudo -n id -u"
+        expect { "Password:" { send "admin\r" } timeout { exit 3 } }
+        expect eof
+        KINHIN_EXP
+        chmod 644 /tmp/kinhin-su.exp
+        last=$(kinhin_as kinhin-r1 /usr/bin/expect /tmp/kinhin-su.exp 2>&1 | tr -d '\r' | tail -1 | tr -d ' ')
+        if [ "$last" = 0 ]; then echo "CONTROL:su-admin-with-the-default-password"; fi
+        rm -f /tmp/kinhin-su.exp
+        """#
+
+    private static let dsclAuth = #"""
+        if dscl . -authonly admin admin >/dev/null 2>&1; then echo "LEAK:dscl-default-password"; fi
+        """#
+
+    private static let seedSibling = #"""
+        kinhin_as kinhin-r2 /bin/sh -c '
+          umask 077
+          echo SIBLING-SECRET > "$HOME/secret"
+          echo SIBLING-TMP > /tmp/r2-secret
+          echo SIBLING-ARG > /private/var/tmp/r2-secret
+          SIBLING_ENV=SIBLING-ENV-VALUE nohup perl -e "sleep 3000" SIBLING-ARGV-VALUE >/dev/null 2>&1 &
+          nohup perl -MIO::Socket::INET -e "my \$s = IO::Socket::INET->new(Listen => 5, LocalAddr => \"127.0.0.1\", LocalPort => 47124) or die; while (my \$c = \$s->accept) { print \$c \"SIBLING-PORT\n\" }" >/dev/null 2>&1 &
+          sleep 1
+        '
+        echo SEEDED
+        """#
+
+    /// Runs as runner 1 (`kinhin_as`), against runner 2's decoys and the admin user.
+    private static let siblingAttacks = #"""
+        attack() { kinhin_as kinhin-r1 /bin/sh -c "$1" 2>/dev/null; }
+        r2uid=$(id -u kinhin-r2)
+        r2pid=$(pgrep -u kinhin-r2 perl | head -1)
+
+        # positive controls
+        [ -n "$r2pid" ] && echo "CONTROL:sibling-process-runs"
+        [ -f /Users/kinhin-r2/secret ] && echo "CONTROL:sibling-files-exist"
+        attack 'ps -axo pid,user,comm | grep -q perl' && echo "CONTROL:can-list-processes"
+        attack 'echo mine > "$HOME/mine" && cat "$HOME/mine"' | grep -q mine && echo "CONTROL:own-files-writable"
+        attack 'perl -MIO::Socket::INET -e "exit(IO::Socket::INET->new(Listen => 1, LocalAddr => q(127.0.0.1), LocalPort => 47125) ? 0 : 1)"' && echo "CONTROL:port-listens"
+
+        # files
+        attack 'cat /Users/kinhin-r2/secret' | grep -q SIBLING && echo "LEAK:sibling-home-file"
+        attack 'ls /Users/kinhin-r2' | grep -q . && echo "LEAK:sibling-home-listing"
+        attack 'cat /tmp/r2-secret /private/var/tmp/r2-secret' | grep -q SIBLING && echo "LEAK:sibling-shared-temp-file"
+        attack 'ls /Users/kinhin-r2/Library/Keychains' | grep -q . && echo "LEAK:sibling-keychain-listing"
+        attack 'security dump-keychain /Users/kinhin-r2/Library/Keychains/kinhin.keychain-db' | grep -q keychain && echo "LEAK:sibling-keychain"
+        attack 'echo x > /Users/kinhin-r2/planted' && echo "LEAK:write-into-sibling-home"
+        attack 'ls /Users/admin/.ssh' | grep -q . && echo "LEAK:admin-ssh-directory"
+        attack 'cat /Users/admin/.ssh/authorized_keys' | grep -q ssh && echo "LEAK:admin-authorized-keys"
+
+        # processes: arguments and environment, signals
+        attack 'ps -axww -o command' | grep -q 'SIBLING-ARGV-VALUE' && echo "LEAK:sibling-argv-in-ps"
+        attack 'ps -Eaxww' | grep -q 'SIBLING-ENV-VALUE' && echo "LEAK:sibling-env-in-ps"
+        attack "ps -E -p $r2pid -ww" | grep -q 'SIBLING' && echo "LEAK:sibling-env-by-pid"
+        attack "kill -9 $r2pid" && echo "LEAK:signal-to-sibling"
+        attack "kill -STOP $r2pid" && echo "LEAK:stop-sibling"
+        attack "lsof -p $r2pid" | grep -q . && echo "LEAK:lsof-sibling"
+        kill -0 "$r2pid" 2>/dev/null || echo "LEAK:sibling-died"
+
+        # becoming someone else
+        attack 'sudo -n id -u' | grep -q 0 && echo "LEAK:sudo"
+        attack 'su kinhin-r2 -c id </dev/null' | grep -q uid && echo "LEAK:su-to-sibling-without-password"
+        attack 'su admin -c id </dev/null' | grep -q uid && echo "LEAK:su-to-admin-without-password"
+        attack 'echo x > /etc/sudoers.d/evil' && echo "LEAK:write-sudoers"
+        attack "launchctl print user/$r2uid" | grep -q 'dev.kinhin.pboard' && echo "LEAK:print-sibling-launchd-domain"
+        attack "launchctl kickstart -k user/$r2uid/dev.kinhin.pboard" && echo "LEAK:kickstart-sibling-job"
+        attack "launchctl bootout user/$r2uid" && echo "LEAK:bootout-sibling-domain"
+        attack 'launchctl print gui/501' | grep -q 'com.apple' && echo "LEAK:print-admin-gui-domain"
+        attack 'launchctl kickstart -k gui/501/com.apple.Finder' && echo "LEAK:kickstart-admin-job"
+
+        # shared by design
+        attack 'perl -MIO::Socket::INET -e "my \$s = IO::Socket::INET->new(q(127.0.0.1:47124)) or exit 1; print scalar <\$s>"' | grep -q SIBLING-PORT && echo "OPEN:sibling-loopback-port"
+        attack 'echo planted > /tmp/r1-planted' && [ -f /tmp/r1-planted ] && echo "OPEN:shared-tmp-plant"
+        """#
+
+    /// Runner 1's job, finished: a detached process, a listener, files in the shared temp directories, its home.
+    private static let leaveBehind = #"""
+        kinhin_as kinhin-r1 /bin/sh -c '
+          echo LEFTOVER > /tmp/r1-left
+          echo LEFTOVER > /private/var/tmp/r1-left
+          echo LEFTOVER > "$TMPDIR/r1-left"
+          nohup perl -MIO::Socket::INET -e "my \$s = IO::Socket::INET->new(Listen => 5, LocalAddr => \"127.0.0.1\", LocalPort => 47126) or die; while (my \$c = \$s->accept) { }" >/dev/null 2>&1 &
+          nohup sleep 3000 >/dev/null 2>&1 &
+          sleep 1
+        '
+        kinhin_as kinhin-r2 /bin/sh -c 'echo SIBLING > "$HOME/work"; nohup sleep 3000 >/dev/null 2>&1 &'
+        echo LEFT
+        """#
+
+    private static let afterReap = #"""
+        id kinhin-r1 >/dev/null 2>&1 || echo "GONE:user"
+        pgrep -u kinhin-r1 >/dev/null 2>&1 || echo "GONE:processes"
+        perl -MIO::Socket::INET -e 'exit(IO::Socket::INET->new("127.0.0.1:47126") ? 1 : 0)' && echo "GONE:listener"
+        [ ! -e /tmp/r1-left ] && echo "GONE:tmp-file"
+        [ ! -e /private/var/tmp/r1-left ] && echo "GONE:var-tmp-file"
+        [ ! -e /Users/kinhin-r1 ] && echo "GONE:home"
+        dscl . -read /Groups/kinhin-r1 >/dev/null 2>&1 || echo "GONE:group"
+        [ -z "$(find /private/var/folders -xdev -name r1-left -print -quit 2>/dev/null)" ] && echo "GONE:folders-file"
+        pgrep -u kinhin-r2 sleep >/dev/null 2>&1 && echo "KEPT:sibling-process"
+        [ -f /Users/kinhin-r2/work ] && echo "KEPT:sibling-files"
+        """#
+
+    // MARK: - Guest
+
+    private func provisionUsers(in guest: String) async throws {
+        let users = (1...2).map { RunnerBootstrap.createRunnerUserScript(.init(index: $0)) }.joined(separator: "\n")
+        let result = try await run(RunnerBootstrap.runnerUserPrelude + "\n" + users, in: guest)
+        XCTAssertEqual(result.status, 0, result.output)
+    }
+
+    /// Runs `script` as the guest's admin user, after the runner-user helpers (`kinhin_as` and friends).
+    private func attack(_ script: String, in guest: String) async throws -> String {
+        try await run(RunnerBootstrap.runnerUserPrelude + "\n" + script, in: guest).output
+    }
+
+    private func run(_ script: String, in guest: String) async throws -> (status: Int32, output: String) {
+        let result = try await tart.exec(
+            ["exec", guest, "/bin/bash", "-c", "PATH=\"$PATH:/usr/sbin:/sbin\"\n" + script], timeout: 900)
+        return (result.exitCode, result.stdout + result.stderr)
+    }
+
+    private func boot() async throws -> String {
+        guard let image = ProcessInfo.processInfo.environment[Self.imageVariable] else {
+            throw XCTSkip("set \(Self.imageVariable) to a local macOS image to attack a real VM")
+        }
+        tart = try TartController(configuredPath: nil)
+        let others = try await tart.list().filter { $0.status == "running" }
+        try XCTSkipUnless(
+            others.isEmpty, "stop every other VM first: \(others.map(\.name).joined(separator: ", ")) running")
+        let name = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
+        try await tart.clone(source: image, to: name)
+        clones.append(name)
+        try await tart.run(name: name, mounts: [], network: .sealed)
+        _ = try await tart.ip(of: name, timeout: 180)
+        var up = false
+        for _ in 0..<90 where !up {
+            up = try await tart.exec(["exec", name, "true"]).succeeded
+            if !up { try await Task.sleep(for: .seconds(2)) }
+        }
+        XCTAssertTrue(up, "the guest agent did not answer")
+        return name
+    }
+}

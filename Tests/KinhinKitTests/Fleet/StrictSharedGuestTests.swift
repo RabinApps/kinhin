@@ -1,0 +1,271 @@
+import XCTest
+
+@testable import KinhinKit
+@testable import KinhinTestSupport
+
+/// `strict_runners_per_vm`: how many runners a `strict` Tart VM gets, which accounts hold it down, which instances are
+/// retired when it shrinks, and the removal of a finished runner's user while its siblings work.
+final class StrictSharedGuestTests: XCTestCase {
+    private func config(_ edit: (inout KinhinConfig) -> Void = { _ in }) -> KinhinConfig {
+        var config = makeTestConfig(repo: "acme/widgets")
+        config.isolation = nil
+        config.strictRunnersPerVM = 2
+        edit(&config)
+        return config
+    }
+
+    private func makeEngine(
+        _ config: KinhinConfig, tart: FakeTart = FakeTart(), github: FakeGitHub = FakeGitHub(),
+        store: FleetStore = makeTestStore(), ssh: FakeSSH = FakeSSH()
+    ) -> FleetEngine {
+        FleetEngine(
+            config: config, github: github, tart: tart, store: store, ssh: ssh, host: testHost,
+            dependencies: .init(tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20)))
+    }
+
+    // MARK: - Sizing
+
+    func testAnUnsetStrictFleetKeepsOneRunnerPerVMEvenWithTheKeyUnset() throws {
+        var cfg = config { $0.strictRunnersPerVM = 1 }
+        cfg.runnersPerVM = 4
+        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: cfg), 1, "runners_per_vm never reaches strict")
+    }
+
+    func testTheKeyPutsSeveralRunnersInAStrictVM() {
+        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: config()), 2)
+        var shared = config()
+        shared.isolation = .shared
+        shared.runnersPerVM = 3
+        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: shared), 3, "the key is for strict only")
+    }
+
+    func testAnAccountThatCannotShareAStrictGuestHoldsTheWholeFleetAtOne() {
+        for (forge, scaleSet, shares) in [
+            (ForgeID.github, false, true), (.gitea, false, true), (.forgejo, false, true), (.github, true, false),
+            (.gitlab, false, false), (.buildkite, false, false), (.azuredevops, false, false),
+            (.bitbucket, false, false),
+        ] {
+            var account = AccountConfig(name: "a", forge: forge, scope: "acme/widgets")
+            if scaleSet { account.scaleSet = .init(name: "kinhin") }
+            XCTAssertEqual(account.supportsStrictSharedGuest, shares, "\(forge) scale set \(scaleSet)")
+        }
+        var cfg = config()
+        cfg.accounts = [
+            .init(name: "gh", forge: .github, scope: "acme/widgets"),
+            .init(name: "lab", forge: .gitlab, scope: "acme/platform"),
+        ]
+        XCTAssertEqual(cfg.strictRunnersPerVMInForce, 1)
+        XCTAssertEqual(cfg.accountsHoldingStrictToOneRunner.map(\.name), ["lab"])
+        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: cfg), 1)
+    }
+
+    func testAStrictTartInstanceIsBuiltWithTheRunnersAndNoSudo() async throws {
+        var cfg = config()
+        cfg.runnerUserSudo = true
+        let github = FakeGitHub()
+        github.queueDepth = 1
+        let engine = makeEngine(cfg, github: github)
+
+        try await engine.reconcileOnce()
+        try await waitUntil { await engine.status().records.first?.phase == .ready }
+
+        let records = await engine.status().records
+        let record = try XCTUnwrap(records.first)
+        XCTAssertEqual(record.isolation, "strict")
+        XCTAssertEqual(record.runners, 2)
+        XCTAssertEqual(record.softnet, true)
+        XCTAssertFalse(engine.route(forRecord: record.id).runnerUserSudo, "strict ignores runner_user_sudo")
+        XCTAssertEqual(engine.route(forRecord: record.id).cacheAccess, .off)
+        XCTAssertTrue(engine.sharesStrictGuest(record.id))
+    }
+
+    func testTheGuestsAdminPasswordIsReplacedBeforeAnyRunnerStarts() async throws {
+        let github = FakeGitHub()
+        github.queueDepth = 1
+        let ssh = FakeSSH()
+        let engine = makeEngine(config(), github: github, ssh: ssh)
+
+        try await engine.reconcileOnce()
+        try await waitUntil { await engine.status().records.first?.phase == .ready }
+
+        let script = try XCTUnwrap(ssh.scripts.first { $0.contains("kinhin-r1") })
+        let lock = try XCTUnwrap(script.range(of: "could not replace the password"))
+        let user = try XCTUnwrap(script.range(of: "kinhin-r1"))
+        XCTAssertLessThan(lock.lowerBound, user.lowerBound, "the lock comes before the first runner user")
+    }
+
+    func testASingleRunnerStrictGuestIsLeftAlone() async throws {
+        var cfg = config()
+        cfg.strictRunnersPerVM = 1
+        let github = FakeGitHub()
+        github.queueDepth = 1
+        let ssh = FakeSSH()
+        let engine = makeEngine(cfg, github: github, ssh: ssh)
+
+        try await engine.reconcileOnce()
+        try await waitUntil { await engine.status().records.first?.phase == .ready }
+
+        XCTAssertFalse(ssh.scripts.contains { $0.contains("could not replace the password") })
+        let records = await engine.status().records
+        XCTAssertEqual(records.first?.runners, 1)
+    }
+
+    // MARK: - Doctor
+
+    func testDoctorReportsTheKeyTheJobSlotsAndWhatHoldsItDown() throws {
+        var cfg = config()
+        let posture = DoctorReportBuilder.isolationPosture(config: cfg)
+        XCTAssertEqual(posture.strictRunnersPerVM, 2)
+        XCTAssertEqual(posture.strictRunnersPerVMInForce, 2)
+        XCTAssertEqual(posture.strictSharedGuestHeldBy, [])
+        let slots = try XCTUnwrap(DoctorReportBuilder.capacitySection(config: cfg, host: testHost))
+        XCTAssertEqual(slots.jobSlots, slots.maxConcurrent * 2)
+        XCTAssertFalse(slots.runnersPerVMIgnored)
+
+        cfg.accounts = [.init(name: "lab", forge: .gitlab, scope: "acme/platform")]
+        let held = DoctorReportBuilder.isolationPosture(config: cfg)
+        XCTAssertEqual(held.strictRunnersPerVMInForce, 1)
+        XCTAssertEqual(held.strictSharedGuestHeldBy, ["lab"])
+
+        cfg.runnersPerVM = 3
+        let ignored = try XCTUnwrap(DoctorReportBuilder.capacitySection(config: cfg, host: testHost))
+        XCTAssertTrue(ignored.runnersPerVMIgnored, "strict still ignores runners_per_vm")
+    }
+
+    // MARK: - Retiring
+
+    private func record(_ id: String, runners: Int, mode: String = "strict") -> VMRecord {
+        var record = VMRecord(id: id, phase: .ready)
+        record.runtimeID = .tart
+        record.isolation = mode
+        record.runners = runners
+        record.softnet = true
+        return record
+    }
+
+    func testAnInstanceBuiltWithMoreRunnersThanTheKeyNowAllowsIsRetired() async {
+        let store = makeTestStore()
+        store.upsert(record("kinhin-two", runners: 2))
+        store.upsert(record("kinhin-one", runners: 1))
+        var cfg = config()
+        cfg.strictRunnersPerVM = 1
+        let engine = makeEngine(cfg, store: store)
+        await engine.retireUnfitInstances()
+        await engine.settleDeletes()
+        XCTAssertEqual(Set(store.all.map(\.id)), ["kinhin-one"])
+    }
+
+    func testAnInstanceWithinTheKeyIsKept() async {
+        let store = makeTestStore()
+        store.upsert(record("kinhin-two", runners: 2))
+        let engine = makeEngine(config(), store: store)
+        await engine.retireUnfitInstances()
+        await engine.settleDeletes()
+        XCTAssertEqual(Set(store.all.map(\.id)), ["kinhin-two"])
+    }
+
+    // MARK: - Finished runners
+
+    func testFinishedCandidatesAreRunnersSeenOnlineAndNoLongerListed() {
+        let listed = [ForgeRunner(id: "2", name: "vm-r2", busy: true, online: true)]
+        XCTAssertEqual(
+            FleetEngine.finishedRunnerCandidates(
+                expected: ["vm-r1", "vm-r2", "vm-r3"], seen: ["vm-r1", "vm-r2"], reaped: [], listed: listed),
+            ["vm-r1"], "r2 is listed, and r3 never came online")
+        XCTAssertEqual(
+            FleetEngine.finishedRunnerCandidates(
+                expected: ["vm-r1", "vm-r2"], seen: ["vm-r1", "vm-r2"], reaped: ["vm-r1"], listed: listed), [],
+            "a user is removed once")
+    }
+
+    /// A forge whose cached and fresh runner lists a test scripts apart.
+    private typealias Forge = DeregisteredSlotWatchTests.ScriptedForge
+
+    private let instance = "kinhin-sg1"
+    private var slot1: String { "\(instance)-r1" }
+    private var slot2: String { "\(instance)-r2" }
+
+    private func busy(_ name: String, id: String) -> ForgeRunner {
+        ForgeRunner(id: id, name: name, busy: true, online: true)
+    }
+
+    private func watch(
+        mode: String = "strict", ssh: FakeSSH, forge: Forge
+    ) async throws -> (engine: FleetEngine, task: Task<Void, Error>) {
+        let tart = FakeTart()
+        let engine = makeEngine(config(), tart: tart, ssh: ssh)
+        var record = record(instance, runners: 2, mode: mode)
+        record.ip = "10.0.0.2"
+        record.phase = .busy
+        engine.store.upsert(record)
+        tart.vms[instance] = TartVM(name: instance, source: "base", status: "running")
+        let id = instance
+        let task = Task { try await engine.awaitRunnerExit(id: id, forge: forge) }
+        try await waitUntil(timeout: 5) { forge.cachedReads >= 2 }
+        return (engine, task)
+    }
+
+    private func reapScripts(_ ssh: FakeSSH, index: Int) -> [String] {
+        ssh.scripts.filter { $0 == RunnerBootstrap.reapRunnerUserScript(index: index) }
+    }
+
+    func testAFinishedRunnersUserIsRemovedWhileTheSiblingKeepsWorking() async throws {
+        let forge = Forge()
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (engine, task) = try await watch(ssh: ssh, forge: forge)
+        defer { task.cancel() }
+
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        try await waitUntil(timeout: 5) { !reapScripts(ssh, index: 1).isEmpty }
+        try await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertEqual(reapScripts(ssh, index: 1).count, 1, "once")
+        XCTAssertTrue(reapScripts(ssh, index: 2).isEmpty, "the runner still at work is never touched")
+        XCTAssertTrue(engine.store.all.contains { $0.id == instance }, "the sibling's job keeps the VM")
+    }
+
+    func testAStaleListNeverRemovesARunnersUser() async throws {
+        let forge = Forge()
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (_, task) = try await watch(ssh: ssh, forge: forge)
+        defer { task.cancel() }
+
+        // The cached snapshot lost runner 1; the forge itself still lists it busy.
+        let reads = forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        try await waitUntil(timeout: 5) { forge.freshReads >= reads + 3 }
+
+        XCTAssertTrue(ssh.scripts.allSatisfy { !$0.contains("kill -9 -1") }, "a busy job's processes were killed")
+    }
+
+    func testAUserThatCannotBeRemovedDeletesTheVM() async throws {
+        let forge = Forge()
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (engine, task) = try await watch(ssh: ssh, forge: forge)
+        defer { task.cancel() }
+
+        ssh.failWith = "a process would not die"
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        try await waitUntil(timeout: 5) { !engine.store.all.contains { $0.id == instance } }
+        XCTAssertGreaterThanOrEqual(reapScripts(ssh, index: 1).count, 3, "tried again before giving up")
+    }
+
+    func testASharedNotStrictGuestKeepsItsUsersUntilTheGuestIsDeleted() async throws {
+        let forge = Forge()
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (_, task) = try await watch(mode: "shared", ssh: ssh, forge: forge)
+        defer { task.cancel() }
+
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        let polled = forge.cachedReads
+        try await waitUntil(timeout: 5) { forge.cachedReads >= polled + 5 }
+        XCTAssertTrue(reapScripts(ssh, index: 1).isEmpty)
+    }
+}
