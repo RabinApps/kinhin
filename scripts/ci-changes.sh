@@ -6,7 +6,7 @@
 #
 # Prints key=value lines (append them to $GITHUB_OUTPUT):
 #   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design,
-#                        npm, packaging)
+#                        npm, packaging, workflows other than ci.yml)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
 #   linux=true|false     false when swift=false, or when the only Swift changes are the app's (it is not built on Linux)
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
@@ -84,6 +84,16 @@ while IFS= read -r path; do
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
         # npm/ and packaging/ have their own tests, which CI's npm job runs on every pull request.
         skills/* | design/* | Tests/E2E/* | .github/CODEOWNERS | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE*) ;;
+        # ci.yml defines these very jobs, so a change to it runs everything. Every other workflow (codeql, docs, video,
+        # e2e, release, ...) runs from its own triggers and is invisible to the Swift suite.
+        .github/workflows/ci.yml)
+            swift=true
+            full=true
+            video=true
+            npm=true
+            scripts=true
+            ;;
+        .github/workflows/*) ;;
         # The website-check script itself.
         scripts/website-check.sh)
             website=true

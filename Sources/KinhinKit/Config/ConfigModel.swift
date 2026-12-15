@@ -144,6 +144,10 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Fleet-wide `isolation:` (`strict`, `shared` or `none`); nil = decided per job by its origin. A project or a
     /// `runtimes.routes` entry may override it. See `IsolationPolicy`.
     public var isolation: IsolationMode? = nil
+    /// `strict_runners_per_vm`: how many runners one `strict` Tart VM hosts, each as its own guest user. 1 (the
+    /// default) keeps one runner, and so one job, per VM. Above 1 trades the VM boundary between those jobs for a Unix
+    /// user boundary (`docs/isolation.md`); `FleetEngine.effectiveRunnersPerVM` applies it only where it is supported.
+    public var strictRunnersPerVM: Int = 1
 
     /// True when any project mounts the host toolchain cache into its runners.
     public var sharesToolchainCache: Bool { projects.contains { $0.shareCache == true } }
@@ -349,29 +353,6 @@ public struct KinhinConfig: Sendable, Equatable {
         }
     }
 
-    public struct GiteaForgeConfig: Sendable, Equatable {
-        /// Instance base URL, e.g. "https://gitea.example.com".
-        public var instance: String
-        /// Scope: "owner/name" or org name (mirrors the GitHub scope model).
-        public var scope: String
-        /// Labels jobs must request on Gitea (host-mode, e.g. ["macos:host"]).
-        public var labels: [String]?
-
-        public init(instance: String, scope: String, labels: [String]? = nil) {
-            self.instance = instance
-            self.scope = scope
-            self.labels = labels
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case instance, scope, labels
-        }
-    }
-
-    /// Forgejo forge settings (Gitea's upstream — wire-compatible, so the
-    /// same client and runner binary serve it; nil → Forgejo not served).
-    public typealias ForgejoForgeConfig = GiteaForgeConfig
-
     public struct Reserve: Sendable, Equatable {
         /// Host cores kept free from VM budgets.
         public var cpu: Int
@@ -426,6 +407,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case placement
         case toolchains
         case isolation
+        case strictRunnersPerVM = "strict_runners_per_vm"
     }
 
     public static let `default` = KinhinConfig(

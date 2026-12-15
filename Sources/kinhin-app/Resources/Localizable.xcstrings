@@ -4451,6 +4451,12 @@
         }
       }
     },
+    "`strict_runners_per_vm` in config.yaml. Off by default." : {
+      "comment" : "Card in StrictRunnersCard"
+    },
+    "1 to 8. At 1, every job has a VM to itself." : {
+      "comment" : "Text in StrictRunnersCard"
+    },
     "10 cores" : {
       "comment" : "RowLabel in InsetRow"
     },
@@ -5026,6 +5032,9 @@
           }
         }
       }
+    },
+    "Above 1, runners share one Tart VM as separate guest users. There is no VM boundary between those jobs, only a Unix user. Apple containers stay at 1." : {
+      "comment" : "HintText in StrictRunnersCard"
     },
     "Access token" : {
       "comment" : "HintText in ForgeCard"
@@ -19960,6 +19969,12 @@
           }
         }
       }
+    },
+    "Held at 1" : {
+      "comment" : "Chip in StrictRunnersCard"
+    },
+    "Held at 1: %@ can't share a VM, and one such account holds every strict VM to one runner." : {
+      "comment" : "Isolation page; %@ is a list of accounts, each as name (forge)"
     },
     "Help" : {
       "comment" : "Title of the Help menu in the menu bar",
@@ -39853,6 +39868,12 @@
     },
     "runners can read each other's credentials: %@" : {
       "comment" : "Diagnostics isolation row; %@ lists account names"
+    },
+    "Runners per strict VM" : {
+      "comment" : "Card in StrictRunnersCard"
+    },
+    "Runners share each strict Tart VM. Those jobs share the guest's network, disk, memory and kernel." : {
+      "comment" : "StatusText in StrictRunnersCard"
     },
     "running" : {
       "comment" : "VoiceOver state of a busy runtime lane",

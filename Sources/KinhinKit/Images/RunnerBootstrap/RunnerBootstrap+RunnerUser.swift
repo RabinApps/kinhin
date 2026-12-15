@@ -86,7 +86,7 @@ extension RunnerBootstrap {
             $kinhin_sudo chmod 0700 "$(kinhin_home_of \(name))"
             \(runnerUserKeychainScript(user))
             \(runnerUserPasteboardScript(user))
-            if [ "$(uname -s)" = Linux ]; then
+            if [ "$(uname -s)" = Linux ] && [ -z "${KINHIN_NO_DOCKER_GROUP:-}" ]; then
               if getent group docker >/dev/null 2>&1; then
                 $kinhin_sudo usermod -aG docker \(name)
               fi

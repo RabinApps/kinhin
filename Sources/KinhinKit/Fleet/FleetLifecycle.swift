@@ -406,6 +406,10 @@ extension FleetEngine {
         // Runners the forge's event stream says ran a job and finished it: a short job can start
         // and end between two list reads, so this is the only sign some runners leave.
         var reportedFinished: Set<String> = []
+        // Several `strict` runners in one guest: a finished runner's user is removed while the others work.
+        let sharesStrictGuest = sharesStrictGuest(id)
+        var reaped: Set<String> = []
+        var reapFailures: [String: Int] = [:]
         var idleSince: Date?
         // The runtime is asked less often than the forge: a dead instance
         // otherwise waits out the deadline below (hours) with its record.
@@ -463,6 +467,33 @@ extension FleetEngine {
             expected = allRunners.filter { expected.contains($0) || seen.contains($0) || serving.contains($0) }
             if expected.count != expectedBefore { idleSince = nil }
             let live = mine.filter { expected.contains($0.name) }
+            if sharesStrictGuest, !live.isEmpty {
+                let finished = Self.finishedRunnerCandidates(
+                    expected: expected, seen: seen, reaped: reaped, listed: live)
+                if !finished.isEmpty {
+                    // Removing a user kills whatever it runs: never on the shared few-second list.
+                    guard let confirmed = try await confirmedRunners() else {
+                        try await Task.sleep(for: exitWatchInterval)
+                        continue
+                    }
+                    let confirmedFinished = Self.finishedRunnerCandidates(
+                        expected: finished, seen: seen, reaped: reaped, listed: confirmed)
+                    for name in confirmedFinished {
+                        if await reapRunnerUser(id: id, runner: name, in: allRunners) {
+                            reaped.insert(name)
+                            Log.info(id, "removed the user of finished runner \(name)")
+                            continue
+                        }
+                        reapFailures[name, default: 0] += 1
+                        if reapFailures[name, default: 0] >= 3 {
+                            Log.error(id, "the user of \(name) cannot be removed; deleting the VM")
+                            countError(.instanceLost, component: .lifecycle)
+                            await deleteVMRecord(id: id, reason: "a finished runner's user could not be removed")
+                            return
+                        }
+                    }
+                }
+            }
             if idleGrace == nil, !expected.allSatisfy({ appeared.contains($0) }) {
                 let finished = await forge.runnersReportedFinished(expected)
                 reportedFinished.formUnion(finished)

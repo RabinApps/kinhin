@@ -73,6 +73,12 @@ extension FleetEngine {
         if record.runtimeID == .host { return true }
         let required = Self.requiredMode(config: config, account: account)
         guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
+        // Built when `strict_runners_per_vm` allowed more runners than it does now (or a forge that cannot share).
+        if Self.builtMode(record) == .strict, (record.runtimeID ?? .tart) == .tart,
+            (record.runners ?? 1) > config.strictRunnersPerVMInForce
+        {
+            return false
+        }
         // Built from a pool `strict` now refuses (by an earlier kinhin, say): no new job goes to it.
         let runtime = record.runtimeID ?? .tart
         guard strictRefusal(runtime: runtime, pool: record.pool, account: account) == nil else { return false }
@@ -100,7 +106,8 @@ extension FleetEngine {
     /// The same figure from a config alone, so `kinhin doctor` reports what `status` and the scaler enforce.
     static func effectiveRunnersPerVM(config: KinhinConfig) -> Int {
         let mode = requiredMode(config: config, account: nil)
-        return IsolationPolicy.make(mode, explicit: false).effectiveRunnersPerVM(max(1, config.runnersPerVM))
+        return IsolationPolicy.make(mode, explicit: false, strictRunnersPerVM: config.strictRunnersPerVMInForce)
+            .effectiveRunnersPerVM(max(1, config.runnersPerVM))
     }
 
     /// Records on a new instance what it is about to be built with.
@@ -112,7 +119,10 @@ extension FleetEngine {
         }
         let mode = Self.requiredMode(config: config, account: record.platform)
         record.isolation = mode.rawValue
-        let policy = IsolationPolicy.make(mode, explicit: false)
+        // Only a Tart guest shares a `strict` guest between runners; an Apple container is already one microVM per job.
+        let policy = IsolationPolicy.make(
+            mode, explicit: false,
+            strictRunnersPerVM: record.runtimeID == .tart ? config.strictRunnersPerVMInForce : 1)
         let isPushed = isPushedAccount(record.platform)
         // A pushed run has one job's JIT config, so its instance hosts one runner.
         record.runners = isPushed ? 1 : policy.effectiveRunnersPerVM(effectiveRunnersPerVM)

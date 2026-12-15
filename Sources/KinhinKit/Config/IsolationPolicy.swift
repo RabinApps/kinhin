@@ -83,11 +83,17 @@ public struct IsolationPolicy: Sendable, Equatable {
     }
 
     /// The policy for `mode`; `explicit` says whether the user chose it.
-    public static func make(_ mode: IsolationMode, explicit: Bool, origin: JobOrigin = .trusted) -> IsolationPolicy {
+    /// `strictRunnersPerVM` is how many runners a `strict` guest hosts (`strict_runners_per_vm` after
+    /// `KinhinConfig.strictRunnersPerVMInForce`): 1 keeps the VM boundary around every job, more share a VM as
+    /// separate guest users. It plays no part in the other modes.
+    public static func make(
+        _ mode: IsolationMode, explicit: Bool, origin: JobOrigin = .trusted, strictRunnersPerVM: Int = 1
+    ) -> IsolationPolicy {
         switch mode {
         case .strict:
             return IsolationPolicy(
-                mode: .strict, explicit: explicit, origin: origin, maxRunnersPerVM: 1, requiresSoftnet: true,
+                mode: .strict, explicit: explicit, origin: origin, maxRunnersPerVM: max(1, strictRunnersPerVM),
+                requiresSoftnet: true,
                 cache: .off, runnerUserSudo: false, dockerGroup: false, hardenContainers: true)
         case .shared:
             return IsolationPolicy(
@@ -110,10 +116,14 @@ public struct IsolationPolicy: Sendable, Equatable {
     /// What a route gets when nobody resolved a policy: trusted code, `shared` behaviour.
     public static let standard = make(.shared, explicit: false)
 
-    /// `runners_per_vm` after the cap.
+    /// The runners one guest hosts: `strict` says so itself (`runners_per_vm` plays no part), the other modes take
+    /// the configured figure.
     public func effectiveRunnersPerVM(_ configured: Int) -> Int {
-        maxRunnersPerVM.map { min($0, max(1, configured)) } ?? configured
+        mode == .strict ? (maxRunnersPerVM ?? 1) : configured
     }
+
+    /// Whether this policy puts several runners, each its own guest user, in one `strict` guest.
+    public var sharesStrictGuest: Bool { mode == .strict && (maxRunnersPerVM ?? 1) > 1 }
 
     /// Whether VMs must boot behind Softnet, given the fleet's `tart_softnet`.
     public func effectiveSoftnet(_ configured: Bool?) -> Bool { requiresSoftnet || configured == true }
@@ -166,6 +176,33 @@ extension KinhinConfig {
 }
 
 // MARK: - Forges
+
+extension AccountConfig {
+    /// Whether this account's runners may share a `strict` guest (`strict_runners_per_vm`): they must each run as their
+    /// own guest user (`ForgeID.hasPerRunnerUsers`), take one job and be registered up front. GitHub scale sets are
+    /// out (GitHub does not hand a second job to another idle runner of one VM), and so are GitLab (whose runner token
+    /// is revoked and retired per single runner) and Buildkite (one job acquisition per instance).
+    public var supportsStrictSharedGuest: Bool {
+        switch forge {
+        case .github: return !isScaleSet
+        case .gitea, .forgejo: return true
+        case .gitlab, .buildkite, .azuredevops, .bitbucket, .kinhinRelay: return false
+        }
+    }
+}
+
+extension KinhinConfig {
+    /// Accounts that keep `strict` at one runner per VM whatever `strict_runners_per_vm` says.
+    public var accountsHoldingStrictToOneRunner: [AccountConfig] {
+        accounts.filter { !$0.supportsStrictSharedGuest }
+    }
+
+    /// `strict_runners_per_vm` where it can apply: one figure serves the whole scale plan, so one account that cannot
+    /// share a guest holds every `strict` guest to one runner.
+    public var strictRunnersPerVMInForce: Int {
+        accountsHoldingStrictToOneRunner.isEmpty ? max(1, strictRunnersPerVM) : 1
+    }
+}
 
 extension ForgeID {
     /// Whether kinhin keeps the runner processes of a shared guest apart. Every forge gives each runner its own OS

@@ -20,12 +20,22 @@ extension DoctorReport.SecuritySection {
         public let strictNeedsSoftnet: Bool
         /// `runner_sandbox` is on; nil in reports from before it was reported.
         public let runnerSandbox: Bool?
+        /// `strict_runners_per_vm` as configured; nil in reports from before it existed.
+        public let strictRunnersPerVM: Int?
+        /// What applies: 1 when an account's forge cannot share a `strict` guest.
+        public let strictRunnersPerVMInForce: Int?
+        /// Accounts that hold `strict` guests to one runner whatever `strict_runners_per_vm` says.
+        public let strictSharedGuestHeldBy: [String]?
 
         public init(
             fleetMode: String?, untrustedDefault: String = IsolationMode.strict.rawValue, runnersPerVM: Int,
             sharedGuestsWithoutRunnerUsers: [String], overrides: [String: String], unisolated: [String],
-            strictNeedsSoftnet: Bool, runnerSandbox: Bool? = nil
+            strictNeedsSoftnet: Bool, runnerSandbox: Bool? = nil, strictRunnersPerVM: Int? = nil,
+            strictRunnersPerVMInForce: Int? = nil, strictSharedGuestHeldBy: [String]? = nil
         ) {
+            self.strictRunnersPerVM = strictRunnersPerVM
+            self.strictRunnersPerVMInForce = strictRunnersPerVMInForce
+            self.strictSharedGuestHeldBy = strictSharedGuestHeldBy
             self.runnerSandbox = runnerSandbox
             self.fleetMode = fleetMode
             self.untrustedDefault = untrustedDefault
