@@ -251,7 +251,6 @@ public struct TaskRunner: Sendable {
                     missing.append("\(name) (\(item))")
                     continue
                 }
-                LogRedactor.registerSecret(value)
                 values[name] = value
             } catch {
                 missing.append("\(name) (\(item)): \(error.localizedDescription)")

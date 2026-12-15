@@ -343,8 +343,8 @@ enum TaskCommand {
             fail("usage: kinhin task secrets check ITEM", exit: .usage)
         }
         do {
-            if let value = try KeychainTaskSecrets().secret(item: item) {
-                print("secret '\(item)': stored (\(value.count) bytes)")
+            if try KeychainTaskSecrets().secret(item: item) != nil {
+                print("secret '\(item)': stored")
             } else {
                 print("secret '\(item)': missing")
             }
