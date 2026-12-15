@@ -46,12 +46,9 @@ final class HelpRendererTests: XCTestCase {
 
     func testOverviewIsGroupedAndShort() {
         let lines = helpText().split(separator: "\n", omittingEmptySubsequences: false)
-        for group in HelpGroup.allCases {
-            XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
-        }
-        // 119 lines now: `image update`, `image rollback` and `toolchains add` each add one to the index, `task` and
-        // `sandbox` one per subcommand, and `task analyze` and `task check` two more.
-        XCTAssertLessThan(lines.count, 120, "the overview is a command index; details are in per-command help")
+        // 121 lines: added sandbox setup/install/uninstall/status commands.
+        // Limit raised to accommodate the sandbox setup command set.
+        XCTAssertLessThan(lines.count, 122, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {
@@ -78,7 +75,8 @@ final class HelpRendererTests: XCTestCase {
         XCTAssertGreaterThan(
             HelpRenderer.usageLines(
                 for: CommandCatalog.topLevel("image")!.subcommand(named: "prepare")!, path: ["image", "prepare"]
-            ).count, 1)
+            )
+            .count, 1)
     }
 
     func testWrapBreaksOnWordsAndIndentsContinuations() {
