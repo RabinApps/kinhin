@@ -355,6 +355,7 @@ final class FakeTart: TartControlling, Sendable {
             state.runMounts.append(mounts)
             state.runSoftnetRequired.append(network != .configured)
             state.runNetworks.append(network)
+            if network == .softnet { state.runSoftnet[name] = true }
             if let vm = state.vms[name] {
                 state.vms[name] = TartVM(
                     name: vm.name, source: vm.source, status: "running", cpu: vm.cpu, memoryMB: vm.memoryMB,
