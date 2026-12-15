@@ -115,7 +115,10 @@ final class FakeTaskExecution: TaskExecution, Sendable {
 struct FakeTaskSecrets: TaskSecretResolving {
     var values: [String: String] = [:]
 
-    func secret(item: String) throws -> String? { values[item] }
+    func secret(item: String) throws -> String? {
+        if let value = values[item] { LogRedactor.registerSecret(value) }
+        return values[item]
+    }
 }
 
 /// A clock a test moves by hand.

@@ -13,6 +13,11 @@ struct NewTaskSheet: View {
     /// The width of each of the two columns; the design's sheet is 720 wide with 20 pt padding and a 20 pt gutter.
     private static let columnWidth: CGFloat = 328
 
+    @State private var secretToSet: String?
+    @State private var secretValue = ""
+    @State private var showSetSecret = false
+    @State private var secretRefresh = 0
+
     var body: some View {
         SheetScaffold(title: "New task", width: 720) {
             // The design lays the source and the Check card in a left column beside the fields, so the whole sheet,
@@ -25,6 +30,32 @@ struct NewTaskSheet: View {
             SheetConfirmFooter("Add Task", canConfirm: form.canAdd, confirm: add, cancel: cancel)
         }
         .onChange(of: form.draft()) { form.saveError = nil }
+        .sheet(isPresented: $showSetSecret) {
+            if let item = secretToSet {
+                VStack(spacing: Spacing.md) {
+                    Text("Value for '\(item)' (input hidden)").typeStyle(.title)
+                    SecureField("Value", text: $secretValue)
+                    HStack {
+                        Button("Cancel") {
+                            secretToSet = nil; secretValue = ""; showSetSecret = false
+                        }
+                        Spacer()
+                        Button("Save") {
+                            do { try KeychainTaskSecrets.save(secretValue, item: item) } catch {
+                                form.saveError = error.localizedDescription
+                            }
+                            secretToSet = nil
+                            secretValue = ""
+                            showSetSecret = false
+                            secretRefresh += 1
+                        }
+                        .disabled(secretValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+                .padding()
+                .frame(width: 360)
+            }
+        }
     }
 
     private var content: some View {
@@ -130,6 +161,33 @@ struct NewTaskSheet: View {
         HStack(alignment: .top, spacing: Spacing.xl) {
             StepperRow("Timeout (min)", value: $form.timeoutMinutes, in: 1...10_080)
             StepperRow("Retries", value: $form.retries, in: 0...TaskDefinition.maxRetries)
+        }
+        field(Text("Environment (KEY=VALUE, one per line)")) {
+            TextEditor(text: $form.envText)
+                .font(.system(.callout, design: .monospaced))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("task-form-env")
+        }
+        field(Text("Secrets (NAME=ITEM, one per line)")) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                TextEditor(text: $form.secretsText)
+                    .font(.system(.callout, design: .monospaced))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("task-form-secrets")
+                ForEach(Array(NewTaskForm.secrets(form.secretsText).keys.sorted()), id: \.self) { name in
+                    let item = NewTaskForm.secrets(form.secretsText)[name] ?? ""
+                    HStack(spacing: Spacing.sm) {
+                        Text(verbatim: name).typeStyle(.caption).fontWeight(.medium)
+                        Text(verbatim: "→ \(item)").typeStyle(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        SecretStoredStatus(item: item, refreshToken: secretRefresh)
+                        Button("Set value…") {
+                            secretToSet = item; secretValue = ""; showSetSecret = true
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
         }
         if let error = form.saveError ?? form.problem { StatusText(verbatim: error, style: .error) }
     }

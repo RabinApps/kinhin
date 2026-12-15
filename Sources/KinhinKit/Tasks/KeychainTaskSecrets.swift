@@ -54,6 +54,28 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
         #endif
     }
 
+    /// Removes the stored value, if any. Silent when the item is absent.
+    public static func delete(item: String) throws {
+        if KeychainTokenStore.mode == .environment {
+            KeychainTokenStore.forgetSessionToken(name: "task-\(item)")
+            return
+        }
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Paths.keychainService,
+                kSecAttrAccount as String: account(item),
+            ]
+            let status = SecItemDelete(query as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+                throw TaskError.store("could not delete Keychain item '\(item)': \(reason)")
+            }
+        #else
+            try TokenFile.forService(KeychainTokenStore.service).set(nil, account: account(item))
+        #endif
+    }
+
     /// Stores (or replaces) the value, readable only on this Mac after first unlock.
     public static func save(_ value: String, item: String) throws {
         LogRedactor.registerSecret(value)

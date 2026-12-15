@@ -14963,6 +14963,12 @@
     "entries intact ✓" : {
       "comment" : "Diagnostics Docker Hub cache row"
     },
+    "Environment" : {
+      "comment" : "Text in TaskDetailView"
+    },
+    "Environment (KEY=VALUE, one per line)" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "Environment mode: no Keychain access to repair." : {
       "comment" : "Diagnostics Keychain repair status",
       "localizations" : {
@@ -19337,9 +19343,6 @@
       }
     },
     "Install the sandbox users and their tools in Terminal (one command):" : {
-      "comment" : "Text in SandboxUserNotice"
-    },
-    "Repair them in Terminal (one command):" : {
       "comment" : "Text in SandboxUserNotice"
     },
     "Install Update…" : {
@@ -24229,6 +24232,9 @@
     },
     "missed → run once" : {
       "comment" : "What started a task run: catching up after a missed slot"
+    },
+    "missing" : {
+      "comment" : "Text in SecretStoredStatus"
     },
     "More accounts" : {
       "comment" : "FormCard in MoreAccountsCard",
@@ -32941,6 +32947,9 @@
         }
       }
     },
+    "Repair them in Terminal (one command):" : {
+      "comment" : "Text in SandboxUserNotice"
+    },
     "Repeat" : {
       "comment" : "Picker in NewTaskSheet"
     },
@@ -36439,6 +36448,9 @@
         }
       }
     },
+    "Secrets (NAME=ITEM, one per line)" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "See run" : {
       "comment" : ".action in TasksView"
     },
@@ -36882,6 +36894,9 @@
     },
     "Set up…" : {
       "comment" : "Fleet button that opens first-run setup"
+    },
+    "Set value…" : {
+      "comment" : "Button in NewTaskSheet"
     },
     "Settings" : {
       "comment" : "Advanced section title",
@@ -39597,6 +39612,9 @@
     },
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
+    },
+    "stored" : {
+      "comment" : "Text in SecretStoredStatus"
     },
     "Strict starts no runner for this account, so its jobs wait." : {
       "comment" : "Isolation page: under an account that strict refuses",
@@ -45207,6 +45225,12 @@
           }
         }
       }
+    },
+    "Value" : {
+      "comment" : "SecureField in NewTaskSheet"
+    },
+    "Value for '%@' (input hidden)" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Verify" : {
       "comment" : "Toolchains benchmark column",

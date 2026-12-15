@@ -68,7 +68,9 @@ final class TaskCommandTests: XCTestCase {
     }
 
     func testTheCatalogRoutesEveryTaskSubcommand() throws {
-        for name in ["add", "analyze", "check", "list", "run", "logs", "history", "enable", "disable", "set-secret"] {
+        for name in [
+            "add", "analyze", "check", "list", "run", "logs", "history", "enable", "disable", "set-secret", "secrets",
+        ] {
             let invocation = try CommandResolver.resolve(["task", name])
             XCTAssertEqual(invocation.command, .task)
             XCTAssertEqual(invocation.subcommand, name)

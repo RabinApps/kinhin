@@ -88,6 +88,9 @@ RUNNING:
     task enable NAME                        Resume a task's schedule
     task disable NAME                       Pause a task's schedule (keeps its history)
     task set-secret ITEM                    Store a task secret in the Keychain
+    task secrets list|delete ITEM|check ITEM|rotate ITEM
+                                            List, check, rotate or delete stored task secrets (names
+                                            only)
     cleanup                                 Reclaim disk: leftover VMs, the base image, the cache
     bench [SUITE]…                          Benchmark runtimes, workloads and toolchains here
     reset                                   Reset config, the daemon install, or everything

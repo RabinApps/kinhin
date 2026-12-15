@@ -21,6 +21,8 @@ enum CommandCatalog {
     static let accountFlag = FlagSpec.value("--account", "NAME", "Target a named account from the config")
     static let tokenStdinFlag = FlagSpec.bool(
         "--token-stdin", "Read the token from stdin (for scripts and password managers)")
+    static let fromFileFlag = FlagSpec.value(
+        "--from-file", "PATH", "Read the secret value from a file")
     /// Still accepted for old scripts; the token lands in shell history, so it is not advertised.
     static let tokenFlag = FlagSpec.value("--token", "TOKEN", "Pass the token as an argument", hidden: true)
 
@@ -829,12 +831,19 @@ enum CommandCatalog {
                     command: .task,
                     summary: "Store a task secret in the Keychain",
                     positionals: "ITEM",
-                    flags: [tokenStdinFlag],
+                    flags: [tokenStdinFlag, fromFileFlag],
                     details: [
                         "ITEM is the Keychain item a task's secrets: entry names. The value is read from a hidden "
-                            + "prompt, or from stdin with --token-stdin; it never goes on a command line.",
+                            + "prompt, or from stdin with --token-stdin, or from a file with --from-file; it never goes on a command line.",
                         "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run.",
                     ]),
+                CommandSpec(
+                    name: "secrets",
+                    command: .task,
+                    summary: "List, check, rotate or delete stored task secrets (names only)",
+                    positionals: "list|delete ITEM|check ITEM|rotate ITEM",
+                    flags: []),
+
             ],
             details: [
                 "The daemon runs scheduled tasks and keeps the last 50 runs of each, with their logs. Failed and "

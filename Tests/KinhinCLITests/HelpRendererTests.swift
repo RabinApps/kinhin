@@ -46,9 +46,11 @@ final class HelpRendererTests: XCTestCase {
 
     func testOverviewIsGroupedAndShort() {
         let lines = helpText().split(separator: "\n", omittingEmptySubsequences: false)
-        // 121 lines: added sandbox setup/install/uninstall/status commands.
-        // Limit raised to accommodate the sandbox setup command set.
-        XCTAssertLessThan(lines.count, 122, "the overview is a command index; details are in per-command help")
+        for group in HelpGroup.allCases {
+            XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
+        }
+        // 125 lines: the task secrets and the sandbox setup command sets added sections.
+        XCTAssertLessThan(lines.count, 130, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {
