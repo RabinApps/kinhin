@@ -152,6 +152,8 @@ final class UICaptureTests: MainWindowTestCase {
             schedule: { cron: "0 2 * * *", timezone: Europe/Berlin }
             network: [s3.amazonaws.com]
             artifacts: [report.json]
+            env: { REGION: eu-west-1 }
+            secrets: { API_TOKEN: report-token }
           - name: sync-assets
             run: ./sync.sh
             runtime: sandboxed
@@ -187,6 +189,8 @@ final class UICaptureTests: MainWindowTestCase {
         let form = NewTaskForm()
         form.name = "nightly-backup"
         form.command = "./scripts/backup.sh --target s3"
+        form.envText = "REGION=eu-west-1\nLOG_LEVEL=info"
+        form.secretsText = "API_TOKEN=report-token\nDB_PASSWORD=db-password"
         return form
     }
 
