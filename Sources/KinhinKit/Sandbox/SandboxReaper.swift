@@ -43,7 +43,9 @@ struct SandboxReaper: Sendable, Equatable {
             else { return [] }
             var found: [pid_t] = []
             var emptyPasses = 0
-            let deadline = Date().addingTimeInterval(2)
+            // Only a process that keeps forking runs into the deadline, and a loaded machine (a TSan run) is slow enough
+            // to let one outrun two seconds, so it is longer than the passes it normally needs.
+            let deadline = Date().addingTimeInterval(8)
             while emptyPasses < Self.emptyPassesToStop, Date() < deadline {
                 emptyPasses += 1
                 // Newest first: the last link of a fork chain is the one still running.
@@ -52,6 +54,12 @@ struct SandboxReaper: Sendable, Equatable {
                     && kinhin_sandbox_may_read(pid, inside) == 1
                 {
                     kill(pid, SIGSTOP)
+                    // Asked again once it cannot move: a process caught while its sandbox was being applied (the
+                    // reap tests failed on this under load) answers differently when it is standing still.
+                    guard kinhin_sandbox_may_read(pid, outside) == 0 && kinhin_sandbox_may_read(pid, inside) == 1 else {
+                        kill(pid, SIGCONT)
+                        continue
+                    }
                     found.append(pid)
                     emptyPasses = 0
                 }

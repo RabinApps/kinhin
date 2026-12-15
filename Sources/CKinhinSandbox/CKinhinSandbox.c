@@ -45,6 +45,16 @@ int kinhin_scrub_initial_environment(void) {
         *entry = copy;
         memset(original, 0, strlen(original));
     }
+    // `environ` no longer points at the strings the process started with once anything has called `setenv` or
+    // `unsetenv` on that name: the kernel still reports those from the original `envp` array, which follows `argv` on
+    // the stack. Every live entry was copied above, so what is left there is safe to erase.
+    char **argv = *_NSGetArgv();
+    int argc = *_NSGetArgc();
+    if (argv != NULL) {
+        for (char **entry = argv + argc + 1; *entry != NULL; entry++) {
+            memset(*entry, 0, strlen(*entry));
+        }
+    }
     return result;
 }
 

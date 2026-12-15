@@ -37,6 +37,23 @@ final class ProcessHardeningTests: XCTestCase {
         #endif
     }
 
+    /// Another test (or anything) that calls `setenv` on a variable moves it out of the block the process started
+    /// with, and the kernel still reports the original. The full serial run failed on exactly this, because an
+    /// earlier test had changed `PATH`.
+    func testMarkingErasesAVariableThatWasChangedAfterStartup() throws {
+        #if !os(macOS)
+            throw XCTSkip("KERN_PROCARGS2 is macOS only")
+        #else
+            let path = try XCTUnwrap(ProcessInfo.processInfo.environment["PATH"])
+            setenv("PATH", path + ":/kinhin-test-extra", 1)
+            setenv("PATH", path, 1)
+            defer { setenv("PATH", path, 1) }
+            ProcessHardening.markRestricted()
+            XCTAssertFalse(procargs(of: getpid()).contains("PATH=\(path)"))
+            XCTAssertEqual(ProcessInfo.processInfo.environment["PATH"], path)
+        #endif
+    }
+
     /// The built `kinhin`, started with a decoy variable.
     func testTheEnvironmentOfARunningKinhinCannotBeRead() throws {
         #if !os(macOS)

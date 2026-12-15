@@ -204,7 +204,11 @@ final class StrictGuestLinuxScriptTests: XCTestCase {
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
         XCTAssertEqual(result.status, 0, result.stderr)
         let check = try XCTUnwrap(result.log.last { $0.hasPrefix("find") && $0.contains("-print") }, "\(result.log)")
-        for directory in ["/home", "/tmp", "/var/tmp", "/dev/shm", "/opt"] {
+        // `/var/crash`, `/run/lock` and `/dev/mqueue` were found writable by a runner user in a live attack and were
+        // not swept or checked.
+        for directory in [
+            "/home", "/tmp", "/var/tmp", "/dev/shm", "/opt", "/var/crash", "/run/lock", "/run/screen", "/dev/mqueue",
+        ] {
             XCTAssertTrue(check.contains(" \(directory) "), "the final check misses \(directory): \(check)")
         }
         XCTAssertFalse(check.contains("/Users"), check)

@@ -16,7 +16,7 @@ extension RunnerBootstrap {
     /// that is verified. Runs as the SSH user, before the runner scripts. The new password never appears in an
     /// argument of the logged `sudo` command: it is made and used inside one `sh -c`.
     ///
-    /// - macOS: `dscl . -passwd`, then `dscl . -authonly` must accept the new password and refuse the image's default
+    /// - macOS: `dscl . -passwd` (with the default as the old password, a SecureToken user being refused otherwise), then `dscl . -authonly` must accept the new password and refuse the image's default
     ///   (`admin`).
     /// - Linux: `chpasswd` (stdin), then the shadow hash must differ from what it was. The account is not locked
     ///   (`passwd -l`): `sshd` with PAM can refuse a locked account even for a key.
@@ -28,9 +28,17 @@ extension RunnerBootstrap {
         let mac = """
             pw="$(\(randomPassword))" || exit 1
             [ "${#pw}" -ge 32 ] || exit 1
-            dscl . -passwd "/Users/$1" "$pw" || exit 1
+            # The stock images' admin user holds a SecureToken, and macOS refuses a root reset of such a user's password
+            # without the old one (`eDSAuthFailed`), so the image's default is given as the old password first. A user
+            # without a token (or a password that is not the default) takes the plain root reset instead.
+            dscl . -passwd "/Users/$1" admin "$pw" >/dev/null 2>&1 || dscl . -passwd "/Users/$1" "$pw" || exit 1
             dscl . -authonly "$1" "$pw" >/dev/null 2>&1 || exit 1
             if dscl . -authonly "$1" admin >/dev/null 2>&1; then exit 1; fi
+            # Screen Sharing is on in the stock images and `launchd` holds its port (5900) on every address, so a runner
+            # user can open the VNC handshake. Nothing here needs it (kinhin boots the guest headless), so it goes.
+            # Not verified as a failure: the password lock above already keeps the account out.
+            launchctl disable system/com.apple.screensharing >/dev/null 2>&1 || true
+            launchctl bootout system/com.apple.screensharing >/dev/null 2>&1 || true
             """
         let linux = """
             before="$(getent shadow "$1" | cut -d: -f2)"
@@ -102,9 +110,13 @@ extension RunnerBootstrap {
             if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
             crontab -r -u "$u" >/dev/null 2>&1 || true
             if $linux; then
-              dirs="/tmp /var/tmp /dev/shm /var/mail /var/spool /opt"
+              # Beside the shared temporary directories: `/var/crash`, and the `tmpfs` and `mqueue` mounts a live attack
+              # could write to (`/run/lock`, `/dev/mqueue`, `/run/screen`), which `-xdev` from `/` never reaches.
+              dirs="/tmp /var/tmp /dev/shm /var/mail /var/spool /opt /var/crash /run/lock /run/screen /dev/mqueue"
             else
-              dirs="/private/tmp /private/var/tmp /private/var/folders /Users/Shared /Library /private/var/at /private/var/db /opt /usr/local"
+              # Every place a runner user could write that a live attack found on macOS 26.6.2, `/private/var/protected`,
+              # the asset locks and `OOPJit` (system daemons' own directories) included.
+              dirs="/private/tmp /private/var/tmp /private/var/folders /Users/Shared /Library /private/var/at /private/var/db /private/var/protected /private/var/OOPJit /System/Library/AssetsV2 /opt /usr/local"
             fi
             for d in $dirs; do
               [ -d "$d" ] && find "$d" -xdev -uid "$uid" -delete >/dev/null 2>&1
@@ -125,9 +137,12 @@ extension RunnerBootstrap {
             if $linux; then
               # The same places the deletion covered, and the user's IPC, which the files check cannot see.
               [ -z "$(ipc_ids "$uid")" ] || exit 1
-              [ -z "$(find /home /tmp /var/tmp /dev/shm /var/mail /var/spool /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+              # shellcheck disable=SC2086
+              [ -z "$(find /home $dirs -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
             else
-              [ -z "$(find /Users /home /tmp /private/tmp /private/var/tmp /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
+              # The same places the deletion covered, so what it sweeps and what it checks cannot drift apart.
+              # shellcheck disable=SC2086
+              [ -z "$(find /Users /home $dirs -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
             fi
             exit 0
             """
