@@ -30,6 +30,8 @@ public enum GeneralConfigEditor {
         case warmPool(Int)
         case maxRunners(Int)
         case runnersPerVM(Int)
+        /// Top-level `strict_runners_per_vm` (1 to 8): runners that share one `strict` Tart VM as separate guest users.
+        case strictRunnersPerVM(Int)
         case pollInterval(Int)
         case autoResume(Bool)
         case vmCPU(Int)
@@ -80,6 +82,7 @@ public enum GeneralConfigEditor {
         case .warmPool: return .top("warm_pool")
         case .maxRunners: return .top("max_runners")
         case .runnersPerVM: return .top("runners_per_vm")
+        case .strictRunnersPerVM: return .top("strict_runners_per_vm")
         case .pollInterval: return .top("poll_interval")
         case .autoResume: return .top("auto_resume")
         case .vmCPU: return .under("vm", "cpu")
@@ -110,7 +113,8 @@ public enum GeneralConfigEditor {
         switch field {
         case .labels(let list):
             return "[" + list.map { quoted($0.trimmingCharacters(in: .whitespaces)) }.joined(separator: ", ") + "]"
-        case .minRunners(let n), .warmPool(let n), .maxRunners(let n), .runnersPerVM(let n), .pollInterval(let n),
+        case .minRunners(let n), .warmPool(let n), .maxRunners(let n), .runnersPerVM(let n), .strictRunnersPerVM(let n),
+            .pollInterval(let n),
             .vmCPU(let n), .vmMemoryGB(let n), .reserveCPU(let n), .reserveMemoryGB(let n), .reserveDiskGB(let n),
             .warmMaxAgeMinutes(let n), .imageMinIdle(let n), .containerMinIdle(let n), .dockerMinIdle(let n),
             .dockerMaxSlots(let n), .containerCPUs(let n), .containerMemoryGB(let n), .dockerCPUs(let n),

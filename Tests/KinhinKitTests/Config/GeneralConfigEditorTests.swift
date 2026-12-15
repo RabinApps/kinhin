@@ -219,6 +219,34 @@ final class GeneralConfigEditorTests: XCTestCase {
         XCTAssertEqual(try GeneralConfigEditor.snapshot(from: updated).docker?.image, "b")
     }
 
+    // MARK: - strict_runners_per_vm
+
+    func testStrictRunnersPerVMIsAddedAtTheTopLevelAndKeepsComments() throws {
+        try write(Self.sample)
+        _ = try GeneralConfigEditor.apply(.strictRunnersPerVM(3), to: file)
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(text.contains("\nstrict_runners_per_vm: 3"))
+        XCTAssertTrue(text.contains("cpu: 4          # per-VM cores"), "comments elsewhere survive")
+        XCTAssertEqual(try ConfigLoader.load(from: file).strictRunnersPerVM, 3)
+    }
+
+    func testStrictRunnersPerVMEditsInPlaceAndKeepsItsComment() throws {
+        try write(Self.sample + "\nstrict_runners_per_vm: 2   # share a VM\n")
+        _ = try GeneralConfigEditor.apply(.strictRunnersPerVM(1), to: file)
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertEqual(text.components(separatedBy: "strict_runners_per_vm:").count - 1, 1)
+        XCTAssertTrue(text.contains("strict_runners_per_vm: 1  # share a VM"))
+        XCTAssertEqual(try ConfigLoader.load(from: file).strictRunnersPerVM, 1)
+    }
+
+    func testStrictRunnersPerVMOutsideOneToEightNeverWrites() throws {
+        try write(Self.sample)
+        let before = try Data(contentsOf: file)
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.strictRunnersPerVM(9), to: file))
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.strictRunnersPerVM(0), to: file))
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
     // MARK: - Validation gate
 
     func testInvalidEditNeverWrites() throws {

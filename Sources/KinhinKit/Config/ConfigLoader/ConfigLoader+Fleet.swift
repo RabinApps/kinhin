@@ -48,7 +48,15 @@ extension ConfigLoader {
         cfg.warmMaxAgeMinutes = warmMaxAge
         cfg.runnersPerVM = runnersPerVM
         cfg.isolation = try parseIsolation(partial.isolation, key: "isolation")
-        // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: one runner per VM.
+        let strictRunners = partial.strictRunnersPerVM ?? defaults.strictRunnersPerVM
+        if !(1...8).contains(strictRunners) {
+            throw ConfigError.invalid(
+                "strict_runners_per_vm must be between 1 and 8, got \(strictRunners) (each runner shares the VM's CPU and RAM)"
+            )
+        }
+        cfg.strictRunnersPerVM = strictRunners
+        // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: `runners_per_vm` plays no
+        // part, and the runners per VM are what `strict_runners_per_vm` says (1 unless the fleet opted in).
         if cfg.isolation == .strict {
             cfg.runnersPerVM = IsolationPolicy.make(.strict, explicit: true).maxRunnersPerVM ?? 1
         }

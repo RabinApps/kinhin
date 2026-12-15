@@ -45,6 +45,17 @@ final class IsolationConfigTests: XCTestCase {
         XCTAssertTrue(bad.contains("account 'ado' isolation"), bad)
     }
 
+    func testStrictRunnersPerVMIsParsedAndBounded() throws {
+        XCTAssertEqual(try ConfigLoader.parse(yaml()).strictRunnersPerVM, 1, "off unless asked for")
+        let cfg = try ConfigLoader.parse(yaml(top: "isolation: strict\nstrict_runners_per_vm: 2\nrunners_per_vm: 4"))
+        XCTAssertEqual(cfg.strictRunnersPerVM, 2)
+        XCTAssertEqual(cfg.runnersPerVM, 1, "a fleet-wide strict still ignores runners_per_vm")
+        for bad in ["0", "9", "-1"] {
+            let text = try XCTUnwrap(message(yaml(top: "strict_runners_per_vm: \(bad)")), bad)
+            XCTAssertTrue(text.contains("strict_runners_per_vm must be between 1 and 8"), text)
+        }
+    }
+
     func testAbsentKeysLeaveTheModeUnset() throws {
         let cfg = try ConfigLoader.parse(yaml())
         XCTAssertNil(cfg.isolation)
