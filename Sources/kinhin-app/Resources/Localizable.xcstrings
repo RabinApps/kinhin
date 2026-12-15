@@ -3881,6 +3881,9 @@
         }
       }
     },
+    "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "A fresh Tart VM or Apple container. The default, `isolation: strict`." : {
       "comment" : "Text in IsolationView",
       "localizations" : {
@@ -3971,53 +3974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します"
-          }
-        }
-      }
-    },
-    "A fresh Tart VM per run, deleted afterwards. It needs a prepared image and Softnet, and can’t limit the network to listed hosts." : {
-      "comment" : "HintText in NewTaskSheet",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جهاز Tart افتراضي جديد لكل تشغيل، يُحذف بعده. يحتاج إلى صورة مُعدّة وإلى Softnet، ولا يمكنه قصر الشبكة على المضيفين المدرجين."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro Lauf eine neue Tart-VM, danach gelöscht. Sie braucht ein vorbereitetes Image und Softnet und kann das Netzwerk nicht auf aufgelistete Hosts beschränken."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una VM de Tart nueva en cada ejecución, que se elimina después. Necesita una imagen preparada y Softnet, y no puede limitar la red a los hosts indicados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une nouvelle VM Tart à chaque exécution, supprimée ensuite. Elle nécessite une image préparée et Softnet, et ne peut pas limiter le réseau aux hôtes indiqués."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VM חדש של Tart לכל הרצה, שנמחק לאחריה. נדרשים תמונה מוכנה ו-Softnet, ואי אפשר להגביל את הרשת למארחים שברשימה."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una nuova VM Tart a ogni esecuzione, eliminata alla fine. Richiede un’immagine preparata e Softnet e non può limitare la rete agli host elencati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します。準備済みのイメージと Softnet が必要で、ネットワークを指定したホストに制限することはできません。"
           }
         }
       }
@@ -5288,6 +5244,9 @@
           }
         }
       }
+    },
+    "Analyzing" : {
+      "comment" : ".accessibilityLabel in NewTaskSheet"
     },
     "Another change is still being saved — try again in a moment." : {
       "comment" : "Settings → App → Alerts status when an edit is refused because one is being written"
@@ -8812,6 +8771,12 @@
         }
       }
     },
+    "check" : {
+      "comment" : "What started a task run: a check run from the task page"
+    },
+    "Check" : {
+      "comment" : "Card in NewTaskSheet"
+    },
     "Check for Updates…" : {
       "comment" : "Settings → App button",
       "localizations" : {
@@ -8955,6 +8920,9 @@
           }
         }
       }
+    },
+    "Checking on the runner…" : {
+      "comment" : "StatusText in NewTaskSheet"
     },
     "Checking that no job is running…" : {
       "comment" : "Settings → Updates while confirming the fleet is idle before updating",
@@ -9240,6 +9208,9 @@
           }
         }
       }
+    },
+    "Choose a File or Folder…" : {
+      "comment" : "Button in NewTaskSheet"
     },
     "Choose a Linux runtime" : {
       "comment" : "Text in LinuxRuntimeSetupSheet",
@@ -16670,6 +16641,9 @@
         }
       }
     },
+    "From the source" : {
+      "comment" : "Card in NewTaskSheet"
+    },
     "Full control: your distro, kernel modules, long sudo; lowest density, 50 GB/instance, needs an ISO or published image." : {
       "comment" : "Linux runtime comparison summary",
       "localizations" : {
@@ -16716,6 +16690,9 @@
           }
         }
       }
+    },
+    "Generic" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Get Homebrew" : {
       "comment" : "Button in MissingBrewSheet",
@@ -18256,6 +18233,9 @@
           }
         }
       }
+    },
+    "Image (optional)" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "image %@ not built yet (kinhin image prepare --container)" : {
       "comment" : "Diagnostics Apple container row; %@ is an image name; the command stays verbatim",
@@ -21134,6 +21114,9 @@
         }
       }
     },
+    "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk." : {
       "comment" : "Confirmation body for removing a container pool; keep kinhin",
       "localizations" : {
@@ -21956,6 +21939,9 @@
           }
         }
       }
+    },
+    "Language" : {
+      "comment" : "RowLabel in NewTaskSheet"
     },
     "Large" : {
       "comment" : "Benchmark suite name",
@@ -24811,6 +24797,12 @@
     "Network allow-list" : {
       "comment" : "SectionHeader in SandboxProfileCard"
     },
+    "Network hosts" : {
+      "comment" : "TextField in NewTaskSheet"
+    },
+    "Network hosts (optional)" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "never run" : {
       "comment" : "Task result: no run yet"
     },
@@ -26178,6 +26170,9 @@
         }
       }
     },
+    "No tool was detected; the command below is a starting point." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
     "No toolchains" : {
       "comment" : "Toolchains tab row source label",
       "localizations" : {
@@ -26604,6 +26599,9 @@
         }
       }
     },
+    "Node" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "none" : {
       "comment" : "Diagnostics isolation row: nothing to list"
     },
@@ -26850,6 +26848,12 @@
     },
     "not checked — nothing in the config uses the sandbox" : {
       "comment" : "Diagnostics isolation row detail"
+    },
+    "Not checked yet. A check is a real run, so it can have side effects." : {
+      "comment" : "HintText in NewTaskSheet"
+    },
+    "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written." : {
+      "comment" : "HintText in TaskDetailView"
     },
     "Not connected yet." : {
       "comment" : "Forge card status line",
@@ -30780,6 +30784,9 @@
         }
       }
     },
+    "Profile" : {
+      "comment" : "Text in NewTaskSheet"
+    },
     "Profile: %@ · runs as a separate sandbox user" : {
       "comment" : "RowLabel in TaskDetailView",
       "localizations" : {
@@ -31593,6 +31600,9 @@
           }
         }
       }
+    },
+    "Reading the source…" : {
+      "comment" : "StatusText in NewTaskSheet"
     },
     "ready" : {
       "comment" : "Runtime health chip"
@@ -35431,6 +35441,12 @@
           }
         }
       }
+    },
+    "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries." : {
+      "comment" : "Card in TaskDetailView"
+    },
+    "Runs the task once on its runner, with a probe for each tool it needs." : {
+      "comment" : "Card in NewTaskSheet"
     },
     "Runtime" : {
       "comment" : "LabeledControl in AddRouteSheet"
@@ -40133,6 +40149,9 @@
     },
     "Tart Linux serves jobs with the macos label removed." : {
       "comment" : "HintText in TartRuntimeCard"
+    },
+    "Tart VM" : {
+      "comment" : "Text in NewTaskSheet"
     },
     "Tart VMs (macOS)" : {
       "comment" : "Runtime lane name; Tart runs macOS VMs",
