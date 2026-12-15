@@ -5,7 +5,7 @@ What is supported today, and the milestones between the current beta and the **v
 [← Back to README](../README.md) · [Forge support](forges.md#what-has-been-tested)
 
 <!-- docs-sync:begin release-line -->
-kinhin is in beta (`v0.0.1-beta-9`).
+kinhin is in beta (`v0.0.1-beta-10`).
 <!-- docs-sync:end release-line -->
 
 The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pipelines and Bitbucket Pipelines are
@@ -19,6 +19,7 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 | Gitea, Forgejo, GitLab CE | Supported; live-tested on every runtime by the [end-to-end suite](e2e-testing.md) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
 | Buildkite, Azure Pipelines, Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
+| Isolation | `strict` is the default. Tiers are attacked live by `scripts/hostile.sh` ([what is verified](isolation.md#what-is-verified)); `strict_runners_per_vm` has not been attacked on a live VM yet |
 | ThreadSanitizer | Clean on the beta 4 release; not yet re-run on beta 5 or 6 (`scripts/tsan.sh`) |
 | Long-running soak test | Not done |
 | In-app updater | Ships in beta-3; not yet exercised by a published release updating itself (needs the next release) |
@@ -88,17 +89,29 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 - A running job's output streams from inside its VM or container into the pipeline pane and `kinhin pipeline --log --follow`.
 - `container.provision_script` and `docker.provision_script` bake your own script into the Linux images.
 
-### beta-9: runner sizing, placement and toolchains in images (current)
+### beta-9: runner sizing, placement and toolchains in images
 
 - `kinhin runtimes size` changes the CPUs and memory of VMs and containers, and `build_cache_gb` sizes the Docker build cache.
 - Opt-in `placement:` general `runs-on:` names and `runtimes.borrow_idle`.
 - `toolchains:` bakes into images, with a `provision_script` per container pool and runner image recipes.
 - Live step output in every runner mode, and **View job** on the Current jobs card.
 
-### beta-10: mixed fleets and nightly tests
+### beta-10: strict isolation by default, sandbox users and tasks (current)
+
+- `isolation:` is `strict` unless you say otherwise: one job per VM or container, Softnet for Tart, a firewalled network
+  per Apple or Docker container, ephemeral Gitea and Forgejo runners, and no runner for Azure DevOps or Bitbucket.
+- `strict_runners_per_vm` lets a strict Tart VM host several runners as separate guest users.
+- `kinhin sandbox setup` installs the hidden macOS users that run strict sandboxed tasks, and the tools they need.
+- Tasks start from a file or folder (`kinhin task analyze`), run once to check their tools (`kinhin task check`), and
+  take environment variables and secrets.
+- `kinhin update`, new install channels (npm, Homebrew, `--cli-only`) and a Linux CLI preview.
+- The app works down to a 650 point window.
+
+### beta-11: mixed fleets and nightly tests
 
 - Multi-account and mixed-forge fleets on one shared pool.
 - Register the dedicated `kinhin-e2e` Mac, run the GitHub lane, and turn on the nightly end-to-end run.
+- Verify Buildkite's job acquisition tokens against Buildkite.
 
 **Exit:** every forge the docs call supported is live-tested; the rest are clearly labeled experimental.
 

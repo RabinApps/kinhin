@@ -66,8 +66,8 @@ carries only command output, so JSON stays parseable.
 
 ## Tasks
 
-`kinhin task add|list|run|logs|history|enable|disable|set-secret` manages cron jobs and one-off commands (builds newer
-than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files, not environment variables: the script reads
+`kinhin task add|list|run|logs|history|enable|disable|set-secret` manages cron jobs and one-off commands (`v0.0.1-beta-10`
+and later; see `docs/tasks.md`). A task's `secrets:` are files, not environment variables: the script reads
 `"$KINHIN_SECRETS_DIR/NAME"`. When you write or port a script, do not `export` the value or pass it as a program
 argument, which a concurrent sandboxed task could read. Never ask the user to paste a secret value into the chat:
 `kinhin task set-secret ITEM` prompts for it.

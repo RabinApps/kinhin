@@ -4,7 +4,7 @@ Run cron jobs and one-off commands on your Mac with `kinhin task`, by default ea
 
 [← Back to README](../README.md) · [Isolation](isolation.md) · [Why kinhin](why.md)
 
-> **Not in a release yet.** Tasks are built but unreleased: `v0.0.1-beta-9` and earlier do not have them.
+> **New in `v0.0.1-beta-10`.** `v0.0.1-beta-9` and earlier do not have tasks.
 > Some attacks against their sandbox succeed ([what is verified](isolation.md#what-is-verified)).
 
 ## What a task is

@@ -43,9 +43,9 @@ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.
   `~/.local/bin`. Overrides: `REPO`, `INSTALL_DIR`, `BIN_DIR`.
 - Old or locally built copies may need `xattr -cr /Applications/kinhin.app`. Official releases are notarized.
 
-### Other routes (from the next release)
+### Other routes (v0.0.1-beta-10 and later)
 
-No release up to v0.0.1-beta-9 has these. Until one does, use the command above.
+No release up to v0.0.1-beta-9 has these. If the installed version is older, use the command above.
 
 - CLI only: `... | bash -s -- --cli-only`, or `npx kinhin --cli-only`.
 - `npx kinhin` (app and CLI), `npm i -g @kinhin/cli` (CLI owned by npm).

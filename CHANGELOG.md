@@ -4,6 +4,8 @@
 
 <!-- changelog: entries for the next release go here -->
 
+## v0.0.1-beta-10
+
 **Added**
 
 - `strict_runners_per_vm` (1 to 8, default 1) lets a `strict` Tart VM host several runners, each its own guest user, so `strict` no longer halves the macOS jobs Apple's two-VM limit allows. It is weaker than one job per VM: the jobs share the VM's network, temporary directories, disk and kernel ([what it leaves open](docs/isolation.md#several-strict-runners-in-one-vm)). kinhin replaces the guest `admin` user's password first and removes a finished runner's user while its siblings work; `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. On macOS guests, pf rules also stop one runner user connecting to a socket another runner user owns over loopback or the VM address, and the guest is refused if a probe shows they do not work; Linux guests keep a fully shared network. Not yet attacked on a live VM.

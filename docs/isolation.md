@@ -4,8 +4,8 @@ How strongly kinhin separates one job or task from another and from your Mac: wh
 
 [← Back to README](../README.md) · [Security](security.md) · [Tasks](tasks.md) · [Runtimes](runtimes.md)
 
-> **Not in a release yet.** The `isolation:` setting and the task sandbox are unreleased (`v0.0.1-beta-9` and earlier
-> do not have them). A hostile-job test suite tries some attacks, and some of them succeed. It does not cover every
+> **New in `v0.0.1-beta-10`.** The `isolation:` setting and the task sandbox are not in `v0.0.1-beta-9` or earlier.
+> A hostile-job test suite tries some attacks, and some of them succeed. It does not cover every
 > tier, so read each "protects" below together with [what is verified](#what-is-verified).
 
 ## The three tiers

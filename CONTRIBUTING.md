@@ -153,7 +153,7 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 
 The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
 `container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
-Release binaries (arm64 and x86_64) start with the first release after v0.0.1-beta-9; the user guide is
+Release binaries (arm64 and x86_64) start with v0.0.1-beta-10; the user guide is
 [Install](docs/install.md#linux-preview). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
 on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64 and only compiles on x86_64.
 

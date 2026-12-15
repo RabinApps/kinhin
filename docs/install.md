@@ -6,9 +6,9 @@ Every way to install kinhin, how each one updates, and how to remove it.
 
 ## Ways to install
 
-> **From the next release.** The install script, run without options, and the DMG work today. `--cli-only`, `npx`,
-> npm, Homebrew, the Linux downloads and `kinhin update` arrive with the first release after v0.0.1-beta-9. No
-> published release has them yet.
+> **New in v0.0.1-beta-10.** The install script, run without options, and the DMG work in every release. `--cli-only`,
+> `npx`, npm, Homebrew, the Linux downloads and `kinhin update` start with v0.0.1-beta-10; v0.0.1-beta-9 and earlier
+> do not have them.
 
 | Route | Command | Installs | Platforms | Updates by |
 | --- | --- | --- | --- | --- |
@@ -249,7 +249,8 @@ What it does depends on where this copy came from, which the `install:` row of `
 
 For the script's own installs, kinhin checks the release's signed file list and the `install.sh` it names before it
 runs that script. It refuses to move to an older release unless you pass `--version`, and it can only go back to
-releases that have a signature, so none up to v0.0.1-beta-9. Homebrew copies cannot take `--version`.
+releases that have a signature, so none up to v0.0.1-beta-9 (the first signed release is v0.0.1-beta-10). Homebrew
+copies cannot take `--version`.
 
 When kinhin.app is running and may be running the fleet itself, `kinhin update` changes nothing (for a script, DMG or
 cask install), because quitting or replacing it could delete its VMs and running jobs. Quit kinhin when it is idle, or
