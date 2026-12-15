@@ -62,6 +62,22 @@ final class TaskCommandTests: XCTestCase {
         XCTAssertEqual(value?.1, "backup-key")
     }
 
+    func testSetSecretFromFileTrimsTheFileAndNeverAsksTheReader() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-secret-\(UUID().uuidString)")
+        try "  from-a-file \n".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let saved = Mutex<(String, String)?>(nil)
+        try TaskCommand.setSecret(
+            ["backup-key", "--from-file", file.path],
+            read: {
+                XCTFail("read the prompt"); return nil
+            },
+            save: { value, item in saved.withLock { $0 = (value, item) } })
+        let value = saved.withLock { $0 }
+        XCTAssertEqual(value?.0, "from-a-file")
+        XCTAssertEqual(value?.1, "backup-key")
+    }
+
     func testTableAlignsColumnsAndLeavesTheLastOneUnpadded() {
         let text = TaskCommand.table(["A", "BB"], [["xxx", "1"], ["y", "2"]])
         XCTAssertEqual(text, "A    BB\nxxx  1\ny    2")

@@ -312,13 +312,17 @@ as a user of its own, and is refused until you have installed those users once:
 
 ```sh
 sudo "$(command -v kinhin)" sandbox install --dry-run   # what it would do; needs no sudo
-sudo "$(command -v kinhin)" sandbox install             # two users; --users N for up to 8
+sudo "$(command -v kinhin)" sandbox setup               # the tools, then two users; --users N for up to 8
 kinhin sandbox status                                   # also part of `kinhin doctor`
 sudo "$(command -v kinhin)" sandbox uninstall
 ```
 
-`install` and `uninstall` run as root, so they run the `kinhin` binary you give `sudo`, which your own user may be able
-to change. No other kinhin code runs as root. `install` creates:
+`setup` and `install` are the same command. Run as root, it first looks for Node, ripgrep and `srt` (on `PATH` and in
+the usual Homebrew and user-level npm locations, which `sudo` drops) and copies each into `/usr/local` as real files,
+because the sandbox users cannot read your home folder; if it cannot, it warns and goes on, and `kinhin sandbox status`
+says what is missing. `install --dry-run` copies nothing. `setup`, `install` and `uninstall` run as root, so they run the
+`kinhin` binary you give `sudo`, which your own user may be able to change. No other kinhin code runs as root. The users
+part creates:
 
 - a group `_kinhinsb` and hidden users `_kinhinsb1`, `_kinhinsb2`, …, not in `staff`, with no password, no login shell
   and so no login keychain, with ids between 450 and 499;

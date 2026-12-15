@@ -159,6 +159,21 @@ final class TaskRunnerTests: XCTestCase {
         XCTAssertTrue(executor.requests.isEmpty)
     }
 
+    func testEveryMissingSecretIsNamedInOneFailure() async throws {
+        let executor = FakeTaskExecutor()
+        let record = await harness(executor, secrets: ["present-item": "value-123456"]).runner.run(
+            task {
+                $0.secrets = ["ONE": "absent-one", "TWO": "present-item", "THREE": "absent-three"]
+                $0.retries = 3
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        let message = try XCTUnwrap(record.message)
+        XCTAssertTrue(message.contains("absent-one"), message)
+        XCTAssertTrue(message.contains("absent-three"), message)
+        XCTAssertFalse(message.contains("present-item"), message)
+        XCTAssertTrue(executor.requests.isEmpty)
+    }
+
     func testAnExecutorThatCannotStartFailsTheRunAndRetriesTransientOnes() async throws {
         let executor = FakeTaskExecutor(.init(startError: ShellError.launchFailed("no VM")), .init())
         let record = await harness(executor).runner.run(task { $0.retries = 1 }, trigger: .manual)

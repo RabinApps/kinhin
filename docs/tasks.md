@@ -148,7 +148,7 @@ missing items, not one at a time.
 | ----------- | --------- | ------------- |
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
 | `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
-| `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox install` has made one |
+| `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox setup` has made one |
 | `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac, as your user |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
 | `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
@@ -205,12 +205,13 @@ in [Isolation](isolation.md#tier-b-the-task-sandbox). Read it before running any
 A `strict` sandboxed task also needs the sandbox users, installed once:
 
 ```bash
-sudo "$(command -v kinhin)" sandbox install   # add --dry-run (no sudo needed) to see what it would do
+sudo "$(command -v kinhin)" sandbox setup   # add --dry-run (no sudo needed) to see what it would do
 ```
 
-It creates hidden users and a sudoers rule, copies the `kinhin` you ran to `/private/var/kinhin-sandbox/bin` and adds a
-line per user to `/etc/passwd`. If `kinhin sandbox status` says the users were installed by an older build, run
-`install` again. These runs have no connection to `launchd`, so `launchctl` and `open` do not work in them. With
+It first copies Node, ripgrep and `srt` into `/usr/local` where the sandbox users can read them (the brew and npm
+commands above are then optional), creates hidden users and a sudoers rule, copies the `kinhin` you ran to
+`/private/var/kinhin-sandbox/bin` and adds a line per user to `/etc/passwd`. If `kinhin sandbox status` says the users
+were installed by an older build, run `setup` again. These runs have no connection to `launchd`, so `launchctl` and `open` do not work in them. With
 `profile: xcode`, `xcodebuild` runs with device lookup switched off. See
 [A separate macOS user](isolation.md#a-separate-macos-user).
 

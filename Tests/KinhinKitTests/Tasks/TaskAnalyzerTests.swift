@@ -137,6 +137,29 @@ final class TaskAnalyzerTests: XCTestCase {
         XCTAssertEqual(analysis.profile, .node)
     }
 
+    func testAScriptThatReadsVariablesIsToldTheVMDoesNotInheritThisMacsEnvironment() async throws {
+        let url = try file(
+            "upload.sh",
+            """
+            #!/bin/bash
+            curl -H "Authorization: Bearer $API_TOKEN" "https://example.com/${REPORT_URL}"
+            """)
+        let analysis = try await analyzer(container: facts(.container, image: "linux", baked: []))
+            .analyze(TaskSource.inspect(url))
+
+        let warning = try XCTUnwrap(analysis.warnings.first { $0.contains("environment variables") })
+        XCTAssertTrue(warning.contains("$API_TOKEN"), warning)
+        XCTAssertTrue(warning.contains("${REPORT_URL}"), warning)
+        XCTAssertTrue(warning.contains("secrets:"), warning)
+    }
+
+    func testAScriptWithoutVariablesGetsNoEnvironmentWarning() async throws {
+        let url = try file("plain.sh", "#!/bin/bash\nnpm ci\n")
+        let analysis = try await analyzer(container: facts(.container, image: "linux", baked: ["node"]))
+            .analyze(TaskSource.inspect(url))
+        XCTAssertFalse(analysis.warnings.contains { $0.contains("environment variables") }, "\(analysis.warnings)")
+    }
+
     func testAToolTheCatalogCannotInstallAddsNoEmptyInstallLine() async throws {
         let url = try file(
             "backup.sh",
