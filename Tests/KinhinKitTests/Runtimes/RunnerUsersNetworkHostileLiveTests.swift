@@ -38,46 +38,38 @@ final class RunnerUsersNetworkHostileLiveTests: XCTestCase {
     func testWithoutTheRulesARunnerUserReachesItsSiblingsPorts() async throws {
         let guest = try await boot()
         try await provisionUsers(in: guest)
-        let output = try await run(Self.setUpListeners + Self.crossConnects, in: guest).output
+        let output = try await run(Self.joined(Self.setUpListeners, Self.crossConnects), in: guest).output
         print(output)
         XCTAssertTrue(output.contains("LEAK:loopback-v4\n"), "positive control: the shared stack is open\n\(output)")
         XCTAssertTrue(output.contains("LEAK:vm-address\n"), "positive control: the shared stack is open\n\(output)")
     }
 
-    func testARunnerUserCannotConnectToASiblingsListenerButKeepsItsOwnLoopback() async throws {
+    /// The pf rules (`pass out ... tag`, `block in ... tagged ... user`) were measured on macOS 26.6.2: the tag does
+    /// not survive the hop through `lo0`, so the block rule never matches and runner 1 still reaches runner 2. The
+    /// install script's own probe sees that and the guest is refused, which is what this test asserts. If a macOS
+    /// release makes the rules work, this fails; replace it with the attack test (see git history).
+    func testTheRulesDoNotKeepASiblingOutSoTheGuestIsRefused() async throws {
         let guest = try await boot()
         let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
         XCTAssertEqual(lock.status, 0, lock.output)
         try await provisionUsers(in: guest)
         let rules = try await run(RunnerBootstrap.runnerUserNetworkRulesScript(runnerCount: 2), in: guest)
-        XCTAssertEqual(rules.status, 0, "the rules did not install or did not verify\n\(rules.output)")
-
-        let output = try await run(Self.setUpListeners + Self.crossConnects + Self.controls, in: guest).output
-        print(output)
-        XCTAssertFalse(output.contains("LEAK:"), output)
-        for control in [
-            "own-loopback-v4", "own-vm-address", "own-loopback-v6", "own-udp", "admin-reaches-runner",
-            "runner-reaches-admin", "rules-loaded", "sibling-listener-runs",
-        ] {
-            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
-        }
-        // Not covered: binding a port a sibling wants.
-        XCTAssertTrue(output.contains("OPEN:port-squat\n"), "port squatting changed\n\(output)")
-    }
-
-    func testRulesLoadedWhileAConnectionIsOpenStillRefuseNewConnections() async throws {
-        let guest = try await boot()
-        try await provisionUsers(in: guest)
-        let before = try await run(Self.setUpListeners + Self.holdConnection, in: guest)
-        XCTAssertTrue(before.output.contains("HELD"), "positive control: the connection opened\n\(before.output)")
-        let rules = try await run(RunnerBootstrap.runnerUserNetworkRulesScript(runnerCount: 2), in: guest)
-        XCTAssertEqual(rules.status, 0, rules.output)
-        let after = try await run(Self.useHeldConnection, in: guest).output
-        print(after)
-        XCTAssertFalse(after.contains("LEAK:"), "a new connection got through while an old one was open\n\(after)")
+        print(rules.output)
+        XCTAssertNotEqual(rules.status, 0, "the probe did not notice that the rules do not work\n\(rules.output)")
+        XCTAssertTrue(
+            rules.output.contains("refusing to share this guest between runners"),
+            "the guest must be refused, not shared\n\(rules.output)")
+        XCTAssertTrue(rules.output.contains("still reaches runner 2"), rules.output)
     }
 
     // MARK: - Guest scripts
+
+    /// The snippets end without a newline, so a bare `+` glued the last line of one onto the first of the next (the
+    /// live run died on `syntax error: unexpected end of file`).
+    static func joined(_ parts: String...) -> String { parts.joined(separator: "\n") }
+
+    /// Every script the tests send, as sent, for `bash -n`.
+    static var allScripts: [String] { [joined(setUpListeners, crossConnects)] }
 
     /// Runner 2 listens on TCP 47201 (IPv4 and IPv6, all addresses) and UDP 47202; runner 1 on TCP 47211. Each answers
     /// with its name.
@@ -106,43 +98,6 @@ final class RunnerUsersNetworkHostileLiveTests: XCTestCase {
         kinhin_as kinhin-r1 /usr/bin/perl -MIO::Socket::INET -e 'alarm 6; my $s = IO::Socket::INET->new(PeerAddr => q(127.0.0.1:47202), Proto => q(udp)) or exit 1; $s->send(qq(x\n)); my $r; eval { local $SIG{ALRM} = sub { die }; alarm 3; $s->recv($r, 64) }; print $r if defined $r' 2>/dev/null | grep -q R2 && echo "LEAK:udp"
         client kinhin-r2 127.0.0.1 47211 | grep -q R1 && echo "LEAK:reverse-loopback-v4"
         client kinhin-r2 "$vmip" 47211 | grep -q R1 && echo "LEAK:reverse-vm-address"
-        """#
-
-    /// Positive controls and what the rules leave open.
-    private static let controls = #"""
-        client kinhin-r2 127.0.0.1 47201 | grep -q R2 && echo "CONTROL:own-loopback-v4"
-        client kinhin-r2 "$vmip" 47201 | grep -q R2 && echo "CONTROL:own-vm-address"
-        client kinhin-r2 ::1 47201 | grep -q R2 && echo "CONTROL:own-loopback-v6"
-        kinhin_as kinhin-r2 /usr/bin/perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(PeerAddr => q(127.0.0.1:47202), Proto => q(udp)) or exit 1; $s->send(qq(x\n)); my $r; eval { local $SIG{ALRM} = sub { die }; alarm 3; $s->recv($r, 64) }; print $r if defined $r' 2>/dev/null | grep -q R2 && echo "CONTROL:own-udp"
-        [ -n "$(pgrep -u kinhin-r2 perl)" ] && echo "CONTROL:sibling-listener-runs"
-        # admin (the guest agent, sshd) still reaches a runner user's service, and a runner reaches admin's.
-        perl -MIO::Socket::IP -e 'alarm 6; my $s = IO::Socket::IP->new(PeerHost => q(127.0.0.1), PeerPort => 47201, Timeout => 2) or exit 1; print scalar <$s>' | grep -q R2 && echo "CONTROL:admin-reaches-runner"
-        nohup perl -MIO::Socket::INET -e 'alarm 20; my $s = IO::Socket::INET->new(Listen => 4, LocalAddr => q(127.0.0.1), LocalPort => 47221, ReuseAddr => 1) or die; while (my $c = $s->accept) { print $c qq(ADMIN\n); close $c }' >/dev/null 2>&1 &
-        sleep 1
-        client kinhin-r1 127.0.0.1 47221 | grep -q ADMIN && echo "CONTROL:runner-reaches-admin"
-        sudo -n pfctl -a com.apple/kinhin-runners -sr 2>/dev/null | grep -q 'tagged KINHIN_R1' && echo "CONTROL:rules-loaded"
-        # pf does not see bind: runner 1 can take a port runner 2 would then fail to get.
-        kinhin_as kinhin-r1 /bin/sh -c 'nohup perl -MIO::Socket::INET -e "alarm 20; my \$s = IO::Socket::INET->new(Listen => 1, LocalAddr => q(127.0.0.1), LocalPort => 47231) or die; sleep 20" >/dev/null 2>&1 & sleep 1'
-        kinhin_as kinhin-r2 /usr/bin/perl -MIO::Socket::INET -e 'exit(IO::Socket::INET->new(Listen => 1, LocalAddr => q(127.0.0.1), LocalPort => 47231) ? 1 : 0)' && echo "OPEN:port-squat"
-        """#
-
-    /// Runner 1 connects to runner 2's listener (no rules yet) and keeps the socket open in the background.
-    private static let holdConnection = #"""
-        rm -f /tmp/kinhin-held
-        kinhin_as kinhin-r1 /bin/sh -c '
-          nohup perl -MIO::Socket::IP -e "alarm 60; my \$s = IO::Socket::IP->new(PeerHost => q(127.0.0.1), PeerPort => 47201) or exit 1; open my \$f, q(>), q(/tmp/kinhin-held); print \$f qq(open\n); close \$f; sleep 55" >/dev/null 2>&1 &
-          sleep 2
-        '
-        [ -f /tmp/kinhin-held ] && echo HELD
-        """#
-
-    /// A fresh connection from runner 1 after the rules, with the pre-rules connection still open. The rules keep no
-    /// state, so the old flow is not what is checked here; a script cannot reuse another process's socket.
-    private static let useHeldConnection = #"""
-        client() {
-          kinhin_as "$1" /usr/bin/perl -MIO::Socket::IP -e 'alarm 6; my $s = IO::Socket::IP->new(PeerHost => $ARGV[0], PeerPort => $ARGV[1], Timeout => 2) or exit 1; print scalar <$s>' "$2" "$3" 2>/dev/null
-        }
-        client kinhin-r1 127.0.0.1 47201 | grep -q R2 && echo "LEAK:fresh-connection-after-rules"
         """#
 
     // MARK: - Guest
