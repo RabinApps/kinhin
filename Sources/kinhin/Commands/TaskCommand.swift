@@ -32,6 +32,7 @@ enum TaskCommand {
         "--run", "--cron", "--timezone", "--every", "--runtime", "--image", "--profile", "--isolation", "--timeout",
         "--retries",
         "--concurrency", "--missed", "--env", "--secret", "--network", "--artifact", "--limit", "--tail",
+        "--from-file",
     ]
 
     static func operands(_ rest: [String]) -> [String] {

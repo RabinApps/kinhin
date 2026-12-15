@@ -144,7 +144,6 @@ missing items, not one at a time.
 
 ## Where a task runs
 
-
 | `isolation` | `runtime` | The task runs |
 | ----------- | --------- | ------------- |
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |

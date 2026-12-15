@@ -16,6 +16,7 @@ struct NewTaskSheet: View {
     @State private var secretToSet: String?
     @State private var secretValue = ""
     @State private var showSetSecret = false
+    @State private var secretRefresh = 0
 
     var body: some View {
         SheetScaffold(title: "New task", width: 720) {
@@ -46,6 +47,7 @@ struct NewTaskSheet: View {
                             secretToSet = nil
                             secretValue = ""
                             showSetSecret = false
+                            secretRefresh += 1
                         }
                         .disabled(secretValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
@@ -178,7 +180,7 @@ struct NewTaskSheet: View {
                         Text(verbatim: name).typeStyle(.caption).fontWeight(.medium)
                         Text(verbatim: "→ \(item)").typeStyle(.caption).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
-                        SecretStoredStatus(item: item)
+                        SecretStoredStatus(item: item, refreshToken: secretRefresh)
                         Button("Set value…") {
                             secretToSet = item; secretValue = ""; showSetSecret = true
                         }

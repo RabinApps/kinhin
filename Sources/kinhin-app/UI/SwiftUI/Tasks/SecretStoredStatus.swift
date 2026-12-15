@@ -4,6 +4,7 @@ import SwiftUI
 /// Shows whether a Keychain item is stored, without revealing its value.
 struct SecretStoredStatus: View {
     let item: String
+    var refreshToken: Int = 0
     @State private var stored: Bool?
 
     var body: some View {
@@ -16,7 +17,7 @@ struct SecretStoredStatus: View {
                 ProgressView().controlSize(.mini)
             }
         }
-        .task { await check() }
+        .task(id: refreshToken) { await check() }
     }
 
     private func check() async {
