@@ -265,8 +265,19 @@ final class TasksModelTests: XCTestCase {
 
             let task = try form.definition()
             XCTAssertEqual(task.env, ["REGION": "eu"], "env rows apply to \(mode.rawValue)")
-            XCTAssertEqual(task.secrets, ["API_TOKEN": "report-token"], "secret rows apply to \(mode.rawValue)")
+            XCTAssertEqual(
+                task.secrets, ["API_TOKEN": TaskSecret(value: "report-token")], "secret rows apply to \(mode.rawValue)")
         }
+    }
+
+    func testASecretCanAlsoBeAnEnvironmentVariable() throws {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "npm test"
+        form.secretRows = [.init(name: "DATABASE_URL", item: "db-url", env: true), .init()]
+
+        let task = try form.definition()
+        XCTAssertEqual(task.secrets, ["DATABASE_URL": TaskSecret(value: "db-url", env: true)])
     }
 
     func testPartialCredentialRowsBlockAdding() {
@@ -306,7 +317,7 @@ final class TasksModelTests: XCTestCase {
         let text = try String(contentsOf: config, encoding: .utf8)
         XCTAssertFalse(text.contains("super-secret"), "the secret value stays out of config.yaml")
         XCTAssertTrue(text.contains("report-token"))
-        XCTAssertEqual(model.rows.first?.task.secrets["API_TOKEN"], "report-token")
+        XCTAssertEqual(model.rows.first?.task.secrets["API_TOKEN"], TaskSecret(value: "report-token"))
     }
 
     func testCheckSavesATypedSecretBeforeRunning() async throws {
@@ -314,7 +325,7 @@ final class TasksModelTests: XCTestCase {
         model.saveSecret = { _, _ in events.withLock { $0.append("save") } }
         model.secretExists = { _ in false }
         model.check = { task in
-            events.withLock { $0.append("check:\(task.secrets["API_TOKEN"] ?? "")") }
+            events.withLock { $0.append("check:\(task.secrets["API_TOKEN"]?.value ?? "")") }
             return TaskCheckReport(
                 task: task.name, runID: "r1", checkedAt: Date(), tools: [], runStatus: .succeeded,
                 runExitCode: 0, logTail: "")

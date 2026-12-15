@@ -3,7 +3,7 @@ import Foundation
 /// Runs a task on this Mac, in a scratch working directory, through `ShellRunning`.
 ///
 /// The command and every environment value reach `/bin/sh` on stdin, not in argv, and secrets are files beside the
-/// working directory (`TaskSecretFiles`), never variables. The process starts from a clean environment (`env -i` plus `PATH`, `HOME`, `LANG` and the task's own variables), so
+/// working directory (`TaskSecretFiles`). A secret with `env: true` is in the run's `environment` too. The process starts from a clean environment (`env -i` plus `PATH`, `HOME`, `LANG` and the task's own variables), so
 /// the daemon's environment (tokens a dev run passes in) does not leak into a task. This is the executor for
 /// `isolation: none`; it provides no isolation.
 public struct HostTaskExecutor: TaskExecutor {

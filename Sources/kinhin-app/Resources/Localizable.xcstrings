@@ -4381,45 +4381,9 @@
     "%lld tools not probed" : {
       "comment" : "Task check summary; plural by number of tools; %lld is how many tools were not probed before the run ended",
       "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tool not probed"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tools not probed"
-                }
-              }
-            }
-          }
-        },
         "ar" : {
           "variations" : {
             "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld أداة لم تُفحص"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "أداة واحدة لم تُفحص"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "أداتان لم تُفحصا"
-                }
-              },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
@@ -4432,7 +4396,25 @@
                   "value" : "%lld أداة لم تُفحص"
                 }
               },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أداة واحدة لم تُفحص"
+                }
+              },
               "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld أداة لم تُفحص"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أداتان لم تُفحصا"
+                }
+              },
+              "zero" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld أداة لم تُفحص"
@@ -4459,19 +4441,37 @@
             }
           }
         },
-        "es" : {
+        "en" : {
           "variations" : {
             "plural" : {
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld herramienta no sondeada"
+                  "value" : "%lld tool not probed"
                 }
               },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tools not probed"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld herramientas no sondeadas"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld herramienta no sondeada"
                 }
               },
               "other" : {
@@ -4486,16 +4486,16 @@
         "fr" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld outil non sondé"
-                }
-              },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld outils non sondés"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld outil non sondé"
                 }
               },
               "other" : {
@@ -4510,25 +4510,25 @@
         "he" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld כלי לא נבדק"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld כלים לא נבדקו"
-                }
-              },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld כלים לא נבדקו"
                 }
               },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld כלי לא נבדק"
+                }
+              },
               "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld כלים לא נבדקו"
+                }
+              },
+              "two" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld כלים לא נבדקו"
@@ -4540,16 +4540,16 @@
         "it" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld strumento non verificato"
-                }
-              },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld strumenti non verificati"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld strumento non verificato"
                 }
               },
               "other" : {
@@ -6832,45 +6832,9 @@
     "all %lld tools found" : {
       "comment" : "Task check summary; plural by number of tools; %lld is how many tools were found",
       "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "all %lld tool found"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "all %lld tools found"
-                }
-              }
-            }
-          }
-        },
         "ar" : {
           "variations" : {
             "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "لم يُعثر على أي أداة"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "عُثر على الأداة الوحيدة"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "عُثر على الأداتين"
-                }
-              },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
@@ -6883,10 +6847,28 @@
                   "value" : "عُثر على جميع الأدوات الـ %lld"
                 }
               },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على الأداة الوحيدة"
+                }
+              },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "عُثر على جميع الأدوات الـ %lld"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عُثر على الأداتين"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لم يُعثر على أي أداة"
                 }
               }
             }
@@ -6910,19 +6892,37 @@
             }
           }
         },
-        "es" : {
+        "en" : {
           "variations" : {
             "plural" : {
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "se encontró %lld herramienta"
+                  "value" : "all %lld tool found"
                 }
               },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld tools found"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "se encontraron todas las %lld herramientas"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "se encontró %lld herramienta"
                 }
               },
               "other" : {
@@ -6937,16 +6937,16 @@
         "fr" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "l’unique outil (%lld) trouvé"
-                }
-              },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "tous les %lld outils trouvés"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "l’unique outil (%lld) trouvé"
                 }
               },
               "other" : {
@@ -6961,28 +6961,28 @@
         "he" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "הכלי היחיד (%lld) נמצא"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "שני הכלים (%lld) נמצאו"
-                }
-              },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "כל %lld הכלים נמצאו"
                 }
               },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "הכלי היחיד (%lld) נמצא"
+                }
+              },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "כל %lld הכלים נמצאו"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "שני הכלים (%lld) נמצאו"
                 }
               }
             }
@@ -6991,16 +6991,16 @@
         "it" : {
           "variations" : {
             "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "trovato l'unico strumento (%lld)"
-                }
-              },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "trovati tutti i %lld strumenti"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "trovato l'unico strumento (%lld)"
                 }
               },
               "other" : {
@@ -7173,8 +7173,14 @@
         }
       }
     },
+    "Also an env var" : {
+      "comment" : "Text in TaskDetailView"
+    },
     "Also serve Linux jobs with tart (Linux VM)" : {
       "comment" : "Toggle in TartRuntimeCard"
+    },
+    "Also set as an environment variable" : {
+      "comment" : ".help in TaskSecretsEditor"
     },
     "amd64 (emulated)" : {
       "comment" : "Text in MacToolsView",
@@ -18751,6 +18757,9 @@
     },
     "entries intact ✓" : {
       "comment" : "Diagnostics Docker Hub cache row"
+    },
+    "Env" : {
+      "comment" : "Text in TaskSecretsEditor"
     },
     "Environment" : {
       "comment" : "Text in TaskDetailView",
@@ -52872,52 +52881,8 @@
         }
       }
     },
-    "The run references environment variables (%@). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME." : {
-      "comment" : "Task analysis warning: %@ is a list of variable names. Keep VM, Mac, env:, secrets: and $KINHIN_SECRETS_DIR/NAME verbatim.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يشير التشغيل إلى متغيرات البيئة (%@). لا ترث VM المشغّل بيئة هذا الـ Mac: ضع القيم غير الحساسة في env: والأسرار في secrets:، وتُقرأ عبر $KINHIN_SECRETS_DIR/NAME."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Lauf verweist auf Umgebungsvariablen (%@). Eine Runner-VM erbt nicht die Umgebung dieses Macs: Lege nicht sensible Werte in env: und Geheimnisse in secrets: ab, gelesen als $KINHIN_SECRETS_DIR/NAME."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La ejecución hace referencia a variables de entorno (%@). Una VM del runner no hereda el entorno de este Mac: pon los valores no sensibles en env: y los secretos en secrets:, leídos como $KINHIN_SECRETS_DIR/NAME."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’exécution référence des variables d’environnement (%@). Une VM de runner n’hérite pas de l’environnement de ce Mac : placez les valeurs non sensibles dans env: et les secrets dans secrets:, lus comme $KINHIN_SECRETS_DIR/NAME."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ההרצה מפנה למשתני סביבה (%@). VM של runner אינו יורש את הסביבה של ה-Mac הזה: שימו ערכים לא רגישים ב-env: וסודות ב-secrets:, הנקראים כ-$KINHIN_SECRETS_DIR/NAME."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'esecuzione fa riferimento a variabili d'ambiente (%@). Una VM del runner non eredita l'ambiente di questo Mac: metti i valori non sensibili in env: e i segreti in secrets:, letti come $KINHIN_SECRETS_DIR/NAME."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行は環境変数 (%@) を参照しています。ランナーの VM はこの Mac の環境を継承しません。機密でない値は env: に、シークレットは secrets: に置き、$KINHIN_SECRETS_DIR/NAME として読み取ってください。"
-          }
-        }
-      }
+    "The run references environment variables (%@). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME." : {
+      "comment" : "Task analysis warning: %@ is a list of variable names. Keep VM, Mac, env:, secrets:, env: true, $KINHIN_SECRETS_DIR/NAME and $NAME verbatim."
     },
     "the run succeeded" : {
       "comment" : "Task check summary: the check's test run succeeded",
@@ -56480,52 +56445,8 @@
         }
       }
     },
-    "Values go to the Keychain. Saved tasks show only whether each item is stored." : {
-      "comment" : "Card in TaskSecretsEditor",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تُحفظ القيم في Keychain. تعرض المهام المحفوظة فقط ما إذا كان كل عنصر مخزّنًا."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Werte liegen im Schlüsselbund. Gespeicherte Aufgaben zeigen nur, ob jeder Eintrag gespeichert ist."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los valores van al Llavero. Las tareas guardadas solo muestran si cada elemento está guardado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les valeurs vont dans le trousseau. Les tâches enregistrées indiquent seulement si chaque élément est stocké."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הערכים נשמרים ב-Keychain. משימות שמורות מציגות רק אם כל פריט שמור."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I valori vengono salvati nel Portachiavi. Le attività salvate mostrano solo se ogni elemento è salvato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "値はキーチェーンに保存されます。保存済みのタスクには、各項目が保存されているかだけが表示されます。"
-          }
-        }
-      }
+    "Values go to the Keychain. Tick Env to also export the value as $NAME for programs that read the environment." : {
+      "comment" : "Card in TaskSecretsEditor"
     },
     "Verify" : {
       "comment" : "Toolchains benchmark column",

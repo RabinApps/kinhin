@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// The Secrets card of the New Task sheet: name, Keychain item and masked value per secret. The typed value goes to
-/// the Keychain when the task is checked or added; saved tasks show only whether the item is stored.
+/// The Secrets card of the New Task sheet: name, Keychain item, masked value and an Env toggle per secret. The typed
+/// value goes to the Keychain when the task is checked or added; saved tasks show only whether the item is stored.
+/// With Env on, the run also gets the value as `$NAME` in its environment (`env: true`), beside the file.
 struct TaskSecretsEditor: View {
     @Bindable var form: NewTaskForm
 
     var body: some View {
         Card(
             title: "Secrets",
-            subtitle: "Values go to the Keychain. Saved tasks show only whether each item is stored.",
+            subtitle:
+                "Values go to the Keychain. Tick Env to also export the value as $NAME for programs that read the environment.",
             layout: .fill
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -16,14 +18,17 @@ struct TaskSecretsEditor: View {
                     HStack(spacing: Spacing.sm) {
                         Text("Name")
                             .typeStyle(.caption).fontWeight(.medium).foregroundStyle(.secondary)
-                            .frame(width: 128, alignment: .leading)
+                            .frame(width: 120, alignment: .leading)
                         Text("Keychain item")
                             .typeStyle(.caption).fontWeight(.medium).foregroundStyle(.secondary)
-                            .frame(width: 132, alignment: .leading)
+                            .frame(width: 124, alignment: .leading)
                         Text("Value")
                             .typeStyle(.caption).fontWeight(.medium).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Color.clear.frame(width: 72, height: 1)
+                        Text("Env")
+                            .typeStyle(.caption).fontWeight(.medium).foregroundStyle(.secondary)
+                            .frame(width: 30, alignment: .leading)
+                        Color.clear.frame(width: 64, height: 1)
                         Color.clear.frame(width: 28, height: 1)
                     }
                     ForEach($form.secretRows) { $row in
@@ -32,11 +37,19 @@ struct TaskSecretsEditor: View {
                         HStack(spacing: Spacing.sm) {
                             TextField("Name", text: $row.name)
                                 .labelsHidden()
-                                .frame(width: 128)
+                                .frame(width: 120)
                             TextField("Keychain item", text: $row.item)
                                 .labelsHidden()
-                                .frame(width: 132)
+                                .frame(width: 124)
                             RevealableSecureField(placeholder: "Value", text: $row.value)
+                            Toggle(isOn: $row.env) {
+                                Text("Env")
+                            }
+                            .labelsHidden()
+                            .toggleStyle(.checkbox)
+                            .frame(width: 30, alignment: .leading)
+                            .help("Also set as an environment variable")
+                            .accessibilityLabel(Text("Also set as an environment variable"))
                             Group {
                                 if showStatus {
                                     SecretStoredStatus(item: item, refreshToken: form.secretRevision)
@@ -44,7 +57,7 @@ struct TaskSecretsEditor: View {
                                     Color.clear.frame(width: 1, height: 1)
                                 }
                             }
-                            .frame(width: 72, alignment: .leading)
+                            .frame(width: 64, alignment: .leading)
                             Button {
                                 form.removeSecretRow(row.id)
                             } label: {

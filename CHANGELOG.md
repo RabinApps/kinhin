@@ -6,6 +6,7 @@
 
 **Added**
 
+- Task secrets can also be environment variables: a `secrets:` entry may be written as `{value: ITEM, env: true}`, and the New Task sheet and the task's detail view gain an **Env** toggle per secret. The value is then exported as `$NAME` for the run, so a program that reads `process.env` runs unchanged, while the owner-only file under `$KINHIN_SECRETS_DIR` is still written. Plain `NAME: ITEM` entries stay file only. In `isolation: shared` and `isolation: none` another process of your user can read a run's environment; a `strict` tier keeps it inside its own VM, container or sandbox user. See [Secrets](docs/tasks.md#secrets).
 - `strict_runners_per_vm` (1 to 8, default 1) lets a `strict` Tart VM host several runners, each its own guest user, so `strict` no longer halves the macOS jobs Apple's two-VM limit allows. It is weaker than one job per VM: the jobs share the VM's network, temporary directories, disk and kernel ([what it leaves open](docs/isolation.md#several-strict-runners-in-one-vm)). kinhin replaces the guest `admin` user's password first and removes a finished runner's user while its siblings work; `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. On macOS guests, pf rules also stop one runner user connecting to a socket another runner user owns over loopback or the VM address, and the guest is refused if a probe shows they do not work; Linux guests keep a fully shared network. Not yet attacked on a live VM.
 
 **Changed**

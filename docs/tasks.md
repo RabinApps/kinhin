@@ -56,7 +56,7 @@ tasks:
 | `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
-| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets). Store the value with `kinhin task set-secret ITEM`. | none |
+| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets); `{value: ITEM, env: true}` also sets it as an environment variable. Store the value with `kinhin task set-secret ITEM`. | none |
 | `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
 | `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
@@ -91,22 +91,45 @@ shape the result:
 
 ## Secrets
 
-A secret reaches a run as a file, not as an environment variable. `KINHIN_SECRETS_DIR` holds the directory, and each
-entry of `secrets:` is one file in it, named after the entry:
+A secret reaches a run as an owner-only file. It can also be an environment variable, for programs that read their
+settings from the environment.
+
+`KINHIN_SECRETS_DIR` holds the directory, and each entry of `secrets:` is one file in it, named after the entry:
 
 ```bash
 cat "$KINHIN_SECRETS_DIR/API_TOKEN"
 ```
 
+Add `value:` and `env: true` to an entry to also set the value as the environment variable the entry is named after:
+
+```yaml
+secrets:
+  API_TOKEN: report-token                     # file only
+  DATABASE_URL: { value: db-url, env: true }  # file and $DATABASE_URL
+```
+
+Then a program that reads `process.env` runs as it is, with no wrapper:
+
+```bash
+npm test   # reads process.env.DATABASE_URL
+```
+
+`value: db-url` is the Keychain item name stored with `kinhin task set-secret db-url`; the secret itself is never in
+the config. In the New Task sheet and a task's detail view, the **Env** toggle sets `env: true` on existing rows.
+
 The directory is `0700` and each file `0600`. A file holds the Keychain value byte for byte, with no newline added.
-The files are removed when the run ends. Every tier works this way, so a script that read `$API_TOKEN` has to read the
-file instead; there is no variable with the value. Names you set under `env:` are ordinary variables.
+The files are removed when the run ends. With `env: true`, the value is exported as `$NAME` (the entry's name) for the
+whole run, and the file is still written. Every tier delivers the files this way. Names you set under `env:` are
+ordinary variables and cannot share a name with a secret.
 
-A sandboxed task that runs as your own user can read the
-[environment and arguments of other processes](isolation.md#tier-b-the-task-sandbox), other tasks' included, so keep the
-value out of both:
+A sandboxed task that runs as your own user (`isolation: shared`) or on the host (`isolation: none`) can have its
+environment read by the [other processes of that user](isolation.md#tier-b-the-task-sandbox), other tasks' included. Use
+`env: true` there only when the program needs it; a `strict` task runs in its own VM, container or sandbox user, which
+keeps its environment inside that instance. Keep a secret that another process must not see out of the environment and
+out of arguments:
 
-- Do not `export` it, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts it in `ps`).
+- Do not `export` a file-only secret, and do not pass it as an argument of a program (`curl -H "Authorization: ..."` puts
+  it in `ps`).
 - Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
   `printf '%s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" | tool --token-stdin` starts no process with the value.
 

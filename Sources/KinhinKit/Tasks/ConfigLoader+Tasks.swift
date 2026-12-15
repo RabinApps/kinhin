@@ -33,7 +33,7 @@ extension PartialConfig {
         var concurrency: String?
         var missed: String?
         var env: [String: String]?
-        var secrets: [String: String]?
+        var secrets: [String: TaskSecret]?
         var network: [String]?
         var artifacts: [String]?
         var allowRead: [String]?
@@ -228,13 +228,14 @@ extension ConfigLoader {
         return raw
     }
 
-    /// `secrets:` maps a name (letters, digits, `_`: the name of the file the run reads) to a Keychain item; the value
-    /// is never in the config file.
-    private static func parseTaskSecrets(_ raw: [String: String], key: String) throws -> [String: String] {
-        var result: [String: String] = [:]
-        for (name, item) in raw {
+    /// `secrets:` maps a name (letters, digits, `_`: the name of the file, and of the environment variable when
+    /// `env: true`) to a Keychain item; the secret value is never in the config file.
+    private static func parseTaskSecrets(_ raw: [String: TaskSecret], key: String) throws -> [String: TaskSecret] {
+        var result: [String: TaskSecret] = [:]
+        for (name, secret) in raw {
             try validateEnvName(name, key: key)
-            result[name] = try validateKeychainName(item, key: "\(key).\(name)")
+            let value = try validateKeychainName(secret.value, key: "\(key).\(name)")
+            result[name] = TaskSecret(value: value, env: secret.env)
         }
         return result
     }

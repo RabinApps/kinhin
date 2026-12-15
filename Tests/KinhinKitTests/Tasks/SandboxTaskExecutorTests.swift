@@ -42,6 +42,30 @@ final class SandboxTaskExecutorTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: run.path))
     }
 
+    func testAnEnvSecretIsExportedInTheScriptAndNeverInArgv() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        fixture.shell.defaultResult = ShellResult(exitCode: 0, stdout: "out\n", stderr: "")
+        let task = TaskDefinition(name: "t", run: "npm test", isolation: .shared)
+        let request = TaskExecutionRequest(
+            task: task, runID: "r1", attempt: 1, environment: ["API_TOKEN": "env-secret-decoy"],
+            secrets: ["API_TOKEN": "env-secret-decoy"])
+        let execution = try await executor(fixture).start(request)
+        _ = await drain(execution)
+        let code = try await execution.wait()
+        XCTAssertEqual(code, 0)
+        let run = fixture.root.appendingPathComponent("runs/r1", isDirectory: true)
+        let script = try String(contentsOf: run.appendingPathComponent("run.sh"), encoding: .utf8)
+        XCTAssertTrue(script.contains("export API_TOKEN='env-secret-decoy'"), script)
+        XCTAssertTrue(
+            script.contains("export KINHIN_SECRETS_DIR='\(run.appendingPathComponent("secrets").path)'"), script)
+        for call in fixture.shell.calls {
+            let argv = call.prefix { $0 != "<stdin>" }
+            XCTAssertFalse(argv.contains { $0.contains("env-secret-decoy") }, "\(argv)")
+        }
+        await execution.destroy()
+    }
+
     func testAFailureShowsSrtErrorsAndTheBlockedSimulator() async throws {
         let fixture = try SandboxFixture()
         defer { fixture.remove() }

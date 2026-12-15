@@ -145,11 +145,17 @@ public struct TaskRunner: Sendable {
         } catch {
             return .failed(.couldNotStart(detail: error.localizedDescription), retryable: false)
         }
+        // A secret with `env: true` is also exported as the variable it is named after, so programs that read
+        // their settings from the environment run unchanged. The file is still written either way.
+        var environment = task.env
+        for (name, secret) in task.secrets where secret.env {
+            if let value = secretValues[name] { environment[name] = value }
+        }
         let execution: any TaskExecution
         do {
             execution = try await executor.start(
                 TaskExecutionRequest(
-                    task: task, runID: record.id, attempt: attempt, environment: task.env, secrets: secretValues))
+                    task: task, runID: record.id, attempt: attempt, environment: environment, secrets: secretValues))
         } catch is CancellationError {
             return .cancelled
         } catch let error as TaskError {
@@ -247,15 +253,15 @@ public struct TaskRunner: Sendable {
     private func resolveSecrets(_ task: TaskDefinition) throws -> [String: String] {
         var values: [String: String] = [:]
         var missing: [TaskMissingSecret] = []
-        for (name, item) in task.secrets {
+        for (name, secret) in task.secrets {
             do {
-                guard let value = try secrets.secret(item: item) else {
-                    missing.append(TaskMissingSecret(env: name, item: item))
+                guard let value = try secrets.secret(item: secret.value) else {
+                    missing.append(TaskMissingSecret(env: name, item: secret.value))
                     continue
                 }
                 values[name] = value
             } catch {
-                missing.append(TaskMissingSecret(env: name, item: item, detail: error.localizedDescription))
+                missing.append(TaskMissingSecret(env: name, item: secret.value, detail: error.localizedDescription))
             }
         }
         if !missing.isEmpty { throw TaskError.secretsMissing(missing) }

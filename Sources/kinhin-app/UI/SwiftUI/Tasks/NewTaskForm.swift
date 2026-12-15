@@ -22,6 +22,8 @@ final class NewTaskForm: Identifiable {
         var item = ""
         /// The value typed for the Keychain. It stays in this sheet and is never part of `TaskDraft` or the config.
         var value = ""
+        /// Also export the value as `$NAME` in the run's environment (`env: true`), for programs that read it there.
+        var env = false
     }
 
     private struct InvalidInput: LocalizedError {
@@ -46,7 +48,7 @@ final class NewTaskForm: Identifiable {
     var network = ""
     /// Plain variables, one row per `NAME=VALUE` entry.
     var envRows: [EnvRow] = [EnvRow()]
-    /// Secrets, one row per `NAME=ITEM` entry; `value` is saved to the Keychain, not the config.
+    /// Secrets, one row per `NAME` -> Keychain item entry; `value` is saved to the Keychain, not the config.
     var secretRows: [SecretRow] = [SecretRow()]
     /// Bumped after the model saves a typed secret, so the row's stored/missing status refreshes.
     var secretRevision = 0
@@ -193,14 +195,15 @@ final class NewTaskForm: Identifiable {
         return result
     }
 
-    /// Secret references from their rows: variable name -> Keychain item. The typed values never go in here.
-    static func secrets(_ rows: [SecretRow]) -> [String: String] {
-        var result: [String: String] = [:]
+    /// Secret references from their rows: variable name -> Keychain item and delivery. The typed values never go in
+    /// here.
+    static func secrets(_ rows: [SecretRow]) -> [String: TaskSecret] {
+        var result: [String: TaskSecret] = [:]
         for row in rows {
             let key = row.name.trimmingCharacters(in: .whitespaces)
             let item = row.item.trimmingCharacters(in: .whitespaces)
             guard !key.isEmpty, !item.isEmpty else { continue }
-            result[key] = item
+            result[key] = TaskSecret(value: item, env: row.env)
         }
         return result
     }

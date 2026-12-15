@@ -43,7 +43,7 @@ final class TaskRunnerTests: XCTestCase {
         let (runner, _) = harness(executor, secrets: ["item": "s3cr3t-value-123"])
         let seen = Locked<[String]>([])
         let record = await runner.run(
-            task { $0.secrets = ["TOKEN": "item"] }, trigger: .manual,
+            task { $0.secrets = ["TOKEN": TaskSecret(value: "item")] }, trigger: .manual,
             onOutput: { chunk in seen.withLock { $0.append(chunk) } })
         XCTAssertEqual(record.status, .succeeded)
         XCTAssertFalse(seen.withLock { $0 }.joined().contains("s3cr3t-value-123"))
@@ -59,7 +59,11 @@ final class TaskRunnerTests: XCTestCase {
         let (runner, _) = harness(FakeTaskExecutor(.init(output: output)), secrets: secrets)
         let seen = Locked<[String]>([])
         _ = await runner.run(
-            task { $0.secrets = ["A": "a", "B": "b", "C": "c"] }, trigger: .manual,
+            task {
+                $0.secrets = [
+                    "A": TaskSecret(value: "a"), "B": TaskSecret(value: "b"), "C": TaskSecret(value: "c"),
+                ]
+            }, trigger: .manual,
             onOutput: { chunk in seen.withLock { $0.append(chunk) } })
         let shown = seen.withLock { $0 }.joined()
         XCTAssertEqual(shown, "one [REDACTED] done\ntwo [REDACTED]\nthree [REDACTED]")
@@ -136,10 +140,10 @@ final class TaskRunnerTests: XCTestCase {
         let record = await runner.run(
             task {
                 $0.env = ["A": "1"]
-                $0.secrets = ["API_KEY": "key-item"]
+                $0.secrets = ["API_KEY": TaskSecret(value: "key-item")]
             }, trigger: .manual)
         XCTAssertEqual(record.status, .succeeded)
-        XCTAssertEqual(executor.requests.first?.environment, ["A": "1"], "a secret is never a variable")
+        XCTAssertEqual(executor.requests.first?.environment, ["A": "1"], "a file-only secret is never a variable")
         XCTAssertEqual(executor.requests.first?.secrets, ["API_KEY": "value-123456"])
         let log = await store.log(runID: record.id) ?? ""
         let stored = try JSONEncoder().encode(await store.history(of: "t"))
@@ -151,12 +155,32 @@ final class TaskRunnerTests: XCTestCase {
         let executor = FakeTaskExecutor()
         let record = await harness(executor).runner.run(
             task {
-                $0.secrets = ["API_KEY": "absent-item"]
+                $0.secrets = ["API_KEY": TaskSecret(value: "absent-item")]
                 $0.retries = 3
             }, trigger: .manual)
         XCTAssertEqual(record.status, .failed)
         XCTAssertTrue(try XCTUnwrap(record.message).contains("absent-item"))
         XCTAssertTrue(executor.requests.isEmpty)
+    }
+
+    func testASecretWithEnvIsAlsoExportedToTheEnvironment() async throws {
+        let executor = FakeTaskExecutor(.init(output: ["token=s3cr3t-value-123\n"]))
+        let (runner, store) = harness(executor, secrets: ["key-item": "s3cr3t-value-123"])
+        let record = await runner.run(
+            task {
+                $0.env = ["A": "1"]
+                $0.secrets = [
+                    "API_KEY": TaskSecret(value: "key-item", env: true),
+                    "FILE_ONLY": TaskSecret(value: "key-item"),
+                ]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(executor.requests.first?.environment, ["A": "1", "API_KEY": "s3cr3t-value-123"])
+        XCTAssertEqual(
+            executor.requests.first?.secrets, ["API_KEY": "s3cr3t-value-123", "FILE_ONLY": "s3cr3t-value-123"])
+        let log = await store.log(runID: record.id) ?? ""
+        XCTAssertFalse(log.contains("s3cr3t-value-123"), "an exported secret is still masked in the log")
+        XCTAssertTrue(log.contains("[REDACTED]"), log)
     }
 
     func testAnExecutorThatCannotStartFailsTheRunAndRetriesTransientOnes() async throws {

@@ -38,7 +38,7 @@ final class TaskCommandTests: XCTestCase {
         XCTAssertEqual(task.name, "nightly")
         XCTAssertEqual(task.retries, 2)
         XCTAssertEqual(task.missed, .runOnce)
-        XCTAssertEqual(task.secrets, ["API_KEY": "backup-key"])
+        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(value: "backup-key")])
         XCTAssertFalse(task.notify)
         let written = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(written.contains("--run"), "flags never reach the file")

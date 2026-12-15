@@ -52,8 +52,8 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
     public var missed: TaskMissedPolicy
     /// Literal environment variables.
     public var env: [String: String]
-    /// Environment variable name -> Keychain item name. The values never appear in the config, argv or logs.
-    public var secrets: [String: String]
+    /// Variable and file name -> Keychain item and delivery. The values never appear in the config, argv or logs.
+    public var secrets: [String: TaskSecret]
     /// Hosts the task may reach (`example.com`, `*.example.com`); empty = no restriction stated.
     public var network: [String]
     /// Folders and files a sandboxed task may read besides its run directory and tools, absolute or `~/…`.
@@ -72,7 +72,7 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
         name: String, run: String, schedule: TaskSchedule? = nil, runtime: TaskRuntimeKind? = nil,
         image: String? = nil, isolation: TaskIsolation = .strict, timeout: TimeInterval = defaultTimeout,
         retries: Int = 0, concurrency: TaskConcurrency = .forbid, missed: TaskMissedPolicy = .skip,
-        env: [String: String] = [:], secrets: [String: String] = [:], network: [String] = [],
+        env: [String: String] = [:], secrets: [String: TaskSecret] = [:], network: [String] = [],
         artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic, allowRead: [String] = []
     ) {
         self.profile = profile

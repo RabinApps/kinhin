@@ -68,7 +68,7 @@ final class TaskConfigTests: XCTestCase {
         XCTAssertEqual(task.concurrency, .queue)
         XCTAssertEqual(task.missed, .runOnce)
         XCTAssertEqual(task.env, ["REGION": "eu"])
-        XCTAssertEqual(task.secrets, ["API_KEY": "backup-api-key"])
+        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(value: "backup-api-key")])
         XCTAssertEqual(task.network, ["api.example.com", "*.s3.amazonaws.com"])
         XCTAssertEqual(task.artifacts, ["out/*.tar.gz"])
         XCTAssertFalse(task.notify)
@@ -110,6 +110,16 @@ final class TaskConfigTests: XCTestCase {
         assertRejects(
             base + "    secrets:\n      TOKEN: \"not a keychain name!\"\n", containing: "Keychain account name")
         assertRejects(
+            base + "    secrets:\n      TOKEN:\n        value: \"not a keychain name!\"\n",
+            containing: "Keychain account name")
+        assertRejects(
+            base + "    secrets:\n      TOKEN:\n        value: item\n        env: maybe\n",
+            containing: "TOKEN.env must be Bool")
+        assertRejects(
+            base + "    secrets:\n      TOKEN:\n        value: item\n        extra: 1\n",
+            containing: "unknown key 'extra'")
+        assertRejects(base + "    secrets:\n      TOKEN:\n        env: true\n", containing: "is missing value")
+        assertRejects(
             base + "    env:\n      TOKEN: a\n    secrets:\n      TOKEN: item\n", containing: "both env and secrets")
         assertRejects(base + "    network:\n      - \"https://example.com/path\"\n", containing: "host name")
         assertRejects(base + "    artifacts:\n      - /etc/passwd\n", containing: "relative")
@@ -135,8 +145,25 @@ final class TaskConfigTests: XCTestCase {
         // `secrets:` maps a variable to a Keychain item name; a literal secret value there is just a (valid) item name,
         // and the definition never carries a value. The environment the executor gets is built at run time.
         let task = try XCTUnwrap(try tasks("tasks:\n  - name: t\n    run: x\n    secrets:\n      K: my-item\n").first)
-        XCTAssertEqual(task.secrets["K"], "my-item")
+        XCTAssertEqual(task.secrets["K"], TaskSecret(value: "my-item"))
         XCTAssertTrue(task.env.isEmpty)
+    }
+
+    func testASecretCanAlsoBeAnEnvironmentVariable() throws {
+        let yaml = """
+            tasks:
+              - name: deploy
+                run: npm test
+                secrets:
+                  API_TOKEN: report-token
+                  DATABASE_URL:
+                    value: db-url
+                    env: true
+            """
+        let task = try XCTUnwrap(try tasks(yaml).first)
+        XCTAssertEqual(task.secrets["API_TOKEN"], TaskSecret(value: "report-token"))
+        XCTAssertEqual(task.secrets["API_TOKEN"]?.env, false, "a plain name stays file only")
+        XCTAssertEqual(task.secrets["DATABASE_URL"], TaskSecret(value: "db-url", env: true))
     }
 
     func testDraftValidatesLikeTheConfig() throws {

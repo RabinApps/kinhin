@@ -128,7 +128,7 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
                 return
                     "The run references environment variables (\(list)). A runner VM does not inherit this Mac's "
                     + "environment: put non-sensitive values in env: and secrets in secrets:, read as "
-                    + "$KINHIN_SECRETS_DIR/NAME."
+                    + "$KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME."
             case .fullXcodeNeeded(let image, let pinnedVersion):
                 let pin = pinnedVersion.map { " (pins Xcode \($0))" } ?? ""
                 return

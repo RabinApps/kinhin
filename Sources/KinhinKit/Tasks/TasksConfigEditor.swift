@@ -86,8 +86,16 @@ public enum TasksConfigEditor {
         }
         if !task.secrets.isEmpty {
             lines.append("\(key)secrets:")
-            for (name, item) in task.secrets.sorted(by: { $0.key < $1.key }) {
-                lines.append("\(key)  \(name): \(item)")
+            for (name, secret) in task.secrets.sorted(by: { $0.key < $1.key }) {
+                if secret.env {
+                    lines += [
+                        "\(key)  \(name):",
+                        "\(key)    value: \(secret.value)",
+                        "\(key)    env: true",
+                    ]
+                } else {
+                    lines.append("\(key)  \(name): \(secret.value)")
+                }
             }
         }
         if !task.network.isEmpty {

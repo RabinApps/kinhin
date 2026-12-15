@@ -94,7 +94,7 @@ enum TaskCommand {
             draft.retries = retries
         }
         draft.env = pairs(values(of: "--env", in: rest), flag: "--env")
-        draft.secrets = pairs(values(of: "--secret", in: rest), flag: "--secret")
+        draft.secrets = pairs(values(of: "--secret", in: rest), flag: "--secret").mapValues { TaskSecret(value: $0) }
         draft.network = values(of: "--network", in: rest)
         draft.artifacts = values(of: "--artifact", in: rest)
         if hasFlag("--no-notify", in: rest) { draft.notify = false }
@@ -310,11 +310,11 @@ enum TaskCommand {
 
     static func listSecrets(_ rest: [String]) {
         let config = loadConfigOrExit()
-        let items = Set(config.tasks.flatMap { $0.secrets.values })
+        let items = Set(config.tasks.flatMap { $0.secrets.values.map(\.value) })
         if items.isEmpty { print("no secrets referenced by any task"); return }
         print("item\ttasks")
         for item in items.sorted() {
-            let tasks = config.tasks.filter { $0.secrets.values.contains(item) }.map { $0.name }.sorted()
+            let tasks = config.tasks.filter { $0.secrets.values.contains { $0.value == item } }.map { $0.name }.sorted()
             let joined = tasks.joined(separator: ", ")
             print("\(item)\t\(joined)")
         }
