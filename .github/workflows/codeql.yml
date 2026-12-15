@@ -37,9 +37,11 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
-          SCAN_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'blacksmith-6vcpu-macos-26' }}
-          # Blacksmith, not the fleet: the traced Swift build is long, and would hold one of the Mac's two macOS VMs.
-          SWIFT_RUNNER: blacksmith-6vcpu-macos-26
+          # The fleet: `kinhin` is any container or VM, and CodeQL 2.27.0 and up ship a native linux-arm64 bundle, so an
+          # arm64 Linux container scans fine. Fork PRs stay on Blacksmith.
+          SCAN_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+          # Swift needs macOS, so the traced build takes the Xcode image. The shared Mac never runs fork code (see ci.yml).
+          SWIFT_RUNNER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'kinhin-xcode' }}
         run: |
           # Scheduled and manual runs analyze everything. So does any diff git cannot compute (a new branch's
           # `before` is all zeros, a force push may have dropped it), so a missed change never skips a language.
@@ -67,7 +69,7 @@ jobs:
               include+=("{\"language\":\"$1\",\"os\":\"$3\",\"build-mode\":\"$4\"}")
             fi
           }
-          # CodeQL has no arm64 Linux build, so these run on Blacksmith macOS; fork PRs use Blacksmith Ubuntu.
+          # Scans run on the fleet (Linux or macOS); fork PRs use Blacksmith Ubuntu.
           add actions '^\.github/workflows/' "$SCAN_RUNNER" none
           add javascript-typescript '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue)$' "$SCAN_RUNNER" none
           add python '\.py$' "$SCAN_RUNNER" none
@@ -108,7 +110,11 @@ jobs:
 
       - name: Build Swift package
         if: matrix.language == 'swift'
-        run: swift build
+        # On Apple Silicon, CodeQL's tracer is an x86_64 binary with no arm64e slice, so it needs the build to run as
+        # x86_64 under Rosetta; an arm64 build compiles untraced ("no source code seen"). The x86_64 run then fails on
+        # SwiftPM's manifest sandbox, `/usr/bin/sandbox-exec`, which has no x86_64 slice, so the sandbox is off; the
+        # runner is a throwaway build host for this repository's own code.
+        run: arch -x86_64 swift build --disable-sandbox
 
       - name: Analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
