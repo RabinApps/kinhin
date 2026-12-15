@@ -77,8 +77,10 @@ jobs:
           # none analyzes Java only; Kotlin needs a build, which none does not run.
           add java-kotlin '\.(java|kt|kts)$' "$SCAN_RUNNER" none
           # Swift needs macOS, and a traced build (none is not supported for Swift). Autobuild would also try every
-          # example project, so the build is a manual step in the analyze job.
-          add swift '\.swift$' "$SWIFT_RUNNER" manual
+          # example project, so the build is a manual step in the analyze job. That `swift build` compiles the package's
+          # non-test targets only (Sources/ and Tests/KinhinTestSupport), so test targets, examples/, shots/ and the other
+          # standalone .swift files are never extracted and do not re-run the scan. The manifest and its pins still do.
+          add swift '^((Sources|Tests/KinhinTestSupport|Plugins)/.*\.swift|Package\.(swift|resolved))$' "$SWIFT_RUNNER" manual
 
           matrix="{\"include\":[$(IFS=,; echo "${include[*]}")]}"
           if [[ ${#include[@]} -gt 0 ]]; then any=true; else any=false; fi
