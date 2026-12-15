@@ -12,7 +12,6 @@ struct SandboxUserNotice: View {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 banner
                 ForEach(readiness.problems, id: \.self) { StatusText(verbatim: $0, style: .error) }
-                if !readiness.toolProblems.isEmpty { tools }
                 if let install = readiness.status.fix { self.install(install) }
             }
         }
@@ -25,20 +24,11 @@ struct SandboxUserNotice: View {
             : Banner("The sandbox users aren't ready. Strict sandboxed tasks may be refused.", kind: .warn)
     }
 
-    private var tools: some View {
-        command(
-            readiness.state == .notInstalled
-                ? Text(
-                    "First, install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):"
-                )
-                : Text("Install the tools where the sandbox users can reach them (needs Homebrew in /opt/homebrew):"),
-            SandboxUserStatus.toolsInstallCommand, identifier: "sandbox-user-copy-tools")
-    }
-
     private func install(_ install: String) -> some View {
         command(
             readiness.state == .notInstalled
-                ? Text("Install the sandbox users in Terminal:") : Text("Repair them in Terminal:"),
+                ? Text("Install the sandbox users and their tools in Terminal (one command):")
+                : Text("Repair them in Terminal (one command):"),
             install, identifier: "sandbox-user-copy-install")
     }
 
