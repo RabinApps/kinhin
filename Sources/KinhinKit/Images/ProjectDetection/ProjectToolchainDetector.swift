@@ -36,7 +36,8 @@ public struct ProjectToolchainDetector: Sendable {
                 specs: detection.specs, stacks: detection.stacks,
                 evidence: detection.evidence
                     + xcode.map { .init(spec: "xcode (base image)", source: $0.source, reason: $0.reason) },
-                unmatched: detection.unmatched, recommendations: [XcodeDetector.recommendation(for: xcode)])
+                unmatched: detection.unmatched, recommendations: [XcodeDetector.recommendation(for: xcode)],
+                xcodeRecommendation: XcodeDetector.requirement(for: xcode))
         }
         // Never hand back YAML the engine would reject.
         _ = try ProjectFileLoader.parse(Data(detection.yaml().utf8))

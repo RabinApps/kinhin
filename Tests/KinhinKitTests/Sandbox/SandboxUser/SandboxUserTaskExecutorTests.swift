@@ -65,11 +65,11 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
             XCTFail("expected a refusal")
             return ""
         } catch let error as TaskError {
-            guard case .sandbox(let why) = error else {
+            guard case .sandbox(let problem) = error else {
                 XCTFail("\(error)")
                 return ""
             }
-            return why
+            return problem.englishDescription
         } catch {
             XCTFail("\(error)")
             return ""

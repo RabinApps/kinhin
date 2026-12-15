@@ -63,11 +63,33 @@ public enum TartBaseImage {
     /// that could be read as an option or that splits into several arguments
     /// is rejected — same rules as `LinuxBaseImage.problem(with:)`. A
     /// `@sha256:` suffix is validated for shape (64 lowercase hex chars).
+    public enum Problem: Codable, Equatable, Sendable {
+        case empty
+        case leadingDash
+        case containsWhitespace
+        case invalidDigest
+
+        public var errorDescription: String {
+            switch self {
+            case .empty: return "must not be empty"
+            case .leadingDash: return "must not start with '-'"
+            case .containsWhitespace: return "must not contain spaces"
+            case .invalidDigest:
+                return "must end with a sha256 digest of 64 lowercase hex characters (sha256:<hex>)"
+            }
+        }
+    }
+
     public static func problem(with reference: String) -> String? {
-        if reference.isEmpty { return "must not be empty" }
-        if reference.hasPrefix("-") { return "must not start with '-'" }
-        if reference.contains(where: \.isWhitespace) { return "must not contain spaces" }
-        return digestProblem(in: reference)
+        problemKind(with: reference)?.errorDescription
+    }
+
+    /// Why `reference` can't be used as a tart source, as a value callers can localize.
+    public static func problemKind(with reference: String) -> Problem? {
+        if reference.isEmpty { return .empty }
+        if reference.hasPrefix("-") { return .leadingDash }
+        if reference.contains(where: \.isWhitespace) { return .containsWhitespace }
+        return digestProblem(in: reference) == nil ? nil : .invalidDigest
     }
 
     /// The local name kinhin prepares a reference under: the path's last

@@ -146,7 +146,7 @@ public actor TaskStore {
                     if fileManager.fileExists(atPath: marker.path), FileLock.isHeld(marker) { continue }
                     records[index].status = .failed
                     records[index].endedAt = now
-                    records[index].message = "interrupted: the process running it ended"
+                    records[index].reason = .interrupted
                     abandoned.append(records[index].id)
                 }
                 guard !abandoned.isEmpty else { return }
@@ -233,7 +233,7 @@ public actor TaskStore {
         do {
             try Paths.writePrivateFile(try encoder.encode(value), to: file)
         } catch {
-            throw TaskError.store("could not write \(file.lastPathComponent): \(error.localizedDescription)")
+            throw TaskError.store(.writeFailed(file: file.lastPathComponent, detail: error.localizedDescription))
         }
     }
 

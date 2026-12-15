@@ -119,20 +119,20 @@ struct VMTaskExecution: TaskExecution {
             Self.transferLimit(files, selected: selected, marker: marker))
         let parts = transfer.components(separatedBy: marker).dropFirst().dropLast()
         guard parts.count == selected.count else {
-            throw TaskError.runtime("the guest returned \(parts.count) of \(selected.count) artifacts")
+            throw TaskError.runtime(.artifactCountMismatch(received: parts.count, expected: selected.count))
         }
         var copied: [String] = []
         var bytes = 0
         for (path, encoded) in zip(selected, parts) {
             guard let data = Data(base64Encoded: String(encoded), options: .ignoreUnknownCharacters) else {
-                throw TaskError.runtime("the guest sent artifact \(path) unreadably")
+                throw TaskError.runtime(.artifactUnreadable(path: path))
             }
             bytes += data.count
             // The listed sizes are the guest's word; this is the limit.
             guard bytes <= HostTaskExecutor.maxArtifactBytes else { break }
             let target = destination.appendingPathComponent(path)
             guard Self.isInside(target, destination) else {
-                throw TaskError.runtime("the guest named an artifact outside the destination: \(path)")
+                throw TaskError.runtime(.artifactOutsideDestination(path: path))
             }
             try Paths.createPrivateDirectory(target.deletingLastPathComponent())
             try Paths.writePrivateFile(data, to: target)
@@ -158,7 +158,7 @@ struct VMTaskExecution: TaskExecution {
             try await guest.runtime.execRegistration(guest.name, ip: address, script, timeout: 600)
         }
         guard result.succeeded else {
-            throw TaskError.runtime("reading artifacts from the guest failed: \(result.failureExcerpt)")
+            throw TaskError.runtime(.guestArtifactReadFailed(detail: result.failureExcerpt))
         }
         return result.stdout
     }

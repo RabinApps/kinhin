@@ -56,6 +56,16 @@ final class TasksConfigEditorTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.load(from: url).tasks.count, 1)
     }
 
+    func testValidateRejectsADuplicateWithoutWriting() throws {
+        let url = TaskTestDates.temporaryDirectory().appendingPathComponent("config.yaml")
+        let original = "tasks:\n  - name: backup\n    run: x\n"
+        try original.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try TasksConfigEditor.validate(try task(), to: url)) { error in
+            XCTAssertEqual(error as? TaskError, .duplicateTask("backup"))
+        }
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original)
+    }
+
     func testNothingIsWrittenWhenTheResultWouldNotLoad() throws {
         let url = TaskTestDates.temporaryDirectory().appendingPathComponent("config.yaml")
         let original = "tasks:\n  - name: ok\n    run: x\n"

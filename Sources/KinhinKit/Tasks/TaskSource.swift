@@ -20,10 +20,10 @@ public struct TaskSource: Sendable, Equatable {
     public static func inspect(_ url: URL) throws -> TaskSource {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-            throw TaskError.unreadableSource(url, "there is no file or folder there")
+            throw TaskError.unreadableSource(url, .missing)
         }
         guard FileManager.default.isReadableFile(atPath: url.path) else {
-            throw TaskError.unreadableSource(url, "kinhin cannot read it")
+            throw TaskError.unreadableSource(url, .notReadable)
         }
         return TaskSource(url: url, kind: isDirectory.boolValue ? .folder : .file)
     }

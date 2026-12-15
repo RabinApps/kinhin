@@ -72,6 +72,14 @@ final class TasksModel {
     @ObservationIgnored var sandboxUserProbe: @Sendable () async throws -> SandboxUserReadiness = {
         try await SandboxUserReadiness.probe()
     }
+    /// Save a typed secret value to the Keychain. Injectable so tests never touch the login Keychain.
+    @ObservationIgnored var saveSecret: @Sendable (_ value: String, _ item: String) throws -> Void = { value, item in
+        try KeychainTaskSecrets.save(value, item: item)
+    }
+    /// Whether a Keychain item already holds a secret. Injectable for the same reason.
+    @ObservationIgnored var secretExists: @Sendable (_ item: String) throws -> Bool = { item in
+        try KeychainTaskSecrets().secret(item: item) != nil
+    }
 
     private(set) var rows: [Row] = []
     private(set) var stats = Stats()
@@ -200,7 +208,7 @@ final class TasksModel {
         do {
             try await store.enqueueTrigger(task: task)
         } catch {
-            actionError = error.localizedDescription
+            actionError = TaskErrorText.message(for: error)
         }
         await reload()
     }
@@ -210,7 +218,7 @@ final class TasksModel {
         do {
             try await store.setEnabled(task, enabled)
         } catch {
-            actionError = error.localizedDescription
+            actionError = TaskErrorText.message(for: error)
         }
         await reload()
     }
@@ -225,7 +233,7 @@ final class TasksModel {
         do {
             form.apply(try await analyze(url))
         } catch {
-            form.analysisError = error.localizedDescription
+            form.analysisError = TaskErrorText.message(for: error)
         }
         form.analysisFinished()
     }
@@ -237,9 +245,32 @@ final class TasksModel {
         form.checkStarted()
         do {
             let task = try form.definition()
+            try prepareSecrets(for: form)
             form.checkFinished(await check(task), error: nil)
         } catch {
-            form.checkFinished(nil, error: error.localizedDescription)
+            form.checkFinished(nil, error: TaskErrorText.message(for: error))
+        }
+    }
+
+    /// Saves every typed secret value, and refuses a secret whose Keychain item has neither a value nor a stored item.
+    private func prepareSecrets(for form: NewTaskForm) throws {
+        for row in form.secretRows {
+            let name = row.name.trimmingCharacters(in: .whitespaces)
+            let item = row.item.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, !item.isEmpty else { continue }
+            if row.value.isEmpty, !(try secretExists(item)) {
+                throw TaskError.secretMissing(env: name, item: item)
+            }
+        }
+        for index in form.secretRows.indices {
+            let row = form.secretRows[index]
+            let item = row.item.trimmingCharacters(in: .whitespaces)
+            guard !row.name.trimmingCharacters(in: .whitespaces).isEmpty, !item.isEmpty, !row.value.isEmpty else {
+                continue
+            }
+            try saveSecret(row.value, item)
+            form.secretRows[index].value = ""
+            form.secretRevision += 1
         }
     }
 
@@ -262,13 +293,17 @@ final class TasksModel {
         self.form = form
     }
 
-    /// Writes the sheet's task to the config; the sheet stays up with the reason when it is refused.
+    /// Writes the sheet's task to the config; the sheet stays up with the reason when it is refused. The config is
+    /// validated before typed secret values go to the Keychain.
     func addTask() async {
         guard let form else { return }
         do {
-            try TasksConfigEditor.add(try form.definition(), to: configURL)
+            let task = try form.definition()
+            try TasksConfigEditor.validate(task, to: configURL)
+            try prepareSecrets(for: form)
+            try TasksConfigEditor.add(task, to: configURL)
         } catch {
-            form.saveError = error.localizedDescription
+            form.saveError = TaskErrorText.message(for: error)
             return
         }
         self.form = nil

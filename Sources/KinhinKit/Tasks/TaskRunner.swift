@@ -35,7 +35,7 @@ public struct TaskRunner: Sendable {
         case exited(Int32)
         case timedOut
         case cancelled
-        case failed(String, retryable: Bool)
+        case failed(TaskRunReason.Failure, retryable: Bool)
     }
 
     /// Runs `task` and returns its final record (also written to the store). `onOutput` sees the redacted output as it
@@ -48,23 +48,23 @@ public struct TaskRunner: Sendable {
         // Held across processes until this returns: the daemon and every `kinhin task run` see the same lock.
         var slot: FileLock?
         defer { withExtendedLifetime(slot) {} }
-        var refused: (status: TaskRunStatus, message: String)?
+        var refused: (status: TaskRunStatus, reason: TaskRunReason)?
         do {
             slot = try await taskSlot(task)
             if slot == nil, task.concurrency == .forbid {
-                refused = (.skipped, "skipped: an earlier run is still going (concurrency: forbid)")
+                refused = (.skipped, .skipped(.alreadyRunning))
             }
         } catch is CancellationError {
-            refused = (.cancelled, "cancelled")
+            refused = (.cancelled, .cancelled)
         } catch {
-            refused = (.failed, "could not lock the task: \(error.localizedDescription)")
+            refused = (.failed, .failed(.couldNotLock(detail: error.localizedDescription)))
         }
         var record = TaskRunRecord(
             id: runID, task: task.name, trigger: trigger, scheduledFor: scheduledFor, startedAt: now(),
             status: .running, attempts: 0)
         if let refused {
             record.status = refused.status
-            record.message = refused.message
+            record.reason = refused.reason.redacted()
             record.endedAt = record.startedAt
             await persist(record)
             return record
@@ -82,7 +82,7 @@ public struct TaskRunner: Sendable {
         await persist(record)
         onStart?(record)
         var log = TaskLogBuffer()
-        var outcome = Outcome.failed("did not start", retryable: false)
+        var outcome = Outcome.failed(.didNotStart, retryable: false)
         let attempts = task.retries + 1
         for attempt in 1...attempts {
             record.attempts = attempt
@@ -140,8 +140,10 @@ public struct TaskRunner: Sendable {
         let secretValues: [String: String]
         do {
             secretValues = try resolveSecrets(task)
+        } catch let error as TaskError {
+            return .failed(.taskError(error), retryable: false)
         } catch {
-            return .failed(error.localizedDescription, retryable: false)
+            return .failed(.couldNotStart(detail: error.localizedDescription), retryable: false)
         }
         let execution: any TaskExecution
         do {
@@ -152,9 +154,9 @@ public struct TaskRunner: Sendable {
             return .cancelled
         } catch let error as TaskError {
             // A refusal (isolation not available) will not change on a retry.
-            return .failed(error.localizedDescription, retryable: false)
+            return .failed(.taskError(error), retryable: false)
         } catch {
-            return .failed("could not start: \(error.localizedDescription)", retryable: true)
+            return .failed(.couldNotStart(detail: error.localizedDescription), retryable: true)
         }
 
         let runID = record.id
@@ -202,7 +204,7 @@ public struct TaskRunner: Sendable {
                 } catch is CancellationError {
                     return .cancelled
                 } catch {
-                    return .failed("lost the task: \(error.localizedDescription)", retryable: true)
+                    return .failed(.lostTask(detail: error.localizedDescription), retryable: true)
                 }
             }
             group.addTask {
@@ -244,16 +246,16 @@ public struct TaskRunner: Sendable {
     /// Each secret read from the Keychain, by the name its file gets.
     private func resolveSecrets(_ task: TaskDefinition) throws -> [String: String] {
         var values: [String: String] = [:]
-        var missing: [String] = []
+        var missing: [TaskMissingSecret] = []
         for (name, item) in task.secrets {
             do {
                 guard let value = try secrets.secret(item: item) else {
-                    missing.append("\(name) (\(item))")
+                    missing.append(TaskMissingSecret(env: name, item: item))
                     continue
                 }
                 values[name] = value
             } catch {
-                missing.append("\(name) (\(item)): \(error.localizedDescription)")
+                missing.append(TaskMissingSecret(env: name, item: item, detail: error.localizedDescription))
             }
         }
         if !missing.isEmpty { throw TaskError.secretsMissing(missing) }
@@ -268,16 +270,16 @@ public struct TaskRunner: Sendable {
         case .exited(let code):
             record.status = .failed
             record.exitCode = code
-            record.message = "exited with code \(code)"
+            record.reason = .exited(code: code)
         case .timedOut:
             record.status = .timedOut
-            record.message = "exceeded the \(TaskDuration.format(timeout)) timeout and was stopped"
+            record.reason = .timedOut(timeout: timeout)
         case .cancelled:
             record.status = .cancelled
-            record.message = "cancelled"
-        case .failed(let message, _):
+            record.reason = .cancelled
+        case .failed(let failure, _):
             record.status = .failed
-            record.message = LogRedactor.redact(message)
+            record.reason = .failed(failure.redacted())
         }
     }
 
