@@ -31,8 +31,8 @@ enum TaskCommand {
     static let valueFlags: Set<String> = [
         "--run", "--cron", "--timezone", "--every", "--runtime", "--image", "--profile", "--isolation", "--timeout",
         "--retries",
-        "--concurrency", "--missed", "--env", "--secret", "--network", "--artifact", "--limit", "--tail",
-        "--from-file",
+        "--concurrency", "--missed", "--env", "--secret", "--env-secret", "--network", "--artifact", "--limit",
+        "--tail", "--from-file",
     ]
 
     static func operands(_ rest: [String]) -> [String] {
@@ -94,11 +94,13 @@ enum TaskCommand {
             draft.retries = retries
         }
         draft.env = pairs(values(of: "--env", in: rest), flag: "--env")
-        draft.secrets = pairs(values(of: "--secret", in: rest), flag: "--secret").mapValues { TaskSecret(value: $0) }
         draft.network = values(of: "--network", in: rest)
         draft.artifacts = values(of: "--artifact", in: rest)
         if hasFlag("--no-notify", in: rest) { draft.notify = false }
         do {
+            draft.secrets = try secretEntries(
+                file: pairs(values(of: "--secret", in: rest), flag: "--secret"),
+                env: pairs(values(of: "--env-secret", in: rest), flag: "--env-secret"))
             let task = try draft.definition()
             try TasksConfigEditor.add(task, to: configURL)
             if hasFlag("--json", in: rest) {
@@ -119,6 +121,16 @@ enum TaskCommand {
         } catch {
             fail(error)
         }
+    }
+
+    /// The `secrets:` map from `--secret` (file only) and `--env-secret` (also an environment variable). A name given
+    /// to both is refused; the strict isolation rule is checked by `TaskDraft.definition()`.
+    static func secretEntries(file: [String: String], env: [String: String]) throws -> [String: TaskSecret] {
+        if let clash = Set(file.keys).intersection(env.keys).sorted().first {
+            throw CLIError("'\(clash)' is given to both --secret and --env-secret; use one", exit: .usage)
+        }
+        return file.mapValues { TaskSecret(value: $0) }
+            .merging(env.mapValues { TaskSecret(value: $0, env: true) }) { _, new in new }
     }
 
     // MARK: - list, history, logs

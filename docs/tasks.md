@@ -115,8 +115,10 @@ npm test   # reads process.env.DATABASE_URL
 ```
 
 `value: db-url` is the Keychain item name stored with `kinhin task set-secret db-url`; the secret itself is never in
-the config. In the New Task sheet, the **Env** toggle sets `env: true` on a secret row, and is disabled when Isolation
-is None. A saved task's detail view shows **Also an env var** on its env secrets; edit `config.yaml` to change them.
+the config. `kinhin task add` writes the same entry with `--env-secret DATABASE_URL=db-url`; `--secret NAME=ITEM` stays
+file only, and env secrets are refused under `isolation: shared` and `isolation: none`. In the New Task sheet, the
+**Env** toggle sets `env: true` on a secret row, and is disabled when Isolation is None. A saved task's detail view shows
+**Also an env var** on its env secrets; edit `config.yaml` to change them.
 
 The directory is `0700` and each file `0600`. A file holds the Keychain value byte for byte, with no newline added.
 The files are removed when the run ends. With `env: true`, the value is exported as `$NAME` (the entry's name) for the
@@ -242,6 +244,7 @@ line per user to `/etc/passwd`. If `kinhin sandbox status` says the users were i
 
 ```bash
 kinhin task add nightly --run 'sw_vers' --cron "0 3 * * *"   # write a new entry to config.yaml
+kinhin task add report --run 'npm test' --env-secret API_TOKEN=report-token   # also exported as $API_TOKEN
 kinhin task set-secret report-token   # store a secret's value in the Keychain (hidden prompt)
 kinhin task list                      # every task, its schedule, next run and last result
 kinhin task run nightly               # run now, outside the schedule

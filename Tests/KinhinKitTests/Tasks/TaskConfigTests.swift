@@ -183,6 +183,26 @@ final class TaskConfigTests: XCTestCase {
         }
     }
 
+    func testADraftEnvSecretNeedsStrictIsolation() throws {
+        for isolation in ["shared", "none"] {
+            var draft = TaskDraft()
+            draft.name = "d"
+            draft.run = "echo hi"
+            draft.isolation = isolation
+            draft.secrets = ["API_TOKEN": TaskSecret(value: "item", env: true)]
+            XCTAssertThrowsError(try draft.definition()) { error in
+                XCTAssertTrue(error.localizedDescription.contains("env: true needs isolation strict"), "\(error)")
+            }
+            draft.secrets = ["API_TOKEN": TaskSecret(value: "item")]
+            XCTAssertEqual(try draft.definition().secrets["API_TOKEN"], TaskSecret(value: "item"))
+        }
+        var strict = TaskDraft()
+        strict.name = "d"
+        strict.run = "echo hi"
+        strict.secrets = ["API_TOKEN": TaskSecret(value: "item", env: true)]
+        XCTAssertEqual(try strict.definition().secrets["API_TOKEN"], TaskSecret(value: "item", env: true))
+    }
+
     func testDraftValidatesLikeTheConfig() throws {
         var draft = TaskDraft()
         draft.name = "d"

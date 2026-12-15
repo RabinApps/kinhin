@@ -745,9 +745,10 @@ enum CommandCatalog {
                         .value("--concurrency", "MODE", "forbid (default), queue or allow"),
                         .value("--missed", "MODE", "skip (default) or run-once"),
                         .value("--env", "NAME=VALUE", "An environment variable (repeatable)"),
+                        .value("--secret", "NAME=ITEM", "A secret file NAME from a Keychain item (repeatable)"),
                         .value(
-                            "--secret", "NAME=ITEM",
-                            "A secret file NAME from a Keychain item (repeatable); add env: true in config.yaml to also export it"
+                            "--env-secret", "NAME=ITEM",
+                            "A secret file NAME that is also an environment variable (repeatable); needs isolation strict"
                         ),
                         .value("--network", "HOST", "A host the task may reach (repeatable)"),
                         .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
@@ -758,8 +759,8 @@ enum CommandCatalog {
                         "A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. "
                             + "The edit is validated like the whole config before it is written.",
                         "Each secret is an owner-only file the run reads: "
-                            + "cat \"$KINHIN_SECRETS_DIR/NAME\". A secrets: entry written in config.yaml as "
-                            + "{value: ITEM, env: true} also exports $NAME for the run; it needs isolation strict.",
+                            + "cat \"$KINHIN_SECRETS_DIR/NAME\". --env-secret also exports $NAME for the run and "
+                            + "needs isolation strict; it is refused under isolation shared and isolation none.",
                     ]),
                 CommandSpec(
                     name: "analyze",
