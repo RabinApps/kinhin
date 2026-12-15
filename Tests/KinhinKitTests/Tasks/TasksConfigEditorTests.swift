@@ -10,7 +10,7 @@ final class TasksConfigEditorTests: XCTestCase {
         draft.cron = "0 3 * * *"
         draft.timezone = "UTC"
         draft.retries = 2
-        draft.secrets = ["API_KEY": TaskSecret(value: "my-key")]
+        draft.secrets = ["API_KEY": TaskSecret(keychain: "my-key")]
         draft.env = ["A": "b c"]
         draft.network = ["example.com"]
         return try draft.definition()
@@ -86,12 +86,12 @@ final class TasksConfigEditorTests: XCTestCase {
         draft.name = "deploy"
         draft.run = "npm test"
         draft.secrets = [
-            "API_TOKEN": TaskSecret(value: "report-token"),
-            "DATABASE_URL": TaskSecret(value: "db-url", env: true),
+            "API_TOKEN": TaskSecret(keychain: "report-token"),
+            "DATABASE_URL": TaskSecret(keychain: "db-url", env: true),
         ]
         let task = try draft.definition()
         let added = try TasksConfigEditor.inserting(task, into: "labels: [self-hosted]\n")
-        XCTAssertTrue(added.contains("DATABASE_URL:\n        value: \"db-url\"\n        env: true"), added)
+        XCTAssertTrue(added.contains("DATABASE_URL:\n        keychain: \"db-url\"\n        env: true"), added)
         XCTAssertTrue(added.contains("API_TOKEN: \"report-token\""), added)
         XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
     }
@@ -101,9 +101,9 @@ final class TasksConfigEditorTests: XCTestCase {
         draft.name = "deploy"
         draft.run = "npm test"
         draft.secrets = [
-            "PLAIN": TaskSecret(value: "true"),
-            "NUMERIC": TaskSecret(value: "123"),
-            "ENV_ITEM": TaskSecret(value: "null", env: true),
+            "PLAIN": TaskSecret(keychain: "true"),
+            "NUMERIC": TaskSecret(keychain: "123"),
+            "ENV_ITEM": TaskSecret(keychain: "null", env: true),
         ]
         let task = try draft.definition()
         let added = try TasksConfigEditor.inserting(task, into: "tasks: []\n")

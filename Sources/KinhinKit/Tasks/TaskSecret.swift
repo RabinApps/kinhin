@@ -3,23 +3,23 @@ import Foundation
 /// One entry of a task's `secrets:`: the Keychain item the value is read from, and whether the run also gets the
 /// value as an environment variable (`env: true`). The value itself is never in the config file.
 ///
-/// In YAML a secret is written either as the item name alone (`API_TOKEN: report-token`, file only) or as a mapping
-/// with `value:` and an optional `env:` (`DATABASE_URL: {value: db-url, env: true}`).
+/// In YAML a secret is written either as the Keychain item name alone (`API_TOKEN: report-token`, file only) or as a
+/// mapping with `keychain:` and an optional `env:` (`DATABASE_URL: {keychain: db-url, env: true}`).
 public struct TaskSecret: Codable, Sendable, Equatable {
     /// The Keychain item name, stored with `kinhin task set-secret`.
-    public var value: String
+    public var keychain: String
     /// Also export the value as the variable the entry is named after, for programs that read `process.env`.
     /// The owner-only file under `$KINHIN_SECRETS_DIR` is written either way. The config refuses this under
     /// `isolation: shared` and `isolation: none`, where another job of your user can read the environment.
     public var env: Bool
 
-    public init(value: String, env: Bool = false) {
-        self.value = value
+    public init(keychain: String, env: Bool = false) {
+        self.keychain = keychain
         self.env = env
     }
 
     private enum CodingKeys: String, CodingKey {
-        case value, env
+        case keychain, env
     }
 
     /// Any key in the mapping, so an unknown one is refused instead of silently ignored.
@@ -41,7 +41,7 @@ public struct TaskSecret: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         // A plain string is the shorthand form; when it is not one, the mapping form below reports the real error.
         if let single = try? decoder.singleValueContainer(), let item = try? single.decode(String.self) {
-            value = item
+            keychain = item
             env = false
             return
         }
@@ -51,21 +51,21 @@ public struct TaskSecret: Codable, Sendable, Equatable {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(
                     codingPath: fields.codingPath + [key],
-                    debugDescription: "unknown key '\(unknown)': use value and env"))
+                    debugDescription: "unknown key '\(unknown)': use keychain and env"))
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        value = try container.decode(String.self, forKey: .value)
+        keychain = try container.decode(String.self, forKey: .keychain)
         env = try container.decodeIfPresent(Bool.self, forKey: .env) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
         if env {
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(value, forKey: .value)
+            try container.encode(keychain, forKey: .keychain)
             try container.encode(true, forKey: .env)
         } else {
             var container = encoder.singleValueContainer()
-            try container.encode(value)
+            try container.encode(keychain)
         }
     }
 }

@@ -212,7 +212,7 @@ final class NewTaskForm: Identifiable {
             let key = row.name.trimmingCharacters(in: .whitespaces)
             let item = row.item.trimmingCharacters(in: .whitespaces)
             guard !key.isEmpty, !item.isEmpty else { continue }
-            result[key] = TaskSecret(value: item, env: row.env)
+            result[key] = TaskSecret(keychain: item, env: row.env)
         }
         return result
     }

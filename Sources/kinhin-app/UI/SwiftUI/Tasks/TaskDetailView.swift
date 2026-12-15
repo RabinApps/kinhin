@@ -247,7 +247,7 @@ struct TaskDetailView: View {
                                                 Text("Also an env var")
                                                     .typeStyle(.caption).foregroundStyle(.secondary)
                                             }
-                                            SecretStoredStatus(item: secret.value)
+                                            SecretStoredStatus(item: secret.keychain)
                                         }
                                     })
                             }

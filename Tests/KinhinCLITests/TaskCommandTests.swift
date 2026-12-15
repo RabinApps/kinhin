@@ -38,7 +38,7 @@ final class TaskCommandTests: XCTestCase {
         XCTAssertEqual(task.name, "nightly")
         XCTAssertEqual(task.retries, 2)
         XCTAssertEqual(task.missed, .runOnce)
-        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(value: "backup-key")])
+        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(keychain: "backup-key")])
         XCTAssertFalse(task.notify)
         let written = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(written.contains("--run"), "flags never reach the file")
@@ -50,7 +50,7 @@ final class TaskCommandTests: XCTestCase {
             ["nightly", "--run", "./deploy.sh", "--env-secret", "API_TOKEN=deploy-token"], configURL: url)
         let task = try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first)
         XCTAssertEqual(task.isolation, .strict)
-        XCTAssertEqual(task.secrets, ["API_TOKEN": TaskSecret(value: "deploy-token", env: true)])
+        XCTAssertEqual(task.secrets, ["API_TOKEN": TaskSecret(keychain: "deploy-token", env: true)])
         let written = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(written.contains("env: true"), written)
     }
@@ -58,8 +58,8 @@ final class TaskCommandTests: XCTestCase {
     func testFileAndEnvSecretsCanShareATaskButNotAName() throws {
         let entries = try TaskCommand.secretEntries(
             file: ["FILE_ONLY": "item-a"], env: ["API_TOKEN": "item-b"])
-        XCTAssertEqual(entries["FILE_ONLY"], TaskSecret(value: "item-a"))
-        XCTAssertEqual(entries["API_TOKEN"], TaskSecret(value: "item-b", env: true))
+        XCTAssertEqual(entries["FILE_ONLY"], TaskSecret(keychain: "item-a"))
+        XCTAssertEqual(entries["API_TOKEN"], TaskSecret(keychain: "item-b", env: true))
         XCTAssertThrowsError(try TaskCommand.secretEntries(file: ["API_TOKEN": "a"], env: ["API_TOKEN": "b"])) {
             error in
             XCTAssertEqual((error as? CLIError)?.exit, .usage)

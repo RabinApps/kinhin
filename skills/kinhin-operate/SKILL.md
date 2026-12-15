@@ -68,7 +68,7 @@ carries only command output, so JSON stays parseable.
 
 `kinhin task add|list|run|logs|history|enable|disable|set-secret` manages cron jobs and one-off commands (builds newer
 than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files by default: the script reads
-`"$KINHIN_SECRETS_DIR/NAME"`. Add `env: true` to an entry (`NAME: {value: ITEM, env: true}`) when the program reads
+`"$KINHIN_SECRETS_DIR/NAME"`. Add `env: true` to an entry (`NAME: {keychain: ITEM, env: true}`) when the program reads
 `process.env.NAME`, as most projects do; the value is then also an environment variable and the file is still written.
 `kinhin task add --env-secret NAME=ITEM` writes that form for you; `--secret NAME=ITEM` stays file only.
 `env: true` is refused under `isolation: shared` and `isolation: none`: another job of your user can read that

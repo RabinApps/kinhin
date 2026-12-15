@@ -19,7 +19,7 @@ final class TaskLogLeakTests: XCTestCase {
 
     private var task: TaskDefinition {
         var task = TaskDefinition(name: "t", run: "echo hi", isolation: .none)
-        task.secrets = ["TOKEN": TaskSecret(value: "item")]
+        task.secrets = ["TOKEN": TaskSecret(keychain: "item")]
         return task
     }
 

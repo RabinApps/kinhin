@@ -129,8 +129,8 @@ enum TaskCommand {
         if let clash = file.keys.sorted().first(where: { env[$0] != nil }) {
             throw CLIError("'\(clash)' is given to both --secret and --env-secret; use one", exit: .usage)
         }
-        var entries = file.mapValues { TaskSecret(value: $0) }
-        for (name, item) in env { entries[name] = TaskSecret(value: item, env: true) }
+        var entries = file.mapValues { TaskSecret(keychain: $0) }
+        for (name, item) in env { entries[name] = TaskSecret(keychain: item, env: true) }
         return entries
     }
 
@@ -323,11 +323,12 @@ enum TaskCommand {
 
     static func listSecrets(_ rest: [String]) {
         let config = loadConfigOrExit()
-        let items = Set(config.tasks.flatMap { $0.secrets.values.map(\.value) })
+        let items = Set(config.tasks.flatMap { $0.secrets.values.map(\.keychain) })
         if items.isEmpty { print("no secrets referenced by any task"); return }
         print("item\ttasks")
         for item in items.sorted() {
-            let tasks = config.tasks.filter { $0.secrets.values.contains { $0.value == item } }.map { $0.name }.sorted()
+            let tasks = config.tasks.filter { $0.secrets.values.contains { $0.keychain == item } }.map { $0.name }
+                .sorted()
             let joined = tasks.joined(separator: ", ")
             print("\(item)\t\(joined)")
         }

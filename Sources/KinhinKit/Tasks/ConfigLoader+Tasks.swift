@@ -239,8 +239,8 @@ extension ConfigLoader {
         var result: [String: TaskSecret] = [:]
         for (name, secret) in raw {
             try validateEnvName(name, key: key)
-            let value = try validateKeychainName(secret.value, key: "\(key).\(name)")
-            result[name] = TaskSecret(value: value, env: secret.env)
+            let item = try validateKeychainName(secret.keychain, key: "\(key).\(name)")
+            result[name] = TaskSecret(keychain: item, env: secret.env)
         }
         return result
     }

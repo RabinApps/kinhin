@@ -68,7 +68,7 @@ final class TaskConfigTests: XCTestCase {
         XCTAssertEqual(task.concurrency, .queue)
         XCTAssertEqual(task.missed, .runOnce)
         XCTAssertEqual(task.env, ["REGION": "eu"])
-        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(value: "backup-api-key")])
+        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(keychain: "backup-api-key")])
         XCTAssertEqual(task.network, ["api.example.com", "*.s3.amazonaws.com"])
         XCTAssertEqual(task.artifacts, ["out/*.tar.gz"])
         XCTAssertFalse(task.notify)
@@ -110,15 +110,18 @@ final class TaskConfigTests: XCTestCase {
         assertRejects(
             base + "    secrets:\n      TOKEN: \"not a keychain name!\"\n", containing: "Keychain account name")
         assertRejects(
-            base + "    secrets:\n      TOKEN:\n        value: \"not a keychain name!\"\n",
+            base + "    secrets:\n      TOKEN:\n        keychain: \"not a keychain name!\"\n",
             containing: "Keychain account name")
         assertRejects(
-            base + "    secrets:\n      TOKEN:\n        value: item\n        env: maybe\n",
+            base + "    secrets:\n      TOKEN:\n        keychain: item\n        env: maybe\n",
             containing: "TOKEN.env must be Bool")
         assertRejects(
-            base + "    secrets:\n      TOKEN:\n        value: item\n        extra: 1\n",
+            base + "    secrets:\n      TOKEN:\n        keychain: item\n        extra: 1\n",
             containing: "unknown key 'extra'")
-        assertRejects(base + "    secrets:\n      TOKEN:\n        env: true\n", containing: "is missing value")
+        assertRejects(
+            base + "    secrets:\n      TOKEN:\n        value: item\n        env: true\n",
+            containing: "unknown key 'value': use keychain and env")
+        assertRejects(base + "    secrets:\n      TOKEN:\n        env: true\n", containing: "is missing keychain")
         assertRejects(
             base + "    env:\n      TOKEN: a\n    secrets:\n      TOKEN: item\n", containing: "both env and secrets")
         assertRejects(base + "    network:\n      - \"https://example.com/path\"\n", containing: "host name")
@@ -145,7 +148,7 @@ final class TaskConfigTests: XCTestCase {
         // `secrets:` maps a variable to a Keychain item name; a literal secret value there is just a (valid) item name,
         // and the definition never carries a value. The environment the executor gets is built at run time.
         let task = try XCTUnwrap(try tasks("tasks:\n  - name: t\n    run: x\n    secrets:\n      K: my-item\n").first)
-        XCTAssertEqual(task.secrets["K"], TaskSecret(value: "my-item"))
+        XCTAssertEqual(task.secrets["K"], TaskSecret(keychain: "my-item"))
         XCTAssertTrue(task.env.isEmpty)
     }
 
@@ -157,20 +160,20 @@ final class TaskConfigTests: XCTestCase {
                 secrets:
                   API_TOKEN: report-token
                   DATABASE_URL:
-                    value: db-url
+                    keychain: db-url
                     env: true
             """
         let task = try XCTUnwrap(try tasks(yaml).first)
-        XCTAssertEqual(task.secrets["API_TOKEN"], TaskSecret(value: "report-token"))
+        XCTAssertEqual(task.secrets["API_TOKEN"], TaskSecret(keychain: "report-token"))
         XCTAssertEqual(task.secrets["API_TOKEN"]?.env, false, "a plain name stays file only")
-        XCTAssertEqual(task.secrets["DATABASE_URL"], TaskSecret(value: "db-url", env: true))
+        XCTAssertEqual(task.secrets["DATABASE_URL"], TaskSecret(keychain: "db-url", env: true))
     }
 
     func testAnEnvSecretNeedsStrictIsolation() throws {
         for isolation in ["shared", "none"] {
             let envSecret =
                 "tasks:\n  - name: t\n    run: x\n    isolation: \(isolation)\n"
-                + "    secrets:\n      API_TOKEN:\n        value: item\n        env: true\n"
+                + "    secrets:\n      API_TOKEN:\n        keychain: item\n        env: true\n"
             assertRejects(
                 envSecret,
                 containing: "env: true needs isolation strict, because under isolation \(isolation) another job")
@@ -178,7 +181,7 @@ final class TaskConfigTests: XCTestCase {
                 "tasks:\n  - name: t\n    run: x\n    isolation: \(isolation)\n"
                 + "    secrets:\n      API_TOKEN: item\n"
             XCTAssertEqual(
-                try tasks(fileOnly).first?.secrets["API_TOKEN"], TaskSecret(value: "item"),
+                try tasks(fileOnly).first?.secrets["API_TOKEN"], TaskSecret(keychain: "item"),
                 "a file-only secret is still allowed under isolation \(isolation)")
         }
     }
@@ -189,18 +192,18 @@ final class TaskConfigTests: XCTestCase {
             draft.name = "d"
             draft.run = "echo hi"
             draft.isolation = isolation
-            draft.secrets = ["API_TOKEN": TaskSecret(value: "item", env: true)]
+            draft.secrets = ["API_TOKEN": TaskSecret(keychain: "item", env: true)]
             XCTAssertThrowsError(try draft.definition()) { error in
                 XCTAssertTrue(error.localizedDescription.contains("env: true needs isolation strict"), "\(error)")
             }
-            draft.secrets = ["API_TOKEN": TaskSecret(value: "item")]
-            XCTAssertEqual(try draft.definition().secrets["API_TOKEN"], TaskSecret(value: "item"))
+            draft.secrets = ["API_TOKEN": TaskSecret(keychain: "item")]
+            XCTAssertEqual(try draft.definition().secrets["API_TOKEN"], TaskSecret(keychain: "item"))
         }
         var strict = TaskDraft()
         strict.name = "d"
         strict.run = "echo hi"
-        strict.secrets = ["API_TOKEN": TaskSecret(value: "item", env: true)]
-        XCTAssertEqual(try strict.definition().secrets["API_TOKEN"], TaskSecret(value: "item", env: true))
+        strict.secrets = ["API_TOKEN": TaskSecret(keychain: "item", env: true)]
+        XCTAssertEqual(try strict.definition().secrets["API_TOKEN"], TaskSecret(keychain: "item", env: true))
     }
 
     func testDraftValidatesLikeTheConfig() throws {

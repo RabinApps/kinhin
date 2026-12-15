@@ -264,13 +264,13 @@ public struct TaskRunner: Sendable {
         var missing: [TaskMissingSecret] = []
         for (name, secret) in task.secrets {
             do {
-                guard let value = try secrets.secret(item: secret.value) else {
-                    missing.append(TaskMissingSecret(env: name, item: secret.value))
+                guard let value = try secrets.secret(item: secret.keychain) else {
+                    missing.append(TaskMissingSecret(env: name, item: secret.keychain))
                     continue
                 }
                 values[name] = value
             } catch {
-                missing.append(TaskMissingSecret(env: name, item: secret.value, detail: error.localizedDescription))
+                missing.append(TaskMissingSecret(env: name, item: secret.keychain, detail: error.localizedDescription))
             }
         }
         if !missing.isEmpty { throw TaskError.secretsMissing(missing) }

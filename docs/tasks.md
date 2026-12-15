@@ -56,7 +56,7 @@ tasks:
 | `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
 | `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
-| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets); `{value: ITEM, env: true}` also sets it as an environment variable (needs `isolation: strict`). Store the value with `kinhin task set-secret ITEM`. | none |
+| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets); `{keychain: ITEM, env: true}` also sets it as an environment variable (needs `isolation: strict`). Store the value with `kinhin task set-secret ITEM`. | none |
 | `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
 | `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
@@ -100,12 +100,13 @@ settings from the environment.
 cat "$KINHIN_SECRETS_DIR/API_TOKEN"
 ```
 
-Add `value:` and `env: true` to an entry to also set the value as the environment variable the entry is named after:
+Write an entry as `{keychain: ITEM, env: true}` to also set the value as the environment variable the entry is named
+after:
 
 ```yaml
 secrets:
-  API_TOKEN: report-token                     # file only
-  DATABASE_URL: { value: db-url, env: true }  # file and $DATABASE_URL
+  API_TOKEN: report-token                        # file only
+  DATABASE_URL: { keychain: db-url, env: true }  # file and $DATABASE_URL
 ```
 
 Then a program that reads `process.env` runs as it is, with no wrapper:
@@ -114,7 +115,7 @@ Then a program that reads `process.env` runs as it is, with no wrapper:
 npm test   # reads process.env.DATABASE_URL
 ```
 
-`value: db-url` is the Keychain item name stored with `kinhin task set-secret db-url`; the secret itself is never in
+`keychain: db-url` names the Keychain item stored with `kinhin task set-secret db-url`; the secret itself is never in
 the config. `kinhin task add` writes the same entry with `--env-secret DATABASE_URL=db-url`; `--secret NAME=ITEM` stays
 file only. In the New Task sheet, the
 **Env** toggle sets `env: true` on a secret row, and is disabled when Isolation is None. A saved task's detail view shows

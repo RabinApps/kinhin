@@ -87,11 +87,11 @@ public enum TasksConfigEditor {
         if !task.secrets.isEmpty {
             lines.append("\(key)secrets:")
             for (name, secret) in task.secrets.sorted(by: { $0.key < $1.key }) {
-                let item = YAMLText.quoted(secret.value)
+                let item = YAMLText.quoted(secret.keychain)
                 if secret.env {
                     lines += [
                         "\(key)  \(name):",
-                        "\(key)    value: \(item)",
+                        "\(key)    keychain: \(item)",
                         "\(key)    env: true",
                     ]
                 } else {
