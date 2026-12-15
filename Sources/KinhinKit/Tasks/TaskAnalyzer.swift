@@ -90,13 +90,17 @@ public struct TaskAnalyzer: Sendable {
         let detection = try ProjectToolchainDetector().detect(at: source.url)
         let remote = await context.gitRemote(source.url)
         let step = Self.command(in: source.url)
-        var warnings = detection.recommendations
+        var warnings: [TaskAnalysis.Warning] = []
+        if let xcode = detection.xcodeRecommendation {
+            warnings.append(.fullXcodeNeeded(image: xcode.image, pinnedVersion: xcode.pinnedVersion))
+        } else {
+            warnings += detection.recommendations.map(TaskAnalysis.Warning.legacy)
+        }
         if !step.found {
-            warnings.append("No build or test command was found in the folder; edit run before adding the task.")
+            warnings.append(.noCommandInFolder)
         }
         if !detection.unmatched.isEmpty {
-            warnings.append(
-                "Not in the catalog, so no task can install them: \(detection.unmatched.formatted(.list(type: .and)))")
+            warnings.append(.unmatchedTools(detection.unmatched))
         }
 
         let run: String
@@ -107,12 +111,10 @@ public struct TaskAnalyzer: Sendable {
         } else {
             run = "cd \(Self.quoted(source.url.path)) && \(step.command)"
             isolation = .none
-            warnings.append(
-                "A runner VM cannot see a folder on this Mac, so this task runs here with no isolation. Give the "
-                    + "folder a git remote to run it in a VM.")
+            warnings.append(.noRemoteFolder)
         }
 
-        let tools = Self.tools(fromSpecs: detection.specs, source: "detected")
+        let tools = Self.tools(fromSpecs: detection.specs, sourceKind: .detected)
         let xcode = !detection.recommendations.isEmpty
         return proposal(
             source: source, run: run, isolation: isolation, runtime: runtime(xcode: xcode, isolation: isolation),
@@ -124,11 +126,11 @@ public struct TaskAnalyzer: Sendable {
     private func analyzeFile(_ source: TaskSource) async throws -> TaskAnalysis {
         let text = try Self.scriptText(at: source.url)
         let facts = Self.scriptFacts(text)
-        var warnings: [String] = []
+        var warnings: [TaskAnalysis.Warning] = []
         let file = source.url.pathExtension.lowercased()
         let language = facts.language ?? Self.languagesByExtension[file]
         if facts.tools.isEmpty {
-            warnings.append("No language or tool was detected in the file; edit run before adding the task.")
+            warnings.append(.noLanguageOrToolInFile)
         }
         let xcode = facts.tools.contains { $0.command == "xcodebuild" }
         return proposal(
@@ -143,7 +145,7 @@ public struct TaskAnalyzer: Sendable {
     /// does not cover.
     private func proposal(
         source: TaskSource, run: String, isolation: TaskIsolation, runtime: TaskRuntimeKind, xcode: Bool,
-        tools: [TaskAnalysis.Tool], languages: [String], warnings: [String]
+        tools: [TaskAnalysis.Tool], languages: [String], warnings: [TaskAnalysis.Warning]
     ) -> TaskAnalysis {
         var setup: [String] = []
         var warnings = warnings
@@ -162,14 +164,10 @@ public struct TaskAnalyzer: Sendable {
                     setup.append("kinhin-toolchain install \(missing.joined(separator: " ")) || exit 1")
                 }
             } else {
-                warnings.append(
-                    "kinhin could not read config.yaml, so it does not know what the image bakes. The check shows "
-                        + "which tools are missing.")
+                warnings.append(.configUnreadable)
             }
             if xcode {
-                warnings.append(
-                    "This needs full Xcode: prepare the image from a base that includes it, such as "
-                        + XcodeDetector.recommendedImage + ".")
+                warnings.append(.needsFullXcode(image: XcodeDetector.recommendedImage))
             }
         }
         let fullRun = setup.isEmpty ? run : (setup + [run]).joined(separator: "\n")
@@ -181,16 +179,12 @@ public struct TaskAnalyzer: Sendable {
                 matches.compactMap { match in
                     Range(match.range, in: fullRun).map { String(fullRun[$0]) }
                 })
-            let nameList = names.sorted().joined(separator: ", ")
-            warnings.append(
-                "The run references environment variables (\(nameList)). "
-                    + "A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and "
-                    + "secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME.")
+            warnings.append(.environmentVariables(names.sorted()))
         }
         return TaskAnalysis(
             source: source.url.path, name: source.suggestedName, run: fullRun, runtime: runtime, image: image,
             isolation: isolation, profile: profile, network: network, timeout: Self.defaultTimeout,
-            languages: languages, tools: tools, warnings: warnings)
+            languages: languages, tools: tools, warningReasons: warnings)
     }
 
     /// Which runtime the task runs on: Xcode and Swift need macOS, other languages take the container when the
@@ -238,7 +232,7 @@ public struct TaskAnalyzer: Sendable {
         return String(spec[..<at])
     }
 
-    static func tools(fromSpecs specs: [String], source: String) -> [TaskAnalysis.Tool] {
+    static func tools(fromSpecs specs: [String], sourceKind: TaskAnalysis.Tool.Source) -> [TaskAnalysis.Tool] {
         var tools: [TaskAnalysis.Tool] = []
         var seen: Set<String> = []
         for spec in specs {
@@ -247,18 +241,19 @@ public struct TaskAnalyzer: Sendable {
             guard seen.insert(name).inserted else { continue }
             tools.append(
                 TaskAnalysis.Tool(
-                    command: name, spec: spec, verify: entry.verify.isEmpty ? nil : entry.verify, source: source))
+                    command: name, spec: spec, verify: entry.verify.isEmpty ? nil : entry.verify,
+                    sourceKind: sourceKind))
         }
         return tools
     }
 
     /// The tool a script command needs, when the catalog provides it. An entry with no `defaultSpec` (a Homebrew or
     /// gem formula, which takes no `@version`) gets no spec: there is nothing to install from the catalog.
-    static func catalogTool(command name: String, source: String) -> TaskAnalysis.Tool? {
+    static func catalogTool(command name: String, sourceKind: TaskAnalysis.Tool.Source) -> TaskAnalysis.Tool? {
         func tool(from entry: ToolchainEntry) -> TaskAnalysis.Tool {
             TaskAnalysis.Tool(
                 command: name, spec: entry.defaultSpec.isEmpty ? nil : entry.defaultSpec,
-                verify: entry.verify.isEmpty ? nil : entry.verify, source: source)
+                verify: entry.verify.isEmpty ? nil : entry.verify, sourceKind: sourceKind)
         }
         if let alias = catalogAliases[name], let entry = ToolchainCatalog.tool(id: alias) {
             return tool(from: entry)

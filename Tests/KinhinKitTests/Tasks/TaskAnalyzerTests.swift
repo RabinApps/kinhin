@@ -191,10 +191,10 @@ final class TaskAnalyzerTests: XCTestCase {
         let url = scratch.appendingPathComponent("blob.bin")
         try Data([0x00, 0x01, 0x02]).write(to: url)
         XCTAssertThrowsError(try TaskAnalyzer.scriptText(at: url)) {
-            guard case TaskError.unsupportedSource(_, let why) = $0 else {
+            guard case TaskError.unsupportedSource(_, let problem) = $0 else {
                 return XCTFail("unexpected error: \($0)")
             }
-            XCTAssertTrue(why.contains("binary"))
+            XCTAssertEqual(problem, .binary)
         }
     }
 
@@ -203,10 +203,11 @@ final class TaskAnalyzerTests: XCTestCase {
         try String(repeating: "echo hi\n", count: TaskAnalyzer.maxScriptBytes).write(
             to: url, atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try TaskAnalyzer.scriptText(at: url)) { error in
-            guard case TaskError.unsupportedSource(_, let why) = error else {
+            guard case TaskError.unsupportedSource(_, let problem) = error else {
                 return XCTFail("unexpected error: \(error)")
             }
-            XCTAssertTrue(why.contains("larger than"), why)
+            guard case .tooLarge(let kib) = problem else { return XCTFail("unexpected problem: \(problem)") }
+            XCTAssertEqual(kib, TaskAnalyzer.maxScriptBytes / 1_024)
         }
     }
 

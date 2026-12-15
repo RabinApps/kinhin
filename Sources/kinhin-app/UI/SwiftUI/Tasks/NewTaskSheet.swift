@@ -9,67 +9,33 @@ struct NewTaskSheet: View {
     let chooseSource: () -> Void
     let check: () -> Void
     let cancel: () -> Void
-
-    /// The width of each of the two columns; the design's sheet is 720 wide with 20 pt padding and a 20 pt gutter.
-    private static let columnWidth: CGFloat = 328
-
-    @State private var secretToSet: String?
-    @State private var secretValue = ""
-    @State private var showSetSecret = false
-    @State private var secretRefresh = 0
+    /// The app caps the scroll body so the footer stays visible; captures pass nil to show the whole form.
+    var maxBodyHeight: CGFloat? = 620
 
     var body: some View {
-        SheetScaffold(title: "New task", width: 720) {
-            // The design lays the source and the Check card in a left column beside the fields, so the whole sheet,
-            // Check card included, fits a normal screen. Scroll only when the window is too short for it.
-            ViewThatFits(in: .vertical) {
+        SheetScaffold(title: "New task", width: 600) {
+            ScrollView {
                 content
-                ScrollView { content }
             }
+            .frame(maxHeight: maxBodyHeight)
         } footer: {
             SheetConfirmFooter("Add Task", canConfirm: form.canAdd, confirm: add, cancel: cancel)
         }
         .onChange(of: form.draft()) { form.saveError = nil }
-        .sheet(isPresented: $showSetSecret) {
-            if let item = secretToSet {
-                VStack(spacing: Spacing.md) {
-                    Text("Value for '\(item)' (input hidden)").typeStyle(.title)
-                    SecureField("Value", text: $secretValue)
-                    HStack {
-                        Button("Cancel") {
-                            secretToSet = nil; secretValue = ""; showSetSecret = false
-                        }
-                        Spacer()
-                        Button("Save") {
-                            do { try KeychainTaskSecrets.save(secretValue, item: item) } catch {
-                                form.saveError = error.localizedDescription
-                            }
-                            secretToSet = nil
-                            secretValue = ""
-                            showSetSecret = false
-                            secretRefresh += 1
-                        }
-                        .disabled(secretValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-                .padding()
-                .frame(width: 360)
-            }
-        }
+        .onChange(of: form.secretRows) { form.saveError = nil }
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
             source
-            HStack(alignment: .top, spacing: Spacing.xl) {
-                VStack(alignment: .leading, spacing: Spacing.md) {
-                    if form.isAnalyzing || form.analysisError != nil || form.analysis != nil { analysisCard }
-                    checkCard
-                }
-                .frame(width: Self.columnWidth, alignment: .leading)
-                VStack(alignment: .leading, spacing: Spacing.md) { fields }
-                    .frame(width: Self.columnWidth, alignment: .leading)
+            if form.isAnalyzing || form.analysisError != nil || form.analysis != nil { analysisCard }
+            taskCard
+            TaskEnvironmentEditor(form: form)
+            TaskSecretsEditor(form: form)
+            if let error = form.saveError ?? form.problem {
+                StatusText(verbatim: error, style: .error).textSelection(.enabled)
             }
+            checkCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -124,7 +90,8 @@ struct NewTaskSheet: View {
                         content: {
                             RowLabel(
                                 verbatim: tool.command,
-                                detail: tool.spec.map { "\($0) · \(tool.source)" } ?? tool.source)
+                                detail: tool.spec.map { "\($0) · \(TaskAnalysisText.source(tool.sourceKind))" }
+                                    ?? TaskAnalysisText.source(tool.sourceKind))
                         },
                         trailing: {
                             if let verify = tool.verify {
@@ -135,14 +102,27 @@ struct NewTaskSheet: View {
                 if analysis.tools.isEmpty {
                     HintText("No tool was detected; the command below is a starting point.")
                 }
-                ForEach(analysis.warnings, id: \.self) { warning in
-                    StatusText(verbatim: warning, style: .warn).textSelection(.enabled)
+                ForEach(analysis.warningReasons, id: \.self) { warning in
+                    StatusText(verbatim: TaskAnalysisText.warning(warning), style: .warn).textSelection(.enabled)
                 }
             }
         }
     }
 
-    // MARK: - Fields
+    // MARK: - Task fields
+
+    private var taskCard: some View {
+        Card(title: "Task", layout: .fill) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                fields
+                HStack(alignment: .top, spacing: Spacing.xl) {
+                    StepperRow("Timeout (min)", value: $form.timeoutMinutes, in: 1...10_080)
+                    StepperRow("Retries", value: $form.retries, in: 0...TaskDefinition.maxRetries)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
 
     @ViewBuilder
     private var fields: some View {
@@ -158,38 +138,6 @@ struct NewTaskSheet: View {
         schedule
         policies
         isolation
-        HStack(alignment: .top, spacing: Spacing.xl) {
-            StepperRow("Timeout (min)", value: $form.timeoutMinutes, in: 1...10_080)
-            StepperRow("Retries", value: $form.retries, in: 0...TaskDefinition.maxRetries)
-        }
-        field(Text("Environment (KEY=VALUE, one per line)")) {
-            TextEditor(text: $form.envText)
-                .font(.system(.callout, design: .monospaced))
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("task-form-env")
-        }
-        field(Text("Secrets (NAME=ITEM, one per line)")) {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                TextEditor(text: $form.secretsText)
-                    .font(.system(.callout, design: .monospaced))
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("task-form-secrets")
-                ForEach(Array(NewTaskForm.secrets(form.secretsText).keys.sorted()), id: \.self) { name in
-                    let item = NewTaskForm.secrets(form.secretsText)[name] ?? ""
-                    HStack(spacing: Spacing.sm) {
-                        Text(verbatim: name).typeStyle(.caption).fontWeight(.medium)
-                        Text(verbatim: "→ \(item)").typeStyle(.caption).foregroundStyle(.secondary)
-                        Spacer(minLength: 0)
-                        SecretStoredStatus(item: item, refreshToken: secretRefresh)
-                        Button("Set value…") {
-                            secretToSet = item; secretValue = ""; showSetSecret = true
-                        }
-                        .controlSize(.small)
-                    }
-                }
-            }
-        }
-        if let error = form.saveError ?? form.problem { StatusText(verbatim: error, style: .error) }
     }
 
     private func field(_ label: Text, @ViewBuilder _ control: () -> some View) -> some View {
@@ -214,6 +162,7 @@ struct NewTaskSheet: View {
         case .cron:
             HStack(alignment: .top, spacing: Spacing.md) {
                 field(Text("Cron expression")) { TextField("Cron expression", text: $form.cron) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 field(Text("Time zone")) {
                     Picker("Time zone", selection: $form.timeZone) {
                         ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text(verbatim: $0).tag($0) }
@@ -222,6 +171,7 @@ struct NewTaskSheet: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .every:
             field(Text("Interval (for example 30m or 6h)")) { TextField("Interval", text: $form.every) }
@@ -286,9 +236,11 @@ struct NewTaskSheet: View {
                     .fixedSize()
                     .accessibilityIdentifier("task-form-runtime")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 field(Text("Image (optional)")) {
                     TextField("Image", text: $form.image).accessibilityIdentifier("task-form-image")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             HintText(
                 "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists."
@@ -307,6 +259,7 @@ struct NewTaskSheet: View {
                 field(Text("Network hosts (optional)")) {
                     TextField("Network hosts", text: $form.network).accessibilityIdentifier("task-form-network")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             sandbox
         }
@@ -336,34 +289,37 @@ struct NewTaskSheet: View {
 
     // MARK: - Check
 
-    /// The check runs the task once on its runner. It proves the tools exist; it does not add the task.
+    /// The check runs the task once on its runner. It proves the tools exist; it does not add the task. The button
+    /// sits at the bottom of the form, under the secret rows.
     private var checkCard: some View {
         Card(
             title: "Check", subtitle: "Runs the task once on its runner, with a probe for each tool it needs.",
             layout: .fill,
-            trailing: {
-                Button("Check", action: check)
-                    .controlSize(.small)
-                    .disabled(!canCheck)
-                    .accessibilityIdentifier("task-form-check")
-            },
             content: {
-                if form.isChecking {
-                    HStack(spacing: Spacing.sm) {
-                        ProgressView().controlSize(.small)
-                        StatusText(text: "Checking on the runner…")
+                VStack(alignment: .leading, spacing: Spacing.md) {
+                    if form.isChecking {
+                        HStack(spacing: Spacing.sm) {
+                            ProgressView().controlSize(.small)
+                            StatusText(text: "Checking on the runner…")
+                        }
+                    } else if let error = form.checkError {
+                        StatusText(verbatim: error, style: .error).textSelection(.enabled)
+                    } else if let report = form.checkReport {
+                        CheckReportCard(report: report, note: TaskText.status(report.runStatus))
+                    } else {
+                        HintText("Not checked yet. A check is a real run, so it can have side effects.")
                     }
-                } else if let error = form.checkError {
-                    StatusText(verbatim: error, style: .error).textSelection(.enabled)
-                } else if let report = form.checkReport {
-                    CheckReportCard(report: report, note: TaskText.status(report.runStatus))
-                } else {
-                    HintText("Not checked yet. A check is a real run, so it can have side effects.")
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button("Check", action: check)
+                            .disabled(!canCheck)
+                            .accessibilityIdentifier("task-form-check")
+                    }
                 }
             })
     }
 
     private var canCheck: Bool {
-        !form.name.isEmpty && !form.command.isEmpty && !form.isChecking && !form.isAnalyzing
+        form.canAdd && !form.isChecking && !form.isAnalyzing
     }
 }

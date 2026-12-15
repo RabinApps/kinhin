@@ -48,15 +48,13 @@ public struct VMTaskExecutor: TaskExecutor {
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
         let task = request.task
         guard task.network.isEmpty else {
-            throw TaskError.runtime(
-                "network: cannot be enforced in a \(task.runtime == .container ? "container" : "Tart VM") (it has no "
-                    + "host allow-list); the task was not run. Remove network:, or use runtime: sandboxed")
+            throw TaskError.runtime(.networkUnsupported(runtime: task.runtime))
         }
         let config: KinhinConfig
         do {
             config = try environment.config()
         } catch {
-            throw TaskError.runtime("could not read the config: \(error.localizedDescription)")
+            throw TaskError.runtime(.configUnreadable(detail: error.localizedDescription))
         }
         // What a killed process left behind is removed before this run asks for room.
         await sweepLeftovers()
@@ -128,8 +126,7 @@ public struct VMTaskExecutor: TaskExecutor {
                 guest.name, ip: address, TaskGuest.prepareScript, timeout: guest.bootTimeout)
             guard ready.succeeded else {
                 throw TaskError.runtime(
-                    "could not reach the guest booted from \(guest.route.image): \(ready.failureExcerpt)\n"
-                        + "The image must be one `kinhin image prepare` built")
+                    .guestUnreachable(image: guest.route.image, detail: ready.failureExcerpt))
             }
             try Task.checkCancellation()
             return VMTaskExecution.start(guest: guest, address: address, request: request, slots: slots)
@@ -144,8 +141,8 @@ public struct VMTaskExecutor: TaskExecutor {
     private func tartGuest(_ task: TaskDefinition, name: String, config: KinhinConfig) async throws -> TaskGuest {
         let tart = try environment.tart(config)
         let image = task.image ?? config.image
-        if let problem = TartBaseImage.problem(with: image) {
-            throw TaskError.runtime("image '\(image)' \(problem)")
+        if let problem = TartBaseImage.problemKind(with: image) {
+            throw TaskError.runtime(.invalidImage(image: image, problem: Self.imageProblem(problem)))
         }
         let isolation = Self.policy(for: task)
         let bootTimeout = config.vmBootTimeout
@@ -184,7 +181,7 @@ public struct VMTaskExecutor: TaskExecutor {
         let pool = config.container?.enabledPools.first
         let image = task.image ?? pool?.image ?? "kinhin-ci-linux"
         guard !image.hasPrefix("-"), !image.contains(where: \.isWhitespace) else {
-            throw TaskError.runtime("image '\(image)' is not an image reference")
+            throw TaskError.runtime(.invalidImageReference(image: image))
         }
         let cpus = pool?.cpus ?? KinhinConfig.ContainerConfig.defaultCPUs
         let memoryGB = pool?.memoryGB ?? KinhinConfig.ContainerConfig.defaultMemoryGB
@@ -218,12 +215,21 @@ public struct VMTaskExecutor: TaskExecutor {
             reservedMemoryGB: config.reserve.memoryGB,
             diskPerVMGB: Capacity.diskPerVMGB(of: config, runtime: runtime), userMax: config.maxRunners)
         guard plan.maxConcurrent > 0 else {
-            throw TaskError.runtime("this Mac has no room for the task's instance: \(plan.bindingConstraint)")
+            throw TaskError.runtime(.noRoom(bindingConstraint: plan.bindingConstraint))
         }
         return plan.maxConcurrent
     }
 
     static func policy(for task: TaskDefinition) -> IsolationPolicy {
         .make(task.isolation == .strict ? .strict : .shared, explicit: true)
+    }
+
+    private static func imageProblem(_ problem: TartBaseImage.Problem) -> TaskRuntimeProblem.ImageProblem {
+        switch problem {
+        case .empty: return .empty
+        case .leadingDash: return .leadingDash
+        case .containsWhitespace: return .containsWhitespace
+        case .invalidDigest: return .invalidDigest
+        }
     }
 }

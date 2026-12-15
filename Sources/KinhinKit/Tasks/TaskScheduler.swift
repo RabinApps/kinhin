@@ -224,16 +224,14 @@ public actor TaskScheduler {
         case .runOnce:
             await start(task, Pending(trigger: .catchUp, scheduledFor: slot))
         case .skip:
-            let plural = count == 1 ? "run" : "runs"
-            let message =
-                "missed \(count) scheduled \(plural) since \(slot.formatted(.iso8601)) while kinhin was not running"
+            let reason = TaskRunReason.missed(count: count, since: slot)
             await record(
                 TaskRunRecord(
                     id: TaskRunRecord.newID(), task: task.name, trigger: .schedule,
                     scheduledFor: slot, startedAt: current, endedAt: current, status: .missed, attempts: 0,
-                    message: message))
+                    reason: reason))
             states[task.name]?.lastStatus = .missed
-            states[task.name]?.lastMessage = message
+            states[task.name]?.lastReason = reason
             states[task.name]?.lastRunAt = current
         }
     }
@@ -255,14 +253,14 @@ public actor TaskScheduler {
     private func start(_ task: TaskDefinition, _ pending: Pending) async {
         let running = !(active[task.name]?.isEmpty ?? true)
         if running, task.concurrency == .forbid {
-            await skip(task, pending, "an earlier run is still going (concurrency: forbid)")
+            await skip(task, pending, .alreadyRunning)
             return
         }
         if isDraining || (running && task.concurrency == .queue) {
             // `forbid` never lines runs up: one held through a drain is enough.
             let limit = task.concurrency == .forbid ? 1 : settings.maxQueued
             guard queue[task.name, default: []].count < limit else {
-                await skip(task, pending, "the queue of waiting runs is full")
+                await skip(task, pending, .queueFull)
                 return
             }
             queue[task.name, default: []].append(pending)
@@ -354,7 +352,7 @@ public actor TaskScheduler {
         state.lastRunID = record.id
         state.lastStatus = record.status
         state.lastRunAt = record.endedAt ?? now()
-        state.lastMessage = record.message
+        state.lastReason = record.reason
         if record.status == .succeeded { state.lastSuccessAt = state.lastRunAt }
         states[task.name] = state
         // A cancelled run is the daemon stopping: do not start the queue behind it.
@@ -370,13 +368,13 @@ public actor TaskScheduler {
         await relayAlerts()
     }
 
-    private func skip(_ task: TaskDefinition, _ pending: Pending, _ why: String) async {
+    private func skip(_ task: TaskDefinition, _ pending: Pending, _ why: TaskRunReason.SkipReason) async {
         let current = now()
         await record(
             TaskRunRecord(
                 id: TaskRunRecord.newID(), task: task.name, trigger: pending.trigger,
                 scheduledFor: pending.scheduledFor, startedAt: current, endedAt: current, status: .skipped,
-                attempts: 0, message: "skipped: \(why)"))
+                attempts: 0, reason: .skipped(why)))
     }
 
     private func record(_ record: TaskRunRecord) async {
@@ -432,7 +430,7 @@ public actor TaskScheduler {
             guard task.notify, !disabled.contains(task.name), let state = states[task.name],
                 let status = state.lastStatus, status.isFailure
             else { return nil }
-            let detail = state.lastMessage ?? status.rawValue
+            let detail = state.lastReason?.englishDescription ?? status.rawValue
             return FleetStatusAlert(source: "task:\(task.name)", message: "task \(task.name): \(detail)")
         }
     }

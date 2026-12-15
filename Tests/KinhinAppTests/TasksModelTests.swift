@@ -63,6 +63,24 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(model.rows.count, 1)
     }
 
+    func testAFailedAddDoesNotSaveTypedSecret() async throws {
+        await add("one")
+        let saved = Locked<[(String, String)]>([])
+        model.saveSecret = { value, item in saved.withLock { $0.append((value, item)) } }
+        model.secretExists = { _ in false }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.name = "one"
+        form.command = "true"
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", value: "typed")]
+
+        await model.addTask()
+
+        XCTAssertNotNil(model.form)
+        XCTAssertNotNil(form.saveError)
+        XCTAssertTrue(saved.withLock { $0.isEmpty }, "a duplicate name must not save the secret")
+    }
+
     func testTheRunModeFollowsTheExecutor() {
         XCTAssertEqual(TaskDefinition(name: "a", run: "true").runMode, .virtualMachine)
         XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .container).runMode, .virtualMachine)
@@ -147,7 +165,7 @@ final class TasksModelTests: XCTestCase {
         let proposed = analysis(file.path)
         model.pickSource = { file }
         model.analyze = { url in
-            guard url == file else { throw TaskError.unreadableSource(url, "wrong file") }
+            guard url == file else { throw TaskError.unreadableSource(url, .readFailed(detail: "wrong file")) }
             return proposed
         }
         model.newTask()
@@ -169,7 +187,7 @@ final class TasksModelTests: XCTestCase {
     func testAFailedAnalysisKeepsTheSheetOpenWithTheReason() async throws {
         let root = self.root!
         model.pickSource = { root }
-        model.analyze = { url in throw TaskError.unsupportedSource(url, "the file is binary") }
+        model.analyze = { url in throw TaskError.unsupportedSource(url, .binary) }
         model.newTask()
         let form = try XCTUnwrap(model.form)
         await model.chooseSource(for: form)
@@ -231,6 +249,149 @@ final class TasksModelTests: XCTestCase {
         await model.checkSelected()
         XCTAssertEqual(model.detailCheck?.runID, "r2")
         XCTAssertFalse(model.isChecking)
+    }
+
+    // MARK: - Environment and secrets
+
+    func testEnvironmentAndSecretsAreSavedForEveryIsolationMode() throws {
+        for (index, mode) in [TaskRunMode.virtualMachine, .sandboxed, .unisolated].enumerated() {
+            let form = NewTaskForm()
+            form.name = "job-\(index)"
+            form.command = "true"
+            form.mode = mode
+            if mode == .unisolated { form.consent = true }
+            form.envRows = [.init(name: "REGION", value: "eu"), .init()]
+            form.secretRows = [.init(name: "API_TOKEN", item: "report-token"), .init()]
+
+            let task = try form.definition()
+            XCTAssertEqual(task.env, ["REGION": "eu"], "env rows apply to \(mode.rawValue)")
+            XCTAssertEqual(task.secrets, ["API_TOKEN": "report-token"], "secret rows apply to \(mode.rawValue)")
+        }
+    }
+
+    func testPartialCredentialRowsBlockAdding() {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "true"
+        form.envRows = [.init(name: "", value: "eu")]
+        XCTAssertNotNil(form.problem, "a value without a variable name is refused")
+        XCTAssertFalse(form.canAdd)
+
+        form.envRows = [.init(name: "REGION", value: "eu")]
+        form.secretRows = [.init(name: "API_TOKEN", item: "", value: "typed")]
+        XCTAssertNotNil(form.problem, "a secret without a Keychain item is refused")
+        XCTAssertFalse(form.canAdd)
+
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", value: "typed")]
+        XCTAssertNil(form.problem)
+        XCTAssertTrue(form.canAdd)
+    }
+
+    func testAddingATaskSavesSecretToKeychainAndNotConfig() async throws {
+        let saved = Locked<[(String, String)]>([])
+        model.saveSecret = { value, item in saved.withLock { $0.append((value, item)) } }
+        model.secretExists = { _ in false }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.name = "job"
+        form.command = "true"
+        form.envRows = [.init(name: "REGION", value: "eu")]
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", value: "super-secret")]
+
+        await model.addTask()
+
+        XCTAssertNil(model.form, "the sheet closes after the task is saved")
+        XCTAssertEqual(form.secretRows.first?.value, "", "the typed value is cleared after it is saved")
+        XCTAssertEqual(saved.withLock { $0.map { $0.1 } }, ["report-token"])
+        let text = try String(contentsOf: config, encoding: .utf8)
+        XCTAssertFalse(text.contains("super-secret"), "the secret value stays out of config.yaml")
+        XCTAssertTrue(text.contains("report-token"))
+        XCTAssertEqual(model.rows.first?.task.secrets["API_TOKEN"], "report-token")
+    }
+
+    func testCheckSavesATypedSecretBeforeRunning() async throws {
+        let events = Locked<[String]>([])
+        model.saveSecret = { _, _ in events.withLock { $0.append("save") } }
+        model.secretExists = { _ in false }
+        model.check = { task in
+            events.withLock { $0.append("check:\(task.secrets["API_TOKEN"] ?? "")") }
+            return TaskCheckReport(
+                task: task.name, runID: "r1", checkedAt: Date(), tools: [], runStatus: .succeeded,
+                runExitCode: 0, logTail: "")
+        }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.name = "deploy"
+        form.command = "echo hi"
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", value: "typed")]
+
+        await model.check(form: form)
+
+        XCTAssertEqual(events.withLock { $0 }, ["save", "check:report-token"])
+        XCTAssertNil(form.checkError)
+        XCTAssertEqual(form.secretRows.first?.value, "", "the typed value is cleared after it is saved")
+    }
+
+    func testCheckDoesNotSaveAnySecretWhenAnotherItemIsMissing() async throws {
+        let saved = Locked<[(String, String)]>([])
+        let checks = Locked<[String]>([])
+        model.saveSecret = { value, item in saved.withLock { $0.append((value, item)) } }
+        model.secretExists = { _ in false }
+        model.check = { task in
+            checks.withLock { $0.append(task.name) }
+            return TaskCheckReport(
+                task: task.name, runID: "r1", checkedAt: Date(), tools: [], runStatus: .succeeded,
+                runExitCode: 0, logTail: "")
+        }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.name = "deploy"
+        form.command = "true"
+        form.secretRows = [
+            .init(name: "A", item: "a", value: "typed"),
+            .init(name: "B", item: "b", value: ""),
+        ]
+
+        await model.check(form: form)
+
+        XCTAssertTrue(saved.withLock { $0.isEmpty }, "a later missing item must not leave an earlier secret saved")
+        XCTAssertTrue(checks.withLock { $0.isEmpty })
+        XCTAssertNotNil(form.checkError)
+    }
+
+    func testAnEmptySecretNeedsAStoredKeychainItem() async throws {
+        model.secretExists = { _ in false }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.name = "job"
+        form.command = "true"
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", value: "")]
+
+        await model.addTask()
+        XCTAssertNotNil(model.form, "the sheet stays open when the item is missing")
+        XCTAssertNotNil(form.saveError)
+        XCTAssertTrue(model.rows.isEmpty)
+
+        model.secretExists = { _ in true }
+        await model.addTask()
+        XCTAssertNil(model.form, "an item already in the Keychain needs no new value")
+        XCTAssertEqual(model.rows.count, 1)
+    }
+
+    func testAKeychainSaveFailureKeepsTheSheetOpen() async throws {
+        model.saveSecret = { _, item in throw TaskError.store(.keychainStoreFailed(item: item, detail: "denied")) }
+        model.secretExists = { _ in false }
+        model.newTask()
+        let form = try XCTUnwrap(model.form)
+        form.name = "job"
+        form.command = "true"
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", value: "typed")]
+
+        await model.addTask()
+
+        XCTAssertNotNil(model.form)
+        XCTAssertNotNil(form.saveError)
+        XCTAssertTrue(model.rows.isEmpty)
     }
 
     func testAStoppedDaemonIsReported() async {

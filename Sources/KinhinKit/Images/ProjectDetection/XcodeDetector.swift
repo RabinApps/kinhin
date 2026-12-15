@@ -18,6 +18,7 @@ enum XcodeDetector {
     struct Signal: Equatable {
         let source: String
         let reason: String
+        var pinnedVersion: String? = nil
     }
 
     static func signals(in reader: ProjectFileReading) throws -> [Signal] {
@@ -29,7 +30,8 @@ enum XcodeDetector {
             }
         }
         if let version = try reader.text(".xcode-version") {
-            out.append(Signal(source: ".xcode-version", reason: "pins Xcode \(version.trimmed())"))
+            let pinned = version.trimmed()
+            out.append(Signal(source: ".xcode-version", reason: "pins Xcode \(pinned)", pinnedVersion: pinned))
         }
         // A package for an Apple platform other than macOS builds with xcodebuild;
         // a macOS-only or Linux-style package builds with plain `swift`.
@@ -47,9 +49,16 @@ enum XcodeDetector {
         return out
     }
 
+    static func requirement(for signals: [Signal]) -> ToolchainDetection.XcodeRequirement {
+        ToolchainDetection.XcodeRequirement(
+            image: recommendedImage,
+            pinnedVersion: signals.first { $0.source == ".xcode-version" }?.pinnedVersion)
+    }
+
     static func recommendation(for signals: [Signal]) -> String {
-        let pin = signals.first { $0.source == ".xcode-version" }.map { " (\($0.reason))" } ?? ""
+        let requirement = requirement(for: signals)
+        let pin = requirement.pinnedVersion.map { " (pins Xcode \($0))" } ?? ""
         return
-            "Full Xcode is needed\(pin) and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as \(recommendedImage)"
+            "Full Xcode is needed\(pin) and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as \(requirement.image)"
     }
 }

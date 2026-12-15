@@ -17,7 +17,7 @@ struct SecretStoredStatus: View {
                 ProgressView().controlSize(.mini)
             }
         }
-        .task(id: refreshToken) { await check() }
+        .task(id: "\(item)#\(refreshToken)") { await check() }
     }
 
     private func check() async {
