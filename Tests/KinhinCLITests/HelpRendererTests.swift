@@ -49,8 +49,8 @@ final class HelpRendererTests: XCTestCase {
         for group in HelpGroup.allCases {
             XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
         }
-        // `task secrets ...` adds two lines (the command plus its wrapped summary), so the budget moves to 123.
-        XCTAssertLessThan(lines.count, 123, "the overview is a command index; details are in per-command help")
+        // 125 lines: the task secrets and the sandbox setup command sets added sections.
+        XCTAssertLessThan(lines.count, 130, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {
@@ -77,7 +77,8 @@ final class HelpRendererTests: XCTestCase {
         XCTAssertGreaterThan(
             HelpRenderer.usageLines(
                 for: CommandCatalog.topLevel("image")!.subcommand(named: "prepare")!, path: ["image", "prepare"]
-            ).count, 1)
+            )
+            .count, 1)
     }
 
     func testWrapBreaksOnWordsAndIndentsContinuations() {

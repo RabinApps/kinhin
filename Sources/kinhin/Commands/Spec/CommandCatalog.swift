@@ -680,6 +680,18 @@ enum CommandCatalog {
             summary: "A separate macOS user for strict sandboxed tasks",
             subcommands: [
                 CommandSpec(
+                    name: "setup",
+                    command: .sandbox,
+                    summary: "Install the sandbox users and their tools (run with sudo)",
+                    flags: [
+                        .value("--users", "N", "How many tasks can run at once (default 2, at most 8)"),
+                        .bool("--dry-run", "Print what it would do as root, and change nothing"),
+                    ],
+                    details: [
+                        "Provisions Node, ripgrep and srt into a system-wide location the sandbox users can read, "
+                            + "then creates the users. One command for the whole setup."
+                    ]),
+                CommandSpec(
                     name: "install",
                     command: .sandbox,
                     summary: "Create the sandbox users (run with sudo)",

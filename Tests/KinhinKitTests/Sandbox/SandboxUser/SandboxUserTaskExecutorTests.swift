@@ -78,7 +78,7 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
 
     func testNotInstalledIsRefusedNamingTheCommand() async throws {
         let why = await refusal(executor(), request())
-        XCTAssertTrue(why.contains("sudo \"$(command -v kinhin)\" sandbox install"), why)
+        XCTAssertTrue(why.contains("sudo \"$(command -v kinhin)\" sandbox setup"), why)
         XCTAssertTrue(why.contains("isolation: shared"), why)
         XCTAssertTrue(scripts.isEmpty, "nothing ran")
     }

@@ -14,7 +14,7 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
         public var busy: Bool
     }
 
-    public static let installCommand = "sudo \"$(command -v kinhin)\" sandbox install"
+    public static let installCommand = "sudo \"$(command -v kinhin)\" sandbox setup"
 
     /// Installs Node, ripgrep and `srt` where the sandbox users can reach them. Every path is spelled out: a Homebrew,
     /// Node or npm in the installing user's home (nvm, `n`, `~/.homebrew`) would install them out of reach.
