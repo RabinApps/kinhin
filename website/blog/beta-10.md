@@ -41,7 +41,7 @@ live and what has not.
 `strict_runners_per_vm` (1 to 8, default 1) lets a `strict` Tart VM host several runners, each its own guest user, so
 `strict` no longer halves the macOS jobs Apple's two-VM limit allows. It is weaker than one job per VM: the jobs share
 the VM's network, temporary directories, disk and kernel, and [Isolation](/guide/isolation#several-strict-runners-in-one-vm)
-says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only.
+says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. **On a macOS guest it is refused in this release:** the network rules that keep one runner user off the other's sockets did not hold when I attacked them, and kinhin refuses a guest it cannot protect. Linux guests run, with a shared network.
 
 ### A separate macOS user for sandboxed tasks
 
@@ -63,6 +63,9 @@ the app ever runs `sudo`. Without the users, a strict sandboxed task is refused;
 - `kinhin task check NAME|PATH` runs the task once and says which of its tools were found or missing.
 - `kinhin task secrets list|check|rotate|delete` and `kinhin task set-secret ITEM --from-file PATH` manage the Keychain
   items behind `secrets:`. A run reads each as a file in `$KINHIN_SECRETS_DIR`, never as an environment variable.
+- The **New task** sheet is one smooth scrolling column: environment variables and secrets are separate rows with masked
+  values and a reveal button while you type, and secrets go to the Keychain. The Tasks flow and sheet are translated
+  into all seven app languages.
 
 ### Install and update
 
@@ -108,8 +111,8 @@ Check these before you update. Each has a one-line way back.
 - **Run, earlier in development:** attacks on the task sandbox, the sandbox user (macOS 26 in a VM), `runner_sandbox`, and
   `strict` Tart and container networking, listed in [what is verified](/guide/isolation#what-is-verified). They
   were not repeated on the release commit.
-- **Not yet:** `strict_runners_per_vm`, attacked on a real macOS or Ubuntu VM. It is checked only against stand-ins, so
-  treat it as weaker than one job per VM until it is.
+- **Run:** `strict_runners_per_vm` on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs. The macOS network rules did not hold, so a macOS guest is refused. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
+- **Not yet:** a macOS network rule for `strict_runners_per_vm` that holds, so macOS guests cannot be shared yet.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** `scripts/hostile.sh` end to end on the release commit.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
