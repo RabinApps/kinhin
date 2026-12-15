@@ -55,7 +55,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             tools = try await environment.tools.resolveTools(environment.requirements, accounts: accounts)
         } catch let error as SandboxError {
             // A refusal: retrying cannot change it.
-            throw TaskError.sandbox(error.localizedDescription)
+            throw TaskError.sandbox(TaskSandboxProblem(error))
         }
         let (slot, darwinTemp) = try await cleanSlot(from: &accounts, timeout: task.timeout)
         let account = slot.account
@@ -66,7 +66,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             return start(script: script, slot: slot)
         } catch {
             await finish(slot)
-            if let error = error as? SandboxError { throw TaskError.sandbox(error.localizedDescription) }
+            if let error = error as? SandboxError { throw TaskError.sandbox(TaskSandboxProblem(error)) }
             throw error
         }
     }
@@ -81,17 +81,24 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             do {
                 slot = try await acquire(accounts, timeout: timeout)
             } catch let error as SandboxError {
-                throw TaskError.sandbox(error.localizedDescription)
+                throw TaskError.sandbox(TaskSandboxProblem(error))
             }
             do {
                 try slot.mark(dirty: true)
                 // Whatever an earlier run left, however it ended, goes before this one sees it.
                 return (slot, try await clean(slot.account))
+            } catch let error as TaskError {
+                accounts.removeAll { $0 == slot.account }
+                guard !accounts.isEmpty else {
+                    await finish(slot)
+                    throw error
+                }
+                Log.warn("sandbox", error.localizedDescription)
             } catch let error as SandboxError {
                 accounts.removeAll { $0 == slot.account }
                 guard !accounts.isEmpty else {
                     await finish(slot)
-                    throw TaskError.sandbox(error.localizedDescription)
+                    throw TaskError.sandbox(TaskSandboxProblem(error))
                 }
                 Log.warn("sandbox", error.localizedDescription)
             }
@@ -102,25 +109,20 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
     func installedAccounts() throws -> [SandboxUserAccount] {
         let manifest = try SandboxUserManifest.load(environment.layout, system: environment.system)
         guard let manifest else {
-            throw SandboxError.separateUser(
-                "isolation: strict with runtime: sandboxed runs as a separate macOS user, which is not installed, so "
-                    + "nothing was run. Install it with: \(SandboxUserStatus.installCommand) (or set isolation: "
-                    + "shared to run in the sandbox as your own user)")
+            throw TaskError.sandbox(.usersNotInstalled(installCommand: SandboxUserStatus.installCommand))
         }
         guard manifest.ownerUID == environment.currentUID else {
-            throw SandboxError.separateUser("the sandbox users are installed for \(manifest.owner), not for you")
+            throw TaskError.sandbox(.usersWrongOwner(owner: manifest.owner))
         }
         // Without these a run could not give up `launchd`, or could not name its own user afterwards.
         guard SandboxUserInstaller.detachProblems(manifest, environment.layout, system: environment.system).isEmpty
         else {
-            throw SandboxError.separateUser(
-                "the sandbox users were installed by an older kinhin, or their files were changed, so nothing was run. "
-                    + "Install again with: \(SandboxUserStatus.installCommand)")
+            throw TaskError.sandbox(.usersNeedReinstall(installCommand: SandboxUserStatus.installCommand))
         }
         let accounts = manifest.accounts(in: environment.layout)
         // The scripts end every process and remove every file of the user they run as.
         guard !accounts.contains(where: { $0.uid == environment.currentUID }) else {
-            throw SandboxError.separateUser("a sandbox user has your own user id; nothing was run")
+            throw TaskError.sandbox(.usersUseYourID)
         }
         return accounts
     }
@@ -236,9 +238,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             try await executor.runAs(account, SandboxUserScripts.clean(account), timeout: Self.cleanTimeout)
         }.value
         guard result.succeeded else {
-            throw SandboxError.separateUser(
-                "could not clean \(account.name) (\(result.failureExcerpt)), so it was not used. Check "
-                    + "`kinhin sandbox status`")
+            throw TaskError.sandbox(.couldNotClean(user: account.name, detail: result.failureExcerpt))
         }
         return SandboxUserScripts.darwinTemp(in: result.stdout)
     }
@@ -283,7 +283,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
                 try await runAs(account, "{\n\(prefix)\(script)\n} </dev/null\n", timeout: 600)
             }
             guard result.succeeded else {
-                throw TaskError.runtime("reading artifacts from the sandbox user failed: \(result.failureExcerpt)")
+                throw TaskError.runtime(.sandboxUserArtifactsUnreadable(detail: result.failureExcerpt))
             }
             return result.stdout
         }

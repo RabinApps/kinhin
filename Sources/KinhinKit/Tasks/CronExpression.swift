@@ -31,13 +31,13 @@ public struct CronExpression: Sendable, Equatable, Hashable {
         let expanded = Self.macros[trimmed.lowercased()] ?? trimmed
         let fields = expanded.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
         guard fields.count == 5 else {
-            throw TaskError.invalidCron("'\(trimmed)' needs 5 fields (minute hour day-of-month month day-of-week)")
+            throw TaskError.invalidCron(.fieldCount(expression: trimmed))
         }
-        minutes = try Self.parseField(fields[0], name: "minute", range: 0...59).sorted()
-        hours = try Self.parseField(fields[1], name: "hour", range: 0...23).sorted()
-        daysOfMonth = try Self.parseField(fields[2], name: "day-of-month", range: 1...31)
-        months = try Self.parseField(fields[3], name: "month", range: 1...12, names: Self.monthNames)
-        let weekdays = try Self.parseField(fields[4], name: "day-of-week", range: 0...7, names: Self.weekdayNames)
+        minutes = try Self.parseField(fields[0], name: .minute, range: 0...59).sorted()
+        hours = try Self.parseField(fields[1], name: .hour, range: 0...23).sorted()
+        daysOfMonth = try Self.parseField(fields[2], name: .dayOfMonth, range: 1...31)
+        months = try Self.parseField(fields[3], name: .month, range: 1...12, names: Self.monthNames)
+        let weekdays = try Self.parseField(fields[4], name: .dayOfWeek, range: 0...7, names: Self.weekdayNames)
         daysOfWeek = Set(weekdays.map { $0 == 7 ? 0 : $0 })
         domRestricted = !fields[2].hasPrefix("*") && !fields[2].hasPrefix("?")
         dowRestricted = !fields[4].hasPrefix("*") && !fields[4].hasPrefix("?")
@@ -45,7 +45,7 @@ public struct CronExpression: Sendable, Equatable, Hashable {
         if domRestricted, !dowRestricted {
             let longest = months.map { Self.longestMonth[$0] ?? 31 }.max() ?? 31
             guard daysOfMonth.contains(where: { $0 <= longest }) else {
-                throw TaskError.invalidCron("'\(trimmed)' never matches a real date")
+                throw TaskError.invalidCron(.neverMatches(expression: trimmed))
             }
         }
     }
@@ -129,7 +129,7 @@ public struct CronExpression: Sendable, Equatable, Hashable {
     ]
 
     private static func parseField(
-        _ field: String, name: String, range: ClosedRange<Int>, names: [String: Int] = [:]
+        _ field: String, name: TaskCronError.Field, range: ClosedRange<Int>, names: [String: Int] = [:]
     ) throws -> Set<Int> {
         var values: Set<Int> = []
         for part in field.split(separator: ",", omittingEmptySubsequences: false) {
@@ -139,23 +139,25 @@ public struct CronExpression: Sendable, Equatable, Hashable {
     }
 
     private static func parsePart(
-        _ part: String, field: String, name: String, range: ClosedRange<Int>, names: [String: Int]
+        _ part: String, field: String, name: TaskCronError.Field, range: ClosedRange<Int>, names: [String: Int]
     ) throws -> Set<Int> {
-        func bad(_ why: String) -> TaskError { .invalidCron("\(name) field '\(field)': \(why)") }
+        func bad(_ problem: TaskCronError.FieldProblem) -> TaskError {
+            .invalidCron(.field(name, field: field, problem: problem))
+        }
         func number(_ raw: String) throws -> Int {
             if let named = names[raw.lowercased()] { return named }
-            guard let value = Int(raw), raw.allSatisfy(\.isNumber) else { throw bad("'\(raw)' is not a number") }
+            guard let value = Int(raw), raw.allSatisfy(\.isNumber) else { throw bad(.notANumber(raw: raw)) }
             guard range.contains(value) else {
-                throw bad("\(value) is outside \(range.lowerBound)-\(range.upperBound)")
+                throw bad(.outOfRange(value: value, lower: range.lowerBound, upper: range.upperBound))
             }
             return value
         }
         let stepParts = part.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard stepParts.count <= 2, let base = stepParts.first, !base.isEmpty else { throw bad("empty or malformed") }
+        guard stepParts.count <= 2, let base = stepParts.first, !base.isEmpty else { throw bad(.emptyOrMalformed) }
         var step = 1
         if stepParts.count == 2 {
             guard let value = Int(stepParts[1]), stepParts[1].allSatisfy(\.isNumber), value >= 1 else {
-                throw bad("step '\(stepParts[1])' must be a positive number")
+                throw bad(.stepNotPositive(raw: stepParts[1]))
             }
             step = value
         }
@@ -164,13 +166,13 @@ public struct CronExpression: Sendable, Equatable, Hashable {
         if base == "*" || base == "?" {
             low = range.lowerBound
             // `7` is only an alias for Sunday: `*` and its steps stop at 6.
-            high = name == "day-of-week" ? 6 : range.upperBound
+            high = name == .dayOfWeek ? 6 : range.upperBound
         } else if base.contains("-") {
             let ends = base.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-            guard ends.count == 2 else { throw bad("malformed range '\(base)'") }
+            guard ends.count == 2 else { throw bad(.malformedRange(base: base)) }
             low = try number(ends[0])
             high = try number(ends[1])
-            guard low <= high else { throw bad("range \(base) runs backwards") }
+            guard low <= high else { throw bad(.rangeRunsBackwards(base: base)) }
         } else {
             low = try number(base)
             // `5/15` means from 5 to the end of the range.

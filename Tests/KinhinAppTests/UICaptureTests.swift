@@ -93,7 +93,9 @@ final class UICaptureTests: MainWindowTestCase {
         for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
             await captureWizard(variant)
         }
-        for variant in variants.prefix(2) { await captureSheets(variant) }
+        for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
+            await captureSheets(variant)
+        }
         captureMenus()
     }
 
@@ -189,8 +191,14 @@ final class UICaptureTests: MainWindowTestCase {
         let form = NewTaskForm()
         form.name = "nightly-backup"
         form.command = "./scripts/backup.sh --target s3"
-        form.envText = "REGION=eu-west-1\nLOG_LEVEL=info"
-        form.secretsText = "API_TOKEN=report-token\nDB_PASSWORD=db-password"
+        form.envRows = [
+            .init(name: "REGION", value: "eu-west-1"),
+            .init(name: "LOG_LEVEL", value: "info"),
+        ]
+        form.secretRows = [
+            .init(name: "API_TOKEN", item: "report-token", value: "token"),
+            .init(name: "DB_PASSWORD", item: "db-password", value: "password"),
+        ]
         return form
     }
 
@@ -343,14 +351,19 @@ final class UICaptureTests: MainWindowTestCase {
         sheets.append(
             (
                 "new-task",
-                AnyView(NewTaskSheet(form: Self.sampleForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+                AnyView(
+                    NewTaskSheet(
+                        form: Self.sampleForm(), add: {}, chooseSource: {}, check: {}, cancel: {},
+                        maxBodyHeight: nil))
             ))
         let unisolated = Self.sampleForm()
         unisolated.mode = .unisolated
         sheets.append(
             (
                 "new-task-none",
-                AnyView(NewTaskSheet(form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}))
+                AnyView(
+                    NewTaskSheet(
+                        form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
         let sandboxed = Self.sampleForm()
         sandboxed.mode = .sandboxed
@@ -358,18 +371,25 @@ final class UICaptureTests: MainWindowTestCase {
         sheets.append(
             (
                 "new-task-sandboxed",
-                AnyView(NewTaskSheet(form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}))
+                AnyView(
+                    NewTaskSheet(
+                        form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
         sheets.append(
             (
                 "new-task-analyzed",
-                AnyView(NewTaskSheet(form: Self.sampleAnalyzedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+                AnyView(
+                    NewTaskSheet(
+                        form: Self.sampleAnalyzedForm(), add: {}, chooseSource: {}, check: {}, cancel: {},
+                        maxBodyHeight: nil))
             ))
         sheets.append(
             (
                 "new-task-not-probed",
                 AnyView(
-                    NewTaskSheet(form: Self.sampleNotProbedForm(), add: {}, chooseSource: {}, check: {}, cancel: {}))
+                    NewTaskSheet(
+                        form: Self.sampleNotProbedForm(), add: {}, chooseSource: {}, check: {}, cancel: {},
+                        maxBodyHeight: nil))
             ))
         for (name, view) in sheets {
             guard onlyPages?.contains("sheet-\(name)") ?? true else { continue }

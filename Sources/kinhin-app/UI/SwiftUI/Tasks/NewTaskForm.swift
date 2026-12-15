@@ -10,6 +10,25 @@ import Observation
 final class NewTaskForm: Identifiable {
     enum Repeat: String, CaseIterable { case cron, every, manual }
 
+    struct EnvRow: Identifiable, Equatable {
+        var id = UUID()
+        var name = ""
+        var value = ""
+    }
+
+    struct SecretRow: Identifiable, Equatable {
+        var id = UUID()
+        var name = ""
+        var item = ""
+        /// The value typed for the Keychain. It stays in this sheet and is never part of `TaskDraft` or the config.
+        var value = ""
+    }
+
+    private struct InvalidInput: LocalizedError {
+        let reason: String
+        var errorDescription: String? { reason }
+    }
+
     var name = ""
     var command = ""
     var repeats = Repeat.cron
@@ -25,10 +44,12 @@ final class NewTaskForm: Identifiable {
     var image = ""
     var profile = SandboxProfile.generic
     var network = ""
-    /// Plain variables, one `NAME=VALUE` per line.
-    var envText = ""
-    /// Secrets, one `NAME=ITEM` per line (file name -> Keychain item).
-    var secretsText = ""
+    /// Plain variables, one row per `NAME=VALUE` entry.
+    var envRows: [EnvRow] = [EnvRow()]
+    /// Secrets, one row per `NAME=ITEM` entry; `value` is saved to the Keychain, not the config.
+    var secretRows: [SecretRow] = [SecretRow()]
+    /// Bumped after the model saves a typed secret, so the row's stored/missing status refreshes.
+    var secretRevision = 0
     var consent = false
     var timeoutMinutes = 30
     var retries = 0
@@ -47,6 +68,16 @@ final class NewTaskForm: Identifiable {
             sandboxUser = nil
         }
     }
+
+    // MARK: - Rows
+
+    func addEnvRow() { envRows.append(EnvRow()) }
+
+    func removeEnvRow(_ id: UUID) { envRows.removeAll { $0.id == id } }
+
+    func addSecretRow() { secretRows.append(SecretRow()) }
+
+    func removeSecretRow(_ id: UUID) { secretRows.removeAll { $0.id == id } }
 
     // MARK: - Source and check
 
@@ -130,8 +161,6 @@ final class NewTaskForm: Identifiable {
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             if profile != .generic { draft.profile = profile.rawValue }
             draft.network = Self.hosts(network)
-            draft.env = Self.env(envText)
-            draft.secrets = Self.secrets(secretsText)
         case .virtualMachine:
             draft.runtime = runtime.rawValue
             let trimmed = image.trimmingCharacters(in: .whitespaces)
@@ -139,6 +168,8 @@ final class NewTaskForm: Identifiable {
         case .unavailable:
             break
         }
+        draft.env = Self.env(envRows)
+        draft.secrets = Self.secrets(secretRows)
         draft.timeout = "\(timeoutMinutes)m"
         draft.retries = retries
         draft.concurrency = concurrency.rawValue
@@ -151,33 +182,57 @@ final class NewTaskForm: Identifiable {
         text.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init).filter { !$0.isEmpty }
     }
 
-    /// Plain variables, one `NAME=VALUE` per line.
-    static func env(_ text: String) -> [String: String] {
+    /// Plain variables from their rows; an empty row is ignored.
+    static func env(_ rows: [EnvRow]) -> [String: String] {
         var result: [String: String] = [:]
-        for line in text.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty, let eq = trimmed.firstIndex(of: "=") else { continue }
-            let key = String(trimmed[..<eq]).trimmingCharacters(in: .whitespaces)
-            let value = String(trimmed[trimmed.index(after: eq)...])
-            if !key.isEmpty { result[key] = value }
+        for row in rows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty else { continue }
+            result[key] = row.value
         }
         return result
     }
 
-    /// Secrets, one `NAME=ITEM` per line.
-    static func secrets(_ text: String) -> [String: String] {
+    /// Secret references from their rows: variable name -> Keychain item. The typed values never go in here.
+    static func secrets(_ rows: [SecretRow]) -> [String: String] {
         var result: [String: String] = [:]
-        for line in text.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty, let eq = trimmed.firstIndex(of: "=") else { continue }
-            let key = String(trimmed[..<eq]).trimmingCharacters(in: .whitespaces)
-            let item = String(trimmed[trimmed.index(after: eq)...]).trimmingCharacters(in: .whitespaces)
-            if !key.isEmpty, !item.isEmpty { result[key] = item }
+        for row in rows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            let item = row.item.trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty, !item.isEmpty else { continue }
+            result[key] = item
         }
         return result
     }
 
-    func definition() throws -> TaskDefinition { try draft().definition() }
+    /// Why a row cannot become an env or secret entry yet, nil when every started row is complete.
+    private var credentialsProblem: String? {
+        for row in envRows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            if key.isEmpty && row.value.isEmpty { continue }
+            if key.isEmpty {
+                return String(
+                    localized: "Each environment variable needs a name.", bundle: .l10n,
+                    comment: "New task form: a value was entered without a variable name")
+            }
+        }
+        for row in secretRows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            let item = row.item.trimmingCharacters(in: .whitespaces)
+            if key.isEmpty && item.isEmpty && row.value.isEmpty { continue }
+            if key.isEmpty || item.isEmpty {
+                return String(
+                    localized: "Each secret needs a name and a Keychain item.", bundle: .l10n,
+                    comment: "New task form: a secret row is missing its variable name or Keychain item")
+            }
+        }
+        return nil
+    }
+
+    func definition() throws -> TaskDefinition {
+        if let credentialsProblem { throw InvalidInput(reason: credentialsProblem) }
+        return try draft().definition()
+    }
 
     /// Why the task cannot be added yet, nil when it can. Empty fields say nothing until typed into.
     var problem: String? {
@@ -186,7 +241,7 @@ final class NewTaskForm: Identifiable {
             _ = try definition()
             return nil
         } catch {
-            return error.localizedDescription
+            return TaskErrorText.message(for: error)
         }
     }
 

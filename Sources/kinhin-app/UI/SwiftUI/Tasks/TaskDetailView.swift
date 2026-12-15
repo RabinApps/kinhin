@@ -69,7 +69,7 @@ struct TaskDetailView: View {
     @ViewBuilder
     private var failureBanner: some View {
         if let run = model.detail.runs.first, run.status == .failed || run.status == .timedOut {
-            let banner = Banner(verbatim: run.message ?? TaskText.status(run.status), kind: .error)
+            let banner = Banner(verbatim: TaskRunText.message(for: run) ?? TaskText.status(run.status), kind: .error)
             if canRun {
                 banner.action("Retry") { Task { await model.runNow(row.id) } }
             } else {
@@ -186,7 +186,7 @@ struct TaskDetailView: View {
             content: {
                 if model.detail.log.isEmpty {
                     StatusText(
-                        verbatim: run.message
+                        verbatim: TaskRunText.message(for: run)
                             ?? String(
                                 localized: "No output.", bundle: .l10n, comment: "A task run that printed nothing"))
                 } else {

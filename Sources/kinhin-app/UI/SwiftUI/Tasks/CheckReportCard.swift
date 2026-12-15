@@ -11,7 +11,7 @@ struct CheckReportCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: Spacing.sm) {
-                Chip(verbatim: report.summary, tone: report.succeeded ? .ok : .error, wraps: true)
+                Chip(verbatim: TaskCheckText.summary(for: report), tone: report.succeeded ? .ok : .error, wraps: true)
                 Spacer(minLength: 0)
                 // The note is one short word or a date: it keeps one line, so the chip gets the rest of the width.
                 HintText(verbatim: note).fixedSize(horizontal: true, vertical: false)
@@ -24,7 +24,7 @@ struct CheckReportCard: View {
                             if let version = tool.version {
                                 Text(verbatim: version).typeStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            Chip(verbatim: tool.state.rawValue, tone: Self.tone(tool.state))
+                            Chip(verbatim: TaskCheckText.toolState(tool.state), tone: Self.tone(tool.state))
                         }
                     })
             }
