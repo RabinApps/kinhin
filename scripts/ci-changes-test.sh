@@ -50,6 +50,9 @@ expect true "" false Package.swift
 expect true "" false Package.resolved
 expect true "" false scripts/check.sh
 expect true "" false .github/workflows/ci.yml
+expect false "" false .github/workflows/codeql.yml
+expect false "" false .github/workflows/e2e.yml .github/workflows/video.yml
+expect true "" false .github/workflows/codeql.yml .github/workflows/ci.yml
 expect true "" false templates/mobile/App.swift
 expect true "" false Tests/Fixtures/x.json
 expect true "" false some-new-top-level-file.txt
@@ -111,6 +114,7 @@ expect_jobs false true false LICENSE
 expect_jobs false false false Sources/kinhin/Main.swift
 expect_jobs true true true Sources/KinhinKit/Core/Thing.swift
 expect_jobs true true true .github/workflows/ci.yml
+expect_jobs false false false .github/workflows/codeql.yml
 expect_jobs true true true scripts/ci-changes.sh
 expect_jobs true true true some-new-top-level-file.txt
 expect_jobs true false false video/themes/dark.json
