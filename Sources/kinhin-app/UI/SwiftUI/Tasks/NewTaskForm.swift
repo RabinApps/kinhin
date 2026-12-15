@@ -43,10 +43,13 @@ final class NewTaskForm: Identifiable {
     var mode = TaskRunMode.virtualMachine {
         didSet {
             // None runs as your user, where another job can read the environment, so env secrets are not allowed.
-            guard mode == .unisolated else { return }
+            guard !allowsEnvSecrets else { return }
             for index in secretRows.indices { secretRows[index].env = false }
         }
     }
+    /// Whether the chosen mode permits a secret as an environment variable. Only VM and Sandboxed produce
+    /// `isolation: strict`; None produces `isolation: none`.
+    var allowsEnvSecrets: Bool { (mode == .unisolated ? TaskIsolation.none : .strict).allowsEnvSecrets }
     /// The runtime a VM task uses. The sandbox and unisolated modes decide their own.
     var runtime = TaskRuntimeKind.tart
     var image = ""

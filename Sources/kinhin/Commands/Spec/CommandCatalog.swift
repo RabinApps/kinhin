@@ -745,7 +745,10 @@ enum CommandCatalog {
                         .value("--concurrency", "MODE", "forbid (default), queue or allow"),
                         .value("--missed", "MODE", "skip (default) or run-once"),
                         .value("--env", "NAME=VALUE", "An environment variable (repeatable)"),
-                        .value("--secret", "NAME=ITEM", "A secret file NAME from a Keychain item (repeatable)"),
+                        .value(
+                            "--secret", "NAME=ITEM",
+                            "A secret file NAME from a Keychain item (repeatable); add env: true in config.yaml to also export it"
+                        ),
                         .value("--network", "HOST", "A host the task may reach (repeatable)"),
                         .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
                         .bool("--no-notify", "Do not alert when a run fails or is missed"),
@@ -754,8 +757,9 @@ enum CommandCatalog {
                     details: [
                         "A task with neither --cron nor --every is ad hoc: it runs only on kinhin task run. "
                             + "The edit is validated like the whole config before it is written.",
-                        "Each secret is an owner-only file the run reads, not an environment variable: "
-                            + "cat \"$KINHIN_SECRETS_DIR/NAME\".",
+                        "Each secret is an owner-only file the run reads: "
+                            + "cat \"$KINHIN_SECRETS_DIR/NAME\". A secrets: entry written in config.yaml as "
+                            + "{value: ITEM, env: true} also exports $NAME for the run; it needs isolation strict.",
                     ]),
                 CommandSpec(
                     name: "analyze",
@@ -835,7 +839,8 @@ enum CommandCatalog {
                     details: [
                         "ITEM is the Keychain item a task's secrets: entry names. The value is read from a hidden "
                             + "prompt, or from stdin with --token-stdin, or from a file with --from-file; it never goes on a command line.",
-                        "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run.",
+                        "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run. A secrets: "
+                            + "entry with env: true in config.yaml also exports it as $NAME; that needs isolation strict.",
                     ]),
                 CommandSpec(
                     name: "secrets",

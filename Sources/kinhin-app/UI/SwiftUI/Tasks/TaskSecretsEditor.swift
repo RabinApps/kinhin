@@ -14,10 +14,8 @@ struct TaskSecretsEditor: View {
             layout: .fill
         ) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                if form.mode == .unisolated {
-                    HintText(
-                        "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment."
-                    )
+                if !form.allowsEnvSecrets {
+                    HintText(verbatim: envHelp)
                 }
                 if !form.secretRows.isEmpty {
                     HStack(spacing: Spacing.sm) {
@@ -53,7 +51,7 @@ struct TaskSecretsEditor: View {
                             .labelsHidden()
                             .toggleStyle(.checkbox)
                             .frame(width: 30, alignment: .leading)
-                            .disabled(form.mode == .unisolated)
+                            .disabled(!form.allowsEnvSecrets)
                             .help(envHelp)
                             .accessibilityLabel(Text("Also set as an environment variable"))
                             Group {
@@ -88,13 +86,16 @@ struct TaskSecretsEditor: View {
         }
     }
 
-    /// What the Env toggle does, or why it is disabled under None.
+    /// What the Env toggle does, or why it is disabled under None. The same sentence is the hint above the rows.
     private var envHelp: String {
-        if form.mode == .unisolated {
+        if !form.allowsEnvSecrets {
             return String(
-                localized: "Env needs Isolation VM or Sandboxed",
-                comment: ".help on a disabled Env toggle in TaskSecretsEditor when isolation is none")
+                localized:
+                    "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment.",
+                bundle: .l10n,
+                comment: "Secrets card hint and Env tooltip when isolation is none")
         }
-        return String(localized: "Also set as an environment variable", comment: ".help in TaskSecretsEditor")
+        return String(
+            localized: "Also set as an environment variable", bundle: .l10n, comment: ".help in TaskSecretsEditor")
     }
 }

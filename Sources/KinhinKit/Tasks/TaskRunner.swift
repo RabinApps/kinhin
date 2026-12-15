@@ -148,8 +148,17 @@ public struct TaskRunner: Sendable {
         // A secret with `env: true` is also exported as the variable it is named after, so programs that read
         // their settings from the environment run unchanged. The file is still written either way.
         var environment = task.env
-        for (name, secret) in task.secrets where secret.env {
-            if let value = secretValues[name] { environment[name] = value }
+        for (name, secret) in task.secrets.sorted(by: { $0.key < $1.key }) where secret.env {
+            guard let value = secretValues[name] else { continue }
+            guard !value.contains("\0") else {
+                return .failed(
+                    .couldNotStart(
+                        detail:
+                            "secret \(name) contains a NUL byte and cannot be an environment variable; remove env: true "
+                            + "to use it as a file only"),
+                    retryable: false)
+            }
+            environment[name] = value
         }
         let execution: any TaskExecution
         do {

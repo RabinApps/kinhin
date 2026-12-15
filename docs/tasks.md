@@ -115,7 +115,8 @@ npm test   # reads process.env.DATABASE_URL
 ```
 
 `value: db-url` is the Keychain item name stored with `kinhin task set-secret db-url`; the secret itself is never in
-the config. In the New Task sheet and a task's detail view, the **Env** toggle sets `env: true` on existing rows.
+the config. In the New Task sheet, the **Env** toggle sets `env: true` on a secret row, and is disabled when Isolation
+is None. A saved task's detail view shows **Also an env var** on its env secrets; edit `config.yaml` to change them.
 
 The directory is `0700` and each file `0600`. A file holds the Keychain value byte for byte, with no newline added.
 The files are removed when the run ends. With `env: true`, the value is exported as `$NAME` (the entry's name) for the

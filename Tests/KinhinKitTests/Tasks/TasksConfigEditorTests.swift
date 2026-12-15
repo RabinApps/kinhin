@@ -91,7 +91,22 @@ final class TasksConfigEditorTests: XCTestCase {
         ]
         let task = try draft.definition()
         let added = try TasksConfigEditor.inserting(task, into: "labels: [self-hosted]\n")
-        XCTAssertTrue(added.contains("DATABASE_URL:\n        value: db-url\n        env: true"), added)
+        XCTAssertTrue(added.contains("DATABASE_URL:\n        value: \"db-url\"\n        env: true"), added)
+        XCTAssertTrue(added.contains("API_TOKEN: \"report-token\""), added)
+        XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
+    }
+
+    func testSecretItemsThatYAMLCouldReadAsOtherTypesRoundTrip() throws {
+        var draft = TaskDraft()
+        draft.name = "deploy"
+        draft.run = "npm test"
+        draft.secrets = [
+            "PLAIN": TaskSecret(value: "true"),
+            "NUMERIC": TaskSecret(value: "123"),
+            "ENV_ITEM": TaskSecret(value: "null", env: true),
+        ]
+        let task = try draft.definition()
+        let added = try TasksConfigEditor.inserting(task, into: "tasks: []\n")
         XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
     }
 }

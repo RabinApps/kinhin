@@ -143,7 +143,7 @@ extension ConfigLoader {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")
             }
         }
-        if let name = task.secrets.filter({ $0.value.env }).keys.sorted().first, task.isolation != .strict {
+        if let name = task.secrets.filter({ $0.value.env }).keys.sorted().first, !task.isolation.allowsEnvSecrets {
             throw ConfigError.invalid(
                 "\(key).secrets.\(name): env: true needs isolation strict, because under isolation "
                     + "\(task.isolation.rawValue) another job of your user can read the environment")

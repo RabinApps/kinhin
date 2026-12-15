@@ -184,6 +184,32 @@ final class TaskRunnerTests: XCTestCase {
         XCTAssertTrue(log.contains("[REDACTED]"), log)
     }
 
+    func testAnEnvSecretWithNulFailsWithoutStartingAndIsNotRetried() async throws {
+        let executor = FakeTaskExecutor()
+        let (runner, _) = harness(executor, secrets: ["key-item": "bad\0value"])
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.retries = 3
+                $0.secrets = ["API_KEY": TaskSecret(value: "key-item", env: true)]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("NUL"), record.message ?? "")
+        XCTAssertTrue(executor.requests.isEmpty)
+    }
+
+    func testAFileOnlySecretWithNulStillRuns() async throws {
+        let executor = FakeTaskExecutor()
+        let (runner, _) = harness(executor, secrets: ["key-item": "bad\0value"])
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.secrets = ["API_KEY": TaskSecret(value: "key-item")]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(executor.requests.first?.secrets, ["API_KEY": "bad\0value"])
+    }
+
     func testAnExecutorThatCannotStartFailsTheRunAndRetriesTransientOnes() async throws {
         let executor = FakeTaskExecutor(.init(startError: ShellError.launchFailed("no VM")), .init())
         let record = await harness(executor).runner.run(task { $0.retries = 1 }, trigger: .manual)

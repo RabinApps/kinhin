@@ -8,6 +8,11 @@ public enum TaskIsolation: String, Codable, Sendable, CaseIterable {
     case shared
     /// The host itself, no isolation.
     case none
+
+    /// Whether a task with this isolation can export a secret as an environment variable. Only `strict` keeps the
+    /// environment inside its own VM, container or sandbox user; `shared` and `none` run as your user, where another
+    /// job of your user can read the environment.
+    public var allowsEnvSecrets: Bool { self == .strict }
 }
 
 /// What a task does when a slot comes due while an earlier run of it is still going.

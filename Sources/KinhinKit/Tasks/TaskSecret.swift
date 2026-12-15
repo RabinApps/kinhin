@@ -18,7 +18,7 @@ public struct TaskSecret: Codable, Sendable, Equatable {
         self.env = env
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable {
+    private enum CodingKeys: String, CodingKey {
         case value, env
     }
 
@@ -46,11 +46,12 @@ public struct TaskSecret: Codable, Sendable, Equatable {
             return
         }
         let fields = try decoder.container(keyedBy: AnyKey.self)
-        if let unknown = fields.allKeys.first(where: { CodingKeys(rawValue: $0.stringValue) == nil }) {
+        let unknown = fields.allKeys.map(\.stringValue).sorted().first { CodingKeys(rawValue: $0) == nil }
+        if let unknown, let key = AnyKey(stringValue: unknown) {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(
-                    codingPath: fields.codingPath + [unknown],
-                    debugDescription: "unknown key '\(unknown.stringValue)': use value and env"))
+                    codingPath: fields.codingPath + [key],
+                    debugDescription: "unknown key '\(unknown)': use value and env"))
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         value = try container.decode(String.self, forKey: .value)
