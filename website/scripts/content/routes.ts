@@ -63,8 +63,11 @@ export function routeFor(src: string): string | undefined {
   if (m) return m[1]
   if (unpublished.has(src)) return undefined
   if (docRenames[src]) return docRenames[src]
-  m = /^docs\/(forges\/)?([^/]+)\.md$/.exec(src)
-  if (m) return `guide/${m[1] ?? ''}${m[2]}`
+  m = /^docs\/(forges\/|isolation\/)?([^/]+)\.md$/.exec(src)
+  if (m) {
+    const prefix = m[1] ? m[1].replace(/\/$/, '') + '/' : ''
+    return `guide/${prefix}${m[2]}`
+  }
   return undefined
 }
 
@@ -82,9 +85,10 @@ export function collect(root: string): Source[] {
   const files = [
     'website/index.md',
     ...['guide', 'cli', 'blog', 'search'].flatMap((d) => mdIn(root, `website/${d}`)),
-    ...websiteGuideSubfolders.flatMap((folder) => mdIn(root, `website/guide/${folder}`)),
+    ...[...websiteGuideSubfolders].flatMap((folder) => mdIn(root, `website/guide/${folder}`)),
     ...mdIn(root, 'docs'),
     ...mdIn(root, 'docs/forges'),
+    ...mdIn(root, 'docs/isolation'),
   ].filter((f) => existsSync(path.join(root, f)))
   const byRoute = new Map<string, Source>()
   for (const src of files) {

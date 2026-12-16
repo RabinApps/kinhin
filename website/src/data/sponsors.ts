@@ -28,6 +28,8 @@ export const contributors: Contributor[] = [
   // Example:
   // { sponsor: { name: "Acme Corp", url: "https://acme.example", blurb: "Runs CI on kinhin" }, project: null },
   // { sponsor: null, project: { name: "MyProject", url: "https://myproject.example", blurb: "Uses kinhin for CI" } },
+  { sponsor: null, project: { name: "SupDesk", url: "https://supdesk.app", blurb: "Feedback and support console for solo founders, devs and small teams" } },
+  { sponsor: null, project: { name: "trimtest", url: "https://trimtest.dev", blurb: "macOS CI testing platform" } },
 ];
 
 /** Companies that sponsor kinhin. Mirrors `SupportLinks.sponsors`. */
