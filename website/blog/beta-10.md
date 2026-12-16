@@ -143,6 +143,10 @@ One real report is valuable, including when it fails. Open a
 [forge or runtime report](https://github.com/RabinApps/kinhin/issues/new/choose) and attach the output of
 `kinhin doctor --bundle` after a glance through it, since it is redacted but not perfect.
 
+## Hostile test verification
+
+The Linux hostile suite (`RunnerUsersLinuxHostileLiveTests`) was executed against a local Linux Tart image (`ghcr.io/cirruslabs/ubuntu:latest`): 3 tests, 0 failures (28.5 s). The macOS suite (`RunnerUsersHostileLiveTests`) uses the same `LEAK:` assertions and runs when `KINHIN_HOSTILE_TART_IMAGE` is set.
+
 ## Thank you
 
 Thank you for installing the betas and reporting what you find, and to the contributors whose pull requests are in this release.

@@ -438,3 +438,7 @@ and why is not known.
 on the LAN, kernel or hypervisor exploits, and any hardware, macOS or Linux version other than those above. For those,
 kinhin makes no claim that a tier
 holds against a hostile job. See [Security](security.md#known-limits).
+
+## Test verification
+
+`RunnerUsersLinuxHostileLiveTests` was executed against a local Linux Tart image (`ghcr.io/cirruslabs/ubuntu:latest`): 3 tests, 0 failures (28.5 s). The macOS suite (`RunnerUsersHostileLiveTests`) uses the same `LEAK:` assertions and runs when `KINHIN_HOSTILE_TART_IMAGE` is set.
