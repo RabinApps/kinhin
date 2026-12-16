@@ -53,9 +53,6 @@ extension RunnerBootstrap {
             block drop in quick on lo0 proto { tcp udp } from any to \(runnerNetworkProxyV6)
             pass quick on lo0 proto { tcp udp } from any to any
             """
-        let ruleLines = proxyRules
-        let anchor = runnerNetworkAnchor
-        let gatekeeperSource = runnerNetworkGatekeeperSource
         return #"""
             # strict_runners_per_vm: a runner user may not connect to a socket another runner user owns.
             kinhin_net_fail() {
@@ -68,10 +65,10 @@ extension RunnerBootstrap {
             else
               PATH="$PATH:/sbin:/usr/sbin"
             \#(uidLines)
-              kinhin_gatekeeper_ready="${KINHIN_NETGATE_READY_FILE:-/var/run/kinhin-netgate.ready}"
+              kinhin_gatekeeper_ready="${KINHIN_NETGATE_READY_FILE:-\#(runnerNetworkGatekeeperReadyPath)}"
               rm -f "$kinhin_gatekeeper_ready"
               tee \#(runnerNetworkGatekeeperPath) >/dev/null <<'KINHIN_NETGATE'
-            \#(gatekeeperSource)
+            \#(runnerNetworkGatekeeperSource)
             KINHIN_NETGATE
               chmod 755 \#(runnerNetworkGatekeeperPath)
               tee \#(runnerNetworkGatekeeperPlistPath) >/dev/null <<'KINHIN_PLIST'
@@ -104,17 +101,17 @@ extension RunnerBootstrap {
               ifconfig lo0 inet6 alias \#(runnerNetworkProxyV6)
 
               kinhin_rules="$(cat <<KINHIN_PF
-            \#(ruleLines)
+            \#(proxyRules)
             KINHIN_PF
             )"
               sudo -n pfctl -f /etc/pf.conf >/dev/null 2>&1 || kinhin_net_fail "could not load /etc/pf.conf"
               sudo -n pfctl -E >/dev/null 2>&1 || kinhin_net_fail "could not enable pf"
-              printf '%s\n' "$kinhin_rules" | sudo -n pfctl -a \#(anchor) -f - >/dev/null 2>&1 || kinhin_net_fail "pf refused the rules"
-              kinhin_loaded="$(sudo -n pfctl -a \#(anchor) -sr 2>/dev/null)"
+              printf '%s\n' "$kinhin_rules" | sudo -n pfctl -a \#(runnerNetworkAnchor) -f - >/dev/null 2>&1 || kinhin_net_fail "pf refused the rules"
+              kinhin_loaded="$(sudo -n pfctl -a \#(runnerNetworkAnchor) -sr 2>/dev/null)"
               printf '%s\n' "$kinhin_loaded" | grep -q 'pass quick on lo0' || kinhin_net_fail "proxy rules are not loaded"
 
               # Verify the behaviour pf is believed to have: own loopback works, a sibling's does not.
-              kinhin_marker="kinhin-probe-"; kinhin_marker="${kinhin_marker}listener"
+              kinhin_marker="kinhin-probe-listener"
               kinhin_listen() {
                 sudo -n -u "$1" perl -MIO::Socket::INET -e 'alarm 40; my $s = IO::Socket::INET->new(Listen => 8, LocalAddr => $ARGV[0], LocalPort => $ARGV[1], ReuseAddr => 1) or exit 2; while (my $c = $s->accept) { print $c "kinhin\n"; close $c }' "$2" "$3" "$kinhin_marker" >/dev/null 2>&1 &
               }
