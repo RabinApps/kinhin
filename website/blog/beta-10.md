@@ -7,7 +7,7 @@ aside: false
 
 # Beta 10: strict isolation by default, sandbox users for tasks, and several strict runners in one VM
 
-_Tuesday, December 15, 2026 · Alex Rabin_
+_Wednesday, December 16, 2026 · Alex Rabin_
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the
