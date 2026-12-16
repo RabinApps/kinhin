@@ -14,10 +14,7 @@ import path from 'node:path'
  */
 
 /** `docs/` pages the site does not publish: links to them go to GitHub instead. */
-export const unpublished = new Set([
-  'docs/app.md',
-  'docs/adding-a-forge.md',
-])
+export const unpublished = new Set(['docs/app.md', 'docs/adding-a-forge.md'])
 
 export interface Source {
   /** Repo-relative path, e.g. `docs/why.md`. */
@@ -31,9 +28,36 @@ const docRenames: Record<string, string> = {
   'docs/forges/README.md': 'guide/forges/overview',
 }
 
+/** Site-only subfolders that live under `website/guide/` and reuse the parent route as a prefix. */
+export const websiteGuideSubfolders = new Set(['architecture-diagrams'])
+
+const websiteGuideSubfolderRoutes: Record<string, string> = {
+  'architecture-diagrams': 'guide/architecture-diagrams',
+}
+
 export function routeFor(src: string): string | undefined {
   if (src === 'website/index.md') return ''
-  let m = /^website\/(guide|cli|blog)\/([^/]+)\.md$/.exec(src)
+  if (src.startsWith('website/guide/')) {
+    const sub = src.slice('website/guide/'.length)
+    const slash = sub.indexOf('/')
+    const folder = slash < 0 ? sub : sub.slice(0, slash)
+    const page = slash < 0 ? sub : sub.slice(slash + 1)
+    const root = websiteGuideSubfolderRoutes[folder]
+    if (root) {
+      if (page.endsWith('.md')) {
+        const name = page.slice(0, -3)
+        return name === 'index' ? root : `${root}/${name}`
+      }
+      return undefined
+    }
+    // top-level website/guide/X.md
+    if (slash < 0 && page.endsWith('.md')) {
+      const name = page.slice(0, -3)
+      return name === 'index' ? 'guide' : `guide/${name}`
+    }
+    return undefined
+  }
+  let m = /^website\/(cli|blog)\/([^/]+)\.md$/.exec(src)
   if (m) return m[2] === 'index' ? m[1] : `${m[1]}/${m[2]}`
   m = /^website\/search\/([^/]+)\.md$/.exec(src)
   if (m) return m[1]
@@ -58,6 +82,7 @@ export function collect(root: string): Source[] {
   const files = [
     'website/index.md',
     ...['guide', 'cli', 'blog', 'search'].flatMap((d) => mdIn(root, `website/${d}`)),
+    ...websiteGuideSubfolders.flatMap((folder) => mdIn(root, `website/guide/${folder}`)),
     ...mdIn(root, 'docs'),
     ...mdIn(root, 'docs/forges'),
   ].filter((f) => existsSync(path.join(root, f)))
