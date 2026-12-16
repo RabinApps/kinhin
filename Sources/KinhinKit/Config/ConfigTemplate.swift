@@ -255,6 +255,17 @@ extension ConfigLoader {
         # `kinhin auth add|list|remove` and `kinhin auth set --account NAME`.
         # Gitea-family labels let jobs opt in via runs-on: (e.g. macos:host).
 
+        # Optional: shared ETA datastore and estimator. When off, the daemon
+        # answers ETA calls with an empty store and the CLI reports nothing.
+        # The store keeps finished-job timings in Application Support/kinhin/eta.sqlite
+        # (no credentials; reads and writes run off the main queue). Use it to
+        # estimate how long the queued jobs will take to clear.
+        # eta:
+        #   enabled: false              # on | off
+        #   lookback_days: 30           # 1-365: days of finished-job history to sample
+        #   max_samples: 2000           # 10-10000: samples the store keeps
+        #   min_samples: 20             # 1-500: samples needed before an ETA is usable
+
         # Optional: route repos and workflows to different execution runtimes.
         # macOS jobs need Tart VMs; Linux jobs can run in Apple-container
         # microVMs, Docker containers, or full Tart Linux VMs. A tart fleet can
