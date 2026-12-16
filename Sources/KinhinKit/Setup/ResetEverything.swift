@@ -11,6 +11,8 @@ public enum ResetScope: String, CaseIterable, Sendable {
     /// Stops the fleet and removes the daemon LaunchAgent (both labels).
     /// Everything else is kept.
     case daemon
+    /// Removes the kinhin sandbox users (macOS only). Everything else is kept.
+    case sandbox
     /// Everything: both scopes above plus all tart VMs (runner and scratch),
     /// every baked image, the toolchain cache and the whole support directory.
     case all
@@ -19,6 +21,7 @@ public enum ResetScope: String, CaseIterable, Sendable {
         switch self {
         case .config: return "Config & credentials"
         case .daemon: return "Daemon"
+        case .sandbox: return "Sandbox users"
         case .all: return "Everything"
         }
     }
@@ -32,6 +35,9 @@ public enum ResetScope: String, CaseIterable, Sendable {
         case .daemon:
             return
                 "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it."
+        case .sandbox:
+            return
+                "Remove the kinhin sandbox users (kinhin-sandbox-*) and their home directories. Everything else is kept; `kinhin sandbox setup` recreates them."
         case .all:
             return
                 "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache."
@@ -40,10 +46,10 @@ public enum ResetScope: String, CaseIterable, Sendable {
 
     /// Whether the scope erases the config and credentials (and so resets the
     /// app's preferences and login item with them).
-    public var includesConfig: Bool { self != .daemon }
+    public var includesConfig: Bool { self == .config || self == .all }
 
     /// Whether the scope touches the daemon installation.
-    var includesDaemon: Bool { self != .config }
+    var includesDaemon: Bool { self == .daemon || self == .all }
 }
 
 /// What a reset will remove, in the order ``ResetEverything/execute`` removes
@@ -294,6 +300,29 @@ public enum ResetEverything {
                 try await Daemon.stopAndUninstall(shell: shell)
             }
             report.completed.append("removed the daemon LaunchAgent")
+        }
+
+        // 2b. Remove the sandbox users (macOS only).
+        if plan.scope == .sandbox || plan.scope == .all {
+            #if os(macOS)
+            do {
+                let installer = SandboxUserInstaller(system: LiveSandboxUserSystem())
+                let uninstallPlan = try installer.uninstallPlan()
+                if uninstallPlan.steps.isEmpty {
+                    report.completed.append("no sandbox users installed")
+                } else {
+                    // Requires root; attempt via sudo.
+                    let result = try await shell.run(["sudo", "kinhin", "sandbox", "uninstall"], cwd: nil, timeout: 120)
+                    if result.exitCode == 0 {
+                        report.completed.append("removed the sandbox users")
+                    } else {
+                        report.leftBehind.append("sandbox users could not be removed: \(result.stderr)")
+                    }
+                }
+            } catch {
+                report.leftBehind.append("sandbox users could not be removed: \(error.localizedDescription)")
+            }
+            #endif
         }
 
         // 3. VMs, images, toolchain cache (the "everything" scope). One bad VM

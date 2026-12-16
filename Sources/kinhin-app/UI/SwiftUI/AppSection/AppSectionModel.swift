@@ -280,13 +280,52 @@ final class AppSectionModel {
     /// The last thing the reset said (progress, success, failure).
     private(set) var resetLine = StatusLine(text: "")
 
+    /// Uninstalls the kinhin sandbox users (macOS only).
+    func uninstallSandbox() {
+        // Best-effort: run `kinhin sandbox uninstall` via the shell.
+        Task {
+            do {
+                let shell = Shell()
+                let result = try await shell.run(["sudo", "kinhin", "sandbox", "uninstall"])
+                if result.succeeded {
+                    resetLine = StatusLine(text: "Sandbox users removed")
+                } else {
+                    resetLine = StatusLine(text: "Sandbox uninstall failed: \(result.stderr)")
+                }
+            } catch {
+                resetLine = StatusLine(text: "Sandbox uninstall failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
     /// The card's entry point: pick a scope, then confirm twice. The busy
     /// state is set synchronously (before the Task), so a fast second click
     /// is ignored and observers never see a window where a reset is running
     /// but the card still looks idle.
+    /// On macOS, confirms that the "everything" scope also removes the
+    /// sandbox users. Returns true when the user agrees (or on non-macOS
+    /// where there is nothing to remove).
+    func confirmSandboxForAll() -> Bool {
+        #if os(macOS)
+        return AlertKit.confirm(
+            title: String(localized: "Remove sandbox users too?", bundle: .l10n, comment: "Reset sandbox confirmation title"),
+            message: String(localized: "The \"Everything\" scope also removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. This cannot be undone.", bundle: .l10n, comment: "Reset sandbox confirmation body"),
+            confirmTitle: String(localized: "Remove them", bundle: .l10n, comment: "Reset sandbox confirmation button"),
+            style: .warning,
+            destructive: true)
+        #else
+        return true
+        #endif
+    }
+
     func resetClicked() {
         guard !resetBusy else { return }
         guard let scope = chooseResetScope() else { return }
+        // On macOS, the "everything" scope also removes the sandbox users;
+        // confirm that explicitly before proceeding.
+        if scope == .all && !confirmSandboxForAll() {
+            return
+        }
         resetBusy = true
         resetLine = StatusLine(
             text: String(

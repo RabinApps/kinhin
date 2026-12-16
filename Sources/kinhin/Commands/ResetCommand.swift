@@ -127,6 +127,8 @@ enum ResetCommand {
                 "kinhin has been reset — the next command re-creates a starter config; store a token with `kinhin auth set`"
         case .daemon:
             return "daemon removed — `kinhin daemon install` reinstalls it"
+        case .sandbox:
+            return "sandbox users removed — `kinhin sandbox setup` recreates them"
         }
     }
 }

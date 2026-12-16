@@ -23,6 +23,7 @@ struct AppSectionView: View {
                 if let notice = model.daemonNotice { Banner(verbatim: notice, kind: .warn) }
                 daemonVersionNotice
                 DaemonCard(model: model)
+                SandboxCard(model: model)
                 resetCard
                 feedbackCard
                 supportCard
