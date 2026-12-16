@@ -37,7 +37,7 @@ final class ResetCommandTests: XCTestCase {
             error in
             guard let cliError = error as? CLIError else { return XCTFail("expected CLIError, got \(error)") }
             XCTAssertEqual(cliError.exit, .usage)
-            XCTAssertTrue(cliError.message.contains("config, daemon, all"), cliError.message)
+            XCTAssertTrue(cliError.message.contains("config, daemon, sandbox, all"), cliError.message)
         }
     }
 

@@ -23,6 +23,7 @@ final class AppResetTests: MainWindowTestCase {
 
     private func stubGates(scope: ResetScope?, planConfirmed: Bool, wordConfirmed: Bool) {
         model.chooseResetScope = { scope }
+        model.confirmSandboxForAll = { true }
         model.confirmResetPlan = { _ in planConfirmed }
         model.confirmResetWord = { wordConfirmed }
     }
@@ -184,6 +185,7 @@ final class AppResetTests: MainWindowTestCase {
             .init(area: .tart, message: "could not list Tart VMs (boom); VMs and images were not removed")
         ]
         model.chooseResetScope = { .all }
+        model.confirmSandboxForAll = { true }
         var shown = ""
         model.confirmResetPlan = { plan in
             shown = plan.describe()

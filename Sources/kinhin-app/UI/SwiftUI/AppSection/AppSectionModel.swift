@@ -287,7 +287,7 @@ final class AppSectionModel {
     /// On macOS, confirms that the "everything" scope also removes the
     /// sandbox users. Returns true when the user agrees (or on non-macOS
     /// where there is nothing to remove).
-    func confirmSandboxForAll() -> Bool {
+    @ObservationIgnored var confirmSandboxForAll: () -> Bool = {
         #if os(macOS)
             return AlertKit.confirm(
                 title: String(
