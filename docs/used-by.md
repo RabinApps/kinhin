@@ -7,7 +7,7 @@ A short, hand-picked list of companies and projects that run their CI on kinhin.
 ## Projects
 
 - [SupDesk](https://supdesk.app) — feedback and support console for solo founders, devs and small teams
-- [trimtest](https://trimtest.dev) — macOS CI testing platform
+- [trimtest](https://trimtest.dev) — run only the tests a change can reach, across languages
 
 ## Add your project
 
