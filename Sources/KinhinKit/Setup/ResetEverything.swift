@@ -305,23 +305,24 @@ public enum ResetEverything {
         // 2b. Remove the sandbox users (macOS only).
         if plan.scope == .sandbox || plan.scope == .all {
             #if os(macOS)
-            do {
-                let installer = SandboxUserInstaller(system: LiveSandboxUserSystem())
-                let uninstallPlan = try installer.uninstallPlan()
-                if uninstallPlan.steps.isEmpty {
-                    report.completed.append("no sandbox users installed")
-                } else {
-                    // Requires root; attempt via sudo.
-                    let result = try await shell.run(["sudo", "kinhin", "sandbox", "uninstall"], cwd: nil, timeout: 120)
-                    if result.exitCode == 0 {
-                        report.completed.append("removed the sandbox users")
+                do {
+                    let installer = SandboxUserInstaller(system: LiveSandboxUserSystem())
+                    let uninstallPlan = try installer.uninstallPlan()
+                    if uninstallPlan.steps.isEmpty {
+                        report.completed.append("no sandbox users installed")
                     } else {
-                        report.leftBehind.append("sandbox users could not be removed: \(result.stderr)")
+                        // Requires root; attempt via sudo.
+                        let result = try await shell.run(
+                            ["/usr/bin/sudo", "kinhin", "sandbox", "uninstall"], cwd: nil, timeout: 120)
+                        if result.exitCode == 0 {
+                            report.completed.append("removed the sandbox users")
+                        } else {
+                            report.leftBehind.append("sandbox users could not be removed: \(result.stderr)")
+                        }
                     }
+                } catch {
+                    report.leftBehind.append("sandbox users could not be removed: \(error.localizedDescription)")
                 }
-            } catch {
-                report.leftBehind.append("sandbox users could not be removed: \(error.localizedDescription)")
-            }
             #endif
         }
 

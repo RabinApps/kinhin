@@ -40564,6 +40564,9 @@
         }
       }
     },
+    "Remove sandbox users too?" : {
+      "comment" : "Reset sandbox confirmation title"
+    },
     "Remove secret" : {
       "comment" : ".help in TaskSecretsEditor",
       "localizations" : {
@@ -40610,6 +40613,9 @@
           }
         }
       }
+    },
+    "Remove them" : {
+      "comment" : "Reset sandbox confirmation button"
     },
     "Remove variable" : {
       "comment" : ".help in TaskEnvironmentEditor",
@@ -40751,6 +40757,9 @@
           }
         }
       }
+    },
+    "Removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. Requires sudo." : {
+      "comment" : "HintText in SandboxCard"
     },
     "Repair them in Terminal (one command):" : {
       "comment" : "Text in SandboxUserNotice",
@@ -44322,6 +44331,9 @@
         }
       }
     },
+    "Sandbox" : {
+      "comment" : "Card in SandboxCard"
+    },
     "Sandbox (you)" : {
       "comment" : "Isolation badge: runs in the sandbox as your own macOS user",
       "localizations" : {
@@ -44421,6 +44433,9 @@
     },
     "Sandbox profile" : {
       "comment" : "Card in SandboxProfileCard"
+    },
+    "Sandbox uninstall failed: %@" : {
+      "comment" : "Sandbox uninstall status"
     },
     "Sandbox user" : {
       "comment" : "Isolation badge: runs in the sandbox as a separate macOS user",
@@ -44797,6 +44812,9 @@
           }
         }
       }
+    },
+    "Sandbox users removed" : {
+      "comment" : "Sandbox uninstall status"
     },
     "Sandboxed" : {
       "comment" : "Isolation badge: runs in the sandbox",
@@ -50704,6 +50722,9 @@
         }
       }
     },
+    "The \"Everything\" scope also removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. This cannot be undone." : {
+      "comment" : "Reset sandbox confirmation body"
+    },
     "The add form is hidden until config.yaml loads." : {
       "comment" : "HintText in MoreAccountsCard"
     },
@@ -55160,6 +55181,9 @@
           }
         }
       }
+    },
+    "Uninstall sandbox" : {
+      "comment" : "Button in SandboxCard"
     },
     "Uninstalling the daemon…" : {
       "comment" : "Settings → App daemon progress line",

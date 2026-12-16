@@ -68,7 +68,7 @@ gen_test-count() {
     xct=$(grep -RhoE '^[[:space:]]*func test[A-Za-z0-9_]+\(' Tests --include='*.swift' | wc -l | tr -d ' ')
     st=$(grep -RhoE '^[[:space:]]*@Test\b' Tests --include='*.swift' | wc -l | tr -d ' ')
     total=$((xct + st))
-    echo "`swift test` runs ${total} test methods (${xct} XCTest + ${st} Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set."
+    echo "\`swift test\` runs ${total} test methods (${xct} XCTest + ${st} Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set."
 }
 gen_rpc-methods() {
     echo "| Method | Notes |"

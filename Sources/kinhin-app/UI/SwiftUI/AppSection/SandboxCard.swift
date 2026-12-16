@@ -16,7 +16,8 @@ struct SandboxCard: View {
                             .typeStyle(.body)
                             .foregroundStyle(StatusStyle.ok.color)
                     })
-                HintText("Removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. Requires sudo.")
+                HintText(
+                    "Removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. Requires sudo.")
             }
             HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
                 Button("Uninstall sandbox") { model.uninstallSandbox() }
