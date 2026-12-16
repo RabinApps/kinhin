@@ -220,6 +220,82 @@ final class AppResetTests: MainWindowTestCase {
         XCTAssertEqual(delegate.resetFinishedScopes, [.config], "exactly one reset ran")
     }
 
+    // MARK: - Settings → Sandbox
+
+    func testSandboxUninstallAsksFirstAndACancelChangesNothing() async {
+        let readiness = SandboxUserReadiness(status: SandboxUserStatus(installed: true, ok: true))
+        model.sandboxCard.probe = { readiness }
+        model.sandboxCard.confirmUninstall = { false }
+        let calls = Locked(0)
+        model.sandboxCard.uninstaller = { calls.withLock { $0 += 1 } }
+        showAppSection()
+        await model.sandboxCard.refresh()
+        XCTAssertEqual(model.sandboxCard.readiness, readiness)
+
+        model.sandboxCard.uninstall()
+        await waitUntil("the cancel is handled") { !self.model.sandboxCard.busy }
+        XCTAssertEqual(calls.withLock { $0 }, 0, "a declined confirmation runs nothing")
+        XCTAssertTrue(model.sandboxCard.line.text.isEmpty)
+    }
+
+    func testSandboxUninstallConfirmsReportsSuccessAndRefreshes() async {
+        let installed = SandboxUserReadiness(status: SandboxUserStatus(installed: true, ok: true))
+        let removed = SandboxUserReadiness(
+            status: SandboxUserStatus(installed: false, ok: false, fix: SandboxUserStatus.installCommand))
+        let gone = Locked(false)
+        model.sandboxCard.probe = { gone.withLock { $0 } ? removed : installed }
+        model.sandboxCard.confirmUninstall = { true }
+        let calls = Locked(0)
+        model.sandboxCard.uninstaller = {
+            calls.withLock { $0 += 1 }
+            gone.withLock { $0 = true }
+        }
+        showAppSection()
+        await model.sandboxCard.refresh()
+        XCTAssertEqual(model.sandboxCard.readiness, installed)
+
+        model.sandboxCard.uninstall()
+        await waitUntil("the uninstall finishes") {
+            !self.model.sandboxCard.busy && !self.model.sandboxCard.line.text.isEmpty
+        }
+        XCTAssertEqual(calls.withLock { $0 }, 1)
+        XCTAssertEqual(model.sandboxCard.line.style, .ok)
+        XCTAssertEqual(model.sandboxCard.readiness, removed, "the card looks again after removing")
+    }
+
+    func testASecondSandboxUninstallClickIsIgnoredAndAFailureIsShown() async {
+        let installed = SandboxUserReadiness(status: SandboxUserStatus(installed: true, ok: true))
+        let gate = Locked(false)
+        let confirms = Locked(0)
+        let calls = Locked(0)
+        model.sandboxCard.probe = { installed }
+        model.sandboxCard.confirmUninstall = {
+            confirms.withLock { $0 += 1 }
+            return true
+        }
+        model.sandboxCard.uninstaller = {
+            calls.withLock { $0 += 1 }
+            while !gate.withLock({ $0 }) {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            throw ResetTestError.deliberate
+        }
+        showAppSection()
+        await model.sandboxCard.refresh()
+
+        model.sandboxCard.uninstall()
+        await waitUntil("the uninstall is busy") { self.model.sandboxCard.busy }
+        model.sandboxCard.uninstall()
+        gate.withLock { $0 = true }
+        await waitUntil("the failure lands") {
+            !self.model.sandboxCard.busy && !self.model.sandboxCard.line.text.isEmpty
+        }
+        XCTAssertEqual(confirms.withLock { $0 }, 1, "the busy click never asks again")
+        XCTAssertEqual(calls.withLock { $0 }, 1)
+        XCTAssertEqual(model.sandboxCard.line.style, .error)
+        XCTAssertTrue(model.sandboxCard.line.text.contains("Sandbox uninstall failed"), model.sandboxCard.line.text)
+    }
+
     private func supportRoot() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-apptest-\(UUID().uuidString)")
     }

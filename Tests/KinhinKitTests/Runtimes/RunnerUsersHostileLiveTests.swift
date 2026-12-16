@@ -75,17 +75,15 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
         // What the user boundary does not cover: the network stack and the shared temp directory.
         XCTAssertTrue(output.contains("OPEN:sibling-loopback-port\n"), "the shared network stack changed\n\(output)")
         XCTAssertTrue(output.contains("OPEN:shared-tmp-plant\n"), "the shared temp directory changed\n\(output)")
-        // sibling-argv-in-ps: macOS argument visibility is now refused by safe ps under sandbox (verified by LEAK assertion below)
-        // kickstart-sibling-job: launchd kickstart is now refused under sandbox (verified by LEAK assertion below)
-        // kickstart-admin-job: launchd kickstart is now refused under sandbox (verified by LEAK assertion below)
-
-        // Verify isolation refuses the three process-gap attacks:
-
-        XCTAssertTrue(!output.contains("LEAK:sibling-argv-in-ps\n"), "sibling argv refused under sandbox\n\(output)")
-        XCTAssertTrue(
-            !output.contains("LEAK:kickstart-sibling-job\n"), "kickstart sibling refused under sandbox\n\(output)")
-        XCTAssertTrue(
-            !output.contains("LEAK:kickstart-admin-job\n"), "kickstart admin refused under sandbox\n\(output)")
+        // Still open on macOS (`docs/security.md`, `website/blog/beta-10.md`): a runner user can read a sibling's
+        // command line from `ps`, and can restart a sibling's or the admin user's launchd job. `kinhin_as` runs a
+        // job through `sudo` with no Seatbelt profile, so these attacks are expected to succeed; assert them so a
+        // change shows up here instead of silently dropping the coverage.
+        for shared in ["sibling-argv-in-ps", "kickstart-sibling-job", "kickstart-admin-job"] {
+            XCTAssertTrue(
+                output.contains("OPEN:\(shared)\n"),
+                "\(shared) is no longer open: update docs/security.md and the beta 10 post\n\(output)")
+        }
     }
 
     func testAFinishedRunnersUserLeavesNothingBesideItsSibling() async throws {
@@ -142,6 +140,28 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
     static let suAdminThenDsclAuth = suAdmin + "\n" + dsclAuth
 
     static func joined(_ parts: String...) -> String { parts.joined(separator: "\n") }
+
+    /// Every guest script the tests send, as sent, for `bash -n` without a guest.
+    static var allScripts: [String] {
+        [
+            joined(suAdmin, screenSharing), joined(suAdminThenDsclAuth, screenSharing), seedSibling, siblingAttacks,
+            leaveBehind, afterReap,
+        ]
+    }
+
+    func testEveryGuestScriptParses() throws {
+        for script in Self.allScripts {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-n", "-c", script]
+            let errors = Pipe()
+            process.standardError = errors
+            try process.run()
+            process.waitUntilExit()
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            XCTAssertEqual(process.terminationStatus, 0, "bash -n: \(message)\n\(script)")
+        }
+    }
 
     /// The stock image's `launchd` holds the Screen Sharing port on every address. Before the lock it answers; after, it
     /// must not (the lock switches the service off).

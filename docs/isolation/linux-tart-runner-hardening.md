@@ -1,6 +1,7 @@
 # Linux Tart VM runner hardening
 
-How a strict Tart Linux guest keeps several runner users apart from each other. This is the isolation model behind `strict_runners_per_vm` on Linux.
+How a strict Tart Linux guest keeps several runner users apart from each other. This is the isolation model behind
+`strict_runners_per_vm` on Linux.
 
 ```mermaid
 ---
@@ -11,77 +12,91 @@ flowchart TB
   guest[\"Tart Linux guest\n(strict_runners_per_vm > 1)\"]
 
   subgraph perUser[\"One Unix user per runner\"]
-    r1[\"kinhin-r1\nUID 1000+"]
-    r2[\"kinhin-r2\nUID 1000+"]
-    admin[\"admin user\n(passwordless sudo)"]
+    r1[\"kinhin-r1\nno sudo, no docker group\"]
+    r2[\"kinhin-r2\nno sudo, no docker group\"]
+    admin[\"admin user\npassword replaced\n(passwordless sudo)\"]
   end
 
   guest -- each runner runs as its own user --> perUser
 
-  subgraph limits[\"Per-runner limits\"]
-    tout[\"ulimit -S -u 512"]
-    thout[\"ulimit -H -u 512"]
+  subgraph beforeStart[\"Before any runner starts\"]
+    lock[\"lockGuestAdminScript\nchpasswd + shadow hash check\"]
   end
 
-  subgraph nsLayer[\"namespaces (where used)\"]
-    pidns[\"PID namespace\nprocess table per runner"]
-    netns[\"network namespace\n(used by container-based jobs)"]
+  subgraph whenFinished[\"When a runner finishes\"]
+    reap[\"reapRunnerUserScript\nkill loop, crontab, ipcrm\nsweep files, userdel/groupdel\"]
   end
 
-  subgraph procLayer[\"process listing\"]
-    procCmdline[\"/proc/self/cmdline\nper-process"]
-    tcpCmdline[\"/proc/<pid>/cmdline\nvisible per owner"]
+  subgraph networkLayer[\"Network stack (shared)\"]
+    net[\"no per-user rule\nnftables cannot see a listener's owner\nscript prints a warning\"]
   end
 
-  subgraph networkLayer[\"network hardening\"]
-    iptables[\"iptables/nftables\non the loopback"]
-    bridge[\"custom bridge / loopback policy"]
-  end
+  guest -- before runners --> lock
+  lock -- admin password locked --> perUser
+  guest -- finished runner --> reap
+  reap -- removes its user only --> perUser
 
-  r1 --> tout
-  r2 --> tout
-  tout --> thout
-
-  r1 -- starts processes --> nsLayer
-  r2 -- starts processes --> nsLayer
-  nsLayer <--> procLayer
-
-  r1 -- loopback traffic --> iptables
-  r2 -- loopback traffic --> iptables
+  r1 -- loopback and VM traffic --> net
+  r2 -- loopback and VM traffic --> net
 ```
 
 ## What each layer does
 
 ### Runner user boundary
 
-Like macOS, each runner runs as its own Unix user. A job on one runner user cannot read another runner user's home directory, agent files, or work tree.
+Each runner runs as its own Unix user (`kinhin-r1`, `kinhin-r2`, …) created idempotently with `useradd -m -U`. Each
+has its own primary group, a home directory only it can read (mode 0700), and agent and work directories (mode 0750)
+with no other runner user in their group. Under `strict` the created users get no `sudo` and are kept out of the
+`docker` group (and out of the group that owns `/var/run/docker.sock`), so a job cannot use Docker to become root
+inside the guest. The SSH/admin user keeps read access through the directory group, so kinhin can still stream logs.
+See [Runner users in shared VMs](../runner-images.md#runner-users-in-shared-vms).
 
-The same runner-user boundary exists on Linux guests and on Docker-container jobs where runner users are used.
+### Admin password lock
 
-### Process limit
+`lockGuestAdminScript` runs before any runner starts (`chpasswd` with a random password, then fails unless the shadow
+hash changed). The account is not locked, because `sshd` with PAM can refuse a locked account even for a key; kinhin
+reaches the guest with its key and the guest agent, so neither needs the password. If the lock cannot be verified, the
+instance is refused.
 
-Each runner uses the same ulimit recipe as macOS:
+### Reaping a finished runner
 
-```sh
-ulimit -S -u 512
-ulimit -H -u 512
-```
+A runner takes one job, ever. When the forge no longer lists it, `reapRunnerUserScript` removes everything of its user
+while siblings keep running:
 
-This caps the number of processes a runner user can start.
+- It kills every process as the user (`kill -9 -1`) in a loop for up to 30 seconds, with `pkill -9 -U` and `pkill -9
+  -u` for stragglers. Linux zombies (whose parent does not reap them) are not counted as alive; if a real process is
+  still alive the script fails.
+- It removes the user's crontab, its System V shared memory, semaphores and queues (`ipcs`/`ipcrm`), and every file
+  it owns in `/tmp`, `/var/tmp`, `/dev/shm`, `/var/mail`, `/var/spool`, `/opt`, `/var/crash`, `/run/lock`,
+  `/run/screen` and `/dev/mqueue`.
+- It deletes the account and group (`userdel -r -f`, `groupdel`) and checks again that the user, its processes, its
+  IPC and its files are gone. A user that is already gone is success.
 
-### Process listing
+The fleet watcher confirms a runner is finished on a fresh forge read before removing its user, and after repeated
+failures deletes the whole VM rather than leave a finished job's user beside a running one.
 
-On Linux, `/proc/<pid>/cmdline` is per-process: a runner user can read the cmdline of processes it owns, but not of another runner user. The live hostile test for this is `OPEN:sibling-argv-in-proc-cmdline` in `RunnerUsersLinuxHostileLiveTests`.
+### Network stack (shared)
 
-Unlike macOS, there is no setuid `ps`, so the `launchctl` class of attack does not exist on Linux.
+Linux guests keep a fully shared network stack. nftables and iptables owner matches cannot recognise the owner of a
+listening socket (the socket is not known for the first SYN, and loopback orphans the packet), so `kinhin` installs no
+per-user rule and prints a warning. A runner user can reach a sibling's loopback and VM-address listeners. A per-user
+network boundary needs a network namespace per runner, which changes how runners are launched.
 
-### Network hardening
+## What was verified live
 
-The remaining piece on Linux is loopback network isolation. The current model uses iptables/nftables plus a custom bridge/loopback policy. This is the gap noted in [security.md](../security.md) and [Isolation](../isolation.md): a pf rdr-equivalent (iptables/nftables) and a gatekeeper daemon for Linux loopback traffic.
+`strict_runners_per_vm` was attacked on a real Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`,
+`RunnerUsersLinuxHostileLiveTests`): the admin password lock, a sibling's files, processes, signals, `su`/`sudo`,
+privileged groups, System V shared memory and clean-up of a finished runner held.
 
-## What this does not do yet
+## What is still open
 
-- Linux loopback hardening behind a gatekeeper daemon is the remaining gap, not the process/user boundary.
-- A Linux guest with shared Docker access is root-equivalent inside the guest. If a job can use the Docker socket, it can start a privileged container, become root, and read every sibling runner's credentials.
+- A sibling's command line is readable in `/proc/<pid>/cmdline` (`OPEN:sibling-argv-in-proc-cmdline`).
+- System V IPC can be listed and planted (`OPEN:sibling-ipc-listing`, `OPEN:ipc-plant`).
+- `/tmp`, `/var/tmp` and `/dev/shm` are shared (`OPEN:shared-tmp-plant`, `OPEN:shared-var-tmp-plant`,
+  `OPEN:shared-dev-shm-plant`).
+- The loopback network is shared (`OPEN:sibling-loopback-port`).
+- Shared disk, memory and the kernel are shared; a job can starve another of CPU or memory.
+- The full `scripts/hostile.sh` run on the release commit is still outstanding.
 
-For untrusted code, use `runners_per_vm: 1`.
+For untrusted code, use `runners_per_vm: 1`. See [Isolation](../isolation.md#what-is-verified) and
+[Security](../security.md#known-limits).

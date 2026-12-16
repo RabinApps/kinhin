@@ -53,10 +53,37 @@ extension RunnerBootstrap {
             block drop in quick on lo0 proto { tcp udp } from any to \(runnerNetworkProxyV6)
             pass quick on lo0 proto { tcp udp } from any to any
             """
+        let listenLines = indices.map { index -> String in
+            let name = RunnerUser(index: index).name
+            let port = 49400 + index
+            return """
+                kinhin_listen \(name) 0.0.0.0 \(port)
+                kinhin_listen \(name) ::1 \(port)
+                """
+        }.joined(separator: "\n")
+        let probeLines = indices.flatMap { index -> [String] in
+            let name = RunnerUser(index: index).name
+            var lines = [
+                "kinhin_connect \(name) \"$kinhin_host\" \(49400 + index) || kinhin_net_fail \"runner \(index) lost its own loopback service on $kinhin_host\""
+            ]
+            for other in indices where other != index {
+                lines.append(
+                    "if kinhin_connect \(name) \"$kinhin_host\" \(49400 + other); then kinhin_net_fail \"runner \(index) still reaches runner \(other) on $kinhin_host\"; fi"
+                )
+            }
+            return lines
+        }.joined(separator: "\n")
         return #"""
             # strict_runners_per_vm: a runner user may not connect to a socket another runner user owns.
+            kinhin_gatekeeper_ready="${KINHIN_NETGATE_READY_FILE:-\#(runnerNetworkGatekeeperReadyPath)}"
+            kinhin_pf_loaded=0
             kinhin_net_fail() {
               sudo -n pkill -f 'kinhin-probe-[l]istener' >/dev/null 2>&1 || true
+              if [ "$kinhin_pf_loaded" = 1 ]; then
+                sudo -n pfctl -a \#(runnerNetworkAnchor) -F all >/dev/null 2>&1 || true
+              fi
+              sudo -n launchctl bootout system/\#(runnerNetworkGatekeeperLabel) >/dev/null 2>&1 || true
+              sudo -n rm -f "$kinhin_gatekeeper_ready" >/dev/null 2>&1 || true
               echo "kinhin: runner network rules: $1; refusing to share this guest between runners" >&2
               exit 1
             }
@@ -65,13 +92,13 @@ extension RunnerBootstrap {
             else
               PATH="$PATH:/sbin:/usr/sbin"
             \#(uidLines)
-              kinhin_gatekeeper_ready="${KINHIN_NETGATE_READY_FILE:-\#(runnerNetworkGatekeeperReadyPath)}"
-              rm -f "$kinhin_gatekeeper_ready"
-              tee \#(runnerNetworkGatekeeperPath) >/dev/null <<'KINHIN_NETGATE'
+              sudo -n mkdir -p /usr/local/libexec
+              sudo -n tee \#(runnerNetworkGatekeeperPath) >/dev/null <<'KINHIN_NETGATE'
             \#(runnerNetworkGatekeeperSource)
             KINHIN_NETGATE
-              chmod 755 \#(runnerNetworkGatekeeperPath)
-              tee \#(runnerNetworkGatekeeperPlistPath) >/dev/null <<'KINHIN_PLIST'
+              sudo -n chmod 755 \#(runnerNetworkGatekeeperPath)
+              sudo -n mkdir -p /Library/LaunchDaemons
+              sudo -n tee \#(runnerNetworkGatekeeperPlistPath) >/dev/null <<'KINHIN_PLIST'
             <?xml version="1.0" encoding="UTF-8"?>
             <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
             <plist version="1.0">
@@ -90,15 +117,31 @@ extension RunnerBootstrap {
             </plist>
             KINHIN_PLIST
               sudo -n launchctl bootout system/\#(runnerNetworkGatekeeperLabel) >/dev/null 2>&1 || true
-              sudo -n launchctl bootstrap system \#(runnerNetworkGatekeeperPlistPath) || kinhin_net_fail "could not start the network gatekeeper"
+              # Removing the ready file after bootout ensures a file left by an old daemon cannot look like the new one.
+              sudo -n rm -f "$kinhin_gatekeeper_ready"
+              kinhin_ensure_alias() {
+                kinhin_alias_addr="$1"; shift
+                sudo -n ifconfig lo0 "$@" >/dev/null 2>&1 && return 0
+                # An alias already configured makes SIOCAIFADDR fail with "File exists"; accept that case only.
+                ifconfig lo0 2>/dev/null | awk -v a="$kinhin_alias_addr" '{ for (i = 1; i <= NF; i++) if ($i == a) found = 1 } END { exit !found }' && return 0
+                kinhin_net_fail "could not add the proxy alias $kinhin_alias_addr to lo0"
+              }
+              kinhin_ensure_alias \#(runnerNetworkProxyV4) alias \#(runnerNetworkProxyV4)
+              kinhin_ensure_alias \#(runnerNetworkProxyV6) inet6 alias \#(runnerNetworkProxyV6)
+              kinhin_booted=0
+              for kinhin_try in $(seq 1 10); do
+                if sudo -n launchctl bootstrap system \#(runnerNetworkGatekeeperPlistPath) >/dev/null 2>&1; then kinhin_booted=1; break; fi
+                # A launchctl bootout that has not finished unloading the old daemon makes bootstrap fail; retry.
+                sudo -n launchctl bootout system/\#(runnerNetworkGatekeeperLabel) >/dev/null 2>&1 || true
+                sleep 0.1
+              done
+              [ "$kinhin_booted" = 1 ] || kinhin_net_fail "could not start the network gatekeeper"
               kinhin_ready=0
               for kinhin_i in $(seq 1 50); do
                 if [ -f "$kinhin_gatekeeper_ready" ]; then kinhin_ready=1; break; fi
                 sleep 0.1
               done
               [ "$kinhin_ready" = 1 ] || kinhin_net_fail "network gatekeeper did not start"
-              ifconfig lo0 alias \#(runnerNetworkProxyV4)
-              ifconfig lo0 inet6 alias \#(runnerNetworkProxyV6)
 
               kinhin_rules="$(cat <<KINHIN_PF
             \#(proxyRules)
@@ -107,30 +150,25 @@ extension RunnerBootstrap {
               sudo -n pfctl -f /etc/pf.conf >/dev/null 2>&1 || kinhin_net_fail "could not load /etc/pf.conf"
               sudo -n pfctl -E >/dev/null 2>&1 || kinhin_net_fail "could not enable pf"
               printf '%s\n' "$kinhin_rules" | sudo -n pfctl -a \#(runnerNetworkAnchor) -f - >/dev/null 2>&1 || kinhin_net_fail "pf refused the rules"
+              kinhin_pf_loaded=1
               kinhin_loaded="$(sudo -n pfctl -a \#(runnerNetworkAnchor) -sr 2>/dev/null)"
               printf '%s\n' "$kinhin_loaded" | grep -q 'pass quick on lo0' || kinhin_net_fail "proxy rules are not loaded"
 
               # Verify the behaviour pf is believed to have: own loopback works, a sibling's does not.
               kinhin_marker="kinhin-probe-listener"
               kinhin_listen() {
-                sudo -n -u "$1" perl -MIO::Socket::INET -e 'alarm 40; my $s = IO::Socket::INET->new(Listen => 8, LocalAddr => $ARGV[0], LocalPort => $ARGV[1], ReuseAddr => 1) or exit 2; while (my $c = $s->accept) { print $c "kinhin\n"; close $c }' "$2" "$3" "$kinhin_marker" >/dev/null 2>&1 &
+                sudo -n -u "$1" perl -MIO::Socket::IP -e 'alarm 40; my $s = IO::Socket::IP->new(Listen => 8, LocalAddr => $ARGV[0], LocalPort => $ARGV[1], ReuseAddr => 1) or exit 2; while (my $c = $s->accept) { print $c "kinhin\n"; close $c }' "$2" "$3" "$kinhin_marker" >/dev/null 2>&1 &
               }
               kinhin_connect() {
-                sudo -n -u "$1" perl -MIO::Socket::INET -e 'alarm 6; my $s = IO::Socket::INET->new(PeerAddr => $ARGV[0], PeerPort => $ARGV[1], Timeout => 2) or exit 1; my $l = <$s>; exit(defined $l && $l =~ /kinhin/ ? 0 : 1)' "$2" "$3" >/dev/null 2>&1
+                sudo -n -u "$1" perl -MIO::Socket::IP -e 'alarm 6; my $s = IO::Socket::IP->new(PeerAddr => $ARGV[0], PeerPort => $ARGV[1], Timeout => 2) or exit 1; my $l = <$s>; exit(defined $l && $l =~ /kinhin/ ? 0 : 1)' "$2" "$3" >/dev/null 2>&1
               }
-              kinhin_listen kinhin-r1 0.0.0.0 49401
-              kinhin_listen kinhin-r2 ::1 49402
+            \#(listenLines)
               sleep 1
               kinhin_hosts="127.0.0.1 ::1"
               kinhin_ip="$(ipconfig getifaddr en0 2>/dev/null)"
               if [ -n "$kinhin_ip" ]; then kinhin_hosts="$kinhin_hosts $kinhin_ip"; else echo "kinhin: warning: no en0 address; the VM address was not probed" >&2; fi
               for kinhin_host in $kinhin_hosts; do
-                kinhin_connect kinhin-r1 "$kinhin_host" 49401 || kinhin_net_fail "runner 1 lost its own loopback service on $kinhin_host"
-                kinhin_connect kinhin-r2 "$kinhin_host" 49402 || kinhin_net_fail "runner 2 lost its own loopback service on $kinhin_host"
-                if kinhin_connect kinhin-r1 "$kinhin_host" 49402; then kinhin_net_fail "runner 1 still reaches runner 2 on $kinhin_host"; fi
-                if kinhin_connect kinhin-r2 "$kinhin_host" 49401; then kinhin_net_fail "runner 2 still reaches runner 1 on $kinhin_host"; fi
-                kinhin_connect kinhin-r1 "$kinhin_host" 49403 || true
-                kinhin_connect kinhin-r2 "$kinhin_host" 49403 || true
+            \#(probeLines)
               done
               sudo -n pkill -f 'kinhin-probe-[l]istener' >/dev/null 2>&1 || true
             fi

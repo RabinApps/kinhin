@@ -16,7 +16,7 @@ final class StrictSharedGuestTests: XCTestCase {
 
     private func makeEngine(
         _ config: KinhinConfig, tart: FakeTart = FakeTart(), github: FakeGitHub = FakeGitHub(),
-        store: FleetStore = makeTestStore(), ssh: FakeSSH = FakeSSH()
+        store: FleetStore = makeTestStore(), ssh: SSHExecuting = FakeSSH()
     ) -> FleetEngine {
         FleetEngine(
             config: config, github: github, tart: tart, store: store, ssh: ssh, host: testHost,
@@ -166,15 +166,20 @@ final class StrictSharedGuestTests: XCTestCase {
 
     // MARK: - Finished runners
 
-    func testFinishedCandidatesAreRunnersSeenOnlineAndNoLongerListed() {
+    func testFinishedCandidatesAreRunnersListedAtLeastOnceAndNoLongerListed() {
         let listed = [ForgeRunner(id: "2", name: "vm-r2", busy: true, online: true)]
         XCTAssertEqual(
             FleetEngine.finishedRunnerCandidates(
-                expected: ["vm-r1", "vm-r2", "vm-r3"], seen: ["vm-r1", "vm-r2"], reaped: [], listed: listed),
-            ["vm-r1"], "r2 is listed, and r3 never came online")
+                expected: ["vm-r1", "vm-r2", "vm-r3"], wasListed: ["vm-r1", "vm-r2"], reaped: [], listed: listed),
+            ["vm-r1"], "r2 is listed, and r3 never registered")
         XCTAssertEqual(
             FleetEngine.finishedRunnerCandidates(
-                expected: ["vm-r1", "vm-r2"], seen: ["vm-r1", "vm-r2"], reaped: ["vm-r1"], listed: listed), [],
+                expected: ["vm-r1", "vm-r2", "vm-r3"], wasListed: ["vm-r1", "vm-r2", "vm-r3"], reaped: [],
+                listed: listed),
+            ["vm-r1", "vm-r3"], "r3 registered and finished between polls without ever being seen online")
+        XCTAssertEqual(
+            FleetEngine.finishedRunnerCandidates(
+                expected: ["vm-r1", "vm-r2"], wasListed: ["vm-r1", "vm-r2"], reaped: ["vm-r1"], listed: listed), [],
             "a user is removed once")
     }
 
@@ -190,7 +195,7 @@ final class StrictSharedGuestTests: XCTestCase {
     }
 
     private func watch(
-        mode: String = "strict", ssh: FakeSSH, forge: Forge
+        mode: String = "strict", ssh: SSHExecuting, forge: Forge
     ) async throws -> (engine: FleetEngine, task: Task<Void, Error>) {
         let tart = FakeTart()
         let engine = makeEngine(config(), tart: tart, ssh: ssh)
@@ -224,6 +229,54 @@ final class StrictSharedGuestTests: XCTestCase {
         XCTAssertEqual(reapScripts(ssh, index: 1).count, 1, "once")
         XCTAssertTrue(reapScripts(ssh, index: 2).isEmpty, "the runner still at work is never touched")
         XCTAssertTrue(engine.store.all.contains { $0.id == instance }, "the sibling's job keeps the VM")
+    }
+
+    func testARunnerListedButNeverSeenOnlineIsStillReapedWhenItFinishes() async throws {
+        let forge = Forge()
+        let offline = ForgeRunner(id: "1", name: slot1, busy: false, online: false)
+        forge.set(cached: [offline, busy(slot2, id: "2")], fresh: [offline, busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (engine, task) = try await watch(ssh: ssh, forge: forge)
+        defer { task.cancel() }
+
+        // Runner 1 registered (listed, offline), its short job ended, and no poll ever caught it online.
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        try await waitUntil(timeout: 5) { !reapScripts(ssh, index: 1).isEmpty }
+        try await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertEqual(reapScripts(ssh, index: 1).count, 1, "once")
+        XCTAssertTrue(reapScripts(ssh, index: 2).isEmpty, "the runner still at work is never touched")
+        XCTAssertTrue(engine.store.all.contains { $0.id == instance }, "the sibling's job keeps the VM")
+    }
+
+    /// A cancelled reap must propagate as cancellation, not count as a failed removal and delete the VM after three
+    /// tries.
+    private final class CancellingSSH: SSHExecuting, Sendable {
+        func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws
+            -> ShellResult
+        {
+            throw CancellationError()
+        }
+
+        func allowKeys(_ key: String) async throws {}
+    }
+
+    func testACancelledReapDoesNotCountAsAFailureAndDeleteTheVM() async throws {
+        let forge = Forge()
+        forge.set(
+            cached: [busy(slot1, id: "1"), busy(slot2, id: "2")], fresh: [busy(slot1, id: "1"), busy(slot2, id: "2")])
+        let (engine, task) = try await watch(ssh: CancellingSSH(), forge: forge)
+        defer { task.cancel() }
+
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        let result = await task.result
+        switch result {
+        case .failure(let error):
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        case .success:
+            XCTFail("a cancelled reap was treated as a finished watch")
+        }
+        XCTAssertTrue(engine.store.all.contains { $0.id == instance }, "cancellation must not delete the VM")
     }
 
     func testAStaleListNeverRemovesARunnersUser() async throws {

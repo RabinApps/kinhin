@@ -26,6 +26,11 @@ private final class Listener {
         #endif
         let tcp = socket(AF_INET6, stream, 0)
         let udp = socket(AF_INET6, datagram, 0)
+        guard tcp >= 0, udp >= 0 else {
+            if tcp >= 0 { close(tcp) }
+            if udp >= 0 { close(udp) }
+            throw POSIXError(.EADDRNOTAVAIL)
+        }
         var off: Int32 = 0
         var address = sockaddr_in6()
         #if canImport(Darwin)
@@ -42,7 +47,11 @@ private final class Listener {
                     && bind(udp, $0, length) == 0
             }
         }
-        guard tcp >= 0, udp >= 0, bound else { throw POSIXError(.EADDRNOTAVAIL) }
+        guard bound else {
+            close(tcp)
+            close(udp)
+            throw POSIXError(.EADDRNOTAVAIL)
+        }
         descriptor = tcp
         datagrams = udp
         port = UInt16(bigEndian: address.sin6_port)

@@ -367,6 +367,9 @@ extension FleetEngine {
         let registrationDeadline = Date().addingTimeInterval(
             max(TimeInterval(config.vmBootTimeout), watchdog.registrationGrace.timeInterval))
         var seen: Set<String> = []
+        // Runners any poll (or fresh read) listed, online or not: a short job can come and go without a poll catching it
+        // online, and its user still has to be removed while siblings work.
+        var wasListed: Set<String> = []
         // Slots a fresh read showed busy, online or not: a busy slot is serving a job, so it stays in `expected` even
         // after the deadline dropped it and it never showed online.
         var serving: Set<String> = []
@@ -408,7 +411,10 @@ extension FleetEngine {
         @discardableResult
         func admitOnline(_ runners: [ForgeRunner]) -> Bool {
             // A slot a fresh read restores counts as listed, so when its job ends and it disappears it is finished, not failed.
-            for runner in runners { appeared.insert(runner.name) }
+            for runner in runners {
+                appeared.insert(runner.name)
+                wasListed.insert(runner.name)
+            }
             for runner in runners where runner.online { seen.insert(runner.name) }
             for runner in runners where runner.busy { serving.insert(runner.name) }
             let before = expected.count
@@ -430,14 +436,17 @@ extension FleetEngine {
             // A detached engine's watcher must not delete or re-phase the instance.
             try Task.checkCancellation()
             for runner in mine where runner.online { seen.insert(runner.name) }
-            for runner in mine { appeared.insert(runner.name) }
+            for runner in mine {
+                appeared.insert(runner.name)
+                wasListed.insert(runner.name)
+            }
             let expectedBefore = expected.count
             expected = allRunners.filter { expected.contains($0) || seen.contains($0) || serving.contains($0) }
             if expected.count != expectedBefore { idleSince = nil }
             let live = mine.filter { expected.contains($0.name) }
             if sharesStrictGuest, !live.isEmpty {
                 let finished = Self.finishedRunnerCandidates(
-                    expected: expected, seen: seen, reaped: reaped, listed: live)
+                    expected: expected, wasListed: wasListed, reaped: reaped, listed: live)
                 if !finished.isEmpty {
                     // Removing a user kills whatever it runs: never on the shared few-second list.
                     guard let confirmed = try await confirmedRunners() else {
@@ -445,13 +454,16 @@ extension FleetEngine {
                         continue
                     }
                     let confirmedFinished = Self.finishedRunnerCandidates(
-                        expected: finished, seen: seen, reaped: reaped, listed: confirmed)
+                        expected: finished, wasListed: wasListed, reaped: reaped, listed: confirmed)
                     for name in confirmedFinished {
-                        if await reapRunnerUser(id: id, runner: name, in: allRunners) {
+                        if try await reapRunnerUser(id: id, runner: name, in: allRunners) {
                             reaped.insert(name)
+                            expected.removeAll { $0 == name }
+                            serving.remove(name)
                             Log.info(id, "removed the user of finished runner \(name)")
                             continue
                         }
+                        try Task.checkCancellation()
                         reapFailures[name, default: 0] += 1
                         if reapFailures[name, default: 0] >= 3 {
                             Log.error(id, "the user of \(name) cannot be removed; deleting the VM")

@@ -54,10 +54,22 @@ final class SandboxUserLiveTests: XCTestCase {
                 secrets: ["TOKEN": "live-secret"]))
         var output = ""
         for await chunk in execution.output { output += chunk }
-        let code = try await execution.wait()
+        let code: Int32
+        do {
+            code = try await execution.wait()
+        } catch {
+            await execution.destroy()
+            throw error
+        }
         let destination = FileManager.default.temporaryDirectory.appendingPathComponent(marker, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: destination) }
-        let copied = try await execution.collectArtifacts(matching: ["report.txt"], into: destination)
+        let copied: [String]
+        do {
+            copied = try await execution.collectArtifacts(matching: ["report.txt"], into: destination)
+        } catch {
+            await execution.destroy()
+            throw error
+        }
         await execution.destroy()
 
         XCTAssertEqual(code, 0, output)

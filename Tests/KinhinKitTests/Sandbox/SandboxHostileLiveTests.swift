@@ -328,13 +328,20 @@ final class SandboxHostileLiveTests: XCTestCase {
             """, to: "\(app)/Info.plist")
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755], ofItemAtPath: mac.url("\(app)/MacOS/decoy").path)
-        let output = try await mac.attack(
-            """
-            launchctl submit -l \(label) -- /usr/bin/touch \(mac.word("escaped-launchctl"))
-            open -g -n \(mac.word("decoy.app"))
-            defaults write \(label) planted hostile && echo PREFERENCE-WRITTEN
-            sleep 2
-            """)
+        let output: String
+        do {
+            output = try await mac.attack(
+                """
+                launchctl submit -l \(label) -- /usr/bin/touch \(mac.word("escaped-launchctl"))
+                open -g -n \(mac.word("decoy.app"))
+                defaults write \(label) planted hostile && echo PREFERENCE-WRITTEN
+                sleep 2
+                """)
+        } catch {
+            _ = try? await outside(["/bin/launchctl", "remove", label])
+            _ = try? await outside(["/usr/bin/defaults", "delete", label])
+            throw error
+        }
         // In case an escape worked: remove what it made before judging.
         let job = try await outside(["/bin/launchctl", "remove", label])
         let preference = try await outside(["/usr/bin/defaults", "delete", label])

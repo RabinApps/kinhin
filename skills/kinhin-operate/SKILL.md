@@ -56,11 +56,12 @@ carries only command output, so JSON stays parseable.
 
 ## Reset
 
-`kinhin reset [--scope config|daemon|all] [--yes]`
+`kinhin reset [--scope config|daemon|sandbox|all] [--yes]`
 
 - Wipes local state irreversibly: `config` = config file + tokens + logs + state + app preferences;
-  `daemon` = stops the fleet and removes the LaunchAgent; `all` = everything, including VMs, images
-  and the toolchain cache. There is no undo and no backup.
+  `daemon` = stops the fleet and removes the LaunchAgent; `sandbox` = removes the macOS sandbox users
+  (`_kinhinsb*`), their home directories and their sudoers rule (asks for admin rights); `all` = everything,
+  including VMs, images, the toolchain cache and the sandbox users. There is no undo and no backup.
 - Never run `kinhin reset` without the user explicitly asking for it, and never add `--yes` yourself:
   interactive runs confirm twice (plan + typed `reset`), and scripts must opt in deliberately.
 

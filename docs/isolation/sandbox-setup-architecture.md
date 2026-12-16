@@ -1,6 +1,7 @@
 # Sandbox setup architecture
 
-How `sandbox setup` prepares the macOS sandbox a job runs in: the container, the system service, the rules, and the root gatekeeper daemon.
+How `sudo "$(command -v kinhin)" sandbox setup` (alias `install`) prepares the separate macOS users that
+`isolation: strict` tasks with `runtime: sandboxed` run as, and how a task runs as one of them.
 
 ```mermaid
 ---
@@ -8,105 +9,80 @@ config:
   layout: dagre
 ---
 flowchart TB
-  admin["admin user on the Mac"]
+  admin[\"admin user on the Mac\"]
 
-  subgraph setup["sudo kinhin sandbox setup"]
-    node["Node, ripgrep, srt"]
-    sandboxExec["sandbox-exec"]
-    service["systemd / launchd service"]
-    rules["sandbox rules"]
-    netgate["kinhin-netgate\nroot gatekeeper daemon"]
+  subgraph setup[\"sudo kinhin sandbox setup\"]
+    users[\"sandbox user pool\n_kinhinsb1 ... _kinhinsbN\ngroup _kinhinsb\"]
+    files[\"root-owned state\n/private/var/kinhin-sandbox\nmanifest, locks, bin/kinhin\ntheir homes\")
+    passwd[\"passwd lines and sudoers rule\n/private/etc/passwd\n/private/etc/sudoers.d/kinhin-sandbox\"]
+    tools[\"Node, ripgrep and srt\ncopied where the users can read them\n/usr/local/bin and /usr/local/lib/node_modules\"]
   end
 
-  subgraph guest["strict Tart macOS guest"]
-
-    subgraph runnerSandbox["one job sandbox"]
-      job["job shell"]
-      safePs["/usr/local/bin/ps\n(non-setuid)"]
-      profile["(deny mach-bootstrap)\nprofile"]
-    end
-
-    ulimit["ulimit -S -u 512\nulimit -H -u 512"]
-
-    subgraph network["loopback network"]
-      pf["pf rdr on lo0"]
-      proxy["proxy on 127.0.0.254 / fd6b:696e:6869:6e00::1 :45999"]
-      rdr["all other lo0 → netgate"]
-    end
-
-    r1["kinhin-r1 runner"]
-    r2["kinhin-r2 runner"]
-    adminUser["admin user"]
+  subgraph run[\"one sandboxed task run\"]
+    lockfile[\"holds the user's lock file\"]
+    srt[\"srt / Seatbelt profile\nprivate home, temp and work\nno access to your home or Keychain\"]
+    detach[\"root-owned kinhin helper\ngives up the launchd bootstrap port\"]
+    task[\"task shell as _kinhinsbN\"]
   end
 
-  admin -- provisions --> setup
-  setup -- required by job sandboxes --> guest
-  job -- runs under --> sandboxExec
-  sandboxExec -- profile --> profile
-  profile -- blocks --> launchctl["launchctl kickstart / bootstrap / detach"]
-
-  job -- ps --> safePs
-  safePs -- visible: own args only --> r1
-
-  r1 -- lo0 --> pf
-  r2 -- lo0 --> pf
-  pf -- to proxy --> proxy
-  pf -- other --> rdr
-  rdr -- to --> netgate
-  netgate -- drop cross-runner sockets --> r1
-  netgate -- allow same-user / root / admin --> r1
-
-  r1 -- process cap --> ulimit
-  r2 -- process cap --> ulimit
+  admin -- runs once with sudo --> setup
+  setup --> files
+  setup --> passwd
+  setup --> tools
+  run --> lockfile
+  srt --> detach
+  detach --> task
+  files -- owns the accounts and homes --> run
+  tools -- needed by srt --> srt
 ```
 
 ## What `sandbox setup` installs
 
-`sandbox setup` is the one-time macOS setup a strict fleet needs. It installs the binaries and service a job sandbox depends on:
+`sandbox setup` is the one-time macOS command that makes a pool of hidden users for sandboxed tasks:
 
-- `node`, `ripgrep`, and the pinned `srt` (the sandbox runtime runner uses)
-- `sandbox-exec` (found by `locate("sandbox-exec")` in `SandboxRequirements`)
+- A pool of users named `_kinhinsb1`, `_kinhinsb2`, ... (default 2, 1 to 8 with `--users`) and group
+  `_kinhinsb`. User and group ids come from the reserved range 450...499.
+- A root-owned directory `/private/var/kinhin-sandbox` holding `manifest.json` (the proof of which accounts kinhin
+  created), per-user lock files, a root-owned copy of the installing `kinhin` at `bin/kinhin` (used to give up
+  `launchd`), and each user's home directory (mode 0700).
+- Lines in `/private/etc/passwd` for the pool users, and `/private/etc/sudoers.d/kinhin-sandbox`, which lets the
+  installing user run a process as one of the pool users without a password.
+- Node, ripgrep and the pinned `srt` copied into `/usr/local/bin` (and `srt`'s package into
+  `/usr/local/lib/node_modules/@anthropic-ai/sandbox-runtime`) as real files the sandbox users can read. A missing
+  tool is reported as a warning; `kinhin sandbox status` lists what is missing.
 
-Then it starts the system service that keeps the loopback network isolation running in each strict guest.
+`--dry-run` prints the exact steps without changing anything. `kinhin sandbox status` checks the pool, the sudoers
+rule and the tools, and says whether tasks can run. The app shows the same state on its Isolation page and never runs
+`sudo` itself.
 
-## The job sandbox
+## How a task runs as a sandbox user
 
-A job shell runs under `sandbox-exec` with the `(deny mach-bootstrap)` profile. That profile blocks:
+With `isolation: strict` and `runtime: sandboxed`, a task runs as one of the pool users, under the task sandbox
+(`srt` / Seatbelt):
 
-- `launchctl kickstart -k`
-- `launchctl bootstrap`
-- `launchctl detach`
+- It gets its own home, temporary directory and working directory for the run; your home folder, Keychain, support
+  directory and other runs' directories are denied by the sandbox profile.
+- A lock file per sandbox user is held for the run, so two tasks do not share one account and `sandbox uninstall`
+  refuses while a task is running.
+- `SandboxDetach` drops the process's connection to `launchd` (using the root-owned `kinhin` helper), so the task
+  cannot use `launchctl` agents or jobs. It keeps working through files and processes in its own sandbox.
+- If the pool is missing or a tool is missing, a strict sandboxed task is refused. `isolation: shared` runs the task
+  in the sandbox as your own user instead.
 
-That is what closes the two `launchctl` hostile tests:
+## Uninstall and reset
 
-- `LEAK:kickstart-sibling-job`
-- `LEAK:kickstart-admin-job`
+`sudo "$(command -v kinhin)" sandbox uninstall` removes only what the manifest lists and only while it is still as
+`install` made it: the sudoers rule, the pool users' processes and homes, the accounts, the passwd lines, the helper
+and the state directory. It leaves alone a user or group that was changed by someone else, and refuses while a task
+holds a lock. `kinhin reset --scope sandbox` removes only the sandbox users; `--scope all` includes them and removes
+the rest of kinhin's state too.
 
-The safe non-setuid `/usr/local/bin/ps` is used instead of the setuid `/bin/ps`, and it is invoked under sandbox-exec. That closes the ps hostile test:
+## What this does not do
 
-- `LEAK:sibling-argv-in-ps`
-
-## Per-runner limits
-
-Each runner user gets:
-
-```sh
-ulimit -S -u 512
-ulimit -H -u 512
-```
-
-That is the same POSIX recipe used on Linux Tart guests. It caps each runner user's process count.
-
-## Loopback network
-
-pf redirects every TCP and UDP connection on `lo0` (IPv4 and IPv6) except traffic to or from the proxy's two loopback addresses:
-
-- `127.0.0.254`
-- `fd6b:696e:6869:6e00::1`
-- port `45999`
-
-Everything else on `lo0` goes to the root gatekeeper daemon (`kinhin-netgate`). The daemon reads the kernel socket table and drops connections where a runner user tries to reach a socket owned by another runner user. Same-user loopback, root and other non-runner users are allowed.
-
-## One thing this does not do
-
-The sandbox does not make a root job safe. A job already running as root is still root. For untrusted code, use `runners_per_vm: 1`.
+- It does not install the guest-side `kinhin-netgate` daemon. That daemon is part of
+  [strict runners per macOS VM](macOS-VM-runner-hardening.md#loopback-network), installed inside each strict Tart
+  macOS guest by kinhin's registration script.
+- The sandbox does not make a job already running as root safe, and the sandbox users share the kernel and shared
+  temporary folders with every other user on the Mac. For untrusted CI jobs, use `runners_per_vm: 1`.
+- See [Isolation](../isolation.md#what-is-verified) and [Security](../security.md#known-limits) for what the task
+  sandbox was attacked with and what it still allows.

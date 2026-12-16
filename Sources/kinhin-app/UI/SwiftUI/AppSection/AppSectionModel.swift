@@ -279,6 +279,8 @@ final class AppSectionModel {
     private(set) var resetBusy = false
     /// The last thing the reset said (progress, success, failure).
     var resetLine = StatusLine(text: "")
+    /// Settings → Sandbox card: probe, confirmation and progress.
+    @ObservationIgnored let sandboxCard = SandboxCardModel()
 
     /// The card's entry point: pick a scope, then confirm twice. The busy
     /// state is set synchronously (before the Task), so a fast second click
@@ -294,7 +296,7 @@ final class AppSectionModel {
                     localized: "Remove sandbox users too?", bundle: .l10n, comment: "Reset sandbox confirmation title"),
                 message: String(
                     localized:
-                        "The \"Everything\" scope also removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. This cannot be undone.",
+                        "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone.",
                     bundle: .l10n, comment: "Reset sandbox confirmation body"),
                 confirmTitle: String(
                     localized: "Remove them", bundle: .l10n, comment: "Reset sandbox confirmation button"),
@@ -359,6 +361,7 @@ final class AppSectionModel {
             // Even with leftovers the reset ran (the config may be gone), so
             // the app still re-bootstraps.
             onResetFinished(scope)
+            if scope == .sandbox || scope == .all { await sandboxCard.refresh() }
         } catch {
             resetLine = StatusLine(
                 text: String(

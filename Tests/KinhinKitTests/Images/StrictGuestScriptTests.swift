@@ -261,7 +261,13 @@ final class StrictGuestScriptTests: XCTestCase {
         try stub("rm", "true")
         try stub(
             "dscl",
-            "case \"$2\" in -read) echo 'NFSHomeDirectory: /Users/kinhin-r2' ;; -delete) touch \"\(state.path)/deleted\" ;; esac"
+            """
+            case "$2" in
+              -read)
+                case "$3" in /Groups/*) exit 1 ;; *) echo 'NFSHomeDirectory: /Users/kinhin-r2' ;; esac ;;
+              -delete) touch "\(state.path)/deleted" ;;
+            esac
+            """
         )
     }
 
@@ -297,11 +303,12 @@ final class StrictGuestScriptTests: XCTestCase {
         try macGuest(kills: 2)
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
         XCTAssertEqual(result.status, 0, result.stderr)
-        let firstKill = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("pkill") })
         let bootout = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("launchctl bootout user/602") })
+        let firstKill = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("pkill") })
         let delete = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("dscl . -delete /Users/kinhin-r2") })
-        XCTAssertLessThan(firstKill, bootout)
-        XCTAssertLessThan(bootout, delete)
+        XCTAssertLessThan(
+            bootout, firstKill, "the launchd domain is booted out first so a KeepAlive job cannot respawn after a kill")
+        XCTAssertLessThan(firstKill, delete)
         XCTAssertTrue(result.log.contains { $0.hasPrefix("kill -9 -1") }, "one signal to every process of the user")
         XCTAssertTrue(result.log.contains { $0.hasPrefix("find /private/tmp") && $0.contains("-uid 602") })
         XCTAssertTrue(result.log.contains { $0.hasPrefix("dscl . -delete /Groups/kinhin-r2") })
@@ -315,6 +322,23 @@ final class StrictGuestScriptTests: XCTestCase {
         XCTAssertFalse(
             result.log.contains { $0.hasPrefix("dscl . -delete") }, "an account with live processes is not half-removed"
         )
+    }
+
+    func testAGroupThatSurvivesTheDeletionFailsTheReap() throws {
+        try macGuest(kills: 1)
+        // The system refuses the group delete (or the group was recreated): the group must not be reported gone.
+        try stub(
+            "dscl",
+            """
+            case "$2" in
+              -read)
+                case "$3" in /Groups/*) echo 'PrimaryGroupID: 602' ;; *) echo 'NFSHomeDirectory: /Users/kinhin-r2' ;; esac ;;
+              -delete)
+                case "$3" in /Groups/*) : ;; *) touch "\(state.path)/deleted" ;; esac ;;
+            esac
+            """)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertNotEqual(result.status, 0, "the caller must delete the guest when the group cannot be removed")
     }
 
     func testOnlyTheNamedUsersFilesAreTouched() throws {

@@ -156,6 +156,7 @@ final class ResetEverythingTests: XCTestCase {
         XCTAssertTrue(text.contains("xcode-base"), text)
         XCTAssertTrue(text.contains("toolchain cache"), text)
         XCTAssertTrue(text.contains("3 keychain token(s)"), text)
+        XCTAssertTrue(text.contains("_kinhinsb*"), text)
         XCTAssertTrue(text.contains("this cannot be undone"), text)
 
         let configPlan = try await ResetEverything.plan(
@@ -166,13 +167,25 @@ final class ResetEverythingTests: XCTestCase {
         XCTAssertTrue(configText.contains("the running daemon keeps serving"), configText)
     }
 
+    func testSandboxScopeDescribeNamesTheRealUsersAndWhatIsKept() throws {
+        let plan = ResetPlan(scope: .sandbox, supportRoot: supportRoot)
+        let text = plan.describe()
+        XCTAssertTrue(text.contains("remove the kinhin sandbox users (_kinhinsb*) and their home directories"), text)
+        XCTAssertTrue(text.contains("are kept"), text)
+        XCTAssertFalse(text.contains("kinhin-sandbox-*"), text)
+        XCTAssertTrue(ResetScope.sandbox.summary.contains("_kinhinsb*"), ResetScope.sandbox.summary)
+        XCTAssertTrue(ResetScope.all.summary.contains("sandbox users"), ResetScope.all.summary)
+        XCTAssertFalse(ResetScope.sandbox.summary.contains("kinhin-sandbox-*"), ResetScope.sandbox.summary)
+    }
+
     // MARK: - Execution
 
     /// A hermetic execute: recording seams for everything that could leave
     /// the test process (fleet stop, LaunchAgent removal, support dirs).
     private func executeHermetically(
         _ plan: ResetPlan, tart: (any TartControlling)? = nil,
-        uninstallCalls: inout Int, stopCalls: inout Int
+        uninstallCalls: inout Int, stopCalls: inout Int,
+        sandboxUninstall: (@Sendable () async throws -> String)? = { "no sandbox users installed" }
     ) async throws -> ResetReport {
         let uninstall = Locked(0)
         let stop = Locked(0)
@@ -180,11 +193,32 @@ final class ResetEverythingTests: XCTestCase {
             plan, tart: tart, shell: FakeShell(),
             stopFleet: { stop.withLock { $0 += 1 } },
             uninstallDaemon: { uninstall.withLock { $0 += 1 } },
-            ensureDirs: {})
+            ensureDirs: {}, sandboxUninstall: sandboxUninstall)
         uninstallCalls = uninstall.withLock { $0 }
         stopCalls = stop.withLock { $0 }
         return report
     }
+
+    #if os(macOS)
+        func testSandboxRemovalIsReportedWhenItSucceedsOrFails() async throws {
+            let plan = ResetPlan(scope: .sandbox, supportRoot: supportRoot)
+            var uninstallCalls = 0, stopCalls = 0
+            let ok = try await executeHermetically(
+                plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls,
+                sandboxUninstall: { "removed the sandbox users" })
+            XCTAssertTrue(ok.completed.contains("removed the sandbox users"), "\(ok.completed)")
+            XCTAssertTrue(ok.isComplete)
+            let failed = try await executeHermetically(
+                plan, uninstallCalls: &uninstallCalls, stopCalls: &stopCalls,
+                sandboxUninstall: { throw SandboxError.separateUser("a task is running as _kinhinsb1") })
+            XCTAssertFalse(failed.isComplete)
+            XCTAssertTrue(
+                failed.leftBehind.contains {
+                    $0.contains("sandbox users could not be removed") && $0.contains("a task is running")
+                }, "\(failed.leftBehind)")
+            XCTAssertFalse(failed.completed.contains("removed the sandbox users"))
+        }
+    #endif
 
     func testConfigScopeExecutionRemovesFilesAndTokensButKeepsTheRest() async throws {
         try populateSupportDirectory()

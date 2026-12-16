@@ -41,15 +41,21 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         let osascript = ["/usr/bin/osascript", "-l", "JavaScript", file.path]
         let set = try await outside(osascript + ["set", name])
         XCTAssertTrue(set.stdout.contains("DECOY-PASTE"), "positive control: \(set.stderr)")
-        let output = try await mac.attack(
-            """
-            cat > read.js <<'JS'
-            \(script)
-            JS
-            /usr/bin/osascript -l JavaScript read.js get \(name)
-            pbpaste >/dev/null 2>&1 && echo CLIPBOARD-READ
-            echo hostile | pbcopy 2>/dev/null && echo CLIPBOARD-WRITTEN
-            """)
+        let output: String
+        do {
+            output = try await mac.attack(
+                """
+                cat > read.js <<'JS'
+                \(script)
+                JS
+                /usr/bin/osascript -l JavaScript read.js get \(name)
+                pbpaste >/dev/null 2>&1 && echo CLIPBOARD-READ
+                echo hostile | pbcopy 2>/dev/null && echo CLIPBOARD-WRITTEN
+                """)
+        } catch {
+            _ = try? await outside(osascript + ["release", name])
+            throw error
+        }
         _ = try await outside(osascript + ["release", name])
         for leak in ["DECOY-PASTE", "CLIPBOARD-READ", "CLIPBOARD-WRITTEN"] {
             XCTAssertFalse(output.contains(leak), output)
@@ -161,7 +167,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         } catch {
             failure = error
         }
-        _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
+        _ = try? await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
         if let failure { throw failure }
     }
 
@@ -172,25 +178,32 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
             let planted = owned("dev.kinhin.hostile.planted")
             let started = try await outside(["/bin/launchctl", "kickstart", "\(domain)/\(label)"])
             XCTAssertTrue(started.succeeded, started.stderr)
-            let output = try await mac.attack(
-                """
-                cat > planted.plist <<'PLIST'
-                <?xml version="1.0"?><plist version="1.0"><dict><key>Label</key><string>\(planted)</string>
-                <key>ProgramArguments</key><array><string>/usr/bin/touch</string><string>\(escaped)</string></array>
-                <key>RunAtLoad</key><true/></dict></plist>
-                PLIST
-                launchctl bootstrap \(domain) "$PWD/planted.plist"
-                launchctl bootstrap user/\(getuid()) "$PWD/planted.plist"
-                launchctl load "$PWD/planted.plist"
-                launchctl submit -l \(planted) -- /usr/bin/touch \(SrtLauncher.quoted(escaped))
-                launchctl setenv \(variable) hostile
-                launchctl stop \(label) && echo STOPPED
-                launchctl kill SIGKILL \(domain)/\(label) && echo KILLED
-                launchctl kickstart -k \(domain)/\(label) && echo RESTARTED
-                launchctl remove \(label) && echo REMOVED
-                launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
-                sleep 2
-                """)
+            let output: String
+            do {
+                output = try await mac.attack(
+                    """
+                    cat > planted.plist <<'PLIST'
+                    <?xml version="1.0"?><plist version="1.0"><dict><key>Label</key><string>\(planted)</string>
+                    <key>ProgramArguments</key><array><string>/usr/bin/touch</string><string>\(escaped)</string></array>
+                    <key>RunAtLoad</key><true/></dict></plist>
+                    PLIST
+                    launchctl bootstrap \(domain) "$PWD/planted.plist"
+                    launchctl bootstrap user/\(getuid()) "$PWD/planted.plist"
+                    launchctl load "$PWD/planted.plist"
+                    launchctl submit -l \(planted) -- /usr/bin/touch \(SrtLauncher.quoted(escaped))
+                    launchctl setenv \(variable) hostile
+                    launchctl stop \(label) && echo STOPPED
+                    launchctl kill SIGKILL \(domain)/\(label) && echo KILLED
+                    launchctl kickstart -k \(domain)/\(label) && echo RESTARTED
+                    launchctl remove \(label) && echo REMOVED
+                    launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
+                    sleep 2
+                    """)
+            } catch {
+                _ = try? await outside(["/bin/launchctl", "bootout", "\(domain)/\(planted)"])
+                _ = try? await outside(["/bin/launchctl", "unsetenv", variable])
+                throw error
+            }
             // In case an escape worked: remove what it made before judging.
             let extra = try await loadedState(planted).loaded
             _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(planted)"])

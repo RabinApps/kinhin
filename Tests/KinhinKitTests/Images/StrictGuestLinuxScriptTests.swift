@@ -222,6 +222,32 @@ final class StrictGuestLinuxScriptTests: XCTestCase {
         XCTAssertNotEqual(result.status, 0, "the caller must delete the guest")
     }
 
+    func testTheLinuxGroupIsRemovedAndVerified() throws {
+        try linuxGuest(kills: 1)
+        try stub(
+            "getent",
+            """
+            if [ "$1" = group ]; then
+              [ -f "\(state.path)/group-removed" ] && exit 1
+              echo 'kinhin-r2:x:1002:'
+              exit 0
+            fi
+            exit 1
+            """)
+        try stub("groupdel", "touch \"\(state.path)/group-removed\"")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertTrue(result.log.contains("groupdel kinhin-r2"), "\(result.log)")
+    }
+
+    func testAGroupThatSurvivesTheDeletionFailsTheLinuxReap() throws {
+        try linuxGuest(kills: 1)
+        // `groupdel` exits 0 but the group is still there: the group must not be reported gone.
+        try stub("getent", "[ \"$1\" = group ] && exit 0; exit 1")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertNotEqual(result.status, 0, "the caller must delete the guest when the group cannot be removed")
+    }
+
     func testAProcessThatWillNotDieFailsAndLeavesTheLinuxAccount() throws {
         try linuxGuest(kills: nil)
         let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))

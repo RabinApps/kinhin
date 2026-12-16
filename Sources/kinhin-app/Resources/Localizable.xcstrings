@@ -40614,6 +40614,9 @@
         }
       }
     },
+    "Remove the sandbox users?" : {
+      "comment" : "Settings → Sandbox uninstall confirmation title"
+    },
     "Remove them" : {
       "comment" : "Reset sandbox confirmation button"
     },
@@ -40758,8 +40761,11 @@
         }
       }
     },
-    "Removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. Requires sudo." : {
+    "Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password." : {
       "comment" : "HintText in SandboxCard"
+    },
+    "Removing the sandbox users…" : {
+      "comment" : "Settings → Sandbox uninstall progress line"
     },
     "Repair them in Terminal (one command):" : {
       "comment" : "Text in SandboxUserNotice",
@@ -50722,105 +50728,17 @@
         }
       }
     },
-    "The \"Everything\" scope also removes the kinhin sandbox users (kinhin-sandbox-*) and their home directories. This cannot be undone." : {
+    "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone." : {
       "comment" : "Reset sandbox confirmation body"
     },
     "The add form is hidden until config.yaml loads." : {
       "comment" : "HintText in MoreAccountsCard"
     },
-    "The app never runs sudo. `kinhin sandbox status` also checks that sudo lets you run as them." : {
-      "comment" : "HintText in SandboxUsersCard",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يشغّل التطبيق sudo أبداً. يتحقق `kinhin sandbox status` أيضاً من أن sudo يسمح لك بالتشغيل باسمهم."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die App führt nie sudo aus. `kinhin sandbox status` prüft auch, ob sudo dich als diese Benutzer ausführen lässt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app nunca ejecuta sudo. `kinhin sandbox status` comprueba además que sudo te permita ejecutar como ellos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app n’exécute jamais sudo. `kinhin sandbox status` vérifie aussi que sudo vous laisse exécuter en leur nom."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "האפליקציה לעולם לא מריצה sudo. `kinhin sandbox status` בודק גם ש-sudo מאפשר לך להריץ בשמם."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app non esegue mai sudo. `kinhin sandbox status` controlla anche che sudo ti consenta di eseguire a loro nome."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリは sudo を実行しません。`kinhin sandbox status` は、sudo でこれらのユーザとして実行できるかも確認します。"
-          }
-        }
-      }
+    "The app does not install them. Run these commands yourself." : {
+      "comment" : "HintText in SandboxUsersCard"
     },
-    "The app never runs sudo. Run these commands yourself." : {
-      "comment" : "HintText in SandboxUsersCard",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يشغّل التطبيق sudo أبداً. شغّل هذه الأوامر بنفسك."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die App führt nie sudo aus. Führe diese Befehle selbst aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app nunca ejecuta sudo. Ejecuta estos comandos tú mismo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app n’exécute jamais sudo. Exécutez vous-même ces commandes."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "האפליקציה לעולם לא מריצה sudo. הרץ את הפקודות האלה בעצמך."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app non esegue mai sudo. Esegui tu questi comandi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリは sudo を実行しません。これらのコマンドは自分で実行してください。"
-          }
-        }
-      }
+    "The app does not install them. Settings → Sandbox can remove them." : {
+      "comment" : "HintText in SandboxUsersCard"
     },
     "The background daemon is still starting. Reopen kinhin in a minute." : {
       "comment" : "Status line when the daemon hasn't answered after a wait; no in-process engine is started",
@@ -53994,6 +53912,9 @@
           }
         }
       }
+    },
+    "This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone." : {
+      "comment" : "Settings → Sandbox uninstall confirmation body"
     },
     "This replaces the base image with a fresh one that has only the runner agents. It can take 10–30 minutes and downloads a lot. Per-repo images with toolchains are baked separately, when a job needs them." : {
       "comment" : "Rebuild-image confirmation body",

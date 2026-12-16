@@ -17,19 +17,26 @@ final class TartHostileLiveTests: XCTestCase {
 
     private var tart: TartController!
     private var clones: [String] = []
+    /// Clones that were actually started, so a skipped test that only cloned (or none at all) is not left waiting on
+    /// the fleet for an hour before it deletes them.
+    private var booted: Set<String> = []
     private var listeners: [Process] = []
     private var scratch: [URL] = []
 
     override func tearDown() async throws {
         for process in listeners where process.isRunning { process.terminate() }
-        let quiet = clones.isEmpty ? true : await fleetIsIdle(within: 3600)
+        let running = clones.filter { booted.contains($0) }
+        let quiet = running.isEmpty ? true : await fleetIsIdle(within: 3600)
         XCTAssertTrue(quiet, "the fleet never went idle: stop and delete \(clones.joined(separator: " ")) by hand")
         for name in quiet ? clones : [] {
             await bestEffortAsync("tests", "stopping \(name)") { try await tart.stop(name: name) }
             await bestEffortAsync("tests", "deleting \(name)") { try await tart.delete(name: name) }
         }
         for url in scratch { try? FileManager.default.removeItem(at: url) }  // scratch files
-        (listeners, clones, scratch) = ([], [], [])
+        listeners = []
+        clones = []
+        booted = []
+        scratch = []
         TestSandbox.forbidRealRuntimes()
     }
 
@@ -181,11 +188,12 @@ final class TartHostileLiveTests: XCTestCase {
     /// Clones `image`, boots it sealed and waits for its guest agent. Not the fleet's prefix, so a running fleet never
     /// adopts it.
     private func boot(_ image: String) async throws -> (name: String, address: String) {
+        try await requireNoOtherVM()
         let name = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
         try await tart.clone(source: image, to: name)
         clones.append(name)
-        try await requireNoOtherVM()
         try await tart.run(name: name, mounts: [], network: .sealed)
+        booted.insert(name)
         let address = try await tart.ip(of: name, timeout: 180)
         var up = false
         for _ in 0..<90 where !up {

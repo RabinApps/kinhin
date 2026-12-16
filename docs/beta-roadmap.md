@@ -19,8 +19,8 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 | Gitea, Forgejo, GitLab CE | Supported; live-tested on every runtime by the [end-to-end suite](e2e-testing.md) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
 | Buildkite, Azure Pipelines, Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
-| Isolation | `strict` is the default. Tiers are attacked live by `scripts/hostile.sh` ([what is verified](isolation.md#what-is-verified)); `strict_runners_per_vm` was attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared) |
-| ThreadSanitizer | Clean on the beta 4 release; not yet re-run on beta 5 or 6 (`scripts/tsan.sh`) |
+| Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); `strict_runners_per_vm` was attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` end to end on the release commit is still outstanding |
+| ThreadSanitizer | Clean on beta 4 and re-run for beta 10 (`scripts/tsan.sh`, 0 failures, 0 ThreadSanitizer reports) |
 | Long-running soak test | Not done |
 | In-app updater | Ships in beta-3; not yet exercised by a published release updating itself (needs the next release) |
 | Outbound alerts | Opt-in webhook for fleet problems; unit-tested, not yet run against a real Slack, Discord or ntfy endpoint. See [Alerts](alerts.md) |

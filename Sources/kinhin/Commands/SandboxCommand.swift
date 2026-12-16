@@ -66,7 +66,9 @@ enum SandboxCommand {
     static func uninstall(_ rest: [String], host: Host = Host()) throws {
         try requireMac()
         let installer = SandboxUserInstaller(system: host.system)
-        let plan = try installer.uninstallPlan()
+        // A dry run without sudo cannot read the root-only rule; real runs leave an unreadable one in place.
+        let dryRun = hasFlag("--dry-run", in: rest)
+        let plan = try installer.uninstallPlan(trustUnreadableSudoers: dryRun && host.effectiveUID != 0)
         try carryOut(plan, with: installer, rest, host: host, command: "uninstall")
     }
 

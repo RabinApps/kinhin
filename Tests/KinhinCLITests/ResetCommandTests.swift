@@ -20,7 +20,7 @@ final class ResetCommandTests: XCTestCase {
     func testHelpMentionsResetWithItsScopes() {
         XCTAssertTrue(helpText().contains("reset "), "the overview lists reset")
         let page = helpText(for: ["reset"])
-        XCTAssertTrue(page.contains("reset [--scope config|daemon|all] [--yes]"), page)
+        XCTAssertTrue(page.contains("reset [--scope config|daemon|sandbox|all] [--yes]"), page)
         XCTAssertTrue(page.contains("no undo"), page)
     }
 
@@ -29,6 +29,7 @@ final class ResetCommandTests: XCTestCase {
     func testScopeFlagParsesEveryScope() throws {
         XCTAssertEqual(try ResetCommand.resolveScope(args: ["--scope", "config"], interactive: false), .config)
         XCTAssertEqual(try ResetCommand.resolveScope(args: ["--scope", "daemon"], interactive: false), .daemon)
+        XCTAssertEqual(try ResetCommand.resolveScope(args: ["--scope", "sandbox"], interactive: false), .sandbox)
         XCTAssertEqual(try ResetCommand.resolveScope(args: ["--scope", "all"], interactive: false), .all)
     }
 
@@ -61,6 +62,7 @@ final class ResetCommandTests: XCTestCase {
         XCTAssertTrue(ResetCommand.nextSteps(for: .config).contains("kinhin auth set"))
         XCTAssertTrue(ResetCommand.nextSteps(for: .all).contains("kinhin auth set"))
         XCTAssertTrue(ResetCommand.nextSteps(for: .daemon).contains("kinhin daemon install"))
+        XCTAssertTrue(ResetCommand.nextSteps(for: .sandbox).contains("kinhin sandbox setup"))
     }
 
     // MARK: - Leftovers

@@ -145,7 +145,7 @@ One real report is valuable, including when it fails. Open a
 
 ## Hostile test verification
 
-The Linux hostile suite (`RunnerUsersLinuxHostileLiveTests`) was executed against a local Linux Tart image (`ghcr.io/cirruslabs/ubuntu:latest`): 3 tests, 0 failures (28.5 s). The macOS suite (`RunnerUsersHostileLiveTests`) uses the same `LEAK:` assertions and runs when `KINHIN_HOSTILE_TART_IMAGE` is set.
+The Linux hostile suite (`RunnerUsersLinuxHostileLiveTests`) was executed against a local Linux Tart image (`ghcr.io/cirruslabs/ubuntu:latest`): 3 tests, 0 failures (28.5 s). The macOS strict-runner suites (`RunnerUsersHostileLiveTests`, `RunnerUsersNetworkHostileLiveTests`) run when `KINHIN_HOSTILE_TART_IMAGE` names a local macOS image; their live result is recorded under [What has been run](#what-has-been-run).
 
 ## Thank you
 

@@ -910,7 +910,7 @@ enum CommandCatalog {
             group: .running,
             summary: "Reset config, the daemon install, or everything",
             flags: [
-                .value("--scope", "config|daemon|all", "What to reset (asked interactively if omitted)"),
+                .value("--scope", "config|daemon|sandbox|all", "What to reset (asked interactively if omitted)"),
                 .bool("--yes", "Skip the confirmation prompts"),
             ],
             details: ["Asks twice. There is no undo."]),

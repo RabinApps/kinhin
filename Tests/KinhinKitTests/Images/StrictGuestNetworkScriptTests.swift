@@ -67,22 +67,40 @@ final class StrictGuestNetworkScriptTests: XCTestCase {
 
     /// A macOS guest with runner users 1...`users`. `loads`: whether `pfctl` accepts the rules. `enforces`: whether
     /// loaded rules separate two runner users. `ownWorks`: whether a user still reaches its own listener.
-    /// `bootstrapOK`: whether `launchctl bootstrap` succeeds. `writesReady`: whether the daemon creates its ready file.
+    /// `aliasWorks`: whether adding a missing proxy alias succeeds. `bootstrapOK`: whether `launchctl bootstrap`
+    /// succeeds. `writesReady`: whether the daemon creates its ready file. `bootoutTouchesReady`: whether the old daemon
+    /// writes the ready file while it is stopped (a stale file the script must not accept).
     private func macGuest(
         users: Int = 2, loads: Bool = true, enforces: Bool = true, ownWorks: Bool = true,
-        address: String = "192.168.64.5", bootstrapOK: Bool = true, writesReady: Bool = true
+        aliasWorks: Bool = true, address: String = "192.168.64.5", bootstrapOK: Bool = true,
+        writesReady: Bool = true, bootoutTouchesReady: Bool = false
     ) throws {
         try stubSudo()
         try stub("uname", "echo Darwin")
-        try stub("sleep", "true")
+        try stub("sleep", "case \"$1\" in 1) /bin/sleep 0.1 ;; esac")
         try stub("pkill", "true")
         try stub("nft", "exit 99")
-        try stub("rm", "exit 0")
+        try stub("rm", "/bin/rm \"$@\"")
         try stub("mkdir", "exit 0")
         try stub("chown", "exit 0")
         try stub("chmod", "exit 0")
         try stub("tee", "cat >/dev/null")
-        try stub("ifconfig", "exit 0")
+        try stub(
+            "ifconfig",
+            """
+            case "$*" in
+              "lo0")
+                echo "lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384"
+                [ -f "\(state.path)/alias-v4" ] && echo " inet \(RunnerBootstrap.runnerNetworkProxyV4) netmask 0xff000000"
+                [ -f "\(state.path)/alias-v6" ] && echo " inet6 \(RunnerBootstrap.runnerNetworkProxyV6) prefixlen 128"
+                exit 0 ;;
+              "lo0 alias \(RunnerBootstrap.runnerNetworkProxyV4)")
+                \(aliasWorks ? "if [ -f \"\(state.path)/alias-v4\" ]; then echo 'ifconfig: ioctl (SIOCAIFADDR): File exists' >&2; exit 1; fi; touch \"\(state.path)/alias-v4\"; exit 0" : "exit 1") ;;
+              "lo0 inet6 alias \(RunnerBootstrap.runnerNetworkProxyV6)")
+                \(aliasWorks ? "if [ -f \"\(state.path)/alias-v6\" ]; then echo 'ifconfig: ioctl (SIOCAIFADDR): File exists' >&2; exit 1; fi; touch \"\(state.path)/alias-v6\"; exit 0" : "exit 1") ;;
+            esac
+            exit 1
+            """)
         try stub("ipconfig", address.isEmpty ? "exit 1" : "echo \(address)")
         try stub(
             "id",
@@ -98,9 +116,11 @@ final class StrictGuestNetworkScriptTests: XCTestCase {
             "launchctl",
             """
             case "$*" in
-              "bootout system/\(RunnerBootstrap.runnerNetworkGatekeeperLabel)") exit 0 ;;
+              "bootout system/\(RunnerBootstrap.runnerNetworkGatekeeperLabel)")
+                \(bootoutTouchesReady ? "touch \"\(ready.path)\"" : "true")
+                exit 0 ;;
               "bootstrap system \(RunnerBootstrap.runnerNetworkGatekeeperPlistPath)")
-                \(bootstrapOK ? "exit 0" : "exit 1") ;;
+                \(bootstrapOK ? (writesReady ? "touch \"\(ready.path)\"; exit 0" : "exit 0") : "exit 1") ;;
             esac
             exit 0
             """)
@@ -109,21 +129,22 @@ final class StrictGuestNetworkScriptTests: XCTestCase {
             """
             case "$*" in
               "-f /etc/pf.conf"|"-E") exit 0 ;;
+              "-a \(RunnerBootstrap.runnerNetworkAnchor) -F all")
+                /bin/rm -f "\(state.path)/rules"; exit 0 ;;
               "-a \(RunnerBootstrap.runnerNetworkAnchor) -f -")
                 \(loads ? "cat > \"\(state.path)/rules\"; exit 0" : "cat >/dev/null; exit 1") ;;
               "-a \(RunnerBootstrap.runnerNetworkAnchor) -sr"|"-a \(RunnerBootstrap.runnerNetworkAnchor) -sn") cat "\(state.path)/rules" 2>/dev/null; exit 0 ;;
             esac
             exit 64
             """)
-        // Listener: remember who owns the port (and write the ready file when bootstrap succeeded). Client: the model
-        // of the network. Admin traffic (either end not a runner user) is always allowed.
+        // Listener: remember who owns the port. Client: the model of the network. Admin traffic (either end not a
+        // runner user) is always allowed.
         try stub(
             "perl",
             """
             if [ "${!#}" = kinhin-probe-listener ]; then
               port="${@: -2:1}"
               echo "$KINHIN_STUB_USER" > "\(state.path)/owner-$port"
-              if [ "\(writesReady ? "1" : "0")" = 1 ]; then touch "\(ready.path)"; fi
               exit 0
             fi
             host="${@: -2:1}"; port="${@: -1}"
@@ -135,20 +156,6 @@ final class StrictGuestNetworkScriptTests: XCTestCase {
             if [ -f "\(state.path)/rules" ] && \(enforces ? "true" : "false"); then exit 1; fi
             exit 0
             """)
-        // The ready file is created by launchctl bootstrap in this stand-in; the real daemon writes it. The stand-in
-        // perl listener sees `ready` already present because bootstrap runs before probes.
-        if bootstrapOK && writesReady {
-            try stub(
-                "launchctl",
-                """
-                case "$*" in
-                  "bootout system/\(RunnerBootstrap.runnerNetworkGatekeeperLabel)") exit 0 ;;
-                  "bootstrap system \(RunnerBootstrap.runnerNetworkGatekeeperPlistPath)")
-                    touch "\(ready.path)"; exit 0 ;;
-                esac
-                exit 0
-                """)
-        }
     }
 
     private func script(_ runners: Int = 2) -> String {
@@ -265,15 +272,35 @@ final class StrictGuestNetworkScriptTests: XCTestCase {
         XCTAssertEqual(result.status, 0, result.stderr)
         let connects = result.log.filter { $0.hasPrefix("perl") && !$0.contains("kinhin-probe-listener") }
         for host in ["127.0.0.1", "::1", "192.168.64.5"] {
-            for port in ["49401", "49402", "49403"] {
-                XCTAssertTrue(
-                    connects.contains { $0.hasSuffix(" \(host) \(port)") },
-                    "missing probe \(host):\(port)\n\(result.log)")
+            for port in ["49401", "49402"] {
+                let probes = connects.filter { $0.hasSuffix(" \(host) \(port)") }
+                XCTAssertEqual(probes.count, 2, "each runner probes \(host):\(port) once: own and cross\n\(result.log)")
             }
         }
         let listeners = result.log.filter { $0.hasPrefix("perl") && $0.contains("kinhin-probe-listener") }
         XCTAssertTrue(listeners.contains { $0.hasSuffix(" 0.0.0.0 49401 kinhin-probe-listener") }, "\(listeners)")
+        XCTAssertTrue(listeners.contains { $0.hasSuffix(" ::1 49401 kinhin-probe-listener") }, "\(listeners)")
+        XCTAssertTrue(listeners.contains { $0.hasSuffix(" 0.0.0.0 49402 kinhin-probe-listener") }, "\(listeners)")
         XCTAssertTrue(listeners.contains { $0.hasSuffix(" ::1 49402 kinhin-probe-listener") }, "\(listeners)")
+    }
+
+    func testEveryRunnerIsProbedWhenThereAreMoreThanTwo() throws {
+        try macGuest(users: 3)
+        let result = try run(script(3))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        let listeners = result.log.filter { $0.hasPrefix("perl") && $0.contains("kinhin-probe-listener") }
+        let connects = result.log.filter { $0.hasPrefix("perl") && !$0.contains("kinhin-probe-listener") }
+        for port in ["49401", "49402", "49403"] {
+            XCTAssertTrue(listeners.contains { $0.hasSuffix(" 0.0.0.0 \(port) kinhin-probe-listener") }, "\(listeners)")
+            XCTAssertTrue(listeners.contains { $0.hasSuffix(" ::1 \(port) kinhin-probe-listener") }, "\(listeners)")
+            for host in ["127.0.0.1", "::1", "192.168.64.5"] {
+                let probes = connects.filter { $0.hasSuffix(" \(host) \(port)") }
+                XCTAssertEqual(
+                    probes.count, 3,
+                    "all three runners probe \(host):\(port) (own and the two cross-runners)\n\(result.log)"
+                )
+            }
+        }
     }
 
     func testWithoutAVMAddressLoopbackIsProbedAloneWithAWarning() throws {
@@ -321,6 +348,45 @@ final class StrictGuestNetworkScriptTests: XCTestCase {
         let result = try run(script())
         XCTAssertEqual(result.status, 1)
         XCTAssertTrue(result.log.contains { $0.hasPrefix("pkill -f kinhin-probe-[l]istener") }, "\(result.log)")
+    }
+
+    func testAFailureAfterPfLoadsStopsTheGatekeeperAndFlushesTheRules() throws {
+        try macGuest(enforces: false)
+        let result = try run(script())
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(
+            result.log.contains { $0 == "pfctl -a \(RunnerBootstrap.runnerNetworkAnchor) -F all" }, "\(result.log)")
+        XCTAssertGreaterThanOrEqual(
+            result.log.filter {
+                $0 == "launchctl bootout system/\(RunnerBootstrap.runnerNetworkGatekeeperLabel)"
+            }.count,
+            2, "the initial bootout and the cleanup bootout\n\(result.log)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ready.path), "the ready file must not be left behind")
+    }
+
+    func testAnExistingProxyAliasIsAcceptedOnARerun() throws {
+        try macGuest()
+        let first = try run(script())
+        XCTAssertEqual(first.status, 0, first.stderr)
+        let second = try run(script())
+        XCTAssertEqual(second.status, 0, second.stderr)
+        XCTAssertTrue(second.log.contains { $0 == "ifconfig lo0" }, "\(second.log)")
+    }
+
+    func testAProxyAliasThatCannotBeAddedFailsClosed() throws {
+        try macGuest(aliasWorks: false)
+        let result = try run(script())
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(result.stderr.contains("could not add the proxy alias"), result.stderr)
+        XCTAssertFalse(result.log.contains { $0.hasPrefix("launchctl bootstrap") })
+        XCTAssertFalse(result.log.contains { $0.hasPrefix("pfctl") })
+    }
+
+    func testAStaleReadyFileFromTheOldDaemonDoesNotLookLikeSuccess() throws {
+        try macGuest(writesReady: false, bootoutTouchesReady: true)
+        let result = try run(script())
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(result.stderr.contains("did not start"), result.stderr)
     }
 
     func testAGatekeeperThatDoesNotStartFailsBeforePfLoads() throws {

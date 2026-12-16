@@ -65,11 +65,12 @@ extension RunnerBootstrap {
             """
     }
 
-    /// Removes runner N's user and everything of it from a guest whose other runners keep working: every process of
-    /// the user is killed (repeatedly, until none is left), its launchd domain is booted out (macOS), its crontab, its System V IPC (Linux) and
-    /// the files it owns in the shared directories and the agent directories are deleted, and then its account, group
-    /// and home. Runs as the SSH user, which has `sudo`. It ends non-zero unless afterwards the user, its processes and
-    /// its files are gone, so the caller can delete the guest instead. A user that is already gone is success.
+    /// Removes runner N's user and everything of it from a guest whose other runners keep working: its launchd domain
+    /// is booted out (macOS, before the kill loop so a KeepAlive job cannot respawn), every process of the user is
+    /// killed (repeatedly, until none is left), its crontab, its System V IPC (Linux) and the files it owns in the
+    /// shared directories and the agent directories are deleted, and then its account, group and home. Runs as the SSH
+    /// user, which has `sudo`. It ends non-zero unless afterwards the user, its processes, its group and its files are
+    /// gone, so the caller can delete the guest instead. A user that is already gone is success.
     ///
     /// `kill -9 -1` as the user signals every process it can, in one system call, which a job that keeps forking cannot
     /// outrun the way it can a `pkill` loop; the loop then catches the stragglers.
@@ -97,6 +98,7 @@ extension RunnerBootstrap {
                 ipcs "-$k" 2>/dev/null | awk -v k="$k" -v o="$1" '$3 == o && $2 ~ /^[0-9]+$/ { print k, $2 }'
               done
             }
+            if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
             n=0
             while [ "$n" -lt 30 ]; do
               alive || break
@@ -107,7 +109,6 @@ extension RunnerBootstrap {
               sleep 1
             done
             alive && exit 1
-            if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
             crontab -r -u "$u" >/dev/null 2>&1 || true
             if $linux; then
               # Beside the shared temporary directories: `/var/crash`, and the `tmpfs` and `mqueue` mounts a live attack
@@ -135,11 +136,13 @@ extension RunnerBootstrap {
             id "$u" >/dev/null 2>&1 && exit 1
             alive && exit 1
             if $linux; then
-              # The same places the deletion covered, and the user's IPC, which the files check cannot see.
+              # The same places the deletion covered, the user's group and its IPC, which the files check cannot see.
+              getent group "$u" >/dev/null 2>&1 && exit 1
               [ -z "$(ipc_ids "$uid")" ] || exit 1
               # shellcheck disable=SC2086
               [ -z "$(find /home $dirs -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
             else
+              dscl . -read "/Groups/$u" >/dev/null 2>&1 && exit 1
               # The same places the deletion covered, so what it sweeps and what it checks cannot drift apart.
               # shellcheck disable=SC2086
               [ -z "$(find /Users /home $dirs -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1

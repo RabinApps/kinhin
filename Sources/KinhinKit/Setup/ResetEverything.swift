@@ -13,7 +13,7 @@ public enum ResetScope: String, CaseIterable, Sendable {
     case daemon
     /// Removes the kinhin sandbox users (macOS only). Everything else is kept.
     case sandbox
-    /// Everything: both scopes above plus all tart VMs (runner and scratch),
+    /// Everything: every scope above plus all tart VMs (runner and scratch),
     /// every baked image, the toolchain cache and the whole support directory.
     case all
 
@@ -37,10 +37,10 @@ public enum ResetScope: String, CaseIterable, Sendable {
                 "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it."
         case .sandbox:
             return
-                "Remove the kinhin sandbox users (kinhin-sandbox-*) and their home directories. Everything else is kept; `kinhin sandbox setup` recreates them."
+                "Remove the kinhin sandbox users (_kinhinsb*) and their home directories under /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them."
         case .all:
             return
-                "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache."
+                "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users."
         }
     }
 
@@ -121,6 +121,13 @@ public struct ResetPlan: Equatable, Sendable {
         if scope.includesDaemon {
             if daemonAlive { lines.append("  stop the fleet (the running daemon)") }
             lines.append("  remove the daemon LaunchAgent (com.kinhin.daemon)")
+        }
+        if scope == .sandbox {
+            lines.append("  remove the kinhin sandbox users (_kinhinsb*) and their home directories")
+            lines.append("  (the config, daemon, VMs, images and toolchain cache are kept)")
+        }
+        if scope == .all {
+            lines.append("  remove the kinhin sandbox users (_kinhinsb*) and their home directories")
         }
         if let cleanup {
             let detail = cleanup.describe(willDelete: true).split(separator: "\n").map { "  \($0)" }
@@ -275,7 +282,8 @@ public enum ResetEverything {
         shell: ShellRunning = Shell(),
         stopFleet: (@Sendable () async -> Void)? = nil,
         uninstallDaemon: (@Sendable () async throws -> Void)? = nil,
-        ensureDirs: (@Sendable () -> Void)? = nil
+        ensureDirs: (@Sendable () -> Void)? = nil,
+        sandboxUninstall: (@Sendable () async throws -> String)? = nil
     ) async throws -> ResetReport {
         var report = ResetReport()
         // The Keychain problem is re-judged by the wipe in step 5.
@@ -306,20 +314,13 @@ public enum ResetEverything {
         if plan.scope == .sandbox || plan.scope == .all {
             #if os(macOS)
                 do {
-                    let installer = SandboxUserInstaller(system: LiveSandboxUserSystem())
-                    let uninstallPlan = try installer.uninstallPlan()
-                    if uninstallPlan.steps.isEmpty {
-                        report.completed.append("no sandbox users installed")
+                    let line: String
+                    if let sandboxUninstall {
+                        line = try await sandboxUninstall()
                     } else {
-                        // Requires root; attempt via sudo.
-                        let result = try await shell.run(
-                            ["/usr/bin/sudo", "kinhin", "sandbox", "uninstall"], cwd: nil, timeout: 120)
-                        if result.exitCode == 0 {
-                            report.completed.append("removed the sandbox users")
-                        } else {
-                            report.leftBehind.append("sandbox users could not be removed: \(result.stderr)")
-                        }
+                        line = try await SandboxUninstall.run(shell: shell)
                     }
+                    if !line.isEmpty { report.completed.append(line) }
                 } catch {
                     report.leftBehind.append("sandbox users could not be removed: \(error.localizedDescription)")
                 }

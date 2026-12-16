@@ -122,6 +122,25 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
 
     // MARK: - Guest scripts
 
+    /// Every guest script the tests send, as sent, for `bash -n` without a guest.
+    static var allScripts: [String] {
+        [suAdmin, seedSibling, siblingAttacks, leaveBehind, afterReap]
+    }
+
+    func testEveryGuestScriptParses() throws {
+        for script in Self.allScripts {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-n", "-c", script]
+            let errors = Pipe()
+            process.standardError = errors
+            try process.run()
+            process.waitUntilExit()
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            XCTAssertEqual(process.terminationStatus, 0, "bash -n: \(message)\n\(script)")
+        }
+    }
+
     /// Runner 1 tries `su <admin>` with the image's default password (`admin`) on a pty, then the admin's sudo. Prints
     /// `CONTROL:su-ran` when the attempt produced any answer at all, and the default-password control when the last
     /// line of it is root's uid. `su` reads its password from the terminal, which `python3`'s `pty` or `script` gives.
@@ -304,12 +323,12 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
             throw XCTSkip("set \(Self.imageVariable) to a local Linux image to attack a real VM")
         }
         tart = try TartController(configuredPath: nil)
+        let others = try await tart.list().filter { $0.status == "running" }
+        try XCTSkipUnless(
+            others.isEmpty, "stop every other VM first: \(others.map(\.name).joined(separator: ", ")) running")
         let name = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
         try await tart.clone(source: image, to: name)
         clones.append(name)
-        let others = try await tart.list().filter { $0.status == "running" && !clones.contains($0.name) }
-        try XCTSkipUnless(
-            others.isEmpty, "stop every other VM first: \(others.map(\.name).joined(separator: ", ")) running")
         try await tart.run(name: name, mounts: [], network: .sealed)
         _ = try await tart.ip(of: name, timeout: 180)
         var up = false

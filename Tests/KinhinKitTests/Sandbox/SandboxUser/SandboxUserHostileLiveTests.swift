@@ -35,8 +35,14 @@ final class SandboxUserHostileLiveTests: XCTestCase {
             TaskExecutionRequest(
                 task: task, runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
         var output = ""
-        for await chunk in execution.output { output += chunk }
-        let code = try await execution.wait()
+        let code: Int32
+        do {
+            for await chunk in execution.output { output += chunk }
+            code = try await execution.wait()
+        } catch {
+            await execution.destroy()
+            throw error
+        }
         await execution.destroy()
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("ATTACK-RAN"), output)
@@ -98,7 +104,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         } catch {
             failure = error
         }
-        _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
+        _ = try? await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
         if let failure { throw failure }
     }
 
