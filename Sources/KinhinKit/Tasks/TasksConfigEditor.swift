@@ -86,8 +86,17 @@ public enum TasksConfigEditor {
         }
         if !task.secrets.isEmpty {
             lines.append("\(key)secrets:")
-            for (name, item) in task.secrets.sorted(by: { $0.key < $1.key }) {
-                lines.append("\(key)  \(name): \(item)")
+            for (name, secret) in task.secrets.sorted(by: { $0.key < $1.key }) {
+                let item = YAMLText.quoted(secret.keychain)
+                if secret.env {
+                    lines += [
+                        "\(key)  \(name):",
+                        "\(key)    keychain: \(item)",
+                        "\(key)    env: true",
+                    ]
+                } else {
+                    lines.append("\(key)  \(name): \(item)")
+                }
             }
         }
         if !task.network.isEmpty {

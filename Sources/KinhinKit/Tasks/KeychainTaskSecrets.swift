@@ -5,7 +5,8 @@ import Foundation
 #endif
 
 /// Task secrets in the login Keychain, under kinhin's service and the account `task:<item>`. The config names the
-/// item (`secrets: {API_KEY: my-api-key}`); the value is stored with `kinhin task set-secret my-api-key` and read only
+/// item (`secrets: {API_KEY: my-api-key}` or `{keychain: my-api-key, env: true}`); the value is stored with
+/// `kinhin task set-secret my-api-key` and read only
 /// when a run starts. In the debug environment mode (`KINHIN_TOKEN_STORE=env`) it comes from
 /// `KINHIN_TOKEN_TASK_<ITEM>`, like the other tokens, and the Keychain is not touched. Linux has no Keychain: the
 /// value is kept in the token file, and the same variable wins over it.

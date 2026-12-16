@@ -33,7 +33,7 @@ extension PartialConfig {
         var concurrency: String?
         var missed: String?
         var env: [String: String]?
-        var secrets: [String: String]?
+        var secrets: [String: TaskSecret]?
         var network: [String]?
         var artifacts: [String]?
         var allowRead: [String]?
@@ -143,6 +143,11 @@ extension ConfigLoader {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")
             }
         }
+        if let name = task.secrets.filter({ $0.value.env }).keys.sorted().first, !task.isolation.allowsEnvSecrets {
+            throw ConfigError.invalid(
+                "\(key).secrets.\(name): env: true needs isolation strict, because under isolation "
+                    + "\(task.isolation.rawValue) another job of your user can read the environment")
+        }
         if !task.allowRead.isEmpty, !task.runsSandboxed {
             throw ConfigError.invalid("\(key): allow_read applies to the sandbox; remove it")
         }
@@ -228,13 +233,14 @@ extension ConfigLoader {
         return raw
     }
 
-    /// `secrets:` maps a name (letters, digits, `_`: the name of the file the run reads) to a Keychain item; the value
-    /// is never in the config file.
-    private static func parseTaskSecrets(_ raw: [String: String], key: String) throws -> [String: String] {
-        var result: [String: String] = [:]
-        for (name, item) in raw {
+    /// `secrets:` maps a name (letters, digits, `_`: the name of the file, and of the environment variable when
+    /// `env: true`) to a Keychain item; the secret value is never in the config file.
+    private static func parseTaskSecrets(_ raw: [String: TaskSecret], key: String) throws -> [String: TaskSecret] {
+        var result: [String: TaskSecret] = [:]
+        for (name, secret) in raw {
             try validateEnvName(name, key: key)
-            result[name] = try validateKeychainName(item, key: "\(key).\(name)")
+            let item = try validateKeychainName(secret.keychain, key: "\(key).\(name)")
+            result[name] = TaskSecret(keychain: item, env: secret.env)
         }
         return result
     }

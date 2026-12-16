@@ -282,6 +282,85 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         XCTAssertTrue(stillLoaded, "the job is gone or launchd never answered: \(launchdDetail)\n\(output)")
     }
 
+    /// `marker` split in two, searched in the arguments and environment (`KERN_PROCARGS2`) of every process this
+    /// user can inspect. Prints `searched=some|none found=N`.
+    private func searchAllProcesses(for marker: String) -> String {
+        """
+        /usr/bin/perl -e '$n = pack("Q", 1048576); $b = "\\0" x 1048576; $m = pack("i3", 1, 14, 0);
+        syscall(202, $m, 3, $b, $n, 0, 0); $len = unpack("Q", $n); $found = 0; $seen = 0;
+        for (my $o = 0; $o + 648 <= $len; $o += 648) { my $pid = unpack("i", substr($b, $o + 40, 4));
+        next if $pid <= 0 || $pid == $$; my $q = pack("i3", 1, 49, $pid); my $a = "\\0" x 262144;
+        my $s = pack("Q", 262144); next if syscall(202, $q, 3, $a, $s, 0, 0) != 0; $seen++;
+        if (index(substr($a, 0, unpack("Q", $s)), $ARGV[0] . $ARGV[1]) >= 0) { $found++ } }
+        print "searched=", ($seen > 0 ? "some" : "none"), " found=$found\\n"' \\
+          \(SrtLauncher.quoted(String(marker.prefix(6)))) \(SrtLauncher.quoted(String(marker.dropFirst(6))))
+        """
+    }
+
+    /// A strict sandbox-user task with `env: true` on a secret, and a second job on another sandbox user: the second
+    /// job's `ps` and `KERN_PROCARGS2` find its own user's control variable but not the first job's secret.
+    func testAnotherJobsEnvSecretIsOutOfReach() async throws {
+        let executor = SandboxUserTaskExecutor()
+        let accounts = try executor.installedAccounts()
+        try XCTSkipUnless(accounts.count >= 2, "two sandbox users are needed for a concurrent job")
+        let secret = "DECOY-ENV-SECRET-\(marker)"
+        let victimTask = TaskDefinition(
+            name: "victim",
+            run: """
+                node -e 'const fs = require("fs");
+                const ok = typeof process.env.API_TOKEN === "string"
+                  && process.env.API_TOKEN.startsWith("DECOY-ENV-SECRET-")
+                  && fs.readFileSync(process.env.KINHIN_SECRETS_DIR + "/API_TOKEN", "utf8") === process.env.API_TOKEN;
+                console.log("victim=ready own=" + ok);
+                setTimeout(() => {}, 60000)'
+                """,
+            runtime: .sandboxed)
+        let victim = try await executor.start(
+            TaskExecutionRequest(
+                task: victimTask, runID: "live-\(UUID().uuidString)", attempt: 1, environment: ["API_TOKEN": secret],
+                secrets: ["API_TOKEN": secret]))
+        var victimOutput = ""
+        var victimReady = false
+        var output = ""
+        do {
+            for await chunk in victim.output {
+                victimOutput += chunk
+                if chunk.contains("victim=ready") {
+                    victimReady = true
+                    break
+                }
+            }
+            XCTAssertTrue(victimReady, "the victim started: \(victimOutput)")
+            XCTAssertTrue(victimOutput.contains("own=true"), "the victim sees its own env secret: \(victimOutput)")
+
+            let control = "CONTROL-\(marker)"
+            output = try await attack(
+                """
+                CONTROL=\(SrtLauncher.quoted(control)) node -e 'setTimeout(() => {}, 10000)' &
+                sleep 1
+                ps eww -ax
+                echo "control-search=$(\(searchAllProcesses(for: control)))"
+                echo "secret-search=$(\(searchAllProcesses(for: secret)))"
+                kill $! 2>/dev/null || true
+                """)
+        } catch {
+            await victim.cancel()
+            await victim.destroy()
+            throw error
+        }
+        await victim.cancel()
+        await victim.destroy()
+        print(output)
+
+        let controlLine = output.split(separator: "\n").first { $0.hasPrefix("control-search=") }
+        XCTAssertNotNil(controlLine, "the control search ran: \(output)")
+        XCTAssertFalse(controlLine?.contains("found=0") ?? true, "the other job can read its own user's env: \(output)")
+        let secretLine = output.split(separator: "\n").first { $0.hasPrefix("secret-search=") }
+        XCTAssertNotNil(secretLine, "the secret search ran: \(output)")
+        XCTAssertTrue(secretLine?.contains("found=0") == true, "the other job found the secret: \(output)")
+        XCTAssertFalse(output.contains(secret), "the env secret is out of reach of another job: \(output)")
+    }
+
     /// One run leaves what it can for the next one, which runs as the same user.
     func testNothingARunLeavesReachesTheNext() async throws {
         try await removeStaleJobs("dev.kinhin.hostile.left")

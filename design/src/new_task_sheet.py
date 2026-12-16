@@ -197,33 +197,48 @@ def nt_env_card(revealed=False, german=False, empty=False):
     return nt_card(title, "", vcol(body, gap=8, fill=True))
 
 
-def nt_secrets_card(revealed=False, german=False, empty=False):
+def nt_checkbox(on, disabled=False):
+    check = CHECK if on else ""
+    return (f'<Frame flex="row" w={{16}} h={{16}} items="center" justify="center" rounded={{4}} '
+            f'bg="{ACCT if on else SURF}" stroke="{ACCT if on else BOR}" '
+            f'opacity={{{0.4 if disabled else 1}}}>{check}</Frame>')
+
+
+def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=False):
     title = "Geheimnisse" if german else "Secrets"
-    hint = ("Werte liegen im Schlüsselbund. Gespeicherte Aufgaben zeigen nur, ob ein Eintrag vorhanden ist." if german
-            else "Values go to the Keychain. Saved tasks show only whether each item is stored.")
+    hint = ("Werte liegen im Schlüsselbund. Mit Env wird der Wert zusätzlich als $NAME exportiert, für Programme, die die Umgebung lesen."
+            if german else
+            "Values go to the Keychain. Tick Env to also export the value as $NAME for programs that read the environment.")
+    env_hint = ("Env braucht Isolation VM oder Sandbox (isolation strict). Unter Keine kann ein anderer Auftrag deines Benutzers die Umgebung lesen."
+                if german else
+                "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment.")
     name_label = "Name"
     item_label = "Schlüsselbund-Eintrag" if german else "Keychain item"
     value_label = "Wert" if german else "Value"
+    env_label = "Env"
     add_label = "Geheimnis hinzufügen" if german else "Add secret"
     stored_label = "gespeichert" if german else "stored"
     missing_label = "fehlt" if german else "missing"
     if empty:
-        rows = [("", "", "", "")]
+        rows = [("", "", "", "", False)]
     else:
         rows = [
-            ("API_TOKEN", "report-token", "••••••••••", ""),
-            ("DB_PASSWORD", "db-password", "", missing_label),
+            ("API_TOKEN", "report-token", "••••••••••", "", True),
+            ("DB_PASSWORD", "db-password", "", missing_label, False),
         ]
     body = W(hint, 11, 400, TX2)
+    if env_disabled:
+        body += W(env_hint, 11, 400, TX2)
     if rows:
         body += hrow(
-            fixed(128, lc(name_label)),
-            fixed(132, lc(item_label)),
+            fixed(120, lc(name_label)),
+            fixed(124, lc(item_label)),
             T(value_label, 11, 500, TX2, fill=True),
-            fixed(72, ""),
+            fixed(30, lc(env_label)),
+            fixed(64, ""),
             fixed(28, ""),
             gap=8)
-        for name, item, value, state in rows:
+        for name, item, value, state, env_on in rows:
             state_color = OKT if state in (stored_label,) else (ERRT if state in (missing_label,) else TX2)
             state_text = T(state, 11, 400, state_color) if state else ""
             if revealed and name == "API_TOKEN":
@@ -235,10 +250,11 @@ def nt_secrets_card(revealed=False, german=False, empty=False):
                            f'rounded={{6}} bg="{SURF}" stroke="{BOR}">'
                            f'{T(value, 13, 400, TX2 if not value else TX, fill=True)}{nt_eye(slash=visible)}</Frame>')
             body += hrow(
-                nt_input(name, w=128, ph=not name),
-                nt_input(item, w=132, ph=not item),
+                nt_input(name, w=120, ph=not name),
+                nt_input(item, w=124, ph=not item),
                 value_field,
-                fixed(72, state_text),
+                fixed(30, nt_checkbox(env_on and not env_disabled, env_disabled)),
+                fixed(64, state_text),
                 nt_icon_button("−"),
                 gap=8)
     body += hrow(sbtn("+ " + add_label), fill=False)
@@ -310,8 +326,8 @@ def draw():
     render(nt_sheet(
         "New task · error", "New task", error_source,
         vcol(nt_analysis(error=True), nt_task_card(error=True, empty=True), nt_env_card(empty=True),
-             nt_secrets_card(empty=True), nt_check_card("error"), gap=16, fill=True)), 1980, 9600,
-        "new task err")
+             nt_secrets_card(empty=True, env_disabled=True), nt_check_card("error"), gap=16, fill=True)),
+        1980, 9600, "new task err")
 
     render(nt_sheet(
         "New task · revealed", "New task", en_source,

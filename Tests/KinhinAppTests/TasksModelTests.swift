@@ -265,8 +265,45 @@ final class TasksModelTests: XCTestCase {
 
             let task = try form.definition()
             XCTAssertEqual(task.env, ["REGION": "eu"], "env rows apply to \(mode.rawValue)")
-            XCTAssertEqual(task.secrets, ["API_TOKEN": "report-token"], "secret rows apply to \(mode.rawValue)")
+            XCTAssertEqual(
+                task.secrets, ["API_TOKEN": TaskSecret(keychain: "report-token")],
+                "secret rows apply to \(mode.rawValue)")
         }
+    }
+
+    func testASecretCanAlsoBeAnEnvironmentVariable() throws {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "npm test"
+        form.secretRows = [.init(name: "DATABASE_URL", item: "db-url", env: true), .init()]
+
+        let task = try form.definition()
+        XCTAssertEqual(task.secrets, ["DATABASE_URL": TaskSecret(keychain: "db-url", env: true)])
+    }
+
+    func testAnEnvSecretIsRefusedWithoutStrictIsolation() {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "npm test"
+        form.mode = .unisolated
+        form.consent = true
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", env: true)]
+
+        XCTAssertNotNil(form.problem)
+        XCTAssertTrue(form.problem?.contains("env: true needs isolation strict") == true, form.problem ?? "")
+        XCTAssertFalse(form.canAdd)
+    }
+
+    func testSwitchingToNoIsolationTurnsEnvOff() {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "npm test"
+        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", env: true)]
+
+        form.mode = .unisolated
+
+        XCTAssertEqual(form.secretRows.first?.env, false, "None cannot deliver a secret as an env var")
+        XCTAssertNil(form.problem)
     }
 
     func testPartialCredentialRowsBlockAdding() {
@@ -306,7 +343,7 @@ final class TasksModelTests: XCTestCase {
         let text = try String(contentsOf: config, encoding: .utf8)
         XCTAssertFalse(text.contains("super-secret"), "the secret value stays out of config.yaml")
         XCTAssertTrue(text.contains("report-token"))
-        XCTAssertEqual(model.rows.first?.task.secrets["API_TOKEN"], "report-token")
+        XCTAssertEqual(model.rows.first?.task.secrets["API_TOKEN"], TaskSecret(keychain: "report-token"))
     }
 
     func testCheckSavesATypedSecretBeforeRunning() async throws {
@@ -314,7 +351,7 @@ final class TasksModelTests: XCTestCase {
         model.saveSecret = { _, _ in events.withLock { $0.append("save") } }
         model.secretExists = { _ in false }
         model.check = { task in
-            events.withLock { $0.append("check:\(task.secrets["API_TOKEN"] ?? "")") }
+            events.withLock { $0.append("check:\(task.secrets["API_TOKEN"]?.keychain ?? "")") }
             return TaskCheckReport(
                 task: task.name, runID: "r1", checkedAt: Date(), tools: [], runStatus: .succeeded,
                 runExitCode: 0, logTail: "")
