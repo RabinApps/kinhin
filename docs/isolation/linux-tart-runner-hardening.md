@@ -8,34 +8,34 @@ config:
   layout: dagre
 ---
 flowchart TB
-  guest[\"Tart Linux guest\n(strict_runners_per_vm > 1)\"]
+  guest["Tart Linux guest\n(strict_runners_per_vm > 1)"]
 
-  subgraph perUser[\"One Unix user per runner\"]
-    r1[\"kinhin-r1\nUID 1000+\"]
-    r2[\"kinhin-r2\nUID 1000+\"]
-    admin[\"admin user\n(passwordless sudo)\"]
+  subgraph perUser["One Unix user per runner"]
+    r1["kinhin-r1\nUID 1000+"]
+    r2["kinhin-r2\nUID 1000+"]
+    admin["admin user\n(passwordless sudo)"]
   end
 
   guest -- each runner runs as its own user --> perUser
 
-  subgraph limits[\"Per-runner limits\"]
-    tout[\"ulimit -S -u 512\"]
-    thout[\"ulimit -H -u 512\"]
+  subgraph limits["Per-runner limits"]
+    tout["ulimit -S -u 512"]
+    thout["ulimit -H -u 512"]
   end
 
-  subgraph nsLayer[\"namespaces (where used)\"]
-    pidns[\"PID namespace\nprocess table per runner\"]
-    netns[\"network namespace\n(used by container-based jobs)\"]
+  subgraph nsLayer["namespaces (where used)"]
+    pidns["PID namespace\nprocess table per runner"]
+    netns["network namespace\n(used by container-based jobs)"]
   end
 
-  subgraph procLayer[\"process listing\"]
-    procCmdline[\"/proc/self/cmdline\nper-process\"]
-    tcpCmdline[\"/proc/<pid>/cmdline\nvisible per owner\"]
+  subgraph procLayer["process listing"]
+    procCmdline["/proc/self/cmdline\nper-process"]
+    tcpCmdline["/proc/<pid>/cmdline\nvisible per owner"]
   end
 
-  subgraph networkLayer[\"network hardening\"]
-    iptables[\"iptables/nftables\non the loopback\"]
-    bridge[\"custom bridge / loopback policy\"]
+  subgraph networkLayer["network hardening"]
+    iptables["iptables/nftables\non the loopback"]
+    bridge["custom bridge / loopback policy"]
   end
 
   r1 --> tout

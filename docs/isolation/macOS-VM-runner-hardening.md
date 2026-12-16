@@ -8,34 +8,34 @@ config:
   layout: dagre
 ---
 flowchart TB
-  guest[\"Tart macOS guest\n(strict_runners_per_vm > 1)\"]
+  guest["Tart macOS guest\n(strict_runners_per_vm > 1)"]
 
-  subgraph perUser[\"One Unix user per runner\"]
-    r1[\"kinhin-r1\nUID 1000+\"]
-    r2[\"kinhin-r2\nUID 1000+\"]
-    admin[\"admin user\n(passwordless sudo)\"]
+  subgraph perUser["One Unix user per runner"]
+    r1["kinhin-r1\nUID 1000+"]
+    r2["kinhin-r2\nUID 1000+"]
+    admin["admin user\n(passwordless sudo)"]
   end
 
   guest -- each runner runs as its own user --> perUser
 
-  subgraph limits[\"Per-runner limits\"]
-    tout[\"ulimit -S -u 512\"]
-    thout[\"ulimit -H -u 512\"]
+  subgraph limits["Per-runner limits"]
+    tout["ulimit -S -u 512"]
+    thout["ulimit -H -u 512"]
   end
 
-  subgraph psLayer[\"Process listing\"]
-    realPs[\"/bin/ps\n(setuid root)\"]
-    safePs[\"/usr/local/bin/ps\n(non-setuid, under sandbox)\"]
+  subgraph psLayer["Process listing"]
+    realPs["/bin/ps\n(setuid root)"]
+    safePs["/usr/local/bin/ps\n(non-setuid, under sandbox)"]
   end
 
-  subgraph launchctlLayer[\"Launchd access\"]
-    lc[\"launchctl bootstrap / detach\necho 'deny mach-bootstrap'\nblocks these\"]
+  subgraph launchctlLayer["Launchd access"]
+    lc["launchctl bootstrap / detach\necho 'deny mach-bootstrap'\nblocks these"]
   end
 
-  subgraph networkLayer[\"Loopback network\"]
-    pf[\"pf rdr on lo0\n→ proxy\"]
-    netgate[\"root gatekeeper daemon\nkinhin-netgate\npeer-owner checks\"]
-    proxyAddr[\"127.0.0.254\nfd6b:696e:6869:6e00::1\n:45999\"]
+  subgraph networkLayer["Loopback network"]
+    pf["pf rdr on lo0\n→ proxy"]
+    netgate["root gatekeeper daemon\nkinhin-netgate\npeer-owner checks"]
+    proxyAddr["127.0.0.254\nfd6b:696e:6869:6e00::1\n:45999"]
   end
 
   r1 --> tout

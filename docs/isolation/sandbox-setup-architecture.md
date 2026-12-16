@@ -8,42 +8,42 @@ config:
   layout: dagre
 ---
 flowchart TB
-  admin[\"admin user on the Mac\"]
+  admin["admin user on the Mac"]
 
-  subgraph setup[\"sudo kinhin sandbox setup\"]
-    node[\"Node, ripgrep, srt\"]
-    sandboxExec[\"sandbox-exec\"]
-    service[\"systemd / launchd service\"]
-    rules[\"sandbox rules\"]
-    netgate[\"kinhin-netgate\nroot gatekeeper daemon\"]
+  subgraph setup["sudo kinhin sandbox setup"]
+    node["Node, ripgrep, srt"]
+    sandboxExec["sandbox-exec"]
+    service["systemd / launchd service"]
+    rules["sandbox rules"]
+    netgate["kinhin-netgate\nroot gatekeeper daemon"]
   end
 
-  subgraph guest[\"strict Tart macOS guest\"]
+  subgraph guest["strict Tart macOS guest"]
 
-    subgraph runnerSandbox[\"one job sandbox\"]
-      job[\"job shell\"]
-      safePs[\"/usr/local/bin/ps\n(non-setuid)\"]
-      profile[\"(deny mach-bootstrap)\nprofile\"]
+    subgraph runnerSandbox["one job sandbox"]
+      job["job shell"]
+      safePs["/usr/local/bin/ps\n(non-setuid)"]
+      profile["(deny mach-bootstrap)\nprofile"]
     end
 
-    ulimit[\"ulimit -S -u 512\nulimit -H -u 512\"]
+    ulimit["ulimit -S -u 512\nulimit -H -u 512"]
 
-    subgraph network[\"loopback network\"]
-      pf[\"pf rdr on lo0\"]
-      proxy[\"proxy on 127.0.0.254 / fd6b:696e:6869:6e00::1 :45999\"]
-      rdr[\"all other lo0 → netgate\"]
+    subgraph network["loopback network"]
+      pf["pf rdr on lo0"]
+      proxy["proxy on 127.0.0.254 / fd6b:696e:6869:6e00::1 :45999"]
+      rdr["all other lo0 → netgate"]
     end
 
-    r1[\"kinhin-r1 runner\"]
-    r2[\"kinhin-r2 runner\"]
-    adminUser[\"admin user\"]
+    r1["kinhin-r1 runner"]
+    r2["kinhin-r2 runner"]
+    adminUser["admin user"]
   end
 
   admin -- provisions --> setup
   setup -- required by job sandboxes --> guest
   job -- runs under --> sandboxExec
   sandboxExec -- profile --> profile
-  profile -- blocks --> launchctl[\"launchctl kickstart / bootstrap / detach\"]
+  profile -- blocks --> launchctl["launchctl kickstart / bootstrap / detach"]
 
   job -- ps --> safePs
   safePs -- visible: own args only --> r1
