@@ -85,6 +85,37 @@
                 text: DemoTimeline.log(forStep: stepIndex), scope: stepIndex == nil ? .job : .step, fetchedAt: clock())
         }
 
+        /// A scripted ETA store: empty, then building samples, then a ready estimate as the loop plays.
+        func etaStatus() async throws -> ETAStatus {
+            let elapsed = snapshot().elapsed
+            let minSamples = 20
+            let lookbackDays = 30
+            if elapsed < 6 {
+                return ETAStatus(
+                    enabled: true, storeBuilt: false, queueClear: nil, samples: 0, minSamples: minSamples,
+                    lookbackDays: lookbackDays)
+            }
+            if elapsed < 16 {
+                return ETAStatus(
+                    enabled: true, storeBuilt: true, queueClear: nil, samples: 12, minSamples: minSamples,
+                    lookbackDays: lookbackDays)
+            }
+            let queueDepth = 3
+            let capacity = 8
+            let mean = 78.0
+            let median = 72.0
+            return ETAStatus(
+                enabled: true, storeBuilt: true,
+                queueClear: QueueClearETA(
+                    samples: 24, typicalDurationSeconds: mean, medianDurationSeconds: median, queueDepth: queueDepth,
+                    effectiveJobCapacity: capacity,
+                    estimatedClearSeconds: Double(queueDepth) * mean / Double(capacity)),
+                samples: 24, minSamples: minSamples, lookbackDays: lookbackDays)
+        }
+
+        func etaClear() async throws {}
+        func etaRebuild() async throws {}
+
         func rotate(_ target: CredentialRotation.Target, token: String) async throws {}
         func requeueQueuedJobs(for forge: ForgeID) async throws {}
         func skipQueuedJobs(for forge: ForgeID) async throws {}

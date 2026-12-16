@@ -196,11 +196,24 @@ public struct ETAStatus: Codable, Sendable, Equatable {
     public let enabled: Bool
     public let storeBuilt: Bool
     public let queueClear: QueueClearETA?
+    /// Finished-job samples currently in the store, even below `minSamples`.
+    /// Absent from daemons that predate the field.
+    public let samples: Int?
+    /// Samples needed before an estimate is reported. Absent from older daemons.
+    public let minSamples: Int?
+    /// Days of finished-job history the store samples. Absent from older daemons.
+    public let lookbackDays: Int?
 
-    public init(enabled: Bool, storeBuilt: Bool, queueClear: QueueClearETA?) {
+    public init(
+        enabled: Bool, storeBuilt: Bool, queueClear: QueueClearETA?, samples: Int? = nil, minSamples: Int? = nil,
+        lookbackDays: Int? = nil
+    ) {
         self.enabled = enabled
         self.storeBuilt = storeBuilt
         self.queueClear = queueClear
+        self.samples = samples
+        self.minSamples = minSamples
+        self.lookbackDays = lookbackDays
     }
 }
 

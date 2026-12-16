@@ -77,6 +77,9 @@ final class FleetModel {
     /// Nil until the first poll (or when setup isn't finished).
     var status: FleetStatus? { controller.status }
 
+    /// The Fleet tab's queue-clear ETA card, when the backend reports an ETA store.
+    var etaCard: FleetETACardInfo? { FleetETACardInfo(status: controller.etaStatus) }
+
     /// A start/stop command in flight (from a button, the menu, or an App
     /// Intent): its button shows a progress indicator and the fleet controls
     /// disable until the command and its status refresh complete.

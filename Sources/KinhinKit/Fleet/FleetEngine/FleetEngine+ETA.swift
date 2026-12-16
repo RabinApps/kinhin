@@ -29,7 +29,9 @@ extension FleetEngine {
         } else {
             estimate = nil
         }
-        return ETAStatus(enabled: enabled, storeBuilt: built, queueClear: estimate)
+        return ETAStatus(
+            enabled: enabled, storeBuilt: built, queueClear: estimate, samples: samples,
+            minSamples: store.config.minSamples, lookbackDays: store.config.lookbackDays)
     }
 
     /// Clear the store's history. Mutating.

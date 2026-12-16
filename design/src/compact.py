@@ -113,6 +113,7 @@ def fleet_running(daemon=True):
     c+=bannerc("error","Couldn't apply your last settings change: config.yaml: max_runners must be ≥ min_runners.")
     if daemon: c+=bannerc("warn","Stale daemon LaunchAgent: its binary is missing — run `kinhin daemon uninstall`.")
     c+=cardc("","",status_c("Queue 3 · Desired 4 · Cap 6 · 8 job slots","Queue age 42s · checking every 15s","Host CPU 34% · RAM 21 / 64 GB","↳ queued: acme/api ×2, acme/web ×1","▶ running: acme/api ×1, acme/web ×2"))
+    c+=cardc("Queue-clear ETA","From 24 finished jobs · last 30 days",vcol(T("≈ 29s to clear 3 queued jobs",13,500,fill=True),T("Mean 1m 18s · median 1m 12s · 8 job slots",11,400,TX2,fill=True),gap=3))
     c+=T("Baking image for acme/api (go@1.22.5), using base meanwhile.",11,400,TX2,fill=True)
     c+=lane_c("macOS (Tart)",TART,"3 instances · cap 2",[inst_c("vm-a1","busy","acme/web · build · CPU 120% · RAM 3.2/8 GB",True),inst_c("vm-a2","warm","ready to claim"),inst_c("vm-a3","booting","cloning image…")])
     c+=lane_c("Linux (Apple container)",CONT,"2 instances · cap 4",[inst_c("vm-b1","busy","pool big · acme/api · 2 jobs: test, lint · CPU 80% · RAM 2/4 GB",True),inst_c("vm-b2","failed","⚠︎ image not found: kinhin-linux",err=True)])
@@ -128,6 +129,7 @@ def fleet_running(daemon=True):
 def fleet_de():
     c=fleet_header("Flotte","Läuft",OK,"Hintergrund-Daemon",btn("Pausieren"),btn("Stoppen"),sub="Wo Jobs laufen und wie viele.")
     c+=bannerc("warn","Der Datenträger ist fast voll — neue VMs werden zurückgehalten, bis wieder Speicher frei ist.",sbtn("Ausblenden"))
+    c+=cardc("Warteschlange leeren · ETA","Aus 24 abgeschlossenen Jobs · letzte 30 Tage",vcol(T("≈ 29s zum Leeren von 3 wartenden Jobs",13,500,fill=True),T("Mittelwert 1m 18s · Median 1m 12s · 8 Job-Slots",11,400,TX2,fill=True),gap=3))
     c+=lane_c("macOS (Tart)",TART,"3 Instanzen · Limit 2",[
         inst_c("vm-release-build-sehr-langer-instanzname-0042","busy","acme/mobile-app-ios-und-android · Bauen und Testen der Release-Pakete · CPU 120 % · RAM 3,2/8 GB",True,dele="Löschen"),
         inst_c("vm-a2","warm","bereit zur Übernahme",dele="Löschen"),
@@ -142,6 +144,7 @@ def fleet_de():
 def fleet_ar():
     c=fleet_header("الأسطول","قيد التشغيل",OK,"عملية الخلفية",btn("إيقاف مؤقت"),btn("إيقاف"),sub="أين تعمل المهام وكم عددها.")
     c+=bannerc("warn","القرص ممتلئ تقريبًا — تُحجز الأجهزة الافتراضية الجديدة حتى تتوفر مساحة.",sbtn("إخفاء"))
+    c+=cardc("تقدير وقت إفراغ قائمة الانتظار","من 24 مهمة منتهية · آخر 30 يومًا",vcol(T("≈ 29 ث لتفريغ 3 مهام في الانتظار",13,500,fill=True),T("المتوسط 1د 18ث · الوسيط 1د 12ث · 8 خانات مهام",11,400,TX2,fill=True),gap=3))
     c+=lane_c("macOS (Tart)",TART,"٣ نسخ · الحد ٢",[
         inst_c("vm-a1","busy","acme/web · build · المعالج ١٢٠٪ · الذاكرة ٣٫٢/٨ ج.ب",True,dele="حذف",pipe="خط المعالجة"),
         inst_c("vm-a2","warm","جاهز للاستخدام",dele="حذف")])

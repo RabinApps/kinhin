@@ -2384,6 +2384,29 @@
         }
       }
     },
+    "%lld finished jobs recorded" : {
+      "comment" : "Fleet ETA card building headline without a known minimum; plural by finished-job count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld finished job recorded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld finished jobs recorded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld instances" : {
       "comment" : "VoiceOver text of a capacity table cell; plural by the cap",
       "localizations" : {
@@ -3098,6 +3121,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld は %lld-%lld の範囲外です"
+          }
+        }
+      }
+    },
+    "%lld job slots" : {
+      "comment" : "Fleet ETA card job-duration summary; plural by job slots",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job slot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job slots"
+                }
+              }
+            }
           }
         }
       }
@@ -3883,6 +3929,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 行"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld finished jobs recorded" : {
+      "comment" : "Fleet ETA card building headline; plural by finished-job count; %lld is recorded samples, then min_samples",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld of %2$lld finished job recorded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld of %2$lld finished jobs recorded"
                 }
               }
             }
@@ -5103,6 +5172,29 @@
     },
     "`strict_runners_per_vm` in config.yaml. Off by default." : {
       "comment" : "Card in StrictRunnersCard"
+    },
+    "≈ %@ to clear %lld queued jobs" : {
+      "comment" : "Fleet ETA card headline; plural by queued job count; %@ is the formatted duration, %lld the queued jobs",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "≈ %1$@ to clear %2$lld queued job"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "≈ %1$@ to clear %2$lld queued jobs"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "1 to 8. At 1, every job has a VM to itself." : {
       "comment" : "Text in StrictRunnersCard"
@@ -9828,6 +9920,9 @@
           }
         }
       }
+    },
+    "Building samples" : {
+      "comment" : "Fleet ETA card subtitle while the store has fewer samples than min_samples"
     },
     "Building the Apple container image — this takes a while…" : {
       "comment" : "This Mac form: progress line",
@@ -20868,6 +20963,52 @@
         }
       }
     },
+    "From %lld finished jobs" : {
+      "comment" : "Fleet ETA card subtitle when an estimate is ready; plural by finished-job count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %lld finished job"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %lld finished jobs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "From %lld finished jobs · last %lld days" : {
+      "comment" : "Fleet ETA card subtitle when an estimate is ready; plural by finished-job count; %lld is the sample count, then the lookback window in days",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %1$lld finished job · last %2$lld days"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %1$lld finished jobs · last %2$lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "From the source" : {
       "comment" : "Card in NewTaskSheet",
       "localizations" : {
@@ -29419,6 +29560,32 @@
         }
       }
     },
+    "Mean %@ · median %@" : {
+      "comment" : "Fleet ETA card job-duration summary; %@ are formatted durations"
+    },
+    "Mean %@ · median %@ · %lld job slots" : {
+      "comment" : "Fleet ETA card job-duration summary; plural by job slots; %@ are formatted durations, %lld the concurrent job slots",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mean %1$@ · median %2$@ · %3$lld job slot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mean %1$@ · median %2$@ · %3$lld job slots"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Measure how fast runtimes boot, workloads run and toolchains install on this Mac. Temporary VMs and containers are removed afterwards." : {
       "comment" : "Subtitle of the main card in Advanced → Benchmarks",
       "localizations" : {
@@ -32230,6 +32397,9 @@
           }
         }
       }
+    },
+    "No finished jobs recorded yet. Timings appear as jobs finish." : {
+      "comment" : "Fleet ETA card body when the enabled ETA store is empty"
     },
     "No forges attached — queue will always be empty." : {
       "comment" : "Text in FleetView",
@@ -39051,6 +39221,9 @@
     "Queue %lld · Desired %@ · Cap %lld" : {
       "comment" : "Fleet status headline: queued jobs, desired and maximum VMs"
     },
+    "Queue is empty — nothing to clear" : {
+      "comment" : "Fleet ETA card headline when the queue has no jobs to clear"
+    },
     "Queue the new run" : {
       "comment" : "Overlap policy",
       "localizations" : {
@@ -39097,6 +39270,9 @@
           }
         }
       }
+    },
+    "Queue-clear ETA" : {
+      "comment" : "Text in FleetETACard"
     },
     "Queued work" : {
       "comment" : "FormCard in FleetView",
@@ -45994,6 +46170,9 @@
         }
       }
     },
+    "Set eta.enabled: true in config.yaml to record finished-job timings." : {
+      "comment" : "Fleet ETA card body when ETA is off; eta.enabled and config.yaml stay verbatim"
+    },
     "Set up Linux jobs…" : {
       "comment" : "Text in MacToolsView",
       "localizations" : {
@@ -49082,6 +49261,9 @@
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
     },
+    "Store empty" : {
+      "comment" : "Fleet ETA card subtitle when the enabled store has no finished-job samples"
+    },
     "stored" : {
       "comment" : "Text in SecretStoredStatus",
       "localizations" : {
@@ -51270,6 +51452,32 @@
           }
         }
       }
+    },
+    "The estimate appears once %lld finished jobs are recorded." : {
+      "comment" : "Fleet ETA card hint while building samples; plural by finished-job count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The estimate appears once %lld finished job is recorded."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The estimate appears once %lld finished jobs are recorded."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "The estimate appears once enough finished jobs are recorded." : {
+      "comment" : "Fleet ETA card hint while building samples when the daemon does not report min_samples"
     },
     "The expo stack needs Node, so node is in specs." : {
       "comment" : "Toolchain example note; names like node, pnpm and java stay verbatim",

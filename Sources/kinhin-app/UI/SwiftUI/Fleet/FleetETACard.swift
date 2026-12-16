@@ -1,0 +1,28 @@
+import SwiftUI
+
+/// The Fleet tab's "Queue-clear ETA" card (`design/kinhin-app.fig`: Fleet page, under the status block).
+struct FleetETACard: View {
+    let info: FleetETACardInfo
+
+    var body: some View {
+        Card(title: Text("Queue-clear ETA"), subtitle: Text(verbatim: info.subtitle), layout: .fill) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                if let headline = info.headline {
+                    Text(verbatim: headline)
+                        .typeStyle(.body)
+                        .fontWeight(.medium)
+                }
+                if let hint = info.hint {
+                    HintText(verbatim: hint)
+                }
+                if let body = info.body {
+                    Text(verbatim: body)
+                        .typeStyle(.body)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .accessibilityIdentifier("fleet-eta-card")
+    }
+}

@@ -250,7 +250,22 @@ final class UICaptureTests: MainWindowTestCase {
     private var pages: [Page] {
         let tabs = window.tabs
         return [
-            Page(name: "fleet", height: 1500, allVariants: true) { tabs.select(.fleet) },
+            Page(name: "fleet", height: 1700, allVariants: true) {
+                self.fleet.etaStatus = Self.demoETAReady()
+                tabs.select(.fleet)
+            },
+            Page(name: "fleet-eta-empty", height: 1700, allVariants: false) {
+                self.fleet.etaStatus = Self.demoETAEmpty()
+                tabs.select(.fleet)
+            },
+            Page(name: "fleet-eta-building", height: 1700, allVariants: false) {
+                self.fleet.etaStatus = Self.demoETABuilding()
+                tabs.select(.fleet)
+            },
+            Page(name: "fleet-eta-off", height: 1700, allVariants: false) {
+                self.fleet.etaStatus = Self.demoETAOff()
+                tabs.select(.fleet)
+            },
             Page(name: "tasks", height: 800, allVariants: true) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select(nil)
@@ -469,6 +484,30 @@ final class UICaptureTests: MainWindowTestCase {
             while (!runtimes.hasLoadedForTesting || runtimes.isProbingHealth), Date() < deadline { await settle(0.1) }
         }
         await settle(1.5)
+    }
+
+    /// The ETA card states: ready, empty, building and off.
+    private static func demoETAReady() -> ETAStatus {
+        ETAStatus(
+            enabled: true, storeBuilt: true,
+            queueClear: QueueClearETA(
+                samples: 24, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: 3,
+                effectiveJobCapacity: 8, estimatedClearSeconds: 3 * 78 / 8),
+            samples: 24, minSamples: 20, lookbackDays: 30)
+    }
+
+    private static func demoETAEmpty() -> ETAStatus {
+        ETAStatus(
+            enabled: true, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
+    }
+
+    private static func demoETABuilding() -> ETAStatus {
+        ETAStatus(
+            enabled: true, storeBuilt: true, queueClear: nil, samples: 12, minSamples: 20, lookbackDays: 30)
+    }
+
+    private static func demoETAOff() -> ETAStatus {
+        ETAStatus(enabled: false, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
     }
 
     /// A fleet with one instance in each of three phases, spread over the three runtimes.

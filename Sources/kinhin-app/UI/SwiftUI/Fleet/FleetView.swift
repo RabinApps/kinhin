@@ -18,6 +18,7 @@ struct FleetView: View {
                     } else {
                         if let note = model.pausedAutoResumeNote { HintText(verbatim: note) }
                         if model.showsStatusBlock { statusBlock }
+                        if let eta = model.etaCard { FleetETACard(info: eta) }
                         if let notice = model.imageNotice {
                             HintText(verbatim: notice)
                                 .accessibilityIdentifier("image-notice")
