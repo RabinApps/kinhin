@@ -191,7 +191,9 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 
 ## Tests
 
-`swift test` runs about 3,100 tests across three targets, all against fakes — no VMs or network required:
+<!-- docs-sync:begin test-count -->
+`swift test` runs 6190 test methods (6069 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+<!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):
   - `Core`: shell, SSH executor, Keychain failure reporting, log redaction, error categories
@@ -210,15 +212,30 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
   selection, Fleet-tab buttons, launch-mode and login persistence), update menu states, update preferences,
   SwiftUI form models, App Intents through the bridge.
 
-These tests use fakes and stubbed HTTP; they do not exercise live forge servers, boot real VMs/containers, or validate isolation against hostile jobs. The [README's beta notice](../README.md) (GitHub with Tart and apple/container is live-tested; everything else is not) and [security guide](security.md) distinguish tested paths from known limitations.
+**Hostile suites** (files named `*Hostile*Tests.swift`) cover bad input, parser/state tampering, redaction, and isolation boundaries. Most run with fakes/stubs. Live hostile suites boot real VMs/containers and are skipped unless their environment variables are set:
+- `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies `strict_runners_per_vm` process isolation (`LEAK:` assertions for sibling `ps` argv, `launchctl kickstart`, and process limits).
+- `RunnerUsersLinuxHostileLiveTests` (Linux Tart, `KINHIN_HOSTILE_TART_LINUX_IMAGE`): verifies Linux runner-user isolation in a real VM.
+- `RunnerUsersNetworkHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies cross-runner network isolation.
+- `TartHostileLiveTests`, `StrictContainerHostileLiveTests`, `RunnerSandboxHostileLiveTests`, `SandboxHostileLiveTests`, `SandboxHostileServiceLiveTests`, `SandboxUserHostileLiveTests`: runtime/sandbox hostile checks on real environments.
+
+These tests use fakes and stubbed HTTP unless marked "live"; live hostile suites need real VMs/images. The [README's beta notice](../README.md) (GitHub with Tart and apple/container is live-tested; everything else is not) and [security guide](security.md) distinguish tested paths from known limitations.
 
 ## CI
 
-`.github/workflows/ci.yml` lints, builds (debug and release), and tests on a self-hosted macOS
-runner, plus a docs lint on Linux; a scheduled/manual workflow runs the ThreadSanitizer suite.
-`release.yml` runs the tests, publishes the DMG, the macOS and Linux CLI archives, the installer and the signed
-checksums to GitHub Releases on `v*` tags, and verifies the stamped version inside the DMG. `publish-channels.yml`
-then republishes those files to Homebrew and npm ([Cutting a release](releasing.md#homebrew-tap-and-npm)).
+`.github/workflows/ci.yml` runs the main gates on a self-hosted macOS runner:
+- **Lint**: `swift format lint` and code rules checks.
+- **Build**: debug and release Swift builds.
+- **Test**: `swift test` (fake/stub suites, no real VMs/forges).
+- **Docs lint** (Linux): docs/site checks and generated-block sync.
+
+Other workflows:
+- **`tsan.yml`** (scheduled/manual): ThreadSanitizer test run for race detection.
+- **`codeql.yml`** (push/PR/scheduled): static security analysis.
+- **`e2e.yml`** (manual/scheduled): real end-to-end runs against live environments (forge/runtime/VM paths selected by tier).
+- **`release.yml`** (`v*` tags): tests, builds, signs/notarizes packages, publishes release assets, and verifies stamped artifacts.
+- **`publish-channels.yml`**: republishes release assets to Homebrew and npm ([Cutting a release](releasing.md#homebrew-tap-and-npm)).
+
+Hostile live tests are part of the test sources but run only when their required VM/image environment variables are set (otherwise they skip).
 
 ## Debugging races with ThreadSanitizer
 
