@@ -70,6 +70,24 @@ final class VMTaskExecutorTests: XCTestCase {
         await execution.destroy()
     }
 
+    func testAnEnvSecretReachesTheGuestAsAVariableAndAFile() async throws {
+        let task = TaskDefinition(name: "t", run: "npm test")
+        let request = TaskExecutionRequest(
+            task: task, runID: "r1", attempt: 1, environment: ["TOKEN": "s3cret-token"],
+            secrets: ["TOKEN": "s3cret-token"])
+        let execution = try await executor().start(request)
+        _ = await drain(execution)
+        _ = try await execution.wait()
+        let script = try XCTUnwrap(ssh.streamedScripts.first)
+        XCTAssertTrue(script.contains("export TOKEN='s3cret-token'"), script)
+        XCTAssertTrue(script.contains(#"printf '%s' 's3cret-token' > "$kinhin_secrets/TOKEN""#), script)
+        XCTAssertTrue(script.contains(#"export KINHIN_SECRETS_DIR="$kinhin_secrets""#), script)
+        for call in shell.calls {
+            XCTAssertFalse(call.contains { $0.contains("s3cret-token") }, "\(call)")
+        }
+        await execution.destroy()
+    }
+
     /// The same lines the guest reads, through a real shell.
     func testGuestSecretLinesMakeOwnerOnlyFilesAndRemoveThemWhenTheScriptEnds() async throws {
         let home = TaskTestDates.temporaryDirectory()

@@ -238,12 +238,19 @@ struct TaskDetailView: View {
                     }
                     if !task.secrets.isEmpty {
                         ForEach(task.secrets.keys.sorted(), id: \.self) { name in
-                            let item = task.secrets[name] ?? ""
-                            InsetRow(
-                                content: { Text(verbatim: "Secret \(name)").typeStyle(.body).fontWeight(.medium) },
-                                trailing: {
-                                    SecretStoredStatus(item: item)
-                                })
+                            if let secret = task.secrets[name] {
+                                InsetRow(
+                                    content: { Text(verbatim: "Secret \(name)").typeStyle(.body).fontWeight(.medium) },
+                                    trailing: {
+                                        HStack(spacing: Spacing.sm) {
+                                            if secret.env {
+                                                Text("Also an env var")
+                                                    .typeStyle(.caption).foregroundStyle(.secondary)
+                                            }
+                                            SecretStoredStatus(item: secret.keychain)
+                                        }
+                                    })
+                            }
                         }
                     }
                 }

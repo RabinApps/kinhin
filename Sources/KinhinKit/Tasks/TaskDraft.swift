@@ -17,7 +17,7 @@ public struct TaskDraft: Sendable, Equatable {
     public var concurrency: String?
     public var missed: String?
     public var env: [String: String] = [:]
-    public var secrets: [String: String] = [:]
+    public var secrets: [String: TaskSecret] = [:]
     public var network: [String] = []
     public var artifacts: [String] = []
     public var notify: Bool?

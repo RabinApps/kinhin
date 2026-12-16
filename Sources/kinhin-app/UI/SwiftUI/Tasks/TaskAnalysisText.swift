@@ -59,10 +59,10 @@ enum TaskAnalysisText {
             let list = names.joined(separator: ", ")
             return String(
                 localized:
-                    "The run references environment variables (\(list)). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME.",
+                    "The run references environment variables (\(list)). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME.",
                 bundle: .l10n,
                 comment:
-                    "Task analysis warning: %@ is a list of variable names. Keep VM, Mac, env:, secrets: and $KINHIN_SECRETS_DIR/NAME verbatim."
+                    "Task analysis warning: %@ is a list of variable names. Keep VM, Mac, env:, secrets:, env: true, $KINHIN_SECRETS_DIR/NAME and $NAME verbatim."
             )
         case .fullXcodeNeeded(let image, let pinnedVersion):
             if let version = pinnedVersion {

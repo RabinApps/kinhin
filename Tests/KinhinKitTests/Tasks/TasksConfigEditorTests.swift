@@ -10,7 +10,7 @@ final class TasksConfigEditorTests: XCTestCase {
         draft.cron = "0 3 * * *"
         draft.timezone = "UTC"
         draft.retries = 2
-        draft.secrets = ["API_KEY": "my-key"]
+        draft.secrets = ["API_KEY": TaskSecret(keychain: "my-key")]
         draft.env = ["A": "b c"]
         draft.network = ["example.com"]
         return try draft.definition()
@@ -79,5 +79,34 @@ final class TasksConfigEditorTests: XCTestCase {
     func testRenderWritesOnlyNonDefaults() throws {
         let minimal = TaskDefinition(name: "m", run: "x")
         XCTAssertEqual(TasksConfigEditor.render(minimal, indent: 2), ["  - name: m", "    run: \"x\""])
+    }
+
+    func testAnEnvSecretRoundTripsAsAMapping() throws {
+        var draft = TaskDraft()
+        draft.name = "deploy"
+        draft.run = "npm test"
+        draft.secrets = [
+            "API_TOKEN": TaskSecret(keychain: "report-token"),
+            "DATABASE_URL": TaskSecret(keychain: "db-url", env: true),
+        ]
+        let task = try draft.definition()
+        let added = try TasksConfigEditor.inserting(task, into: "labels: [self-hosted]\n")
+        XCTAssertTrue(added.contains("DATABASE_URL:\n        keychain: \"db-url\"\n        env: true"), added)
+        XCTAssertTrue(added.contains("API_TOKEN: \"report-token\""), added)
+        XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
+    }
+
+    func testSecretItemsThatYAMLCouldReadAsOtherTypesRoundTrip() throws {
+        var draft = TaskDraft()
+        draft.name = "deploy"
+        draft.run = "npm test"
+        draft.secrets = [
+            "PLAIN": TaskSecret(keychain: "true"),
+            "NUMERIC": TaskSecret(keychain: "123"),
+            "ENV_ITEM": TaskSecret(keychain: "null", env: true),
+        ]
+        let task = try draft.definition()
+        let added = try TasksConfigEditor.inserting(task, into: "tasks: []\n")
+        XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
     }
 }
