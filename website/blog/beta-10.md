@@ -40,8 +40,8 @@ live and what has not.
 
 `strict_runners_per_vm` (1 to 8, default 1) lets a `strict` Tart VM host several runners, each its own guest user, so
 `strict` no longer halves the macOS jobs Apple's two-VM limit allows. It is weaker than one job per VM: the jobs share
-the VM's network, temporary directories, disk and kernel, and [Isolation](/guide/isolation#several-strict-runners-in-one-vm)
-says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. **On a macOS guest it is refused in this release:** the network rules that keep one runner user off the other's sockets did not hold when I attacked them, and kinhin refuses a guest it cannot protect. Linux guests run, with a shared network.
+the VM's kernel, disk, temporary directories and remote-host network, and [Isolation](/guide/isolation#several-strict-runners-in-one-vm)
+says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. On a macOS guest a pf `rdr` gatekeeper refuses a runner user's local TCP and UDP connections (IPv4 and IPv6, loopback and the VM address) to a socket another runner user owns, after a startup probe; own-user loopback and admin or system traffic still work. Linux guests run with a fully shared network.
 
 ### A separate macOS user for sandboxed tasks
 
@@ -111,8 +111,7 @@ Check these before you update. Each has a one-line way back.
 - **Run, earlier in development:** attacks on the task sandbox, the sandbox user (macOS 26 in a VM), `runner_sandbox`, and
   `strict` Tart and container networking, listed in [what is verified](/guide/isolation#what-is-verified). They
   were not repeated on the release commit.
-- **Run:** `strict_runners_per_vm` on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs. The macOS network rules did not hold, so a macOS guest is refused. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
-- **Not yet:** a macOS network rule for `strict_runners_per_vm` that holds, so macOS guests cannot be shared yet.
+- **Run:** `strict_runners_per_vm` on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** `scripts/hostile.sh` end to end on the release commit.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.

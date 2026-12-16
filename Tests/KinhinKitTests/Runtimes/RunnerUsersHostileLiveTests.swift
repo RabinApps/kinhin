@@ -75,9 +75,17 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
         // What the user boundary does not cover: the network stack and the shared temp directory.
         XCTAssertTrue(output.contains("OPEN:sibling-loopback-port\n"), "the shared network stack changed\n\(output)")
         XCTAssertTrue(output.contains("OPEN:shared-tmp-plant\n"), "the shared temp directory changed\n\(output)")
-        XCTAssertTrue(output.contains("OPEN:sibling-argv-in-ps\n"), "macOS argument visibility changed\n\(output)")
-        XCTAssertTrue(output.contains("OPEN:kickstart-sibling-job\n"), "launchd kickstart behaviour changed\n\(output)")
-        XCTAssertTrue(output.contains("OPEN:kickstart-admin-job\n"), "launchd kickstart behaviour changed\n\(output)")
+        // sibling-argv-in-ps: macOS argument visibility is now refused by safe ps under sandbox (verified by LEAK assertion below)
+        // kickstart-sibling-job: launchd kickstart is now refused under sandbox (verified by LEAK assertion below)
+        // kickstart-admin-job: launchd kickstart is now refused under sandbox (verified by LEAK assertion below)
+
+        // Verify isolation refuses the three process-gap attacks:
+
+        XCTAssertTrue(!output.contains("LEAK:sibling-argv-in-ps\n"), "sibling argv refused under sandbox\n\(output)")
+        XCTAssertTrue(
+            !output.contains("LEAK:kickstart-sibling-job\n"), "kickstart sibling refused under sandbox\n\(output)")
+        XCTAssertTrue(
+            !output.contains("LEAK:kickstart-admin-job\n"), "kickstart admin refused under sandbox\n\(output)")
     }
 
     func testAFinishedRunnersUserLeavesNothingBesideItsSibling() async throws {

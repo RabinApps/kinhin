@@ -54,6 +54,17 @@ extension RunnerBootstrap {
 
     /// Anchor under `com.apple/`, which the stock `/etc/pf.conf` evaluates (`anchor "com.apple/*"`).
     static let runnerNetworkAnchor = "com.apple/kinhin-runners"
+    static let runnerNetworkProxyV4 = "127.0.0.254"
+    static let runnerNetworkProxyV6 = "fd6b:696e:6869:6e00::1"
+    static let runnerNetworkProxyPort = 45999
+    static let runnerNetworkGatekeeperLabel = "dev.kinhin.netgate"
+    static let runnerNetworkGatekeeperPath = "/usr/local/libexec/kinhin-netgate.pl"
+    static let runnerNetworkGatekeeperPlistPath = "/Library/LaunchDaemons/dev.kinhin.netgate.plist"
+    static let runnerNetworkGatekeeperReadyPath = "/var/run/kinhin-netgate.ready"
+    /// Root gatekeeper files in the macOS guest.
+    static var runnerNetworkGatekeeperSource: String {
+        String(decoding: PackageResources.Netgate_pl, as: UTF8.self)
+    }
 
     /// Installs and verifies the per-user loopback rules for runner users `kinhin-r1...kinhin-rN`. Runs as the SSH user
     /// (it has `sudo`), after every runner user exists (pf resolves the users' ids when it loads) and before any runner

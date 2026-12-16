@@ -167,7 +167,10 @@ final class TaskRunnerTests: XCTestCase {
         let executor = FakeTaskExecutor()
         let record = await harness(executor, secrets: ["present-item": "value-123456"]).runner.run(
             task {
-                $0.secrets = ["ONE": "absent-one", "TWO": "present-item", "THREE": "absent-three"]
+                $0.secrets = [
+                    "ONE": TaskSecret(keychain: "absent-one"), "TWO": TaskSecret(keychain: "present-item"),
+                    "THREE": TaskSecret(keychain: "absent-three"),
+                ]
                 $0.retries = 3
             }, trigger: .manual)
         XCTAssertEqual(record.status, .failed)
