@@ -36,20 +36,30 @@ public final class TimingStore: Sendable {
         self.config = config
         self.db = Mutex(SQLiteDB(url: storeURL))
         self.built = Mutex(false)
-        db.withLock { $0.prepareSchema() }
+        db.withLock {
+            $0.prepareSchema()
+            $0.trim(to: config.maxSamples)
+        }
+        if self.sampleCount() > 0 {
+            built.withLock { $0 = true }
+        }
     }
 
     // MARK: - Write
 
     /// Persist one finished-job timing. Ignores records from before the
     /// lookback window on write so the store never grows without bound from
-    /// stale history: only jobs within `lookbackDays` are kept.
+    /// stale history: only jobs within `lookbackDays` are kept. After the
+    /// write, the oldest samples beyond `maxSamples` are dropped.
     public func write(_ record: TimingRecord) {
         guard config.enabled else { return }
         guard withinLookback(record.capturedAt) else { return }
-        db.withLock { $0.insertJob(record) }
-        for step in record.steps {
-            db.withLock { $0.insertStep(record.job, step) }
+        db.withLock {
+            $0.insertJob(record)
+            for step in record.steps {
+                $0.insertStep(record.job, step)
+            }
+            $0.trim(to: config.maxSamples)
         }
         built.withLock { $0 = true }
     }
@@ -65,15 +75,19 @@ public final class TimingStore: Sendable {
 
     /// Rebuild the store from a batch of finished-job records. The caller
     /// supplies the records; this store does not fetch them from the forges
-    /// (that stays in the ingest layer). Mutating.
+    /// (that stays in the ingest layer). Keeps only the newest `maxSamples`.
+    /// Mutating.
     public func rebuild(from records: [TimingRecord]) {
         guard config.enabled else { return }
-        db.withLock { $0.clearAll() }
-        for record in records where withinLookback(record.capturedAt) {
-            db.withLock { $0.insertJob(record) }
-            for step in record.steps {
-                db.withLock { $0.insertStep(record.job, step) }
+        db.withLock {
+            $0.clearAll()
+            for record in records where withinLookback(record.capturedAt) {
+                $0.insertJob(record)
+                for step in record.steps {
+                    $0.insertStep(record.job, step)
+                }
             }
+            $0.trim(to: config.maxSamples)
         }
         built.withLock { $0 = true }
     }
@@ -251,6 +265,32 @@ private final class SQLiteDB: @unchecked Sendable {
     func clearAll() {
         guard let handle else { return }
         sqlite3_exec(handle, "DELETE FROM step_timings; DELETE FROM job_timings;", nil, nil, nil)
+    }
+
+    /// Drop the oldest job rows beyond `maxSamples` and any step rows left
+    /// without a matching job.
+    func trim(to maxSamples: Int) {
+        guard let handle, maxSamples > 0 else { return }
+        let deleteJobs = """
+            DELETE FROM job_timings
+            WHERE id NOT IN (
+                SELECT id FROM job_timings ORDER BY captured_at DESC, id DESC LIMIT ?
+            )
+            """
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(handle, deleteJobs, -1, &stmt, nil) == SQLITE_OK, let s = stmt {
+            sqlite3_bind_int(s, 1, Int32(maxSamples))
+            sqlite3_step(s)
+            sqlite3_finalize(s)
+        }
+        let deleteSteps = """
+            DELETE FROM step_timings
+            WHERE NOT EXISTS (
+                SELECT 1 FROM job_timings j
+                WHERE j.run_id IS step_timings.run_id AND j.job_id IS step_timings.job_id
+            )
+            """
+        sqlite3_exec(handle, deleteSteps, nil, nil, nil)
     }
 
     func countSamples(runtime: String?, lookbackDays: Int) -> Int {

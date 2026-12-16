@@ -38,12 +38,32 @@ extension FleetEngine {
     }
 
     /// Rebuild the store's history from finished-job timings the engine has
-    /// captured. Today this walks the engine's job traces plus any provider
-    /// outcomes it recorded; the ingest layer (a follow-up) grows this into a
-    /// richer history from forge reads. Mutating.
+    /// captured this run. Leaves the stored history untouched when the engine
+    /// has captured nothing (for example, right after a restart). Mutating.
     public func etaRebuild() {
         let records = rebuildRecords()
+        guard !records.isEmpty else { return }
         etaStore.rebuild(from: records)
+    }
+
+    // MARK: - Ingest
+
+    /// Record one finished job's timings in the ETA store and the engine's
+    /// rebuild buffer. Runs even when telemetry is off, so `eta:` works on its
+    /// own.
+    func recordFinishedJobTiming(id: String, trace: JobTrace, outcome: JobOutcome?, observedSeconds: Double?) {
+        guard etaStore.enabled else { return }
+        let record = TimingIngest.record(
+            for: trace, outcome: outcome, vmRuntime: recordedRuntime(of: id).rawValue,
+            observedDurationSeconds: observedSeconds)
+        etaStore.write(record)
+        finishedTimings.withLock { timings in
+            timings.append(record)
+            let limit = max(1, etaStore.config.maxSamples)
+            if timings.count > limit {
+                timings.removeFirst(timings.count - limit)
+            }
+        }
     }
 
     // MARK: - Queue-clear inputs
@@ -87,25 +107,10 @@ extension FleetEngine {
 
     // MARK: - Rebuild records
 
-    /// Finished-job records the engine can rebuild the store from today: the
-    /// job traces that finished while this engine ran, plus any provider
-    /// outcomes it attached. This is a first cut — a follow-up ingest layer
-    /// (reading finished jobs from the forges' histories) grows the store far
-    /// beyond what the engine sees live.
+    /// Finished-job records captured while this engine ran, kept up to
+    /// `eta.max_samples` by `recordFinishedJobTiming`.
     private func rebuildRecords() -> [TimingRecord] {
         guard config.eta.enabled else { return [] }
-        let traces = jobTraces.withLock { $0 }
-        var records: [TimingRecord] = []
-        for (id, trace) in traces {
-            // The VM record tells us the runtime that executed the job.
-            guard let record = store.all.first(where: { $0.id == id }) else { continue }
-            let runtime = record.runtime ?? RuntimeID.tart.rawValue
-            // No provider outcome is stored on the trace today; the rebuild
-            // uses the correlation times the forge attached.
-            let outcome: JobOutcome? = nil
-            let rec = TimingIngest.record(for: trace, outcome: outcome, vmRuntime: runtime)
-            if rec.durationSeconds != nil { records.append(rec) }
-        }
-        return records
+        return finishedTimings.withLock { $0 }
     }
 }

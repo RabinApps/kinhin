@@ -105,6 +105,8 @@ public final class FleetEngine: Sendable {
     let processUsage = ProcessUsage()
     /// The shared ETA datastore.
     let etaStore: TimingStore
+    /// Finished-job timings captured this run, used by `etaRebuild`.
+    let finishedTimings = Mutex<[TimingRecord]>([])
     /// When this engine was built, and when its last reconcile pass completed (for `kinhin.reconcile.last_success`).
     let startedAt = Date()
     let lastReconcileSuccess = Mutex<Date?>(nil)

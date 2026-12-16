@@ -18,11 +18,13 @@ final class TimingStoreTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func makeStore(enabled: Bool = true, lookbackDays: Int = 30, minSamples: Int = 2) -> TimingStore {
+    private func makeStore(
+        enabled: Bool = true, lookbackDays: Int = 30, maxSamples: Int = 100, minSamples: Int = 2
+    ) -> TimingStore {
         TimingStore(
             storeURL: directory.appendingPathComponent("eta.sqlite"),
             config: KinhinConfig.EtaConfig(
-                enabled: enabled, lookbackDays: lookbackDays, maxSamples: 100, minSamples: minSamples))
+                enabled: enabled, lookbackDays: lookbackDays, maxSamples: maxSamples, minSamples: minSamples))
     }
 
     private func record(duration: Double, runtime: String = "tart", capturedAt: Date = Date()) -> TimingRecord {
@@ -42,6 +44,16 @@ final class TimingStoreTests: XCTestCase {
         XCTAssertEqual(store.sampleCount(), 0)
         XCTAssertTrue(store.samples().isEmpty)
         XCTAssertNil(store.typicalDuration())
+    }
+
+    func testReopeningStoreWithSamplesStartsBuilt() {
+        let first = makeStore()
+        first.write(record(duration: 100))
+
+        let reopened = makeStore()
+
+        XCTAssertTrue(reopened.isBuilt)
+        XCTAssertEqual(reopened.sampleCount(), 1)
     }
 
     // MARK: - Write
@@ -100,6 +112,32 @@ final class TimingStoreTests: XCTestCase {
         let typical = store.typicalDuration()
         XCTAssertEqual(typical?.mean ?? -1, 30, accuracy: 0.0001)
         XCTAssertEqual(typical?.median ?? -1, 25, accuracy: 0.0001)
+    }
+
+    // MARK: - Max samples
+
+    func testWriteKeepsOnlyTheNewestMaxSamples() {
+        let store = makeStore(maxSamples: 3)
+        let base = Date()
+        for i in 0..<5 {
+            store.write(record(duration: Double(i + 1), capturedAt: base.addingTimeInterval(Double(i))))
+        }
+
+        XCTAssertEqual(store.sampleCount(), 3)
+        XCTAssertEqual(store.samples().map(\.durationSeconds).sorted(), [3, 4, 5])
+    }
+
+    func testRebuildKeepsOnlyTheNewestMaxSamples() {
+        let store = makeStore(maxSamples: 3)
+        let base = Date()
+        let records = (0..<5).map { i in
+            record(duration: Double(i + 1), capturedAt: base.addingTimeInterval(Double(i)))
+        }
+
+        store.rebuild(from: records)
+
+        XCTAssertEqual(store.sampleCount(), 3)
+        XCTAssertEqual(store.samples().map(\.durationSeconds).sorted(), [3, 4, 5])
     }
 
     // MARK: - Clear

@@ -16,15 +16,18 @@ public enum TimingIngest {
     static func record(
         for trace: JobTrace,
         outcome: JobOutcome?,
-        vmRuntime: String
+        vmRuntime: String,
+        observedDurationSeconds: Double? = nil
     ) -> TimingRecord {
         let corr = trace.correlation
         let jobID = corr?.jobID.flatMap { $0.isEmpty ? nil : $0 }
         let runID = corr?.runID.flatMap { $0.isEmpty ? nil : $0 }
-        // Provider start/end for the job.
-        let startedAt = outcome?.startedAt
-        let completedAt = outcome?.completedAt
-        let duration = startedAt.flatMap { s in completedAt.map { c in max(0, c.timeIntervalSince(s)) } }
+        // Provider start/end for the job, falling back to the correlation's
+        // times and then to kinhin's own observed run duration.
+        let startedAt = outcome?.startedAt ?? corr?.startedAt
+        let completedAt = outcome?.completedAt ?? corr?.completedAt
+        let providerDuration = startedAt.flatMap { s in completedAt.map { c in max(0, c.timeIntervalSince(s)) } }
+        let duration = providerDuration ?? observedDurationSeconds
         // Queue wait: provider gave both enqueued and started.
         let queueWait = corr?.enqueuedAt.flatMap { e in startedAt.map { s in max(0, s.timeIntervalSince(e)) } }
         // Steps the provider reported for this job.
