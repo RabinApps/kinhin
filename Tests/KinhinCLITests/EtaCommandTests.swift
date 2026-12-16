@@ -75,6 +75,32 @@ final class EtaCommandTests: XCTestCase {
         XCTAssertEqual(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "")
     }
 
+    func testStatusLineShowsEmptySampleProgress() {
+        let payload = ETAStatusPayload(
+            enabled: true, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: enabled, store not built, 0 of 20 finished jobs recorded, not enough samples for an estimate")
+    }
+
+    func testStatusLineShowsBuildingSampleProgress() {
+        let payload = ETAStatusPayload(
+            enabled: true, storeBuilt: true, queueClear: nil, samples: 12, minSamples: 20, lookbackDays: 30)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: enabled, store built, 12 of 20 finished jobs recorded, not enough samples for an estimate")
+    }
+
+    func testStatusLineFallsBackWhenSampleFieldsAreAbsent() {
+        let payload = ETAStatusPayload(enabled: true, storeBuilt: true, queueClear: nil)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: enabled, store built, not enough samples for an estimate")
+    }
+
     // MARK: - clear and rebuild
 
     func testClearWithoutConfirmationSaysWhatItWouldDo() throws {

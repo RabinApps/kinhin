@@ -43,6 +43,9 @@ enum EtaCommand {
                 enabled: status.enabled,
                 storeBuilt: status.storeBuilt,
                 queueClear: status.queueClear.map(queueClearPayload),
+                samples: status.samples,
+                minSamples: status.minSamples,
+                lookbackDays: status.lookbackDays,
                 error: nil
             )
             if !quiet {
@@ -100,12 +103,26 @@ enum EtaCommand {
             fail("no daemon running; kinhin eta works while a daemon is active", exit: .runtime)
         }
         do {
-            try RPCClient().etaRebuild()
+            let reply = try RPCClient().etaRebuild()
             if quiet { return }
-            if json {
-                try emitJSON(ETAActionPayload(action: "rebuild", result: .ok, message: "ETA store history rebuilt"))
+            let message: String
+            let result: ETAActionResult
+            if reply.rebuilt {
+                message = "ETA store history rebuilt"
+                result = .ok
+            } else if !reply.enabled {
+                message =
+                    "nothing to rebuild: ETA is off; set eta.enabled: true in config.yaml to record finished-job timings"
+                result = .nothing
             } else {
-                print("ETA store history rebuilt")
+                message =
+                    "nothing to rebuild: the daemon has captured no finished-job timings since it started; stored history is unchanged"
+                result = .nothing
+            }
+            if json {
+                try emitJSON(ETAActionPayload(action: "rebuild", result: result, message: message))
+            } else {
+                print(message)
             }
         } catch let error as RPCError {
             fail(error.localizedDescription, exit: .runtime)
@@ -127,7 +144,7 @@ enum EtaCommand {
 
     // MARK: - line output
 
-    private static func etaStatusLine(_ payload: ETAStatusPayload) -> String {
+    static func etaStatusLine(_ payload: ETAStatusPayload) -> String {
         if !payload.enabled {
             return "ETA: off"
         }
@@ -145,7 +162,15 @@ enum EtaCommand {
                 + " — \(queue), \(capacity), \(estimate)"
         } else {
             let built = payload.storeBuilt ? "built" : "not built"
-            return "ETA: enabled, store \(built), not enough samples for an estimate"
+            var progress = ""
+            if let samples = payload.samples {
+                if let minSamples = payload.minSamples, minSamples > 0 {
+                    progress = ", \(samples) of \(minSamples) finished jobs recorded"
+                } else {
+                    progress = ", \(samples) finished jobs recorded"
+                }
+            }
+            return "ETA: enabled, store \(built)\(progress), not enough samples for an estimate"
         }
     }
 

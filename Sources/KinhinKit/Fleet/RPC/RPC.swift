@@ -256,6 +256,20 @@ public struct ETAStoreRequest: Codable, Sendable, Equatable {
     public init() {}
 }
 
+/// Answer to `eta_rebuild`: whether the store is enabled and whether it was
+/// rebuilt from the engine's captured finished-job timings. `rebuilt` is false
+/// when the engine has nothing to rebuild from, for example right after a
+/// restart.
+public struct ETARebuildReply: Codable, Sendable, Equatable {
+    public let enabled: Bool
+    public let rebuilt: Bool
+
+    public init(enabled: Bool, rebuilt: Bool) {
+        self.enabled = enabled
+        self.rebuilt = rebuilt
+    }
+}
+
 // MARK: - Paths
 
 public enum RPCPaths {

@@ -217,6 +217,7 @@ done
 python3 - "$OUT_DIR" "$SUPPORT_DIR" "$MIN_SAMPLES" <<'PY'
 import json
 import os
+import re
 import sqlite3
 import sys
 
@@ -251,17 +252,33 @@ def check(ok, message):
 check(empty.get("enabled") is True, "00-empty: enabled must be true")
 check(empty.get("storeBuilt") is False, "00-empty: storeBuilt must be false")
 check(empty.get("queueClear") is None, "00-empty: queueClear must be absent")
+check(empty.get("samples") == 0, "00-empty: samples must be 0")
+check(empty.get("minSamples") == min_samples, "00-empty: minSamples must equal min_samples")
+check(empty.get("lookbackDays") == 30, "00-empty: lookbackDays must be 30")
 check("store not built" in empty_text, "00-empty txt: expected 'store not built'")
+check("0 of %d finished jobs recorded" % min_samples in empty_text,
+      "00-empty txt: expected the sample progress line")
 
 check(building.get("enabled") is True, "01-building: enabled must be true")
 check(building.get("storeBuilt") is True, "01-building: storeBuilt must be true")
 check(building.get("queueClear") is None, "01-building: queueClear must be absent below min_samples")
+building_samples = building.get("samples")
+check(isinstance(building_samples, int) and 0 < building_samples < min_samples,
+      "01-building: samples must be between 1 and min_samples - 1")
+check(building.get("minSamples") == min_samples, "01-building: minSamples must equal min_samples")
+check(building.get("lookbackDays") == 30, "01-building: lookbackDays must be 30")
 check("store built" in building_text and "not enough samples" in building_text,
       "01-building txt: expected the store-built, not-enough-samples line")
+check(re.search(r"\b[1-9][0-9]* of %d finished jobs recorded" % min_samples, building_text) is not None,
+      "01-building txt: expected the sample progress line")
 
 qc = final.get("queueClear")
 check(final.get("enabled") is True, "02-final: enabled must be true")
 check(final.get("storeBuilt") is True, "02-final: storeBuilt must be true")
+check(isinstance(final.get("samples"), int) and final["samples"] >= min_samples,
+      "02-final: samples must be >= min_samples")
+check(final.get("minSamples") == min_samples, "02-final: minSamples must equal min_samples")
+check(final.get("lookbackDays") == 30, "02-final: lookbackDays must be 30")
 check(isinstance(qc, dict), "02-final: queueClear must be present")
 if isinstance(qc, dict):
     check(qc.get("samples", 0) >= min_samples, "02-final: samples must be >= min_samples")
@@ -296,7 +313,8 @@ def summary(payload):
     if q:
         return "samples=%d queueDepth=%d capacity=%d estimatedClearSeconds=%.1f" % (
             q["samples"], q["queueDepth"], q["effectiveJobCapacity"], q["estimatedClearSeconds"])
-    return "storeBuilt=%s queueClear=absent" % str(payload.get("storeBuilt")).lower()
+    return "storeBuilt=%s samples=%s/%s queueClear=absent" % (
+        str(payload.get("storeBuilt")).lower(), payload.get("samples"), payload.get("minSamples"))
 
 
 print("00-empty:    " + summary(empty))

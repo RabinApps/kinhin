@@ -40,12 +40,15 @@ extension FleetEngine {
     }
 
     /// Rebuild the store's history from finished-job timings the engine has
-    /// captured this run. Leaves the stored history untouched when the engine
-    /// has captured nothing (for example, right after a restart). Mutating.
-    public func etaRebuild() {
+    /// captured this run. Leaves the stored history untouched and returns false
+    /// when the engine has captured nothing (for example, right after a
+    /// restart). Mutating.
+    @discardableResult
+    public func etaRebuild() -> Bool {
         let records = rebuildRecords()
-        guard !records.isEmpty else { return }
+        guard !records.isEmpty else { return false }
         etaStore.rebuild(from: records)
+        return true
     }
 
     // MARK: - Ingest

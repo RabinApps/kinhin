@@ -52,6 +52,10 @@ final class EtaReplayScriptTests: XCTestCase {
         return try JSONDecoder().decode(ETAStatusPayload.self, from: data)
     }
 
+    private func text(_ name: String, in folder: URL) throws -> String {
+        try String(contentsOf: folder.appendingPathComponent("\(name).txt"), encoding: .utf8)
+    }
+
     func testReplayCapturesEmptyBuildingAndFinalPayloads() throws {
         try XCTSkipUnless(
             FileManager.default.isExecutableFile(atPath: binary.path), "kinhin is not built beside the tests")
@@ -69,15 +73,33 @@ final class EtaReplayScriptTests: XCTestCase {
         XCTAssertTrue(empty.enabled)
         XCTAssertFalse(empty.storeBuilt)
         XCTAssertNil(empty.queueClear)
+        XCTAssertEqual(empty.samples, 0)
+        XCTAssertEqual(empty.minSamples, 20)
+        XCTAssertEqual(empty.lookbackDays, 30)
+        let emptyText = try text("00-empty", in: out)
+        XCTAssertTrue(emptyText.contains("0 of 20 finished jobs recorded"), emptyText)
 
         let building = try payload("01-building", in: out)
         XCTAssertTrue(building.enabled)
         XCTAssertTrue(building.storeBuilt)
         XCTAssertNil(building.queueClear)
+        let buildingSamples = try XCTUnwrap(building.samples)
+        XCTAssertGreaterThan(buildingSamples, 0)
+        XCTAssertLessThan(buildingSamples, 20)
+        XCTAssertEqual(building.minSamples, 20)
+        XCTAssertEqual(building.lookbackDays, 30)
+        let buildingText = try text("01-building", in: out)
+        XCTAssertTrue(buildingText.contains("not enough samples"), buildingText)
+        XCTAssertNotNil(
+            buildingText.range(of: #"\b[1-9][0-9]* of 20 finished jobs recorded"#, options: .regularExpression),
+            buildingText)
 
         let final = try payload("02-final", in: out)
         XCTAssertTrue(final.enabled)
         XCTAssertTrue(final.storeBuilt)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(final.samples), 20)
+        XCTAssertEqual(final.minSamples, 20)
+        XCTAssertEqual(final.lookbackDays, 30)
         let clear = try XCTUnwrap(final.queueClear)
         XCTAssertGreaterThanOrEqual(clear.samples, 20)
         XCTAssertGreaterThan(clear.queueDepth, 0)

@@ -189,7 +189,7 @@ final class FleetEngineETATests: XCTestCase {
         engine.etaClear()
         XCTAssertFalse(engine.etaStore.isBuilt)
 
-        engine.etaRebuild()
+        XCTAssertTrue(engine.etaRebuild())
 
         XCTAssertTrue(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 1)
@@ -221,14 +221,14 @@ final class FleetEngineETATests: XCTestCase {
         let engine = makeEngine(eta: makeConfig(minSamples: 1))
         engine.etaStore.write(record(duration: 60))
 
-        engine.etaRebuild()
+        XCTAssertFalse(engine.etaRebuild())
 
         XCTAssertTrue(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 1, "rebuild must not clear stored samples")
         XCTAssertEqual(engine.etaStore.samples().map(\.durationSeconds), [60])
     }
 
-    func testEtaRebuildAfterRestartKeepsStoredSamples() async throws {
+    func testEtaRebuildAfterRestartReportsNothingToRebuildAndKeepsStoredSamples() async throws {
         let first = makeEngine(eta: makeConfig(minSamples: 1))
         first.etaStore.write(record(duration: 60))
         XCTAssertEqual(first.etaStore.sampleCount(), 1)
@@ -238,7 +238,7 @@ final class FleetEngineETATests: XCTestCase {
         let restarted = makeEngine(eta: makeConfig(minSamples: 1))
         XCTAssertTrue(restarted.finishedTimings.withLock { $0.isEmpty })
 
-        restarted.etaRebuild()
+        XCTAssertFalse(restarted.etaRebuild(), "a restart has nothing captured to rebuild from")
 
         XCTAssertEqual(restarted.etaStore.sampleCount(), 1)
         XCTAssertEqual(restarted.etaStore.samples().map(\.durationSeconds), [60])
@@ -254,7 +254,7 @@ final class FleetEngineETATests: XCTestCase {
         engine.etaClear()
         XCTAssertFalse(engine.etaStore.isBuilt)
 
-        engine.etaRebuild()
+        XCTAssertFalse(engine.etaRebuild())
 
         XCTAssertFalse(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 0)
@@ -269,7 +269,7 @@ final class FleetEngineETATests: XCTestCase {
 
         engine.etaClear()
         XCTAssertFalse(engine.etaStore.isBuilt)
-        engine.etaRebuild()
+        XCTAssertFalse(engine.etaRebuild())
         XCTAssertFalse(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 0)
     }

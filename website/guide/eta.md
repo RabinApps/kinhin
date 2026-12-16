@@ -24,7 +24,11 @@ eta:
 
 `max_samples` must be at least `min_samples`. The store is a local SQLite
 database at `~/Library/Application Support/Kinhin/eta.sqlite`. It holds no
-credentials.
+credentials. A change to `eta:` takes effect when the daemon reloads the config
+and rebuilds the engine.
+
+When `eta.enabled` is `false`, the daemon answers ETA calls with an empty store.
+The CLI reports `ETA: off`, and the Fleet tab's ETA card says **Off**.
 
 ## Commands
 
@@ -35,27 +39,112 @@ kinhin eta clear --yes     # empty the store
 kinhin eta rebuild --yes   # rebuild from the engine's captured job traces
 ```
 
-`status` is the default subcommand. It works only while a daemon is running:
-without one, it prints a hint and exits with the `needsAttention` code (1).
-With `--json`, the payload carries `enabled`, `storeBuilt` and `queueClear`;
-when no daemon answers it also carries `error: "no daemon running"`. `--quiet`
-prints nothing.
+`status` is the default subcommand, so `kinhin eta` means the same thing. It
+works only while a daemon is running. Without one, it prints a hint and exits
+with the `needsAttention` code (1). With `--json`, the payload includes an
+`error` field with `"no daemon running"`. For `status`, `--quiet` prints nothing;
+the exit code is still the answer.
+
+### Status text and JSON
+
+`kinhin eta status` prints one line. While the store is below `min_samples`, the
+line shows how many finished jobs it has recorded so far:
+
+```text
+ETA: enabled, store not built, 0 of 20 finished jobs recorded, not enough samples for an estimate
+ETA: enabled, store built, 12 of 20 finished jobs recorded, not enough samples for an estimate
+```
+
+Once there are enough samples, the line shows the estimate:
+
+```text
+ETA: 20 samples, 74.35 s typical, 71.0 s median — queue: 5 jobs, capacity: 8 jobs, 46.46875 s to clear
+```
+
+`--json` includes the same sample fields even when the store is still building:
+
+```json
+{
+  "enabled" : true,
+  "storeBuilt" : true,
+  "samples" : 12,
+  "minSamples" : 20,
+  "lookbackDays" : 30
+}
+```
+
+When the store has at least `min_samples`, the payload also has a `queueClear`
+object:
+
+```json
+{
+  "enabled" : true,
+  "storeBuilt" : true,
+  "samples" : 20,
+  "minSamples" : 20,
+  "lookbackDays" : 30,
+  "queueClear" : {
+    "samples" : 20,
+    "typicalDurationSeconds" : 74.35,
+    "medianDurationSeconds" : 71,
+    "queueDepth" : 5,
+    "effectiveJobCapacity" : 8,
+    "estimatedClearSeconds" : 46.46875
+  }
+}
+```
+
+`queueClear.estimatedClearSeconds` is absent when the queue is empty. A fresh
+store reports `storeBuilt: false`; this is not an error.
+
+### Clear and rebuild
 
 `clear` and `rebuild` change the store. Without `--yes` they only report what
-they would do and exit 0. With `--yes` they need a running daemon and exit 1
-when none answers.
+they would do and exit 0. With `--yes` they need a running daemon and exit 4
+when none answers. When the daemon answers, `--json` returns an action payload
+with `action`, `result` (`ok`, `would` or `nothing`) and `message`.
+
+- `kinhin eta clear --yes` empties the finished-job and step history and marks
+  the store as not built.
+- `kinhin eta rebuild --yes` replaces the stored history with the finished-job
+  timings the daemon has captured since it started. If the daemon has captured
+  nothing since it started, for example right after a restart, it leaves the
+  stored history as it is and reports `nothing to rebuild: the daemon has
+  captured no finished-job timings since it started; stored history is
+  unchanged`. `--json` uses `result: "nothing"`. If ETA is off, it says that
+  `eta.enabled` must be turned on instead.
+
+## Fleet tab card
+
+The app's **Fleet** tab shows a **Queue-clear ETA** card under the status block.
+It updates with the fleet status poll while the fleet runs. It is hidden when
+the fleet is stopped or unreachable, or when the backend does not answer ETA
+status (an older daemon).
+
+The card has four states:
+
+| State | Subtitle | Content |
+| --- | --- | --- |
+| Off | `Off` | `Set eta.enabled: true in config.yaml to record finished-job timings.` |
+| Store empty | `Store empty` | `No finished jobs recorded yet. Timings appear as jobs finish.` |
+| Building samples | `Building samples` | `12 of 20 finished jobs recorded`, then `The estimate appears once 20 finished jobs are recorded.` |
+| Ready | `From 24 finished jobs · last 30 days` | `≈ 29s to clear 3 queued jobs`, then `Mean 1m 18s · median 1m 12s · 8 job slots` |
+
+When the queue is empty in the ready state, the card says `Queue is empty —
+nothing to clear`. The counts in the card come from the same `samples`,
+`minSamples` and `lookbackDays` fields as the CLI JSON.
 
 ## How the estimate is computed
 
 `kinhin eta status` needs at least `min_samples` finished-job samples within
 `lookback_days`. It reports the mean (typical) and median job duration, then:
 
-```
+```text
 throughput = effective_job_capacity / typical_seconds
 estimated_clear_seconds = queue_depth / throughput
 ```
 
 `effective_job_capacity` is `min(max_runners, max_concurrent)` times
-`max(1, runners_per_vm)`. When the queue is empty, or there are too few
-samples, `estimatedClearSeconds` is absent. A new store reports
-`storeBuilt: false`; this is not an error.
+`max(1, runners_per_vm)`. The estimate uses the current queue depth and current
+capacity. It does not subtract time for jobs that are already running. When the
+queue is empty, or there are too few samples, `estimatedClearSeconds` is absent.

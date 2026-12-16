@@ -278,8 +278,8 @@ public enum FleetBackend: Sendable {
 
     public func etaRebuild() async throws {
         switch self {
-        case .inProcess(let engine): engine.etaRebuild()
-        case .daemon(let client): try await client.perform { try $0.etaRebuild() }
+        case .inProcess(let engine): _ = engine.etaRebuild()
+        case .daemon(let client): _ = try await client.perform { try $0.etaRebuild() }
         }
     }
 

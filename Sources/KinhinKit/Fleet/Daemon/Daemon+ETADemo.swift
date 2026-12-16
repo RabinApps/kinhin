@@ -149,7 +149,9 @@
             } else {
                 estimate = nil
             }
-            return ETAStatus(enabled: store.enabled, storeBuilt: built, queueClear: estimate)
+            return ETAStatus(
+                enabled: store.enabled, storeBuilt: built, queueClear: estimate, samples: samples,
+                minSamples: store.config.minSamples, lookbackDays: store.config.lookbackDays)
         }
 
         private func clear() {
@@ -160,10 +162,11 @@
             }
         }
 
-        private func rebuild() {
+        private func rebuild() -> Bool {
             state.withLock { current in
-                guard !current.records.isEmpty else { return }
+                guard !current.records.isEmpty else { return false }
                 store.rebuild(from: current.records)
+                return true
             }
         }
 
@@ -185,8 +188,8 @@
                     guard decodedStoreRequest(request) else {
                         return RPCResponse(id: request.id, ok: false, error: "expected {}")
                     }
-                    rebuild()
-                    return RPCResponse(id: request.id, ok: true)
+                    let reply = ETARebuildReply(enabled: store.enabled, rebuilt: rebuild())
+                    return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(reply))
                 default:
                     return RPCResponse(
                         id: request.id, ok: false,
