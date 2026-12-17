@@ -152,6 +152,19 @@ final class TokenKeySealTests: XCTestCase {
         XCTAssertEqual(try failing.entries(), ["a": "one", "b": "two"])
     }
 
+    /// A helper that exits before reading its input breaks the pipe. The write must count as a failed tool, which keeps
+    /// the plain file, and must not end the process. The payload is larger than a pipe buffer, so the write cannot
+    /// finish before the helper exits.
+    func testAHelperThatExitsBeforeReadingKeepsThePlainFile() throws {
+        try installFake(failEncrypt: true)
+        let optIn = [TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue]
+        let big = String(repeating: "x", count: 1 << 20)
+        let plain = file(optIn)
+        try plain.set(big, account: "big")
+        XCTAssertEqual(plain.keySource, .none)
+        XCTAssertEqual(try plain.entries()["big"], big)
+    }
+
     func testASealedKeyThatWillNotOpenThrowsInsteadOfWritingPlain() throws {
         try installFake()
         let optIn = [TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue]

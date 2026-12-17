@@ -3,6 +3,12 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// The user provision script on the Linux bakes: Docker runs it in the scratch container after the agents and
 /// toolchains, Apple container adds it as a last `RUN` layer. Both validate it before any slow work, and a failure
 /// leaves the previous image intact.
@@ -184,7 +190,9 @@ final class LinuxProvisionScriptTests: XCTestCase {
         let stdin = Pipe()
         process.standardInput = stdin
         try process.runWithClearSignalMask()
-        stdin.fileHandleForWriting.write(Data(wrapper.utf8))
+        // A bash that exits before reading gives EPIPE; the test then checks its status and cleanup, not the write.
+        _ = signal(SIGPIPE, SIG_IGN)
+        try? stdin.fileHandleForWriting.write(contentsOf: Data(wrapper.utf8))
         try stdin.fileHandleForWriting.close()
         process.waitForExit()
         XCTAssertEqual(process.terminationStatus, 0)
