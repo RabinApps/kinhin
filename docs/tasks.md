@@ -92,7 +92,7 @@ things shape the result:
   section. An Xcode project gets a warning, because Xcode runs only on a Mac.
 - **An image bakes some tools and not others.** When the tools a task needs are not in the chosen image, the run starts
   with `kinhin-toolchain install <specs> || exit 1`, so the run fails on the install instead of in the middle of the
-  work.
+  work. The rest of the run finds the installed tools on its `PATH`. You can write such a line in your own `run` too.
 
 ## Secrets
 

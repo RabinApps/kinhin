@@ -108,6 +108,43 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent("kinhin-secrets").path))
     }
 
+    /// A task's script in a real shell, with a stand-in for the helper the image carries.
+    func testAToolInstalledByTheRunIsThereForTheRestOfIt() async throws {
+        let home = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }  // temp files
+        let bin = home.appendingPathComponent("bin")
+        for (path, text) in [
+            "bin/kinhin-toolchain": """
+            #!/bin/bash
+            [ "$2" = good ] || exit 3
+            echo "$HOME/tool dir" >> "$GITHUB_PATH"
+            echo "CACHE=a b" >> "$GITHUB_ENV"
+            """,
+            "tool dir/mytool": "#!/bin/bash\necho tool-runs",
+        ] {
+            let url = home.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+        func output(_ run: String, path: String) async throws -> (String, Int32) {
+            let script = VMTaskExecution.script(for: request(TaskDefinition(name: "t", run: run)))
+            let result = try await Shell().run(
+                ["/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=\(path)", "/bin/bash", "-s"],
+                input: Data((TaskGuest.prepareScript + script).utf8), cwd: nil, timeout: 30)
+            return (result.stdout, result.exitCode)
+        }
+        let path = "\(bin.path):/usr/bin:/bin"
+        let good = try await output(
+            "set -eu\nkinhin-toolchain install good || exit 1\nmytool\necho \"$CACHE\"", path: path)
+        XCTAssertEqual(good.0, "tool-runs\na b\n")
+        XCTAssertEqual(good.1, 0)
+        let bad = try await output("kinhin-toolchain install bad || exit 7\necho no", path: path)
+        XCTAssertEqual(bad.0, "")
+        XCTAssertEqual(bad.1, 7, "a failed install still stops the run")
+    }
+
     func testANetworkAllowListIsRefusedBeforeAnythingStarts() async throws {
         for runtime in [TaskRuntimeKind.tart, .container, .docker] {
             let task = TaskDefinition(name: "t", run: "true", runtime: runtime, network: ["example.com"])
