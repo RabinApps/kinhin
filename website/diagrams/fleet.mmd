@@ -5,6 +5,11 @@ flowchart LR
     gitlab["GitLab"]
     gitea["Gitea"]
     forgejo["Forgejo"]
+    subgraph experimental["Experimental"]
+      buildkite["Buildkite"]
+      azure["Azure Pipelines"]
+      bitbucket["Bitbucket"]
+    end
   end
   subgraph mac["Your Mac"]
     kinhin["kinhin<br>autoscales"]
@@ -17,12 +22,16 @@ flowchart LR
   kinhin --> linux
   kinhin --> docker
   %% kinhin: forges role=forge col=0 row=0 side=left
-  %% kinhin: github role=forge logo=github col=0.47 row=0.47 side=top
-  %% kinhin: gitlab role=forge logo=gitlab col=0.47 row=1.22 side=top-left
-  %% kinhin: gitea role=forge logo=gitea col=1.22 row=0.47 side=top-right
-  %% kinhin: forgejo role=forge logo=forgejo col=1.22 row=1.22 side=bottom-left
-  %% kinhin: mac role=kinhin col=3.65 row=2.6 side=left
-  %% kinhin: kinhin role=kinhin shape=tower col=0.65 row=0.65 side=left
+  %% kinhin: github role=forge logo=github col=1.6 row=1.6 side=top pcol=1.9 prow=1.9 pside=top
+  %% kinhin: gitlab role=forge logo=gitlab col=1.6 row=2.35 side=left pcol=1.9 prow=2.65 pside=left
+  %% kinhin: gitea role=forge logo=gitea col=2.35 row=1.6 side=right pcol=2.65 prow=1.9 pside=right
+  %% kinhin: forgejo role=forge logo=forgejo col=2.35 row=2.35 side=bottom-left pcol=2.65 prow=2.65
+  %% kinhin: experimental role=host col=0 row=0 side=right
+  %% kinhin: buildkite role=host logo=buildkite col=0.47 row=0.47 side=top
+  %% kinhin: azure role=host logo=azuredevops col=1.45 row=0.47 side=top-right pcol=1.75 pside=top-right
+  %% kinhin: bitbucket role=host logo=bitbucket col=0.47 row=1.45 side=top-left prow=1.75 pside=top
+  %% kinhin: mac role=kinhin col=4.6 row=3.8 side=left prow=4.2
+  %% kinhin: kinhin role=kinhin shape=tower col=0.65 row=0.65 side=left pside=right
   %% kinhin: macos role=macos shape=room col=2.02 row=0.65 side=bottom-right
   %% kinhin: linux role=linux shape=room col=0.65 row=2.02 side=bottom-left
   %% kinhin: docker role=docker shape=room col=2.02 row=2.02 side=bottom
