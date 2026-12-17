@@ -1,8 +1,7 @@
 import { desktopOnly, expect, hydrated, test } from './support/fixtures'
-import { hasPublic, latestPostRoute, manifest, releaseVersion, stage } from './support/site'
+import { hasPublic, manifest, stage } from './support/site'
 
 const { hero, features, install, installNote, setupNote, fleetNote, isolationNote, questions } = manifest.home
-const latestPost = '/' + latestPostRoute
 
 test.describe('home page', () => {
   test('the hero comes from website/index.md', async ({ page }) => {
@@ -49,16 +48,6 @@ test.describe('home page', () => {
     for (const f of features) expect((await request.get(f.icon.src)).status()).toBe(200)
   })
 
-  test('the beta banner names the current release and links to the newest post', async ({ page, request }) => {
-    await page.goto('/')
-    const warn = page.locator('aside.callout-warning')
-    await expect(warn.locator('.callout-title')).toHaveText(stage ? `${stage[0]}${stage.slice(1).toLowerCase()} (v${releaseVersion})` : `v${releaseVersion}`)
-    const post = warn.getByRole('link', { name: stage ? `${stage.toLowerCase()} announcement` : 'release announcement' })
-    await expect(post).toHaveAttribute('href', latestPost)
-    expect((await request.get(latestPost)).status()).toBe(200)
-    await expect(page.locator('aside.callout-tip')).toContainText('donate or sponsor')
-  })
-
   test('the launch video appears only when the file is there', async ({ page }) => {
     await page.goto('/')
     const section = page.locator('section[aria-labelledby=video-h]')
@@ -73,6 +62,42 @@ test.describe('home page', () => {
     await expect(video.locator('source[type="video/webm"]')).toHaveAttribute('src', '/launch.webm')
     await expect(video.locator('source[type="video/mp4"]')).toHaveAttribute('src', '/launch.mp4')
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ err: v.error?.code ?? 0, net: v.networkState })), { timeout: 15_000 }).toMatchObject({ err: 0 })
+  })
+
+  test('the "Sponsored by" panel is right under the video and shows SupDesk with the logo for the theme', async ({ page }) => {
+    await page.goto('/')
+    const row = page.locator('.sponsored-by')
+    await expect(row.getByRole('heading', { name: 'Sponsored by' })).toBeVisible()
+    const link = row.getByRole('link', { name: 'SupDesk', exact: true })
+    await expect(link).toHaveAttribute('href', 'https://supdesk.app')
+    const before = (await row.boundingBox())!
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      const logo = link.getByRole('img', { name: 'SupDesk' })
+      await logo.scrollIntoViewIfNeeded()
+      await expect(logo).toHaveCount(1)
+      await expect(logo).toHaveAttribute('src', `/sponsors/supdesk-on-${theme}.png`)
+      await expect.poll(() => logo.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+    }
+    const bottom = (l: import('@playwright/test').Locator) => l.boundingBox().then((b) => b!.y + b!.height)
+    expect((await link.boundingBox())!.y).toBeGreaterThanOrEqual(await bottom(row.getByRole('heading')))
+    // The logo's size is set before it loads, so the panel keeps its height.
+    expect((await row.boundingBox())!.height).toBe(before.height)
+    await link.focus()
+    await expect(link).toBeFocused()
+    if (hasPublic('launch.mp4')) {
+      const video = (await page.locator('.video-frame').boundingBox())!
+      const bar = (await page.locator('.sponsored-by-panel').boundingBox())!
+      expect(Math.round(bar.y - video.y - video.height)).toBe(24)
+      expect([bar.x, bar.width]).toEqual([video.x, video.width])
+    }
+  })
+
+  test('"Become a sponsor" opens the steps for sponsors', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('.sponsored-by').getByRole('link', { name: 'Become a sponsor' }).click()
+    await expect(page).toHaveURL(/\/guide\/support#become-a-sponsor$/)
+    await expect(page.locator('#become-a-sponsor')).toBeInViewport()
   })
 
   test('the fleet sits beside the headline or, on a phone, under it; the install commands are under the buttons', async ({ page }) => {
