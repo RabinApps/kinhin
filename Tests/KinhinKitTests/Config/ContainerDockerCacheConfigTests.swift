@@ -207,8 +207,8 @@ final class ContainerDockerCacheConfigTests: XCTestCase {
         try (Self.head + "  docker: { cache: false }\n  pools:\n    a: { labels: [a], docker: { cache: false } }\n")
             .write(to: url, atomically: true, encoding: .utf8)
         try ContainerPoolsConfigEditor.save(
-            .init(name: "b", labels: ["b"], docker: true), replacing: nil, at: url)
-        let section = try XCTUnwrap(ConfigLoader.load(from: url).container)
+            .init(name: "b", labels: ["b"], docker: true), replacing: nil, at: url, host: .macOS())
+        let section = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
         XCTAssertFalse(section.dockerCache, "the section's setting stays")
         XCTAssertFalse(section.pool(named: "a").usesDockerCache, "the other pool's setting stays")
         XCTAssertTrue(section.pool(named: "b").usesDockerCache, "the new pool's docker: true gets the default")

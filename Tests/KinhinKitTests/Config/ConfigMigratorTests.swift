@@ -16,22 +16,22 @@ final class ConfigMigratorTests: XCTestCase {
     func testCurrentSchemaIsLeftAlone() throws {
         let yaml =
             "# my config\naccounts:\n  - name: github\n    forge: github\n    scope: acme/widgets\nmax_runners: 3\n"
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         XCTAssertTrue(migration.isNoop)
         XCTAssertEqual(migration.yaml, yaml)
         XCTAssertEqual(migration.warnings, [])
     }
 
     func testMigrationIsIdempotent() throws {
-        let first = try ConfigMigrator.migrate("repo: acme/widgets\nlabels: [a]\n")
+        let first = try ConfigMigrator.migrate("repo: acme/widgets\nlabels: [a]\n", host: .macOS())
         XCTAssertFalse(first.isNoop)
-        let second = try ConfigMigrator.migrate(first.yaml)
+        let second = try ConfigMigrator.migrate(first.yaml, host: .macOS())
         XCTAssertTrue(second.isNoop)
         XCTAssertEqual(second.yaml, first.yaml)
     }
 
     func testNonYAMLThrows() {
-        XCTAssertThrowsError(try ConfigMigrator.migrate("labels: [unterminated\n")) { error in
+        XCTAssertThrowsError(try ConfigMigrator.migrate("labels: [unterminated\n", host: .macOS())) { error in
             XCTAssertTrue(error is ConfigError)
         }
     }
@@ -45,7 +45,7 @@ final class ConfigMigratorTests: XCTestCase {
             labels: ["self-hosted", "macos"]
             max_runners: 3   # keep small
             """
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         let cfg = try parsed(migration)
         XCTAssertEqual(cfg.accounts, [AccountConfig(name: "github", forge: .github, scope: "acme/widgets")])
         XCTAssertEqual(cfg.maxRunners, 3)
@@ -56,12 +56,12 @@ final class ConfigMigratorTests: XCTestCase {
     }
 
     func testOrgScopeKeepsItsShape() throws {
-        let cfg = try parsed(try ConfigMigrator.migrate("repo: acme\n"))
+        let cfg = try parsed(try ConfigMigrator.migrate("repo: acme\n", host: .macOS()))
         XCTAssertEqual(cfg.accounts.first?.scope, "acme")
     }
 
     func testEmptyRepoIsJustRemoved() throws {
-        let migration = try ConfigMigrator.migrate("repo: \"\"\nlabels: [a]\n")
+        let migration = try ConfigMigrator.migrate("repo: \"\"\nlabels: [a]\n", host: .macOS())
         XCTAssertFalse(migration.isNoop)
         XCTAssertFalse(migration.yaml.contains("repo"), migration.yaml)
         XCTAssertTrue(try parsed(migration).accounts.isEmpty)
@@ -81,7 +81,7 @@ final class ConfigMigratorTests: XCTestCase {
               scope: acme
             min_runners: 1
             """
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         let cfg = try parsed(migration)
         XCTAssertEqual(cfg.accounts.map(\.name), ["github", "gitea", "forgejo"])
         XCTAssertEqual(cfg.accounts[1].forge, .gitea)
@@ -93,12 +93,13 @@ final class ConfigMigratorTests: XCTestCase {
     }
 
     func testGiteaWithoutInstanceWarns() throws {
-        let migration = try ConfigMigrator.migrate("gitea:\n  scope: acme/widgets\n")
+        let migration = try ConfigMigrator.migrate("gitea:\n  scope: acme/widgets\n", host: .macOS())
         XCTAssertTrue(migration.warnings.contains { $0.contains("instance") }, "\(migration.warnings)")
     }
 
     func testGiteaWithoutScopeIsLeftInPlaceWithAWarning() throws {
-        let migration = try ConfigMigrator.migrate("gitea:\n  instance: https://g.example.com\nlabels: [a]\n")
+        let migration = try ConfigMigrator.migrate(
+            "gitea:\n  instance: https://g.example.com\nlabels: [a]\n", host: .macOS())
         XCTAssertTrue(migration.isNoop)
         XCTAssertTrue(migration.warnings.contains { $0.contains("gitea:") })
     }
@@ -114,7 +115,7 @@ final class ConfigMigratorTests: XCTestCase {
                 scope: group/project
             labels: [a]
             """
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         let cfg = try parsed(migration)
         XCTAssertEqual(cfg.accounts.map(\.name), ["work", "github"])
         XCTAssertTrue(migration.yaml.contains("labels: [a]"))
@@ -122,7 +123,7 @@ final class ConfigMigratorTests: XCTestCase {
 
     func testFlowStyleAccountsCannotBeExtendedAndKeepTheLegacyKey() throws {
         let yaml = "repo: acme/widgets\naccounts: [{name: work, forge: gitlab, scope: group/project}]\n"
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         XCTAssertTrue(migration.isNoop)
         XCTAssertEqual(migration.yaml, yaml)
         XCTAssertTrue(migration.warnings.contains { $0.contains("accounts:") })
@@ -146,7 +147,7 @@ final class ConfigMigratorTests: XCTestCase {
                 max_gb: 20
             labels: [a]
             """
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         let cfg = try parsed(migration)
         XCTAssertEqual(cfg.projects, [])
         XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4", "node@22", "trimtest@v0.1.6"])
@@ -160,7 +161,7 @@ final class ConfigMigratorTests: XCTestCase {
 
     func testCurrentTopLevelToolchainsAreLeftAlone() throws {
         let yaml = "toolchains:\n  specs: [\"go@1.23.4\"]\n"
-        let migration = try ConfigMigrator.migrate(yaml)
+        let migration = try ConfigMigrator.migrate(yaml, host: .macOS())
         XCTAssertTrue(migration.isNoop)
         XCTAssertEqual(migration.yaml, yaml)
     }
@@ -181,7 +182,8 @@ final class ConfigMigratorTests: XCTestCase {
     func testMigratedLegacyConfigLoadsWhereTheOriginalDoesNot() throws {
         let legacy = "repo: acme/widgets\nlabels: [a]\n"
         XCTAssertThrowsError(try ConfigLoader.parse(legacy, host: .macOS()))
-        XCTAssertNoThrow(try ConfigLoader.parse(try ConfigMigrator.migrate(legacy).yaml, host: .macOS()))
+        XCTAssertNoThrow(
+            try ConfigLoader.parse(try ConfigMigrator.migrate(legacy, host: .macOS()).yaml, host: .macOS()))
     }
 
     func testMigratingAFileDoesNotWriteIt() throws {

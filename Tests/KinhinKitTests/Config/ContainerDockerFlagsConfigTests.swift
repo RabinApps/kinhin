@@ -171,9 +171,9 @@ final class ContainerDockerFlagsConfigTests: XCTestCase {
         let url = try file(
             "\(Self.head)  docker: true\n  flags: [\"--shm-size\", \"2g\", \"--env\", \"QUOTE=\\\"a b\\\"\", "
                 + "\"--dns\", \"1.1.1.1\"]\n")
-        XCTAssertEqual(try ConfigLoader.load(from: url).container?.flags, flags)
-        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url)
-        let cfg = try ConfigLoader.load(from: url)
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).container?.flags, flags)
+        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url, host: .macOS())
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.container?.baseImage, "ubuntu:24.04")
         XCTAssertEqual(cfg.container?.docker, true, "a container section rewrite keeps docker")
         XCTAssertEqual(cfg.container?.flags, flags, "a container section rewrite keeps flags, quotes included")

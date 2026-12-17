@@ -41,7 +41,7 @@ final class ConfigTransferTests: XCTestCase {
 
     private func plan(_ incoming: String, stored: Set<String> = []) throws -> ConfigTransfer.ImportPlan {
         try ConfigTransfer.plan(
-            incoming: incoming, configURL: configURL, tokenStored: { _, name in stored.contains(name) },
+            incoming: incoming, configURL: configURL, host: .macOS(), tokenStored: { _, name in stored.contains(name) },
             fileExists: { _ in false })
     }
 
@@ -125,7 +125,7 @@ final class ConfigTransferTests: XCTestCase {
     func testAKeychainErrorIsAWarningNotAMissingToken() throws {
         struct Locked: LocalizedError { var errorDescription: String? { "keychain locked" } }
         let plan = try ConfigTransfer.plan(
-            incoming: yaml, configURL: configURL,
+            incoming: yaml, configURL: configURL, host: .macOS(),
             tokenStored: { _, name in
                 if name == "home" { throw Locked() }; return true
             },

@@ -173,8 +173,8 @@ final class MinIdleConfigTests: XCTestCase {
     func testImagesEditorRoundTripsMinIdle() throws {
         let url = try file("\(Self.head)\nmax_runners: 4\n")
         let xcode = KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], warmPool: 1, minIdle: 1)
-        try ImagesConfigEditor.apply([xcode], to: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).images, [xcode])
+        try ImagesConfigEditor.apply([xcode], to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [xcode])
         XCTAssertEqual(try ImagesConfigEditor.parsed(from: String(contentsOf: url, encoding: .utf8)), [xcode])
         // The app edits the list it reads from the snapshot, so the snapshot must carry the floor too.
         XCTAssertEqual(try ConfigStore.snapshot(at: url)?.images, [xcode])
@@ -184,9 +184,9 @@ final class MinIdleConfigTests: XCTestCase {
         let url = try file(
             "\(Self.head)\nmax_runners: 4\ncontainer:\n  image: kinhin-ci-linux\n  min_idle: 1\n"
                 + "docker:\n  image: kinhin-ci-linux\n  min_idle: 2\n")
-        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url)
-        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .docker, at: url)
-        let cfg = try ConfigLoader.load(from: url)
+        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url, host: .macOS())
+        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .docker, at: url, host: .macOS())
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.container?.minIdle, 1)
         XCTAssertEqual(cfg.docker?.minIdle, 2)
     }

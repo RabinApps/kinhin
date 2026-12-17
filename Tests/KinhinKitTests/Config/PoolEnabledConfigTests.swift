@@ -272,7 +272,7 @@ final class PoolEnabledConfigTests: XCTestCase {
         rc.tartEnabled = false
         let text = RuntimesConfigEditor.sectionText(rc)
         XCTAssertTrue(text.contains("tart:\n    enabled: false"), text)
-        let parsed = try XCTUnwrap(try RuntimesConfigEditor.parsed(from: text))
+        let parsed = try XCTUnwrap(try RuntimesConfigEditor.parsed(from: text, host: .macOS()))
         XCTAssertFalse(parsed.tartEnabled)
     }
 

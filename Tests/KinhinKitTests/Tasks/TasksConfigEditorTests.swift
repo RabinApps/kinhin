@@ -50,18 +50,18 @@ final class TasksConfigEditorTests: XCTestCase {
     func testAddWritesTheFileAndRejectsADuplicate() throws {
         let url = TaskTestDates.temporaryDirectory().appendingPathComponent("config.yaml")
         try "labels: [self-hosted]\n".write(to: url, atomically: true, encoding: .utf8)
-        try TasksConfigEditor.add(try task(), to: url)
-        XCTAssertThrowsError(try TasksConfigEditor.add(try task(), to: url)) { error in
+        try TasksConfigEditor.add(try task(), to: url, host: .macOS())
+        XCTAssertThrowsError(try TasksConfigEditor.add(try task(), to: url, host: .macOS())) { error in
             XCTAssertEqual(error as? TaskError, .duplicateTask("backup"))
         }
-        XCTAssertEqual(try ConfigLoader.load(from: url).tasks.count, 1)
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).tasks.count, 1)
     }
 
     func testValidateRejectsADuplicateWithoutWriting() throws {
         let url = TaskTestDates.temporaryDirectory().appendingPathComponent("config.yaml")
         let original = "tasks:\n  - name: backup\n    run: x\n"
         try original.write(to: url, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try TasksConfigEditor.validate(try task(), to: url)) { error in
+        XCTAssertThrowsError(try TasksConfigEditor.validate(try task(), to: url, host: .macOS())) { error in
             XCTAssertEqual(error as? TaskError, .duplicateTask("backup"))
         }
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original)
@@ -73,7 +73,7 @@ final class TasksConfigEditorTests: XCTestCase {
         try original.write(to: url, atomically: true, encoding: .utf8)
         var bad = try task()
         bad.isolation = .none  // contradicts the network list: the config validator refuses it
-        XCTAssertThrowsError(try TasksConfigEditor.add(bad, to: url))
+        XCTAssertThrowsError(try TasksConfigEditor.add(bad, to: url, host: .macOS()))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original)
     }
 

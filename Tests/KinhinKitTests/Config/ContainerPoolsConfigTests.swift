@@ -292,9 +292,9 @@ final class ContainerPoolsConfigTests: XCTestCase {
 
     func testContainerSectionRewritesKeepEveryPool() throws {
         let url = try file(Self.head + Self.twoPools)
-        let before = try XCTUnwrap(ConfigLoader.load(from: url).container)
-        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url)
-        let after = try XCTUnwrap(ConfigLoader.load(from: url).container)
+        let before = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
+        _ = try GeneralConfigEditor.setBaseImage("ubuntu:24.04", for: .appleContainer, at: url, host: .macOS())
+        let after = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
         XCTAssertEqual(after.baseImage, "ubuntu:24.04")
         XCTAssertEqual(after.pools.map(\.name), before.pools.map(\.name))
         for pool in before.pools {
@@ -337,8 +337,8 @@ final class ContainerPoolsConfigTests: XCTestCase {
         let url = try file(
             Self.head + "container:\n  image: i\n  labels: [linux]\n" + "  pools:\n    a: {}\n"
                 + "    b:\n      labels: [linux, big]\n      cpus: 4\n")
-        _ = try LabelsConfigEditor.apply(["linux", "arm"], scope: .container, to: url)
-        let container = try XCTUnwrap(ConfigLoader.load(from: url).container)
+        _ = try LabelsConfigEditor.apply(["linux", "arm"], scope: .container, to: url, host: .macOS())
+        let container = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
         XCTAssertEqual(container.labels, ["linux", "arm"])
         XCTAssertEqual(container.pool(named: "a").labels, ["linux", "arm"], "a pool without labels inherits them")
         XCTAssertEqual(container.pool(named: "b").labels, ["linux", "big"])

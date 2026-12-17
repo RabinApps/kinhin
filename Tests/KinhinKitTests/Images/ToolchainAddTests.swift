@@ -167,7 +167,7 @@ final class ToolchainAddTests: XCTestCase {
         XCTAssertEqual(report.skipped.map(\.id), ["kinhin-b", "kinhin-c", "kinhin-d"])
         XCTAssertTrue(report.skipped[0].reason.contains("disk full"), report.skipped[0].reason)
         XCTAssertFalse(report.isComplete)
-        XCTAssertEqual(try ConfigLoader.load(from: url).toolchains?.specs, ["go@1.23"])
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).toolchains?.specs, ["go@1.23"])
     }
 
     func testARejectedSelectionWritesAndInstallsNothing() async throws {

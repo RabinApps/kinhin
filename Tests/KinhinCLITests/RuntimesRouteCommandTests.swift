@@ -37,7 +37,7 @@ final class RuntimesRouteCommandTests: XCTestCase {
 
     /// Read the on-disk runtimes section back through the editor's parser.
     private func routedSection() throws -> KinhinConfig.RuntimeConfig? {
-        try RuntimesConfigEditor.parsed(from: onDiskText())
+        try RuntimesConfigEditor.parsed(from: onDiskText(), host: .macOS())
     }
 
     // A minimal-but-valid config, mirroring the starter template, with the

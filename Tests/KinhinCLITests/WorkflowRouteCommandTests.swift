@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 /// `kinhin workflow route` end to end: argument parsing carries the CLI's
@@ -95,7 +96,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
     }
 
     private func routes() throws -> [KinhinConfig.RuntimeConfig.Route] {
-        try ConfigLoader.load(from: configURL).runtimes?.routes ?? []
+        try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.routes ?? []
     }
 
     private func assertUsage(
@@ -236,7 +237,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertTrue(edited.contains("runs-on: [self-hosted, macos]\n"), "already correct, untouched")
 
         // The default didn't move as a side effect.
-        XCTAssertEqual(try ConfigLoader.load(from: configURL).runtimes?.defaultRuntime, .appleContainer)
+        XCTAssertEqual(try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.defaultRuntime, .appleContainer)
     }
 
     /// The workflow's name comes from the repository, and the error tells the user (or an agent) to run a command
@@ -348,7 +349,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertEqual(configRoutes[0].pattern, "acme/widgets@CI")
         XCTAssertEqual(configRoutes[0].runtime, .host)
         XCTAssertEqual(configRoutes[0].consent, true)
-        XCTAssertEqual(try ConfigLoader.load(from: configURL).runtimes?.defaultRuntime, .tart)
+        XCTAssertEqual(try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.defaultRuntime, .tart)
 
         XCTAssertTrue(
             try workflowText().contains("runs-on: [self-hosted, macos, arm64, kinhin-host]"),

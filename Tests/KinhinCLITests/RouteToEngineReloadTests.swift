@@ -161,7 +161,7 @@ final class RouteToEngineReloadTests: XCTestCase {
 
         // Route gone on disk…
         let yaml = try String(contentsOf: configURL, encoding: .utf8)
-        XCTAssertTrue(try RuntimesConfigEditor.parsed(from: yaml)!.routes.isEmpty)
+        XCTAssertTrue(try RuntimesConfigEditor.parsed(from: yaml, host: .macOS())!.routes.isEmpty)
 
         // …and demand for the same repo now buckets to tart again.
         let config = try loadConfig()

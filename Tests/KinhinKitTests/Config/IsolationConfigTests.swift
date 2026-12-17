@@ -70,7 +70,8 @@ final class IsolationConfigTests: XCTestCase {
         XCTAssertThrowsError(
             try ConfigTransfer.plan(
                 incoming: yaml(top: "strict_runners_per_vm: 2"),
-                configURL: URL(fileURLWithPath: "/nonexistent/config.yaml"), tokenStored: { _, _ in false }))
+                configURL: URL(fileURLWithPath: "/nonexistent/config.yaml"), host: .macOS(),
+                tokenStored: { _, _ in false }))
     }
 
     func testValidateNotesSayWhatSharingAStrictVMMeans() {

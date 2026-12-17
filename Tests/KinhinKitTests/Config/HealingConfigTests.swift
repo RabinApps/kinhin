@@ -133,18 +133,22 @@ final class HealingConfigTests: XCTestCase {
     }
 
     func testAHostOnThisMacMayBePlainHTTPAndAnotherHostMustBeHTTPS() throws {
-        let local = try ConfigLoader.parse(ollama("    model: m\n    host: http://localhost:11434\n"))
+        let local = try ConfigLoader.parse(ollama("    model: m\n    host: http://localhost:11434\n"), host: .macOS())
         XCTAssertEqual(local.healing.ollama?.host.absoluteString, "http://localhost:11434")
-        let remote = try ConfigLoader.parse(ollama("    model: m\n    host: https://ollama.example.com\n"))
+        let remote = try ConfigLoader.parse(
+            ollama("    model: m\n    host: https://ollama.example.com\n"), host: .macOS())
         XCTAssertEqual(remote.healing.ollama?.host.absoluteString, "https://ollama.example.com")
-        XCTAssertThrowsError(try ConfigLoader.parse(ollama("    model: m\n    host: http://ollama.example.com\n"))) {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(ollama("    model: m\n    host: http://ollama.example.com\n"), host: .macOS())
+        ) {
             error in
             XCTAssertTrue("\(error.localizedDescription)".contains("healing.ollama.host"))
         }
     }
 
     func testAHostThatIsNotAURLIsRejected() {
-        XCTAssertThrowsError(try ConfigLoader.parse(ollama("    model: m\n    host: ollama box\n"))) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(ollama("    model: m\n    host: ollama box\n"), host: .macOS())) {
+            error in
             XCTAssertTrue("\(error.localizedDescription)".contains("healing.ollama.host"))
         }
     }

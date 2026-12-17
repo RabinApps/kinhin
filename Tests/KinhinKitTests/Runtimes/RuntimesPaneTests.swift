@@ -40,14 +40,14 @@ final class RuntimesPaneTests: XCTestCase {
     // MARK: - Editor: reading
 
     func testParsedReturnsNilWhenSectionAbsent() throws {
-        try XCTAssertNil(RuntimesConfigEditor.parsed(from: baseConfig))
+        try XCTAssertNil(RuntimesConfigEditor.parsed(from: baseConfig, host: .macOS()))
     }
 
     func testParsedReadsFullSection() throws {
         let yaml =
             baseConfig
             + "\nruntimes:\n  default: appleContainer\n  budget: {tart: 0.6, appleContainer: 0.4}\n  routes:\n    - pattern: \"acme/api\"\n      runtime: appleContainer\n"
-        let rc = try XCTUnwrap(RuntimesConfigEditor.parsed(from: yaml))
+        let rc = try XCTUnwrap(RuntimesConfigEditor.parsed(from: yaml, host: .macOS()))
         XCTAssertEqual(rc.defaultRuntime, .appleContainer)
         XCTAssertEqual(rc.budget["tart"] ?? 0, 0.6, accuracy: 0.0001)
         XCTAssertEqual(rc.routes.count, 1)
@@ -67,7 +67,7 @@ final class RuntimesPaneTests: XCTestCase {
             budget: ["tart": 0.6, "appleContainer": 0.4],
             routes: [KinhinConfig.RuntimeConfig.Route(pattern: "acme/api", runtime: .appleContainer)]
         )
-        let updated = try RuntimesConfigEditor.apply(rc, to: url)
+        let updated = try RuntimesConfigEditor.apply(rc, to: url, host: .macOS())
 
         // Comments above and between sections survive.
         XCTAssertTrue(updated.contains("# kinhin configuration"))
@@ -76,7 +76,7 @@ final class RuntimesPaneTests: XCTestCase {
         XCTAssertTrue(updated.contains("runtimes:\n  default: tart"))
         XCTAssertTrue(updated.contains("- pattern: \"acme/api\""))
         // Everything parses through the real loader.
-        let cfg = try ConfigLoader.load(from: url)
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.runtimes?.routes.first?.runtime, .appleContainer)
     }
 
@@ -92,7 +92,7 @@ final class RuntimesPaneTests: XCTestCase {
             budget: ["appleContainer": 0.5],
             routes: []
         )
-        let updated = try RuntimesConfigEditor.apply(rc, to: url)
+        let updated = try RuntimesConfigEditor.apply(rc, to: url, host: .macOS())
 
         // Exactly one runtimes section.
         XCTAssertEqual(updated.components(separatedBy: "runtimes:").count - 1, 1)
@@ -116,7 +116,7 @@ final class RuntimesPaneTests: XCTestCase {
             budget: [:],
             routes: [KinhinConfig.RuntimeConfig.Route(pattern: "acme/api", runtime: .appleContainer)]
         )
-        XCTAssertThrowsError(try RuntimesConfigEditor.apply(rc, to: url)) { error in
+        XCTAssertThrowsError(try RuntimesConfigEditor.apply(rc, to: url, host: .macOS())) { error in
             guard case ConfigEditError.validation = error else {
                 return XCTFail("expected validation error, got \(error)")
             }
@@ -128,7 +128,8 @@ final class RuntimesPaneTests: XCTestCase {
 
     func testApplyToMissingFileThrowsNotFound() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-nope-\(UUID().uuidString).yaml")
-        XCTAssertThrowsError(try RuntimesConfigEditor.apply(KinhinConfig.RuntimeConfig(), to: url)) { error in
+        XCTAssertThrowsError(try RuntimesConfigEditor.apply(KinhinConfig.RuntimeConfig(), to: url, host: .macOS())) {
+            error in
             guard case ConfigEditError.notFound = error else {
                 return XCTFail("expected notFound, got \(error)")
             }

@@ -67,17 +67,17 @@ final class ImagesConfigTests: XCTestCase {
     func testEditorAddsReplacesAndRemovesKeepingComments() throws {
         let url = try file("\(Self.head)\n# keep me\nmax_runners: 2\n")
         let xcode = KinhinConfig.ImageConfig(name: "xcode", baseImage: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest")
-        try ImagesConfigEditor.apply([xcode], to: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).images, [xcode])
+        try ImagesConfigEditor.apply([xcode], to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [xcode])
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("# keep me"))
 
         let two = [xcode, .init(name: "plain", labels: ["a", "b"])]
-        try ImagesConfigEditor.apply(two, to: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).images, two)
+        try ImagesConfigEditor.apply(two, to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, two)
         XCTAssertEqual(try ConfigStore.snapshot(at: url)?.images, two)
 
-        try ImagesConfigEditor.apply([], to: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).images, [])
+        try ImagesConfigEditor.apply([], to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [])
         let text = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(text.contains("images:"))
         XCTAssertTrue(text.contains("max_runners: 2"), "keys after the section survive removal")
@@ -86,19 +86,19 @@ final class ImagesConfigTests: XCTestCase {
     func testEditorKeepsWarmPoolThroughAnEdit() throws {
         let url = try file("\(Self.head)\n")
         let xcode = KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], warmPool: 2)
-        try ImagesConfigEditor.apply([xcode], to: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).images, [xcode])
+        try ImagesConfigEditor.apply([xcode], to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [xcode])
         // Renaming a base or changing labels goes through the same rewrite; the warm count must survive it.
         let rebased = KinhinConfig.ImageConfig(
             name: "xcode", baseImage: "ghcr.io/x:latest", labels: ["xcode"], warmPool: 2)
-        try ImagesConfigEditor.apply([rebased], to: url)
-        XCTAssertEqual(try ConfigLoader.load(from: url).images, [rebased])
+        try ImagesConfigEditor.apply([rebased], to: url, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).images, [rebased])
     }
 
     func testEditorRefusesAnInvalidNameWithoutWriting() throws {
         let url = try file(Self.head + "\n")
         let before = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertThrowsError(try ImagesConfigEditor.apply([.init(name: "kinhin-x")], to: url))
+        XCTAssertThrowsError(try ImagesConfigEditor.apply([.init(name: "kinhin-x")], to: url, host: .macOS()))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), before)
     }
 

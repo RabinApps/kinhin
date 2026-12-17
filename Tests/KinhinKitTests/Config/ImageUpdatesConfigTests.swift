@@ -96,7 +96,7 @@ final class ImageUpdatesConfigTests: XCTestCase {
         try "\(Self.head)\n".write(to: file, atomically: true, encoding: .utf8)
 
         try ImagesConfigEditor.apply(
-            [KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], update: .approve)], to: file)
+            [KinhinConfig.ImageConfig(name: "xcode", labels: ["xcode"], update: .approve)], to: file, host: .macOS())
 
         let text = try String(contentsOf: file, encoding: .utf8)
         XCTAssertTrue(text.contains("update: approve"), text)
