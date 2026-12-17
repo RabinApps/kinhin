@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "kinhin ○"
   text: "Every job in its own clean room, on your own machine."
-  tagline: "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac. By default, each gets a fresh VM or container. Free and open source."
+  tagline: "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source."
   actions:
     - theme: brand
       text: Get started

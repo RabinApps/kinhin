@@ -1,6 +1,6 @@
 # Why kinhin
 
-Self-hosted CI runners do one job at a time. kinhin exists to give your Mac real concurrency.
+Self-hosted CI runners do one job at a time. kinhin gives your machine real concurrency and isolation.
 
 [← Back to README](../README.md)
 
@@ -30,6 +30,11 @@ register, clean up, and retire them.
   platform needs its own bespoke setup.
 - **Hand-rolled autoscalers.** Each forge has its own queue API and registration flow, so the glue is
   rewritten per platform.
+- **Self-hosted runners don't isolate jobs for you.** GitHub's hosted runners "execute code within ephemeral and
+  clean isolated virtual machines". A self-hosted runner gives no such guarantee: GitHub says self-hosted runners
+  "should almost never be used for public repositories", and GitLab's shell executor runs jobs "with the permissions
+  of the GitLab Runner's user" ([GitHub](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#hardening-for-self-hosted-runners),
+  [GitLab](https://docs.gitlab.com/runner/security/)).
 - **macOS adds a hard ceiling.** Apple's license and Virtualization framework allow only two macOS guest
   VMs at once on a Mac, so "one VM per runner" tops out at two. Linux guests are not subject to that limit
   ([Eclectic Light](https://eclecticlight.co/2022/08/04/virtualisation-on-apple-silicon-macs-8-how-apple-limits-vms/),

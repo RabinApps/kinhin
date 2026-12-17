@@ -1,7 +1,7 @@
 // Home page: desktop 1440, tablet 768 and mobile 390. build.mjs appends the calls.
 
 const PILL = "macOS · Linux preview · 4 forges";
-const INTRO = "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac. By default, each gets a fresh VM or container. Free and open source.";
+const INTRO = "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
 
 // Card grid; each row is as tall as its tallest card. Returns the bottom edge.
 function features(parent, x, y, cols, w, gap, rowGap, minH, feats) {
