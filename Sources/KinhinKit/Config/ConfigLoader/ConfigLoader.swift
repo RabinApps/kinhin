@@ -55,7 +55,7 @@ public struct ConfigLoader {
         }
     }
 
-    public static func load(from url: URL = Paths.config) throws -> KinhinConfig {
+    public static func load(from url: URL = Paths.config, host: HostFacts = .current()) throws -> KinhinConfig {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw ConfigError.notFound(url.path)
         }
@@ -65,7 +65,7 @@ public struct ConfigLoader {
         } catch {
             throw ConfigError.unreadable(url.path, reason: error.localizedDescription)
         }
-        let config = try Self.parse(yaml)
+        let config = try Self.parse(yaml, host: host)
         // The Mac's own config decides where Tart, Apple container and the caches live for this whole process
         // (daemon, app and CLI alike); a config read from anywhere else (an import, a `config validate FILE`) does not.
         if url.standardizedFileURL.path == Paths.config.standardizedFileURL.path {
@@ -83,6 +83,7 @@ public struct ConfigLoader {
         try checkSchema(partial, yaml: yaml)
 
         var cfg = KinhinConfig.default
+        cfg.hostRunsTart = RuntimeID.tart.isAvailable(on: host)
         // Every forge is an `accounts:` entry. A config with none is the
         // starter-template state: it parses (so editors and the checklist can
         // classify it) but `hasAnyForge` is false and the engine refuses to run.

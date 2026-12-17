@@ -14,7 +14,7 @@ extension DoctorReportBuilder {
     /// that also needs `report.ready` (the CLI's exit code) probes once.
     public func plainText(for report: DoctorReport) async -> String {
         let details = configDetailLines()
-        return ([report.plainText] + details).joined(separator: "\n")
+        return ([report.plainText(on: hostOS ?? HostOS.current)] + details).joined(separator: "\n")
     }
 
     /// The config-specific lines below the report. A missing or unparseable

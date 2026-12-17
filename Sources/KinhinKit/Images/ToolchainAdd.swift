@@ -208,12 +208,15 @@ public struct ToolchainAdd: Sendable {
     let records: @Sendable () -> [VMRecord]
     let updateImage: ImageUpdate
     let bakedImages: @Sendable () -> BakedImageStore
+    /// The host the config is judged on (tests name it).
+    let host: HostFacts
 
     public init(
         configURL: URL = Paths.config, records: @escaping @Sendable () -> [VMRecord] = { FleetStore().all },
         bakedImages: @escaping @Sendable () -> BakedImageStore = { BakedImageStore() },
-        updateImage: @escaping ImageUpdate, exec: @escaping GuestExec
+        updateImage: @escaping ImageUpdate, exec: @escaping GuestExec, host: HostFacts = .current()
     ) {
+        self.host = host
         self.configURL = configURL
         self.records = records
         self.bakedImages = bakedImages
@@ -227,12 +230,12 @@ public struct ToolchainAdd: Sendable {
         ids: [String], pool: String?, progress: @Sendable (String) -> Void = { _ in }
     ) async throws -> Report {
         let before = try ConfigFileEdit.read(configURL)
-        let config = try ConfigLoader.parse(before)
+        let config = try ConfigLoader.parse(before, host: host)
         let target = try Self.target(named: pool, in: config)
         let plan = try Self.plan(adding: ids, to: target.existing, platform: target.platform)
         let after = try Self.updatedYAML(before, target: target, merged: plan.merged)
         if after != before {
-            try ConfigFileEdit.apply(to: configURL) { _ in after }
+            try ConfigFileEdit.apply(to: configURL, host: host) { _ in after }
         }
 
         let script = Self.installScript(requested: plan.requested, target: target)

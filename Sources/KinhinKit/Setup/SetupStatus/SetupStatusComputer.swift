@@ -109,10 +109,10 @@ public struct SetupStatusComputer: Sendable {
     }
 
     /// Loads the parsed config, or nil when missing/invalid.
-    static func liveConfig() -> KinhinConfig? {
+    static func liveConfig(host: HostFacts) -> KinhinConfig? {
         guard FileManager.default.fileExists(atPath: Paths.config.path) else { return nil }
         do {
-            return try ConfigLoader.load()
+            return try ConfigLoader.load(host: host)
         } catch {
             // The checklist reports "invalid file"; the reason belongs in the log.
             Log.warn("setup", "config could not be loaded: \(error.localizedDescription)")
@@ -142,14 +142,14 @@ public struct SetupStatusComputer: Sendable {
     func computeDetailed() async -> Detailed {
         // Resolve the config scenario once. Every branch below reads the
         // evaluation — never the real filesystem — so tests stay hermetic.
-        let evaluation = Self.resolve(config)
-        var parsed: KinhinConfig?
-        if case .parsed(let cfg) = evaluation { parsed = cfg }
-
         let realHost = host ?? ResourceProbe().snapshot()
         let facts = HostFacts(
             resources: realHost, os: hostOS ?? HostOS.current,
             osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+        let evaluation = Self.resolve(config, host: facts)
+        var parsed: KinhinConfig?
+        if case .parsed(let cfg) = evaluation { parsed = cfg }
+
         let tartAvailable = RuntimeID.tart.isAvailable(on: facts)
 
         // The probes that depend on nothing else start together: each is a

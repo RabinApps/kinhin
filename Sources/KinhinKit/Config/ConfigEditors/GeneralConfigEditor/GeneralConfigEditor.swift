@@ -19,8 +19,9 @@ public enum GeneralConfigEditor {
     /// Apply one field edit to the file on disk. Field keys are stable API
     /// for the UI; unknown keys are a programming error (unsupported).
     @discardableResult
-    public static func apply(_ field: Field, to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { try replace(field: field, in: $0) }
+    public static func apply(_ field: Field, to url: URL = Paths.config, host: HostFacts = .current()) throws -> String
+    {
+        try ConfigFileEdit.apply(to: url, host: host) { try replace(field: field, in: $0) }
     }
 
     /// The editable fields, keyed for the UI.
@@ -241,8 +242,12 @@ public enum GeneralConfigEditor {
     /// Apple container or Docker. Everything else in the file is left alone;
     /// nothing is written when the result doesn't parse.
     @discardableResult
-    public static func setBaseImage(_ image: String?, for runtime: RuntimeID, at url: URL) throws -> String {
-        guard let snapshot = try ConfigStore.snapshot(at: url) else { throw ConfigEditError.notFound(url.path) }
+    public static func setBaseImage(
+        _ image: String?, for runtime: RuntimeID, at url: URL, host: HostFacts = .current()
+    ) throws -> String {
+        guard let snapshot = try ConfigStore.snapshot(at: url) else {
+            throw ConfigEditError.notFound(url.path)
+        }
         switch runtime {
         case .tart:
             if let image {
@@ -250,19 +255,19 @@ public enum GeneralConfigEditor {
                     throw ConfigEditError.rejected("base image \(problem)")
                 }
             }
-            return try apply(.baseImage(image), to: url)
+            return try apply(.baseImage(image), to: url, host: host)
         case .appleContainer:
             guard var container = snapshot.container else {
                 throw ConfigEditError.unsupported("Apple container isn't enabled in config.yaml")
             }
             container.baseImage = image
-            return try apply(.container(container), to: url)
+            return try apply(.container(container), to: url, host: host)
         case .docker:
             guard var docker = snapshot.docker else {
                 throw ConfigEditError.unsupported("Docker isn't enabled in config.yaml")
             }
             docker.baseImage = image
-            return try apply(.docker(docker), to: url)
+            return try apply(.docker(docker), to: url, host: host)
         default:
             throw ConfigEditError.unsupported("only tart, Apple container and Docker bake from a base image")
         }
@@ -275,12 +280,16 @@ public enum GeneralConfigEditor {
     /// Leaves everything else in the file alone; nothing is written if the
     /// result doesn't parse.
     @discardableResult
-    public static func setDockerPlatform(_ platform: LinuxPlatform, at url: URL) throws -> String {
-        guard let snapshot = try ConfigStore.snapshot(at: url) else { throw ConfigEditError.notFound(url.path) }
+    public static func setDockerPlatform(_ platform: LinuxPlatform, at url: URL, host: HostFacts = .current()) throws
+        -> String
+    {
+        guard let snapshot = try ConfigStore.snapshot(at: url) else {
+            throw ConfigEditError.notFound(url.path)
+        }
         guard var docker = snapshot.docker else {
             throw ConfigEditError.unsupported("Docker isn't enabled in config.yaml")
         }
         docker.platform = platform == .native ? nil : platform.rawValue
-        return try apply(.docker(docker), to: url)
+        return try apply(.docker(docker), to: url, host: host)
     }
 }

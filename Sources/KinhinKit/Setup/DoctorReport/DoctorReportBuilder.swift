@@ -8,6 +8,8 @@ import Synchronization
 /// human surfaces it mirrors.
 public struct DoctorReportBuilder: Sendable {
     let host: HostResources?
+    /// The OS the report is rendered for (fixture). nil reads the real machine.
+    let hostOS: HostOS?
     let clt: CLTState?
     let tartHealth: TartHealth?
     let tartList: [TartVM]?
@@ -80,6 +82,7 @@ public struct DoctorReportBuilder: Sendable {
 
     public init(
         host: HostResources? = nil,
+        hostOS: HostOS? = nil,
         clt: CLTState? = nil,
         tartHealth: TartHealth? = nil,
         tartList: [TartVM]? = nil,
@@ -135,6 +138,7 @@ public struct DoctorReportBuilder: Sendable {
         self.sandboxUserStatus = sandboxUserStatus
         self.dockerInstalled = dockerInstalled
         self.osVersion = osVersion
+        self.hostOS = hostOS
         self.softnetInstalled = softnetInstalled
         self.hostKeyMarker = hostKeyMarker
         self.oneJobDirectory = oneJobDirectory
@@ -169,7 +173,10 @@ public struct DoctorReportBuilder: Sendable {
         // The tart probe must honor the config's tart_path override, exactly
         // like the checklist does — the scenario is resolved through the same
         // shared code, so doctor and checklist can never disagree.
-        let evaluation = SetupStatusComputer.resolve(config)
+        let facts = HostFacts(
+            resources: resolvedHost, os: hostOS ?? HostOS.current,
+            osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+        let evaluation = SetupStatusComputer.resolve(config, host: facts)
         // Immutable: the probes below capture it in concurrent `async let`s.
         let parsed: KinhinConfig?
         if case .parsed(let cfg) = evaluation {

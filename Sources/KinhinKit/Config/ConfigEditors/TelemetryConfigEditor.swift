@@ -38,11 +38,12 @@ public enum TelemetryConfigEditor {
     /// Applies one edit to the file on disk and returns the written text. Nothing is written when the result does not
     /// validate (for example a malformed address, or a listener without the `metrics` signal).
     @discardableResult
-    public static func apply(_ field: Field, to url: URL = Paths.config) throws -> String {
+    public static func apply(_ field: Field, to url: URL = Paths.config, host: HostFacts = .current()) throws -> String
+    {
         if case .prometheusListen(let raw?) = field, raw.trimmingCharacters(in: .whitespaces).isEmpty {
             throw ConfigEditError.validation("telemetry.prometheus_listen must be a port or host:port, or removed")
         }
-        return try ConfigFileEdit.apply(to: url) { try replace(field, in: $0) }
+        return try ConfigFileEdit.apply(to: url, host: host) { try replace(field, in: $0) }
     }
 
     // MARK: - Text surgery

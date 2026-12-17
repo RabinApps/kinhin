@@ -20,7 +20,7 @@ public enum RuntimesConfigEditor {
     }
 
     /// The runtimes section parsed into the typed model (nil when absent).
-    public static func parsed(from yaml: String) throws -> KinhinConfig.RuntimeConfig? {
+    public static func parsed(from yaml: String, host: HostFacts = .current()) throws -> KinhinConfig.RuntimeConfig? {
         let partial = try YAMLDecoder().decode(PartialConfig.self, from: yaml)
         guard let rt = partial.runtimes else { return nil }
         func resolve(_ name: String) throws -> RuntimeID {
@@ -33,14 +33,14 @@ public enum RuntimesConfigEditor {
             return id
         }
         return KinhinConfig.RuntimeConfig(
-            defaultRuntime: try rt.default.map(resolve) ?? .platformDefault(),
+            defaultRuntime: try rt.default.map(resolve) ?? .platformDefault(on: host),
             budget: rt.budget ?? [:],
             routes: try (rt.routes ?? []).compactMap { route in
                 guard let pattern = route.pattern, let name = route.runtime else { return nil }
                 return KinhinConfig.RuntimeConfig.Route(
                     pattern: pattern, runtime: try resolve(name), consent: route.consent)
             },
-            tartEnabled: rt.tart?.enabled ?? RuntimeID.tart.runsOnThisHost,
+            tartEnabled: rt.tart?.enabled ?? RuntimeID.tart.isAvailable(on: host),
             borrowIdle: rt.borrowIdle ?? false
         )
     }
@@ -81,8 +81,10 @@ public enum RuntimesConfigEditor {
     /// The whole updated file must still parse through `ConfigLoader.parse`
     /// (the same validation the engine uses) or nothing is written.
     @discardableResult
-    public static func apply(_ rc: KinhinConfig.RuntimeConfig, to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { try replaceSection(in: $0, with: rc) }
+    public static func apply(_ rc: KinhinConfig.RuntimeConfig, to url: URL = Paths.config, host: HostFacts = .current())
+        throws -> String
+    {
+        try ConfigFileEdit.apply(to: url, host: host) { try replaceSection(in: $0, with: rc) }
     }
 
     /// Replace (or append) the top-level `runtimes:` mapping by editing the

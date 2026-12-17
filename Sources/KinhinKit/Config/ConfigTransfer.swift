@@ -87,11 +87,12 @@ public enum ConfigTransfer {
     public static func plan(
         incoming: String,
         configURL: URL = Paths.config,
+        host: HostFacts = .current(),
         tokenStored: (ForgeID, String) throws -> Bool = defaultTokenStored,
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) throws -> ImportPlan {
         let yaml = stripHeader(incoming)
-        let config = try ConfigLoader.parse(yaml)
+        let config = try ConfigLoader.parse(yaml, host: host)
         let current: String? =
             FileManager.default.fileExists(atPath: configURL.path)
             ? try String(contentsOf: configURL, encoding: .utf8) : nil
@@ -114,7 +115,7 @@ public enum ConfigTransfer {
             accounts.append(AccountStatus(name: account.name, forge: account.forge, tokenStored: stored))
         }
         // A current config that does not parse has no accounts to compare with: every stored token then counts as new.
-        let currentConfig = current.flatMap { try? ConfigLoader.parse($0) }
+        let currentConfig = current.flatMap { try? ConfigLoader.parse($0, host: host) }
         warnings += redirectedTokens(config, current: currentConfig, mayHaveToken: mayHaveToken)
         return ImportPlan(
             yaml: yaml,

@@ -67,6 +67,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
     public static func load(
         configYAML: String,
         host: HostResources,
+        hostOS: HostOS = HostOS.current,
         reserve: KinhinConfig.Reserve,
         loadHealth: Bool = false,
         tartHealth: (@Sendable () async -> RuntimeHealth)? = nil,
@@ -77,7 +78,7 @@ public struct RuntimesPaneViewModel: Sendable, Equatable {
         var vm = RuntimesPaneViewModel()
         let parsed: KinhinConfig
         do {
-            parsed = try ConfigLoader.parse(configYAML)
+            parsed = try ConfigLoader.parse(configYAML, host: HostFacts(resources: host, os: hostOS))
         } catch {
             Log.warn("runtimes", "config could not be parsed for the pane: \(error.localizedDescription)")
             return vm
