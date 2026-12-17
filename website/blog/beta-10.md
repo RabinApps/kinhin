@@ -113,10 +113,9 @@ Check these before you update. Each has a one-line way back.
 - **Run:** the unit suite and the repository's release checks (`scripts/check.sh`), and the website checks, on the release
   commit.
 - **Run:** ThreadSanitizer on the release commit (`scripts/tsan.sh`).
-- **Run:** every live hostile suite (`scripts/hostile.sh`): 48 tests in 11 suites, 0 failures, 0 skipped. They attack the
+- **Run:** every live hostile suite (`scripts/hostile.sh`): 55 tests in 11 suites, 0 failures, 0 skipped. They attack the
   task sandbox, the sandbox user, `runner_sandbox`, `strict` Tart and container networking, the Docker firewall and
   several runners in one VM, listed in [what is verified](/guide/isolation#what-is-verified).
-- **Not yet:** the same hostile suites, with the attacks I added later, on the final code.
 - **Run:** several runners in one VM, on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
@@ -150,17 +149,17 @@ One real report is valuable, including when it fails. Open a
 
 ## Hostile test verification
 
-I ran `scripts/hostile.sh` on December 16 with the fleet stopped. It fails if any attack skips. All 11 suites ran: 48 tests,
-0 failures, 0 skipped, in about 13 minutes on one Mac.
+I ran `scripts/hostile.sh` on December 16 with the fleet stopped. It fails if any attack skips. All 11 suites ran: 55 tests,
+0 failures, 0 skipped, in about 20 minutes on one Mac.
 
 The guests were a macOS 26.6.2 VM, an Ubuntu VM, and `ubuntu:24.04` in Apple containers and in Docker. Docker ran in Docker
 Desktop's Linux VM, not on a Linux host. The tests attack decoys they make themselves. They did not attack host routes, real
 forges or agents, or other devices on the LAN.
 
-I then added more attacks, and they found a hole: in a macOS VM with several runners, a job's user could connect to Tart's
-guest agent, which runs commands as `admin`. It is fixed in this release, by
+An earlier run, with 48 tests, passed too. I then added more attacks, and they found a hole: in a macOS VM with several
+runners, a job's user could connect to Tart's guest agent, which runs commands as `admin`. It is fixed in this release, by
 [turning the agent off in those VMs](/guide/isolation/macOS-VM-runner-hardening#guest-agent), along with two smaller gaps
-in what is cleaned up after a job or task.
+in what is cleaned up after a job or task. The run above includes those attacks and fixes.
 
 A pass means these attacks failed, not that no attack can work. What I know is open is under
 [What has been run](#what-has-been-run) and in [what is verified](/guide/isolation#what-is-verified).

@@ -136,7 +136,7 @@ was installed and probed, then attacked live (`RunnerUsersNetworkHostileLiveTest
 failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source
 spoofing, while own-user loopback and admin controls worked. These suites ran as part of the full
 `scripts/hostile.sh`, which passed end to end with nothing skipped on
-December 16 and runs again on the final code before the tag.
+December 16.
 
 Later live tests added attacks:
 

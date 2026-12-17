@@ -186,7 +186,7 @@ guarantee. The host is assumed trusted.
 ## What is not verified
 
 Every tier was attacked live for this release (`scripts/hostile.sh`, end to
-end on one Mac; it runs again on the final code before the tag), but only with the attacks listed in "What is verified" in
+end on one Mac), but only with the attacks listed in "What is verified" in
 [Isolation](../isolation.md#what-is-verified). Host routes, real forges or
 agents, other devices on the LAN, and kernel or hypervisor escapes were not
 attacked.

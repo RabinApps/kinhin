@@ -13,9 +13,8 @@ How kinhin isolates runners and sandbox users on macOS and Linux.
 The hostile-job tests aim decoy attacks at each tier. Policy and script checks run with `scripts/check.sh`; the live
 ones attack only decoys, listeners and guests they make themselves.
 
-- **Attacked live for this release (every tier):** `scripts/hostile.sh` ran end to end on December 16 (commit 147ee4e6) on
-  one Mac and in guests on it, and no suite skipped or failed. Code has changed since, so it runs again before the release
-  is tagged. It covers the task sandbox (also as a sandbox user), `runner_sandbox`, strict Apple
+- **Attacked live for this release (every tier):** `scripts/hostile.sh` ran end to end on December 16 (commit 29b01a1c) on
+  one Mac and in guests on it, and no suite skipped or failed. It covers the task sandbox (also as a sandbox user), `runner_sandbox`, strict Apple
   containers, the Docker firewall, and a strict Tart VM's reach to this Mac and to a second VM. Docker Desktop's Linux
   VM stood in for a Linux host. Host routes, real forges or agents, and other devices on the LAN were not attacked. See
   [Security](security.md#known-limits).
