@@ -10,7 +10,8 @@
  *
  * An isometric drawing is placed by hand. `col` runs down to the right on screen and `row` down to the left; a node's are its
  * centre inside its zone, a zone's are where its own grid starts, and decimals are fine. `pcol`, `prow` and `pside` replace them
- * on a phone. Setting `wide=800` on the whole diagram uses the phone placement on anything narrower than 800px.
+ * on a phone. Setting `wide=800` on the whole diagram uses the phone placement on anything narrower than 800px. `jobs=kinhin` on
+ * the whole diagram sends small blocks along the links into that node, and shares them out evenly over the links out of it.
  */
 
 /** What a part of the system is. Each has its own colour tokens (--dg-<role>-top/-left/-right/-line in globals.css). */
@@ -88,6 +89,8 @@ export interface DiagramSpec {
   edges: DiagramEdge[]
   /** Isometric view: narrowest drawing that uses `col`/`row` rather than `pcol`/`prow`. Default 480. */
   wide?: number
+  /** Isometric view: the node that small moving jobs pass through, from each link into it to each link out of it in turn. */
+  jobs?: string
   /** The fence as written. */
   source: string
 }
@@ -100,7 +103,7 @@ export interface DiagramSpec {
  * Classes: `dg-r-<role>` on a group sets the colours its children use: `dg-top`, `dg-left`, `dg-right` (solid faces),
  * `dg-floor` / `dg-floor-side` (a zone's slab), `dg-open` (dashed outline, no fill), `dg-edge` (a link), `dg-flow` (its
  * moving dashes, drawn over dg-edge), `dg-arrow`, and in the isometric view (`dg-iso` on the svg) `dg-track` (the band a link
- * runs in), `dg-floor-end` (a slab's right side), `dg-room` (the floor of a room) `dg-ring` (kinhin's mark) and `dg-logo` (a forge's); `dg-label`, `dg-sub` (second line), `dg-zone-label`, `dg-edge-label`.
+ * runs in), `dg-floor-end` (a slab's right side), `dg-room` (the floor of a room) `dg-ring` (kinhin's mark) and `dg-logo` (a forge's), `dg-jobs` and `dg-job` (iso-jobs.ts); `dg-label`, `dg-sub` (second line), `dg-zone-label`, `dg-edge-label`.
  * Every node group also carries `data-node="<id>"`, every link group `data-from` and `data-to`.
  */
 export interface Drawing {

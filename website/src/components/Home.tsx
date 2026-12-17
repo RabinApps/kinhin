@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Fragment } from 'react'
 import type { HomeData } from '../lib/content'
 import { Banners } from './Banners'
 import { Diagram, type DrawnDiagram } from './Diagram'
@@ -7,7 +8,11 @@ import { Logo } from './Logo'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
-export function Home({ data, fleet }: { data: HomeData; fleet: DrawnDiagram }) {
+/** A long URL may wrap after a slash, and copies as it was. */
+const slashes = (line: string) => line.split(/(?<=\w\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)
+
+export function Home({ data, isolation, fleet }: { data: HomeData; isolation: DrawnDiagram; fleet: DrawnDiagram }) {
+  const install = data.install ?? []
   // The last sentence, or the end of a single one after its comma, takes the accent colour.
   const text = data.hero.text
   const words = text.split(/(?<=\.)\s+/.test(text) ? /(?<=\.)\s+/ : /(?<=,)\s+/)
@@ -32,28 +37,35 @@ export function Home({ data, fleet }: { data: HomeData; fleet: DrawnDiagram }) {
         </div>
       </section>
 
+      <section className="section" aria-labelledby="isolation-h">
+        <p className="kicker">{'// HOW JOBS ARE ISOLATED'}</p>
+        <h2 id="isolation-h" className="section-h">What keeps jobs apart.</h2>
+        <div className={install.length > 0 ? 'start' : undefined}>
+          <Diagram {...isolation} note={data.isolationNote && <Link href={data.isolationNote.link}>{data.isolationNote.linkText} →</Link>} />
+          {install.length > 0 && (
+            <div>
+              <div className="terminal">
+                <div className="terminal-bar"><i /><i /><i /><span>up and running in three commands</span></div>
+                <pre>
+                  {install.map((l, i) => (
+                    <span key={i} className="cmd"><b>$</b> {slashes(l)}{'\n'}</span>
+                  ))}
+                  <em>✓ fleet online</em>
+                </pre>
+              </div>
+              {data.installNote && (
+                <p className="install-note">{data.installNote.text} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
       <section className="section" aria-labelledby="how-h">
-        <p className="kicker">{'// HOW IT RUNS'}</p>
+        <p className="kicker">{'// THE CI SYSTEM'}</p>
         <h2 id="how-h" className="section-h">Parallel jobs, not a queue.</h2>
         <Diagram {...fleet} size="home" note="Host mode runs jobs on the Mac itself." />
       </section>
-
-      {(data.install ?? []).length > 0 && (
-        <section className="section" aria-label="Install">
-          <div className="terminal">
-            <div className="terminal-bar"><i /><i /><i /><span>up and running in three commands</span></div>
-            <pre>
-              {data.install.map((l, i) => (
-                <span key={i}><b>$</b> {l}{'\n'}</span>
-              ))}
-              <em>✓ fleet online</em>
-            </pre>
-          </div>
-          {data.installNote && (
-            <p className="install-note">{data.installNote.text} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
-          )}
-        </section>
-      )}
 
       <section className="section"><Banners /></section>
 

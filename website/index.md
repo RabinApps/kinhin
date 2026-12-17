@@ -16,6 +16,10 @@ hero:
       text: CLI reference
       link: /cli/commands
 
+isolationNote:
+  link: /guide/isolation/overview#sandbox-users-on-the-host-tasks
+  linkText: How sandboxed tasks run
+
 installNote:
   text: "Also on Linux, as a preview: command line only, jobs run in Docker."
   link: /guide/install#linux-preview

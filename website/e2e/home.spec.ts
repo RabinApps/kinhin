@@ -1,7 +1,7 @@
-import { desktopOnly, expect, test } from './support/fixtures'
+import { desktopOnly, expect, hydrated, test } from './support/fixtures'
 import { hasPublic, latestPostRoute, manifest, releaseVersion, stage } from './support/site'
 
-const { hero, features, install, installNote, questions } = manifest.home
+const { hero, features, install, installNote, isolationNote, questions } = manifest.home
 const latestPost = '/' + latestPostRoute
 
 test.describe('home page', () => {
@@ -66,10 +66,48 @@ test.describe('home page', () => {
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ err: v.error?.code ?? 0, net: v.networkState })), { timeout: 15_000 }).toMatchObject({ err: 0 })
   })
 
-  test('how it runs comes before the install commands', async ({ page }) => {
+  test('the isolation diagram follows the headline, with the install commands beside it or, on a phone, under it', async ({ page }) => {
     await page.goto('/')
-    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
-    expect(await top('.diagram-home')).toBeLessThan(await top('.terminal'))
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!
+    const [hero, isolation, terminal, fleet] = [await box('.hero'), await box('.start .diagram'), await box('.start .terminal'), await box('.diagram-home')]
+    expect(isolation.y).toBeGreaterThanOrEqual(hero.y + hero.height)
+    if (page.viewportSize()!.width >= 1180) {
+      expect(terminal.x).toBeGreaterThanOrEqual(isolation.x + isolation.width)
+      expect(terminal.y).toBeLessThan(isolation.y + isolation.height)
+    } else expect(terminal.y).toBeGreaterThanOrEqual(isolation.y + isolation.height)
+    expect(fleet.y).toBeGreaterThan(terminal.y + terminal.height)
+  })
+
+  test('the isolation diagram shows who shares a kernel and links to sandboxed tasks', async ({ page }) => {
+    await page.goto('/')
+    const drawing = page.locator('.start .dg-drawing:visible')
+    await expect(drawing.locator('text', { hasText: /own kernel/i })).toHaveCount(2)
+    await expect(drawing.locator('text', { hasText: /shared linux kernel/i })).toHaveCount(1)
+    await expect(drawing.locator('text', { hasText: 'Docker job' })).toHaveCount(2)
+    await page.locator('.start figcaption').getByRole('link', { name: isolationNote.linkText }).click()
+    await expect(page).toHaveURL(new RegExp(`${isolationNote.link}$`))
+    await expect(page.locator(`[id="${isolationNote.link.split('#')[1]}"]`)).toBeVisible()
+  })
+
+  test('jobs move along the tracks while the fleet is on screen, and Pause stops them', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const fleet = page.locator('.diagram-home')
+    const job = fleet.locator('.dg-drawing:visible .dg-job').first()
+    const spot = () => job.evaluate((e) => getComputedStyle(e).offsetDistance)
+    await fleet.scrollIntoViewIfNeeded()
+    const before = await spot()
+    await expect.poll(spot).not.toBe(before)
+    await fleet.getByRole('button', { name: 'Pause the moving jobs' }).click()
+    const play = fleet.getByRole('button', { name: 'Play the moving jobs' })
+    await expect(play).toBeVisible()
+    // A pause takes effect on the next frame: a position read before that is one frame old.
+    await job.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.ready)).then(() => undefined))
+    const held = await spot()
+    await page.waitForTimeout(300)
+    expect(await spot()).toBe(held)
+    await play.click()
+    await expect.poll(spot).not.toBe(held)
   })
 
   test('the fleet diagram and the agents section are present', async ({ page }) => {

@@ -101,6 +101,10 @@ code, kbd, pre { font-family: var(--mono); }
 .terminal pre { margin: 0; padding: 18px 20px; font-size: 13.5px; line-height: 22px; color: #c8d0e0; overflow-x: auto; white-space: pre; }
 .terminal pre b { color: #eaeef6; font-weight: 500; } .terminal pre em { color: #3d8bff; font-style: normal; }
 .terminal.small { margin: 0; }
+/* The isolation diagram with the install commands beside it. Two columns only where the diagram's 551px drawing still fits. */
+.start { display: grid; gap: 24px; } .start > * { min-width: 0; } .start .diagram { margin: 0; } .start .terminal, .start .install-note { max-width: none; }
+.start pre { white-space: pre-wrap; overflow-wrap: anywhere; } .start .cmd { display: block; padding-left: 2ch; text-indent: -2ch; }
+@media (min-width: 1180px) { .start { grid-template-columns: minmax(594px, 1.1fr) minmax(0, 1fr); align-items: center; } }
 .install-note { margin: 16px auto 0; max-width: 780px; text-align: center; font-size: 14.5px; line-height: 1.5; color: var(--mut); } .install-note a { color: var(--accent-tx); white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 
 /* sections */
@@ -203,15 +207,15 @@ code, kbd, pre { font-family: var(--mono); }
 }
 .diagram { margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg2); }
 .diagram-home { padding: 32px 40px 24px; border-radius: var(--r-xl); margin: 0; }
-@media (max-width: 640px) { .terminal-bar span { transform: none; } .diagram, .diagram-home { padding: 16px 12px; } }
+@media (max-width: 640px) { .terminal-bar span { transform: none; } .diagram, .diagram-home { padding: 16px 12px; } .diagram figcaption:has(.dg-pause) { flex-direction: column; align-items: flex-start; } }
 .dg-stage { container: dg / inline-size; }
 .dg-drawing { display: none; margin: 0 auto; } .dg-drawing svg { display: block; width: 100%; height: auto; }
 .dg-drawing[data-width='293'] { display: block; }
 @container dg (min-width: 545px) { .dg-drawing[data-width='293'] { display: none; } .dg-drawing[data-width='551'] { display: block; } }
 @container dg (min-width: 1040px) { .diagram-home .dg-drawing[data-width='551'] { display: none; } .dg-drawing[data-width='1060'] { display: block; } }
 .diagram figcaption { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; font-size: 14px; line-height: 1.5; color: var(--mut); }
-.diagram figcaption small { display: block; font-size: 13px; color: var(--dim); }
-.dg-expand { flex: none; background: var(--panel); color: var(--mut); border: 1px solid var(--line); border-radius: 8px; font: 12px var(--mono); padding: 6px 12px; cursor: pointer; } .dg-expand:hover { color: var(--tx); border-color: var(--tint-line); }
+.diagram figcaption small { display: block; font-size: 13px; color: var(--dim); } .diagram figcaption a { color: var(--accent-tx); text-decoration: underline; text-underline-offset: 3px; }
+.dg-controls { display: flex; flex: none; gap: 8px; } .dg-expand { flex: none; background: var(--panel); color: var(--mut); border: 1px solid var(--line); border-radius: 8px; font: 12px var(--mono); padding: 6px 12px; cursor: pointer; } .dg-expand:hover { color: var(--tx); border-color: var(--tint-line); }
 .dg-text { margin-top: 8px; font-size: 14px; color: var(--mut); } .dg-text summary { cursor: pointer; width: max-content; } .dg-text ul { margin: 8px 0 0; padding-left: 20px; }
 .diagram-source pre { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--mut); overflow-x: auto; max-height: 220px; }
 .dg-r-forge { --top: var(--dg-forge-top); --left: var(--dg-forge-left); --right: var(--dg-forge-right); --lit: var(--dg-forge-lit); --ink: var(--dg-forge-ink); }
@@ -241,6 +245,9 @@ svg:has(.dg-card) text { stroke: none; } /* the halo is for labels that cross li
 .dg-drawing[data-width='293'] .dg-iso .dg-label { fill: var(--ink, var(--tx)); }
 /* Five seconds when the diagram comes into view, then still; hovering it starts the links again. */
 .dg-run .dg-flow { animation: dg-flow 1s linear 5; } .diagram:hover .dg-flow { animation: dg-flow 1s linear infinite; }
+/* Jobs: each follows its own route, all at one speed, while the diagram is on screen. Then the dashes under them stand still. */
+.dg-job { offset-rotate: 0deg; animation: dg-job var(--lap) linear infinite paused; } @keyframes dg-job { from { offset-distance: 0; } to { offset-distance: var(--far); } }
+.dg-run:not(:has([data-paused='true'])) .dg-job { animation-play-state: running; } .diagram:has(.dg-jobs) .dg-flow { animation: none; }
 @keyframes dg-flow { to { stroke-dashoffset: -14; } }
 .dg-view { position: fixed; inset: 0; z-index: 80; background: var(--bg); overflow: hidden; display: grid; place-items: center; }
 .dg-view-bar { position: fixed; top: 16px; right: 16px; z-index: 2; display: flex; gap: 8px; } .dg-view-bar button { background: var(--bg2); color: var(--mut); border: 1px solid var(--line); border-radius: 8px; font: 12px var(--mono); padding: 8px 14px; min-width: 40px; cursor: pointer; } .dg-view-bar button:hover { color: var(--tx); }
@@ -343,7 +350,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   .site-nav a { padding: 12px 0; } .palette-list button { padding: 14px; } .pager a { min-height: 64px; }
   .menu-btn { min-width: 44px; justify-content: center; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } .dg-jobs, .dg-pause { display: none; } }
 @media (forced-colors: active) {
   .chip-btn, .btn, .feature, .panel, .callout, .terminal, .palette, .video-frame, .tabs-list, .table-wrap, .code pre { border: 1px solid CanvasText; }
   .btn-primary { forced-color-adjust: none; background: Highlight; color: HighlightText; }
@@ -364,4 +371,3 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   .code pre { background: #f6f6f6; color: #000; white-space: pre-wrap; border: 1px solid #bbb; } .shiki span { color: #000 !important; }
   .callout { background: #f3f3f3; border-color: #888; } h2, h3 { break-after: avoid; } pre, table, figure { break-inside: avoid; }
 }
-

@@ -30,11 +30,11 @@ export const sidebar: SidebarItem[] = [
     text: 'Get started',
     items: [
       { text: 'Why kinhin', link: '/guide/why-kinhin' },
-      { text: 'Compare to other CI', link: '/guide/compare' },
-      { text: 'Quick start', link: '/guide/quick-start' },
       { text: 'Install & updates', link: '/guide/install' },
+      { text: 'Quick start', link: '/guide/quick-start' },
       { text: 'Forge support', link: '/guide/forges' },
       { text: 'Configuration', link: '/guide/config' },
+      { text: 'Compare to other CI', link: '/guide/compare' },
     ],
   },
   {

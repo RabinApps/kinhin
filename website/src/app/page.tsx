@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <>
       <JsonLd data={homeLd()} />
-      <Home data={getManifest().home} fleet={JSON.parse(readGenerated('fleet-diagram.json'))} />
+      <Home data={getManifest().home} isolation={JSON.parse(readGenerated('isolation-diagram.json'))} fleet={JSON.parse(readGenerated('fleet-diagram.json'))} />
     </>
   )
 }

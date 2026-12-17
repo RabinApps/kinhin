@@ -1,6 +1,6 @@
 // Docs page: desktop 1440 (sidebar + article + TOC), tablet 768 (sidebar behind the docs bar, no TOC) and mobile 390.
 const SIDE = [
-  ["Get started", ["Quick start", "Why kinhin", "Install", "Pick your forge"]],
+  ["Get started", ["Why kinhin", "Install & updates", "Quick start", "Forge support"]],
   ["Run your fleet", ["Runtimes & routing", "Scaling", "Security", "Toolchains"]],
   ["Mobile releases", ["Store screenshots", "Fastlane lanes"]],
   ["Reference", ["CLI commands", "Config", "Troubleshooting"]],

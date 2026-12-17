@@ -251,9 +251,10 @@ for (const l of flat) if (!routeSet.has(l.link) && !snapshot) errors.push(`sideb
 const mdName = (route: string) => (route === '' ? 'index' : route)
 function homeMarkdown(): string {
   const h = home as Record<string, any>
+  const note = (n?: { text?: string; link: string; linkText: string }) => (n ? [`${n.text ? n.text + ' ' : ''}[${n.linkText}](${origin}${n.link.replace('#', '.md#')})`, ''] : [])
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
-  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', ...(h.installNote ? [`${h.installNote.text} [${h.installNote.linkText}](${origin}${h.installNote.link.replace('#', '.md#')})`, ''] : []), '## Common questions', '')
+  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', ...note(h.installNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
 }
@@ -300,12 +301,12 @@ writeFileSync(path.join(out, 'llms-full.txt'), full.join('\n').trimEnd() + '\n')
 
 writeFileSync(path.join(out, 'shiki.css'), shikiCss())
 
-// The homepage's fleet diagram: the same fences and drawings as the docs, at the homepage's width too. It belongs to the site,
-// so a release snapshot gets the current one.
-writeFileSync(
-  path.join(out, 'fleet-diagram.json'),
-  JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, 'diagrams', 'fleet.mmd'), 'utf8'), 'website/diagrams/fleet.mmd', [WIDTHS.home, WIDTHS.docs, WIDTHS.phone])),
-)
+// The homepage's diagrams: the same fences and drawings as the docs, the fleet at the homepage's full width too. They belong to
+// the site, so a release snapshot gets the current ones.
+for (const [name, widths] of [['isolation', [WIDTHS.docs, WIDTHS.phone]], ['fleet', [WIDTHS.home, WIDTHS.docs, WIDTHS.phone]]] as const) {
+  const file = `diagrams/${name}.mmd`
+  writeFileSync(path.join(out, `${name}-diagram.json`), JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, file), 'utf8'), `website/${file}`, [...widths])))
+}
 
 // --- search index --------------------------------------------------------------------------------
 const mini = new MiniSearch({ fields: ['title', 'headings', 'description', 'text'], storeFields: ['title', 'description'], searchOptions: { boost: { title: 4, headings: 2 }, prefix: true, fuzzy: 0.15 } })

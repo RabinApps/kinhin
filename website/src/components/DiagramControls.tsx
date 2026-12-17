@@ -6,10 +6,14 @@ import { useEffect, useRef, useState } from 'react'
 const loadViewer = () => import('./DiagramViewer').then((m) => m.Viewer)
 const Viewer = dynamic(loadViewer, { ssr: false })
 
-/** Expand, and a class that lets the links move for a few seconds each time the diagram comes into view (see .dg-run). */
-export function DiagramControls({ title }: { title: string }) {
+/**
+ * Expand, and a class that lets the links move for a few seconds each time the diagram comes into view (see .dg-run). Jobs keep
+ * moving while the diagram is on screen, so a diagram that has them gets a Pause button too.
+ */
+export function DiagramControls({ title, moving }: { title: string; moving: boolean }) {
   const button = useRef<HTMLButtonElement>(null)
   const [svg, setSvg] = useState('')
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
     const figure = button.current?.closest('figure')
@@ -25,11 +29,12 @@ export function DiagramControls({ title }: { title: string }) {
     if (shown) setSvg(shown.innerHTML)
   }
   return (
-    <>
+    <span className="dg-controls">
+      {moving && <button type="button" className="dg-expand dg-pause" aria-label={`${paused ? 'Play' : 'Pause'} the moving jobs`} data-paused={paused} onClick={() => setPaused(!paused)}>{paused ? 'Play' : 'Pause'}</button>}
       <button ref={button} type="button" className="dg-expand" aria-label={`Expand diagram: ${title}`} onClick={open} onPointerEnter={() => void loadViewer()} onFocus={() => void loadViewer()}>
         Expand
       </button>
       {svg && <Viewer svg={svg} title={title} onClose={() => setSvg('')} />}
-    </>
+    </span>
   )
 }

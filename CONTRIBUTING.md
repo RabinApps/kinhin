@@ -364,11 +364,14 @@ push, and uploads the HTML report on failure. `scripts/smoke.sh` stays as the fa
 
 A diagram is a ```` ```mermaid ```` flowchart in the page, so GitHub draws it and the `.md` copies carry it. The site draws its own
 version from the same fence at build time (`website/scripts/content/diagrams/`), as SVG that needs no JavaScript, and shows it with
-one component, `website/src/components/Diagram.tsx`. The homepage uses the same component with `website/diagrams/fleet.mmd`.
+one component, `website/src/components/Diagram.tsx`. The homepage uses the same component with
+`website/diagrams/isolation.mmd` and `fleet.mmd`.
 
 - Give every fence a title. Mermaid ignores these comments, the site reads them: `%% kinhin: title="What it shows"`, and per node or
   subgraph `%% kinhin: <id> role=macos shape=room`. Roles, shapes and the other settings are in `diagrams/types.ts`.
 - `view=iso` (isometric) is for "what is inside what". Leave it out for steps and decisions, which read better flat.
+- `jobs=<id>` on the diagram (isometric only) sends small blocks along the links into that part and shares them out evenly over the
+  links out of it. The reader can pause them, and they are gone with reduced motion.
 - Keep labels short and break them with `<br>`. `open=true` draws a part as an outline: use it for what is **not** separated.
 - A diagram states facts. Check a security diagram against the source, and never draw a wall the code does not build.
 - The parser accepts only the flowchart syntax in `diagrams/parse.ts`; the build fails, with the file and line, on anything else.

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { DiagramControls } from './DiagramControls'
 
 /** What scripts/content/diagrams draws from a ```mermaid fence at build time. */
@@ -12,7 +13,7 @@ export interface DrawnDiagram {
  * The site's one diagram component, used by the homepage and every docs page. The drawings are finished SVG, one per width, and
  * CSS container queries show the one that fits, so a diagram needs no JavaScript: DiagramControls only adds motion and Expand.
  */
-export function Diagram({ title, view, drawings, text, note, size = 'docs' }: DrawnDiagram & { note?: string; size?: 'docs' | 'home' }) {
+export function Diagram({ title, view, drawings, text, note, size = 'docs' }: DrawnDiagram & { note?: ReactNode; size?: 'docs' | 'home' }) {
   return (
     <figure className={`diagram diagram-${size}`} data-view={view}>
       <div className="dg-stage">
@@ -22,7 +23,7 @@ export function Diagram({ title, view, drawings, text, note, size = 'docs' }: Dr
       </div>
       <figcaption>
         <span>{title}{note && <small>{note}</small>}</span>
-        <DiagramControls title={title} />
+        <DiagramControls title={title} moving={drawings.some((d) => d.svg.includes('dg-jobs'))} />
       </figcaption>
       <details className="dg-text">
         <summary>Read as text</summary>

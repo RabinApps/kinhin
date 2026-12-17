@@ -99,5 +99,7 @@ test.describe('structure', () => {
     await page.locator('.diagram-home').scrollIntoViewIfNeeded()
     const anim = await page.locator('.dg-drawing:visible .dg-flow').first().evaluate((e) => getComputedStyle(e).animationName)
     expect(anim).toBe('none')
+    await expect(page.locator('.dg-drawing:visible .dg-jobs')).toBeHidden()
+    await expect(page.locator('.dg-pause')).toBeHidden()
   })
 })

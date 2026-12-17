@@ -7,6 +7,7 @@
  * iso-draw.ts has the shapes.
  */
 import { around, arrow, backToFront, type Box, BRIDGE, CELL, centre, COS, type Dir, draw, edgeOf, f, face, fail, type Floor, grow, heading, type Link, meet, PAD, Pen, type Piece, type Pt, room, segments, SIZE, SLAB, STEP, strip, TRACK } from './iso-draw.ts'
+import { movingJobs } from './iso-jobs.ts'
 import { type DiagramSpec, type Drawing, escapeXml, type Placement, type Role, type Side } from './types.ts'
 
 // ---------- text ----------
@@ -439,6 +440,8 @@ export function renderIso(spec: DiagramSpec, width: number): Drawing {
     const heads = arrow(pen, l.to, l.path) + (l.edge.both ? arrow(pen, l.from, [...l.path].reverse()) : '')
     svg += `<g class="dg-r-${l.role}" data-from="${escapeXml(l.edge.from)}" data-to="${escapeXml(l.edge.to)}">${d && `<path class="dg-flow" d="${d}"/>`}${heads}</g>`
   }
+  // Before the pieces, which hide a job as it leaves one and goes into another.
+  if (spec.jobs) svg += movingJobs(pen, spec.jobs, links, pieces)
   const under = pieces.filter((p) => p.node.open)
   for (const p of [...under, ...backToFront(pieces.filter((q) => !q.node.open))]) svg += group(p.node.role, p.node.id, draw(pen, p))
   for (const { t, r } of taken) if (t) svg += `<g ${t.attrs}>${write(t.rows, { ...r, y: r.y + pen.oy }, t.align)}</g>`
