@@ -137,7 +137,7 @@ struct LinuxImageBaker: Sendable {
         // auth, ...), instead of polling exec for two minutes.
         guard started.succeeded else {
             // CLIs print progress before the error; the last line is the reason.
-            let lines = started.stderr.split(whereSeparator: \.isNewline)
+            let lines = LogRedactor.maskedEnd(started.stderr).split(whereSeparator: \.isNewline)
             let reason = String((lines.last ?? "no error output").suffix(500))
             throw ImageError.containerProvisioningFailed(
                 "could not start a container from '\(options.image)': \(reason)")
@@ -248,7 +248,7 @@ struct LinuxImageBaker: Sendable {
             throw ImageError.containerProvisioningFailed(
                 "managed toolchain install failed: \(provisioned.failureExcerpt)")
         }
-        let tail = String(provisioned.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+        let tail = LogRedactor.tail(provisioned.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
         if !tail.isEmpty {
             Log.info(tag, "managed toolchain output (tail): \(tail)")
         }
@@ -283,7 +283,7 @@ struct LinuxImageBaker: Sendable {
         guard result.succeeded else {
             throw ImageError.containerProvisioningFailed("user provision script failed: \(result.failureExcerpt)")
         }
-        let tail = String(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+        let tail = LogRedactor.tail(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
         if !tail.isEmpty { Log.info(tag, "provision script output (tail): \(tail)") }
         Log.info(tag, "user provision script baked into the image")
     }

@@ -136,7 +136,7 @@ public struct ProjectImageService: Sendable {
             file = try await forge.projectFile(repository: repository, ref: ref)
         }
         let resolution = ProjectToolchainResolver.resolve(
-            repository: repository, projects: config.projects, repoFile: file)
+            repository: repository, server: server(of: repository), projects: config.projects, repoFile: file)
         if let warning = resolution.warning { Log.warn("images", warning) }
         let builder = ProjectImageBuilder(tart: tart, store: store, baseImage: config.image, bake: bake)
         return (resolution, builder)
@@ -160,6 +160,21 @@ public struct ProjectImageService: Sendable {
             repository: repository, source: source, summary: ProjectImageBuilder.summary(of: toolchains),
             imageName: await builder.imageName(for: toolchains, cacheRepository: resolution.cacheRepository),
             warning: resolution.warning, baked: baked)
+    }
+
+    /// The server `repository` is on, as its jobs' cache names it: the account whose scope covers it, GitHub's first as
+    /// in `serving`.
+    private func server(of repository: String) -> String {
+        if let forge { return CacheRepository.server(of: forge.credentials) }
+        let owner = repository.split(separator: "/").first.map(String.init) ?? ""
+        let covering = config.accounts.filter {
+            $0.scope.caseInsensitiveCompare(repository) == .orderedSame
+                || $0.scope.caseInsensitiveCompare(owner) == .orderedSame
+        }
+        guard let account = covering.first(where: { $0.forge == .github }) ?? covering.first else {
+            return ForgeID.github.rawValue
+        }
+        return CacheRepository.server(forge: account.forge, instance: account.instance)
     }
 
     /// A GitHub forge for the account whose scope covers the repository.

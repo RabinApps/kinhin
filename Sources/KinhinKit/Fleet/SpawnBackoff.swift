@@ -62,7 +62,7 @@ struct SpawnBackoff: Sendable, Equatable {
         guard let first = held.first else { return nil }
         let wait = Int((first.value.until?.timeIntervalSince(now) ?? 0).rounded(.up))
         let reason = first.value.lastReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        let detail = reason.isEmpty ? "" : ": \(String(reason.prefix(200)))"
+        let detail = reason.isEmpty ? "" : ": \(LogRedactor.head(reason, limit: 200))"
         return
             "runner starts failing on \(first.key.rawValue) (\(first.value.failures) in a row) — retrying in \(wait)s\(detail)"
     }

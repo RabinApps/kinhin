@@ -36,8 +36,11 @@ concurrency:
 
 jobs:
   site:
+    # A workflow_run deploys production, so only a release pushed to this repository may start one.
     if: >-
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # Runs on any large target of kinhin's own fleet, Linux or macOS (`kinhin-large`), for deploys and pull requests
     # alike. Pull requests are limited to branches of this repository (the `if` above), and the

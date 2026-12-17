@@ -138,7 +138,7 @@ public struct OpenverseClient: Sendable {
         // the else branch reports an undecodable token reply as MusicError.network
         guard let body = try? JSONDecoder().decode(TokenBody.self, from: data), !body.access_token.isEmpty else {
             throw MusicError.network(
-                "unexpected answer from the Openverse sign-in: \(String(decoding: data.prefix(120), as: UTF8.self))")
+                "unexpected answer from the Openverse sign-in: \(LogRedactor.excerpt(data, limit: 120))")
         }
         // Renew a minute early.
         tokens.store(body.access_token, expires: Date().addingTimeInterval(max(60, (body.expires_in ?? 3600) - 60)))
