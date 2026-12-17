@@ -4,6 +4,8 @@
     steps:
       # Full URLs, so the server fetches these from GitHub whatever its default actions mirror is.
       - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Release
         run: bash __SCRIPT__ ios "${{ inputs.lane }}"
         env:

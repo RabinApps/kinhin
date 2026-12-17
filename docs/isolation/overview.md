@@ -101,7 +101,8 @@ containers on a shared Linux kernel. kinhin can use either.
 - One job per runner.
 - Tart VMs must use Softnet. They reach only DNS and DHCP on this Mac.
 - No shared toolchain cache.
-- Linux containers drop capabilities and set `no-new-privileges`.
+- Linux containers drop capabilities, and Docker sets `no-new-privileges`. Some kernel features are
+  [closed to the job](../isolation.md#the-kernel-of-a-strict-container).
 
 ### Softnet and the macOS netgate
 

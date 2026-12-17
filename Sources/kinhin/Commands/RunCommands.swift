@@ -388,6 +388,7 @@ enum RunCommands {
                 "refusing to install a LaunchAgent for a debug build (\(binary)); install a release build",
                 exit: .usage)
         }
+        if let refusal = Daemon.installRefusal(binary: binary) { throw ControlFailure(refusal, exit: .usage) }
         #if os(Linux)
             try await Daemon.installSystemdService(binaryPath: binary)
         #else
@@ -428,7 +429,7 @@ enum RunCommands {
             try await restartDaemon(force: args.contains("--force"))
         } else if args.contains("uninstall") {
             // Shared with reset's daemon scope: bootout/unload best-effort,
-            // then both plists (current and pre-rename label) removed.
+            // then the plist removed.
             try await Daemon.stopAndUninstall()
             print("daemon uninstalled")
         } else {

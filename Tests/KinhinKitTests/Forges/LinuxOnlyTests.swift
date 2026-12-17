@@ -14,23 +14,23 @@ final class LinuxOnlyTests: XCTestCase {
         docker:
           image: "kinhin-ci-linux"
         """)
-#if os(macOS)
-    // A Mac-only config is refused on a Linux host, so this fixture exists only where the Mac rules apply.
-    private let macOnly = try! ConfigLoader.parse(
-        """
-        accounts:
-          - name: github
-            forge: github
-            scope: "acme/widgets"
-        labels: [a]
-        """)
-#endif
+    #if os(macOS)
+        // A Mac-only config is refused on a Linux host, so this fixture exists only where the Mac rules apply.
+        private let macOnly = try! ConfigLoader.parse(
+            """
+            accounts:
+              - name: github
+                forge: github
+                scope: "acme/widgets"
+            labels: [a]
+            """)
+    #endif
 
     func testHasLinuxRuntime() {
         XCTAssertTrue(linux.hasLinuxRuntime)
-#if os(macOS)
-        XCTAssertFalse(macOnly.hasLinuxRuntime)
-#endif
+        #if os(macOS)
+            XCTAssertFalse(macOnly.hasLinuxRuntime)
+        #endif
     }
 
     func testLinuxOnlyEngineRunsWithoutTart() async throws {
@@ -64,13 +64,13 @@ final class LinuxOnlyTests: XCTestCase {
             status.ready, "but it no longer blocks a Linux-only fleet: \(status.checks.filter { !$0.ok }.map(\.id))")
     }
 
-#if os(macOS)
-    func testChecklistStillNeedsTartForAMacOnlyConfig() async {
-        let status = await SetupStatusComputer(
-            clt: .ok(version: "15"), tartHealth: .missing, tartList: [], config: .loaded(macOnly),
-            accountTokensStored: ["github": true]
-        ).compute()
-        XCTAssertFalse(status.ready)
-    }
-#endif
+    #if os(macOS)
+        func testChecklistStillNeedsTartForAMacOnlyConfig() async {
+            let status = await SetupStatusComputer(
+                clt: .ok(version: "15"), tartHealth: .missing, tartList: [], config: .loaded(macOnly),
+                accountTokensStored: ["github": true]
+            ).compute()
+            XCTAssertFalse(status.ready)
+        }
+    #endif
 }

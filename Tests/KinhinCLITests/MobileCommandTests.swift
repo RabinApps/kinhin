@@ -51,6 +51,7 @@ final class MobileCommandTests: XCTestCase {
         XCTAssertEqual(MobileCommand.exitCode(for: .noProject(directory: "/x")), .usage)
         XCTAssertEqual(MobileCommand.exitCode(for: .noPlatformFolder(framework: .flutter, directory: "/x")), .usage)
         XCTAssertEqual(MobileCommand.exitCode(for: .cannotWrite(path: "x", reason: "y")), .general)
+        XCTAssertEqual(MobileCommand.exitCode(for: .unsupportedPath("a;b")), .usage)
         XCTAssertEqual(MobileCommand.exitCode(for: .unreadableGemfile(path: "x")), .general)
     }
 }

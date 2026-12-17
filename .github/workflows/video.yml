@@ -47,7 +47,12 @@ jobs:
   plan:
     # Enforced here, not only in video-ci.mjs: a fork PR controls that script (it runs from the PR's checkout), and
     # mobile-capture below runs on the self-hosted Mac that shares the fleet and its Keychain.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # The same for a workflow_run: only a push to this repository may start it.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       enabled: ${{ steps.plan.outputs.enabled }}

@@ -226,6 +226,28 @@ enum MobileTemplates {
           aab
         end
 
+        # Gradle reads ORG_GRADLE_PROJECT_<name> as the project property <name>, which keeps the signing passwords out of the process
+        # argument list that other users on the runner can read. The names have dots, and some shells (dash on Debian and Ubuntu)
+        # drop such variables before gradlew sees them; the passwords then go as arguments, as Gradle's own -P does.
+        def with_signing_passwords
+          passwords = {
+            "android.injected.signing.store.password" => ENV["ANDROID_KEYSTORE_PASSWORD"],
+            "android.injected.signing.key.password" => ENV["ANDROID_KEY_PASSWORD"]
+          }
+          unless system({ "KINHIN.PROBE" => "1" }, "/bin/sh", "-c", "/usr/bin/env | grep -q '^KINHIN.PROBE=1'")
+            UI.important("This runner's /bin/sh drops variables with dots, so the signing passwords are passed as Gradle arguments.")
+            return yield(passwords)
+          end
+
+          names = passwords.to_h { |key, value| ["ORG_GRADLE_PROJECT_#{key}", value] }
+          names.each { |name, value| ENV[name] = value }
+          begin
+            yield({})
+          ensure
+            names.each_key { |name| ENV.delete(name) }
+          end
+        end
+
         # Returns the path of a signed release bundle, building it with Gradle unless AAB_PATH is set.
         def build_signed_aab
           return build_maui_aab if ENV["AAB_PATH"].to_s.strip.empty? && presence(ENV["MAUI_PROJECT"])
@@ -241,13 +263,14 @@ enum MobileTemplates {
               print_command: false,
               properties: {
                 "android.injected.signing.store.file" => ENV["ANDROID_KEYSTORE_PATH"],
-                "android.injected.signing.store.password" => ENV["ANDROID_KEYSTORE_PASSWORD"],
-                "android.injected.signing.key.alias" => ENV["ANDROID_KEY_ALIAS"],
-                "android.injected.signing.key.password" => ENV["ANDROID_KEY_PASSWORD"]
+                "android.injected.signing.key.alias" => ENV["ANDROID_KEY_ALIAS"]
               }
             }
             gradle_options[:project_dir] = gradle_dir if presence(ENV["ANDROID_GRADLE_DIR"])
-            gradle(gradle_options)
+            with_signing_passwords do |arguments|
+              gradle_options[:properties].merge!(arguments)
+              gradle(gradle_options)
+            end
           end
           UI.user_error!("No release AAB at #{aab}. Check AAB_PATH or the Gradle output.") unless File.exist?(aab)
           aab
@@ -504,6 +527,8 @@ enum MobileTemplates {
             runs-on: [kinhin-xcode]
             steps:
               - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+                with:
+                  persist-credentials: false
               - name: Release
                 run: bash __SCRIPT__ android "${{ inputs.lane }}"
                 env:
@@ -550,6 +575,10 @@ enum MobileTemplates {
                 options: [beta, release, screenshots]
                 default: beta
 
+        # The jobs only read the repository; stores and the certificates repository have their own credentials.
+        permissions:
+          contents: read
+
         jobs:
         """#
 
@@ -560,6 +589,8 @@ enum MobileTemplates {
             steps:
               # Full URLs, so the server fetches these from GitHub whatever its default actions mirror is.
               - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+                with:
+                  persist-credentials: false
               - name: Release
                 run: bash __SCRIPT__ ios "${{ inputs.lane }}"
                 env:
@@ -599,6 +630,8 @@ enum MobileTemplates {
                 working-directory: __DIR__
             steps:
               - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+                with:
+                  persist-credentials: false
               - name: Ruby for fastlane (Homebrew)
                 # fastlane needs Ruby 3.2+; the macOS system Ruby is 2.6. Homebrew's Ruby is newer and ships bundler. Pools whose
                 # Actions allowlist permits ruby/setup-ruby can use that action with ruby-version 3.3 instead.
@@ -615,6 +648,7 @@ enum MobileTemplates {
                 env:
                   KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
                 run: |
+                  umask 077
                   printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
                   echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
               - run: bundle install
@@ -665,6 +699,10 @@ enum MobileTemplates {
                 options: [beta, release, screenshots]
                 default: beta
 
+        # The jobs only read the repository; stores and the certificates repository have their own credentials.
+        permissions:
+          contents: read
+
         jobs:
         """#
 
@@ -677,6 +715,8 @@ enum MobileTemplates {
                 working-directory: __DIR__
             steps:
               - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+                with:
+                  persist-credentials: false
               - name: Ruby for fastlane (Homebrew)
                 # fastlane needs Ruby 3.2+; the macOS system Ruby is 2.6. Homebrew's Ruby is newer and ships bundler. Pools whose
                 # Actions allowlist permits ruby/setup-ruby can use that action with ruby-version 3.3 instead.
@@ -689,6 +729,7 @@ enum MobileTemplates {
                 env:
                   ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
                 run: |
+                  umask 077
                   mkdir -p "$RUNNER_TEMP/keys"
                   printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
                   echo "ASC_KEY_FILEPATH=$RUNNER_TEMP/keys/AuthKey.p8" >> "$GITHUB_ENV"
@@ -705,6 +746,8 @@ enum MobileTemplates {
                   APP_IDENTIFIER: ${{ secrets.APP_IDENTIFIER }}
                   IOS_SCHEME: ${{ secrets.IOS_SCHEME }}
                   CI: "true"
+                  # The lane's temporary signing keychain, named here so the last step can remove it when the lane is killed.
+                  FL_SETUP_CI_KEYCHAIN_NAME: kinhin-mobile-${{ github.run_id }}-${{ github.run_attempt }}
                   # Screenshot settings, read from repository variables (not secrets). Empty means the default.
                   FRAME_SCREENSHOTS: ${{ vars.FRAME_SCREENSHOTS }}
                   UPLOAD_SCREENSHOTS: ${{ vars.UPLOAD_SCREENSHOTS }}
@@ -720,9 +763,12 @@ enum MobileTemplates {
                   path: __DIR__/fastlane/screenshots
                   if-no-files-found: warn
                   retention-days: 14
-              - name: Remove API key
+              - name: Remove API key and signing keychain
                 if: always()
-                run: rm -rf "$RUNNER_TEMP/keys"
+                run: |
+                  rm -rf "$RUNNER_TEMP/keys"
+                  keychain="$HOME/Library/Keychains/kinhin-mobile-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-db"
+                  if [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
 
         """#
 
@@ -995,7 +1041,14 @@ enum MobileTemplates {
         export CI=true
         # Signing files live here for the job only.
         work="$(mktemp -d)"
-        trap 'rm -rf "$work"' EXIT
+        # The name of the lane's temporary signing keychain. The lane deletes it; this catches one that was killed.
+        export FL_SETUP_CI_KEYCHAIN_NAME="kinhin-mobile-$$-$RANDOM"
+        cleanup() {
+          rm -rf "$work"
+          local keychain="$HOME/Library/Keychains/$FL_SETUP_CI_KEYCHAIN_NAME-db"
+          if [ -f "$keychain" ]; then security delete-keychain "$keychain" || true; fi
+        }
+        trap cleanup EXIT
 
         need() {
           command -v "$1" >/dev/null 2>&1 && return
@@ -1524,23 +1577,43 @@ enum MobileTemplates {
           ipa
         end
 
-        platform :ios do
-          before_all do
-            setup_ci if ENV["CI"] # temporary keychain on CI runners
-          end
+        # On CI, runs the block with a temporary keychain for the certificates match installs, and deletes it afterwards, also when
+        # the lane fails. setup_ci alone leaves it behind, unlocked by an empty password, where a later job of the same user could
+        # sign with it. Each run has its own, and the user's default keychain stays as it is. Set MATCH_KEYCHAIN_NAME to use yours.
+        def with_ci_keychain
+          return yield if presence(ENV["CI"]).nil? || presence(ENV["MATCH_KEYCHAIN_NAME"])
 
+          ENV.delete("MATCH_KEYCHAIN_NAME") # setup_ci takes an empty one for a name
+          name = presence(ENV["FL_SETUP_CI_KEYCHAIN_NAME"]) || "kinhin-mobile-#{Process.pid}-#{rand(1 << 32).to_s(16)}"
+          begin
+            setup_ci(keychain_name: name, set_default_keychain: false)
+            yield
+          ensure
+            begin
+              delete_keychain(name: name) if File.exist?(File.expand_path("~/Library/Keychains/#{name}-db"))
+            rescue StandardError => e
+              UI.error("Could not delete the temporary keychain #{name}: #{e.message}")
+            end
+            ENV.delete("MATCH_KEYCHAIN_NAME")
+            ENV.delete("MATCH_KEYCHAIN_PASSWORD")
+          end
+        end
+
+        platform :ios do
           desc "Build a signed IPA and upload it to TestFlight"
           lane :beta do
             api_key = app_store_api_key
             require_env!("MATCH_GIT_URL", "MATCH_PASSWORD")
-            match(api_key: api_key, readonly: true)
+            with_ci_keychain do
+              match(api_key: api_key, readonly: true)
 
-            ipa = prebuilt_ipa_path || (presence(ENV["MAUI_PROJECT"]) ? build_maui_ipa : nil)
-            build_app(build_options) unless ipa
+              ipa = prebuilt_ipa_path || (presence(ENV["MAUI_PROJECT"]) ? build_maui_ipa : nil)
+              build_app(build_options) unless ipa
 
-            upload = { api_key: api_key, skip_waiting_for_build_processing: true }
-            upload[:ipa] = ipa if ipa
-            upload_to_testflight(upload)
+              upload = { api_key: api_key, skip_waiting_for_build_processing: true }
+              upload[:ipa] = ipa if ipa
+              upload_to_testflight(upload)
+            end
           end
 
           desc "Upload the latest processed build to the App Store (metadata and screenshots skipped)"

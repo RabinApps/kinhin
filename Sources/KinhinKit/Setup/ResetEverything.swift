@@ -8,7 +8,7 @@ public enum ResetScope: String, CaseIterable, Sendable {
     /// The config file (+ backup), every Keychain token, logs and local state.
     /// The daemon, VMs, images and the toolchain cache are kept.
     case config
-    /// Stops the fleet and removes the daemon LaunchAgent (both labels).
+    /// Stops the fleet and removes the daemon LaunchAgent.
     /// Everything else is kept.
     case daemon
     /// Removes the kinhin sandbox users (macOS only). Everything else is kept.
