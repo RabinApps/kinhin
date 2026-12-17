@@ -177,12 +177,14 @@ from your Mac's `.build`):
 
 ```bash
 docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src \
-  -e KINHIN_HOST_PLATFORM=macos swift:6.3-noble \
+  swift:6.3-noble \
   bash -c 'apt-get update -qq && apt-get install -y -qq curl && scripts/linux-test.sh'
 ```
 
-- Most tests describe a Mac fleet, so Linux runs them with `KINHIN_HOST_PLATFORM=macos` (debug builds only).
-- Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.runsOnThisHost` before offering a runtime.
+- A test names the host it describes (`host: .macOS()` or `.linux`, from `KinhinTestSupport`), so the same suite runs
+  on either OS without an environment variable. Code that reads the machine itself takes `HostFacts.current()`.
+- Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.isAvailable(on: host)` with the host you were given
+  before offering a runtime.
 - Tokens go in an owner-only, unencrypted file (`TokenFile`), and `KINHIN_TOKEN_<NAME>` variables override it.
 - `kinhin daemon install` writes a systemd user unit instead of a LaunchAgent.
 - XCTest on Linux can lose the timer it waits on and stop for good; `Tests/CLinuxTestWake` wakes the main run loop so it

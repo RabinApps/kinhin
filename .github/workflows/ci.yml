@@ -286,9 +286,6 @@ jobs:
 
       - name: Run tests
         timeout-minutes: 40
-        # Most tests describe a Mac fleet (with fake runtimes); see HostPlatform.
-        env:
-          KINHIN_HOST_PLATFORM: macos
         run: scripts/linux-test.sh
 
   linux-x86:

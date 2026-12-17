@@ -5,9 +5,6 @@ extension RuntimeID {
     /// `container` need macOS, and host-mode runners download macOS agents.
     public func isAvailable(on host: HostFacts = .current()) -> Bool { self == .docker || host.os == .macOS }
 
-    /// Whether this machine can run the pool. Same as `isAvailable(on: .current())`.
-    public var runsOnThisHost: Bool { isAvailable() }
-
     /// The runtime for repos with no route when the config names none, on a host with these facts.
     public static func platformDefault(on host: HostFacts = .current()) -> RuntimeID {
         host.os == .macOS ? .tart : .docker
@@ -18,16 +15,11 @@ enum HostPlatform {
     /// This host in a message: "on this Mac", "on this Linux host".
     static var noun: String { hasMacRuntimes ? "Mac" : "Linux host" }
 
-    /// Whether this host is judged as a Mac. In a Linux debug build, `KINHIN_HOST_PLATFORM=macos` says yes, so the
-    /// tests of a Mac fleet's behaviour (with fake runtimes) run there too. Interim: step 5 of the host-injection plan
-    /// removes this hook, and `HostFacts.current()` then reads the OS directly.
+    /// Whether the machine this process runs on is a Mac. Only the default of `HostFacts.current()` and of the
+    /// `isMacOS` parameters reads it; code that is given a host uses that host instead.
     static var hasMacRuntimes: Bool {
         #if os(Linux)
-            #if DEBUG
-                return ProcessInfo.processInfo.environment["KINHIN_HOST_PLATFORM"] == "macos"
-            #else
-                return false
-            #endif
+            return false
         #else
             return true
         #endif
