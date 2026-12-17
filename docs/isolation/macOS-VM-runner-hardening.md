@@ -6,7 +6,7 @@ isolation model behind `runners_per_vm` above 1 under `isolation: strict`.
 ```mermaid
 flowchart TB
   %% kinhin: view=iso title="Two runners in one strict macOS VM: separate users, with a gatekeeper on loopback traffic"
-  subgraph guest["Tart macOS guest, runners_per_vm > 1"]
+  subgraph guest["Strict Tart macOS guest, runners_per_vm > 1"]
     admin["admin user<br>password replaced,<br>keeps sudo"]
     agent["Tart guest agent<br>stopped before any<br>runner user exists"]
     r1["kinhin-r1<br>UID 601"]

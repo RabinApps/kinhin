@@ -49,4 +49,4 @@ This view ties together:
 
 - the fleet control plane (demand → runtime pool → instance → runner user)
 - the separate Unix user each runner gets, and what runs before any runner starts: the admin password lock and, on macOS, stopping Tart's guest agent
-- the network difference: a macOS guest checks loopback traffic between runner users, a Linux guest does not
+- the network difference: under `strict`, a macOS guest checks loopback traffic between runner users, a Linux guest does not

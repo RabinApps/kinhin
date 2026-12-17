@@ -6,11 +6,11 @@ applies to `runners_per_vm` above 1 under `isolation: shared` or `none`.
 
 ```mermaid
 flowchart TB
-  %% kinhin: view=iso title="Two runners in one Linux VM, under shared or none: separate users on one shared network"
-  subgraph guest["Tart Linux guest, runners_per_vm > 1"]
+  %% kinhin: view=iso title="Two runners in one Linux VM: separate users on one shared network"
+  subgraph guest["Tart Linux guest (shared or none), runners_per_vm > 1"]
     admin["admin user<br>password replaced,<br>keeps sudo"]
-    r1["kinhin-r1<br>no sudo by default,<br>docker group if any"]
-    r2["kinhin-r2<br>no sudo by default,<br>docker group if any"]
+    r1["kinhin-r1<br>no sudo by default,<br>may use Docker"]
+    r2["kinhin-r2<br>no sudo by default,<br>may use Docker"]
     net["Shared network<br>no check between<br>runners"]
     shared["Shared in this VM<br>kernel, CPU,<br>disk, /tmp"]
   end
@@ -30,11 +30,12 @@ flowchart TB
 
 ### Runner user boundary
 
-Each runner runs as its own Unix user (`kinhin-r1`, `kinhin-r2`, …) created idempotently with `useradd -m -U`. Each
-has its own primary group, a home directory only it can read (mode 0700), and agent and work directories (mode 0750)
-with no other runner user in their group. Under `strict` the created users get no `sudo` and are kept out of the
-`docker` group (and out of the group that owns `/var/run/docker.sock`), so a job cannot use Docker to become root
-inside the guest. The SSH/admin user keeps read access through the directory group, so kinhin can still stream logs.
+Each runner runs as its own Unix user (`kinhin-r1`, `kinhin-r2`, …) created idempotently with `useradd -m -U`. Each has
+its own primary group, a home directory only it can read (mode 0700), and agent and work directories (mode 0750) with no
+other runner user in their group. They get no `sudo` unless you set `runner_user_sudo: true`. If the guest has Docker,
+they join the `docker` group (and the group that owns `/var/run/docker.sock`), and a job can use Docker to become root
+inside the guest; use `runners_per_vm: 1` there. The SSH/admin user keeps read access through the directory group, so
+kinhin can still stream logs.
 See [Runner users in shared VMs](../runner-images.md#runner-users-in-shared-vms).
 
 ### Admin password lock
@@ -71,8 +72,8 @@ failures deletes the whole VM rather than leave a finished job's user beside a r
 
 Linux guests keep a fully shared network stack. nftables and iptables owner matches cannot recognise the owner of a
 listening socket (the socket is not known for the first SYN, and loopback orphans the packet), so `kinhin` installs no
-per-user rule and prints a warning. A runner user can reach a sibling's loopback and VM-address listeners. A per-user
-network boundary needs a network namespace per runner, which changes how runners are launched.
+per-user rule. A runner user can reach a sibling's loopback and VM-address listeners. A per-user network boundary needs
+a network namespace per runner, which changes how runners are launched.
 
 ## What was verified live
 
