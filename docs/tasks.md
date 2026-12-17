@@ -119,7 +119,7 @@ npm test   # reads process.env.DATABASE_URL
 `keychain: db-url` names the Keychain item stored with `kinhin task set-secret db-url`; the secret itself is never in
 the config. `kinhin task add` writes the same entry with `--env-secret DATABASE_URL=db-url`; `--secret NAME=ITEM` stays
 file only. In the New Task sheet, the
-**Env** toggle sets `env: true` on a secret row, and is disabled when Isolation is None. A saved task's detail view shows
+**Env** toggle sets `env: true` on a secret row, and is disabled when Isolation is Docker or None. A saved task's detail view shows
 **Also an env var** on its env secrets; edit `config.yaml` to change them.
 
 The directory is `0700` and each file `0600`. A file holds the Keychain value byte for byte, with no newline added.
@@ -219,6 +219,8 @@ Every Docker task gets the limits of a [strict container](isolation.md#the-netwo
 few capabilities, `no-new-privileges`, a process limit, and a firewall that allows public IPv4 addresses only. No host
 folder and no Docker socket is mounted. kinhin builds the firewall image on first use, and runs nothing in a container
 the firewall does not hold in.
+
+In the app, choose **Docker** under **Isolation** in the New Task sheet. It saves `isolation: shared`.
 
 The image needs `bash`, and defaults to `docker.image`, else `kinhin-ci-linux`. CPUs and memory follow `docker.cpus` and
 `docker.memory_gb`. On a Mac, an `env: true` secret needs `strict`, so a Docker task there gets its secrets as files only.

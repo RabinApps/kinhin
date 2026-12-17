@@ -104,6 +104,39 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(try form.definition().image, "kinhin-ci-linux")
     }
 
+    func testDockerIsSavedSoThatThisMacRunsIt() throws {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "true"
+        form.runtime = .container
+        form.mode = .dockerContainer
+        XCTAssertTrue(form.canAdd, form.problem ?? "")
+        var task = try form.definition()
+        XCTAssertEqual(task.runtime, .docker)
+        XCTAssertEqual(task.isolation, .shared)
+        XCTAssertEqual(task.runMode, .dockerContainer)
+        XCTAssertNil(task.image)
+        form.image = " node:24 "
+        task = try form.definition()
+        XCTAssertEqual(task.image, "node:24")
+    }
+
+    func testAnAnalysisForDockerSelectsDockerAndLeavesTheVMRuntimeAlone() throws {
+        for isolation in [TaskIsolation.shared, .strict] {
+            let form = NewTaskForm()
+            form.apply(
+                TaskAnalysis(
+                    source: "/tmp/a.sh", name: "a", run: "true", runtime: .docker, image: "node:24",
+                    isolation: isolation, profile: .generic, network: [], timeout: 600, languages: [], tools: [],
+                    warnings: []))
+            XCTAssertEqual(form.mode, .dockerContainer)
+            XCTAssertEqual(form.runtime, .tart, "the VM picker has no Docker choice")
+            XCTAssertEqual(try form.definition().runMode, .dockerContainer)
+            form.mode = .virtualMachine
+            XCTAssertEqual(try form.definition().runtime, .tart)
+        }
+    }
+
     func testTheSheetDefaultsToWhatATaskWithNoRuntimeGets() {
         XCTAssertEqual(NewTaskForm().mode, TaskDefinition(name: "a", run: "true").runMode)
     }
@@ -257,7 +290,7 @@ final class TasksModelTests: XCTestCase {
     // MARK: - Environment and secrets
 
     func testEnvironmentAndSecretsAreSavedForEveryIsolationMode() throws {
-        for (index, mode) in [TaskRunMode.virtualMachine, .sandboxed, .unisolated].enumerated() {
+        for (index, mode) in [TaskRunMode.virtualMachine, .dockerContainer, .sandboxed, .unisolated].enumerated() {
             let form = NewTaskForm()
             form.name = "job-\(index)"
             form.command = "true"
@@ -297,16 +330,18 @@ final class TasksModelTests: XCTestCase {
         XCTAssertFalse(form.canAdd)
     }
 
-    func testSwitchingToNoIsolationTurnsEnvOff() {
-        let form = NewTaskForm()
-        form.name = "job"
-        form.command = "npm test"
-        form.secretRows = [.init(name: "API_TOKEN", item: "report-token", env: true)]
+    func testSwitchingToAModeWithoutEnvSecretsTurnsEnvOff() {
+        for mode in [TaskRunMode.unisolated, .dockerContainer] {
+            let form = NewTaskForm()
+            form.name = "job"
+            form.command = "npm test"
+            form.secretRows = [.init(name: "API_TOKEN", item: "report-token", env: true)]
 
-        form.mode = .unisolated
+            form.mode = mode
 
-        XCTAssertEqual(form.secretRows.first?.env, false, "None cannot deliver a secret as an env var")
-        XCTAssertNil(form.problem)
+            XCTAssertEqual(form.secretRows.first?.env, false, "\(mode) cannot deliver a secret as an env var")
+            XCTAssertNil(form.problem)
+        }
     }
 
     func testPartialCredentialRowsBlockAdding() {

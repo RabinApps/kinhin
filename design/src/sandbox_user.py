@@ -104,7 +104,7 @@ def new_task(state):
     elif state == "ready": extra = status("The sandbox users are installed.", "ok")
     else: extra = isolation.notice(state)
     return vcol(T("Isolierung" if de else "Isolation", 11, 500, TX2, fill=True),
-                seg(["VM", "Sandbox" if de else "Sandboxed", "Keine" if de else "None"], "Sandbox" if de else "Sandboxed"),
+                seg(["VM", "Docker", "Sandbox" if de else "Sandboxed", "Keine" if de else "None"], "Sandbox" if de else "Sandboxed"),
                 T(hint, 12, 400, TX2, fill=True), extra, gap=8)
 
 
