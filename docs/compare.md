@@ -115,8 +115,8 @@ you have a rack of Macs, an orchestrator like Orchard, Anka or Orka is the bette
 Mac slept the next time it wakes (`man launchd.plist`).
 
 **What kinhin does.** A task has a cron schedule or interval, retries, a timeout, a concurrency rule, and its own
-isolation tier: by default a fresh VM, so the run does not share your home folder or Keychain. You choose whether a
-missed run is skipped or run once.
+isolation tier: on a Mac, by default a fresh VM, so the run does not share your home folder or Keychain. A sandbox and a Docker
+container are the lighter choices. You choose whether a missed run is skipped or run once.
 
 **What kinhin lacks.** launchd is already on every Mac, has no extra daemon to maintain and is the right tool for a
 trusted script that should run as you. kinhin's tasks are new.
@@ -129,11 +129,11 @@ trusted script that should run as you. kinhin's tasks are new.
 shortest interval of once every five minutes; the workflow file must exist on the default branch. Each job gets a fresh
 GitHub-hosted VM ([events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)).
 
-**What kinhin does.** Runs the schedule on your own Mac, with no minutes meter and no GitHub workflow needed,
+**What kinhin does.** Runs the schedule on your own Mac or Linux machine, with no minutes meter and no GitHub workflow needed,
 and keeps the task and its output local.
 
 **What kinhin lacks.** Hosted runners need no hardware and no maintenance. kinhin's
-tasks are new, and your Mac must be awake and the daemon running for a task to start.
+tasks are new, and your machine must be awake and the daemon running for a task to start.
 
 ### GitLab Runner with the Tart executor
 

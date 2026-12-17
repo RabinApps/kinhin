@@ -102,6 +102,7 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
   per Apple or Docker container, ephemeral Gitea and Forgejo runners, and no runner for Azure DevOps or Bitbucket.
 - `runners_per_vm` works under `strict`: a macOS Tart VM hosts several runners as separate guest users.
 - `kinhin sandbox setup` installs the hidden macOS users that run strict sandboxed tasks, and the tools they need.
+- Tasks can run in Docker (`runtime: docker`), on a Mac and on a Linux host. Sandboxed tasks run on a Linux host too.
 - Tasks start from a file or folder (`kinhin task analyze`), run once to check their tools (`kinhin task check`), and
   take environment variables and secrets.
 - `kinhin update`, new install channels (npm, Homebrew, `--cli-only`) and a Linux CLI preview.

@@ -28,10 +28,11 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 
 - **CI that scales to your queue.** Self-hosted runners appear for one job and are gone when it ends, each in a fresh VM
   or container ([Isolation](docs/isolation.md)).
-- **Scheduled and ad-hoc tasks.** Cron jobs and one-off commands, by default each in its own fresh VM
+- **Scheduled and ad-hoc tasks.** Cron jobs and one-off commands on your machine. On a Mac, each gets its own fresh VM
+  by default, or a sandbox or Docker container if you choose one; on Linux, it is Docker or the sandbox
   ([Tasks](docs/tasks.md)).
-- **Isolation you can choose (unreleased).** A VM per job by default, a sandbox for tasks, or none, with the limits of each
-  written down ([Isolation](docs/isolation.md)). Only partly tested against hostile jobs.
+- **Isolation you can choose (unreleased).** A VM per job by default, a sandbox or a Docker container for tasks, or
+  none, with the limits of each written down ([Isolation](docs/isolation.md)). Only partly tested against hostile jobs.
 - **Store screenshots in every locale.** One fastlane lane for iOS, Android, Flutter, React Native and KMP.
 - **Videos that rebuild with your release.** A config in your repo becomes a narrated launch video.
 

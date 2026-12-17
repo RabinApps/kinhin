@@ -64,7 +64,8 @@ linked-clone VM or container that is deleted afterwards, so one job cannot see a
 ([Security](security.md)).
 
 There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and hides your
-home folder but not the whole Mac, and no isolation at all. [Isolation](isolation.md) says what each does not protect. The
+home folder but not the whole Mac, and no isolation at all. A task can also run in a [Docker
+container](tasks.md#docker-runs), which is weaker than a VM because it shares a kernel. [Isolation](isolation.md) says what each does not protect. The
 choice between tiers is new in v0.0.1-beta-10; [what is verified](isolation.md#what-is-verified) lists the attacks it was
 tested with.
 
@@ -72,8 +73,9 @@ tested with.
 
 Jobs are not only CI. The nightly backup, the report script and the agent you let loose on a repository all want a clean,
 disposable machine too. A `tasks:` section in the config gives each task a cron schedule or an interval, a timeout,
-retries, a policy for runs missed while the Mac slept, and an isolation tier. kinhin's daemon runs the scheduler, and by
-default each run gets a fresh VM ([Tasks](tasks.md)).
+retries, a policy for runs missed while the machine slept, and an isolation tier. kinhin's daemon runs the scheduler, and by
+default each run on a Mac gets a fresh VM; the sandbox and Docker are there when you ask for them, and are the choices on
+Linux ([Tasks](tasks.md)).
 
 macOS already has launchd for scheduling, but launchd starts a command as your user with no isolation of its own
 ([compare](compare.md#launchd)). Tasks are new in v0.0.1-beta-10.

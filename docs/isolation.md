@@ -189,6 +189,14 @@ it runs as your user; with `isolation: strict` and `runtime: sandboxed` it runs 
 On a Linux host, `srt` uses bubblewrap instead, and only `isolation: shared` is accepted. A run there sees no other
 process, shared memory or socket of yours ([Sandboxed runs on Linux](tasks.md#sandboxed-runs-on-linux)).
 
+## Docker tasks
+
+`runtime: docker` is the other way to run a task without a VM. Each run gets its own container with the limits and the
+firewall of a [strict container](#the-network-of-a-strict-container), in every isolation mode, and no host folder or Docker
+socket. It shares a kernel: with your other Docker containers on a Mac, where `strict` refuses it, and with the host
+itself on Linux, where `strict` allows it. See [Docker runs](tasks.md#docker-runs), and [how it compares with the
+sandbox](tasks.md#sandbox-or-docker).
+
 ## One job per instance has an exception
 
 Under `strict`, a runner runs one job regardless of `vm.ephemeral`; the exception is the narrow per-forge

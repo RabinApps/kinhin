@@ -60,6 +60,35 @@ sudo "$(command -v kinhin)" sandbox setup
 `kinhin sandbox status` says whether it worked, the app's Isolation page and New Task sheet show the same, and nothing in
 the app ever runs `sudo`. Without the users, a strict sandboxed task is refused; `isolation: shared` runs it as you.
 
+### Tasks in Docker, and tasks on Linux
+
+A task can now run in Docker. Say `runtime: docker`, or choose **Docker** under **Isolation** in the New Task sheet:
+
+```yaml
+tasks:
+  - name: link-check
+    runtime: docker
+    isolation: shared        # needed on a Mac; leave it out on a Linux host
+    image: "ubuntu:24.04"
+    run: ./check-links.sh
+```
+
+Each run gets a fresh container that is deleted afterwards, with no folder of yours, no Docker socket and a firewall that
+allows public IPv4 addresses only. It is weaker than a VM, because it shares a kernel: with your other Docker containers
+on a Mac, and with the host itself on Linux.
+
+Docker is one more choice. VMs, Apple containers and the sandbox work as before, and a VM is still the default. Sandboxed
+tasks now run on a Linux host too, with `isolation: shared`. [Sandbox or Docker](/guide/tasks#sandbox-or-docker) compares
+the two.
+
+| | Mac | Linux host (preview) |
+| --- | --- | --- |
+| Default | a fresh VM | none: there are no VMs, so a task names Docker or the sandbox |
+| Docker | with `isolation: shared` | with `strict` or `shared` |
+| Sandbox | under `strict` as its own macOS user, or under `shared` as you | only under `shared`, as you |
+
+[Mac and Linux](/guide/tasks#mac-and-linux) has the full list.
+
 ### Tasks: start from a folder, check, and keep secrets
 
 - `kinhin task analyze PATH` (and **New Task → Choose a File or Folder…**) reads a folder or script and fills in the
@@ -116,6 +145,8 @@ Check these before you update. Each has a one-line way back.
 - **Run:** every live hostile suite (`scripts/hostile.sh`): 55 tests in 11 suites, 0 failures, 0 skipped. They attack the
   task sandbox, the sandbox user, `runner_sandbox`, `strict` Tart and container networking, the Docker firewall and
   several runners in one VM, listed in [what is verified](/guide/isolation#what-is-verified).
+- **Run, but not on the release commit:** hostile Docker tasks on a Mac and in an Ubuntu 24.04 VM, and hostile sandboxed
+  tasks in that VM. None of the attacks worked in the final runs. A physical Linux machine was not attacked.
 - **Run:** several runners in one VM, on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
