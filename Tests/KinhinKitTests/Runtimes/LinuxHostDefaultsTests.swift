@@ -30,7 +30,7 @@
                 TaskDefinition(name: "t", run: "true", isolation: .none).runsIn, LocalWorkflowRunner.isolationNotice,
                 TaskInstanceSlots.explanation(of: .total(running: 1, limit: 1)),
                 TaskRuntimeProblem.noRoom(bindingConstraint: "cpu").englishDescription,
-                TaskError.isolationUnavailable(.strict).localizedDescription,
+                TaskError.isolationUnavailable(.strict, isMacOSHost: false).localizedDescription,
             ]
             for message in messages {
                 XCTAssertTrue(message.contains("this Linux host"), message)
