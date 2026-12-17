@@ -239,7 +239,7 @@ most common ones:
 
 ## Verification
 
-The e2e checks do not upload anything and do not read credentials. The store and runner steps still need a real
+The repository's end-to-end script, `scripts/mobile-e2e.sh`, does not upload anything and does not read credentials. The store and runner steps still need a real
 project. The checklist in `docs/plans/mobile-fastlane-test-checklist.md` lists what is covered and what is not.
 
 Run this checklist on a fixture project before you trust a release:

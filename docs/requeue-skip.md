@@ -51,7 +51,7 @@ as the Stop/Pause row.
 
 ## What they do
 
-The app's requeue and skip actions are throwing and app-facing. Both:
+Requeue and skip work the same way in the app. Both:
 
 1. Refuse to start while another fleet command is running.
 2. Dispatch through whichever backend is live — the in-process engine or the

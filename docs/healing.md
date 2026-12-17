@@ -146,6 +146,8 @@ the fix, and `createdAt` / `updatedAt`. Outcomes: `pending`, `running`, `succeed
 did not run because the moment was wrong, such as a reclaim on a fleet that became busy; its `detail` starts with
 `deferred:`, it does not count as an attempt and is asked again after the cooldown).
 
+The `pending` entry is shortened here; a real one has the same fields as the entry in `events`.
+
 ```json
 {
   "automatic" : true,
