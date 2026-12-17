@@ -59,7 +59,10 @@ if [[ "$(uname -s)" != "Linux" ]] || ! command -v swift >/dev/null 2>&1; then
         "${KINHIN_LINUX_IMAGE:-swift:6.3-jammy}" bash -ceu '
             mkdir -p /src /build
             cd /checkout
-            cp -R Package.swift Package.resolved Sources Tests Plugins scripts /src/
+            # firewall is what Sources/KinhinKit/Runtimes/GuestFirewall/firewall links to.
+            cp -R Package.swift Package.resolved Sources Tests Plugins firewall scripts /src/
+            dangling="$(find /src -xtype l)"
+            [ -z "$dangling" ] || { echo "FATAL: the copy lacks what these links point to: $dangling" >&2; exit 1; }
             KINHIN_LINUX_SCRATCH=/build /src/scripts/build-linux.sh --arch "$1" --out /out "$2"
         ' bash "$ARCH" "$VERSION"
     exit 0
