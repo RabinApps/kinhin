@@ -1,6 +1,6 @@
 /**
  * Where kinhin itself has to run for a page or section to apply: the host, not the jobs (a Mac also runs Linux jobs).
- * Keys are a route (`guide/install`) or a route and heading id (`guide/install#linux-preview`). A section has an entry only
+ * Keys are a route (`guide/install`) or a route and heading id (`guide/install#linux`). A section has an entry only
  * where its answer, or its note, differs from what it sits under. Something nobody has confirmed gets no entry.
  * The build fails when a key names a page or heading that does not exist (scripts/content/build.ts), and a release snapshot
  * shows none of this. Like site.config.ts, plain TypeScript with no framework imports.
@@ -15,8 +15,8 @@ export interface Platform {
 
 const names: Record<PlatformName, string> = {
   mac: 'macOS',
-  linux: 'Linux (preview)',
-  both: 'macOS and Linux (preview)',
+  linux: 'Linux',
+  both: 'macOS and Linux',
 }
 
 /** The badge's whole text. The words carry the meaning; the colour is the same for every value. */
@@ -31,9 +31,9 @@ const both: Platform = { on: 'both' }
 
 export const platforms: Record<string, Platform> = {
   // Get started
-  'guide/quick-start': { on: 'mac', note: 'For a Linux host, see Linux (preview) on the Install page.' },
+  'guide/quick-start': { on: 'mac', note: 'For a Linux host, see Linux on the Install page.' },
   'guide/install': both,
-  'guide/install#linux-preview': linux,
+  'guide/install#linux': linux,
   'guide/install#installing-tart': mac,
   'guide/install#applecontainer-recommended': mac,
   'guide/install#docker': { on: 'both', note: 'These commands are for a Mac. On Linux, install Docker Engine from your distribution.' },

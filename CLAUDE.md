@@ -11,7 +11,7 @@ exactly; do not duplicate its rules here.
   iterating; `--serial` runs them one at a time). Run
   `scripts/tsan.sh` when touching shared state, actors, locks or anything `nonisolated(unsafe)`.
 - Check which host you are on (`uname -s`) before running a script or command made for one system. Never run a
-  Linux-only one, such as `scripts/linux-test.sh`, directly on a Mac: use the `docker run` command under "Linux (preview)"
+  Linux-only one, such as `scripts/linux-test.sh`, directly on a Mac: use the `docker run` command under "Linux"
   in CONTRIBUTING.md. Never run a macOS-only one, such as `scripts/dev-run.sh` or anything that needs Tart, Apple
   `container` or `codesign`, on Linux: say that it needs a Mac.
 - Clean up files after use before saying a change is done; see "Clean up after use" in CONTRIBUTING.md.

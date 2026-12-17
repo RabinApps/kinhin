@@ -69,9 +69,10 @@ No release up to v0.0.1-beta-9 has these. If the installed version is older, use
 - `npx kinhin` (app and CLI), `npm i -g @kinhin/cli` (CLI owned by npm).
 - Homebrew: `brew trust rabinapps/tap`, then `brew install --cask rabinapps/tap/kinhin` (app and CLI) or
   `brew install rabinapps/tap/kinhin-cli` (CLI).
-- Linux (preview, CLI only, jobs in Docker): the same install command. It needs glibc 2.35+, libstdc++, libcurl4,
-  zlib, curl and OpenSSL 3. Installing kinhin never installs Docker. The optional `kinhin setup repair docker` installs it on Ubuntu with `sudo`, so the user should run it
-  in their own terminal. Show them the commands it prints and get their yes before you ever pass `--yes`.
+- Linux (CLI only, jobs in Docker): the same install command. It needs glibc 2.35+, libstdc++, libcurl4,
+  zlib, curl and OpenSSL 3. Installing kinhin never installs Docker. The optional `kinhin setup repair docker` installs
+  it on Ubuntu with `sudo`, so the user should run it in their own terminal. Show them the commands it prints and get
+  their yes before you ever pass `--yes`.
 
 Use one route per machine; the installer refuses to replace a copy that Homebrew or npm owns.
 It also refuses to quit a running app that may be running the fleet; have the user quit it when idle, and do not pass

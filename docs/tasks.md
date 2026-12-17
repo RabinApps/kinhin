@@ -213,7 +213,7 @@ Both share a kernel with something else, so neither is as strong as a VM. [This 
 
 ### Mac and Linux
 
-| | Mac | Linux host (preview) |
+| | Mac | Linux host |
 | --- | --- | --- |
 | No `runtime` set, `strict` | a fresh Tart VM | does not run: there are no VMs, so set `runtime: docker` |
 | `runtime: tart` or `container` | yes | no |
@@ -261,7 +261,7 @@ is shared with it. The guest writes the secret files itself, outside the working
 
 `runtime: docker` runs a task in a fresh Docker container. It is one more choice beside the VM, the Apple container and
 the [sandbox](#sandboxed-runs), and replaces none of them. It is never chosen for you: a task has to name it. On a
-[Linux host](install.md#linux-preview), which has no Tart or Apple `container`, the choice is Docker or the sandbox.
+[Linux host](install.md#linux), which has no Tart or Apple `container`, the choice is Docker or the sandbox.
 
 ```yaml
 tasks:
@@ -338,7 +338,7 @@ were installed by an older build, run `setup` again. These runs have no connecti
 
 ### Sandboxed runs on Linux
 
-On a [Linux host](install.md#linux-preview) the same `srt` uses [bubblewrap](https://github.com/containers/bubblewrap)
+On a [Linux host](install.md#linux) the same `srt` uses [bubblewrap](https://github.com/containers/bubblewrap)
 instead of Seatbelt. The task has to say `isolation: shared`: `strict` with `sandboxed` means a separate macOS user, so it
 is refused there.
 

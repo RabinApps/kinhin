@@ -21,7 +21,7 @@ function sheet(themeName) {
   const wn = frame(f, "Callout warning", 700, 1160, 620, 92, { r: 12, fill: P(K.panel, K.pa), stroke: P(K.a1, 0.6) }); rect(wn, 0, 0, 3, 92, { fill: P(K.a1) }); mono(wn, "WARNING", 22, 16, { size: 11.5, color: K.tx, weight: 500, ls: 10 }); text(wn, "Warnings add a stronger outline instead of a new colour.", 22, 40, { size: 15, w: 570 });
   // platform labels: under a title, and beside a section heading
   mono(f, "PLATFORM LABELS", 80, 1310, { size: 12, color: K.a1, weight: 500, ls: 8 });
-  platformBadge(f, "macOS and Linux (preview)", "Under a page title. The note is always on its own line.", 80, 1342, { w: 500 });
+  platformBadge(f, "macOS and Linux", "Under a page title. The note is always on its own line.", 80, 1342, { w: 500 });
   platformBadge(f, "macOS", "Beside a heading, centred on its text.", 700, 0, { beside: text(f, "Tart Linux VMs", 700, 1338, { size: 28, weight: 700, ls: -2 }), w: 600 });
   // diagram roles: the three faces of a piece in each theme, then the floor (top, sides, line)
   mono(f, "DIAGRAM ROLES", 80, 1440, { size: 12, color: K.a1, weight: 500, ls: 8 });
