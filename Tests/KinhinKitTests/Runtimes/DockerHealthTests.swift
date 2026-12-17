@@ -30,7 +30,10 @@ final class DockerHealthTests: XCTestCase {
     func testOnLinuxEachProblemNamesItsOwnFix() async {
         let missing = advice(await health(isMacOSHost: false, installed: false))
         XCTAssertTrue(missing.contains("kinhin setup repair docker"), missing)
-        let refused = advice(await health(isMacOSHost: false, stderr: "permission denied while trying to connect"))
+        let refused = advice(
+            await health(
+                isMacOSHost: false,
+                stderr: "permission denied while trying to connect to the docker API at unix:///var/run/docker.sock"))
         XCTAssertTrue(refused.contains("kinhin setup repair docker"), refused)
         let podman = advice(await health(isMacOSHost: false, version: "podman version 4.9.3\n"))
         XCTAssertTrue(podman.contains("Podman"), podman)

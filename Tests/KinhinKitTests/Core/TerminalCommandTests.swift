@@ -27,6 +27,13 @@ final class TerminalCommandTests: XCTestCase {
             ]), 0)
     }
 
+    /// The CLI ignores SIGINT to handle it itself; a child that inherited that could not be stopped with Ctrl-C.
+    func testAnIgnoredInterruptIsNotPassedOn() throws {
+        let before = signal(SIGINT, SIG_IGN)
+        defer { signal(SIGINT, before) }
+        XCTAssertEqual(try TerminalCommand().run(["/bin/sh", "-c", "kill -INT $$; exit 0"]), 128 + SIGINT)
+    }
+
     func testAMissingProgramThrows() {
         XCTAssertThrowsError(try TerminalCommand().run(["/nonexistent/kinhin-tool"]))
         XCTAssertThrowsError(try TerminalCommand().run([]))

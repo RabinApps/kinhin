@@ -22,7 +22,8 @@ public struct TerminalCommand: TerminalCommandRunning {
         arguments.append(nil)
         defer { arguments.forEach { free($0) } }
 
-        // Task threads block nearly every signal on Linux, and a child inherits that: Ctrl-C would do nothing.
+        // Task threads block nearly every signal on Linux, and the CLI ignores SIGINT to handle it itself. A child
+        // inherits both, so without this Ctrl-C would not stop it.
         #if canImport(Darwin)
             var attributes: posix_spawnattr_t?
         #else
@@ -33,7 +34,11 @@ public struct TerminalCommand: TerminalCommandRunning {
         var noSignals = sigset_t()
         sigemptyset(&noSignals)
         posix_spawnattr_setsigmask(&attributes, &noSignals)
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSIGMASK))
+        var defaults = sigset_t()
+        sigemptyset(&defaults)
+        for signal in [SIGINT, SIGQUIT, SIGTERM, SIGPIPE] { sigaddset(&defaults, signal) }
+        posix_spawnattr_setsigdefault(&attributes, &defaults)
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF))
 
         var child: pid_t = 0
         let launched = posix_spawn(&child, path, nil, &attributes, arguments, environ)

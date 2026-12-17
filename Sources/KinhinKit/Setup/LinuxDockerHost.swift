@@ -32,6 +32,7 @@ public struct LinuxDockerHost: Sendable, Equatable {
     static func probe(
         shell: ShellRunning = Shell(), docker binary: String? = Paths.findExecutable(named: "docker"),
         environment: [String: String] = ProcessInfo.processInfo.environment, isRoot: Bool = geteuid() == 0,
+        // A file that cannot be read says nothing: the host then counts as an unknown distribution.
         readFile: (String) -> String? = { try? String(contentsOfFile: $0, encoding: .utf8) },
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) async throws -> LinuxDockerHost {
@@ -43,7 +44,7 @@ public struct LinuxDockerHost: Sendable, Equatable {
         } else {
             let result = try await shell.run(["/usr/bin/id", "-un"], cwd: nil, timeout: 20)
             let name = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard result.succeeded, !name.isEmpty else { throw LinuxDockerError.unknownUser }
+            guard result.succeeded, !name.isEmpty else { throw RuntimeInstallerError.unknownUser }
             user = name
         }
         var groups: [Substring] = []
@@ -80,9 +81,11 @@ public struct LinuxDockerHost: Sendable, Equatable {
         }
     }
 
-    /// Whether a failed `docker` command was refused by the daemon's socket.
+    /// Whether a failed `docker` command was refused by the daemon's own socket. An SSH host that refuses a key
+    /// says "permission denied" too, and the docker group would not help there.
     static func isAccessDenied(_ result: ShellResult) -> Bool {
-        (result.stderr + result.stdout).lowercased().contains("permission denied")
+        let output = (result.stderr + result.stdout).lowercased()
+        return output.contains("permission denied") && (output.contains("docker.sock") || output.contains("unix://"))
     }
 
     /// The `KEY=value` lines of an os-release file, without their quotes.
@@ -95,10 +98,4 @@ public struct LinuxDockerHost: Sendable, Equatable {
         }
         return values
     }
-}
-
-enum LinuxDockerError: LocalizedError, Equatable {
-    case unknownUser
-
-    var errorDescription: String? { "Could not read your user name (`id -un` failed)." }
 }

@@ -123,7 +123,7 @@ final class LinuxDockerHostTests: XCTestCase {
         do {
             _ = try await probe(shell)
             XCTFail("expected a throw")
-        } catch { XCTAssertEqual(error as? LinuxDockerError, .unknownUser) }
+        } catch { XCTAssertEqual(error as? RuntimeInstallerError, .unknownUser) }
     }
 
     // MARK: - The docker command
@@ -146,6 +146,12 @@ final class LinuxDockerHostTests: XCTestCase {
             stderr: "permission denied while trying to connect to the docker API at unix:///var/run/docker.sock")
         let host = try await probe(shell(info: refused), docker: "/usr/bin/docker")
         XCTAssertEqual(host.docker, .noAccess)
+    }
+
+    func testAnSSHHostThatRefusesAKeyIsNotAGroupProblem() {
+        let ssh = ShellResult(
+            exitCode: 1, stdout: "", stderr: "error during connect: me@ci: Permission denied (publickey).")
+        XCTAssertFalse(LinuxDockerHost.isAccessDenied(ssh))
     }
 
     func testADaemonThatIsDownIsNotAnswering() async throws {

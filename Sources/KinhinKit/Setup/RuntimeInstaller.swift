@@ -85,6 +85,7 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
     case notInstalledAfterwards(InstallableTool)
     case unsupportedHost(String)
     case needsTerminal(InstallableTool)
+    case unknownUser
     case unknownMethod(method: String, tool: InstallableTool, valid: [String])
 
     var errorDescription: String? {
@@ -102,6 +103,8 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
         case .needsTerminal(let tool):
             return
                 "Installing \(tool.title) here needs sudo. Run `kinhin setup repair \(tool.binaryName)` in a terminal."
+        case .unknownUser:
+            return "Could not read your user name (`id -un` failed)."
         case .unknownMethod(let method, let tool, let valid):
             return "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))."
         }
