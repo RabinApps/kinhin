@@ -131,15 +131,21 @@ enum EtaCommand {
         }
     }
 
-    private static func queueClearPayload(_ clear: QueueClearETA) -> QueueClearPayload {
+    static func queueClearPayload(_ clear: QueueClearETA) -> QueueClearPayload {
         QueueClearPayload(
             samples: clear.samples,
             typicalDurationSeconds: clear.typicalDurationSeconds,
             medianDurationSeconds: clear.medianDurationSeconds,
             queueDepth: clear.queueDepth,
             effectiveJobCapacity: clear.effectiveJobCapacity,
-            estimatedClearSeconds: clear.estimatedClearSeconds
+            estimatedClearSeconds: clear.estimatedClearSeconds.map(roundedClearSeconds),
+            confidence: clear.confidence
         )
+    }
+
+    /// Round an estimate to the nearest quarter second for CLI output.
+    static func roundedClearSeconds(_ value: Double) -> Double {
+        (value * 4).rounded() / 4
     }
 
     // MARK: - line output
@@ -156,10 +162,11 @@ enum EtaCommand {
             let capacity = "capacity: \(clear.effectiveJobCapacity) jobs"
             let estimate =
                 clear.estimatedClearSeconds.map { v in
-                    "\(v) s to clear"
+                    "\(roundedClearSeconds(v)) s to clear"
                 } ?? "not enough samples to estimate"
+            let confidence = clear.confidence.map { " (confidence: \($0.rawValue))" } ?? ""
             return "ETA: \(samples), \(typical), \(median)"
-                + " — \(queue), \(capacity), \(estimate)"
+                + " — \(queue), \(capacity), \(estimate)\(confidence)"
         } else {
             let built = payload.storeBuilt ? "built" : "not built"
             var progress = ""

@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import XCTest
 
 @testable import KinhinKit
@@ -27,12 +28,16 @@ final class TimingStoreTests: XCTestCase {
                 enabled: enabled, lookbackDays: lookbackDays, maxSamples: maxSamples, minSamples: minSamples))
     }
 
-    private func record(duration: Double, runtime: String = "tart", capturedAt: Date = Date()) -> TimingRecord {
+    private func record(
+        duration: Double, runtime: String = "tart", capturedAt: Date = Date(),
+        outcome: JobOutcome.Result? = .success
+    ) -> TimingRecord {
         TimingRecord(
             capturedAt: capturedAt,
             job: TimingJob(id: UUID().uuidString, runID: "run-1", forge: "github", runtime: runtime),
             durationSeconds: duration,
-            queueWaitSeconds: nil)
+            queueWaitSeconds: nil,
+            outcome: outcome)
     }
 
     // MARK: - Fresh store
@@ -114,6 +119,75 @@ final class TimingStoreTests: XCTestCase {
         XCTAssertEqual(typical?.median ?? -1, 25, accuracy: 0.0001)
     }
 
+    func testSamplesExcludeFailedCancelledTimedOutAndSkippedJobs() {
+        let store = makeStore()
+        store.write(record(duration: 60, outcome: .success))
+        store.write(record(duration: 80, outcome: .success))
+        store.write(record(duration: 1, outcome: .failure))
+        store.write(record(duration: 2, outcome: .cancellation))
+        store.write(record(duration: 3, outcome: .timeout))
+        store.write(record(duration: 4, outcome: .skip))
+
+        XCTAssertEqual(store.sampleCount(), 2)
+        XCTAssertEqual(store.samples().map(\.durationSeconds).sorted(), [60, 80])
+        let typical = store.typicalDuration()
+        XCTAssertEqual(typical?.mean ?? -1, 70, accuracy: 0.0001)
+        XCTAssertEqual(typical?.median ?? -1, 70, accuracy: 0.0001)
+    }
+
+    func testSamplesWithoutKnownOutcomeStillCount() {
+        let store = makeStore()
+        store.write(record(duration: 60, outcome: nil))
+        store.write(record(duration: 100, outcome: .success))
+
+        XCTAssertEqual(store.sampleCount(), 2)
+        XCTAssertEqual(store.samples().map(\.durationSeconds).sorted(), [60, 100])
+        XCTAssertEqual(store.typicalDuration()?.mean ?? -1, 80, accuracy: 0.0001)
+    }
+
+    func testOutcomeFilterPersistsAcrossReopen() {
+        let first = makeStore()
+        first.write(record(duration: 60, outcome: .success))
+        first.write(record(duration: 1, outcome: .failure))
+
+        let reopened = makeStore()
+
+        XCTAssertEqual(reopened.sampleCount(), 1)
+        XCTAssertEqual(reopened.samples().map(\.durationSeconds), [60])
+        XCTAssertEqual(reopened.typicalDuration()?.mean ?? -1, 60, accuracy: 0.0001)
+    }
+
+    func testLegacyStoreWithoutOutcomeColumnMigratesAndKeepsSamples() throws {
+        let url = directory.appendingPathComponent("eta.sqlite")
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        let db = try XCTUnwrap(handle)
+        defer { sqlite3_close(db) }
+        let sql = """
+            CREATE TABLE job_timings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                captured_at REAL NOT NULL,
+                job_id TEXT,
+                run_id TEXT,
+                forge TEXT NOT NULL,
+                runtime TEXT NOT NULL,
+                duration_seconds REAL,
+                queue_wait_seconds REAL
+            );
+            INSERT INTO job_timings
+                (captured_at, job_id, run_id, forge, runtime, duration_seconds, queue_wait_seconds)
+            VALUES (CAST(strftime('%s', 'now') AS REAL), 'job-1', 'run-1', 'github', 'tart', 42, NULL);
+            """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+
+        let store = makeStore()
+
+        XCTAssertEqual(store.sampleCount(), 1)
+        XCTAssertEqual(store.samples().map(\.durationSeconds), [42])
+        store.write(record(duration: 1, outcome: .failure))
+        XCTAssertEqual(store.sampleCount(), 1)
+    }
+
     // MARK: - Max samples
 
     func testWriteKeepsOnlyTheNewestMaxSamples() {
@@ -138,6 +212,21 @@ final class TimingStoreTests: XCTestCase {
 
         XCTAssertEqual(store.sampleCount(), 3)
         XCTAssertEqual(store.samples().map(\.durationSeconds).sorted(), [3, 4, 5])
+    }
+
+    func testRebuildExcludesNonSuccessfulOutcomes() {
+        let store = makeStore()
+        store.rebuild(from: [
+            record(duration: 30, outcome: .success),
+            record(duration: 1, outcome: .failure),
+            record(duration: 2, outcome: .cancellation),
+            record(duration: 3, outcome: .skip),
+            record(duration: 40, outcome: nil),
+        ])
+
+        XCTAssertEqual(store.sampleCount(), 2)
+        XCTAssertEqual(store.samples().map(\.durationSeconds).sorted(), [30, 40])
+        XCTAssertEqual(store.typicalDuration()?.mean ?? -1, 35, accuracy: 0.0001)
     }
 
     // MARK: - Clear

@@ -1,4 +1,5 @@
 import Foundation
+import KinhinKit
 
 // MARK: - ETA machine-readable payloads (kinhin eta status|clear|rebuild --json)
 
@@ -24,6 +25,7 @@ struct QueueClearPayload: Codable, Equatable {
     var queueDepth: Int
     var effectiveJobCapacity: Int
     var estimatedClearSeconds: Double?
+    var confidence: ETAConfidence?
 }
 
 enum ETAActionResult: String, Codable {

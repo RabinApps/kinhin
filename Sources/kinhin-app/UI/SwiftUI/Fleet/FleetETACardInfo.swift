@@ -19,6 +19,9 @@ struct FleetETACardInfo: Equatable {
     let headline: String?
     /// The supporting line under the headline; nil when there is nothing to add.
     let hint: String?
+    /// The confidence indicator for a ready estimate ("Low confidence" and so on);
+    /// nil when the estimate has no confidence level.
+    let confidence: String?
     /// The body sentence for off and empty; nil when the card uses a headline.
     let body: String?
 
@@ -31,6 +34,7 @@ struct FleetETACardInfo: Equatable {
                 comment: "Fleet ETA card subtitle when eta.enabled is false")
             headline = nil
             hint = nil
+            confidence = nil
             body = String(
                 localized: "Set eta.enabled: true in config.yaml to record finished-job timings.", bundle: .l10n,
                 comment: "Fleet ETA card body when ETA is off; eta.enabled and config.yaml stay verbatim")
@@ -83,6 +87,7 @@ struct FleetETACardInfo: Equatable {
             default:
                 hint = nil
             }
+            confidence = clear.confidence.map(Self.confidenceLabel)
             body = nil
             return
         }
@@ -94,6 +99,7 @@ struct FleetETACardInfo: Equatable {
                 comment: "Fleet ETA card subtitle when the enabled store has no finished-job samples")
             headline = nil
             hint = nil
+            confidence = nil
             body = String(
                 localized: "No finished jobs recorded yet. Timings appear as jobs finish.", bundle: .l10n,
                 comment: "Fleet ETA card body when the enabled ETA store is empty")
@@ -103,6 +109,7 @@ struct FleetETACardInfo: Equatable {
         subtitle = String(
             localized: "Building samples", bundle: .l10n,
             comment: "Fleet ETA card subtitle while the store has fewer samples than min_samples")
+        confidence = nil
         if let samples, let minSamples = status.minSamples {
             headline = String(
                 localized: "\(samples) of \(minSamples) finished jobs recorded", bundle: .l10n,
@@ -126,5 +133,22 @@ struct FleetETACardInfo: Equatable {
                 comment: "Fleet ETA card hint while building samples when the daemon does not report the sample count")
         }
         body = nil
+    }
+
+    private static func confidenceLabel(_ level: ETAConfidence) -> String {
+        switch level {
+        case .low:
+            return String(
+                localized: "Low confidence", bundle: .l10n,
+                comment: "Fleet ETA card confidence indicator when the queue-clear estimate has low confidence")
+        case .medium:
+            return String(
+                localized: "Medium confidence", bundle: .l10n,
+                comment: "Fleet ETA card confidence indicator when the queue-clear estimate has medium confidence")
+        case .high:
+            return String(
+                localized: "High confidence", bundle: .l10n,
+                comment: "Fleet ETA card confidence indicator when the queue-clear estimate has high confidence")
+        }
     }
 }

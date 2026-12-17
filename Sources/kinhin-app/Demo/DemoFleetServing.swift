@@ -109,7 +109,7 @@
                 queueClear: QueueClearETA(
                     samples: 24, typicalDurationSeconds: mean, medianDurationSeconds: median, queueDepth: queueDepth,
                     effectiveJobCapacity: capacity,
-                    estimatedClearSeconds: Double(queueDepth) * mean / Double(capacity)),
+                    estimatedClearSeconds: Double(queueDepth) * mean / Double(capacity), confidence: .high),
                 samples: 24, minSamples: minSamples, lookbackDays: lookbackDays)
         }
 

@@ -95,7 +95,8 @@ public final class TimingStore: Sendable {
     // MARK: - Read
 
     /// Finished-job samples within the lookback window, optionally filtered to
-    /// one runtime. Only samples with a known duration are returned.
+    /// one runtime. Only successful samples (or samples with an unknown
+    /// outcome) with a known duration are returned.
     public func samples(runtime: String? = nil) -> [TimingSample] {
         guard config.enabled else { return [] }
         return db.withLock { $0.selectSamples(runtime: runtime, lookbackDays: config.lookbackDays) }
@@ -112,7 +113,8 @@ public final class TimingStore: Sendable {
         return (mean, median)
     }
 
-    /// Sample count within the lookback window.
+    /// Sample count within the lookback window, excluding failed, cancelled,
+    /// timed-out and skipped jobs.
     public func sampleCount(runtime: String? = nil) -> Int {
         guard config.enabled else { return 0 }
         return db.withLock { $0.countSamples(runtime: runtime, lookbackDays: config.lookbackDays) }
@@ -181,6 +183,7 @@ private final class SQLiteDB: @unchecked Sendable {
                 run_id TEXT,
                 forge TEXT NOT NULL,
                 runtime TEXT NOT NULL,
+                outcome TEXT,
                 duration_seconds REAL,
                 queue_wait_seconds REAL
             );
@@ -203,12 +206,30 @@ private final class SQLiteDB: @unchecked Sendable {
         if sqlite3_exec(handle, sql, nil, nil, nil) != SQLITE_OK {
             Log.error("eta", "could not prepare eta store schema")
         }
+        if !hasColumn("outcome", in: "job_timings") {
+            let alter = "ALTER TABLE job_timings ADD COLUMN outcome TEXT"
+            if sqlite3_exec(handle, alter, nil, nil, nil) != SQLITE_OK {
+                Log.error("eta", "could not add outcome column to eta store")
+            }
+        }
+    }
+
+    private func hasColumn(_ column: String, in table: String) -> Bool {
+        guard let handle else { return false }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(handle, "PRAGMA table_info(\(table))", -1, &stmt, nil) == SQLITE_OK, let s = stmt
+        else { return false }
+        defer { sqlite3_finalize(s) }
+        while sqlite3_step(s) == SQLITE_ROW {
+            if let name = sqlite3_column_text(s, 1).map({ String(cString: $0) }), name == column { return true }
+        }
+        return false
     }
 
     func insertJob(_ record: TimingRecord) {
         guard let handle else { return }
         let sql =
-            "INSERT INTO job_timings (captured_at, job_id, run_id, forge, runtime, duration_seconds, queue_wait_seconds) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO job_timings (captured_at, job_id, run_id, forge, runtime, duration_seconds, queue_wait_seconds, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &stmt, nil) == SQLITE_OK,
             let s = stmt
@@ -229,6 +250,11 @@ private final class SQLiteDB: @unchecked Sendable {
             sqlite3_bind_double(s, 7, q)
         } else {
             sqlite3_bind_null(s, 7)
+        }
+        if let outcome = record.outcome?.rawValue {
+            sqlite3_bind_text(s, 8, outcome, -1, SQLITE_TRANSIENT)
+        } else {
+            sqlite3_bind_null(s, 8)
         }
         sqlite3_step(s)
     }
@@ -299,9 +325,10 @@ private final class SQLiteDB: @unchecked Sendable {
         let sql: String
         if runtime != nil {
             sql =
-                "SELECT COUNT(*) FROM job_timings WHERE captured_at >= ? AND runtime = ? AND duration_seconds IS NOT NULL"
+                "SELECT COUNT(*) FROM job_timings WHERE captured_at >= ? AND runtime = ? AND duration_seconds IS NOT NULL AND (outcome IS NULL OR outcome = 'success')"
         } else {
-            sql = "SELECT COUNT(*) FROM job_timings WHERE captured_at >= ? AND duration_seconds IS NOT NULL"
+            sql =
+                "SELECT COUNT(*) FROM job_timings WHERE captured_at >= ? AND duration_seconds IS NOT NULL AND (outcome IS NULL OR outcome = 'success')"
         }
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &stmt, nil) == SQLITE_OK,
@@ -320,10 +347,10 @@ private final class SQLiteDB: @unchecked Sendable {
         let sql: String
         if runtime != nil {
             sql =
-                "SELECT duration_seconds, queue_wait_seconds, runtime, captured_at FROM job_timings WHERE captured_at >= ? AND runtime = ? AND duration_seconds IS NOT NULL"
+                "SELECT duration_seconds, queue_wait_seconds, runtime, captured_at FROM job_timings WHERE captured_at >= ? AND runtime = ? AND duration_seconds IS NOT NULL AND (outcome IS NULL OR outcome = 'success')"
         } else {
             sql =
-                "SELECT duration_seconds, queue_wait_seconds, runtime, captured_at FROM job_timings WHERE captured_at >= ? AND duration_seconds IS NOT NULL"
+                "SELECT duration_seconds, queue_wait_seconds, runtime, captured_at FROM job_timings WHERE captured_at >= ? AND duration_seconds IS NOT NULL AND (outcome IS NULL OR outcome = 'success')"
         }
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &stmt, nil) == SQLITE_OK,

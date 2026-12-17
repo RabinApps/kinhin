@@ -28,8 +28,10 @@ final class FleetEngineETATests: XCTestCase {
         for url in etaFiles { try? FileManager.default.removeItem(at: url) }
     }
 
-    private func makeEngine(eta: KinhinConfig.EtaConfig, github: FakeGitHub = FakeGitHub()) -> FleetEngine {
-        var cfg = makeTestConfig()
+    private func makeEngine(
+        eta: KinhinConfig.EtaConfig, github: FakeGitHub = FakeGitHub(), config: KinhinConfig? = nil
+    ) -> FleetEngine {
+        var cfg = config ?? makeTestConfig()
         cfg.eta = eta
         return FleetEngine(
             config: cfg, github: github, tart: FakeTart(),
@@ -41,11 +43,35 @@ final class FleetEngineETATests: XCTestCase {
         KinhinConfig.EtaConfig(enabled: enabled, lookbackDays: 30, maxSamples: 100, minSamples: minSamples)
     }
 
-    private func record(duration: Double) -> TimingRecord {
+    private func record(
+        duration: Double, runtime: String = "tart", outcome: JobOutcome.Result? = .success,
+        capturedAt: Date = Date()
+    ) -> TimingRecord {
         TimingRecord(
-            job: TimingJob(id: UUID().uuidString, runID: "run-1", forge: "github", runtime: "tart"),
+            capturedAt: capturedAt,
+            job: TimingJob(id: UUID().uuidString, runID: "run-1", forge: "github", runtime: runtime),
             durationSeconds: duration,
-            queueWaitSeconds: nil)
+            queueWaitSeconds: nil,
+            outcome: outcome)
+    }
+
+    private func queuedEntry(_ index: Int, pool: String) -> FleetJobsReport.Entry {
+        FleetJobsReport.Entry(name: "job-\(index)", forge: "github", pool: pool)
+    }
+
+    private func runningRecord(
+        id: String = "kinhin-running-1", runtime: String = "tart", startedAt: Date? = nil
+    ) -> VMRecord {
+        var record = VMRecord(id: id, phase: .busy)
+        record.runtime = runtime
+        record.runningJobs = [RunningJobStamp(runner: id, job: "job-running", startedAt: startedAt)]
+        return record
+    }
+
+    private func runtimeCapacity(_ engine: FleetEngine, _ runtime: RuntimeID) -> Int {
+        engine.router.snapshot.jobCapacity(
+            for: runtime, maxRunners: engine.config.maxRunners, capacityCap: engine.capacity.maxConcurrent,
+            runnersPerVM: engine.effectiveRunnersPerVM)
     }
 
     // MARK: - etaStatus
@@ -142,6 +168,219 @@ final class FleetEngineETATests: XCTestCase {
         XCTAssertNil(clear.estimatedClearSeconds)
     }
 
+    func testRunningJobsAddRemainingWorkToQueueClearEstimate() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60))
+        let slots = runtimeCapacity(engine, .tart)
+        let entries = (0..<4).map { queuedEntry($0, pool: "tart") }
+        let records = [runningRecord(startedAt: nil)]
+        await engine.statusBox.modify {
+            $0.queueDepth = 4
+            $0.queuedJobs = entries
+            $0.records = records
+        }
+
+        let status = try await engine.etaStatus()
+
+        let clear = try XCTUnwrap(status.queueClear)
+        XCTAssertEqual(clear.queueDepth, 4)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, (4 * 60 + 60) / Double(slots), accuracy: 0.001)
+    }
+
+    func testRunningJobCountsOnlyItsRemainingTime() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60))
+        let slots = runtimeCapacity(engine, .tart)
+        let entries = (0..<4).map { queuedEntry($0, pool: "tart") }
+        let records = [runningRecord(startedAt: Date().addingTimeInterval(-30))]
+        await engine.statusBox.modify {
+            $0.queueDepth = 4
+            $0.queuedJobs = entries
+            $0.records = records
+        }
+
+        let status = try await engine.etaStatus()
+
+        let clear = try XCTUnwrap(status.queueClear)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, (4 * 60 + 30) / Double(slots), accuracy: 1.0)
+    }
+
+    func testRunningJobPastTypicalDurationAddsNoRemainingWork() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60))
+        let slots = runtimeCapacity(engine, .tart)
+        let entries = (0..<4).map { queuedEntry($0, pool: "tart") }
+        let records = [runningRecord(startedAt: Date().addingTimeInterval(-120))]
+        await engine.statusBox.modify {
+            $0.queueDepth = 4
+            $0.queuedJobs = entries
+            $0.records = records
+        }
+
+        let status = try await engine.etaStatus()
+
+        let clear = try XCTUnwrap(status.queueClear)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, 4 * 60 / Double(slots), accuracy: 0.001)
+    }
+
+    func testQueueClearUsesRuntimeSamplesAndCapacity() async throws {
+        var cfg = makeTestConfig()
+        cfg.maxRunners = 8
+        cfg.container = .init(image: "c", cpus: 2, memoryGB: 4)
+        cfg.runtimes = .init(defaultRuntime: .tart, budget: ["appleContainer": 0.5], routes: [])
+        let engine = makeEngine(eta: makeConfig(minSamples: 1), config: cfg)
+        let tartSlots = runtimeCapacity(engine, .tart)
+        let containerSlots = runtimeCapacity(engine, .appleContainer)
+        XCTAssertGreaterThan(tartSlots, 0)
+        XCTAssertGreaterThan(containerSlots, 0)
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        engine.etaStore.write(record(duration: 600, runtime: "appleContainer"))
+        let entries = [
+            queuedEntry(0, pool: "tart"),
+            queuedEntry(1, pool: "tart"),
+            queuedEntry(2, pool: "appleContainer"),
+        ]
+        await engine.statusBox.modify {
+            $0.queueDepth = 3
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+
+        let clear = try XCTUnwrap(status.queueClear)
+        let tartSeconds = 2 * 60 / Double(tartSlots)
+        let containerSeconds = 600 / Double(containerSlots)
+        XCTAssertEqual(clear.samples, 2)
+        XCTAssertEqual(clear.typicalDurationSeconds ?? -1, 330, accuracy: 0.001)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, max(tartSeconds, containerSeconds), accuracy: 0.001)
+    }
+
+    func testQueueClearFallsBackToOverallMeanWhenRuntimeHasTooFewSamples() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 2))
+        let slots = runtimeCapacity(engine, .tart)
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        engine.etaStore.write(record(duration: 600, runtime: "appleContainer"))
+        let entries = [
+            queuedEntry(0, pool: "tart"),
+            queuedEntry(1, pool: "tart"),
+            queuedEntry(2, pool: "appleContainer"),
+        ]
+        await engine.statusBox.modify {
+            $0.queueDepth = 3
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+
+        let clear = try XCTUnwrap(status.queueClear)
+        // appleContainer has only one sample (< minSamples), so it uses the overall mean (240s).
+        let tartSeconds = 2 * 60 / Double(slots)
+        let containerSeconds = 240 / Double(runtimeCapacity(engine, .appleContainer))
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, max(tartSeconds, containerSeconds), accuracy: 0.001)
+    }
+
+    // MARK: - Confidence
+
+    func testStatusConfidenceIsHighWithTightRecentSamplesAndMatchingRuntime() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        for duration in [58.0, 60, 62, 64] {
+            engine.etaStore.write(record(duration: duration))
+        }
+        let entries = [queuedEntry(0, pool: "tart"), queuedEntry(1, pool: "tart")]
+        await engine.statusBox.modify {
+            $0.queueDepth = 2
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+        let clear = try XCTUnwrap(status.queueClear)
+
+        XCTAssertEqual(clear.confidence, .high)
+    }
+
+    func testStatusConfidenceIsLowWithWideSampleSpread() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        for duration in [10.0, 20, 100, 200] {
+            engine.etaStore.write(record(duration: duration))
+        }
+        let entries = [queuedEntry(0, pool: "tart"), queuedEntry(1, pool: "tart")]
+        await engine.statusBox.modify {
+            $0.queueDepth = 2
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+        let clear = try XCTUnwrap(status.queueClear)
+
+        XCTAssertEqual(clear.confidence, .low)
+    }
+
+    func testStatusConfidenceDropsWhenTheNewestSampleIsStale() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        let stale = Date().addingTimeInterval(-20 * 86400)
+        for duration in [60.0, 61, 62, 63] {
+            engine.etaStore.write(record(duration: duration, capturedAt: stale))
+        }
+        let entries = [queuedEntry(0, pool: "tart"), queuedEntry(1, pool: "tart")]
+        await engine.statusBox.modify {
+            $0.queueDepth = 2
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+        let clear = try XCTUnwrap(status.queueClear)
+
+        XCTAssertEqual(clear.confidence, .low)
+    }
+
+    func testStatusConfidenceIsMediumWhenAQueuedRuntimeHasNoOwnSamples() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 2))
+        for duration in [58.0, 60, 62, 64] {
+            engine.etaStore.write(record(duration: duration, runtime: "tart"))
+        }
+        let entries = [queuedEntry(0, pool: "appleContainer"), queuedEntry(1, pool: "tart")]
+        await engine.statusBox.modify {
+            $0.queueDepth = 2
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+
+        XCTAssertEqual(status.queueClear?.confidence, .medium)
+    }
+
+    func testStatusConfidenceIsLowWhenMostSamplesHaveUnknownRuntime() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        for duration in [60.0, 61, 62] {
+            engine.etaStore.write(record(duration: duration, runtime: "bogus"))
+        }
+        let entries = [queuedEntry(0, pool: "tart"), queuedEntry(1, pool: "tart")]
+        await engine.statusBox.modify {
+            $0.queueDepth = 2
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+        let clear = try XCTUnwrap(status.queueClear)
+
+        XCTAssertEqual(clear.confidence, .low)
+    }
+
+    func testStatusConfidenceIsMediumWhenQueuedJobsHaveUnknownRuntime() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        for duration in [58.0, 60, 62, 64] {
+            engine.etaStore.write(record(duration: duration))
+        }
+        await engine.statusBox.modify { $0.queueDepth = 2 }
+
+        let status = try await engine.etaStatus()
+        let clear = try XCTUnwrap(status.queueClear)
+
+        XCTAssertEqual(clear.confidence, .medium)
+    }
+
     // MARK: - Ingest
 
     func testFinishedJobRecordsTimingAndProducesQueueClearEstimate() async throws {
@@ -160,6 +399,7 @@ final class FleetEngineETATests: XCTestCase {
 
         await engine.noteJobFinished(id: vm)
 
+        XCTAssertEqual(engine.finishedTimings.withLock { $0.first?.outcome }, .success)
         XCTAssertEqual(engine.etaStore.sampleCount(), 1)
         let sample = try XCTUnwrap(engine.etaStore.samples().first)
         XCTAssertEqual(sample.durationSeconds, 60, accuracy: 0.001)
@@ -171,6 +411,29 @@ final class FleetEngineETATests: XCTestCase {
         XCTAssertEqual(clear.typicalDurationSeconds ?? -1, 60, accuracy: 0.001)
         XCTAssertEqual(
             clear.estimatedClearSeconds ?? -1, 3 * 60 / Double(clear.effectiveJobCapacity), accuracy: 0.001)
+    }
+
+    func testFailedFinishedJobKeepsOutcomeButIsExcludedFromEstimate() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(eta: makeConfig(minSamples: 1), github: github)
+        github.queueDepth = 1
+        try await engine.reconcileOnce()
+        try await waitUntil(timeout: 10) { await engine.status().records.first?.phase == .ready }
+        let vm = await engine.status().records[0].id
+        let t0 = Date()
+        engine.noteJobCorrelation(
+            vm: vm,
+            JobCorrelation(runID: "7", jobID: "44", repository: "acme/widgets", enqueuedAt: t0, startedAt: t0 + 1))
+        github.jobOutcomes[44] = JobOutcome(result: .failure, startedAt: t0 + 1, completedAt: t0 + 3)
+
+        await engine.noteJobFinished(id: vm)
+
+        XCTAssertEqual(engine.finishedTimings.withLock { $0.first?.outcome }, .failure)
+        XCTAssertEqual(engine.etaStore.sampleCount(), 0)
+        await engine.statusBox.modify { $0.queueDepth = 3 }
+        let status = try await engine.etaStatus()
+        XCTAssertTrue(status.storeBuilt)
+        XCTAssertNil(status.queueClear)
     }
 
     func testEtaRebuildRestoresCapturedFinishedTimings() async throws {

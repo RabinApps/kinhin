@@ -8,13 +8,13 @@ import XCTest
 final class FleetETACardTests: XCTestCase {
     private func ready(
         samples: Int = 24, minSamples: Int? = 20, lookbackDays: Int? = 30, queueDepth: Int = 3,
-        capacity: Int = 8, estimate: Double? = 3 * 78 / 8
+        capacity: Int = 8, estimate: Double? = 3 * 78 / 8, confidence: ETAConfidence? = .high
     ) -> ETAStatus {
         ETAStatus(
             enabled: true, storeBuilt: true,
             queueClear: QueueClearETA(
                 samples: samples, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: queueDepth,
-                effectiveJobCapacity: capacity, estimatedClearSeconds: estimate),
+                effectiveJobCapacity: capacity, estimatedClearSeconds: estimate, confidence: confidence),
             samples: samples, minSamples: minSamples, lookbackDays: lookbackDays)
     }
 
@@ -72,7 +72,26 @@ final class FleetETACardTests: XCTestCase {
         XCTAssertEqual(info.subtitle, "From 24 finished jobs · last 30 days")
         XCTAssertEqual(info.headline, "≈ 29s to clear 3 queued jobs")
         XCTAssertEqual(info.hint, "Mean 1m 18s · median 1m 12s · 8 job slots")
+        XCTAssertEqual(info.confidence, "High confidence")
         XCTAssertNil(info.body)
+    }
+
+    func testConfidenceIndicatorReflectsTheEstimateLevel() throws {
+        XCTAssertEqual(try XCTUnwrap(FleetETACardInfo(status: ready(confidence: .low))).confidence, "Low confidence")
+        XCTAssertEqual(
+            try XCTUnwrap(FleetETACardInfo(status: ready(confidence: .medium))).confidence, "Medium confidence")
+        XCTAssertNil(
+            try XCTUnwrap(FleetETACardInfo(status: ready(confidence: nil))).confidence,
+            "an older daemon without a confidence field shows no indicator")
+    }
+
+    func testOtherStatesHaveNoConfidenceIndicator() throws {
+        let off = try XCTUnwrap(
+            FleetETACardInfo(status: ETAStatus(enabled: false, storeBuilt: false, queueClear: nil)))
+        let building = try XCTUnwrap(
+            FleetETACardInfo(status: ETAStatus(enabled: true, storeBuilt: true, queueClear: nil, samples: 12)))
+        XCTAssertNil(off.confidence)
+        XCTAssertNil(building.confidence)
     }
 
     func testReadyStateOmitsTheLookbackWindowWhenUnknown() throws {

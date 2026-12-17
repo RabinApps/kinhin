@@ -55,11 +55,16 @@ ETA: enabled, store not built, 0 of 20 finished jobs recorded, not enough sample
 ETA: enabled, store built, 12 of 20 finished jobs recorded, not enough samples for an estimate
 ```
 
-Once there are enough samples, the line shows the estimate:
+Once there are enough samples, the line shows the estimate, rounded to the
+nearest quarter second, and its confidence level:
 
 ```text
-ETA: 20 samples, 74.35 s typical, 71.0 s median — queue: 5 jobs, capacity: 8 jobs, 46.46875 s to clear
+ETA: 20 samples, 74.35 s typical, 71.0 s median — queue: 5 jobs, capacity: 8 jobs, 46.5 s to clear (confidence: medium)
 ```
+
+The CLI rounds `estimatedClearSeconds` to the nearest quarter second in both
+the text line and `--json`. The daemon payload keeps the unrounded value.
+Daemons that predate confidence omit the `(confidence: …)` suffix.
 
 `--json` includes the same sample fields even when the store is still building:
 
@@ -89,13 +94,16 @@ object:
     "medianDurationSeconds" : 71,
     "queueDepth" : 5,
     "effectiveJobCapacity" : 8,
-    "estimatedClearSeconds" : 46.46875
+    "estimatedClearSeconds" : 46.5,
+    "confidence" : "medium"
   }
 }
 ```
 
-`queueClear.estimatedClearSeconds` is absent when the queue is empty. A fresh
-store reports `storeBuilt: false`; this is not an error.
+`queueClear.estimatedClearSeconds` is absent when the queue is empty.
+`queueClear.confidence` is `low`, `medium` or `high` (see
+[Confidence](#confidence) below). A fresh store reports `storeBuilt: false`;
+this is not an error.
 
 ### Clear and rebuild
 
@@ -128,23 +136,68 @@ The card has four states:
 | Off | `Off` | `Set eta.enabled: true in config.yaml to record finished-job timings.` |
 | Store empty | `Store empty` | `No finished jobs recorded yet. Timings appear as jobs finish.` |
 | Building samples | `Building samples` | `12 of 20 finished jobs recorded`, then `The estimate appears once 20 finished jobs are recorded.` |
-| Ready | `From 24 finished jobs · last 30 days` | `≈ 29s to clear 3 queued jobs`, then `Mean 1m 18s · median 1m 12s · 8 job slots` |
+| Ready | `From 24 finished jobs · last 30 days` | `≈ 29s to clear 3 queued jobs`, then `Mean 1m 18s · median 1m 12s · 8 job slots`, then the confidence indicator (`High confidence`) |
 
 When the queue is empty in the ready state, the card says `Queue is empty —
 nothing to clear`. The counts in the card come from the same `samples`,
-`minSamples` and `lookbackDays` fields as the CLI JSON.
+`minSamples` and `lookbackDays` fields as the CLI JSON. An older daemon that
+does not report `confidence` shows no indicator.
 
 ## How the estimate is computed
 
 `kinhin eta status` needs at least `min_samples` finished-job samples within
-`lookback_days`. It reports the mean (typical) and median job duration, then:
+`lookback_days`. It reports the overall mean (typical) and median job duration.
+
+For the queue-clear estimate, queued jobs are grouped by runtime. A runtime
+uses its own mean duration when it has at least `min_samples` samples; otherwise
+it uses the overall mean. Each runtime uses its own job slots: its share of the
+instance cap (per-runtime caps in a mixed fleet, else the fleet cap) times
+`max(1, runners_per_vm)`. Jobs already running add their remaining work, so the
+estimate accounts for slots they still hold:
 
 ```text
-throughput = effective_job_capacity / typical_seconds
-estimated_clear_seconds = queue_depth / throughput
+remaining_running = max(0, typical_seconds - elapsed_seconds)
+                    (typical_seconds when the forge gave no start time)
+work = queued_jobs * typical_seconds + sum(remaining_running)
+clear_seconds = work / runtime_job_slots
 ```
 
-`effective_job_capacity` is `min(max_runners, max_concurrent)` times
-`max(1, runners_per_vm)`. The estimate uses the current queue depth and current
-capacity. It does not subtract time for jobs that are already running. When the
-queue is empty, or there are too few samples, `estimatedClearSeconds` is absent.
+The result is the largest `clear_seconds` across the runtimes that have queued
+jobs, since runtimes drain in parallel. When a runtime has queued jobs but no
+job slots, when the queue is empty, or when there are too few samples,
+`estimatedClearSeconds` is absent. `effectiveJobCapacity` reports the fleet's
+total job slots.
+
+Only successful finished jobs count as samples. Failed, cancelled, timed-out
+and skipped jobs are kept in the store with their outcome, but they do not
+count toward `samples` or the mean and median durations. Jobs whose forge
+did not report an outcome still count.
+
+## Confidence
+
+Every queue-clear estimate has a confidence level: `low`, `medium` or `high`.
+It is in `queueClear.confidence` in `--json`, in the `(confidence: …)` suffix
+of the status line, and as an indicator in the Fleet tab's ETA card. It does
+not change `estimatedClearSeconds`; it tells you how much to trust it.
+
+Three signals set the level, and the weakest signal decides it:
+
+- **Sample spread.** The middle half of the durations (the interquartile
+  range) divided by the median. Above `0.75` is low, above `0.35` is medium,
+  otherwise high. Fewer than two samples has no measurable spread and is low.
+- **Recency.** How old the newest sample is against `lookback_days`. Older
+  than half the lookback window is low, older than a quarter is medium,
+  otherwise high.
+- **Runtime mix.** Samples whose runtime is not a known runtime: more than a
+  quarter of them is low, any of them is medium. A queued runtime that has
+  fewer than `min_samples` own samples, and so uses the overall mean instead,
+  is also medium. Queued jobs with an unknown runtime count the same way.
+
+An estimate is low confidence when the durations vary widely, when the newest
+sample is stale, or when many samples have no known runtime. For example, if
+`lookback_days` is 30 and the newest sample is 20 days old, confidence is low.
+To raise confidence, let more finished jobs be recorded, set `min_samples`
+higher, or shorten `lookback_days` so the estimate uses fresher samples.
+
+Confidence is computed whenever `queueClear` is present, including when the
+queue is empty (the job-duration summary is still shown).

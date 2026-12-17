@@ -52,6 +52,7 @@ public enum TimingIngest {
             ),
             durationSeconds: duration,
             queueWaitSeconds: queueWait,
+            outcome: outcome?.result,
             steps: steps
         )
     }

@@ -21914,6 +21914,9 @@
         }
       }
     },
+    "High confidence" : {
+      "comment" : "Fleet ETA card confidence indicator when the queue-clear estimate has high confidence"
+    },
     "Highest density if a Docker provider already runs; amd64 via emulation with JIT/Go/Java/.NET caveats; shared kernel." : {
       "comment" : "Linux runtime comparison summary",
       "localizations" : {
@@ -28934,6 +28937,9 @@
         }
       }
     },
+    "Low confidence" : {
+      "comment" : "Fleet ETA card confidence indicator when the queue-clear estimate has low confidence"
+    },
     "macOS · Linux" : {
       "comment" : "Toolchain catalog: platforms an entry supports",
       "localizations" : {
@@ -29679,6 +29685,9 @@
           }
         }
       }
+    },
+    "Medium confidence" : {
+      "comment" : "Fleet ETA card confidence indicator when the queue-clear estimate has medium confidence"
     },
     "Memory (GB)" : {
       "comment" : "row in CapacityView",

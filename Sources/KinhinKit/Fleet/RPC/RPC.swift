@@ -218,8 +218,9 @@ public struct ETAStatus: Codable, Sendable, Equatable {
 }
 
 /// The queue-clear ETA estimate: effective job capacity, current queue depth,
-/// and the estimated wall-clock seconds to drain the queue when it is
-/// bounded by instance capacity and job throughput.
+/// and the estimated wall-clock seconds to drain the queue. The estimate uses
+/// each runtime's own finished-job samples and job slots and accounts for jobs
+/// already running.
 public struct QueueClearETA: Codable, Sendable, Equatable {
     /// Finished-job samples backing the estimate, or nil when the store is not
     /// usable yet (not enough samples).
@@ -231,6 +232,9 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
     /// Estimated seconds to clear the current queue at the current capacity,
     /// nil when the store has too few samples for a usable estimate.
     public let estimatedClearSeconds: Double?
+    /// How much to trust the estimate, from sample spread, recency and runtime
+    /// mix. Absent from daemons that predate the field.
+    public let confidence: ETAConfidence?
 
     public init(
         samples: Int,
@@ -238,7 +242,8 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
         medianDurationSeconds: Double?,
         queueDepth: Int,
         effectiveJobCapacity: Int,
-        estimatedClearSeconds: Double?
+        estimatedClearSeconds: Double?,
+        confidence: ETAConfidence? = nil
     ) {
         self.samples = samples
         self.typicalDurationSeconds = typicalDurationSeconds
@@ -246,6 +251,7 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
         self.queueDepth = queueDepth
         self.effectiveJobCapacity = effectiveJobCapacity
         self.estimatedClearSeconds = estimatedClearSeconds
+        self.confidence = confidence
     }
 }
 

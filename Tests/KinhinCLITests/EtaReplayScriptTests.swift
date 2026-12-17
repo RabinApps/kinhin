@@ -107,5 +107,8 @@ final class EtaReplayScriptTests: XCTestCase {
         XCTAssertNotNil(clear.typicalDurationSeconds)
         XCTAssertNotNil(clear.medianDurationSeconds)
         XCTAssertNotNil(clear.estimatedClearSeconds)
+        XCTAssertNotNil(clear.confidence, "the replay reports a confidence level for the estimate")
+        let finalText = try text("02-final", in: out)
+        XCTAssertTrue(finalText.contains("to clear (confidence: "), finalText)
     }
 }

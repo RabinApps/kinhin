@@ -15,6 +15,11 @@ struct FleetETACard: View {
                 if let hint = info.hint {
                     HintText(verbatim: hint)
                 }
+                if let confidence = info.confidence {
+                    Text(verbatim: confidence)
+                        .typeStyle(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if let body = info.body {
                     Text(verbatim: body)
                         .typeStyle(.body)

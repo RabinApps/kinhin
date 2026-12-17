@@ -117,7 +117,8 @@
                         forge: Self.forges[index % Self.forges.count],
                         runtime: Self.runtimes[index % Self.runtimes.count]),
                     durationSeconds: duration,
-                    queueWaitSeconds: 4)
+                    queueWaitSeconds: 4,
+                    outcome: .success)
                 store.write(record)
                 current.records.append(record)
                 current.nextIndex += 1
@@ -130,6 +131,7 @@
             let built = store.isBuilt
             let estimate: QueueClearETA?
             if samples >= settings.minSamples {
+                let all = store.samples()
                 let typical = store.typicalDuration()
                 let mean = typical?.mean
                 let median = typical?.median
@@ -139,13 +141,21 @@
                 } else {
                     clear = nil
                 }
+                let unknown = all.filter { RuntimeID(rawValue: $0.runtime) == nil }.count
+                let confidence = ETAConfidence.compute(
+                    durations: all.map(\.durationSeconds),
+                    latestSampleAt: all.map(\.capturedAt).max(),
+                    lookbackDays: store.config.lookbackDays,
+                    unknownRuntimeSamples: unknown,
+                    fallbackRuntimes: [])
                 estimate = QueueClearETA(
                     samples: samples,
                     typicalDurationSeconds: mean,
                     medianDurationSeconds: median,
                     queueDepth: settings.queueDepth,
                     effectiveJobCapacity: settings.capacity,
-                    estimatedClearSeconds: clear)
+                    estimatedClearSeconds: clear,
+                    confidence: confidence)
             } else {
                 estimate = nil
             }
