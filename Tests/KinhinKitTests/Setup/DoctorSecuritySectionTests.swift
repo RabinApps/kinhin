@@ -105,10 +105,21 @@ final class DoctorSecuritySectionTests: XCTestCase {
     func testAStrictVMTaskNeedsSoftnet() throws {
         var cfg = sharedConfig()
         cfg.tasks = [TaskDefinition(name: "nightly", run: "true")]
-        let section = try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false))
+        let section = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false, isMacOSHost: true))
         XCTAssertFalse(section.ok)
         cfg.tasks = [TaskDefinition(name: "nightly", run: "true", runtime: .container)]
-        XCTAssertTrue(try XCTUnwrap(DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false)).ok)
+        XCTAssertTrue(
+            try XCTUnwrap(
+                DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false, isMacOSHost: true)
+            ).ok)
+        // A Linux host has no Tart VM to boot, so the same strict task is refused rather than run: Softnet is not what
+        // it needs, and the section does not ask for it.
+        cfg.tasks = [TaskDefinition(name: "nightly", run: "true")]
+        XCTAssertTrue(
+            try XCTUnwrap(
+                DoctorReportBuilder.securitySection(config: cfg, softnetInstalled: false, isMacOSHost: false)
+            ).ok)
     }
 
     func testSharedFleetAdvisesAboutTheSharedNetwork() throws {

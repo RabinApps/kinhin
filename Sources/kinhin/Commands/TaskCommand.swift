@@ -73,7 +73,7 @@ enum TaskCommand {
 
     // MARK: - add
 
-    static func add(_ rest: [String], configURL: URL = Paths.config) throws {
+    static func add(_ rest: [String], configURL: URL = Paths.config, host: HostFacts = .current()) throws {
         let name = taskName(rest)
         guard let command = flag("--run", in: rest) else { fail("task add needs --run COMMAND", exit: .usage) }
         var draft = TaskDraft()
@@ -102,7 +102,7 @@ enum TaskCommand {
                 file: pairs(values(of: "--secret", in: rest), flag: "--secret"),
                 env: pairs(values(of: "--env-secret", in: rest), flag: "--env-secret"))
             let task = try draft.definition()
-            try TasksConfigEditor.add(task, to: configURL)
+            try TasksConfigEditor.add(task, to: configURL, host: host)
             if hasFlag("--json", in: rest) {
                 try emitJSON(task)
             } else {

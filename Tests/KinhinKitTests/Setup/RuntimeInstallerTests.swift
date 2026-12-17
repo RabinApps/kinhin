@@ -6,7 +6,7 @@ import XCTest
 final class RuntimeInstallerTests: XCTestCase {
     func testEveryToolHasAtLeastOneOptionWithACommandLine() {
         for tool in InstallableTool.allCases {
-            let options = RuntimeInstaller.options(for: tool)
+            let options = RuntimeInstaller.options(for: tool, host: .macOS())
             XCTAssertFalse(options.isEmpty, "\(tool)")
             for option in options {
                 XCTAssertFalse(option.commandLine.isEmpty)
@@ -14,21 +14,27 @@ final class RuntimeInstallerTests: XCTestCase {
             }
         }
         XCTAssertEqual(
-            RuntimeInstaller.options(for: .docker).map(\.id), ["docker-desktop", "docker-orbstack", "docker-colima"])
+            RuntimeInstaller.options(
+                for: .docker,
+                host: .macOS()
+            ).map(\.id), ["docker-desktop", "docker-orbstack", "docker-colima"])
     }
 
     func testCommandLineShowsTheExactCommands() {
-        let container = RuntimeInstaller.options(for: .appleContainer)[0]
+        let container = RuntimeInstaller.options(for: .appleContainer, host: .macOS())[0]
         XCTAssertEqual(
             container.commandLine, "brew install container && container system start --enable-kernel-install")
-        XCTAssertTrue(RuntimeInstaller.options(for: .tart)[0].commandLine.contains("brew install openai/tools/tart"))
+        XCTAssertTrue(
+            RuntimeInstaller.options(
+                for: .tart,
+                host: .macOS())[0].commandLine.contains("brew install openai/tools/tart"))
     }
 
     func testTartOptionInstallsSoftnetAndShowsTheRootStep() {
         // isolation: strict is the default and boots every VM behind Softnet,
         // so installing tart must install Softnet too — otherwise a newcomer's
         // macOS VMs never start.
-        let tart = RuntimeInstaller.options(for: .tart)[0]
+        let tart = RuntimeInstaller.options(for: .tart, host: .macOS())[0]
         XCTAssertTrue(tart.commands.contains(["brew", "install", "openai/tools/softnet"]))
         XCTAssertTrue(tart.commandLine.contains("brew install openai/tools/softnet"))
         // The privileged root step can't be silent, so it is shown, not run.
@@ -82,9 +88,14 @@ final class RuntimeInstallerTests: XCTestCase {
     func testInstallCommandsUseRealHomebrewNames() {
         // Verified against Homebrew: Apple container is a formula (not a
         // cask); Docker Desktop's cask is docker-desktop.
-        XCTAssertEqual(RuntimeInstaller.options(for: .appleContainer)[0].commands, [["brew", "install", "container"]])
         XCTAssertEqual(
-            RuntimeInstaller.options(for: .docker)[0].commands, [["brew", "install", "--cask", "docker-desktop"]])
+            RuntimeInstaller.options(
+                for: .appleContainer,
+                host: .macOS())[0].commands, [["brew", "install", "container"]])
+        XCTAssertEqual(
+            RuntimeInstaller.options(
+                for: .docker,
+                host: .macOS())[0].commands, [["brew", "install", "--cask", "docker-desktop"]])
     }
 
     func testInstallResolvesBrewToAnAbsolutePathAndRunsInOrder() async throws {
@@ -138,7 +149,7 @@ final class RuntimeInstallerTests: XCTestCase {
 
     func testUnsupportedHostFailsBeforeRunningAnything() async throws {
         let shell = FakeShell()
-        let option = try XCTUnwrap(RuntimeInstaller.options(for: .appleContainer).first)
+        let option = try XCTUnwrap(RuntimeInstaller.options(for: .appleContainer, host: .macOS()).first)
         let intel = HostFacts(
             arm64: false, memoryGB: 16,
             osVersion: OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0))
@@ -153,8 +164,12 @@ final class RuntimeInstallerTests: XCTestCase {
     }
 
     func testMethodNamesAreTheIDSuffix() {
-        XCTAssertEqual(RuntimeInstaller.options(for: .docker).map(\.method), ["desktop", "orbstack", "colima"])
-        XCTAssertEqual(RuntimeInstaller.options(for: .appleContainer).map(\.method), ["brew"])
+        XCTAssertEqual(
+            RuntimeInstaller.options(
+                for: .docker,
+                host: .macOS()
+            ).map(\.method), ["desktop", "orbstack", "colima"])
+        XCTAssertEqual(RuntimeInstaller.options(for: .appleContainer, host: .macOS()).map(\.method), ["brew"])
     }
 
     func testUnknownMethodListsTheValidOnes() {

@@ -14,7 +14,7 @@ final class DockerPlatformTests: XCTestCase {
     // MARK: - Config
 
     func testPlatformDefaultsToArm64() throws {
-        let cfg = try ConfigLoader.parse(base + "docker:\n  image: ci\n")
+        let cfg = try ConfigLoader.parse(base + "docker:\n  image: ci\n", host: .macOS())
         XCTAssertEqual(cfg.docker?.platform, .arm64)
     }
 
@@ -22,20 +22,24 @@ final class DockerPlatformTests: XCTestCase {
         for (raw, expected) in [
             ("linux/amd64", LinuxPlatform.amd64), ("amd64", .amd64), ("x86_64", .amd64), ("linux/arm64", .arm64),
         ] {
-            let cfg = try ConfigLoader.parse(base + "docker:\n  image: ci\n  platform: \"\(raw)\"\n")
+            let cfg = try ConfigLoader.parse(base + "docker:\n  image: ci\n  platform: \"\(raw)\"\n", host: .macOS())
             XCTAssertEqual(cfg.docker?.platform, expected, raw)
         }
     }
 
     func testUnknownPlatformIsRejected() {
-        XCTAssertThrowsError(try ConfigLoader.parse(base + "docker:\n  image: ci\n  platform: linux/riscv64\n")) {
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                base + "docker:\n  image: ci\n  platform: linux/riscv64\n",
+                host: .macOS())
+        ) {
             XCTAssertTrue("\($0)".contains("docker.platform"), "\($0)")
         }
     }
 
     func testContainerPlatformIsAccepted() throws {
         // Apple container runs linux/amd64 under Rosetta since #75 step 3 (see ContainerPlatformConfigTests).
-        let cfg = try ConfigLoader.parse(base + "container:\n  image: ci\n  platform: linux/amd64\n")
+        let cfg = try ConfigLoader.parse(base + "container:\n  image: ci\n  platform: linux/amd64\n", host: .macOS())
         XCTAssertEqual(cfg.container?.platform, .amd64)
     }
 
@@ -48,7 +52,7 @@ final class DockerPlatformTests: XCTestCase {
         var edited = try XCTUnwrap(snapshot.container)
         edited.cpus = 6
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let parsed = try ConfigLoader.parse(rewritten)
+        let parsed = try ConfigLoader.parse(rewritten, host: .macOS())
         XCTAssertEqual(parsed.container?.platform, .amd64, rewritten)
         XCTAssertEqual(parsed.container?.pools.map(\.platform), [.arm64, .amd64], rewritten)
     }
@@ -60,7 +64,7 @@ final class DockerPlatformTests: XCTestCase {
         var edited = try XCTUnwrap(snapshot.docker)
         edited.cpus = 6
         let rewritten = try GeneralConfigEditor.replace(field: .docker(edited), in: yaml)
-        XCTAssertEqual(try ConfigLoader.parse(rewritten).docker?.platform, .amd64, rewritten)
+        XCTAssertEqual(try ConfigLoader.parse(rewritten, host: .macOS()).docker?.platform, .amd64, rewritten)
     }
 
     func testSetDockerPlatformRoundTripsThroughTheFile() throws {
@@ -178,7 +182,7 @@ final class DockerPlatformTests: XCTestCase {
             clt: .ok(version: "27.0"), tartHealth: .healthy,
             tartList: [TartVM(name: "b", source: "s", status: "suspended", cpu: nil, memoryMB: nil)],
             config: .loaded(cfg), accountTokensStored: ["github": true], dockerHealth: .ready, dockerImages: ["ci"],
-            dockerImageArchitecture: imageArch
+            dockerImageArchitecture: imageArch, hostOS: .macOS
         ).compute()
         return status.checks.first { $0.id == "docker-image" }
     }

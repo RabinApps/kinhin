@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// A `container.pools` entry can mark itself the default (`default: true`, #170): that pool takes the jobs no pool's
 /// labels claim, ahead of the fewest-labels rule, which stays exactly as it was when no pool is marked.
@@ -34,7 +35,7 @@ final class ContainerPoolDefaultConfigTests: XCTestCase {
         """
 
     private func parse(_ container: String) throws -> KinhinConfig {
-        try ConfigLoader.parse(Self.head + container)
+        try ConfigLoader.parse(Self.head + container, host: .macOS())
     }
 
     private func invalidMessage(_ container: String, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -150,7 +151,7 @@ final class ContainerPoolDefaultConfigTests: XCTestCase {
         var edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
         edited.cpus = 3
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let container = try XCTUnwrap(ConfigLoader.parse(rewritten).container)
+        let container = try XCTUnwrap(ConfigLoader.parse(rewritten, host: .macOS()).container)
         XCTAssertEqual(container.defaultPool.name, "linux-large", rewritten)
         XCTAssertEqual(container.pool(named: "linux-large").image, "kinhin-ci-linux", rewritten)
         XCTAssertEqual(container.pool(named: "linux-large-android").image, "kinhin-ci-android", rewritten)

@@ -71,7 +71,7 @@ public struct DockerRuntime: Runtime {
     var cacheLayers: ToolchainCacheLayers?
 
     /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
-    var isMacOSHost = HostPlatform.hasMacRuntimes
+    var isMacOSHost = HostOS.current == .macOS
 
     /// Gives a container that did not ask for `strict` the settings of one (dropped capabilities, the firewall), on a
     /// Mac too. Only for a `shared` task: its user accepted the shared kernel, and nothing else is loosened.

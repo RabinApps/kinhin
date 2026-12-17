@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The host-runtime checklist row and doctor section: they appear only when
 /// a route targets `host`, carry the unisolated disclosure, and offer the
@@ -27,7 +28,8 @@ final class HostSetupStatusTests: XCTestCase {
                     name: "tahoe-base", source: "ghcr.io/cirruslabs/macos-tahoe-base:latest", status: "suspended",
                     cpu: nil, memoryMB: nil)
             ],
-            config: .loaded(config(hostRoute: hostRoute)), accountTokensStored: ["github": true], hostHealth: health
+            config: .loaded(config(hostRoute: hostRoute)), accountTokensStored: ["github": true], hostHealth: health,
+            hostOS: .macOS
         ).compute()
     }
 

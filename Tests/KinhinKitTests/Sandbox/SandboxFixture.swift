@@ -10,11 +10,9 @@ extension SandboxHost {
         home: String = "/Users/me", darwinTemp: String = "/var/f/T", darwinCache: String = "/var/f/C",
         supportDirectory: String = "/Users/me/support", detached: Bool = false
     ) -> SandboxHost {
-        var host = SandboxHost(
+        SandboxHost(
             home: home, darwinTemp: darwinTemp, darwinCache: darwinCache, supportDirectory: supportDirectory,
-            detached: detached)
-        host.isMacOS = true
-        return host
+            detached: detached, host: .macOS())
     }
 }
 
@@ -43,9 +41,8 @@ struct SandboxFixture {
     /// A Mac with everything installed.
     func requirements(missing: Set<String> = []) -> SandboxRequirements {
         let paths = ["node": "/opt/node/bin/node", "rg": "/opt/rg/bin/rg", "srt": srt, "sandbox-exec": "/usr/bin/x"]
-        var requirements = SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
-        requirements.isMacOS = true
-        return requirements
+        return SandboxRequirements(
+            shell: shell, locate: { missing.contains($0) ? nil : paths[$0] }, host: .macOS())
     }
 
     /// A Linux host with everything installed, `srt`'s seccomp helper included.
@@ -63,7 +60,8 @@ struct SandboxFixture {
             "node": "/opt/node/bin/node", "rg": "/usr/bin/rg", "srt": srt, "bwrap": "/usr/bin/bwrap",
             "socat": "/usr/bin/socat",
         ]
-        var requirements = SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        var requirements = SandboxRequirements(
+            shell: shell, locate: { missing.contains($0) ? nil : paths[$0] }, host: .macOS())
         requirements.isMacOS = false
         requirements.userID = userID
         return requirements

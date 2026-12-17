@@ -143,8 +143,15 @@ struct TokenKeySeal: Sendable {
         }
         watchdog.start()
         defer { finished.withLock { $0 = true } }
-        if let input { stdin.fileHandleForWriting.write(input) }
-        try stdin.fileHandleForWriting.close()
+        // A helper that exits before reading its input leaves the pipe broken. That is a failed tool, not a crash:
+        // SIGPIPE is ignored, so the write fails with EPIPE, and the result takes the same path as a non-zero exit.
+        _ = signal(SIGPIPE, SIG_IGN)
+        var inputDelivered = true
+        if let input {
+            do { try stdin.fileHandleForWriting.write(contentsOf: input) } catch { inputDelivered = false }
+        }
+        // Closing a pipe whose reader is gone can fail too; the process is still waited for below.
+        try? stdin.fileHandleForWriting.close()
         // Both streams are tiny (a key, a message), so reading them one after the other cannot fill a pipe.
         let output = stdout.fileHandleForReading.readDataToEndOfFile()
         let errorData = stderr.fileHandleForReading.readDataToEndOfFile()
@@ -152,6 +159,7 @@ struct TokenKeySeal: Sendable {
         try stderr.fileHandleForReading.close()
         process.waitUntilExit()
         let text = String(decoding: errorData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return Output(status: process.terminationStatus, output: output, errorText: text)
+        let status = !inputDelivered && process.terminationStatus == 0 ? 1 : process.terminationStatus
+        return Output(status: status, output: output, errorText: text)
     }
 }

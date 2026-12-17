@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `forge: buildkite` entries in `accounts:`.
 final class BuildkiteAccountConfigTests: XCTestCase {
@@ -10,7 +11,7 @@ final class BuildkiteAccountConfigTests: XCTestCase {
             labels: [macos]
             accounts:
             \(account)
-            """)
+            """, host: .macOS())
     }
 
     func testOrgAndClusterWithDefaultLabels() throws {

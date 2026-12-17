@@ -21,7 +21,7 @@ final class MacToolchainsTests: XCTestCase {
               - pattern: acme/widgets
                 toolchains:
             \(indented)
-            """)
+            """, host: .macOS())
     }
 
     func testManagedScriptCoversAllSectionsAndGuards() throws {
@@ -161,7 +161,7 @@ final class MacToolchainsTests: XCTestCase {
             projects:
               - pattern: acme/widgets
                 share_cache: true
-            """)
+            """, host: .macOS())
         XCTAssertTrue(cfg.sharesToolchainCache)
         let plain = try ConfigLoader.parse(
             """
@@ -170,7 +170,7 @@ final class MacToolchainsTests: XCTestCase {
                 forge: github
                 scope: "acme/widgets"
             labels: ["self-hosted"]
-            """)
+            """, host: .macOS())
         XCTAssertFalse(plain.sharesToolchainCache)
         XCTAssertFalse(RepoRoute.from(config: plain).cacheMount, "the route's mount is passed in, never derived")
         XCTAssertTrue(RepoRoute.from(config: cfg, cacheMount: true).cacheMount)

@@ -187,7 +187,7 @@ enum CommandResolver {
     }
 
     private static func unknownCommand(_ token: String) -> CLIError {
-        let pool = CommandCatalog.all.filter { !$0.hidden }.flatMap { [$0.name] + $0.aliases }
+        let pool = CommandCatalog.all().filter { !$0.hidden }.flatMap { [$0.name] + $0.aliases }
             .filter { !$0.hasPrefix("-") }
         var message = "unknown command '\(token)'"
         if let hint = suggestion(for: token, among: pool) { message += "; did you mean '\(hint)'?" }

@@ -2,6 +2,7 @@ import Synchronization
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 /// The App section's "Reset kinhin…" flow: the three gates (scope pick, plan
@@ -36,7 +37,7 @@ final class AppResetTests: MainWindowTestCase {
         model.resetPlanner = { scope in
             planned.append(scope)
             return try await ResetEverything.plan(
-                scope: scope, configURL: self.scratchConfig, supportRoot: self.supportRoot())
+                scope: scope, configURL: self.scratchConfig, supportRoot: self.supportRoot(), host: .macOS())
         }
 
         model.resetClicked()
