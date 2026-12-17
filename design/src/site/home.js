@@ -58,17 +58,20 @@ function playButton(parent, x, y, d = 64) {
   vec(parent, "M 0 0 L 18 11 L 0 22 Z", { x: x + d / 2 - 7, y: y + d / 2 - 11, stroke: P("#FFFFFF"), sw: 2 });
 }
 
-// "Used by", straight under the video: one centred row with the label and the logos, each 28 tall. A project's own logo
-// file is placed as it is: its colours on light pages, its white version on dark ones. Returns the bottom edge.
+// "Used by", straight under the video: the label, the logos underneath, each 28 tall, and a button to add one. The button is
+// beside the logos, or under them on a phone. A project's own logo file is placed as it is: its colours on light pages,
+// its white version on dark ones. Returns the bottom edge.
 function usedBy(f, x, y, w, small) {
-  const p = panel(f, "Used by", x, y, w, 76), gap = small ? 24 : 40;
-  const label = mono(p, "// USED BY", 0, 30, { size: small ? 12 : 12.5, color: K.a1, weight: 500, ls: 8, lh: 16 });
+  const p = panel(f, "Used by", x, y, w, small ? 178 : 126), gap = 32;
+  mono(p, "// USED BY", 0, 24, { size: small ? 12 : 12.5, color: K.a1, weight: 500, ls: 8, lh: 20, w, align: "CENTER" });
   const logos = USED_BY.map(([name, light, dark]) => {
     const img = figma.createImage(Uint8Array.from(atob(K === THEMES.dark ? dark : light), (c) => c.charCodeAt(0)));
-    return rect(p, 0, 24, 145, 28, { fill: { type: "IMAGE", imageHash: img.hash, scaleMode: "FIT" }, name: name + " logo" });
+    return rect(p, 0, 66, 145, 28, { fill: { type: "IMAGE", imageHash: img.hash, scaleMode: "FIT" }, name: name + " logo" });
   });
-  let at = (w - [label, ...logos].reduce((sum, n) => sum + n.width + gap, -gap)) / 2;
-  for (const n of [label, ...logos]) { n.x = at; at += n.width + gap; }
+  const add = button(p, "Add your logo here", 0, small ? 110 : 62, { w: 164, h: small ? 44 : 36 }), row = small ? logos : [...logos, add];
+  let at = (w - row.reduce((sum, n) => sum + n.width + gap, -gap)) / 2;
+  for (const n of row) { n.x = at; at += n.width + gap; }
+  if (small) add.x = (w - add.width) / 2;
   return y + p.height;
 }
 
@@ -169,7 +172,7 @@ function isolationIntro(f, x, y, w, h, size) {
 
 // ---- desktop ---------------------------------------------------------------------------------
 function desktop(themeName) {
-  const W = 1440, H = 3835, TOP = 140; // TOP: 72 under the header
+  const W = 1440, H = 3885, TOP = 140; // TOP: 72 under the header
   const f = pageFrame(`Home / Desktop / ${themeName}`, W, H, { gridH: H });
   // hero atmosphere
   glow(f, 720, 330, 1100, K.a1, K.glow, "hero glow"); glow(f, 1080, 260, 760, K.a2, K.glow * 0.9, "hero glow 2");
@@ -195,7 +198,7 @@ function desktop(themeName) {
   ], { title: "up and running", glow: true, name: "Install terminal" });
   installNotes(f, tm, x, 550, 14.5, "LEFT");
 
-  const vy = fd.y + fd.height + 120, iy = vy + 972, wy = iy + 578;
+  const vy = fd.y + fd.height + 120, iy = vy + 1022, wy = iy + 578;
   // launch video
   mono(f, "// LAUNCH VIDEO", 120, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   text(f, "Rebuilt from your repo, every release.", 120, vy + 28, { size: 40, weight: 700, ls: -3, w: 700 });
@@ -295,7 +298,7 @@ function tablet(themeName) {
   button(f, "Get started", 236, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 392, 470, { w: 140, h: 50 });
   const tm = codeBlock(f, M, 560, IW, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin setup repair tart", "#EAEEF6"], ["$ kinhin config init && kinhin auth set", "#EAEEF6"], ["$ kinhin image prepare && kinhin start", "#EAEEF6"], ["✓ fleet online", K.a1]], { title: "up and running", glow: true, name: "Install terminal" });
   const fy = installNotes(f, tm, M, IW, 16) + 56;
-  const fd = fleetPanel(f, M, fy, IW), vy = fd.y + fd.height + 80, iy = vy + 640; // each section below starts from the one above it
+  const fd = fleetPanel(f, M, fy, IW), vy = fd.y + fd.height + 80, iy = vy + 690; // each section below starts from the one above it
   mono(f, "// LAUNCH VIDEO", M, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   text(f, "Rebuilt from your repo, every release.", M, vy + 28, { size: 36, weight: 700, ls: -2.5, w: IW });
   const v = panel(f, "Video", M, vy + 100, IW, 360, { r: 20, fill: P(K.code) });
