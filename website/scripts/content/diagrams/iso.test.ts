@@ -101,10 +101,10 @@ test('moving jobs come from each forge in turn and are shared out evenly', () =>
       return { from, to, arrives: (((length * lap) / far + Number(delay)) % lap + lap) % lap }
     })
     const count = (key: 'from' | 'to') => [...new Set(jobs.map((j) => j[key]))].map((id) => jobs.filter((j) => j[key] === id).length)
-    assert.deepEqual([count('from'), count('to')], [[3, 3, 3, 3], [4, 4, 4]])
+    assert.deepEqual([count('from'), count('to')], [[3, 3, 3, 3, 3, 3, 3], [7, 7, 7]])
     for (const room of ['macos', 'linux', 'docker']) {
       const times = jobs.filter((j) => j.to === room).map((j) => j.arrives).sort((a, b) => a - b)
-      for (const [i, t] of times.entries()) assert.ok(Math.abs((i ? t - times[i - 1] : t + lap - times.at(-1)!) - lap / 4) < 0.3, `${room} at ${width}: ${times}`)
+      for (const [i, t] of times.entries()) assert.ok(Math.abs((i ? t - times[i - 1] : t + lap - times.at(-1)!) - lap / 7) < 0.3, `${room} at ${width}: ${times}`)
     }
   }
   assert.throws(() => draw(source.replace('jobs=kinhin', 'jobs=nobody'), 551), /jobs=nobody is not in the diagram/)

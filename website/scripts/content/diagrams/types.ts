@@ -26,7 +26,7 @@ export const ICONS = ['play', 'terminal', 'gear', 'phone', 'image', 'film', 'fol
 export type Icon = (typeof ICONS)[number]
 
 /** The marks that can lie on top of an isometric block (iso-draw.ts reads them from the Mac app's ForgeIcons). */
-export const LOGOS = ['github', 'gitlab', 'gitea', 'forgejo'] as const
+export const LOGOS = ['github', 'gitlab', 'gitea', 'forgejo', 'buildkite', 'azuredevops', 'bitbucket'] as const
 export type Logo = (typeof LOGOS)[number]
 
 /**

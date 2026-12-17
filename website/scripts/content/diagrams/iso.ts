@@ -136,13 +136,19 @@ function layout(spec: DiagramSpec, phone: boolean) {
 
 // ---------- links ----------
 
+/** Whether a piece stands on a floor, or on a floor inside it. */
+export const standsOn = (p: Piece, floor: Box): boolean => {
+  for (let z = p.zone; z; z = z.parent) if (z === floor) return true
+  return false
+}
+
 /** Runs every link along the grid: straight, with one bend, or through a trunk it shares with its neighbours. */
 function route(spec: DiagramSpec, pieces: Map<string, Piece>, floors: Map<string, Floor>): Link[] {
   const boxOf = (id: string): Box => {
     const p = pieces.get(id)
     if (p) return p
     const zone = floors.get(id) ?? fail(`a link names unknown part "${id}"`)
-    const inside = [...pieces.values()].filter((q) => q.zone === zone)
+    const inside = [...pieces.values()].filter((q) => standsOn(q, zone))
     return inside.length ? Object.assign(zone, around(inside)) : fail(`"${id}" is empty`)
   }
   const obstacles = [...pieces.values()].filter((p) => !p.node.under)
@@ -150,8 +156,8 @@ function route(spec: DiagramSpec, pieces: Map<string, Piece>, floors: Map<string
   for (const edge of spec.edges) {
     const [a, b] = [boxOf(edge.from), boxOf(edge.to)]
     const [[ax, ay], [bx, by]] = [centre(a), centre(b)]
-    const inA = (p: Piece) => p === a || p.zone === a
-    const inB = (p: Piece) => p === b || p.zone === b
+    const inA = (p: Piece) => p === a || standsOn(p, a)
+    const inB = (p: Piece) => p === b || standsOn(p, b)
     const clear = (path: Pt[]) =>
       segments(path).every((s) => obstacles.every((p) => inA(p) || inB(p) || !meet(strip(s, TRACK + 2), p))) &&
       links.every((l) => l.edge.from === edge.from || l.edge.to === edge.to || !segments(path).flatMap((s) => outside(s, a).flatMap((t) => outside(t, b))).some((s) => segments(l.path).some((t) => heading(...s)[1] === heading(...t)[1] && meet(strip(s, TRACK), strip(t, TRACK)))))
@@ -188,7 +194,7 @@ function route(spec: DiagramSpec, pieces: Map<string, Piece>, floors: Map<string
   }
   for (const l of links) {
     const n = l.path.length
-    if (!('node' in l.from)) gather(l, obstacles.filter((p) => p.zone === l.from))
+    if (!('node' in l.from)) gather(l, obstacles.filter((p) => standsOn(p, l.from)))
     else l.path[0] = cut(l.from as Piece, l.path[0], l.path[1])
     l.path[n - 1] = 'node' in l.to ? cut(l.to as Piece, l.path[n - 1], l.path[n - 2]) : edgeOf(l.to, l.path[n - 1], heading(l.path[n - 1], l.path[n - 2]))
   }
@@ -203,7 +209,7 @@ function cut(p: Piece, at: Pt, next: Pt): Pt {
   return [at[0] + STEP[d][0] * 34, at[1] + STEP[d][1] * 34]
 }
 
-/** A link out of a zone collects all its nodes: along its own line if that runs between them, else along a line in front of them. */
+/** A link out of a zone collects all its nodes, those of the zones inside it too: along its own line if that runs between them, else along a line in front of them. */
 function gather(l: Link, nodes: Piece[]): void {
   const d = heading(l.path[0], l.path[1])
   const i = d[1] === 'x' ? 0 : 1

@@ -6,6 +6,7 @@
  * globals.css moves them (.dg-job). A drawing that never runs still shows them standing along the track.
  */
 import { centre, f, fail, heading, type Link, meet, Pen, type Piece, type Pt, segments, strip } from './iso-draw.ts'
+import { standsOn } from './iso.ts'
 import { escapeXml } from './types.ts'
 
 /** World units a second, the seconds between two jobs, and a job's width and height. */
@@ -25,7 +26,7 @@ const reversed = (path: Pt[]) => [...path].reverse()
 /** The ways from each node a link collects to the link's end. */
 function waysIn(l: Link, pieces: Piece[]): { id: string; path: Pt[] }[] {
   if ('node' in l.from) return [{ id: (l.from as Piece).node.id, path: reversed(inside(reversed(l.path), l.from as Piece)) }]
-  return pieces.filter((p) => p.zone === l.from).map((p) => {
+  return pieces.filter((p) => standsOn(p, l.from)).map((p) => {
     const stub = l.stubs.find(([a]) => meet(strip([a, a], 1), { ...p, x: p.x - 1, y: p.y - 1, w: p.w + 2, d: p.d + 2 })) ?? fail(`"${p.node.id}" has no track for its jobs`)
     const end = stub[1]
     const onLink = meet(strip([end, end], 1), strip([l.path[0], l.path[1]], 1))

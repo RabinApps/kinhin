@@ -20,7 +20,7 @@ const OUT = join(design, "exports/site");
 // The logos the site shows in "Sponsored by" (website/src/data/sponsors.ts), as base64: [name, for light pages, for dark pages]
 const logo = (file) => readFileSync(join(design, "../website/public/sponsors", file)).toString("base64");
 const SPONSORS = [["SupDesk", logo("supdesk-on-light.png"), logo("supdesk-on-dark.png")]];
-const lib = `const SPONSORS = ${JSON.stringify(SPONSORS)};\nconst MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo"]))};\nconst ICONS = ${JSON.stringify(icons(["parallel", "clean", "clock", "shield", "forge", "screenshot", "video", "menubar"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
+const lib = `const SPONSORS = ${JSON.stringify(SPONSORS)};\nconst MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo", "buildkite", "azuredevops", "bitbucket"]))};\nconst ICONS = ${JSON.stringify(icons(["parallel", "clean", "clock", "shield", "forge", "screenshot", "video", "menubar"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
 
 // [file, call expression, theme, frame name, width]
 const PAGES = [

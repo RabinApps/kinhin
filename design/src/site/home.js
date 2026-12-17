@@ -77,8 +77,10 @@ function sponsoredBy(f, x, y, w, small) {
 
 // ---- fleet diagram: forges, kinhin and one clean room per job -----------------------------------
 const FORGES = ["GitHub", "GitLab", "Gitea", "Forgejo"];
+// Implemented but not tested against the real services (docs/forges.md): grey blocks on a tile of the forges' slab. [name, its mark]
+const EXPERIMENTAL = [["Buildkite", "buildkite"], ["Azure Pipelines", "azuredevops"], ["Bitbucket", "bitbucket"]];
 const ROOMS = [["macOS VM", "Tart", "macos"], ["Linux container", "apple/container", "linux"], ["Docker", "needs shared mode", "docker"]];
-const zone = (parent, s, x, y, role, align = "LEFT") => mono(parent, s, align === "RIGHT" ? x - 200 : x, y, { size: 12.5, color: ["#C4B5FD", "#3D8BFF", "#5B3FB8", "#1850C8"][(K === THEMES.dark ? 0 : 2) + (role === "forge" ? 0 : 1)], weight: 500, ls: 8, w: 200, align });
+const zone = (parent, s, x, y, role, align = "LEFT") => mono(parent, s, align === "RIGHT" ? x - 200 : x, y, { size: 12.5, color: role === "host" ? (K === THEMES.dark ? "#AAB6CF" : "#535C74") : ["#C4B5FD", "#3D8BFF", "#5B3FB8", "#1850C8"][(K === THEMES.dark ? 0 : 2) + (role === "forge" ? 0 : 1)], weight: 500, ls: 8, w: 200, align });
 
 // Dashes use the lightest face on the dark track and the mid face on the light one.
 const litFace = () => (K === THEMES.dark ? 0 : 1);
@@ -93,41 +95,46 @@ function fleetNotes(p, x, y, w, size) {
 // Jobs on their way along the tracks; the site moves them.
 const jobs = (d, at) => at.forEach(([x, y]) => d.box("Job", x - 7.5, y - 7.5, 0, 15, 15, 11, R.forge));
 
-// Each slab is a 2 x 2 square, with the Mac in front of the forges. big: room for wider labels.
+// One slab for every forge: the 2 x 2 square in front, and the experimental three behind it like a crown, on their own tile.
+// Every row has a track to the trunk along the slab's edge. The Mac is in front.
+// big: room for wider labels.
 function fleet(p, ox, oy, s, big) {
-  const lit = litFace(), d = iso(p, ox, oy, s), A = 116, M = 184, c0 = 45, c1 = 139, st = 92, rw = 66;
-  const mx = 190, my = 190, fm = A / 2, kx = mx + c0, ky = my + c0;
-  d.slab("Forges slab", 0, 0, A, A, 14);
-  d.slab("Link a", A, fm - 11, kx + 11 - A, 22, 8); d.slab("Link b", kx - 11, fm + 11, 22, my - fm - 11, 8);
+  const lit = litFace(), d = iso(p, ox, oy, s), W = 210, M = 184, c0 = 45, c1 = 139, st = 92, rw = 66;
+  const mx = 262, my = 266, fm = 98, F = 197, kx = mx + c0, ky = my + c0;
+  const ex = [[32, 32], [100, 32], [32, 100]];
+  d.slab("Forges slab", 0, 0, W, W, 14); d.roomFloor("Experimental", 8, 8, 116);
+  d.slab("Link a", W, fm - 11, kx + 11 - W, 22, 8); d.slab("Link b", kx - 11, fm + 11, 22, my - fm - 11, 8);
   d.slab("Your Mac slab", mx, my, M, M, 14);
   const cells = [[c1, c0, "x"], [c0, c1, "y"], [c1, c1, "x"]];
   cells.forEach(([x, y], i) => d.roomFloor(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw));
-  const fp = [[32, 32], [32, 84], [84, 32], [84, 84]];
-  const inn = [...fp.map(([x, y]) => [[x, y], [x, fm]]), [[32, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
+  const fp = [[111, 111], [111, 163], [163, 111], [163, 163]];
+  const inn = [...[32, 100, 111, 163].map((y) => [[y === 111 ? 111 : y === 163 ? 111 : 32, y], [F, y]]), [[F, 32], [F, 163]], [[F, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
   const out = [[[kx + 23, ky], [mx + c1 - 10, ky]], [[mx + st, ky], [mx + st, my + c1]], [[mx + st, my + c1], [mx + c1 - 10, my + c1]], [[kx, ky + 23], [kx, my + c1 - 10]]];
   d.tracks("Queue", inn); d.tracks("Jobs", out);
   d.flow("Queue", inn, R.forge[lit]); d.flow("Jobs", out, R.kinhin[lit]);
-  jobs(d, [[A + 30, fm], [kx, fm + 12], [kx, my - 10], [mx + st, ky + 20]]);
+  jobs(d, [[W + 30, fm], [kx, fm + 12], [kx, my - 10], [mx + st, ky + 20]]);
   fp.forEach(([x, y], i) => { d.box(FORGES[i], x - 16, y - 16, 0, 32, 32, 22, R.forge); d.mark(FORGES[i], x - 16, y - 16, 22, 32); });
+  ex.forEach(([x, y], i) => { d.box(EXPERIMENTAL[i][0], x - 16, y - 16, 0, 32, 32, 22, R.host); d.mark(EXPERIMENTAL[i][1], x - 16, y - 16, 22, 32); });
   d.tower(kx - 23, ky - 23, 46, 64);
   cells.forEach(([x, y, door], i) => d.room(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw, ROOMS[i][2], door));
   const at = (x, y, z, dx, dy, t, sub, al, size = 14) => { const [a, b] = d.pt(x, y, z); d.label(a + dx, b + dy, t, sub, al, size); };
-  at(16, 16, 22, 0, -26, "GitHub", "", "CENTER"); at(0, 66, 0, -8, -22, "GitLab", "", "RIGHT"); at(66, 0, 0, 8, -22, "Gitea", "", "LEFT");
-  at(A - 46, A, -14, -4, 4, "Forgejo", "", "RIGHT");
-  const ly = c0 + (big ? 45 : 62); // the side labels are tucked inwards so they fit the panel
+  at(95, 95, 22, 0, big ? -26 : -22, "GitHub", "", "CENTER"); at(95, 163, 22, -6, -18, "GitLab", "", "RIGHT"); at(163, 95, 22, 6, -18, "Gitea", "", "LEFT");
+  at(W - (big ? 60 : 96), W, -14, -4, 4, "Forgejo", "", "RIGHT");
+  at(16, 16, 22, 0, -26, "Buildkite", "", "CENTER"); at(82, 0, 0, 8, big ? -22 : -30, "Azure Pipelines", "", "LEFT"); at(0, 82, 0, -8, big ? -22 : -30, "Bitbucket", "", "RIGHT");
+  const ly = c0 + (big ? 45 : 84); // the side labels are tucked inwards so they fit the panel
   at(mx + M, my + ly, -14, 4, 4, ROOMS[0][0], ROOMS[0][1], "LEFT"); at(mx + ly + 20, my + M, -14, -4, 4, ROOMS[1][0], ROOMS[1][1], "RIGHT");
-  at(mx + M, my + M, -14, 0, 10, ROOMS[2][0], ROOMS[2][1], "CENTER");
+  at(mx + M, my + M, -14, 0, big ? 10 : 36, ROOMS[2][0], ROOMS[2][1], "CENTER");
   at(kx - 23, ky + 23, 64, -10, big ? -24 : -14, "kinhin", big ? "autoscales" : "", "RIGHT", 16);
 }
 
 // The kicker and the panel with the drawing and its notes. Returns the panel.
 function fleetPanel(f, x, y, w) {
-  const big = w > 500, s = big ? 1.45 : 0.95, pad = big ? 24 : 18, oy = big ? 60 : 56;
+  const big = w > 500, s = big ? 1.2 : 0.62, pad = big ? 24 : 18, oy = big ? 60 : 56;
   mono(f, "// PARALLEL JOBS, NOT A QUEUE", x, y, { size: big ? 12.5 : 12, color: K.a1, weight: 500, ls: 8 });
   const p = panel(f, "Fleet diagram", x, y + 28, w, 900, { r: big ? 20 : 18 });
-  fleet(p, w / 2 - (big ? 9 : 0), oy, s, big);
-  zone(p, "FORGES", pad, pad, "forge"); zone(p, "YOUR MAC", pad, oy + 190 * s + 2, "kinhin");
-  p.resize(w, fleetNotes(p, pad, Math.round(oy + 388 * s + 68), w - 2 * pad, 14) + pad);
+  fleet(p, pad + (big ? 270 : 158), oy, s, big);
+  zone(p, "FORGES", pad, pad, "forge"); zone(p, "EXPERIMENTAL", w - pad, pad, "host", "RIGHT"); // names the grey tile, as the site does zone(p, "YOUR MAC", pad, oy + 278 * s + 2, "kinhin");
+  p.resize(w, fleetNotes(p, pad, Math.round(oy + 500 * s + (big ? 68 : 94)), w - 2 * pad, 14) + pad);
   return p;
 }
 
