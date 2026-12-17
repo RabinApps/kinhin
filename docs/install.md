@@ -220,8 +220,6 @@ brew install openai/tools/tart
 # If `kinhin doctor` reports "INSTALLED BUT KILLED ON LAUNCH": the OpenAI-tap bottle is un-notarized
 # (openai/homebrew-tools#27) and Gatekeeper kills it. Reinstall to pull the current bottle:
 brew uninstall openai/tools/tart
-brew tap openai/tools
-brew trust openai/tools
 brew install openai/tools/tart
 ```
 

@@ -133,22 +133,12 @@ it in GitHub before attaching`, repeated every few seconds as `statistics poll f
   locally against the full group list, so `default` never matches `Default`, no scale set is
   ever created, and the listener keeps retrying with the same message.
 
-Name the group yourself, spelled byte-for-byte as GitHub spells it:
-
-```yaml
-accounts:
-  - name: github
-    forge: github
-    scope: your-org
-    scale_set:
-      name: kinhin
-      runner_group: "Default" # case-sensitive; GitHub's built-in group is "Default"
-```
+Name the group yourself, spelled byte-for-byte as GitHub spells it (see the `runner_group` example above).
 
 Read the spelling off your org's runner-groups page
 (<https://github.com/organizations/OWNER/settings/actions/runner-groups>) — `default`, `Default`
 and `DEFAULT` are three different answers to kinhin. Creating an _additional_ runner group needs
-the GitHub Team plan; on Free, the built-in `Default` is the only group there is, and it isthe right target for a first scale set.
+the GitHub Team plan; on Free, the built-in `Default` is the only group there is, and it is the right target for a first scale set.
 
 `scale_set:` is account-level config, so a fleet that is already running picks the change up only
 when the engine is rebuilt — restart the app (or the daemon) after editing it. (Routing, budget

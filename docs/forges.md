@@ -183,16 +183,7 @@ accounts:
   - name: ghes
     forge: github
     scope: "bigco"
-    instance: "https://github.example.com" # GHES base URL
-    labels: [] # unused for GitHub
-```
-
-```yaml
-accounts:
-  - name: ghec
-    forge: github
-    scope: "bigco"
-    instance: "https://acme.ghe.com" # GHEC data residency host
+    instance: "https://github.example.com" # GHES base URL, or https://acme.ghe.com for GHEC data residency
     labels: [] # unused for GitHub
 ```
 
