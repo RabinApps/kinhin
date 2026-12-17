@@ -76,6 +76,37 @@ A strict Apple container (and a Docker container on a Linux host) has its own ne
 public IPv4 addresses, with public DNS (`1.1.1.1`, `1.0.0.1`). What it does not cover is listed in
 [Security](security.md#known-limits).
 
+## The kernel of a strict container
+
+Kernel bugs often sit in features a CI job rarely needs, so a `strict` container's job is kept away from some of them:
+
+| Feature | Apple container | Docker (Linux host) |
+| --- | --- | --- |
+| New user namespaces | off | refused by seccomp |
+| `bpf()` | refused without `CAP_BPF` | refused by seccomp |
+| `io_uring` | off | refused by seccomp |
+| `perf_event_open`, kernel keyrings | **reachable** | refused by seccomp |
+
+Apple `container` applies no seccomp filter, so kinhin sets kernel arguments (`user.max_user_namespaces=0`,
+`kernel.unprivileged_bpf_disabled=1`, `kernel.io_uring_disabled=2`) that the job cannot change. On Docker the daemon's
+seccomp profile does it. kinhin checks this inside every `strict` container before using it, and deletes one whose kernel
+ignored the settings or whose Docker daemon runs with `seccomp-profile: unconfined`.
+
+In a `strict` Apple container, tools that build their own sandbox from user namespaces as a non-root user (Chromium
+without `--no-sandbox`, `bwrap`, rootless Podman) therefore fail. Use a Tart VM for those jobs, or `isolation: shared` for
+code you trust.
+
+`KernelSurfaceHostileLiveTests` makes these calls from a real container: let in under `shared`, refused under `strict`
+(December 17, Apple `container` 1.7.1 and Docker Desktop). No test can show that the code a job can still reach has no
+unknown bugs. A kernel exploit in a strict Apple container removes its firewall, and one under Docker reaches the host's
+kernel.
+
+## Image bakes are not strict
+
+`kinhin image prepare` and the bakes the fleet starts run your base image, provision script and tools without the limits
+`strict` puts on jobs: no firewall, and Softnet only with `tart_softnet: true`. A container bake also mounts the toolchain
+cache writable. Use base images and tools you trust.
+
 ## What strict does not change
 
 `strict` changes the runner boundary: one job per runner, Softnet for Tart VMs, no shared cache,
