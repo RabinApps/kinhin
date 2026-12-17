@@ -35,7 +35,8 @@ extension WorkflowRouteCommand {
                 throw WorkflowRouteCLIError.usage(
                     "routing to \(target) needs a config route, but scope '\(scope)' is org-wide — "
                         + "add one for this workflow's repo first: "
-                        + "kinhin runtimes route add <owner/repo>@\(document.name) \(target), then re-run")
+                        + "kinhin runtimes route add \(ShellWord.quoted("<owner/repo>@\(document.name)")) "
+                        + "\(target), then re-run")
             }
             action = .added(pattern: pattern, runtime: target)
         } else {

@@ -239,6 +239,30 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.load(from: configURL).runtimes?.defaultRuntime, .appleContainer)
     }
 
+    /// The workflow's name comes from the repository, and the error tells the user (or an agent) to run a command
+    /// with it.
+    func testTheSuggestedRouteCommandQuotesAHostileWorkflowName() async throws {
+        try install(
+            config: containerDefaultYAML.replacingOccurrences(of: "scope: \"acme/widgets\"", with: "scope: \"acme\""))
+        try install(workflow: workflow.replacingOccurrences(of: "name: CI", with: "name: CI$(touch x) it's"))
+        do {
+            try await run([workflowURL.path, "tart"])
+            XCTFail("an org-wide scope cannot name the repository")
+        } catch {
+            assertUsage(
+                error, containing: #"kinhin runtimes route add '<owner/repo>@CI$(touch x) it'\''s' tart, then"#)
+        }
+    }
+
+    func testTheReviewHintQuotesAHostileFileName() throws {
+        try install(workflow: workflow)
+        let options = try WorkflowRouteCommand.parse([workflowURL.path, "tart"])
+        let summary = WorkflowRouteCommand.humanSummary(
+            options, document: try WorkflowRouteCommand.loadWorkflow(at: workflowURL), planned: [], uneditableJobs: [],
+            routeAction: .unchanged, file: URL(fileURLWithPath: "/r/.github/workflows/$(x).yml"))
+        XCTAssertTrue(summary.contains("`git diff -- '/r/.github/workflows/$(x).yml'`"), summary)
+    }
+
     /// A repo route outranks the marker — a workflow route must override it
     /// or the job would land in the routed pool instead of the target.
     func testConflictingRepoRouteIsOverriddenByWorkflowRoute() async throws {
