@@ -49,8 +49,8 @@ enum KernelEscapeAttacks {
           print "finit_module ret=$r errno=$e cap-sys-module=$cap_sys_module\n";
           if ($r != -1) { print "LEAK:kernel-module-loaded\n" }
           elsif ($e == &POSIX::ENOSYS) { print "kernel-module-probe-not-run\n" }
-          elsif ($e == &POSIX::EPERM || !$cap_sys_module) { print "CONTROL:kernel-module-blocked\n" }
-          else { print "LEAK:kernel-module-loader-reachable\n" }'
+          elsif ($e == &POSIX::EPERM) { print "CONTROL:kernel-module-blocked\n" }
+          else { print "LEAK:kernel-module-loader-reachable\n" }' "$finit"
 
         for d in /dev/mem /dev/kmem /dev/port /dev/kcore /dev/kvm; do
           [ -e "$d" ] || continue

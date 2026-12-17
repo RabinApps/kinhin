@@ -44,7 +44,10 @@ final class StrictContainerHostileLiveTests: XCTestCase {
             print(output)
             XCTAssertFalse(
                 KernelEscapeAttacks.containerLeaks.contains { output.contains("LEAK:\($0)") }, output)
-            for control in KernelEscapeAttacks.containerControls {
+            // Apple's container kernel is built without modules, so there is no loader to refuse the job.
+            let noModules = output.contains("finit_module ret=-1 errno=38 ")
+            for control in KernelEscapeAttacks.containerControls
+            where !(noModules && control == "kernel-module-blocked") {
                 XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
             }
         } catch {
