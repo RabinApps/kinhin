@@ -49,7 +49,7 @@ enum CommandCatalog {
                     positionals: "[FILE]",
                     flags: [jsonFlag],
                     details: [
-                        "With FILE, validates that config instead of this Mac's default file.",
+                        "With FILE, validates that config instead of this \(HostPlatform.noun)'s default file.",
                         "Exits 3 when the config is invalid.",
                     ]),
                 CommandSpec(
@@ -74,7 +74,7 @@ enum CommandCatalog {
                     positionals: "[FILE]",
                     flags: [.bool("--force", "Overwrite FILE if it exists")],
                     details: [
-                        "To stdout without FILE (or with -). Tokens stay in this Mac's Keychain.",
+                        "To stdout without FILE (or with -). Tokens stay on this \(HostPlatform.noun).",
                         "One step over SSH: kinhin config export | ssh other-mac kinhin config import - --yes",
                     ]),
                 CommandSpec(
@@ -739,7 +739,8 @@ enum CommandCatalog {
                     flags: [
                         .value("--run", "COMMAND", "The command line or script to run (required)"),
                         .value("--cron", "EXPR", "Schedule as a cron expression, e.g. \"0 3 * * *\""),
-                        .value("--timezone", "ZONE", "IANA time zone for --cron (default: this Mac's)"),
+                        .value(
+                            "--timezone", "ZONE", "IANA time zone for --cron (default: this \(HostPlatform.noun)'s)"),
                         .value("--every", "DURATION", "Schedule as an interval, e.g. 6h (instead of --cron)"),
                         .value("--isolation", "TIER", "strict (default), shared or none"),
                         .value("--runtime", "NAME", "tart, container, docker or sandboxed"),
@@ -777,8 +778,8 @@ enum CommandCatalog {
                         "Scans a folder's manifests, or reads a script's shebang, extension and commands, and prints "
                             + "the suggested tasks: entry on stdout, with the tools it found and its warnings on stderr. It writes "
                             + "nothing.",
-                        "A runner VM sees no folder of this Mac: a script's text is inlined, and a folder without a git "
-                            + "remote becomes an unisolated task on this Mac.",
+                        "A runner VM sees no folder of this \(HostPlatform.noun): a script's text is inlined, and a folder without a git "
+                            + "remote becomes an unisolated task on this \(HostPlatform.noun).",
                     ]),
                 CommandSpec(
                     name: "check",
@@ -790,7 +791,7 @@ enum CommandCatalog {
                         jsonFlag,
                     ],
                     details: [
-                        "Runs on the task's own runner (VM, container, sandbox or this Mac) with a probe that looks "
+                        "Runs on the task's own runner (VM, container, sandbox or this \(HostPlatform.noun)) with a probe that looks "
                             + "for each tool it needs, then the task's script as written. It is a real run: side "
                             + "effects and all, with no retries.",
                         "Exit 0 when every tool was found and the run succeeded, 1 otherwise. PATH analyzes a file or "
@@ -1127,7 +1128,7 @@ enum CommandCatalog {
                 CommandSpec(
                     name: "test",
                     command: .workflow,
-                    summary: "Run a workflow locally on this Mac (host execution)",
+                    summary: "Run a workflow locally on this \(HostPlatform.noun) (host execution)",
                     positionals: "[FILE]",
                     flags: [
                         .value("--job", "NAME", "Run one job (its needs are not run)"),
@@ -1137,7 +1138,7 @@ enum CommandCatalog {
                     ],
                     details: [
                         "No VM, token or config: the YAML is parsed and jobs run sequentially in `needs` order, "
-                            + "each script step through bash directly on this Mac (not isolated). FILE defaults to "
+                            + "each script step through bash directly on this \(HostPlatform.noun) (not isolated). FILE defaults to "
                             + "the only workflow in .github/workflows.",
                         "Matrix jobs, other `uses:` actions and unsupported `if:` conditions are skipped and make "
                             + "the result partial: exit 1 unless --lenient. A failed job always exits 1.",

@@ -55,7 +55,7 @@ public enum TaskRuntimeProblem: Codable, Equatable, Sendable {
         case .invalidImageReference(let image):
             return "image '\(image)' is not an image reference"
         case .noRoom(let bindingConstraint):
-            return "this Mac has no room for the task's instance: \(bindingConstraint)"
+            return "this \(HostPlatform.noun) has no room for the task's instance: \(bindingConstraint)"
         case .sandboxUserArtifactsUnreadable(let detail):
             return "reading artifacts from the sandbox user failed: \(detail)"
         case .artifactCountMismatch(let received, let expected):

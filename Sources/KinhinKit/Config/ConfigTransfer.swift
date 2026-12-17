@@ -97,7 +97,8 @@ public enum ConfigTransfer {
             ? try String(contentsOf: configURL, encoding: .utf8) : nil
         var warnings: [String] = []
         if let tart = config.tartPath, !fileExists(tart) {
-            warnings.append("tart_path \(tart) does not exist on this Mac; fix or remove it after the import")
+            warnings.append(
+                "tart_path \(tart) does not exist on this \(HostPlatform.noun); fix or remove it after the import")
         }
         var accounts: [AccountStatus] = []
         var mayHaveToken: Set<String> = []
