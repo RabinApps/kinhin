@@ -282,7 +282,10 @@ struct TartRuntime: Runtime {
         // user, which has sudo, must not be one `su` away from them (stock Tart images give it a known password).
         // A single runner runs as that user, so there is nothing to protect and it is left alone. With
         // `runner_user_sudo` the runner users are root anyway; the lock is then moot but harmless.
-        var adminLock = runnerCount > 1 ? RunnerBootstrap.lockGuestAdminScript() + "\n" : ""
+        // Nor may they ask the guest agent to act as that user.
+        var adminLock =
+            runnerCount > 1
+            ? RunnerBootstrap.lockGuestAdminScript() + "\n" + RunnerBootstrap.stopGuestAgentScript() + "\n" : ""
         // Under `strict` the users also get no Docker group and no network path to each other.
         if route.isolation.mode == .strict, runnerCount > 1 {
             adminLock += RunnerBootstrap.strictSharedGuestPrefix(runnerCount: runnerCount)

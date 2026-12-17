@@ -67,7 +67,7 @@ extension RunnerBootstrap {
 
     /// Removes runner N's user and everything of it from a guest whose other runners keep working: its launchd domain
     /// is booted out (macOS, before the kill loop so a KeepAlive job cannot respawn), every process of the user is
-    /// killed (repeatedly, until none is left), its crontab, its System V IPC (Linux) and the files it owns in the
+    /// killed (repeatedly, until none is left), its crontab, its System V IPC and the files it owns in the
     /// shared directories and the agent directories are deleted, and then its account, group and home. Runs as the SSH
     /// user, which has `sudo`. It ends non-zero unless afterwards the user, its processes, its group and its files are
     /// gone, so the caller can delete the guest instead. A user that is already gone is success.
@@ -90,12 +90,15 @@ extension RunnerBootstrap {
                 pgrep -U "$uid" >/dev/null 2>&1
               fi
             }
-            # Linux: System V shared memory, semaphores and queues outlive their creator and are not files. ipcs names
-            # each owner, so this lists `KIND ID` of those owned by $1 (a name before the account is gone, the uid after).
+            # System V shared memory, semaphores and queues outlive their creator and are not files. ipcs names each
+            # owner, so this lists `KIND ID` of those owned by $1 (a name before the account is gone, the uid after).
+            # Linux prints the owner in the third column, macOS in the fifth.
+            owner=5; $linux && owner=3
             ipc_ids() {
               command -v ipcs >/dev/null 2>&1 || return 0
               for k in m s q; do
-                ipcs "-$k" 2>/dev/null | awk -v k="$k" -v o="$1" '$3 == o && $2 ~ /^[0-9]+$/ { print k, $2 }'
+                ipcs "-$k" 2>/dev/null \\
+                  | awk -v k="$k" -v o="$1" -v c="$owner" '$c == o && $2 ~ /^[0-9]+$/ { print k, $2 }'
               done
             }
             if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
@@ -120,25 +123,33 @@ extension RunnerBootstrap {
               dirs="/private/tmp /private/var/tmp /private/var/folders /Users/Shared /Library /private/var/at /private/var/db /private/var/protected /private/var/OOPJit /System/Library/AssetsV2 /opt /usr/local"
             fi
             for d in $dirs; do
-              [ -d "$d" ] && find "$d" -xdev -uid "$uid" -delete >/dev/null 2>&1
+              [ -d "$d" ] || continue
+              # macOS: a user can lock its own files. `find -delete` as root unlocks each one as it gets to it, but that
+              # is a directory's contents before the directory, so what is in a locked one would stay.
+              $linux || find "$d" -xdev -uid "$uid" -exec chflags -h nouchg,nouappnd {} + >/dev/null 2>&1
+              find "$d" -xdev -uid "$uid" -delete >/dev/null 2>&1
             done
             rm -f "/etc/sudoers.d/$u"
+            ipc_ids "$u" | while read -r k id; do ipcrm "-$k" "$id" >/dev/null 2>&1; done
             if $linux; then
-              ipc_ids "$u" | while read -r k id; do ipcrm "-$k" "$id" >/dev/null 2>&1; done
               userdel -r -f "$u" >/dev/null 2>&1 || true
               getent group "$u" >/dev/null 2>&1 && groupdel "$u" >/dev/null 2>&1
             else
               home="$(dscl . -read "/Users/$u" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')"
               dscl . -delete "/Users/$u" >/dev/null 2>&1 || true
               dscl . -delete "/Groups/$u" >/dev/null 2>&1 || true
-              [ -n "$home" ] && [ "$home" = "/Users/$u" ] && rm -rf "$home"
+              if [ -n "$home" ] && [ "$home" = "/Users/$u" ]; then
+                chflags -R -P nouchg,nouappnd "$home" >/dev/null 2>&1
+                rm -rf "$home"
+              fi
             fi
             id "$u" >/dev/null 2>&1 && exit 1
             alive && exit 1
+            # Its IPC, which the files check below cannot see.
+            [ -z "$(ipc_ids "$uid")" ] || exit 1
             if $linux; then
-              # The same places the deletion covered, the user's group and its IPC, which the files check cannot see.
+              # The same places the deletion covered, and the user's group.
               getent group "$u" >/dev/null 2>&1 && exit 1
-              [ -z "$(ipc_ids "$uid")" ] || exit 1
               # shellcheck disable=SC2086
               [ -z "$(find /home $dirs -xdev -uid "$uid" -print -quit 2>/dev/null)" ] || exit 1
             else

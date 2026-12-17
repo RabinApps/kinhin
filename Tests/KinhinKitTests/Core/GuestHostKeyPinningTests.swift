@@ -43,6 +43,44 @@ final class GuestHostKeyPinningTests: XCTestCase {
             fallbackMarker: dir.appendingPathComponent("marker"))
     }
 
+    // MARK: - A stopped agent
+
+    /// A daemon that restarts while a shared guest registers finds its agent stopped. The VM it pinned stays usable,
+    /// strictly checked against that pin, without waiting out the window and without a false "unverified" mark.
+    func testAPinnedVMWhoseAgentIsStoppedKeepsItsPin() async throws {
+        let dir = try tempDirectory()
+        let shell = FakeShell()
+        shell.defaultResult = ShellResult(exitCode: 1, stdout: "", stderr: "no agent")
+        let tart = try TartController(configuredPath: "/usr/bin/true", shell: shell)
+        try await executor(shell, dir).pinHostKey(vm: "kinhin-1", publicKey: key)
+
+        let restarted = executor(shell, dir)
+        let started = Date()
+        try await GuestHostKeyPinning.pin(
+            vm: "kinhin-1", tart: tart, ssh: restarted, softnet: true, window: 60, interval: .seconds(1),
+            required: true)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 30, "the window was waited out")
+        XCTAssertNil(GuestHostKeyPinning.recordedFallback(marker: dir.appendingPathComponent("marker")))
+        _ = try await restarted.exec(vm: "kinhin-1", user: "admin", ip: "10.0.0.2", script: "true", timeout: 5)
+        let argv = try XCTUnwrap(shell.calls.last).joined(separator: " ")
+        XCTAssertTrue(argv.contains("StrictHostKeyChecking=yes"), argv)
+    }
+
+    func testAnUnpinnedVMWhoseAgentIsStoppedIsStillRefusedUnderStrict() async throws {
+        let dir = try tempDirectory()
+        let shell = FakeShell()
+        shell.defaultResult = ShellResult(exitCode: 1, stdout: "", stderr: "no agent")
+        let tart = try TartController(configuredPath: "/usr/bin/true", shell: shell)
+        do {
+            try await GuestHostKeyPinning.pin(
+                vm: "kinhin-1", tart: tart, ssh: executor(shell, dir), softnet: true, window: 0,
+                interval: .milliseconds(1), required: true)
+            XCTFail("a VM without a pin was accepted")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("isolation: strict"), error.localizedDescription)
+        }
+    }
+
     // MARK: - Parsing and the guest script
 
     func testParseHostKeyTakesTheEd25519LineAndDropsTheComment() {

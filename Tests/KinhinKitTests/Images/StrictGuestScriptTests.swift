@@ -228,8 +228,19 @@ final class StrictGuestScriptTests: XCTestCase {
     // MARK: - Reaping a user
 
     /// A macOS guest with user `kinhin-r2`, uid 602, whose processes die after `kills` signals (nil: never).
-    private func macGuest(userExists: Bool = true, kills: Int?) throws {
+    /// `ipcOwner` is the owner `ipcs -m` shows for one shared-memory segment (id 77), in macOS's own column order.
+    private func macGuest(userExists: Bool = true, kills: Int?, ipcOwner: String? = nil) throws {
         try stubSudo()
+        try stub("ipcrm", "[ \"$1 $2\" = '-m 77' ] && touch \"\(state.path)/ipc-removed\"; exit 0")
+        try stub(
+            "ipcs",
+            """
+            [ "$1" = -m ] || exit 0
+            [ -f "\(state.path)/ipc-removed" ] && exit 0
+            echo 'T     ID     KEY        MODE       OWNER    GROUP'
+            echo 'Shared Memory:'
+            \(ipcOwner.map { "echo 'm     77 0x006b696e --rw-rw-rw- \($0)    staff'" } ?? "true")
+            """)
         try stub("uname", "echo Darwin")
         try stub("sleep", "true")
         try stub(
@@ -259,6 +270,7 @@ final class StrictGuestScriptTests: XCTestCase {
         try stub("crontab", "true")
         try stub("find", "true")
         try stub("rm", "true")
+        try stub("chflags", "true")
         try stub(
             "dscl",
             """
@@ -290,6 +302,49 @@ final class StrictGuestScriptTests: XCTestCase {
                 },
                 "\(dir) is not in the final check\n\(result.log)")
         }
+    }
+
+    /// `find -delete` as root takes `uchg` off a file, but not off the directory around it before it goes in, so a file
+    /// in a locked directory stayed, and the failed check cost the sibling its guest.
+    func testFilesAreUnlockedBeforeTheSweepDeletesThem() throws {
+        try macGuest(kills: 1)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        for directory in ["/private/tmp", "/private/var/tmp", "/private/var/folders"] {
+            let unlock = try XCTUnwrap(
+                result.log.firstIndex {
+                    $0.hasPrefix("find \(directory) -xdev -uid 602 -exec chflags -h nouchg,nouappnd")
+                }, "\(directory) is not unlocked\n\(result.log)")
+            let delete = try XCTUnwrap(
+                result.log.firstIndex { $0.hasPrefix("find \(directory) -xdev -uid 602 -delete") }, "\(result.log)")
+            XCTAssertLessThan(unlock, delete)
+        }
+        let home = try XCTUnwrap(
+            result.log.firstIndex { $0 == "chflags -R -P nouchg,nouappnd /Users/kinhin-r2" }, "\(result.log)")
+        let remove = try XCTUnwrap(result.log.firstIndex { $0 == "rm -rf /Users/kinhin-r2" }, "\(result.log)")
+        XCTAssertLessThan(home, remove)
+    }
+
+    /// System V shared memory outlives its creator on macOS too, and no file check can see it.
+    func testTheMacUsersSysVSharedMemoryIsRemoved() throws {
+        try macGuest(kills: 1, ipcOwner: "kinhin-r2")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertTrue(result.log.contains("ipcrm -m 77"), "\(result.log)")
+    }
+
+    func testAMacSiblingsSharedMemoryIsLeftAlone() throws {
+        try macGuest(kills: 1, ipcOwner: "kinhin-r1")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        XCTAssertFalse(result.log.contains { $0.hasPrefix("ipcrm") }, "\(result.log)")
+    }
+
+    func testMacSharedMemoryThatSurvivesFailsTheReap() throws {
+        // Once the account is gone `ipcs` names the owner by number.
+        try macGuest(kills: 1, ipcOwner: "602")
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertNotEqual(result.status, 0, "an IPC object left behind is a leak to the next user of the id")
     }
 
     func testAUserThatIsAlreadyGoneIsSuccess() throws {

@@ -224,7 +224,7 @@ final class TelemetryImageCacheDiskTests: XCTestCase {
             "kinhin-1": ProcessSample(rssMB: 100, cpuSeconds: 1), "kinhin-2": ProcessSample(rssMB: 100, cpuSeconds: 1),
         ]
         let sampler = UsageSampler(
-            tart: tart, shell: FakeShell(), tartMemoryMB: { 4096 }, minInterval: .milliseconds(0))
+            tart: tart, ssh: FakeSSH(), shell: FakeShell(), tartMemoryMB: { 4096 }, minInterval: .milliseconds(0))
         let records = [
             VMRecord(id: "kinhin-1", phase: .ready, createdAt: Date()),
             VMRecord(id: "kinhin-2", phase: .ready, createdAt: Date()),
@@ -236,7 +236,7 @@ final class TelemetryImageCacheDiskTests: XCTestCase {
 
         tart.failList = true
         let failed = await UsageSampler(
-            tart: tart, shell: FakeShell(), tartMemoryMB: { 4096 }, minInterval: .milliseconds(0)
+            tart: tart, ssh: FakeSSH(), shell: FakeShell(), tartMemoryMB: { 4096 }, minInterval: .milliseconds(0)
         ).snapshot(for: records)
         XCTAssertNotNil(failed.byInstance["kinhin-1"]?.memoryUsedMB)
         XCTAssertNil(failed.byInstance["kinhin-1"]?.diskUsedGB)

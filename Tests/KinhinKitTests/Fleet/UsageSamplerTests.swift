@@ -10,7 +10,13 @@ private final class CountingTart: TartControlling, Sendable {
     /// CPU seconds added per `processSamples` call (0 = flat).
     func setCPUStep(_ step: Double) { state.withLock { $0.cpuStep = step } }
     func setGuestMB(_ mb: Int?) { state.withLock { $0.guestMB = mb } }
-    func guestMemoryUsedMB(of name: String) async -> Int? { state.withLock { $0.guestMB } }
+    private let memoryReads = Mutex<[String]>([])
+    /// The VMs whose memory was read through the guest agent.
+    var agentReads: [String] { memoryReads.withLock { $0 } }
+    func guestMemoryUsedMB(of name: String) async -> Int? {
+        memoryReads.withLock { $0.append(name) }
+        return state.withLock { $0.guestMB }
+    }
     var calls: Int { state.withLock { $0.calls } }
     func hold() { state.withLock { $0.release = false } }
     func release() { state.withLock { $0.release = true } }
@@ -37,7 +43,8 @@ private final class CountingTart: TartControlling, Sendable {
 final class UsageSamplerTests: XCTestCase {
     private func makeSampler(_ tart: CountingTart, minInterval: Duration = .milliseconds(0)) -> UsageSampler {
         UsageSampler(
-            tart: tart, shell: FakeShell(), tartMemoryMB: { 4096 }, minInterval: minInterval, maxStale: .seconds(30))
+            tart: tart, ssh: FakeSSH(), shell: FakeShell(), tartMemoryMB: { 4096 }, minInterval: minInterval,
+            maxStale: .seconds(30))
     }
 
     private let records = [VMRecord(id: "kinhin-1", phase: .ready, createdAt: Date())]
@@ -76,7 +83,7 @@ final class UsageSamplerTests: XCTestCase {
         let tart = CountingTart()
         tart.setGuestMB(1800)
         let sampler = UsageSampler(
-            tart: tart, shell: FakeShell(), tartMemoryMB: { 8192 }, tartCPUCount: { 4 },
+            tart: tart, ssh: FakeSSH(), shell: FakeShell(), tartMemoryMB: { 8192 }, tartCPUCount: { 4 },
             minInterval: .milliseconds(0), maxStale: .milliseconds(0))
         _ = await sampler.snapshot(for: records)
         tart.setCPUStep(1000)  // far more than the wall time: must clamp
@@ -89,6 +96,60 @@ final class UsageSamplerTests: XCTestCase {
         let sampler = makeSampler(CountingTart())
         let snapshot = await sampler.snapshot(for: records)
         XCTAssertEqual(snapshot.byInstance["kinhin-1"]?.memoryUsedMB, 512)
+    }
+
+    private func tartRecord(_ id: String, runners: Int?, ip: String? = "192.168.64.5") -> VMRecord {
+        var record = VMRecord(id: id, phase: .ready)
+        record.runtimeID = .tart
+        record.runners = runners
+        record.ip = ip
+        return record
+    }
+
+    /// 65536 pages of 16 KiB.
+    private let oneGigabyte = ShellResult(exitCode: 0, stdout: "16384\nPages active: 65536.\n", stderr: "")
+
+    func testASharedGuestIsReadOverPinnedSSHAndTheOthersThroughTheAgent() async throws {
+        let tart = CountingTart()
+        tart.setGuestMB(1800)
+        let ssh = FakeSSH()
+        ssh.pinnedResult = oneGigabyte
+        try await ssh.pinHostKey(vm: "kinhin-shared", publicKey: "ssh-ed25519 AAAA")
+        let sampler = UsageSampler(tart: tart, ssh: ssh, shell: FakeShell(), tartMemoryMB: { 4096 })
+        let snapshot = await sampler.snapshot(for: [
+            tartRecord("kinhin-shared", runners: 2), tartRecord("kinhin-one", runners: 1),
+            tartRecord("kinhin-old", runners: nil),
+        ])
+        XCTAssertEqual(snapshot.byInstance["kinhin-shared"]?.memoryUsedMB, 1024)
+        XCTAssertEqual(snapshot.byInstance["kinhin-one"]?.memoryUsedMB, 1800)
+        XCTAssertEqual(tart.agentReads.sorted(), ["kinhin-old", "kinhin-one"], "the stopped agent is never asked")
+        XCTAssertEqual(
+            ssh.pinnedExecs,
+            [
+                .init(
+                    vm: "kinhin-shared", user: "admin", ip: "192.168.64.5", script: TartController.guestMemoryScript,
+                    shell: .plain, timeout: 5)
+            ])
+        XCTAssertTrue(ssh.scripts.isEmpty, "never over a connection that may be unverified")
+    }
+
+    func testASharedGuestWithoutAPinAnAddressOrAnAnswerFallsBackToHostRSS() async throws {
+        let tart = CountingTart()
+        tart.setGuestMB(1800)
+        let ssh = FakeSSH()
+        ssh.pinnedResult = ShellResult(exitCode: 255, stdout: "", stderr: "Host key verification failed.")
+        for vm in ["kinhin-noip", "kinhin-wrong"] { try await ssh.pinHostKey(vm: vm, publicKey: "ssh-ed25519 AAAA") }
+        let sampler = UsageSampler(tart: tart, ssh: ssh, shell: FakeShell(), tartMemoryMB: { 4096 })
+        let snapshot = await sampler.snapshot(for: [
+            tartRecord("kinhin-nopin", runners: 2), tartRecord("kinhin-noip", runners: 2, ip: nil),
+            tartRecord("kinhin-wrong", runners: 2),
+        ])
+        for id in ["kinhin-nopin", "kinhin-noip", "kinhin-wrong"] {
+            XCTAssertEqual(snapshot.byInstance[id]?.memoryUsedMB, 512, id)
+        }
+        XCTAssertEqual(ssh.pinnedExecs.map(\.vm), ["kinhin-wrong"])
+        XCTAssertTrue(ssh.scripts.isEmpty)
+        XCTAssertTrue(tart.agentReads.isEmpty)
     }
 
     func testAFreshSnapshotCostsNoSample() async {
@@ -115,7 +176,7 @@ final class UsageSamplerTests: XCTestCase {
         // second one carries the counter delta (a non-zero maxStale would
         // serve the previous snapshot while refreshing in the background).
         let sampler = UsageSampler(
-            tart: CountingTart(), shell: shell, tartMemoryMB: { 4096 },
+            tart: CountingTart(), ssh: FakeSSH(), shell: shell, tartMemoryMB: { 4096 },
             minInterval: .milliseconds(0), maxStale: .milliseconds(0),
             makeContainer: { ContainerManager(tool: $0, shell: $1, binary: "/usr/bin/container") })
         var record = VMRecord(id: "kinhin-c", phase: .ready, createdAt: Date())

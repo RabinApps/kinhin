@@ -30,6 +30,8 @@ public enum TartError: LocalizedError {
     case missingBinary(path: String)
     case commandFailed(what: String, stderr: String)
     case ipNotFound(vm: String)
+    /// The VM's SSH host key was never verified, and this connection is only made to a verified one.
+    case hostKeyNotPinned(vm: String)
 
     public var errorDescription: String? {
         switch self {
@@ -40,6 +42,8 @@ public enum TartError: LocalizedError {
             return "tart \(what) failed: \(stderr.prefix(400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
+        case .hostKeyNotPinned(let vm):
+            return "no pinned SSH host key for VM '\(vm)'; not connecting to a VM that cannot be verified"
         }
     }
 }

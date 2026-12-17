@@ -315,10 +315,13 @@ public struct ToolchainAdd: Sendable {
 
 public enum ToolchainAddError: Error, Equatable, LocalizedError {
     case usage(String)
+    /// A running instance kinhin cannot install on, and why.
+    case unreachable(String)
 
     public var errorDescription: String? {
         switch self {
         case .usage(let message): return message
+        case .unreachable(let why): return "\(why); it gets the tools when it is replaced from the updated image"
         }
     }
 }

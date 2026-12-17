@@ -277,7 +277,7 @@ public final class FleetEngine: Sendable {
         self.runtimesByRuntime = runtimes
         self.containerPoolRuntimes = containerPoolRuntimes
         self.usageSampler = UsageSampler(
-            tart: tart, shell: shell, tartMemoryMB: { [config] in config.vm.memoryGB * 1024 },
+            tart: tart, ssh: ssh, shell: shell, tartMemoryMB: { [config] in config.vm.memoryGB * 1024 },
             tartCPUCount: { [config] in config.vm.cpuCount })
         self.runtime = runtimes[Capacity.primaryRuntime(of: config)] ?? tartRuntime
         self.config = config
