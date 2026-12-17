@@ -6,8 +6,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // run_worker_first sends release snapshots (/v0.0.1-beta-6/…) through worker.ts, which maps page URLs to their .html files and
   // negotiates markdown. Wrangler patterns only support `*`, so this is /v*; worker.ts passes anything that is not a listed
-  // version straight to OpenNext. Snapshot directories are public/v[0-9]*/ (scripts/build-site.sh).
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*"] },
+  // version straight to OpenNext. /cdn-cgi/* is there so that worker.ts can refuse it (isPlatformPath). Snapshot directories are public/v[0-9]*/ (scripts/build-site.sh).
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*", "/cdn-cgi/*"] },
   "observability": { "enabled": true },
   "routes": [{ "pattern": "kinhin.dev", "custom_domain": true }],
 
@@ -20,7 +20,7 @@
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "dev.kinhin.dev", "custom_domain": true }],
-      "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*"] },
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*", "/cdn-cgi/*"] },
       "observability": { "enabled": true },
       "vars": { "SITE_ENV": "dev", "REQUIRE_ACCESS": "true" }
     }
