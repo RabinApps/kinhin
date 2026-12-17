@@ -57,7 +57,9 @@ func offerTokenEncryption(
     else { return }
     do {
         switch try turnOn() {
-        case .sealed: print("key sealed to this host with systemd-creds")
+        case .sealed:
+            print("key sealed to this host with systemd-creds")
+            print("these secrets can't be read on another machine or after a reinstall, so keep your own copy")
         case .file(let url):
             print("key made in \(url.path): back it up apart from the secrets; without it they are lost")
         }

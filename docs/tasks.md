@@ -165,8 +165,10 @@ asks whether to encrypt that file (AES-256-GCM) when you store a secret at a ter
 makes a key, encrypts everything in the file, and finds the key by itself from then on, in the daemon too.
 
 The key is sealed to the machine with `systemd-creds` where that works (systemd 256 or later, for an ordinary user), and
-otherwise kept in `~/.config/kinhin/token-key`. Without its key the file cannot be read, so back a key file up apart from
-the secrets. Encryption protects a copied file or a backup, not secrets from someone who can read your files or is root.
+otherwise kept in `~/.config/kinhin/token-key`. Without its key the file cannot be read. Back a key file up apart from the
+secrets. A sealed key works only for your user on that machine, so keep your own copy of the secrets: after a reinstall or
+on a new machine you have to store them again. Encryption protects a copied file or a backup, not secrets from someone who
+can read your files or is root.
 
 If you answer no, or a script stores the secret with `--token-stdin`, the file stays **plain text** and `set-secret` says
 so. kinhin asks again the next time. For a script, supply a key yourself:
