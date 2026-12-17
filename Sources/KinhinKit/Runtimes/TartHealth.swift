@@ -40,6 +40,18 @@ public struct TartHealthProbe {
     public static let installCommand =
         "brew tap openai/tools && brew trust openai/tools && brew install openai/tools/tart"
 
+    /// The Homebrew command that installs Softnet, Tart's network isolator.
+    /// Tart already depends on it in the same tap, but kinhin installs it
+    /// explicitly so it is present even when tart was installed another way.
+    public static let softnetInstallCommand = "brew install openai/tools/softnet"
+
+    /// The one-time privileged step that lets Tart run Softnet as root for VM
+    /// networking. It needs `sudo`, so kinhin never runs it automatically —
+    /// every "install Softnet" surface shows it for the user to run by hand.
+    /// (A passwordless-sudo rule for the resolved binary path works too.)
+    public static let softnetRootSetup =
+        "sudo chown root \"$(readlink -f \"$(which softnet)\")\" && sudo chmod u+s \"$(readlink -f \"$(which softnet)\")\""
+
     let shell: ShellRunning
     let configuredPath: String?
 

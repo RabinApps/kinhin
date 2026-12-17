@@ -52,6 +52,7 @@ enum SetupRepairCommand {
     ) async throws {
         if isInstalled(tool) {
             output("\(tool.title) is already installed")
+            if tool == .tart { try await ensureSoftnet(shell: shell, brew: brew, output: output) }
             return
         }
         let option = try RuntimeInstaller.option(for: tool, method: method, on: host)
@@ -60,6 +61,26 @@ enum SetupRepairCommand {
         try await RuntimeInstaller.install(
             option, tool: tool, shell: shell, brew: brew, host: host, isInstalled: isInstalled)
         output("installed \(tool.title). \(option.detail)")
+    }
+
+    /// Softnet is Tart's network isolator for `isolation: strict` (the default),
+    /// so repairing tart ensures Softnet too. A fresh tart install already
+    /// brings it in; this covers a tart that was installed another way. It never
+    /// runs the privileged root step — that needs sudo, so it is only shown.
+    static func ensureSoftnet(
+        shell: ShellRunning, brew: String?,
+        softnetInstalled: () -> Bool = { Paths.findExecutable(named: "softnet", override: nil) != nil },
+        output: (String) -> Void
+    ) async throws {
+        if softnetInstalled() {
+            output(
+                "Softnet is installed. If strict VMs don't start, give it root (one-time): \(TartHealthProbe.softnetRootSetup)"
+            )
+            return
+        }
+        output("installing Softnet: \(TartHealthProbe.softnetInstallCommand)")
+        try await RuntimeInstaller.installSoftnet(shell: shell, brew: brew)
+        output("installed Softnet. Give it root (one-time): \(TartHealthProbe.softnetRootSetup)")
     }
 
     // MARK: - Host agent

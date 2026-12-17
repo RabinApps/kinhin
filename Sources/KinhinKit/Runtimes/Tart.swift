@@ -247,7 +247,7 @@ public struct TartController: TartControlling {
         let requireSoftnet = network != .configured
         let softnet = self.softnet || requireSoftnet
         if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-            throw TartError.missingBinary(path: "softnet (isolation: strict; brew install openai/tools/softnet)")
+            throw TartError.missingBinary(path: "softnet (isolation: strict; run `kinhin setup repair tart`)")
         }
         try StoragePreflight.live.requireReady(.tartHome)
         defer { listCache?.invalidate() }
@@ -407,7 +407,7 @@ extension KinhinConfig {
             // requested, booting without softnet would silently run VMs on the
             // shared network.
             if softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-                throw TartError.missingBinary(path: "softnet (tart_softnet: true; brew install openai/tools/softnet)")
+                throw TartError.missingBinary(path: "softnet (tart_softnet: true; run `kinhin setup repair tart`)")
             }
             return try TartController(configuredPath: tartPath, softnet: softnet)
         }

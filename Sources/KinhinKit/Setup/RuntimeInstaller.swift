@@ -114,8 +114,10 @@ public enum RuntimeInstaller {
                     id: "tart-brew",
                     title: "tart via Homebrew",
                     detail:
-                        "Runs macOS jobs in virtual machines. Adds the openai/tools tap, then installs tart. Takes a minute or two.",
-                    commands: repair.commands,
+                        "Runs macOS jobs in virtual machines. Adds the openai/tools tap, then installs tart and Softnet "
+                        + "(the default isolation: strict boots every VM behind Softnet, so VMs won't start without it). "
+                        + "One more one-time step, which needs sudo, lets Tart run Softnet as root: \(TartHealthProbe.softnetRootSetup)",
+                    commands: repair.commands + [["brew", "install", "openai/tools/softnet"]],
                     manualURL: URL(string: "https://tart.run/")
                 )
             ]
@@ -233,5 +235,28 @@ public enum RuntimeInstaller {
             }
         }
         guard isInstalled(tool) else { throw RuntimeInstallerError.notInstalledAfterwards(tool) }
+    }
+
+    /// Installs the Softnet binary that Tart needs for `isolation: strict`.
+    /// A fresh tart install brings it in (it is a Homebrew dependency, and the
+    /// tart install option installs it explicitly), so this is for the case
+    /// where tart is already present but Softnet is not. It never performs the
+    /// privileged set-user-ID-root step — that needs `sudo` and is left to the
+    /// user (see `TartHealthProbe.softnetRootSetup`).
+    public static func installSoftnet(
+        shell: ShellRunning = Shell(), brew: String? = RuntimeInstaller.brewPath
+    ) async throws {
+        guard let brew else { throw RuntimeInstallerError.brewMissing }
+        let command = ["brew", "install", "openai/tools/softnet"]
+        guard let argv = resolve(command, brew: brew) else {
+            throw RuntimeInstallerError.commandFailed(
+                command: command.joined(separator: " "), output: "brew was not found")
+        }
+        let result = try await shell.run(argv, cwd: nil, timeout: 1800)
+        guard result.succeeded else {
+            throw RuntimeInstallerError.commandFailed(
+                command: command.joined(separator: " "),
+                output: result.stderr.isEmpty ? result.stdout : result.stderr)
+        }
     }
 }

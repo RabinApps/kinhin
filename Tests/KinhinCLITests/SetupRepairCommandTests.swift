@@ -107,6 +107,24 @@ final class SetupRepairCommandTests: XCTestCase {
         }
     }
 
+    func testRepairTartInstallsSoftnetWhenMissing() async throws {
+        let shell = FakeShell()
+        var lines: [String] = []
+        try await SetupRepairCommand.ensureSoftnet(
+            shell: shell, brew: "/b/brew", softnetInstalled: { false }, output: { lines.append($0) })
+        XCTAssertEqual(shell.calls, [["/b/brew", "install", "openai/tools/softnet"]])
+        XCTAssertTrue(lines.contains { $0.contains("chmod u+s") }, "shows the one-time root step")
+    }
+
+    func testRepairTartRemindsAboutTheRootStepWhenSoftnetIsPresent() async throws {
+        let shell = FakeShell()
+        var lines: [String] = []
+        try await SetupRepairCommand.ensureSoftnet(
+            shell: shell, brew: "/b/brew", softnetInstalled: { true }, output: { lines.append($0) })
+        XCTAssertTrue(shell.calls.isEmpty, "a present Softnet is not reinstalled")
+        XCTAssertTrue(lines.contains { $0.contains("chmod u+s") })
+    }
+
     func testSetupStatusPointsAtTheRepairCommand() {
         XCTAssertEqual(SetupStatusCommand.cliCommand(for: "install_docker"), "kinhin setup repair docker")
         XCTAssertEqual(SetupStatusCommand.cliCommand(for: "install_container_cli"), "kinhin setup repair container")

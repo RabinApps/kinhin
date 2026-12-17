@@ -24,6 +24,44 @@ final class RuntimeInstallerTests: XCTestCase {
         XCTAssertTrue(RuntimeInstaller.options(for: .tart)[0].commandLine.contains("brew install openai/tools/tart"))
     }
 
+    func testTartOptionInstallsSoftnetAndShowsTheRootStep() {
+        // isolation: strict is the default and boots every VM behind Softnet,
+        // so installing tart must install Softnet too — otherwise a newcomer's
+        // macOS VMs never start.
+        let tart = RuntimeInstaller.options(for: .tart)[0]
+        XCTAssertTrue(tart.commands.contains(["brew", "install", "openai/tools/softnet"]))
+        XCTAssertTrue(tart.commandLine.contains("brew install openai/tools/softnet"))
+        // The privileged root step can't be silent, so it is shown, not run.
+        XCTAssertTrue(tart.detail.contains("chmod u+s"))
+        XCTAssertFalse(tart.commandLine.contains("sudo"), "sudo never runs as part of the install")
+    }
+
+    func testInstallSoftnetRunsBrewWithAnAbsolutePath() async throws {
+        let shell = FakeShell()
+        try await RuntimeInstaller.installSoftnet(shell: shell, brew: "/opt/homebrew/bin/brew")
+        XCTAssertEqual(shell.calls, [["/opt/homebrew/bin/brew", "install", "openai/tools/softnet"]])
+    }
+
+    func testInstallSoftnetWithoutBrewFails() async {
+        let shell = FakeShell()
+        do {
+            try await RuntimeInstaller.installSoftnet(shell: shell, brew: nil)
+            XCTFail()
+        } catch { XCTAssertEqual(error as? RuntimeInstallerError, .brewMissing) }
+        XCTAssertTrue(shell.calls.isEmpty)
+    }
+
+    func testInstallSoftnetReportsAFailedCommand() async {
+        let shell = FakeShell()
+        shell.failOn = "install"
+        do {
+            try await RuntimeInstaller.installSoftnet(shell: shell, brew: "/b/brew")
+            XCTFail()
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("brew install openai/tools/softnet failed"))
+        }
+    }
+
     func testErrorSummaryKeepsTheRealErrorNotTheBrewNoise() {
         let noise = """
             ==> Auto-updating Homebrew...
