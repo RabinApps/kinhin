@@ -103,10 +103,10 @@ brew install --cask --adopt rabinapps/tap/kinhin
 A cask install still updates itself in the app. Old copies of `install.sh` don't know about Homebrew and can overwrite
 a cask, so use the current one.
 
-## Linux (preview)
+## Linux
 
-kinhin publishes the CLI for Linux on arm64 and x86_64. It is a preview: there is no app, jobs
-run in Docker, and the x86_64 build is compiled but not tested in CI.
+kinhin publishes the CLI for Linux on arm64 and x86_64. There is no app, and jobs run in Docker. CI runs the tests on
+arm64; the x86_64 build is compiled but not tested.
 
 It needs glibc 2.35 or newer (Ubuntu 22.04 or later, Debian 12 or later), libstdc++, libcurl and zlib. The install
 script also needs curl, tar and OpenSSL 3, and jobs need Docker. On Debian or Ubuntu:

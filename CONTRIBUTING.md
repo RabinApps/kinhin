@@ -164,12 +164,12 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 (`kinhin mobile init --force examples/<app>`), or the drift stage fails. The reference is
 [docs/mobile-fastlane.md](docs/mobile-fastlane.md).
 
-## Linux (preview)
+## Linux
 
 The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
 `container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
 Release binaries (arm64 and x86_64) start with v0.0.1-beta-10; the user guide is
-[Install](docs/install.md#linux-preview). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
+[Install](docs/install.md#linux). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
 on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64 and only compiles on x86_64.
 
 Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart

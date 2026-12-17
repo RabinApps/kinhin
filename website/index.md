@@ -45,8 +45,8 @@ setups:
       - "$ kinhin start"
       - "✓ fleet online"
     note:
-      text: "**Preview.** Needs Docker and a few packages first."
-      link: /guide/install#linux-preview
+      text: "**First time?** Linux needs Docker and a few packages."
+      link: /guide/install#linux
       linkText: Set it up on Linux
   # Nobody has run this one yet, so it shows no result.
   - name: WSL

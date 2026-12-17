@@ -68,7 +68,7 @@ swift format lint --strict -r Sources Tests   # or: swift format format -i -r So
 - Never run `scripts/dev-run.sh` under launchd or a process supervisor (the
   script refuses without a TTY); never `swift test --parallel` under TSan.
 - Check which host you are on (`uname -s`) before running a script or command made for one system. Run Linux-only
-  ones, such as `scripts/linux-test.sh`, in the container shown under "Linux (preview)" in `CONTRIBUTING.md`, never
+  ones, such as `scripts/linux-test.sh`, in the container shown under "Linux" in `CONTRIBUTING.md`, never
   directly on a Mac. macOS-only ones, such as `scripts/dev-run.sh` or anything that needs Tart, Apple `container` or
   `codesign`, need a Mac.
 - On a Mac with a release of kinhin installed (`kinhin --version` says `0.0.1-beta-10` or newer), you can use it for a

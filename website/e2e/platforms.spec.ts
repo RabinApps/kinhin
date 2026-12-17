@@ -73,5 +73,5 @@ test('the badges fit a 360px screen', async ({ page }) => {
 test('the markdown copy says the same', async ({ request }) => {
   const md = await (await request.get('/guide/install.md')).text()
   expect(md).toContain(`${platformLabel(platforms['guide/install'])}. ${platformScope}`)
-  expect(md).toContain('## Linux (preview)\n\nRuns on: Linux (preview).')
+  expect(md).toContain('## Linux\n\nRuns on: Linux.')
 })

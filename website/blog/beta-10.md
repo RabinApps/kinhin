@@ -81,7 +81,7 @@ Docker is one more choice. VMs, Apple containers and the sandbox work as before,
 tasks now run on a Linux host too, with `isolation: shared`. [Sandbox or Docker](/guide/tasks#sandbox-or-docker) compares
 the two.
 
-| | Mac | Linux host (preview) |
+| | Mac | Linux host |
 | --- | --- | --- |
 | Default | a fresh VM | none: there are no VMs, so a task names Docker or the sandbox |
 | Docker | with `isolation: shared` | with `strict` or `shared` |
@@ -104,8 +104,8 @@ the two.
 ### Install and update
 
 `kinhin update` updates kinhin, `kinhin daemon restart` waits for running jobs and tasks, and there are new ways to
-install: `install.sh --cli-only`, `npx kinhin`, `npm i -g @kinhin/cli` and the Homebrew cask and formula. A Linux CLI is
-a preview. See [Ways to install](/guide/install#ways-to-install).
+install: `install.sh --cli-only`, `npx kinhin`, `npm i -g @kinhin/cli` and the Homebrew cask and formula. There is a
+Linux CLI too. See [Ways to install](/guide/install#ways-to-install).
 
 ### Smaller changes and fixes
 

@@ -105,7 +105,7 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 - Tasks can run in Docker (`runtime: docker`), on a Mac and on a Linux host. Sandboxed tasks run on a Linux host too.
 - Tasks start from a file or folder (`kinhin task analyze`), run once to check their tools (`kinhin task check`), and
   take environment variables and secrets.
-- `kinhin update`, new install channels (npm, Homebrew, `--cli-only`) and a Linux CLI preview.
+- `kinhin update`, new install channels (npm, Homebrew, `--cli-only`) and a Linux CLI.
 - The app works down to a 650 point window.
 
 ### beta-11: mixed fleets and nightly tests

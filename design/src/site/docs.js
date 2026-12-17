@@ -21,7 +21,7 @@ function sidebar(f, x, y, w, active) {
 function article(f, x, y, w, mobile, badge) {
   mono(f, "GUIDE / GET STARTED", x, y, { size: 12, color: K.a1, weight: 500, ls: 8 });
   text(f, "Quick start", x, y + 28, { size: mobile ? 36 : 52, weight: 700, ls: -3.5 });
-  if (badge) y = platformBadge(f, "macOS", "This is the machine kinhin runs on, not your jobs. For a Linux host, see Linux (preview) on the Install page.", x, y + 108, { w }) + 20 - 108;
+  if (badge) y = platformBadge(f, "macOS", "This is the machine kinhin runs on, not your jobs. For a Linux host, see Linux on the Install page.", x, y + 108, { w }) + 20 - 108;
   const act = frame(f, "Page actions", x, y + (mobile ? 88 : 108), mobile ? 350 : 360, 34, {});
   const b1 = frame(act, "Copy markdown", 0, 0, 160, 34, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
   mono(b1, "Copy as Markdown", 0, 9, { size: 12, color: K.mut, w: 160, align: "CENTER" });

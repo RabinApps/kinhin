@@ -257,7 +257,7 @@ jobs:
         run: swift build --build-system swiftbuild -c release --product kinhin-app --product kinhin
 
   linux:
-    # Builds and tests the engine and CLI on Linux (the headless preview; the app is macOS only). Runs on a large Linux
+    # Builds and tests the engine and CLI on Linux (headless; the app is macOS only). Runs on a large Linux
     # runner of kinhin's own fleet, directly on it (its containers have no Docker for `container:`), so Swift is
     # installed by a step. Fork PRs never run on the fleet: they get the official Swift image on a throwaway Blacksmith
     # runner.

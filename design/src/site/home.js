@@ -1,6 +1,6 @@
 // Home page: desktop 1440, tablet 768 and mobile 390. build.mjs appends the calls.
 
-const PILL = "macOS · Linux preview · 4 forges";
+const PILL = "macOS · Linux · 4 forges";
 const INTRO = "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
 
 // Card grid; each row is as tall as its tallest card. Returns the bottom edge.
@@ -161,7 +161,7 @@ const SETUPS = [
   ["macOS", [CURL, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
     "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]"],
   ["Linux", [CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
-    "**Preview.** Needs Docker and a few packages first. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]"],
+    "**First time?** Linux needs Docker and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]"],
   ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
     "**Not tested yet.** WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]"],
 ];
@@ -299,7 +299,7 @@ function tablet(themeName) {
   const f = pageFrame(`Home / Tablet / ${themeName}`, W, H, { gridH: 1000 });
   glow(f, 384, 300, 800, K.a1, K.glow, "hero glow");
   nav(f, W, { active: -1 });
-  chip(f, PILL, (W - 273) / 2, 118, { dot: K.a1 });
+  chip(f, PILL, (W - (Math.ceil(PILL.length * 7.4) + 36)) / 2, 118, { dot: K.a1 });
   text(f, "Every job in its own clean room,", 0, 172, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, name: "H1 a" });
   text(f, "on your own machine.", 0, 234, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, color: K.a1, name: "H1 b" });
   rich(f, INTRO, 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
