@@ -16,11 +16,11 @@ every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure De
 - Apple Silicon and macOS 15 or newer (Intel is unsupported).
 - About 60 GB free disk and at least 16 GB RAM. An 8 GB Mac should use Linux containers only.
 - A forge token (see the `kinhin-configure` skill).
-- Tart, for macOS VMs.
+- Tart, for macOS VMs, and Softnet, which the default `isolation: strict` needs for every Tart VM.
 
 Check the machine first: `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 15 or newer.
 
-## 1. Install Tart
+## 1. Install Tart and Softnet
 
 ```bash
 kinhin setup repair tart
@@ -29,6 +29,22 @@ kinhin setup repair tart
 (The `kinhin` CLI comes from step 2, so install kinhin first if the command is missing.) If `kinhin doctor` later
 reports `tart: INSTALLED BUT KILLED ON LAUNCH`, the bottle is un-notarized; `kinhin doctor` prints the exact rollback
 commands, and the manual brew equivalents are in `docs/install.md#installing-tart`.
+
+Softnet keeps a job's VM away from the user's network. Under the default `isolation: strict` no Tart VM starts without it.
+Homebrew installs it along with Tart; this does nothing if it is already there:
+
+```bash
+brew install openai/tools/softnet
+```
+
+It also needs a one-time setup as root. Do not run this yourself: give the user the line to run in their own terminal, and
+wait until they say it is done. It has to be repeated after `brew upgrade softnet`.
+
+```bash
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
+```
+
+`kinhin doctor` says whether Softnet is missing, too old or not set up. Details: `docs/install.md#installing-softnet`.
 
 ## 2. Install kinhin
 
@@ -81,7 +97,7 @@ Run these in order, stopping to fix any failure before the next step:
 2. Edit `accounts:` and `labels` (use the `kinhin-configure` skill), then `kinhin config validate`.
 3. `kinhin auth set` stores the token in the Keychain. Never put tokens in the config or on the command line if you
    can avoid it. `--token-stdin` reads it from stdin; `--token X` still works but prints a warning.
-4. `kinhin doctor` checks Tart, disk, the token and the capacity cap.
+4. `kinhin doctor` checks Tart, Softnet, disk, the token and the capacity cap.
 5. `kinhin image prepare` builds the base image. It runs once, is slow and uses roughly 40 to 60 GB.
 6. `kinhin start` runs in the foreground when no daemon is running. `kinhin daemon install` installs a LaunchAgent that
    survives reboots.

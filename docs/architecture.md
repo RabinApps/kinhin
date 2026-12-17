@@ -246,7 +246,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 - `RunnerUsersNetworkHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies cross-runner network isolation.
 - `TartHostileLiveTests`, `StrictContainerHostileLiveTests`, `RunnerSandboxHostileLiveTests`, `SandboxHostileLiveTests`, `SandboxHostileServiceLiveTests`, `SandboxUserHostileLiveTests`: runtime/sandbox hostile checks on real environments.
 
-These tests use fakes and stubbed HTTP unless marked "live"; live hostile suites need real VMs/images. The [README's beta notice](../README.md) (GitHub with Tart and apple/container is live-tested; everything else is not) and [security guide](security.md) distinguish tested paths from known limitations.
+These tests use fakes and stubbed HTTP unless marked "live"; live hostile suites need real VMs/images. [What has been tested](forges.md#what-has-been-tested) and the [security guide](security.md) distinguish tested paths from known limitations.
 
 ## CI
 

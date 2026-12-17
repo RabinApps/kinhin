@@ -5,7 +5,8 @@ Run cron jobs and one-off commands on your Mac with `kinhin task`, by default ea
 [← Back to README](../README.md) · [Isolation](isolation.md) · [Why kinhin](why.md)
 
 > **New in `v0.0.1-beta-10`.** `v0.0.1-beta-9` and earlier do not have tasks.
-> Some attacks against their sandbox succeed ([what is verified](isolation.md#what-is-verified)).
+> The task sandbox has known weaknesses: read its [known limits](security.md#known-limits) before you run code in it that you
+> do not trust. A fresh VM, the default, does not have them.
 
 ## What a task is
 

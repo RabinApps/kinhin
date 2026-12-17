@@ -190,7 +190,7 @@ doctor never offers a sweep the command would refuse).
 
 By default Tart puts every VM on one shared network, so a job can reach other runner VMs and your LAN. If jobs can
 include code you don't fully trust (fork PRs, outside contributors), turn on Softnet. `isolation: strict`, the default
-when `isolation:` is unset (unreleased, see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
+when `isolation:` is unset (see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
 `none`, you choose:
 
 ```yaml
@@ -248,7 +248,7 @@ Linux jobs can run three ways:
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
 | Disk per instance     | 8 GB (`disk_gb` on `container:` or a pool) | 8 GB                                | 50 GB planning default (`disk_gb`); `vm.disk_gb` grows the real disk |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
-| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
+| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Tart, and Softnet under `strict`                   |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
 | Best for              | The default for Linux CI            | Teams already running Docker             | Full control: your distro, system services, `sudo` |
 
@@ -536,6 +536,9 @@ docker:
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
 ```
+
+On a Mac this runtime needs `isolation: shared` (or `none`): `strict`, the default, refuses it there, because every container
+shares your Docker provider's one Linux VM. On a Linux host `strict` accepts it.
 
 Install a provider with `kinhin setup repair docker` (Docker Desktop by default; `--method orbstack` or `--method colima`
 for the others), see [Installing a Linux runtime](install.md#installing-a-linux-runtime). kinhin never starts or configures

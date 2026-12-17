@@ -54,7 +54,7 @@ the right pick depends on what you already run and how many machines you have.
 
 ### Scheduled and ad-hoc tasks
 
-kinhin's [tasks](tasks.md) are built but not in a release yet. This is how the neighbouring options handle the same job,
+kinhin's [tasks](tasks.md) are new in v0.0.1-beta-10. This is how the neighbouring options handle the same job,
 from their own docs.
 
 | Tool                      | How it schedules                                                                         | Isolation of the run                                                         |
@@ -73,15 +73,16 @@ out jobs, and starts either a Docker container or a Tart macOS VM for each one u
 It scales from zero, needs no Kubernetes, can keep a warm pool of pre-booted macOS VMs for fast pickup, and has a
 `doctor --fix` command that cleans up orphans.
 
-**What kinhin does.** kinhin also uses GitHub's scale set API with just-in-time registration for GitHub accounts, and it also
-runs one ephemeral instance per job. It adds six more forges, four runtimes (Tart, apple/container, Docker, host), a menu
+**What kinhin does.** kinhin polls GitHub for queued jobs by default, and can use the same scale set API when an account sets
+[`scale_set:`](forges/github.md). It also runs one ephemeral instance per job by default. It adds three more supported forges
+and three experimental ones, four runtimes (Tart, apple/container, Docker, host), a menu
 bar app and LaunchAgent daemon, a capacity cap computed from your Mac, per-repo and per-workflow routing, and baked or
 per-project toolchains. It also has an opt-in [warm pool](scaling.md#warm-pool): set `warm_pool` and kinhin keeps Tart
 VMs booted and waiting, so a job skips the clone and boot.
 
 **What kinhin lacks.** The warm pool is off by default and covers only base-image Tart jobs; jobs routed to a per-project
-image, and the other runtimes, still pay the clone and boot time. kinhin is also much newer in some of its paths: outside
-GitHub Actions, nothing has been run against a real server yet.
+image, and the other runtimes, still pay the clone and boot time. kinhin has run
+GitHub Actions by hand only, without an automated end-to-end test ([what has been tested](forges.md#what-has-been-tested)).
 
 **Pick runscaler when** you only use GitHub and want a small command line tool.
 
@@ -118,7 +119,7 @@ isolation tier: by default a fresh VM, so the run does not share your home folde
 missed run is skipped or run once.
 
 **What kinhin lacks.** launchd is already on every Mac, has no extra daemon to maintain and is the right tool for a
-trusted script that should run as you. kinhin's tasks are new and unreleased.
+trusted script that should run as you. kinhin's tasks are new.
 
 **Pick launchd when** the job is yours, trusted and needs your real environment.
 
@@ -128,11 +129,11 @@ trusted script that should run as you. kinhin's tasks are new and unreleased.
 shortest interval of once every five minutes; the workflow file must exist on the default branch. Each job gets a fresh
 GitHub-hosted VM ([events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)).
 
-**What kinhin does (planned).** Runs the schedule on your own Mac, with no minutes meter and no GitHub workflow needed,
-and keeps the task and its output local. <!-- pending: tasks-module -->
+**What kinhin does.** Runs the schedule on your own Mac, with no minutes meter and no GitHub workflow needed,
+and keeps the task and its output local.
 
-**What kinhin lacks.** Hosted runners need no hardware and no maintenance. Today kinhin's scheduled tasks do not exist, and
-your Mac must be awake and the daemon running for a task to start.
+**What kinhin lacks.** Hosted runners need no hardware and no maintenance. kinhin's
+tasks are new, and your Mac must be awake and the daemon running for a task to start.
 
 ### GitLab Runner with the Tart executor
 
@@ -181,8 +182,8 @@ a separate autoscaler project, which its docs call not feature-complete, and its
 documented autoscaling for Apple hardware.
 
 **What kinhin does.** Ephemeral Tart VMs (and Linux containers or microVMs) per job with the capacity cap, plus
-queue-driven scaling for the CI you already have. GitHub Actions (Tart macOS VMs, apple/container) and Gitea Actions (Docker) are live-tested;
-the other forges are not yet.
+queue-driven scaling for the CI you already have. GitHub Actions, Gitea, Forgejo and GitLab CE are live-tested
+([where each has run](forges.md#what-has-been-tested)).
 
 **What kinhin lacks.** Everything a CI system itself provides: no server, UI, pipeline language or plugins of its own.
 Woodpecker also has Windows agents and Windows container support, and runs on Linux, FreeBSD and Windows servers. kinhin
@@ -236,8 +237,9 @@ An honest summary, with the roadmap for what is planned:
 - **Apple Silicon Mac hosts first.** [Linux hosts](install.md#linux-preview) are a preview: command line only, with jobs in
   Docker. No Intel Macs, and no Windows hosts except, untested, [through WSL](install.md#windows-through-wsl).
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
-- **Tasks and isolation tiers are unreleased** ([Tasks](tasks.md), [Isolation](isolation.md)), and they are only partly
-  tested against hostile jobs.
+- **Tasks and isolation tiers are new in v0.0.1-beta-10** ([Tasks](tasks.md), [Isolation](isolation.md)). See
+  [what is verified](isolation.md#what-is-verified) for the attacks they were tested with, and the
+  [known limits](security.md#known-limits).
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).

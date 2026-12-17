@@ -24,12 +24,16 @@ changes by one line: `runs-on`.
 ```bash
 curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
 kinhin setup repair tart
+brew install openai/tools/softnet
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 kinhin config init
 kinhin auth set
 kinhin image prepare && kinhin start
 ```
 
-In `kinhin config init`, add a `github` account with your repository or organization as its `scope`. Then point a job at
+The default settings need [Softnet](/guide/install#installing-softnet), which keeps jobs away from your network; without it
+no Tart VM starts. After `kinhin config init`, open the config and add a `github` account with your
+repository or organization as its `scope`. Then point a job at
 the fleet:
 
 ```yaml

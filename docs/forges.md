@@ -35,7 +35,10 @@ hand against github.com; its e2e lane needs a throwaway repository and is not ru
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
 
 Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
-cannot limit a runner to one job: set `isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)).
+cannot limit a runner to one job: set `isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)). The
+runs above are from before `strict` existed, so they do not cover the default. Under `strict`, Gitea, Forgejo 15 and
+GitLab CE have run real jobs on Docker on a Linux host, before the last fixes to `strict`. On apple/container they
+have run only in a test build without the guest firewall ([status](e2e-testing.md#status)).
 
 Gitea 1.24 and older report no queued job until a runner exists, so they need `min_runners: 1`; Gitea 1.25+ and
 Forgejo 11+ list queued jobs themselves and work with `min_runners: 0`. If something doesn't work for you, please open a
@@ -62,7 +65,13 @@ accounts:
     labels: [] # unused for GitHub
 ```
 
-Token: a personal or classic personal access token with the permissions in `TokenRequirements.github(scope:instance:)`.
+Token: a personal access token, fine-grained or classic. Use a fine-grained one limited to what kinhin serves if you can:
+
+| Token | For one repository | For an organization |
+| --- | --- | --- |
+| Fine-grained | Repository permissions: Administration read and write, Actions read-only, Metadata read-only | Organization permission: Self-hosted runners read and write. Repository permissions, on all repositories: Actions read-only, Metadata read-only |
+| Classic | `repo` | `admin:org` and `repo` |
+
 The account's `instance` is optional: leave it out for github.com. When it is present it must be a base URL —
 GHES (`https://github.example.com`) or GHEC data residency (`https://acme.ghe.com`) — and `allow_insecure_http`
 applies to it the same way as for self-hosted Gitea/Forgejo/GitLab.
@@ -115,7 +124,7 @@ work. You can still set them up: the app badges them and `kinhin auth add` warns
   placeholder agent; see [Azure DevOps](forges/azuredevops.md#empty-pools).
 - **Buildkite and Bitbucket Pipelines:** never run against the real service.
 
-`isolation: strict`, the default in unreleased builds, starts no runner for Azure Pipelines or Bitbucket Pipelines: set
+`isolation: strict`, the default, starts no runner for Azure Pipelines or Bitbucket Pipelines: set
 `isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)).
 
 Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),

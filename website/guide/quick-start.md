@@ -8,10 +8,12 @@ runners. This page gets you from zero to a working fleet. New here? Read [why ki
 - Apple Silicon Mac (arm64), macOS 15+
 - [Tart](https://tart.run) — macOS runner VMs. `kinhin setup repair tart` installs it (or the setup
   window does); manual commands are in [Installing Tart](/guide/install#installing-tart)
+- [Softnet](/guide/install#installing-softnet) — keeps jobs away from your network. The default settings need it: without it
+  no Tart VM starts. It comes with Tart from Homebrew but needs a one-time setup
 - An access token for at least one CI platform: GitHub, Gitea, Forgejo or GitLab CE (see [Pick your forge](#pick-your-forge) and [Forge support](/guide/forges))
 - Optional — Linux jobs. Three options: [apple/container](https://github.com/apple/container)
-  microVMs (recommended; `kinhin setup repair container`), Docker containers, or
-  [Tart Linux VMs](/guide/runtimes#tart-linux-vms), which need nothing beyond tart itself.
+  microVMs (recommended; `kinhin setup repair container`), Docker containers (on a Mac these need `isolation: shared`), or
+  [Tart Linux VMs](/guide/runtimes#tart-linux-vms), which need only Tart and Softnet.
   See [installing a Linux runtime](/guide/install#installing-a-linux-runtime) and the
   [comparison](/guide/runtimes#choosing-a-linux-runtime) (macOS jobs always need Tart)
 - ~60 GB free disk for the base image plus per-VM scratch
@@ -37,8 +39,8 @@ to /Applications, and symlinks the `kinhin` CLI into your bin dir. Release artif
 Developer ID signed and notarized, so the app launches with **no Gatekeeper prompts** — the
 Open-Anyway dance only applies to old releases or locally built copies.
 
-::: tip From the next release
-kinhin will also install with `npx` or Homebrew, or as the command line alone, and update itself with
+::: tip Other ways to install
+Since v0.0.1-beta-10, kinhin also installs with `npx` or Homebrew, or as the command line alone, and updates itself with
 `kinhin update`. See [Ways to install](/guide/install#ways-to-install).
 :::
 
@@ -48,7 +50,7 @@ One fleet can serve several forges at once. Start with one; you can add more lat
 
 | Forge | Scope | Token | Store it with |
 | ----- | ----- | ----- | ------------- |
-| GitHub Actions | `owner/name` repo or org | PAT with `repo` scope | `kinhin auth set` |
+| GitHub Actions | `owner/name` repo or org | [Fine-grained token](/guide/forges#github), or a classic one with `repo` (and `admin:org` for an org) | `kinhin auth set` |
 | Gitea | `owner/name` or org, plus `instance` URL | Access token with runner rights | `kinhin auth set --gitea` |
 | Forgejo | `owner/name` or org, plus `instance` URL | Access token with runner rights | `kinhin auth set --forgejo` |
 | GitLab CE | `group/project` or group path, plus `instance` URL | Access token with `create_runner`, `manage_runner`, `read_api` | `kinhin auth set --gitlab` |
@@ -87,8 +89,10 @@ the token.
 ### From the terminal
 
 ```bash
-# 0. Install tart (skipped if already installed)
+# 0. Install tart (skipped if already installed), then set up Softnet, which the default settings need
 kinhin setup repair tart
+brew install openai/tools/softnet
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 
 # 1. Create a starter config
 kinhin config init
@@ -96,7 +100,7 @@ kinhin config init
 #    -> set the accounts: entry (name/forge/scope) and the labels jobs will request
 
 # 2. Store a token for your forge — it goes in your Keychain, not a file
-kinhin auth set                  # GitHub PAT (repo scope)
+kinhin auth set                  # GitHub token
 kinhin auth set --gitlab         # or --gitea, --forgejo
 
 # 3. Check prerequisites and see how many VMs your Mac can host
@@ -174,7 +178,7 @@ Install kinhin on this Mac and set up a CI fleet for:
 
 Use the kinhin skills (kinhin-install, kinhin-configure, kinhin-add-forge-account).
 - First check the Mac qualifies (arm64, macOS 15+, about 60 GB free disk). Stop and tell me if it does not.
-- Install kinhin and Tart, write the config, and run `kinhin config validate`.
+- Install kinhin, Tart and Softnet (I will run the sudo step for Softnet myself), write the config, and run `kinhin config validate`.
 - Never ask me to paste a token into this chat. When a token is needed, tell me which permissions it needs,
   ask me to run `kinhin auth set --account <name>` in my own terminal, and wait until I say it is done.
 - Ask me before `kinhin image prepare` (it downloads tens of GB) and before `kinhin daemon install`.

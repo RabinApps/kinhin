@@ -13,7 +13,7 @@ How kinhin talks to GitHub Actions, and how that compares with GitHub's current 
 | Scope       | `owner/name` (one repository) or an org name. `actionsBase` is `/repos/{scope}/actions` or `/orgs/{scope}/actions`.                                                                                                                                                                                   |
 | `instance`  | Optional. github.com when absent (the default); a GHES base URL (`https://github.example.com`) or a GHEC data-residency host (`https://acme.ghe.com`) otherwise.                                                                                                                                      |
 | Source      | `Sources/KinhinKit/Forges/GitHubClient.swift`, `GitHubClient+Runs.swift`, `GitHubForge.swift`, `GitHubModels.swift`                                                                                                                                                                                   |
-| Live-tested | Yes. This is the only forge exercised against the real service.                                                                                                                                                                                                                                       |
+| Live-tested | By hand, against github.com. Its [end-to-end](../e2e-testing.md) lane is not run yet.                                                                                                                                                                                                                 |
 
 ## Auth
 

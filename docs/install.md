@@ -46,7 +46,7 @@ Developer ID signed and notarized, so the app launches with **no Gatekeeper prom
 Open-Anyway dance only applies to old releases or locally built copies (clear it with
 `xattr -cr /Applications/kinhin.app`).
 
-From the next release, the script also:
+The script also:
 
 - changes nothing when Homebrew or npm already owns `kinhin`, or when the `kinhin` in the bin dir is not its own;
 - asks a running app to quit before it replaces it, opens it again afterwards, and stops without changing anything if
@@ -56,8 +56,6 @@ From the next release, the script also:
   pass `--force` (`bash -s -- --force`).
 
 ### CLI only
-
-From the next release:
 
 ```bash
 curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only
@@ -71,7 +69,7 @@ for `bash`, not for `curl`: `curl … | BIN_DIR=~/bin bash -s -- --cli-only`.
 
 ## npx and npm
 
-From the next release. Both need Node 18 or newer.
+Both need Node 18 or newer.
 
 `npx kinhin` runs the release's install script for the package's own version and passes your options through, so
 `npx kinhin --cli-only` is the CLI-only install above. Nothing stays installed through npm.
@@ -85,7 +83,7 @@ the daemon's binary is gone; run `kinhin daemon install` again.
 
 ## Homebrew
 
-From the next release. Homebrew 5 and later asks you to trust a third-party tap once:
+Homebrew 5 and later asks you to trust a third-party tap once:
 
 ```bash
 brew trust rabinapps/tap
@@ -107,7 +105,7 @@ a cask, so use the current one.
 
 ## Linux (preview)
 
-From the next release, kinhin publishes the CLI for Linux on arm64 and x86_64. It is a preview: there is no app, jobs
+kinhin publishes the CLI for Linux on arm64 and x86_64. It is a preview: there is no app, jobs
 run in Docker, and the x86_64 build is compiled but not tested in CI.
 
 It needs glibc 2.35 or newer (Ubuntu 22.04 or later, Debian 12 or later), libstdc++, libcurl and zlib. The install
@@ -122,7 +120,39 @@ On Linux the script always installs the CLI only, and it refuses a release it ca
 attached to a release: a copy from a checkout has no signing key and refuses too. `npm i -g @kinhin/cli` and the
 Homebrew formula need the same libraries.
 
-`kinhin daemon install` writes a systemd user service. Tokens are kept in an owner-only file; see
+Then set up the fleet. Docker must be running, and your user must be able to run `docker ps`:
+
+```bash
+# Writes ~/.local/share/Kinhin/config.yaml, set up for Docker.
+# Then edit it: uncomment accounts: and one entry, and set its scope.
+kinhin config init
+
+# For GitHub; or add --gitea, --forgejo or --gitlab.
+kinhin auth set
+
+# Once: build the runner image.
+kinhin image prepare --docker
+
+kinhin doctor
+
+# In the foreground, Ctrl-C to stop. Or: kinhin daemon install
+kinhin start
+```
+
+Point a job at it with the labels in that config:
+
+```yaml
+jobs:
+  build:
+    runs-on: [self-hosted, linux, x64] # or arm64
+```
+
+Under the default `isolation: strict`, jobs reach public IPv4 addresses only. If your forge is on a private address, set
+`isolation: shared`. `strict` needs nothing more installed: kinhin builds a small firewall image in Docker before the
+first job ([The network under `strict`](runtimes.md#the-network-under-strict)).
+
+`kinhin daemon install` writes a systemd user service. It stops when you log out, unless you run
+`loginctl enable-linger`. Tokens are kept in an owner-only file; see
 [Security](security.md#known-limits) for encrypting it.
 
 ### Windows, through WSL
@@ -152,7 +182,7 @@ not give you Windows or macOS runners.
    instanceIdleTimeout=-1
    ```
 
-4. Open Ubuntu and carry on as on any Linux machine, with the two commands above. `kinhin daemon install` needs systemd,
+4. Open Ubuntu and carry on as on any Linux machine, with the steps above. `kinhin daemon install` needs systemd,
    which is on by default in the Ubuntu that `wsl --install` sets up. If `systemctl status` fails, add `systemd=true` under
    `[boot]` in `/etc/wsl.conf` and run `wsl --shutdown` again.
 
@@ -168,6 +198,8 @@ the same installer is one command:
 ```bash
 kinhin setup repair tart      # skipped if tart is already on your PATH
 ```
+
+With the default settings you also need [Softnet](#installing-softnet), which has a one-time setup.
 
 `kinhin doctor` shows the tart state. When it reports `tart: NOT FOUND` or `tart: INSTALLED BUT KILLED ON LAUNCH`, it
 prints the exact repair commands for that state, and the app's setup checklist offers them as one-click fixes. Use
@@ -192,9 +224,26 @@ brew install openai/cli/tart
 Re-run `kinhin doctor` afterwards; it offers to move back to the OpenAI tap once a fixed bottle ships. The commands
 `doctor` prints are authoritative if they differ from this page.
 
+### Installing Softnet
+
+Softnet is Tart's network filter: it keeps a job's VM away from your other VMs and your local network. `isolation: strict`,
+the default, needs it, and **no Tart VM starts without it**. Homebrew installs it along with Tart from the OpenAI tap, but
+does not set it up. Run this once after installing Tart; the first line does nothing if Softnet is already there:
+
+```bash
+brew install openai/tools/softnet
+sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
+```
+
+The second line lets Softnet run as root, which it needs to filter traffic. Repeat it after `brew upgrade softnet`. The
+Homebrew formula needs macOS 26 or newer (checked with 0.26.0).
+`kinhin doctor` says whether Softnet is missing, too old or not set up. More in
+[Isolating runner VMs from each other](runtimes.md#isolating-runner-vms-from-each-other).
+
 ## Installing a Linux runtime
 
-Linux jobs are optional. Tart Linux VMs need nothing beyond Tart. For containers, use **apple/container** first;
+Linux jobs are optional. Tart Linux VMs need only Tart and, by default, [Softnet](#installing-softnet). For containers,
+use **apple/container** first;
 choose Docker only if you already run a Docker provider. The [runtime comparison](runtimes.md#choosing-a-linux-runtime)
 explains the trade-offs.
 
@@ -252,6 +301,9 @@ brew install colima docker && colima start   # --method colima (command line onl
 Docker Desktop needs macOS 15 or newer and at least 4 GB of RAM. Then bake the image with
 `kinhin image prepare --docker`. kinhin does not configure or start your Docker provider; it only runs containers in it.
 
+On a Mac, Docker runners need `isolation: shared` (or `none`): the default, `strict`, refuses them, because your Docker
+provider's one Linux VM is shared by every container. Apple containers work under `strict`.
+
 Both are also what `kinhin video build` uses to build [videos of your own product](videos-for-your-project.md); the first build pulls
 a video image of about a gigabyte.
 
@@ -261,8 +313,6 @@ The menu bar app updates itself; see [Update checks](#update-checks). Updating k
 images (`kinhin image update` does that).
 
 ### `kinhin update`
-
-From the next release:
 
 ```bash
 kinhin update                  # to the latest release
@@ -345,7 +395,7 @@ A locally signed build keeps one stable code identity across rebuilds, so after 
 ## How updates and installs are verified
 
 - **Install script:** it refuses a download without `checksums.txt`, fetches over https (or `file://` when `KINHIN_DOWNLOAD_BASE` says so), and never strips the quarantine attribute. The copy attached to a release is stamped with the Developer ID Team ID of the shipped app, so it refuses an app or CLI that is not signed by that team, and an app that Gatekeeper does not accept. A copy run from a checkout or a fork has no Team ID and can only verify that the signature is valid. A local DMG is checked against `DMG.sha256` when one sits next to it.
-- **Signed file list (from the next release):** `checksums.txt.sig` is an Ed25519 signature over `checksums.txt`, made with the release key. The install script checks it with OpenSSL 3. On Linux that check is required. macOS ships no OpenSSL that can do it, so without one the script relies on the checksum and the code signature. `kinhin update` always checks the signature itself.
+- **Signed file list (since v0.0.1-beta-10):** `checksums.txt.sig` is an Ed25519 signature over `checksums.txt`, made with the release key. The install script checks it with OpenSSL 3. On Linux that check is required. macOS ships no OpenSSL that can do it, so without one the script relies on the checksum and the code signature. `kinhin update` always checks the signature itself.
 - **In-app update:** the menu bar app uses [Sparkle](https://sparkle-project.org). Each update archive must carry an EdDSA signature made with the release key whose public half is `SUPublicEDKey` in the installed app. Sparkle refuses an archive that fails that check, and it installs only over the running app with the same code signature. A Developer ID build also needs its own Gatekeeper-accepted, notarized signature.
 
 ## Uninstall
@@ -366,13 +416,11 @@ Then remove kinhin the way you installed it:
 | Homebrew formula | `brew uninstall kinhin-cli` |
 | npm | `npm rm -g @kinhin/cli` |
 
-`--uninstall` removes the app, the CLI-only install and their links. From the next release, `--uninstall --cli-only`
+`--uninstall` removes the app, the CLI-only install and their links. `--uninstall --cli-only`
 keeps the app. It stops and removes the daemon only when that daemon runs from what is being removed. Your config and tokens are kept. To remove those too, delete the kinhin config directory and the kinhin
 entries in Keychain Access.
 
 ## The app's command line tool and daemon
-
-From the next release.
 
 - **Settings → Command line tool** links `kinhin` to the CLI inside the app, in the first writable of
   /opt/homebrew/bin, /usr/local/bin and ~/.local/bin. Use it after a DMG install. A `kinhin` that is not a link into a
@@ -385,7 +433,7 @@ From the next release.
 
 After installing, the menu bar app checks for a new release at most once a day (Sparkle's scheduled check, `SUScheduledCheckInterval` in Info.plist). When one is found, the status-bar menu shows **Update available — kinhin x.y.z…**, and Settings → App offers **Install Update…**. Sparkle then downloads, verifies and installs the update over the running app and relaunches it, so there is no DMG to drag around.
 
-From the next release, an app that runs the fleet itself (no daemon) waits before it relaunches, because quitting
+An app that runs the fleet itself (no daemon) waits before it relaunches, because quitting
 deletes its VMs: it starts no new instances and lets running jobs and starting instances finish. Settings → Updates
 shows what it is waiting for. **Update now** relaunches at once and stops those jobs. With a daemon there is nothing to
 wait for.
