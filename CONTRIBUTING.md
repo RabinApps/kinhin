@@ -182,6 +182,9 @@ docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src 
 ```
 
 - Most tests describe a Mac fleet, so Linux runs them with `KINHIN_HOST_PLATFORM=macos` (debug builds only).
+- CI then runs `scripts/linux-test.sh --linux-host`: a few suites without that variable, as a real Linux host. A test about
+  one platform must name it (`isMacOS`, `isMacOSHost`, `SandboxHost.mac()`) rather than take the host's. What kinhin
+  decides by itself on Linux goes in `LinuxHostDefaultsTests`.
 - Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.runsOnThisHost` before offering a runtime.
 - Tokens go in an owner-only, unencrypted file (`TokenFile`), and `KINHIN_TOKEN_<NAME>` variables override it.
 - `kinhin daemon install` writes a systemd user unit instead of a LaunchAgent.

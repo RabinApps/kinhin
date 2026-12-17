@@ -4,6 +4,20 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+extension SandboxHost {
+    /// A Mac's host, whatever this test runs on.
+    static func mac(
+        home: String = "/Users/me", darwinTemp: String = "/var/f/T", darwinCache: String = "/var/f/C",
+        supportDirectory: String = "/Users/me/support", detached: Bool = false
+    ) -> SandboxHost {
+        var host = SandboxHost(
+            home: home, darwinTemp: darwinTemp, darwinCache: darwinCache, supportDirectory: supportDirectory,
+            detached: detached)
+        host.isMacOS = true
+        return host
+    }
+}
+
 /// A scratch directory holding a fake `srt` package, and the probe that finds it.
 struct SandboxFixture {
     let root: URL
@@ -26,9 +40,12 @@ struct SandboxFixture {
 
     var srt: String { root.appendingPathComponent("pkg/dist/cli.js").path }
 
+    /// A Mac with everything installed.
     func requirements(missing: Set<String> = []) -> SandboxRequirements {
         let paths = ["node": "/opt/node/bin/node", "rg": "/opt/rg/bin/rg", "srt": srt, "sandbox-exec": "/usr/bin/x"]
-        return SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        var requirements = SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        requirements.isMacOS = true
+        return requirements
     }
 
     /// A Linux host with everything installed, `srt`'s seccomp helper included.
@@ -56,11 +73,7 @@ struct SandboxFixture {
         missing: Set<String> = [], environment: [String: String] = [:]
     ) -> SrtLauncher {
         SrtLauncher(
-            requirements: requirements(missing: missing),
-            host: SandboxHost(
-                home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C",
-                supportDirectory: "/Users/me/support"),
-            callerEnvironment: environment)
+            requirements: requirements(missing: missing), host: .mac(), callerEnvironment: environment)
     }
 
     /// Makes the fake `srt` run the command it is given, without any sandbox, and write down its arguments, its own

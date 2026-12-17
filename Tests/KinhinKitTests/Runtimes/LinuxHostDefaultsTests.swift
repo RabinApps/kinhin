@@ -1,0 +1,50 @@
+#if os(Linux)
+    import XCTest
+
+    @testable import KinhinKit
+
+    /// What kinhin decides by itself on a Linux host, with no platform named. The full Linux test run is judged as a Mac
+    /// (`KINHIN_HOST_PLATFORM=macos`), so `scripts/linux-test.sh --linux-host` runs these without it.
+    final class LinuxHostDefaultsTests: XCTestCase {
+        override func setUpWithError() throws {
+            try XCTSkipIf(HostPlatform.hasMacRuntimes, "judged as a Mac: KINHIN_HOST_PLATFORM=macos")
+        }
+
+        func testOnlyDockerRunsHere() {
+            XCTAssertEqual(RuntimeID.platformDefault, .docker)
+            XCTAssertEqual(RuntimeID.allCases.filter(\.runsOnThisHost), [.docker])
+            XCTAssertFalse(DockerRuntime(image: "i").isMacOSHost)
+        }
+
+        func testTasksAreJudgedByLinuxRules() {
+            func mode(_ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?) -> TaskRunMode {
+                TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation).runMode
+            }
+            XCTAssertEqual(mode(.strict, .docker), .dockerContainer)
+            XCTAssertEqual(mode(.shared, .docker), .dockerContainer)
+            XCTAssertEqual(mode(.shared, .sandboxed), .sandboxed)
+            XCTAssertEqual(mode(.strict, .sandboxed), .unavailable)
+        }
+
+        func testMessagesDoNotCallThisHostAMac() {
+            let messages = [
+                TaskDefinition(name: "t", run: "true", isolation: .none).runsIn, LocalWorkflowRunner.isolationNotice,
+                TaskInstanceSlots.explanation(of: .total(running: 1, limit: 1)),
+                TaskRuntimeProblem.noRoom(bindingConstraint: "cpu").englishDescription,
+            ]
+            for message in messages {
+                XCTAssertTrue(message.contains("this Linux host"), message)
+                XCTAssertFalse(message.contains("Mac"), message)
+            }
+        }
+
+        func testTheSandboxUsesBubblewrapAndLinuxFolders() async throws {
+            XCTAssertFalse(SandboxHost.current().isMacOS)
+            let checks = try await SandboxRequirements(locate: { _ in nil }).probe().checks.map(\.name)
+            XCTAssertTrue(checks.contains("bubblewrap"), "\(checks)")
+            XCTAssertFalse(checks.contains("sandbox-exec"), "\(checks)")
+            XCTAssertTrue(SandboxRequirements.installCommand.contains("bubblewrap"))
+            XCTAssertNotNil(SandboxReadRules.refusal(of: "/home", home: "/home/me", supportDirectory: "/home/me/s"))
+        }
+    }
+#endif

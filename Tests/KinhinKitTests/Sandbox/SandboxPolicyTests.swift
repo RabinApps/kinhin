@@ -3,8 +3,7 @@ import XCTest
 @testable import KinhinKit
 
 final class SandboxPolicyTests: XCTestCase {
-    private let host = SandboxHost(
-        home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: "/Users/me/support")
+    private let host = SandboxHost.mac()
     private let directory = SandboxTaskDirectory(root: URL(fileURLWithPath: "/work/run1", isDirectory: true))
 
     private func policy(_ profile: SandboxProfile, domains: [String] = []) -> SandboxPolicy {
