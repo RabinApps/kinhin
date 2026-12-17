@@ -149,6 +149,8 @@ One real report is valuable, including when it fails. Open a
 
 ## Hostile test verification
 
+The attack suite was built with Claude agents, which I directed. The first hostile-job suite landed on 9 December (`372af7c8`, Claude Sonnet 5.5). Attacks were added and fixed through 11 December. On 16 and 17 December, Claude Fable 5.2 and Claude Opus 4.8 agents wrote the guest-agent, VM-network, kernel and hypervisor probes (`7466f0cb`, `560dd8af`, `07a67f3c`, `db32c326`, `0eba94d6`). The commit trailers name the model that co-wrote each change; they do not show who ran which attack.
+
 I ran `scripts/hostile.sh` on December 16 with the fleet stopped. It fails if any attack skips. All 11 suites ran: 55 tests,
 0 failures, 0 skipped, in about 20 minutes on one Mac.
 
