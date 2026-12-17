@@ -46,9 +46,10 @@ final class HostScopeValidationTests: XCTestCase {
     /// server has said what it is (`HostScopeEngineTests`). A top-level group is plainly not a project.
     func testGitLabNestedPathsLoadAndATopLevelGroupDoesNot() throws {
         for scope in ["acme/scripts", "acme/platform/api"] {
-            XCTAssertTrue(try ConfigLoader.parse(yaml(forge: "gitlab", scope: scope)).hostRoutesConfigured, scope)
+            XCTAssertTrue(
+                try ConfigLoader.parse(yaml(forge: "gitlab", scope: scope), host: .macOS()).hostRoutesConfigured, scope)
         }
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "gitlab", scope: "acme")))
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "gitlab", scope: "acme"), host: .macOS()))
     }
 
     func testOrgScopeStillWorksWithoutAHostRoute() throws {
