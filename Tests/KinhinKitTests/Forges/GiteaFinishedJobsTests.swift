@@ -36,13 +36,13 @@ final class GiteaFinishedJobsTests: XCTestCase {
             XCTAssertTrue(query.contains("order=desc"), query)
             let body = """
                 {"total_count":2,"jobs":[
-                  {"id":12,"run_id":7,"name":"build","status":"success","conclusion":"success",
+                  {"id":12,"run_id":7,"name":"build","status":"completed","conclusion":"success",
                    "created_at":"2026-10-02T09:59:00Z","started_at":"2026-10-02T10:00:00Z",
                    "completed_at":"2026-10-02T10:05:00Z",
                    "url":"https://gitea.example.com/api/v1/repos/acme/api/actions/jobs/12",
-                   "steps":[{"name":"Checkout","number":0,"status":"success","conclusion":"success",
+                   "steps":[{"name":"Checkout","number":0,"status":"completed","conclusion":"success",
                              "started_at":"2026-10-02T10:00:01Z","completed_at":"2026-10-02T10:00:05Z"}]},
-                  {"id":11,"run_id":6,"name":"old","status":"success","conclusion":"success",
+                  {"id":11,"run_id":6,"name":"old","status":"completed","conclusion":"success",
                    "started_at":"2026-10-02T09:00:00Z","completed_at":"2026-10-02T09:01:00Z"}
                 ]}
                 """
@@ -67,7 +67,7 @@ final class GiteaFinishedJobsTests: XCTestCase {
     func testFinishedJobsReadsNewestPagesFromAscendingOlderGitea() async throws {
         let oldJobs = (1...50).map { id in
             """
-            {"id":\(id),"run_id":\(id),"name":"old","status":"success","conclusion":"success",
+            {"id":\(id),"run_id":\(id),"name":"old","status":"completed","conclusion":"success",
              "started_at":"2026-09-01T10:00:00Z","completed_at":"2026-09-01T10:01:00Z"}
             """
         }.joined(separator: ",")
@@ -78,7 +78,7 @@ final class GiteaFinishedJobsTests: XCTestCase {
             }
             XCTAssertTrue(query.contains("page=2&"), query)
             let body = """
-                {"total_count":51,"jobs":[{"id":51,"run_id":9,"name":"new","status":"success",
+                {"total_count":51,"jobs":[{"id":51,"run_id":9,"name":"new","status":"completed",
                   "conclusion":"success","started_at":"2026-10-02T10:00:00Z",
                   "completed_at":"2026-10-02T10:02:00Z"}]}
                 """
@@ -96,7 +96,7 @@ final class GiteaFinishedJobsTests: XCTestCase {
         StubProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/api/v1/orgs/acme/actions/jobs")
             let body = """
-                {"total_count":1,"jobs":[{"id":12,"run_id":7,"name":"build","status":"success",
+                {"total_count":1,"jobs":[{"id":12,"run_id":7,"name":"build","status":"completed",
                   "conclusion":"success","started_at":"2026-10-02T10:00:00Z",
                   "completed_at":"2026-10-02T10:05:00Z",
                   "url":"https://gitea.example.com/api/v1/repos/acme/api/actions/jobs/12"}]}
