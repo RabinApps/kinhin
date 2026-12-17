@@ -2,10 +2,9 @@ import Link from 'next/link'
 import { Fragment } from 'react'
 import { withBase } from '../lib/base'
 import type { HomeData } from '../lib/content'
-import { Banners } from './Banners'
 import { Diagram, type DrawnDiagram } from './Diagram'
 import { LaunchVideo } from './LaunchVideo'
-import { UsedBy } from './UsedBy'
+import { SponsoredBy } from './SponsoredBy'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
@@ -71,7 +70,7 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
       </section>
 
       <LaunchVideo />
-      <UsedBy />
+      <SponsoredBy />
 
       <section className="section beside" aria-labelledby="isolation-h">
         <div>
@@ -84,8 +83,6 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
         </div>
         <Diagram {...isolation} note={data.isolationNote && <Link href={data.isolationNote.link}>{data.isolationNote.linkText} →</Link>} />
       </section>
-
-      <section className="section"><Banners /></section>
 
       <section className="section" aria-labelledby="what-h">
         <p className="kicker">{'// WHAT YOU GET'}</p>

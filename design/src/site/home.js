@@ -58,17 +58,17 @@ function playButton(parent, x, y, d = 64) {
   vec(parent, "M 0 0 L 18 11 L 0 22 Z", { x: x + d / 2 - 7, y: y + d / 2 - 11, stroke: P("#FFFFFF"), sw: 2 });
 }
 
-// "Used by", straight under the video: the label, the logos underneath, each 28 tall, and a button to add one. The button is
-// beside the logos, or under them on a phone. A project's own logo file is placed as it is: its colours on light pages,
+// "Sponsored by", straight under the video: the label, the logos underneath, each 28 tall, and a button to become a sponsor. The button is
+// beside the logos, or under them on a phone. A sponsor's own logo file is placed as it is: its colours on light pages,
 // its white version on dark ones. Returns the bottom edge.
-function usedBy(f, x, y, w, small) {
-  const p = panel(f, "Used by", x, y, w, small ? 178 : 126), gap = 32;
-  mono(p, "// USED BY", 0, 24, { size: small ? 12 : 12.5, color: K.a1, weight: 500, ls: 8, lh: 20, w, align: "CENTER" });
-  const logos = USED_BY.map(([name, light, dark]) => {
+function sponsoredBy(f, x, y, w, small) {
+  const p = panel(f, "Sponsored by", x, y, w, small ? 178 : 126), gap = 32;
+  mono(p, "// SPONSORED BY", 0, 24, { size: small ? 12 : 12.5, color: K.a1, weight: 500, ls: 8, lh: 20, w, align: "CENTER" });
+  const logos = SPONSORS.map(([name, light, dark]) => {
     const img = figma.createImage(Uint8Array.from(atob(K === THEMES.dark ? dark : light), (c) => c.charCodeAt(0)));
     return rect(p, 0, 66, 145, 28, { fill: { type: "IMAGE", imageHash: img.hash, scaleMode: "FIT" }, name: name + " logo" });
   });
-  const add = button(p, "Add your logo here", 0, small ? 110 : 62, { w: 164, h: small ? 44 : 36 }), row = small ? logos : [...logos, add];
+  const add = button(p, "Become a sponsor", 0, small ? 110 : 62, { w: 155, h: small ? 44 : 36 }), row = small ? logos : [...logos, add];
   let at = (w - row.reduce((sum, n) => sum + n.width + gap, -gap)) / 2;
   for (const n of row) { n.x = at; at += n.width + gap; }
   if (small) add.x = (w - add.width) / 2;
@@ -207,7 +207,7 @@ function desktop(themeName) {
   mono(v, "launch.mp4  ·  1:12  ·  captions · narration · vertical cut", 24, 600, { size: 12.5, color: "#8B93A7" });
   const tabs = frame(v, "tabs", 940, 20, 240, 34, { r: 8, fill: P("#FFFFFF", 0.06), stroke: BORDER() });
   mono(tabs, "launch", 18, 9, { size: 12.5, color: "#EAEEF6", weight: 500 }); mono(tabs, "beta-4", 120, 9, { size: 12.5, color: "#8B93A7" });
-  usedBy(f, 120, v.y + v.height + 24, 1200); // 120 above the next section
+  sponsoredBy(f, 120, v.y + v.height + 24, 1200); // 120 above the next section
 
   // isolation diagram, with its text beside it, centred against it
   isolationIntro(f, 120, iy + 154, 520, 40, 17);
@@ -262,7 +262,7 @@ function mobile(themeName) {
   text(f, "Rebuilt from your repo,\nevery release.", 20, vy + 24, { size: 28, weight: 700, ls: -2, w: 350, lh: 34 });
   const v = panel(f, "Video", 20, vy + 112, 350, 284, { r: 18, fill: P(K.code) });
   laptop(v, 40, 30, 270, 170, "tiny"); playButton(v, 288, 222, 44);
-  const iy = usedBy(f, 20, v.y + v.height + 24, 350, true) + 80;
+  const iy = sponsoredBy(f, 20, v.y + v.height + 24, 350, true) + 80;
   const py = isolationIntro(f, 20, iy, 350, 28, 15) + 20, wy = py + 412 + 80;
   const id = panel(f, "Isolation diagram", 20, py, 350, 412, { r: 18 });
   isolation(id, 175, 22, 0.64, true); isolationNote(id, 18, 340, 314, 14);
@@ -303,7 +303,7 @@ function tablet(themeName) {
   text(f, "Rebuilt from your repo, every release.", M, vy + 28, { size: 36, weight: 700, ls: -2.5, w: IW });
   const v = panel(f, "Video", M, vy + 100, IW, 360, { r: 20, fill: P(K.code) });
   laptop(v, 132, 54, 376, 240, "small"); playButton(v, 552, 272);
-  usedBy(f, M, v.y + v.height + 24, IW); // 80 above the next section
+  sponsoredBy(f, M, v.y + v.height + 24, IW); // 80 above the next section
   const py = isolationIntro(f, M, iy, IW, 36, 16) + 24, wy = py + 458 + 80;
   const id = panel(f, "Isolation diagram", M, py, IW, 458, { r: 12 });
   isolation(id, IW / 2, 6, 1, false); isolationNote(id, 28, 388, 584);

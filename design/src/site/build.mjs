@@ -17,10 +17,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-site.fig");
 const OUT = join(design, "exports/site");
-// The logos the site shows in "Used by" (website/src/data/sponsors.ts), as base64: [name, for light pages, for dark pages]
-const logo = (file) => readFileSync(join(design, "../website/public/used-by", file)).toString("base64");
-const USED_BY = [["SupDesk", logo("supdesk-on-light.png"), logo("supdesk-on-dark.png")]];
-const lib = `const USED_BY = ${JSON.stringify(USED_BY)};\nconst MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo"]))};\nconst ICONS = ${JSON.stringify(icons(["parallel", "clean", "clock", "shield", "forge", "screenshot", "video", "menubar"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
+// The logos the site shows in "Sponsored by" (website/src/data/sponsors.ts), as base64: [name, for light pages, for dark pages]
+const logo = (file) => readFileSync(join(design, "../website/public/sponsors", file)).toString("base64");
+const SPONSORS = [["SupDesk", logo("supdesk-on-light.png"), logo("supdesk-on-dark.png")]];
+const lib = `const SPONSORS = ${JSON.stringify(SPONSORS)};\nconst MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo"]))};\nconst ICONS = ${JSON.stringify(icons(["parallel", "clean", "clock", "shield", "forge", "screenshot", "video", "menubar"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
 
 // [file, call expression, theme, frame name, width]
 const PAGES = [

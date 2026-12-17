@@ -56,7 +56,7 @@ export const hasSnapshot = (tag: string): boolean => existsSync(path.join(root, 
 export const diagramRoute = pages.find((p) => /^guide\/architecture$/.test(p.route))?.route
 export const markdownTitle = (p: PageMeta): string => p.title
 
-/** BETA / ALPHA / RC for a prerelease, null once a stable version ships (the header badge and the home banner follow it). */
+/** BETA / ALPHA / RC for a prerelease, null once a stable version ships (the header badge follows it). */
 export const stage = releaseStage(releaseVersion)
 /** The newest blog post: by date in the blog index, else the highest beta number, else the blog index. */
 export const latestPostRoute: string = (() => {

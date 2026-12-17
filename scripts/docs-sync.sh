@@ -144,14 +144,14 @@ current_version() {
     echo "$v"
 }
 
-# The release the home page banner names (website/src/data/release.ts; a `// ` marker pair, since it is TypeScript).
+# The release the site documents (website/src/data/release.ts; a `// ` marker pair, since it is TypeScript).
 gen_release-title() {
     local v
     v=$(current_version)
     echo "export const releaseVersion = \"$v\""
 }
 
-# The README banner. Its forge list is hand-kept, as the home banner's is.
+# The README banner. Its forge list is hand-kept, like the rest of that file.
 gen_release-banner() {
     local v
     v=$(current_version)
