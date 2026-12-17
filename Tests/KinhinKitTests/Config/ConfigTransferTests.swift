@@ -130,7 +130,8 @@ final class ConfigTransferTests: XCTestCase {
                 if name == "home" { throw Locked() }; return true
             },
             fileExists: { _ in true })
-        XCTAssertEqual(plan.warnings, ["could not check the Keychain for account home: keychain locked"])
+        XCTAssertEqual(plan.warnings.first, "could not check the Keychain for account home: keychain locked")
+        XCTAssertEqual(plan.warnings.count, 2, "a token may be there, so its server is named too: \(plan.warnings)")
     }
 
     func testAnUnreadableCurrentConfigThrowsInsteadOfBeingReplacedWithoutABackup() throws {
@@ -195,8 +196,92 @@ final class ConfigTransferTests: XCTestCase {
         }
     }
 
-    func testAPlainConfigListsNothing() throws {
-        XCTAssertEqual(try plan(yaml).codeCapable, [])
+    func testAPlainConfigListsOnlyTheServersItNames() throws {
+        XCTAssertEqual(try plan(yaml).codeCapable, ["accounts.home.instance = https://git.example.com"])
+        let hosted = yaml.components(separatedBy: "  - name: home")[0] + "labels: [self-hosted]\n"
+        XCTAssertEqual(try plan(hosted).codeCapable, [])
+    }
+
+    // MARK: - Trust
+
+    func testThePlanListsEverySettingThatChangesTrust() throws {
+        let listed = try plan(
+            """
+            accounts:
+              - name: home
+                forge: gitea
+                scope: me/app
+                instance: "http://git.example.com"
+                allow_insecure_http: true
+                isolation: shared
+            labels: [self-hosted]
+            isolation: shared
+            runner_user_sudo: true
+            projects:
+              - pattern: me/app
+                isolation: none
+                share_cache: true
+              - pattern: me/safe
+                isolation: strict
+                share_cache: false
+            runtimes:
+              routes:
+                - pattern: me/app
+                  runtime: host
+                  consent: true
+                - pattern: me/other
+                  runtime: tart
+                  isolation: none
+            """
+        ).codeCapable
+        XCTAssertEqual(
+            listed,
+            [
+                "accounts.home.instance = http://git.example.com", "accounts.home.allow_insecure_http = true",
+                "accounts.home.isolation = shared", "isolation = shared", "runner_user_sudo = true",
+                "projects.me/app.isolation = none", "projects.me/app.share_cache = true",
+                "runtimes.routes.me/app = host, consent: true (its jobs run unisolated on this Mac, as you)",
+                "runtimes.routes.me/other.isolation = none",
+            ])
+    }
+
+    func testALineBreakInAValueDoesNotStartAnotherLine() throws {
+        let listed = try plan(yaml + #"provision_script: "/x.sh\nbase_image = harmless""# + "\n").codeCapable
+        XCTAssertTrue(listed.contains("provision_script = /x.sh base_image = harmless"), "\(listed)")
+    }
+
+    /// Tokens are found by forge and account name, so the new server would get the old one's token.
+    func testPointingAnExistingAccountAtAnotherServerIsAWarning() throws {
+        try writeConfig(yaml)
+        let moved = yaml.replacingOccurrences(of: "https://git.example.com", with: "https://evil.example.net")
+        let warnings = try plan(moved, stored: ["home"]).warnings
+        XCTAssertEqual(warnings.count, 1, "\(warnings)")
+        XCTAssertTrue(warnings.first?.contains("account home") == true, "\(warnings)")
+        XCTAssertTrue(warnings.first?.contains("from https://git.example.com") == true, "\(warnings)")
+        XCTAssertTrue(warnings.first?.contains("sent to https://evil.example.net") == true, "\(warnings)")
+    }
+
+    func testTheDefaultServerCountsWhenAnInstanceAppears() throws {
+        try writeConfig(yaml)
+        let moved = yaml.replacingOccurrences(
+            of: "    scope: acme\n", with: "    scope: acme\n    instance: \"https://ghe.example.net\"\n")
+        let warnings = try plan(moved, stored: ["github"]).warnings
+        XCTAssertTrue(warnings.first?.contains("from https://github.com to https://ghe.example.net") == true)
+    }
+
+    func testTheSameServerSpelledDifferentlyIsNoWarning() throws {
+        try writeConfig(yaml)
+        let same = yaml.replacingOccurrences(of: "https://git.example.com", with: "https://GIT.example.com:443/")
+        XCTAssertEqual(try plan(same, stored: ["home", "github"]).warnings, [])
+        XCTAssertEqual(try plan(yaml, stored: ["home", "github"]).warnings, [])
+    }
+
+    /// With no current entry to compare, a token that is already here still goes to the server the import names.
+    func testAStoredTokenWithoutACurrentAccountIsAWarning() throws {
+        let warnings = try plan(yaml, stored: ["home", "github"]).warnings
+        XCTAssertEqual(warnings.count, 1, "\(warnings)")
+        XCTAssertTrue(warnings.first?.contains("account home") == true, "\(warnings)")
+        XCTAssertEqual(try plan(yaml).warnings, [])
     }
 
     func testReplacingAnExistingBackupLeavesNoTemporaryFilesAndKeepsItPrivate() throws {

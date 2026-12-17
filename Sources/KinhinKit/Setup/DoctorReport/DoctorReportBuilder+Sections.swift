@@ -86,7 +86,8 @@ extension DoctorReportBuilder {
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
         hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
         softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = [],
-        softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil, containerHasVMInit: Bool? = nil
+        hostScopeRefused: [String] = [], softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil,
+        containerHasVMInit: Bool? = nil, runtimeAdvisories: [String] = []
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
@@ -145,6 +146,11 @@ extension DoctorReportBuilder {
                 "account '\(account)': its server cannot limit a runner to one job, so isolation: strict starts no runner for it and its jobs wait. Upgrade to Gitea 1.24+ or Forgejo 15+, or set isolation: shared (docs/security.md)"
             )
         }
+        for account in hostScopeRefused {
+            warnings.append(
+                "account '\(account)' covers many repositories, so it gets no host runner and its kinhin-host jobs wait. Give it a single-repository scope, or remove the runtime: host route (docs/security.md)"
+            )
+        }
         let posture = isolationPosture(config: config, usesTart: usesTart)
         let sharedCache = config.projects.contains {
             $0.shareCache == true && config.configuredIsolation(repository: $0.pattern) == .off
@@ -163,6 +169,7 @@ extension DoctorReportBuilder {
             )
         }
         warnings += config.strictSharingNotes
+        warnings += runtimeAdvisories
         let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? (HostOS.current == .macOS))
         for entry in refused {
             warnings.append(

@@ -78,14 +78,16 @@ a release, the lanes can upload.
 Google Play App Signing holds the app's signing key. You sign uploads with an upload key, which is the keystore below.
 
 ```bash
-keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
+mkdir -p ~/keys
+keytool -genkeypair -v -keystore ~/keys/upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 - `ANDROID_KEY_ALIAS` is the alias you chose (`upload` above).
 - `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_PASSWORD` are the passwords you entered.
-- `ANDROID_KEYSTORE_BASE64` is the keystore, base64-encoded: `base64 -i upload.keystore | pbcopy` on macOS.
+- `ANDROID_KEYSTORE_BASE64` is the keystore, base64-encoded: `base64 -i ~/keys/upload.keystore | pbcopy` on macOS.
 
-Back up the keystore and its passwords. If you lose the upload key, Google says you are not locked out. Request a reset in
+Keep the keystore outside the repository, or add `*.keystore` and `*.jks` to `.gitignore`. Back up the keystore and its
+passwords. If you lose the upload key, Google says you are not locked out. Request a reset in
 Play Console, in the **Upload key certificate** section, after exporting the new key's certificate in PEM format.
 
 ## .NET MAUI signing

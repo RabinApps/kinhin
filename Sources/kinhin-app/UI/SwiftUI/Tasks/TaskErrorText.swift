@@ -38,10 +38,10 @@ enum TaskErrorText {
         case .isolationUnavailable(let isolation):
             return String(
                 localized:
-                    "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and Docker containers share one kernel; the task was not run. Use runtime: tart or container",
+                    "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and on a Mac all Docker containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared kernel with isolation: shared",
                 bundle: .l10n,
                 comment:
-                    "Task error: %@ is the isolation name (strict, shared or sandboxed). Keep VM, Docker, runtime, tart and container verbatim."
+                    "Task error: %@ is the isolation name (strict, shared or sandboxed). Keep VM, Docker, runtime, tart, container and isolation: shared verbatim."
             )
         case .sandbox(let problem):
             return sandboxText(problem)
@@ -289,9 +289,15 @@ enum TaskErrorText {
     }
 
     private static func runtimeName(_ runtime: TaskRuntimeKind?) -> String {
-        runtime == .container
-            ? String(localized: "container", bundle: .l10n, comment: "Task runtime name: an Apple container")
-            : String(localized: "Tart VM", bundle: .l10n, comment: "Task runtime name: a Tart virtual machine")
+        switch runtime {
+        case .container:
+            return String(localized: "container", bundle: .l10n, comment: "Task runtime name: an Apple container")
+        case .docker:
+            return String(
+                localized: "Docker container", bundle: .l10n, comment: "Task runtime name: a Docker container")
+        default:
+            return String(localized: "Tart VM", bundle: .l10n, comment: "Task runtime name: a Tart virtual machine")
+        }
     }
 
     private static func imageProblemText(_ problem: TaskRuntimeProblem.ImageProblem) -> String {
@@ -375,6 +381,8 @@ enum TaskErrorText {
             return String(
                 localized: "sandbox user: a sandbox user has your own user id; nothing was run", bundle: .l10n,
                 comment: "Task sandbox user error: a sandbox user has the same user id as the person running kinhin")
+        case .usersNeedMac:
+            return problem.englishDescription  // Linux hosts only, where this app does not run
         case .couldNotClean(let user, let detail):
             return String(
                 localized:
@@ -400,6 +408,8 @@ enum TaskErrorText {
                 comment:
                     "Sandbox limitation name: signing code with the login Keychain. Keep Keychain consistent with the app."
             )
+        case .xcode:
+            return limit.summary  // a product name
         }
     }
 
@@ -408,9 +418,9 @@ enum TaskErrorText {
         case .dockerRuntime:
             return String(
                 localized:
-                    "it asks for runtime docker, and tasks do not run in Docker. Use tart, container or sandboxed",
+                    "on a Mac, isolation strict does not run tasks in Docker. Use runtime tart, container or sandboxed, or set isolation: shared",
                 bundle: .l10n,
-                comment: "Task check error: keep runtime docker, Docker, tart, container and sandboxed verbatim.")
+                comment: "Task check error: keep the setting names and values, and Docker, verbatim.")
         }
     }
 }

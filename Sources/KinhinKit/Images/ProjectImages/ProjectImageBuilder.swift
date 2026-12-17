@@ -54,22 +54,24 @@ actor ProjectImageBuilder {
             }
     }
 
-    /// The derived image name for a toolchain set.
-    func imageName(for toolchains: KinhinConfig.ToolchainsConfig, shareCache: Bool = false) -> String {
-        ToolchainImageKey.imageName(base: baseImage, key: imageKey(toolchains, shareCache: shareCache))
+    /// The derived image name for a toolchain set; `cacheRepository` as in `request`.
+    func imageName(for toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String? = nil) -> String {
+        ToolchainImageKey.imageName(base: baseImage, key: imageKey(toolchains, cacheRepository: cacheRepository))
     }
 
-    private func imageKey(_ toolchains: KinhinConfig.ToolchainsConfig, shareCache: Bool) -> String {
-        ToolchainImageKey.make(toolchains: toolchains, base: baseImage, platform: .macOS, shareCache: shareCache)
+    private func imageKey(_ toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?) -> String {
+        ToolchainImageKey.make(
+            toolchains: toolchains, base: baseImage, platform: .macOS, cacheRepository: cacheRepository)
     }
 
     /// Returns the image when it exists, otherwise starts a bake (unless one
     /// is running or failed recently) and reports its state. A `tart list`
     /// that fails is `.failed` with that reason, never "not built yet": a
-    /// bake over a ready image would be wasted work at best. Throws only
-    /// `CancellationError`.
-    func request(toolchains: KinhinConfig.ToolchainsConfig, shareCache: Bool) async throws -> Availability {
-        let key = imageKey(toolchains, shareCache: shareCache)
+    /// bake over a ready image would be wasted work at best. `cacheRepository`
+    /// is the job's repository when its project shares the download cache, nil
+    /// for no cache. Throws only `CancellationError`.
+    func request(toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?) async throws -> Availability {
+        let key = imageKey(toolchains, cacheRepository: cacheRepository)
         let name = ToolchainImageKey.imageName(base: baseImage, key: key)
         if building.contains(name) { return .building(name: name) }
         let present: Bool
@@ -88,7 +90,7 @@ actor ProjectImageBuilder {
         if let failure = failures[name], now().timeIntervalSince(failure.at) < Self.retryAfter {
             return .failed(name: name, reason: failure.reason)
         }
-        start(name: name, key: key, toolchains: toolchains, shareCache: shareCache)
+        start(name: name, key: key, toolchains: toolchains, cacheRepository: cacheRepository)
         return .building(name: name)
     }
 
@@ -97,7 +99,7 @@ actor ProjectImageBuilder {
         await tail?.value
     }
 
-    private func start(name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, shareCache: Bool) {
+    private func start(name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?) {
         building.insert(name)
         let previous = tail
         let bake = self.bake
@@ -106,8 +108,8 @@ actor ProjectImageBuilder {
         tail = Task { [weak self] in
             await previous?.value
             var options = ImagePreparer.Options(
-                source: base, target: name, toolchains: toolchains, shareCache: shareCache,
-                cacheScope: shareCache ? key : nil)
+                source: base, target: name, toolchains: toolchains, shareCache: cacheRepository != nil,
+                cacheScope: cacheRepository != nil ? key : nil)
             options.provisionScriptPath = nil
             let started = ContinuousClock.now
             func elapsed() -> Double { (ContinuousClock.now - started) / .seconds(1) }
@@ -115,16 +117,18 @@ actor ProjectImageBuilder {
                 Log.info("images", "baking project image \(name) from \(base)")
                 try await bake(options)
                 onBake?(name, elapsed(), true)
-                await self?.finished(name: name, key: key, toolchains: toolchains, shareCache: shareCache, error: nil)
+                await self?.finished(
+                    name: name, key: key, toolchains: toolchains, cacheRepository: cacheRepository, error: nil)
             } catch {
                 if !(error is CancellationError) { onBake?(name, elapsed(), false) }
-                await self?.finished(name: name, key: key, toolchains: toolchains, shareCache: shareCache, error: error)
+                await self?.finished(
+                    name: name, key: key, toolchains: toolchains, cacheRepository: cacheRepository, error: error)
             }
         }
     }
 
     private func finished(
-        name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, shareCache: Bool, error: Error?
+        name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?, error: Error?
     ) {
         building.remove(name)
         if let error {
@@ -139,7 +143,8 @@ actor ProjectImageBuilder {
         store.upsert(
             ProjectImageRecord(
                 name: name, key: key, base: baseImage, summary: Self.summary(of: toolchains), createdAt: stamp,
-                lastUsedAt: stamp, toolchains: .init(toolchains), shareCache: shareCache))
+                lastUsedAt: stamp, toolchains: .init(toolchains), shareCache: cacheRepository != nil,
+                cacheRepository: cacheRepository.map(ToolchainImageKey.normalized(repository:))))
         Log.info("images", "project image \(name) is ready")
     }
 

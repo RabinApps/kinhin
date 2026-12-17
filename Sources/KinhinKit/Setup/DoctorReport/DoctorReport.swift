@@ -45,6 +45,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public var registryCache: RegistryCacheStatus? = nil
         /// Where `container` came from, its signature and where its data lives; nil when not probed (#106).
         public var install: AppleContainerInstall? = nil
+        /// The Linux kernel its VMs boot and how old it is; nil when not probed.
+        public var kernel: AppleContainerKernel? = nil
     }
 
     /// kinhin's Docker Hub pull-through cache (`registry-cache-kinhin`). Not running is not a failure: the first
@@ -128,6 +130,8 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let imageArchitecture: String?
         /// Emulation disclosure, present only for `linux/amd64`.
         public let note: String?
+        /// The daemon's Docker Desktop and runc versions; nil when not probed or unreadable.
+        public var versions: DockerVersions? = nil
     }
 
     /// Whether Docker is installed and can run on this Mac, reported whether

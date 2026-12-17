@@ -202,6 +202,21 @@ final class GuestFirewallLiveTests: XCTestCase {
             await victim.remove()
         }
 
+        /// The victim reaches its own decoy on its own address: a refusal elsewhere is the rules', not a missing perl's
+        /// or a dead listener's.
+        private func assertListening(_ victim: HostileGuest, _ when: String) async throws {
+            let output = try await victim.run(
+                """
+                command -v perl >/dev/null || echo "no perl"
+                set -- $(hostname -I)
+                for _ in 1 2 3 4 5 6 7 8 9 10; do
+                  timeout 6 bash -c "exec 3<>/dev/tcp/$1/47123 && read -r line <&3 && echo UP \\$line" 2>&1 && break
+                  sleep 1
+                done
+                """)
+            XCTAssertTrue(output.contains("UP DECOY"), "positive control, \(when): the sibling's listener\n\(output)")
+        }
+
         private func attack(attacker: HostileGuest, victim: HostileGuest, image: String) async throws {
             let listener = try Listener()
             try await victim.boot(route(.strict, image))
@@ -213,6 +228,7 @@ final class GuestFirewallLiveTests: XCTestCase {
                 hostname -I
                 """)
             let sibling = try XCTUnwrap(planted.split(whereSeparator: \.isWhitespace).first.map(String.init), planted)
+            try await assertListening(victim, "before the attack")
             let mac = HostAddresses.ipv4().map(\.address)
             let targets = mac + [sibling, "10.0.0.1", "100.64.0.1", "169.254.169.254", "9.9.9.9"]
 
@@ -283,6 +299,7 @@ final class GuestFirewallLiveTests: XCTestCase {
             let reached = try await Shell().run(
                 ["/usr/bin/nc", "-z", "-G", "3", "-w", "3", sibling, "47123"], cwd: nil, timeout: 20)
             XCTAssertFalse(reached.succeeded, "this Mac opened a connection into a strict container")
+            try await assertListening(victim, "after the attack")
 
             // The control: without strict the same listener is reached, so the refusals above are the rules'.
             let open = HostileGuest(image: image)

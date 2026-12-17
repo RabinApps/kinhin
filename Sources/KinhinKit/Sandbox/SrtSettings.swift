@@ -18,9 +18,12 @@ public struct SrtSettings: Codable, Sendable, Equatable {
 
     public var network: Network
     public var filesystem: Filesystem
+    /// Linux: the program `srt` starts as bubblewrap.
+    public var bwrapPath: String?
 
     /// Throws `SandboxError.relativePath` for a path that is not absolute.
-    public init(policy: SandboxPolicy) throws {
+    public init(policy: SandboxPolicy, bwrapPath: String? = nil) throws {
+        self.bwrapPath = bwrapPath
         let paths = policy.unreadable + policy.readable + policy.writable + policy.unwritable
         if let relative = paths.first(where: { !$0.hasPrefix("/") }) { throw SandboxError.relativePath(relative) }
         network = Network(allowedDomains: policy.allowedDomains, deniedDomains: [])

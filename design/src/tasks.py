@@ -16,7 +16,7 @@ lst=card("All tasks","CI jobs stay on Fleet. These are runs kinhin starts itself
  +trow("db-vacuum","Disabled","sandbox-user","—","never run","info",on=False)
  +trow("legacy-script","Every day at 04:30 · consent required","none","in 6 h","succeeded","ok")
  +status("legacy-script is unisolated: it runs as your user with no sandbox. Switch it to Sandboxed in its settings.","warn")
- +status("docker-lint can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml.","warn"),
+ +status("docker-lint can't run: on a Mac, isolation strict doesn't allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml.","warn"),
  sbtn("Refresh"))
 missed=banner("info","1 run was missed while your Mac slept. weekly-release-notes ran once when it woke (missed: run once).",sbtn("See run"))
 tasks=head("Tasks","Cron jobs and one-off tasks, each run isolated.",hrow(btn("Run a Command…"),btn("New Task…","p"),fill=False))+missed+stats+lst

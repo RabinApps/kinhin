@@ -56,7 +56,10 @@ public struct SandboxUserStatus: Codable, Sendable, Equatable {
             guard let path = locate(name) else {
                 return "\(name) is not installed where the sandbox users can reach it (/usr/local or /opt/homebrew)"
             }
-            return tools.problem(with: path, accounts: []).map { "\(name): \($0)" }
+            let why =
+                name == "srt"
+                ? tools.problem(withPackageOf: path, accounts: []) : tools.problem(with: path, accounts: [])
+            return why.map { "\(name): \($0)" }
         }
     }
 

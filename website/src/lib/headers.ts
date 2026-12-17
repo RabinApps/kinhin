@@ -28,3 +28,10 @@ export const securityHeaders: Record<string, string> = {
   'cross-origin-opener-policy': 'same-origin',
   'x-permitted-cross-domain-policies': 'none',
 }
+
+/** A copy of `res` with every security header it does not set itself (the image optimizer's own policy is stricter). */
+export function withSecurityHeaders(res: Response): Response {
+  const out = new Response(res.body, res)
+  for (const [name, value] of Object.entries(securityHeaders)) if (!out.headers.has(name)) out.headers.set(name, value)
+  return out
+}

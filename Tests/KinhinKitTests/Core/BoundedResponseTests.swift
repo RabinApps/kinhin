@@ -20,7 +20,8 @@ final class BoundedResponseTests: XCTestCase {
         "testForgeTransportCutsOffAnEndlessBodyWithoutRetrying", "testAPerCallCapCannotRaiseTheTransportCap",
         "testGitHubCutsOffAnEndlessBody", "testAJobLogIsCutOffAtItsCap",
         "testTheSignedLogDownloadOnAnotherHostIsCutOffToo", "testAnEndlessRepoFileIsAbortedPastTheLimit_",
-        "testOllamaCutsOffAnEndlessReply",
+        "testOllamaCutsOffAnEndlessReply", "testTheScaleSetClientCutsOffEveryEndlessAnswer",
+        "testVersionFeedsAndRegistriesCutOffAnEndlessAnswer",
     ]
 
     override func setUpWithError() throws {
@@ -187,6 +188,56 @@ final class BoundedResponseTests: XCTestCase {
         }
         // The by-hand fetch carries no credential.
         XCTAssertNil(HostileProtocol.requests.last?.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    /// The admin calls, the message poll and the acknowledgement each send their own request.
+    func testTheScaleSetClientCutsOffEveryEndlessAnswer() async throws {
+        let service = try XCTUnwrap(URL(string: "https://pipelines.actions.githubusercontent.com/p"))
+        var client = GitHubScaleSetClient(
+            credentials: GitHubCredentials(token: "t", scope: "acme/api"), session: HostileProtocol.session(),
+            adminJwtProvider: { "jwt" }, actionsServiceURL: { service })
+        client.maxResponseBytes = megabyte
+        let session = GitHubScaleSetSession(
+            sessionId: "s-1", messageQueueUrl: service.appendingPathComponent("queue"), messageQueueAccessToken: "q")
+        let calls: [(String, (GitHubScaleSetClient) async throws -> Void)] = [
+            ("statistics", { _ = try await $0.scaleSetStatistics(scaleSetId: 1) }),
+            ("poll", { _ = try await $0.pollMessages(session: session, lastMessageId: nil, maxCapacity: 1) }),
+            ("ack", { try await $0.ackMessage(session: session, messageId: "7") }),
+        ]
+        for (name, call) in calls {
+            endless()
+            await assertCutOff(under: megabyte) { try await call(client) }
+            XCTAssertEqual(HostileProtocol.requests.count, 1, "\(name): too large is not transient")
+        }
+        // The bound did not shorten the long poll: the server holds one open for about 50 s.
+        let production = GitHubScaleSetClient(credentials: GitHubCredentials(token: "t", scope: "acme/api"))
+        XCTAssertEqual(production.pollSession.configuration.timeoutIntervalForRequest, 90)
+    }
+
+    func testVersionFeedsAndRegistriesCutOffAnEndlessAnswer() async throws {
+        var feeds = RunnerVersionResolver(session: HostileProtocol.session())
+        feeds.maxResponseBytes = megabyte
+        endless()
+        let feed = try XCTUnwrap(URL(string: "https://api.github.com/repos/o/r/releases/latest"))
+        await assertCutOff(under: megabyte) { _ = try await feeds.fetch(url: feed) }
+
+        var registry = RegistryDigestResolver(session: HostileProtocol.session())
+        registry.maxResponseBytes = megabyte
+        endless()
+        do {
+            _ = try await registry.resolveDigest("ghcr.io/owner/image:latest")
+            XCTFail("an endless token answer must fail")
+        } catch let error as ImageError {
+            XCTAssertTrue(error.localizedDescription.contains("larger than"), error.localizedDescription)
+        }
+        await assertTransferCancelled()
+
+        HostileProtocol.install { request in
+            request.url?.path == "/token"
+                ? .respond(status: 200, body: Data(#"{"token":"t"}"#.utf8))
+                : .endless(chunk: Data(repeating: 0x41, count: 64 * 1024), hardStop: 64 * 1_048_576)
+        }
+        await assertCutOff(under: megabyte) { _ = try await registry.resolveDigest("ghcr.io/owner/image:latest") }
     }
 
     // MARK: - The repo's .kinhin file

@@ -366,6 +366,15 @@ final class UICaptureTests: MainWindowTestCase {
                     NewTaskSheet(
                         form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
+        let docker = Self.sampleForm()
+        docker.mode = .dockerContainer
+        sheets.append(
+            (
+                "new-task-docker",
+                AnyView(
+                    NewTaskSheet(
+                        form: docker, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
         let sandboxed = Self.sampleForm()
         sandboxed.mode = .sandboxed
         sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }

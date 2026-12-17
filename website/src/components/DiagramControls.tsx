@@ -1,10 +1,10 @@
 'use client'
-import dynamic from 'next/dynamic'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 // The viewer is a separate chunk, fetched on first hover, focus or click of "Expand".
-const loadViewer = () => import('./DiagramViewer').then((m) => m.Viewer)
-const Viewer = dynamic(loadViewer, { ssr: false })
+// React.lazy, not next/dynamic, for the reason in Search.tsx.
+const loadViewer = () => import('./DiagramViewer').then((m) => ({ default: m.Viewer }))
+const Viewer = lazy(loadViewer)
 
 /**
  * Expand, and a class that lets the links move for a few seconds each time the diagram comes into view (see .dg-run). Jobs keep
@@ -34,7 +34,7 @@ export function DiagramControls({ title, moving }: { title: string; moving: bool
       <button ref={button} type="button" className="dg-expand" aria-label={`Expand diagram: ${title}`} onClick={open} onPointerEnter={() => void loadViewer()} onFocus={() => void loadViewer()}>
         Expand
       </button>
-      {svg && <Viewer svg={svg} title={title} onClose={() => setSvg('')} />}
+      {svg && <Suspense><Viewer svg={svg} title={title} onClose={() => setSvg('')} /></Suspense>}
     </span>
   )
 }

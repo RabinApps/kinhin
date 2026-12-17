@@ -18,6 +18,17 @@ ones attack only decoys, listeners and guests they make themselves.
   containers, the Docker firewall, and a strict Tart VM's reach to this Mac and to a second VM. Docker Desktop's Linux
   VM stood in for a Linux host. Host routes, real forges or agents, and other devices on the LAN were not attacked. See
   [Security](security.md#known-limits).
+- **Attacked live on December 17 (Docker tasks):** hostile [`runtime: docker` tasks](tasks.md#docker-runs) on a Mac with
+  Docker Desktop, under `shared`, and on an Ubuntu 24.04 VM running its own Docker, under `strict`. They could not load a
+  kernel module, open host devices, reach the Docker socket, the host or private addresses, read another task's secrets or
+  ports, or write outside the artifact folder, and cancelled or orphaned runs left no container. The Docker firewall
+  tests passed on that Ubuntu VM too. A physical Linux machine was not attacked.
+- **Attacked live on December 17 (sandboxed tasks on Linux):** hostile tasks in the bubblewrap sandbox on an Ubuntu 24.04
+  VM. They could not read decoy keys, kinhin's files or another run's secrets, write outside the run, see or signal other
+  processes, reach shared memory, message queues or keyrings of the same user, mount, make namespaces, or connect to a
+  local port, a socket or an unlisted host. Nothing outlived a finished, cancelled or killed run. `srt` alone leaves shared
+  memory open; kinhin closes it. The suite (`SandboxLinuxHostileLiveTests`) runs on a Linux host only, so
+  `scripts/hostile.sh` does not cover it. A physical Linux machine was not attacked.
 - **Attacked live on this release (several runners in one Tart VM):** on macOS 26.6.2 (local `xcode` image) and Ubuntu
   (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and clean-up of a
   finished runner held. On macOS the pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and
@@ -42,7 +53,8 @@ ones attack only decoys, listeners and guests they make themselves.
   `loginctl` and `pkexec`. After clean-up, the whole guest was searched for files with the finished user's id, on both
   systems, and none were left.
 - **Also probed as the host-kernel and hypervisor boundary:** a `strict` container (Apple and Docker) is checked, as its
-  root job, for loading a kernel module (`finit_module` returns `EPERM` without `CAP_SYS_MODULE`), opening a host-memory
+  root job, for loading a kernel module (`finit_module` returns `EPERM` without `CAP_SYS_MODULE`; Apple's container
+  kernel has no module support at all), opening a host-memory
   device node (`/dev/mem`, `/dev/kmem`, `/dev/port`, `/dev/kcore`) or `/dev/kvm`, creating one with `mknod` for host
   memory or a host disk, and holding `CAP_SYS_MODULE`, `CAP_SYS_RAWIO`, `CAP_SYS_ADMIN` or `CAP_MKNOD`; a `strict` Tart VM
   (macOS and Linux) is checked for a mounted or writable host
@@ -75,6 +87,69 @@ Host routes run jobs directly on this Mac and are not sandboxed; see [Security](
 A strict Apple container (and a Docker container on a Linux host) has its own network and a firewall that leaves only
 public IPv4 addresses, with public DNS (`1.1.1.1`, `1.0.0.1`). What it does not cover is listed in
 [Security](security.md#known-limits).
+
+## The kernel of a strict container
+
+Kernel bugs often sit in features a CI job rarely needs, so a `strict` container's job is kept away from some of them:
+
+| Feature | Apple container | Docker (Linux host) |
+| --- | --- | --- |
+| New user namespaces | off | refused by seccomp |
+| `bpf()` | refused without `CAP_BPF` | refused by seccomp |
+| `io_uring` | off | refused by seccomp |
+| `perf_event_open`, kernel keyrings | **reachable** | refused by seccomp |
+
+Apple `container` applies no seccomp filter, so kinhin sets kernel arguments (`user.max_user_namespaces=0`,
+`kernel.unprivileged_bpf_disabled=1`, `kernel.io_uring_disabled=2`) that the job cannot change. On Docker the daemon's
+seccomp profile does it. kinhin checks this inside every `strict` container before using it, and deletes one whose kernel
+ignored the settings or whose Docker daemon runs with `seccomp-profile: unconfined`.
+
+In a `strict` Apple container, tools that build their own sandbox from user namespaces as a non-root user (Chromium
+without `--no-sandbox`, `bwrap`, rootless Podman) therefore fail. Use a Tart VM for those jobs, or `isolation: shared` for
+code you trust.
+
+`KernelSurfaceHostileLiveTests` makes these calls from a real container: let in under `shared`, refused under `strict`
+(December 17, Apple `container` 1.7.1 and Docker Desktop). No test can show that the code a job can still reach has no
+unknown bugs. A kernel exploit in a strict Apple container removes its firewall, and one under Docker reaches the host's
+kernel.
+
+## Image bakes are not strict
+
+`kinhin image prepare` and the bakes the fleet starts run your base image, provision script and tools without the limits
+`strict` puts on jobs: no firewall, and Softnet only with `tart_softnet: true`. A container bake also mounts the toolchain
+cache writable. Use base images and tools you trust.
+
+## Runtime versions
+
+A container is only as strong as the runtime and kernel under it. kinhin does not keep Docker up to date, so
+`kinhin doctor` (and the app's Diagnostics) reads the versions in use and warns about a container escape that is already
+fixed upstream:
+
+| Component | Warned about | Fixed in |
+| --------- | ------------ | -------- |
+| runc | [CVE-2025-31133](https://github.com/opencontainers/runc/security/advisories/GHSA-9493-h29p-rfm2), [CVE-2025-52565](https://github.com/opencontainers/runc/security/advisories/GHSA-qw9x-cqr3-wc7r), [CVE-2025-52881](https://github.com/opencontainers/runc/security/advisories/GHSA-cgrx-mc8f-2prm) | 1.2.8, 1.3.3, 1.4.0-rc.3. Older lines (1.1 and before) got no fix |
+| Docker Desktop | [CVE-2025-9074](https://docs.docker.com/security/security-announcements/) | 4.44.3 |
+| Docker Desktop (Docker Model Runner) | [CVE-2026-5817, CVE-2026-5843](https://docs.docker.com/security/security-announcements/) | 4.71.0 |
+
+- These are warnings. They never make the report not ready, and `strict` still starts containers on an old runtime. A
+  version kinhin cannot read is shown as unknown, without a warning.
+- A runtime that only a [task](tasks.md) uses is checked too. Its warning appears under `security`, without a version row.
+- The list is part of kinhin, so it knows only the escapes published before your kinhin release. No warning does not mean
+  the runtime has no known problem.
+- A Linux distribution can fix runc without raising its version number. The warning then says to check its security notices.
+- runc's [CVE-2026-119101](https://github.com/opencontainers/runc/security/advisories/GHSA-g2c3-j8g3-7gpw) is not in the
+  list: it needs a container to be checkpointed and restored, which kinhin never does.
+
+**The kernel of Apple containers.** kinhin installs the Linux kernel that Apple's `container` recommends once, when there is
+none. Neither kinhin nor an upgrade of `container` replaces it afterwards. `kinhin doctor` shows its name and how many days
+ago it was installed, and warns when your `container` version recommends another one. To update it, upgrade `container`, then
+run:
+
+```bash
+container system kernel set --recommended --force
+```
+
+Containers started after that boot the new kernel.
 
 ## What strict does not change
 
@@ -110,6 +185,9 @@ needs either, set `runners_per_vm: 1`.
 A task runs in a macOS Seatbelt sandbox (`srt`) with a private home, temp and working directory. With `isolation: shared`
 it runs as your user; with `isolation: strict` and `runtime: sandboxed` it runs as a separate sandbox user. See
 [Security](security.md#known-limits) for what the sandbox hides and what it does not.
+
+On a Linux host, `srt` uses bubblewrap instead, and only `isolation: shared` is accepted. A run there sees no other
+process, shared memory or socket of yours ([Sandboxed runs on Linux](tasks.md#sandboxed-runs-on-linux)).
 
 ## One job per instance has an exception
 

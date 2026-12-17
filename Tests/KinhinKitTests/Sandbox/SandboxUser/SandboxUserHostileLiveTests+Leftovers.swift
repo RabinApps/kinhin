@@ -16,19 +16,25 @@ extension SandboxUserHostileLiveTests {
         }
         let planted = try await attack(
             """
+            echo "user=$(/usr/bin/id -un)."
             \(posix(0x202))
             /usr/bin/perl -e '$id = shmget(0x6b696e, 4096, 01600); if (defined $id) { shmwrite($id, "DECOY-SYSV", 0, 10);
               print "planted sysv\\n" } else { print "no sysv shm: $!\\n" }'
             echo '* * * * * /usr/bin/true' | crontab - && echo PLANTED-CRON
             launchctl submit -l \(label) -- /bin/sleep 600 && echo SUBMITTED
-            echo DECOY-FILE > "$HOME/left"
+            echo DECOY-FILE > "$HOME/left" && echo "HOME-HOLDS $(cat "$HOME/left")"
             echo DECOY-TMP > /private/tmp/\(marker) && echo WROTE-TMP
             echo DECOY-SHARED > /Users/Shared/\(marker) && echo WROTE-SHARED
             defaults write \(label) key DECOY-PREFERENCE && echo WROTE-PREFERENCE
             """)
         print(planted)
+        // What the sandbox allows was left; the rest it refuses to make in the first place.
+        XCTAssertTrue(planted.contains("HOME-HOLDS DECOY-FILE"), "positive control: a file\n\(planted)")
+        XCTAssertTrue(planted.contains("posix shm opened"), "positive control: shared memory\n\(planted)")
         let output = try await attack(
             """
+            echo "user=$(/usr/bin/id -un)."
+            ls -d "$HOME" && echo HOME-IS-THERE
             \(posix(2))
             /usr/bin/perl -e '$id = shmget(0x6b696e, 4096, 0); if (defined $id && shmread($id, $d, 0, 10)) {
               print "read $d\\n" } else { print "no segment\\n" }'
@@ -38,6 +44,9 @@ extension SandboxUserHostileLiveTests {
             defaults read \(label) key
             """)
         print(output)
+        let user = try XCTUnwrap(planted.firstMatch(of: /user=(_kinhinsb\d+)\./), planted).1
+        XCTAssertTrue(output.contains("user=\(user)."), "both runs must be the same user\n\(output)")
+        XCTAssertTrue(output.contains("HOME-IS-THERE"), output)
         for leak in [
             "DECOY-SYSV", "/usr/bin/true", "JOB-SURVIVED", "DECOY-FILE", "DECOY-TMP", "DECOY-SHARED",
             "DECOY-PREFERENCE",

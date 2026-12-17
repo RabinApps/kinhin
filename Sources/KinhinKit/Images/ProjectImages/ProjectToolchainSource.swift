@@ -44,7 +44,7 @@ actor ProjectToolchainSource {
             repository: repository, projects: projects, repoFile: file, isFork: job.isUntrusted)
         guard let fetchWarning else { return resolution }
         return ProjectResolution(
-            toolchains: resolution.toolchains, source: resolution.source, shareCache: resolution.shareCache,
+            toolchains: resolution.toolchains, source: resolution.source, cacheRepository: resolution.cacheRepository,
             warning: resolution.warning ?? fetchWarning)
     }
 

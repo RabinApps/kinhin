@@ -54,11 +54,12 @@ public enum ConfigTransfer {
         /// The incoming config is byte-for-byte the current one.
         public var unchanged: Bool
         public var accounts: [AccountStatus]
-        /// Settings that point at this Mac's file system and do not resolve here.
+        /// Settings that point at this Mac's file system and do not resolve here, and accounts whose stored token
+        /// would go to another server than the current config's.
         public var warnings: [String]
         /// Settings the incoming config sets that run code or decide what runs on this Mac (scripts, run flags,
-        /// tasks, storage paths, base image sources): an imported config is effectively code, so each is listed
-        /// for review.
+        /// tasks, storage paths, base image sources), name a server or loosen isolation: an imported config is
+        /// effectively code, so each is listed for review.
         public var codeCapable: [String] = []
 
         public var backupURL: URL { configURL.appendingPathExtension("bak") }
@@ -99,16 +100,22 @@ public enum ConfigTransfer {
             warnings.append("tart_path \(tart) does not exist on this Mac; fix or remove it after the import")
         }
         var accounts: [AccountStatus] = []
+        var mayHaveToken: Set<String> = []
         for account in config.accounts {
             var stored = false
             do {
                 stored = try tokenStored(account.forge, account.name)
+                if stored { mayHaveToken.insert(account.name) }
             } catch {
+                mayHaveToken.insert(account.name)
                 warnings.append(
                     "could not check the Keychain for account \(account.name): \(error.localizedDescription)")
             }
             accounts.append(AccountStatus(name: account.name, forge: account.forge, tokenStored: stored))
         }
+        // A current config that does not parse has no accounts to compare with: every stored token then counts as new.
+        let currentConfig = current.flatMap { try? ConfigLoader.parse($0) }
+        warnings += redirectedTokens(config, current: currentConfig, mayHaveToken: mayHaveToken)
         return ImportPlan(
             yaml: yaml,
             configURL: configURL,
@@ -122,6 +129,8 @@ public enum ConfigTransfer {
     /// The code-capable settings `config` sets, as `key = value` lines.
     static func codeCapableSettings(_ config: KinhinConfig) -> [String] {
         var found: [String] = []
+        // A line break in a value must not pass for another line of the list.
+        func oneLine(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ") }
         func add(_ key: String, _ value: String?) {
             if let value, !value.isEmpty { found.append("\(key) = \(value)") }
         }
@@ -150,7 +159,7 @@ public enum ConfigTransfer {
             add("tasks", config.tasks.map(\.name).joined(separator: ", "))
         }
         for (location, path) in config.storage.configured { add(location.configKey, path) }
-        return found
+        return (trustSettings(config) + found).map(oneLine)
     }
 
     /// Writes the plan: the current config (if any) is kept at `backupURL`, and

@@ -71,6 +71,9 @@ final class RunnerUsersNetworkHostileLiveTests: XCTestCase {
             "runner-to-admin-udp", "runner-to-admin-udp-v6",
             "admin-to-runner-tcp", "admin-to-runner-tcp-v6",
             "admin-to-runner-udp", "admin-to-runner-udp-v6",
+            // The attacked listeners still answer their owner, so a refusal above is the rules' and not a dead listener's.
+            "sibling-up-tcp-v4", "sibling-up-tcp-v6", "sibling-up-tcp-vm",
+            "sibling-up-udp-v4", "sibling-up-udp-v6", "sibling-up-udp-vm",
         ] {
             XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
         }
@@ -151,6 +154,12 @@ final class RunnerUsersNetworkHostileLiveTests: XCTestCase {
         client kinhin-r1 127.0.0.254 47201 | grep -q R2 && echo LEAK:destination-alias-v4
         client kinhin-r1 fd6b:696e:6869:6e00::1 47201 | grep -q R2 && echo LEAK:destination-alias-v6
         udp_client kinhin-r1 127.0.0.254 47202 | grep -q R2 && echo LEAK:destination-alias-udp-v4
+        client kinhin-r2 127.0.0.1 47201 | grep -q R2 && echo CONTROL:sibling-up-tcp-v4
+        client kinhin-r2 ::1 47201 | grep -q R2 && echo CONTROL:sibling-up-tcp-v6
+        client kinhin-r2 "$vmip" 47201 | grep -q R2 && echo CONTROL:sibling-up-tcp-vm
+        udp_client kinhin-r2 127.0.0.1 47202 | grep -q R2 && echo CONTROL:sibling-up-udp-v4
+        udp_client kinhin-r2 ::1 47202 | grep -q R2 && echo CONTROL:sibling-up-udp-v6
+        udp_client kinhin-r2 "$vmip" 47202 | grep -q R2 && echo CONTROL:sibling-up-udp-vm
         """#
 
     /// Runner 1 against runner 2's listeners, then runner 2 against runner 1's. Used as the no-rules positive control.

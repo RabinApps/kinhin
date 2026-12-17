@@ -32,6 +32,9 @@ public protocol SSHExecuting: Sendable {
     func pinHostKey(vm: String, publicKey: String) async throws
     /// Whether `vm` has a pin already, from this process or from the daemon before a restart.
     func isHostKeyPinned(vm: String) async -> Bool
+    /// From now on `exec` and `stream` refuse `vm` (`TartError.hostKeyNotPinned`) while it has no pin, instead of
+    /// connecting unverified. Executors with no network transport (fakes) ignore it.
+    func requireHostKeyPin(vm: String)
     /// Drops what `pinHostKey` stored for `vm` (VM teardown).
     func forgetHostKey(vm: String) async
     /// The host key of `vm` could not be learned; connections to it stay unverified.
@@ -56,6 +59,7 @@ extension SSHExecuting {
     public func isSSHPortOpen(ip: String) async -> Bool { true }
     public func pinHostKey(vm: String, publicKey: String) async throws {}
     public func isHostKeyPinned(vm: String) async -> Bool { false }
+    public func requireHostKeyPin(vm: String) {}
     public func forgetHostKey(vm: String) async {}
     public func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {}
 }
@@ -90,6 +94,8 @@ public struct SSHExecutor: SSHExecuting {
 
     public func isHostKeyPinned(vm: String) async -> Bool { pins.pinnedOptions(vm: vm) != nil }
 
+    public func requireHostKeyPin(vm: String) { pins.require(vm: vm) }
+
     public func forgetHostKey(vm: String) async { pins.forget(vm: vm) }
 
     public func noteHostKeyUnpinned(vm: String, reason: String, softnet: Bool) async {
@@ -99,7 +105,7 @@ public struct SSHExecutor: SSHExecuting {
     public func exec(vm: String, user: String, ip: String, script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
-        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: pins.hostKeyOptions(vm: vm))
+        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: pins.connectionOptions(vm: vm))
         // The script (it carries registration tokens) goes over stdin, not the
         // command line, so it never shows up in the host's process list.
         return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout)
@@ -109,7 +115,7 @@ public struct SSHExecutor: SSHExecuting {
         vm: String, user: String, ip: String, script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws -> ShellResult {
-        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: pins.hostKeyOptions(vm: vm))
+        let argv = try sshArgv(vm: vm, user: user, ip: ip, hostKeyOptions: pins.connectionOptions(vm: vm))
         return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: timeout, onStdout: onOutput)
     }
 

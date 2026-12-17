@@ -22,12 +22,18 @@ cd "$(dirname "$0")/.."
 suites=(
     SandboxHostileLiveTests
     SandboxHostileServiceLiveTests
+    SandboxHostileBoundaryLiveTests
+    SandboxLiveTests
     SandboxUserLiveTests
     SandboxUserHostileLiveTests
     RunnerSandboxHostileLiveTests
     StrictContainerHostileLiveTests
+    KernelSurfaceHostileLiveTests
     GuestFirewallLiveTests
+    DockerTaskHostileLiveTests
+    DockerRegistryCacheHostileLiveTests
     TartHostileLiveTests
+    TartCacheHostileLiveTests
     RunnerUsersHostileLiveTests
     RunnerUsersNetworkHostileLiveTests
     RunnerUsersLinuxHostileLiveTests

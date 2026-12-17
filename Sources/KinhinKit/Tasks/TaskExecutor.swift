@@ -69,15 +69,20 @@ public protocol TaskSecretResolving: Sendable {
 /// | `strict` | unset or `tart` | in a fresh Tart VM (`VMTaskExecutor`) |
 /// | `strict` | `container` | in a fresh Apple container (`VMTaskExecutor`) |
 /// | `shared` | `tart` or `container` | the same: a fresh instance per run |
+/// | `shared` | `docker` | in a fresh, hardened Docker container (`VMTaskExecutor`) |
+/// | `strict` | `docker` | the same on a Linux host; refused on a Mac |
 ///
-/// `runtime: docker` throws `TaskError.isolationUnavailable`: Docker containers share a kernel, so the task is not
-/// run, rather than run with less protection than it asked for.
+/// The sandbox user is a macOS account, so a Linux host refuses `strict` with `sandboxed`.
+///
+/// On a Mac every Docker container shares one VM, so `strict` with `runtime: docker` throws
+/// `TaskError.isolationUnavailable`: the task is not run, rather than run with less protection than it asked for.
 public struct DefaultTaskExecutor: TaskExecutor {
     private let host: any TaskExecutor
     private let sandbox: any TaskExecutor
     private let sandboxUser: any TaskExecutor
     private let virtualMachine: any TaskExecutor
     private let workRoot: URL?
+    private let isMacOSHost: Bool
 
     /// `processShell` runs the tasks that execute on this Mac (host and sandbox).
     public init(
@@ -93,8 +98,9 @@ public struct DefaultTaskExecutor: TaskExecutor {
 
     init(
         host: any TaskExecutor, sandbox: any TaskExecutor, sandboxUser: any TaskExecutor,
-        virtualMachine: any TaskExecutor, workRoot: URL? = nil
+        virtualMachine: any TaskExecutor, workRoot: URL? = nil, isMacOSHost: Bool = HostPlatform.hasMacRuntimes
     ) {
+        self.isMacOSHost = isMacOSHost
         self.sandboxUser = sandboxUser
         self.host = host
         self.sandbox = sandbox
@@ -114,13 +120,15 @@ public struct DefaultTaskExecutor: TaskExecutor {
         if let workRoot { TaskSecretFiles.sweep(workRoot) }
         let task = request.task
         if task.isolation == .none { return try await host.start(request) }
-        switch task.sandboxAccount {
-        case .yours: return try await sandbox.start(request)
-        case .separate: return try await sandboxUser.start(request)
-        case nil: break
+        if task.runsSandboxed {
+            guard task.isolation == .strict else { return try await sandbox.start(request) }
+            guard isMacOSHost else { throw TaskError.sandbox(.usersNeedMac) }
+            return try await sandboxUser.start(request)
         }
         switch task.runtime {
         case nil, .tart, .container: return try await virtualMachine.start(request)
+        case .docker where task.runMode(isMacOSHost: isMacOSHost) == .dockerContainer:
+            return try await virtualMachine.start(request)
         case .docker, .sandboxed: throw TaskError.isolationUnavailable(task.isolation)
         }
     }

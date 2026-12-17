@@ -13,7 +13,7 @@ extension DoctorReportBuilder {
     static func containerSection(
         config cfg: KinhinConfig?, health: RuntimeHealth?, images: ImageInventory.RuntimeImages?,
         host: HostResources? = nil, registryCache: DoctorReport.RegistryCacheStatus? = nil,
-        install: AppleContainerInstall? = nil
+        install: AppleContainerInstall? = nil, kernel: AppleContainerKernel? = nil
     ) -> DoctorReport.ContainerSection? {
         guard let cfg, let container = cfg.activeContainer else { return nil }
         let verdict = RuntimeSectionVerdict.from(health: health ?? .broken("container health was not probed"))
@@ -52,7 +52,7 @@ extension DoctorReportBuilder {
         }
         return DoctorReport.ContainerSection(
             state: verdict.state, ok: verdict.ok, fix: fix, image: wanted, imageFound: imageFound, pools: pools,
-            registryCache: container.usesDockerCache ? registryCache : nil, install: install
+            registryCache: container.usesDockerCache ? registryCache : nil, install: install, kernel: kernel
         )
     }
 
@@ -60,7 +60,7 @@ extension DoctorReportBuilder {
     /// and prepare-command advice as the container section.
     static func dockerSection(
         config cfg: KinhinConfig?, health: RuntimeHealth?, images: ImageInventory.RuntimeImages?,
-        imageArchitecture imageArch: String?
+        imageArchitecture imageArch: String?, versions: DockerVersions? = nil
     ) -> DoctorReport.DockerSection? {
         guard let cfg, let docker = cfg.activeDocker else { return nil }
         let verdict = RuntimeSectionVerdict.from(health: health ?? .broken("docker health was not probed"))
@@ -81,7 +81,8 @@ extension DoctorReportBuilder {
         return DoctorReport.DockerSection(
             state: verdict.state, ok: verdict.ok, fix: fix, image: wanted, imageFound: imageFound,
             platform: docker.platform.rawValue, imageArchitecture: imageArch,
-            note: docker.platform.isEmulated ? LinuxPlatform.emulationNotice : nil
+            note: docker.platform.isEmulated ? LinuxPlatform.emulationNotice : nil,
+            versions: versions
         )
     }
 

@@ -262,18 +262,17 @@ final class TaskRunnerTests: XCTestCase {
     func testTheDefaultExecutorFailsClosedForIsolatedTasks() async throws {
         let store = TaskStore(root: TaskTestDates.temporaryDirectory())
         let runner = TaskRunner(
-            executor: DefaultTaskExecutor(workRoot: TaskTestDates.temporaryDirectory()), store: store,
-            secrets: FakeTaskSecrets())
-        // Docker containers share a kernel. (Anything that would boot a VM is not tried here.)
-        for (isolation, runtime) in [(TaskIsolation.strict, TaskRuntimeKind.docker), (.shared, .docker)] {
-            let record = await runner.run(
-                task {
-                    $0.isolation = isolation
-                    $0.runtime = runtime
-                }, trigger: .manual)
-            XCTAssertEqual(record.status, .failed)
-            XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation '\(isolation.rawValue)'"))
-        }
+            executor: DefaultTaskExecutor(
+                host: FakeTaskExecutor(), sandbox: FakeTaskExecutor(), sandboxUser: FakeTaskExecutor(),
+                virtualMachine: FakeTaskExecutor(), isMacOSHost: true), store: store, secrets: FakeTaskSecrets())
+        // On a Mac, Docker containers share one VM.
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.runtime = .docker
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation 'strict'"))
     }
 
     /// Two runners on one store stand for the daemon and a `kinhin task run` beside it.

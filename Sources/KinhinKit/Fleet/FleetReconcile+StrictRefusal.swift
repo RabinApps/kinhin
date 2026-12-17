@@ -37,6 +37,7 @@ extension FleetEngine {
         let accounts = config.accounts.map(\.name)
         excludeRefusedForges(from: &input)
         for account in Set(accounts).union(input.demand.keys) {
+            if refusesHost(account: account) { input.demand[account]?[.host] = nil }
             if strictRefusal(runtime: .docker, pool: nil, account: account) != nil {
                 input.demand[account]?[.docker] = nil
             }

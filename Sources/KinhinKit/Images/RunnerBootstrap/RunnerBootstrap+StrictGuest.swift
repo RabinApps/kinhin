@@ -66,8 +66,9 @@ extension RunnerBootstrap {
     }
 
     /// Removes runner N's user and everything of it from a guest whose other runners keep working: its launchd domain
-    /// is booted out (macOS, before the kill loop so a KeepAlive job cannot respawn), every process of the user is
-    /// killed (repeatedly, until none is left), its crontab, its System V IPC and the files it owns in the
+    /// (macOS) and crontab go before the kill loop, so a KeepAlive job cannot respawn, and again once nothing of the
+    /// user runs, since a process could put them back until it was killed. Every process of the user is
+    /// killed (repeatedly, until none is left), its System V IPC and the files it owns in the
     /// shared directories and the agent directories are deleted, and then its account, group and home. Runs as the SSH
     /// user, which has `sudo`. It ends non-zero unless afterwards the user, its processes, its group and its files are
     /// gone, so the caller can delete the guest instead. A user that is already gone is success.
@@ -101,10 +102,23 @@ extension RunnerBootstrap {
                   | awk -v k="$k" -v o="$1" -v c="$owner" '$c == o && $2 ~ /^[0-9]+$/ { print k, $2 }'
               done
             }
-            if ! $linux; then launchctl bootout "user/$uid" >/dev/null 2>&1 || true; fi
+            # What starts a process for the user without one of its own: its launchd domain, its crontab, lingering.
+            unschedule() {
+              if $linux; then
+                loginctl disable-linger "$u" >/dev/null 2>&1 || true
+              else
+                launchctl bootout "user/$uid" >/dev/null 2>&1 || true
+              fi
+              crontab -r -u "$u" >/dev/null 2>&1 || true
+            }
+            unschedule
             n=0
             while [ "$n" -lt 30 ]; do
-              alive || break
+              if ! alive; then
+                # Until it was killed, a process could put a job or a crontab back. Now none is left to do that.
+                unschedule
+                alive || break
+              fi
               sudo -n -u "$u" kill -9 -1 >/dev/null 2>&1 || true
               pkill -9 -U "$uid" >/dev/null 2>&1 || true
               pkill -9 -u "$uid" >/dev/null 2>&1 || true
@@ -112,7 +126,6 @@ extension RunnerBootstrap {
               sleep 1
             done
             alive && exit 1
-            crontab -r -u "$u" >/dev/null 2>&1 || true
             if $linux; then
               # Beside the shared temporary directories: `/var/crash`, and the `tmpfs` and `mqueue` mounts a live attack
               # could write to (`/run/lock`, `/dev/mqueue`, `/run/screen`), which `-xdev` from `/` never reaches.

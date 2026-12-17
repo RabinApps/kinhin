@@ -132,6 +132,10 @@ public protocol Runtime: Sendable {
     /// through `execRegistration` with no address.
     func awaitReady(id: String, timeout: TimeInterval) async throws -> String?
 
+    /// Never connect to `id` without verifying it (`isolation: strict`). Said again for an instance an earlier process
+    /// provisioned, before anything runs in it. The default does nothing: only Tart guests are reached over a network.
+    func requireVerifiedConnections(to id: String)
+
     /// Execute the registration script inside the instance. Runtimes whose
     /// `awaitReady` returned an address dial it (SSH); the rest exec locally
     /// inside the instance (container/docker exec).
@@ -183,6 +187,8 @@ public protocol Runtime: Sendable {
 }
 
 extension Runtime {
+    public func requireVerifiedConnections(to id: String) {}
+
     func state(id: String) async throws -> InstanceState {
         try await existingInstanceIDs().contains(id) ? .running : .gone
     }

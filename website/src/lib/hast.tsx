@@ -8,12 +8,12 @@ import { AudienceTabs } from '../components/AudienceTabs'
 import { CodeBlock } from '../components/CodeBlock'
 import { Diagram, DiagramSource } from '../components/Diagram'
 import { PlatformBadge } from '../components/PlatformBadge'
-import { withBase } from './base'
+import { isSitePath, withBase } from './base'
 
 /** The stored hast tree (built by scripts/content/render.ts) → React, with the site's components. */
 const components = {
   a: ({ href = '', children, ...rest }: any) =>
-    href.startsWith('/') && !href.startsWith('//') ? (
+    isSitePath(href) ? (
       <Link href={href} {...rest}>
         {children}
       </Link>

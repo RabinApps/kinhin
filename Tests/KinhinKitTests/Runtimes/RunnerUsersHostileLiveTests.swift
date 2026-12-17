@@ -199,7 +199,7 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
             "positive control: a runner user can plant in the system directories\n\(left)")
         let more = try await attack(RunnerUserAttacks.macLeftovers, in: guest)
         print(more)
-        for planted in ["locked-/tmp", "locked-/Users/Shared", "shm", "launchd"] {
+        for planted in ["locked-/tmp", "locked-/Users/Shared", "shm", "launchd", "comes-back"] {
             XCTAssertTrue(more.contains("PLANTED:\(planted)\n"), "positive control \(planted) missing\n\(more)")
         }
         let leftUID = try XCTUnwrap(

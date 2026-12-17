@@ -85,6 +85,7 @@ extension FleetEngine {
             registrationCache(for: account.name).invalidate()
             Log.info("engine", "account '\(account.name)' attached (\(account.forge.rawValue): \(account.scope))")
             await statusBox.modify { $0.setAlert("account:\(account.name)", nil) }
+            await publishHostScopeRefusals()
             if running {
                 for listener in currentListeners { await listener.start() }
             }

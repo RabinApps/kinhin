@@ -16,7 +16,7 @@ instead. The strength depends on the `isolation:` setting and the runtime.
 - **Tier A: a VM or microVM.** A Tart VM (macOS or Linux) or an Apple
   `container` microVM. Each has its own kernel. This is the strongest option
   and the default for CI jobs.
-- **Tier B: a sandbox.** A macOS Seatbelt sandbox around one task, with private
+- **Tier B: a sandbox.** A macOS Seatbelt sandbox (bubblewrap on a Linux host) around one task, with private
   home, temp and working directories. The kernel and your user account are
   shared. Used for tasks, not CI jobs.
 - **Tier C: none.** The job runs as the user that runs kinhin. No isolation.
@@ -89,6 +89,8 @@ containers on a shared Linux kernel. kinhin can use either.
 - Under `shared` or `none`, containers reach your LAN and this Mac.
 - Docker runners share one Linux kernel even under `strict`. Prefer Tart VMs
   for stronger isolation.
+- A Docker [task](../tasks.md#docker-runs) is hardened and firewalled under
+  `shared` too. On a Mac, `strict` refuses it.
 
 ## Strict mode (`isolation: strict`)
 
@@ -99,7 +101,8 @@ containers on a shared Linux kernel. kinhin can use either.
 - One job per runner.
 - Tart VMs must use Softnet. They reach only DNS and DHCP on this Mac.
 - No shared toolchain cache.
-- Linux containers drop capabilities and set `no-new-privileges`.
+- Linux containers drop capabilities, and Docker sets `no-new-privileges`. Some kernel features are
+  [closed to the job](../isolation.md#the-kernel-of-a-strict-container).
 
 ### Softnet and the macOS netgate
 

@@ -554,9 +554,11 @@ extension FleetEngine {
     func spawn(plan: ScalePlan, demand: Demand) async {
         defer { publishSpawnBackoff() }
         await publishStrictRefusals()
+        await publishHostScopeRefusals()
         // A `min_runners` or floor top-up can still name an account that pool may not serve.
         let allowed = plan.slots.filter {
             strictRefusal(runtime: $0.runtime, pool: $0.pool, account: $0.account.isEmpty ? nil : $0.account) == nil
+                && !($0.runtime == .host && refusesHost(account: $0.account))
         }
         var slots = await admitIdleTopUps(allowed)
         // Under sustained host CPU or RAM pressure while a job is running, new instances wait until it clears.

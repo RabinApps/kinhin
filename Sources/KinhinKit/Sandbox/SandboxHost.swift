@@ -1,6 +1,6 @@
 import Foundation
 
-/// The paths of this Mac that a sandbox policy refers to, all absolute. Injectable so policies are tested without
+/// The paths of this host that a sandbox policy refers to, all absolute. Injectable so policies are tested without
 /// the real home directory.
 public struct SandboxHost: Sendable, Equatable {
     /// The real user's home, never the task's.
@@ -13,6 +13,8 @@ public struct SandboxHost: Sendable, Equatable {
     public var supportDirectory: String
     /// The run has no connection to `launchd` (`SandboxDetach`): a sandbox user's.
     public var detached: Bool
+    /// Which folders are denied: a Mac's (Seatbelt) or a Linux host's (bubblewrap).
+    var isMacOS = HostPlatform.hasMacRuntimes
 
     public init(
         home: String, darwinTemp: String, darwinCache: String, supportDirectory: String, detached: Bool = false

@@ -40,8 +40,9 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
         case .duplicateTask(let name): return "a task named '\(name)' already exists"
         case .isolationUnavailable(let isolation):
             return
-                "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and Docker containers share "
-                + "one kernel; the task was not run. Use runtime: tart or container"
+                "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and on a Mac all Docker "
+                + "containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared "
+                + "kernel with isolation: shared"
         case .sandbox(let problem): return problem.englishDescription
         case .runtime(let problem): return problem.englishDescription
         case .secretMissing(let env, let item):

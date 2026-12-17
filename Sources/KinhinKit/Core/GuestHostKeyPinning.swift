@@ -123,6 +123,9 @@ final class GuestHostKeyPins: Sendable {
         var directory: URL?
         /// VMs whose stored pin was refused and logged: usage sampling asks again every few seconds.
         var refused: Set<String> = []
+        /// VMs that are never connected to without a pin. Kept after `forget`: a log stream that reconnects while its
+        /// VM is being torn down must not fall back to an unverified connection. Ids are not used twice.
+        var required: Set<String> = []
     }
     private let state = Mutex(State())
     private let marker: URL
@@ -137,6 +140,15 @@ final class GuestHostKeyPins: Sendable {
     func hostKeyOptions(vm: String) -> [String] {
         pinnedOptions(vm: vm) ?? ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
     }
+
+    /// `hostKeyOptions`, except that a VM whose pin is required and missing throws instead of going unverified.
+    func connectionOptions(vm: String) throws -> [String] {
+        if let pinned = pinnedOptions(vm: vm) { return pinned }
+        guard !state.withLock({ $0.required.contains(vm) }) else { throw TartError.hostKeyNotPinned(vm: vm) }
+        return hostKeyOptions(vm: vm)
+    }
+
+    func require(vm: String) { state.withLock { _ = $0.required.insert(vm) } }
 
     /// ssh options that check `vm` strictly against its pinned key; nil when it has no usable pin.
     func pinnedOptions(vm: String) -> [String]? {

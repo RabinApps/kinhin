@@ -1,5 +1,5 @@
-docs/forges/azuredevops.mdAzureDevOpsClient.swift128let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)")
 docs/forges/azuredevops.mdAzureDevOpsClient.swift15static let apiVersion = "7.0"
+docs/forges/azuredevops.mdAzureDevOpsClient.swift161components.queryItems = query + [URLQueryItem(name: "api-version", value: Self.apiVersion)]
 docs/forges/azuredevops.mdAzureDevOpsClient.swift33func resolvePool() async throws -> AzureDevOpsPool {
 docs/forges/azuredevops.mdAzureDevOpsClient.swift40return pool
 docs/forges/azuredevops.mdAzureDevOpsClient.swift51/// scope pickers.
@@ -31,8 +31,8 @@ docs/forges/buildkite.mdBuildkiteClient.swift127let json = try JSONSerializat
 docs/forges/buildkite.mdBuildkiteClient.swift139func activeJobs() async throws -> [BuildkiteJob] {
 docs/forges/buildkite.mdBuildkiteClient.swift17/// Pages read per list (100 items each).
 docs/forges/buildkite.mdBuildkiteClient.swift174struct Log: Decodable { let content: String? }
-docs/forges/buildkite.mdBuildkiteClient.swift185static func encodePathSegment(_ segment: String) -> String {
-docs/forges/buildkite.mdBuildkiteClient.swift203// The token rides on every page request: a `next` link is only
+docs/forges/buildkite.mdBuildkiteClient.swift193static func encodePathSegment(_ segment: String) -> String {
+docs/forges/buildkite.mdBuildkiteClient.swift211// The token rides on every page request: a `next` link is only
 docs/forges/buildkite.mdBuildkiteClient.swift32/// The scopes of the API access token in use.
 docs/forges/buildkite.mdBuildkiteClient.swift42func verifyScopes() async throws {
 docs/forges/buildkite.mdBuildkiteClient.swift50/// The organization's clusters.
@@ -76,18 +76,17 @@ docs/forges/gitlab.mdGitLabClient.swift120return try await paged(
 docs/forges/gitlab.mdGitLabClient.swift161} catch let error as ForgeAPIError where skipsFailures && error != .unauthorized(forge: .gitlab) {
 docs/forges/gitlab.mdGitLabClient.swift188if let first = failures.first, failures.count == reads.count { throw first.error }
 docs/forges/gitlab.mdGitLabClient.swift208struct Runner: Decodable { let description: String? }
-docs/forges/gitlab.mdGitLabClient.swift227return jobs.map {
-docs/forges/gitlab.mdGitLabClient.swift228GitLabJob(
-docs/forges/gitlab.mdGitLabClient.swift269case .group(let id, _):
-docs/forges/gitlab.mdGitLabClient.swift296let (data, _) = try await send("GET", "/personal_access_tokens/self")
-docs/forges/gitlab.mdGitLabClient.swift297struct Info: Decodable { let scopes: [String] }
-docs/forges/gitlab.mdGitLabClient.swift299return info.scopes
+docs/forges/gitlab.mdGitLabClient.swift280case .group(let id, _):
+docs/forges/gitlab.mdGitLabClient.swift307let (data, _) = try await send("GET", "/personal_access_tokens/self")
+docs/forges/gitlab.mdGitLabClient.swift308struct Info: Decodable { let scopes: [String] }
+docs/forges/gitlab.mdGitLabClient.swift310return info.scopes
+docs/forges/gitlab.mdGitLabClient.swift315let (data, _) = try await send("GET", "/version")
 docs/forges/gitlab.mdGitLabClient.swift50}
 docs/forges/gitlab.mdGitLabClient.swift57let encoded = Self.encodePathSegment(credentials.scope)
 docs/forges/gitlab.mdGitLabClient.swift70} catch ForgeAPIError.notFound {
 docs/forges/gitlab.mdGitLabClient.swift79"/projects",
-docs/forges/gitlab.mdGitLabForge.swift101func registrationTokens(runnerNames: [String], labels poolLabels: [String]) async throws -> [String: String] {
+docs/forges/gitlab.mdGitLabForge.swift104func registrationTokens(runnerNames: [String], labels poolLabels: [String]) async throws -> [String: String] {
 docs/forges/gitlab.mdGitLabForge.swift80}
 docs/forges/gitlab.mdGitLabModels.swift10public static let defaultInstance = "https://gitlab.com"
-docs/forges/gitlab.mdGitLabModels.swift173let name: String
+docs/forges/gitlab.mdGitLabModels.swift177let name: String
 docs/forges/gitlab.mdRunnerBootstrap+GitLab.swift83printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '

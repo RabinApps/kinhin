@@ -231,7 +231,8 @@ final class DaemonRebuildTests: XCTestCase {
         tart.vms["kinhin-live"] = TartVM(name: "kinhin-live", source: "tahoe-base", status: "running")
         store.upsert(VMRecord(id: "kinhin-live", phase: .booting))
         // Park the lifecycle at its first SSH step, so it cannot finish on its own before the reload. The fake's park ignores
-        // cancellation, so the reload's drain would wait on it; release it just after the reload starts instead.
+        // cancellation, so the reload's drain would wait on it; release it once the reload has cancelled it. Any earlier, it
+        // registers, and the replacement then rightly scales the idle instance down.
         let ssh = FakeSSH()
         ssh.blockOnCall(0)
         let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart, ssh: ssh)
@@ -242,8 +243,10 @@ final class DaemonRebuildTests: XCTestCase {
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
         let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart)
+        let parked = try XCTUnwrap(engine.lifecycleTasks.withLock { $0["kinhin-live"] })
         async let release: Void = {
-            try? await Task.sleep(for: .milliseconds(50))
+            // Bounded, for a reload that fails before it cancels anything.
+            for _ in 0..<1000 where !parked.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
             ssh.releaseBlocked()
         }()
         let response = await Daemon.handle(

@@ -14,15 +14,21 @@ import Foundation
 /// `outside` is asked first. A process can enter a sandbox between the two questions but never leaves or changes one,
 /// so only a denied first answer makes the second one about the same sandbox. The other order killed processes that
 /// were still entering one, any program's.
+///
+/// On Linux a run has a process namespace of its own, and the kernel ends every process in it with bubblewrap. Only
+/// bubblewrap itself can be left, when `srt` was killed without a chance to end it.
 struct SandboxReaper: Sendable, Equatable {
     /// Readable by this run's processes only. Its modification time is when the run began.
     let inside: URL
     /// Readable by no sandboxed run.
     let outside: URL
+    /// The run's working directory.
+    let run: URL
 
     init(directory: SandboxTaskDirectory) {
         inside = directory.insideMarker
         outside = directory.outsideMarker
+        run = directory.work
     }
 
     private static let emptyPassesToStop = 50
@@ -68,9 +74,30 @@ struct SandboxReaper: Sendable, Equatable {
             if !found.isEmpty { Log.info("sandbox", "ended \(found.count) process(es) a task left behind") }
             return found
         #else
-            return []
+            let found = Self.bubblewraps(of: run)
+            for pid in found { kill(pid, SIGKILL) }
+            if !found.isEmpty { Log.info("sandbox", "ended a run its sandbox tool left behind") }
+            return found
         #endif
     }
+
+    #if !canImport(Darwin)
+        /// This user's `bwrap` processes that were given `run` as an argument. A sandboxed process is in another
+        /// process namespace of its own making, but its name and arguments are its own to choose, so it can pass for
+        /// one: it is this run's, and ending it is right.
+        private static func bubblewraps(of run: URL) -> [pid_t] {
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: "/proc")) ?? []  // none: nothing to end
+            return entries.compactMap { pid_t($0) }.filter { pid in
+                var info = stat()
+                guard pid > 1, pid != getpid(), stat("/proc/\(pid)", &info) == 0, info.st_uid == getuid(),
+                    // A process that ended meanwhile has nothing to read.
+                    let data = try? Data(contentsOf: URL(fileURLWithPath: "/proc/\(pid)/cmdline"))
+                else { return false }
+                let arguments = data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
+                return arguments.first?.hasSuffix("/bwrap") == true && arguments.contains(run.path)
+            }
+        }
+    #endif
 
     #if canImport(Darwin)
         /// `realpath`: the sandbox compares resolved paths, and Foundation's resolving strips `/private`.

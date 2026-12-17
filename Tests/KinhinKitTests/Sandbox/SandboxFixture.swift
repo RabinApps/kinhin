@@ -31,6 +31,27 @@ struct SandboxFixture {
         return SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
     }
 
+    /// A Linux host with everything installed, `srt`'s seccomp helper included.
+    func linuxRequirements(
+        missing: Set<String> = [], seccomp: Bool = true, userID: uid_t = 1000
+    ) throws -> SandboxRequirements {
+        for arch in ["arm64", "x64"] where seccomp {
+            let folder = root.appendingPathComponent("pkg/vendor/seccomp/\(arch)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let helper = folder.appendingPathComponent("apply-seccomp")
+            try Data("#!/bin/sh\n".utf8).write(to: helper)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+        }
+        let paths = [
+            "node": "/opt/node/bin/node", "rg": "/usr/bin/rg", "srt": srt, "bwrap": "/usr/bin/bwrap",
+            "socat": "/usr/bin/socat",
+        ]
+        var requirements = SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        requirements.isMacOS = false
+        requirements.userID = userID
+        return requirements
+    }
+
     func launcher(
         missing: Set<String> = [], environment: [String: String] = [:]
     ) -> SrtLauncher {
@@ -40,6 +61,23 @@ struct SandboxFixture {
                 home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C",
                 supportDirectory: "/Users/me/support"),
             callerEnvironment: environment)
+    }
+
+    /// Makes the fake `srt` run the command it is given, without any sandbox, and write down its arguments, its own
+    /// environment and the one the supervisor starts with (`srt.args`, `srt.env`, `supervisor.env` in `root`).
+    func runCommandsInFakeSrt() throws {
+        let folder = SrtLauncher.quoted(root.path)
+        let script = """
+            #!/bin/sh
+            cd \(folder) || exit 1
+            /usr/bin/env > srt.env
+            printf '%s\n' "$@" > srt.args
+            before=${4%%exec /bin/sh*}
+            exec /bin/sh -c "$before /usr/bin/env > \(folder)/supervisor.env; exec /bin/sh${4#*exec /bin/sh}"
+
+            """
+        try Data(script.utf8).write(to: URL(fileURLWithPath: srt))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: srt)
     }
 
     var directory: SandboxTaskDirectory {

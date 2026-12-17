@@ -92,6 +92,15 @@ final class HealingPlaybookTests: XCTestCase {
         XCTAssertEqual(kinds(.docker, .runtimeBroken), [])
     }
 
+    func testTartIsNotRepairedWhereItCannotBeInstalled() {
+        let old = HealingPlaybook.Context(cacheAutoPrune: false, tartInstallable: false)
+        let spawn = HealingSignal(kind: .spawnFailures, subject: "tart", detail: "x", evidence: .tartBroken)
+        XCTAssertEqual(fixes(spawn, old), [])
+        XCTAssertFalse(HealingPlaybook.candidates(for: spawn, context: old).contains(Remediation(.repairTart)))
+        let setup = HealingSignal(kind: .setupCheck, subject: "tart", detail: "x", setupAction: "reinstall_tart")
+        XCTAssertEqual(fixes(setup, old), [])
+    }
+
     func testADetachedAccountIsRetriedUnlessItsTokenWasRejected() {
         let transient = HealingSignal(kind: .accountDetached, subject: "gitea", detail: "timed out")
         XCTAssertEqual(fixes(transient), [Remediation(.retryForgeAttach, subject: "gitea")])

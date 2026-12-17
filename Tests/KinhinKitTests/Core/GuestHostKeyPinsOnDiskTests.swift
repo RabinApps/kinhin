@@ -157,4 +157,74 @@ final class GuestHostKeyPinsOnDiskTests: XCTestCase {
         await assertNoConnection("forgotten")
         _ = try await execPinned(executor(), vm: "kinhin-2")
     }
+
+    // MARK: - Required (`isolation: strict`)
+
+    func testAVMWhosePinIsRequiredIsNeverConnectedToUnverified() async throws {
+        let shell = FakeShell()
+        let ssh = executor(shell)
+        ssh.requireHostKeyPin(vm: "kinhin-1")
+        func refused(_ why: String) async {
+            do {
+                _ = try await ssh.exec(vm: "kinhin-1", user: "admin", ip: "192.168.64.7", script: "true", timeout: 5)
+                XCTFail("exec connected: \(why)")
+            } catch TartError.hostKeyNotPinned {} catch { XCTFail("\(why): \(error)") }
+            do {
+                _ = try await ssh.stream(
+                    vm: "kinhin-1", user: "admin", ip: "192.168.64.7", script: "true", timeout: 5, onOutput: { _ in })
+                XCTFail("stream connected: \(why)")
+            } catch TartError.hostKeyNotPinned {} catch { XCTFail("\(why): \(error)") }
+        }
+        await refused("no pin")
+        try writePin("garbage")
+        await refused("a changed pin")
+        XCTAssertTrue(shell.calls.isEmpty, "\(shell.calls)")
+
+        try await ssh.pinHostKey(vm: "kinhin-1", publicKey: key)
+        _ = try await ssh.exec(vm: "kinhin-1", user: "admin", ip: "192.168.64.7", script: "true", timeout: 5)
+        XCTAssertTrue(try XCTUnwrap(shell.calls.first).contains("StrictHostKeyChecking=yes"))
+        // Teardown forgets the pin before the VM is gone; a stream that reconnects then is refused too.
+        await ssh.forgetHostKey(vm: "kinhin-1")
+        await refused("forgotten")
+
+        _ = try await ssh.exec(vm: "kinhin-2", user: "admin", ip: "192.168.64.8", script: "true", timeout: 5)
+        XCTAssertTrue(try XCTUnwrap(shell.calls.last).contains("StrictHostKeyChecking=no"), "other VMs as before")
+    }
+
+    /// A restarted daemon watches a working `strict` guest: verified against the pin on disk, and not at all without it.
+    func testARestartedEngineOnlyTalksToAStrictGuestItCanVerify() async throws {
+        for (mode, pinned) in [(IsolationMode.strict, true), (.strict, false), (.shared, false)] {
+            let shell = FakeShell()
+            if pinned { try await executor().pinHostKey(vm: "kinhin-1", publicKey: key) }
+            let store = makeTestStore()
+            var record = VMRecord(id: "kinhin-1", phase: .busy)
+            record.runtimeID = .tart
+            record.isolation = mode.rawValue
+            record.ip = "192.168.64.7"
+            record.runners = 1
+            store.upsert(record)
+            let tart = FakeTart()
+            tart.vms["kinhin-1"] = TartVM(name: "kinhin-1", source: "base", status: "running")
+            let github = FakeGitHub()
+            github.register(name: "kinhin-1", busy: true)
+            var config = makeTestConfig()
+            config.isolation = mode
+            let engine = FleetEngine(
+                config: config, github: github, tart: tart, store: store, ssh: executor(shell), host: testHost,
+                dependencies: .init(lifecycleDrainTimeout: .milliseconds(200)))
+            await engine.recoverIfNeeded()
+            let connects = pinned || mode != .strict
+            if connects {
+                try await waitUntil(timeout: 5) { !shell.calls.isEmpty }
+                XCTAssertEqual(
+                    shell.calls.allSatisfy { $0.contains("StrictHostKeyChecking=yes") }, pinned, "\(mode)")
+            } else {
+                try await Task.sleep(for: .milliseconds(300))
+                XCTAssertTrue(shell.calls.isEmpty, "connected unverified: \(shell.calls)")
+            }
+            XCTAssertTrue(store.all.contains { $0.id == "kinhin-1" }, "its job keeps running")
+            await engine.detachKeepingInstances()
+            if pinned { await executor().forgetHostKey(vm: "kinhin-1") }
+        }
+    }
 }

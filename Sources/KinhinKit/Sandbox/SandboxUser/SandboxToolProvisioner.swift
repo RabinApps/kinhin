@@ -4,6 +4,9 @@ import Foundation
 /// `kinhin sandbox install` (and the app's setup button) do not depend on the user running the
 /// documented Homebrew/npm commands by hand. Everything is copied as real files (never symlinks into
 /// a home directory), because the sandbox users cannot read the installing user's home.
+///
+/// It runs as root and looks in folders the installing user controls, so it runs nothing it finds and opens and writes
+/// files only through `SandboxToolFiles`.
 public struct SandboxToolProvisioner {
     public struct Paths {
         public var systemBin: String
@@ -12,37 +15,76 @@ public struct SandboxToolProvisioner {
             self.systemBin = systemBin
             self.systemNodeModules = systemNodeModules
         }
+
+        var srtPackage: String { "\(systemNodeModules)/\(SandboxToolProvisioner.srtPackage)" }
     }
+
+    /// What is done about one tool.
+    public enum Step: Equatable, Sendable {
+        /// The sandbox users can run it where it is.
+        case keep(name: String, path: String)
+        case copyProgram(name: String, from: String, to: String)
+        /// The whole package, and a link to its program at `link`.
+        case copyPackage(from: String, to: String, link: String)
+
+        /// What `--dry-run` prints.
+        public var description: String {
+            switch self {
+            case .keep(let name, let path): return "keep \(name) at \(path)"
+            case .copyProgram(_, let from, let to): return "copy \(from) to \(to) (owner 0:0, mode 0755)"
+            case .copyPackage(let from, let to, let link):
+                return "copy the folder \(from) to \(to) (owner 0:0) and link \(link) to its dist/cli.js"
+            }
+        }
+    }
+
+    static let srtPackage = "@anthropic-ai/sandbox-runtime"
+    private static let srtEntry = "dist/cli.js"
 
     public var paths: Paths
-    /// Candidate directories searched for an already-installed tool, beyond `PATH`.
-    public var extraDirectories: [String]
-    public var fileManager: FileManager
-    public var shell: any ShellRunning
+    /// Where an installed tool is looked for, in order.
+    public var searchDirectories: [String]
+    /// Whether the sandbox users find and can run the tool at this path as it is.
+    var isUsable: (String) -> Bool
+    var files: SandboxToolFiles
 
-    public init(
-        paths: Paths = Paths(),
-        extraDirectories: [String] = [],
-        fileManager: FileManager = .default,
-        shell: any ShellRunning = Shell()
-    ) {
-        self.paths = paths
-        self.extraDirectories = extraDirectories
-        self.fileManager = fileManager
-        self.shell = shell
+    /// `installer` is the user the tools are provisioned for: nothing that user could not read is copied.
+    public init(installer: UInt32, paths: Paths = Paths(), searchDirectories: [String]? = nil) {
+        self.init(
+            paths: paths, searchDirectories: searchDirectories ?? Self.defaultSearchDirectories(paths),
+            files: SandboxToolFiles(installer: installer),
+            isUsable: { path in
+                let tools = SandboxUserTools.live
+                guard tools.problem(with: path, accounts: []) == nil,
+                    SandboxUserTools.systemDirectories.contains((path as NSString).deletingLastPathComponent)
+                else { return false }
+                return (path as NSString).lastPathComponent != "srt"
+                    || tools.problem(withPackageOf: path, accounts: []) == nil
+            })
     }
 
-    /// Every candidate directory the provisioner searches, system first then `PATH` then extras.
-    public var searchDirectories: [String] {
+    init(
+        paths: Paths, searchDirectories: [String], files: SandboxToolFiles, isUsable: @escaping (String) -> Bool
+    ) {
+        self.paths = paths
+        self.searchDirectories = searchDirectories
+        self.files = files
+        self.isUsable = isUsable
+    }
+
+    /// System first, then `PATH`, then common user-level installs.
+    static func defaultSearchDirectories(
+        _ paths: Paths, environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> [String] {
         var dirs: [String] = [paths.systemBin, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
-        if let path = ProcessInfo.processInfo.environment["PATH"] {
-            dirs += path.split(separator: ":").map(String.init)
+        if let path = environment["PATH"] {
+            // A relative entry would be looked up in whatever folder the command was started from.
+            dirs += path.split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
         }
-        dirs += extraDirectories
         // Common user-level installs that `sudo`'s sanitized PATH drops.
-        let sudoHome = ProcessInfo.processInfo.environment["SUDO_USER"]
+        let sudoHome = environment["SUDO_USER"]
             .flatMap { getpwnam($0)?.pointee.pw_dir.map { String(cString: $0) } }
-        if let home = ProcessInfo.processInfo.environment["HOME"] ?? sudoHome {
+        if let home = environment["HOME"] ?? sudoHome {
             dirs += [
                 "\(home)/.homebrew/bin",
                 "\(home)/.n/bin",
@@ -57,75 +99,93 @@ public struct SandboxToolProvisioner {
 
     /// Locate a binary by name in the search directories.
     public func locate(_ name: String) -> String? {
-        searchDirectories.map { "\($0)/\(name)" }.first { fileManager.isExecutableFile(atPath: $0) }
+        searchDirectories.map { "\($0)/\(name)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    /// What `provision` would do. Changes nothing.
+    public func plan() throws -> [Step] {
+        let node = try program("node")
+        let ripgrep = try program("rg")
+        let srt = try require("srt")
+        guard !isUsable(srt) else { return [node, ripgrep, .keep(name: "srt", path: srt)] }
+        return [
+            node, ripgrep,
+            .copyPackage(
+                from: try package(containing: srt), to: paths.srtPackage, link: "\(paths.systemBin)/srt"),
+        ]
     }
 
     /// Provision all three tools. Returns the system-wide paths.
     public func provision() throws -> SandboxRequirements.Tools {
-        let nodeSrc = try require("node")
-        let rgSrc = try require("rg")
-        let srtSrc = try require("srt")
-
-        let bin = paths.systemBin
-        try fileManager.createDirectory(atPath: bin, withIntermediateDirectories: true)
-
-        let nodeDst = "\(bin)/node"
-        let rgDst = "\(bin)/rg"
-        if nodeSrc != nodeDst { try copyBinary(from: nodeSrc, to: nodeDst) }
-        if rgSrc != rgDst { try copyBinary(from: rgSrc, to: rgDst) }
-
-        // srt is a Node script that lives in a package; copy the whole package so its
-        // relative imports and package.json resolve for the sandbox users.
-        let srtPackageSrc = packageDirectory(containing: srtSrc)
-        let srtPackageDst = "\(paths.systemNodeModules)/@anthropic-ai/sandbox-runtime"
-        if srtPackageSrc != srtPackageDst {
-            if fileManager.fileExists(atPath: srtPackageDst) {
-                try fileManager.removeItem(atPath: srtPackageDst)
+        var placed: [String] = []
+        for step in try plan() {
+            switch step {
+            case .keep(_, let path): placed.append(path)
+            case .copyProgram(let name, let from, let to):
+                let source = try checkedProgram(name, at: from)
+                try files.place(source, as: name, in: try files.destination(paths.systemBin))
+                placed.append(to)
+            case .copyPackage(let from, let to, let link):
+                let scope = try files.destination((to as NSString).deletingLastPathComponent)
+                let source = try files.sourceFolder(from)
+                try files.placeTree(source, as: (to as NSString).lastPathComponent, in: scope) { copy in
+                    // Asked of the copy: what is at `from` may have changed since the plan.
+                    guard Self.isSrt(copy, files) else { throw SandboxToolFiles.refused("\(from) is not srt") }
+                }
+                try files.placeLink(
+                    to: "\(to)/\(Self.srtEntry)", as: "srt", in: try files.destination(paths.systemBin))
+                placed.append(link)
             }
-            let anthropicDir = "\(paths.systemNodeModules)/@anthropic-ai"
-            try fileManager.createDirectory(atPath: anthropicDir, withIntermediateDirectories: true)
-            try fileManager.copyItem(atPath: srtPackageSrc, toPath: srtPackageDst)
         }
-        let srtEntry = "\(srtPackageDst)/dist/cli.js"
-        let srtDst = "\(bin)/srt"
-        // replace any existing file/symlink
-        if fileManager.fileExists(atPath: srtDst) || (try? fileManager.attributesOfItem(atPath: srtDst)) != nil {
-            // Best-effort removal of a stale link/file; createSymbolicLink fails below if it survives.
-            try? fileManager.removeItem(atPath: srtDst)
-        }
-        try fileManager.createSymbolicLink(atPath: srtDst, withDestinationPath: srtEntry)
+        return SandboxRequirements.Tools(node: placed[0], ripgrep: placed[1], srt: placed[2])
+    }
 
-        return SandboxRequirements.Tools(node: nodeDst, ripgrep: rgDst, srt: srtDst)
+    private func program(_ name: String) throws -> Step {
+        let path = try require(name)
+        guard !isUsable(path) else { return .keep(name: name, path: path) }
+        _ = try checkedProgram(name, at: path)
+        return .copyProgram(name: name, from: try SandboxToolFiles.resolved(path), to: "\(paths.systemBin)/\(name)")
+    }
+
+    private func checkedProgram(_ name: String, at path: String) throws -> SandboxToolFiles.Handle {
+        let (file, real) = try files.source(path)
+        let libraries = SandboxToolLibraries.foreign(in: file)
+        guard libraries.isEmpty else {
+            throw SandboxError.requirement(
+                "\(real) needs \(libraries.joined(separator: ", ")), which a copy of it would not have; "
+                    + "install \(name) system-wide (\(SandboxUserStatus.toolsInstallCommand))")
+        }
+        return file
     }
 
     private func require(_ name: String) throws -> String {
         guard let path = locate(name) else {
             let hint =
                 "brew install node ripgrep && npm install -g "
-                + "@anthropic-ai/sandbox-runtime@\(SandboxRequirements.srtVersion)"
+                + "\(Self.srtPackage)@\(SandboxRequirements.srtVersion)"
             throw SandboxError.requirement("\(name) is not installed; install it first (\(hint))")
         }
         return path
     }
 
-    private func copyBinary(from src: String, to dst: String) throws {
-        if fileManager.fileExists(atPath: dst) {
-            try fileManager.removeItem(atPath: dst)
+    /// The package that holds `srt`. A folder that is not named as that package is not taken for it: a wrapper script
+    /// in `~/.local/bin`, below a home folder with a `package.json`, would have that whole home copied.
+    private func package(containing srt: String) throws -> String {
+        let real = try SandboxToolFiles.resolved(srt)
+        var directory = (real as NSString).deletingLastPathComponent
+        while directory != "/" {
+            let folder = try files.sourceFolder(directory)
+            if Self.isSrt(folder, files) { return directory }
+            directory = (directory as NSString).deletingLastPathComponent
         }
-        try fileManager.copyItem(atPath: src, toPath: dst)
-        // ensure executable
-        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dst)
+        throw SandboxError.requirement("\(real) is not in the package \(Self.srtPackage)")
     }
 
-    /// The directory containing package.json for the package that holds `srt`.
-    private func packageDirectory(containing srt: String) -> String {
-        var dir = URL(fileURLWithPath: srt).resolvingSymlinksInPath().deletingLastPathComponent()
-        while dir.path != "/" {
-            if fileManager.fileExists(atPath: dir.appendingPathComponent("package.json").path) {
-                return dir.path
-            }
-            dir.deleteLastPathComponent()
-        }
-        return URL(fileURLWithPath: srt).deletingLastPathComponent().path
+    private static func isSrt(_ folder: SandboxToolFiles.Handle, _ files: SandboxToolFiles) -> Bool {
+        struct Manifest: Decodable { var name: String? }
+        // A manifest that is missing or cannot be read is not that package's.
+        guard let data = try? files.read("package.json", in: folder) else { return false }
+        // Nor is one that does not parse.
+        return (try? JSONDecoder().decode(Manifest.self, from: data))?.name == srtPackage
     }
 }

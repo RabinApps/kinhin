@@ -78,13 +78,13 @@ final class ProjectToolchainForkTrustTests: XCTestCase {
         let baseToolchains = try XCTUnwrap(base.toolchains)
         XCTAssertEqual(forkToolchains, baseToolchains)
         let forkKey = ToolchainImageKey.make(
-            toolchains: forkToolchains, base: "b", platform: .macOS, shareCache: fork.shareCache)
+            toolchains: forkToolchains, base: "b", platform: .macOS, cacheRepository: fork.cacheRepository)
         let baseKey = ToolchainImageKey.make(
-            toolchains: baseToolchains, base: "b", platform: .macOS, shareCache: base.shareCache)
+            toolchains: baseToolchains, base: "b", platform: .macOS, cacheRepository: base.cacheRepository)
         XCTAssertNotEqual(forkKey, baseKey, "shared-cache and no-cache images must not collide")
         // And a base job that does not share a cache intentionally uses the same image as a fork.
         XCTAssertEqual(
             forkKey,
-            ToolchainImageKey.make(toolchains: baseToolchains, base: "b", platform: .macOS, shareCache: false))
+            ToolchainImageKey.make(toolchains: baseToolchains, base: "b", platform: .macOS))
     }
 }

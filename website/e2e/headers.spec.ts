@@ -47,6 +47,19 @@ test.describe('security headers', () => {
     expect(md.headers()['strict-transport-security'], 'Accept: text/markdown').toMatch(/^max-age=\d{8,}\b/)
   })
 
+  test('responses the middleware skips carry the full set too', async ({ request }) => {
+    // Not /cdn-cgi/image/…: a current `wrangler dev` answers that path itself, so the Worker never sees it (the next test checks its 404).
+    for (const path of ['/llms.txt', '/search-index.json', '/sitemap.xml', '/guide/quick-start.md', '/no-such-file.png', '/cdn-cgi/_next_cache/x.cache']) {
+      expectSecure((await request.get(path)).headers(), path)
+    }
+  })
+
+  test('Cloudflare platform paths are not served: no image proxy and no cached pages', async ({ request }) => {
+    for (const path of ['/cdn-cgi/image/w=1/favicon-32.png', '/cdn-cgi/_next_cache/x/route-cache/APP_PAGE/x.cache']) {
+      expect((await request.get(path)).status(), path).toBe(404)
+    }
+  })
+
   test('the markdown copies are served with nosniff', async ({ request }) => {
     const res = await request.get('/guide/quick-start.md')
     expect(res.headers()['x-content-type-options']).toBe('nosniff')

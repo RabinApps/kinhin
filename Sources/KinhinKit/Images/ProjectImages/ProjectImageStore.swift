@@ -17,6 +17,18 @@ public struct ProjectImageRecord: Codable, Sendable, Equatable, Identifiable {
     public let toolchains: StoredToolchains
     /// The project cache share the image's runners mount (scoped by `key`).
     public let shareCache: Bool
+    /// The repository (`owner/name`, lower case) the image and its cache belong to; nil when it shares no cache, and in
+    /// records written while projects with equal toolchains still shared one cache directory.
+    public var cacheRepository: String? = nil
+
+    /// The cache directory a runner of this image gets under `access`, nil = no cache. Bakes fill the one named by
+    /// `key`. Jobs that write the cache itself (`isolation: none`) get one of their own, so nothing they leave there
+    /// reaches a bake, or the private copies after the project moves to `shared`. A record without a repository gets
+    /// none: other projects' jobs could write its directory.
+    func cacheScope(for access: CacheAccess) -> String? {
+        guard shareCache, cacheRepository != nil else { return nil }
+        return access == .writable ? key + "-jobs" : key
+    }
 
     /// Codable form of `KinhinConfig.ToolchainsConfig`.
     public struct StoredToolchains: Codable, Sendable, Equatable {
