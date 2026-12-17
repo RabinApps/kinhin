@@ -445,20 +445,6 @@ Whether `mise` tools baked this way are visible to a non-root runner user was no
 itself was not run here). Check it with a `kinhin image prepare` and a job that runs `node --version` as the runner
 user before relying on it.
 
-### What we tried on a host (Apple container, `ubuntu:24.04`)
-
-Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the table above:
-
-- As root: `apt-get update` works, and `sudo` and `unzip` are absent from the base image.
-- As uid 1001 with no sudo: `E: List directory /var/lib/apt/lists/partial is missing. - Acquire (13: Permission denied)`.
-  This is the failure in the runner-image regression, and it comes from `apt-get` being run by the job.
-- `kinhin toolchains helper --linux` run as uid 1001 in `kinhin-ci-linux`: `kinhin-toolchain install jq` fails with
-  `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
-- The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
-  Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
-- `kinhin-ci-linux`, baked by an older build, had `curl`, `git` and `xz`, but not `unzip`. Current bakes install
-  `unzip`.
-
 The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
 its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
 the runner has neither root nor passwordless sudo and names the bake as the fix. A `sudo` that asks for a password

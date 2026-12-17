@@ -146,6 +146,8 @@ the fix, and `createdAt` / `updatedAt`. Outcomes: `pending`, `running`, `succeed
 did not run because the moment was wrong, such as a reclaim on a fleet that became busy; its `detail` starts with
 `deferred:`, it does not count as an attempt and is asked again after the cooldown).
 
+The `pending` entry is shortened here; a real one has the same fields as the entry in `events`.
+
 ```json
 {
   "automatic" : true,
@@ -170,19 +172,8 @@ did not run because the moment was wrong, such as a reclaim on a fleet that beca
   ],
   "pending" : [
     {
-      "createdAt" : "2026-10-14T09:20:00Z",
-      "detail" : "prune unused images needs approval: disk pressure: 18 GB free, a new docker instance needs 8 GB + 20 GB reserve — holding spawns",
       "id" : "h-8d04e7c2",
-      "outcome" : "pending",
-      "remediation" : {
-        "kind" : "prune_images"
-      },
-      "signal" : {
-        "detail" : "disk pressure: 18 GB free, a new docker instance needs 8 GB + 20 GB reserve — holding spawns",
-        "kind" : "disk_pressure"
-      },
-      "source" : "playbook",
-      "updatedAt" : "2026-10-14T09:20:00Z"
+      "outcome" : "pending"
     }
   ],
   "surfaced" : [

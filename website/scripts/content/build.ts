@@ -169,7 +169,7 @@ for (const { src, route } of sources) {
   const { data, content: written } = parseFrontmatter(raw)
   const content = includeDiagrams(written, src, path.join(root, 'website', 'diagrams'), errors)
   if (route === '') {
-    home = { ...data, ...parseHome(content) }
+    home = { ...data, ...parseHome(content, data) }
     // The home page is composed in React; its markdown copy is built from the same data below.
   }
   let body = htmlBody(src, content, errors)
@@ -200,7 +200,7 @@ function collectIds(node: any, ids = new Set<string>()): Set<string> {
   return ids
 }
 
-function parseHome(content: string): Record<string, unknown> {
+function parseHome(content: string, data: Record<string, unknown>): Record<string, unknown> {
   const section = (name: string): string => {
     const m = new RegExp(`^## ${name}[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(content)
     return m ? m[1] : ''
@@ -213,7 +213,9 @@ function parseHome(content: string): Record<string, unknown> {
     if (g) questions.push({ group: g[1], links: [] })
     else if (l && questions.length) questions[questions.length - 1].links.push({ text: l[1], href: cleanSitePath(l[2]) })
   }
-  return { install, questions }
+  // Releases from before the tabs have one set of commands in the page's text.
+  const setups = data.setups ?? (install.length ? [{ name: 'macOS', lines: [...install.map((l) => `$ ${l}`), '✓ fleet online'], note: data.setupNote }] : [])
+  return { setups, questions }
 }
 
 if (!home) errors.push('website/index.md not found')
@@ -255,7 +257,9 @@ function homeMarkdown(): string {
   const note = (n?: { text?: string; link: string; linkText: string }) => (n ? [`${n.text ? n.text + ' ' : ''}[${n.linkText}](${origin}${n.link.replace(/#|$/, '.md$&')})`, ''] : [])
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
-  lines.push('', '## Up and running', '', '```bash', ...(h.install ?? []), '```', '', ...note(h.setupNote), ...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
+  lines.push('', '## Up and running', '')
+  for (const s of h.setups) lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '', ...note(s.note))
+  lines.push(...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
 }

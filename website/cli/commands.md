@@ -146,23 +146,5 @@ Scripts can branch on the exit code.
 
 ## How scaling works
 
-Every `poll_interval` seconds the engine:
+The poll loop, routing, desired instance counts and idle scale-down are described in the [scaling guide](/guide/scaling). Your PAT lives in the login Keychain.
 
-1. Cleans up any failed instances from the previous pass.
-2. Asks each forge for queued jobs on its scope and filters them by `labels`.
-3. **Routes** each job to a runtime — workflow route → repo route → `runs-on:` label → default —
-   and buckets the demand per pool.
-4. Computes the desired instance count **per pool**:
-   `desired = clamp(ceil(pool_queue / runners_per_vm), min_runners, pool_cap)`.
-5. Spawns instances up to `desired` (linked clone → boot → SSH → register `runners_per_vm`
-   runners → `run.sh`) — Tart VMs for macOS and Tart-Linux pools, containers for the container
-   Linux pools (see [Runtimes & routing](/guide/runtimes#choosing-a-linux-runtime)).
-6. Deletes idle instances when `desired` drops (scale to zero by default).
-
-Runners register `--ephemeral`, so the forge removes the registration as soon as the job
-finishes; kinhin then deletes the VM. If the engine crashes or restarts it reconciles
-`tart list` against its persisted state, adopts orphaned VMs, and drops records whose VMs
-vanished.
-
-Registration tokens are short-lived (1 h); kinhin caches and refreshes them automatically.
-Your PAT lives in the login Keychain.

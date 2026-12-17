@@ -1,21 +1,17 @@
 import Link from 'next/link'
-import { Fragment } from 'react'
 import { withBase } from '../lib/base'
 import type { HomeData } from '../lib/content'
 import { Diagram, type DrawnDiagram } from './Diagram'
+import { InstallTerminal } from './InstallTerminal'
 import { LaunchVideo } from './LaunchVideo'
 import { SponsoredBy } from './SponsoredBy'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
-/** A long URL may wrap after a slash, and copies as it was. */
-const slashes = (line: string) => line.split(/(?<=\w\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)
-
 /** The text of index.md's frontmatter, with its **bold** parts. */
 const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
 
 export function Home({ data, isolation, fleet }: { data: HomeData; isolation: DrawnDiagram; fleet: DrawnDiagram }) {
-  const install = data.install ?? []
   // The last sentence, or the end of a single one after its comma, takes the accent colour.
   const text = data.hero.text
   const words = text.split(/(?<=\.)\s+/.test(text) ? /(?<=\.)\s+/ : /(?<=,)\s+/)
@@ -39,20 +35,9 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
               </Link>
             ))}
           </div>
-          {install.length > 0 && (
+          {data.setups.length > 0 && (
             <div className="install">
-              <div className="terminal">
-                <div className="terminal-bar"><i /><i /><i /><span>up and running</span></div>
-                <pre>
-                  {install.map((l, i) => (
-                    <span key={i} className="cmd"><b>$</b> {slashes(l)}{'\n'}</span>
-                  ))}
-                  <em>✓ fleet online</em>
-                </pre>
-              </div>
-              {data.setupNote && (
-                <p className="install-note">{bold(data.setupNote.text)} <Link href={data.setupNote.link}>{data.setupNote.linkText} →</Link></p>
-              )}
+              <InstallTerminal setups={data.setups} bold={bold} />
               {data.installNote && (
                 <p className="install-note">{bold(data.installNote.text)} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
               )}

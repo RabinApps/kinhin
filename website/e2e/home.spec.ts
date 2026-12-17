@@ -1,7 +1,7 @@
 import { desktopOnly, expect, hydrated, test } from './support/fixtures'
 import { hasPublic, manifest, stage } from './support/site'
 
-const { hero, features, install, installNote, setupNote, fleetNote, isolationNote, questions } = manifest.home
+const { hero, features, setups, fleetNote, isolationNote, questions } = manifest.home
 
 test.describe('home page', () => {
   test('the hero comes from website/index.md', async ({ page }) => {
@@ -23,22 +23,53 @@ test.describe('home page', () => {
     await expect(page.locator('h1')).toBeVisible()
   })
 
-  test('the terminal shows the install commands', async ({ page }) => {
+  test('the terminal has a tab for macOS, Linux and WSL, and opens on macOS', async ({ page }) => {
     await page.goto('/')
-    const term = page.locator('.terminal').first()
-    for (const line of install) await expect(term).toContainText(line)
-    await expect(term).toContainText('fleet online')
+    const term = page.locator('.hero .terminal')
+    await expect(term.getByRole('tab')).toHaveText(['macOS', 'Linux', 'WSL'])
+    await expect(term.getByRole('tab', { name: 'macOS' })).toHaveAttribute('aria-selected', 'true')
+    await expect(term.getByRole('tabpanel')).toHaveCount(1)
+    await expect(page.locator('.install-note:visible')).toHaveCount(1)
   })
 
-  for (const [name, note] of [['Softnet setup', setupNote], ['Linux preview', installNote], ['macOS VM limit', fleetNote]] as const) {
-    test(`the ${name} line links to its page`, async ({ page }) => {
+  for (const setup of setups) {
+    test(`the ${setup.name} tab shows its commands, and its note links to the guide`, async ({ page }) => {
       await page.goto('/')
-      const line = page.locator('main p, main figcaption small', { hasText: note.text.replaceAll('**', '') })
-      await expect(line).toBeVisible()
-      await line.getByRole('link').click()
-      await expect(page).toHaveURL(new RegExp(`${note.link}$`))
+      await hydrated(page)
+      const term = page.locator('.hero .terminal')
+      await term.getByRole('tab', { name: setup.name }).click()
+      const panel = term.getByRole('tabpanel')
+      await expect(panel).toHaveCount(1)
+      await expect(panel).toHaveAccessibleName(setup.name)
+      expect((await panel.locator('pre').textContent())!.trim().split('\n')).toEqual(setup.lines)
+      const note = page.locator('.install-note:visible')
+      await expect(note).toContainText(setup.note!.text.replaceAll('**', ''))
+      await note.getByRole('link').click()
+      await expect(page).toHaveURL(new RegExp(`${setup.note!.link}$`))
+      const hash = setup.note!.link.split('#')[1]
+      if (hash) await expect(page.locator(`[id="${hash}"]`)).toBeInViewport()
     })
   }
+
+  test('arrow keys, Home and End move between the terminal tabs and wrap around', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const tab = (name: string) => page.locator('.hero .terminal').getByRole('tab', { name })
+    await tab('macOS').focus()
+    for (const [key, name] of [['ArrowRight', 'Linux'], ['ArrowRight', 'WSL'], ['ArrowRight', 'macOS'], ['ArrowLeft', 'WSL'], ['Home', 'macOS'], ['End', 'WSL']]) {
+      await page.keyboard.press(key)
+      await expect(tab(name)).toBeFocused()
+      await expect(tab(name)).toHaveAttribute('aria-selected', 'true')
+    }
+  })
+
+  test('the macOS VM limit line links to its page', async ({ page }) => {
+    await page.goto('/')
+    const line = page.locator('main figcaption small', { hasText: fleetNote!.text })
+    await expect(line).toBeVisible()
+    await line.getByRole('link').click()
+    await expect(page).toHaveURL(new RegExp(`${fleetNote!.link}$`))
+  })
 
   test('every feature card draws its own icon', async ({ page, request }) => {
     await page.goto('/')

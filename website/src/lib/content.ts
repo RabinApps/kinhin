@@ -16,18 +16,24 @@ export interface PageMeta {
   platform?: Platform
   date?: string
 }
+/** One tab of the install terminal. Each line starts with its prompt ("$ ", "> "), "# " for a comment or "✓ " for the result. */
+export interface Setup {
+  name: string
+  lines: string[]
+  /** What the commands leave out, right under the terminal. */
+  note?: { text: string; link: string; linkText: string }
+}
 export interface HomeData {
-  /** A line under the install commands. A release snapshot's own index.md may not have one. */
+  /** How to get started on each system. A release snapshot from before the tabs gets one, made from its install commands. */
+  setups: Setup[]
+  /** A line under the install commands. Only in older releases' index.md. */
   installNote?: { text: string; link: string; linkText: string }
-  /** What the install commands leave out, right under them. */
-  setupNote?: { text: string; link: string; linkText: string }
   /** The line above the fleet diagram. */
   fleetNote?: { text: string; link: string; linkText: string }
   /** The link under the isolation diagram. Missing from older releases' index.md too. */
   isolationNote?: { link: string; linkText: string }
   hero: { name?: string; text: string; tagline: string; actions: { theme: string; text: string; link: string }[] }
   features: { icon?: { src: string }; title: string; details: string; link: string; linkText: string }[]
-  install: string[]
   questions: { group: string; links: { text: string; href: string }[] }[]
 }
 export interface Manifest {
