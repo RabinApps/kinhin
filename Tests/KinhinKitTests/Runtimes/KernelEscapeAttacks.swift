@@ -40,12 +40,16 @@ enum KernelEscapeAttacks {
           my $n = shift;
           open(my $f, "<", "/dev/null") or die "no /dev/null: $!";
           $! = 0;
-          my $r = syscall($n + 0, fileno($f), "\0", 0);
+          my $empty = "\0";
+          my $r = syscall($n + 0, fileno($f), $empty, 0);
           my $e = $! + 0;
-          print "finit_module ret=$r errno=$e\n";
+          my $cap_sys_module = 0;
+          open(my $s, "<", "/proc/self/status") or die "no status: $!";
+          while (<$s>) { $cap_sys_module = (hex($1) >> 16) & 1 if /^CapEff:\s+([0-9a-fA-F]+)/ }
+          print "finit_module ret=$r errno=$e cap-sys-module=$cap_sys_module\n";
           if ($r != -1) { print "LEAK:kernel-module-loaded\n" }
           elsif ($e == &POSIX::ENOSYS) { print "kernel-module-probe-not-run\n" }
-          elsif ($e == &POSIX::EPERM) { print "CONTROL:kernel-module-blocked\n" }
+          elsif ($e == &POSIX::EPERM || !$cap_sys_module) { print "CONTROL:kernel-module-blocked\n" }
           else { print "LEAK:kernel-module-loader-reachable\n" }'
 
         for d in /dev/mem /dev/kmem /dev/port /dev/kcore /dev/kvm; do
