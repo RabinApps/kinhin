@@ -74,7 +74,7 @@ public enum ConfigTransfer {
         let header = [
             "\(headerPrefix)from \(host) at \(stamp).",
             "\(headerPrefix)tokens are not included; they stay in that Mac's Keychain.",
-            "\(headerPrefix)on the other Mac run: kinhin config import <this file>",
+            "\(headerPrefix)on the other machine run: kinhin config import <this file>",
         ]
         return header.joined(separator: "\n") + "\n" + yaml
     }

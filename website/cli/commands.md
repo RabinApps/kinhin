@@ -16,8 +16,8 @@ SETUP:
     config validate [FILE]                  Check the config without starting anything
     config reload                           Make the running daemon re-read the config
     config migrate                          Translate removed config keys to the current schema
-    config export [FILE]                    Write the config for another Mac (no tokens)
-    config import FILE                      Use a config exported on another Mac
+    config export [FILE]                    Write the config for another machine (no tokens)
+    config import FILE                      Use a config exported on another machine
     auth set                                Store (or replace) a token in the Keychain
     auth add NAME                           Add an account to the config
     auth list                               List accounts and whether their tokens are stored

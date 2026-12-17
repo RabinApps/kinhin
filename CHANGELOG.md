@@ -27,7 +27,7 @@
 
 **Changed**
 
-- On a Linux host, the CLI's help and messages say "this Linux host" where they said "this Mac", `kinhin task list` included.
+- On a Linux host, the CLI's help and messages say "this Linux host" where they said "this Mac", `kinhin task list` included. `kinhin config export` and `import` speak of "another machine", as a config can move between a Mac and Linux.
 - The New task sheet is one smooth scrolling column. Check sits at the bottom under Secrets, and environment variables and secrets are separate key/value rows with masked values and an eye button while entering them. Secret values go to the Keychain and are never shown again after the task is saved.
 - The Tasks flow and New task sheet are translated into all seven app languages, including the task engine's structured error reasons (cron, source, store, sandbox, runtime and check), saved run reasons, analysis warnings and check summaries. The CLI keeps English output, and runs saved before structured reasons display their stored message verbatim.
 - **Breaking:** a task with `isolation: strict` (the default) and `runtime: sandboxed` now runs as a separate macOS user and is refused until `sudo kinhin sandbox install` has created one. Set `isolation: shared` to keep running it in the sandbox as your own user. `kinhin task list` gains a `RUNS IN` column (`runsIn` in `--json`).

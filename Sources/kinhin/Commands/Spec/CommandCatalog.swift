@@ -70,17 +70,17 @@ enum CommandCatalog {
                 CommandSpec(
                     name: "export",
                     command: .configInit,
-                    summary: "Write the config for another Mac (no tokens)",
+                    summary: "Write the config for another machine (no tokens)",
                     positionals: "[FILE]",
                     flags: [.bool("--force", "Overwrite FILE if it exists")],
                     details: [
                         "To stdout without FILE (or with -). Tokens stay on this \(HostPlatform.noun).",
-                        "One step over SSH: kinhin config export | ssh other-mac kinhin config import - --yes",
+                        "One step over SSH: kinhin config export | ssh other-host kinhin config import - --yes",
                     ]),
                 CommandSpec(
                     name: "import",
                     command: .configInit,
-                    summary: "Use a config exported on another Mac",
+                    summary: "Use a config exported on another machine",
                     positionals: "FILE",
                     flags: [yesFlag],
                     details: [

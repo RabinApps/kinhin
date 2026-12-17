@@ -108,7 +108,7 @@ Run these in order, stopping to fix any failure before the next step:
 On the Mac that already works: `kinhin config export kinhin-config.yaml`. On the new Mac, after installing:
 `kinhin config import kinhin-config.yaml`, then store each token it lists with `kinhin auth set --account NAME`, then
 `kinhin setup status` for the images to prepare. Tokens and images are never copied. Over SSH in one step:
-`kinhin config export | ssh other-mac kinhin config import - --yes` (ask before `--yes` replaces an existing config).
+`kinhin config export | ssh other-host kinhin config import - --yes` (ask before `--yes` replaces an existing config).
 
 ## Rented or remote Mac
 

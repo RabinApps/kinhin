@@ -168,7 +168,7 @@ enum ConfigCommands {
         }
         try Paths.writePrivateFile(Data(text.utf8), to: url)
         print("wrote \(url.path) — tokens are not included")
-        print("next: on the other Mac run `kinhin config import \(url.lastPathComponent)`")
+        print("next: on the other machine run `kinhin config import \(url.lastPathComponent)`")
     }
 
     /// `kinhin config import FILE|- [--yes]`: validates the file, then writes it
