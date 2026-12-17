@@ -86,6 +86,106 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
         }
     }
 
+    /// Ways round the user boundary that are no file of a sibling's: a debugger, shared memory, and the agent that runs
+    /// commands as the admin user. The stock guest lets a runner user talk to that agent, so that is the positive
+    /// control; `stopGuestAgentScript` must end it for good. It ends `tart exec` too, so the rest goes over SSH, the way
+    /// kinhin itself works in the guest.
+    func testARunnerUserCannotUseADebuggerSharedMemoryOrTheGuestAgent() async throws {
+        let guest = try await boot()
+        try await tart.installGuestSSHKey(vm: guest, user: "admin")
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        try await provisionUsers(in: guest)
+        let others = [RunnerUserAttacks.sharedMemory, RunnerUserAttacks.macDebugger, RunnerUserAttacks.guestAgentFiles]
+        let output = try await attack(Self.joined(others[0], others[1], others[2]), in: guest)
+        print(output)
+        XCTAssertFalse(output.contains("LEAK:"), output)
+        for control in RunnerUserAttacks.guestAgentFileControls + ["own-shm-readable", "root-gets-the-task-port"] {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+        }
+        let before = try await attack(RunnerUserAttacks.guestAgent, in: guest)
+        XCTAssertTrue(
+            before.contains("LEAK:guest-agent-answers\n"),
+            "positive control: a runner user reaches the agent of the stock guest\n\(before)")
+
+        let ip = try await tart.ip(of: guest, timeout: 60)
+        let stop = try await ssh(RunnerBootstrap.stopGuestAgentScript(), in: guest, at: ip)
+        XCTAssertEqual(stop.status, 0, stop.output)
+        let after = try await ssh(
+            Self.joined(
+                RunnerBootstrap.runnerUserPrelude, RunnerUserAttacks.guestAgentRevival, RunnerUserAttacks.guestAgent),
+            in: guest, at: ip
+        ).output
+        print(after)
+        XCTAssertFalse(after.contains("LEAK:"), after)
+        for control in RunnerUserAttacks.guestAgentControls + ["revival-tried"] {
+            XCTAssertTrue(after.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(after)")
+        }
+    }
+
+    /// With the agent stopped, the memory reading and `kinhin toolchains add` go over SSH, and only to a guest whose host
+    /// key is pinned. Every step after the pin uses an executor that knows it from disk alone, as the CLI does.
+    func testKinhinStillReadsMemoryAndAddsToolsOverPinnedSSHWhenTheAgentIsStopped() async throws {
+        let guest = try await boot()
+        try await tart.installGuestSSHKey(vm: guest, user: "admin")
+        let daemon = SSHExecutor()
+        addTeardownBlock { await daemon.forgetHostKey(vm: guest) }
+        try await GuestHostKeyPinning.pin(
+            vm: guest, tart: tart, ssh: daemon, softnet: true, window: 90, interval: .seconds(2), required: true)
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        try await provisionUsers(in: guest)
+        var record = VMRecord(id: guest, phase: .ready)
+        record.ip = try await tart.ip(of: guest, timeout: 60)
+        let ip = try XCTUnwrap(record.ip)
+        record.runners = 1
+        let throughAgent = try await ToolchainAdd.hostExec(tartPath: nil)(record, RunnerUserAttacks.adminShellProbe)
+        XCTAssertTrue(throughAgent.succeeded, throughAgent.stderr)
+
+        let stop = try await daemon.execPinned(
+            vm: guest, user: "admin", ip: ip, script: RunnerBootstrap.stopGuestAgentScript(), shell: .plain,
+            timeout: 300)
+        XCTAssertEqual(stop.exitCode, 0, stop.stderr)
+        let agent = try await tart.exec(["exec", guest, "true"], timeout: 15)
+        XCTAssertFalse(agent.succeeded, "positive control: the agent no longer answers")
+
+        record.runners = 2
+        let memory = await TartController.guestMemoryUsedMB(of: guest, ip: ip, ssh: SSHExecutor())
+        print("memory over SSH: \(memory.map(String.init) ?? "none") MB")
+        XCTAssertGreaterThan(try XCTUnwrap(memory), 100)
+        let probe = "KINHIN_QUIET=40\n" + RunnerUserAttacks.adminShellProbe
+        let overSSH = try await ToolchainAdd.hostExec(tartPath: nil)(record, probe)
+        print(overSSH.stdout)
+        XCTAssertTrue(overSSH.succeeded, overSSH.stderr)
+        XCTAssertEqual(overSSH.stdout, throughAgent.stdout, "the same shell as through the agent")
+        XCTAssertTrue(overSSH.stdout.hasPrefix("USER=admin HOME=/Users/admin\nLOGIN\nSUDO=0\n"), overSSH.stdout)
+
+        // A pin that is not this guest's, and no pin at all: nothing runs.
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-wrong-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: other) }  // test cleanup
+        let wrong = SSHExecutor(
+            shell: Shell(), user: "admin", knownHostsDirectory: other, fallbackMarker: other.appendingPathComponent("m")
+        )
+        let unpinned = await TartController.guestMemoryUsedMB(of: guest, ip: ip, ssh: wrong)
+        XCTAssertNil(unpinned)
+        try await wrong.pinHostKey(
+            vm: guest, publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f")
+        let refused = try await wrong.execPinned(
+            vm: guest, user: "admin", ip: ip, script: "echo RAN", shell: .plain, timeout: 30)
+        XCTAssertEqual(refused.exitCode, 255)
+        XCTAssertTrue(refused.stderr.contains("Host key verification failed"), refused.stderr)
+        XCTAssertFalse(refused.stdout.contains("RAN"))
+
+        let attacks = try await ssh(
+            Self.joined(RunnerBootstrap.runnerUserPrelude, RunnerUserAttacks.sshRoute), in: guest, at: ip
+        ).output
+        print(attacks)
+        XCTAssertFalse(attacks.contains("LEAK:"), attacks)
+        for control in RunnerUserAttacks.sshRouteControls {
+            XCTAssertTrue(attacks.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(attacks)")
+        }
+    }
+
     func testAFinishedRunnersUserLeavesNothingBesideItsSibling() async throws {
         let guest = try await boot()
         let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
@@ -97,6 +197,13 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
         XCTAssertFalse(
             left.contains("NOPLANT:"),
             "positive control: a runner user can plant in the system directories\n\(left)")
+        let more = try await attack(RunnerUserAttacks.macLeftovers, in: guest)
+        print(more)
+        for planted in ["locked-/tmp", "locked-/Users/Shared", "shm", "launchd"] {
+            XCTAssertTrue(more.contains("PLANTED:\(planted)\n"), "positive control \(planted) missing\n\(more)")
+        }
+        let leftUID = try XCTUnwrap(
+            more.split(separator: "\n").first { $0.hasPrefix("UID=") }.map { String($0.dropFirst(4)) }, more)
 
         let reaped = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
         XCTAssertEqual(reaped.status, 0, reaped.output)
@@ -110,6 +217,12 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
         }
         XCTAssertTrue(output.contains("KEPT:sibling-process\n"), "the sibling's job was touched\n\(output)")
         XCTAssertTrue(output.contains("KEPT:sibling-files\n"), "the sibling's files were touched\n\(output)")
+
+        let everywhere = try await run("uid=\(leftUID)\n" + RunnerUserAttacks.afterReapEverywhere, in: guest).output
+        print(everywhere)
+        for line in RunnerUserAttacks.afterReapEverywhereLines {
+            XCTAssertTrue(everywhere.contains(line + "\n"), "\(line) missing\n\(everywhere)")
+        }
 
         let again = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
         XCTAssertEqual(again.status, 0, "a user that is already gone is success\n\(again.output)")
@@ -145,7 +258,10 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
     static var allScripts: [String] {
         [
             joined(suAdmin, screenSharing), joined(suAdminThenDsclAuth, screenSharing), seedSibling, siblingAttacks,
-            leaveBehind, afterReap,
+            leaveBehind, afterReap, RunnerUserAttacks.guestAgent, RunnerUserAttacks.guestAgentFiles,
+            RunnerUserAttacks.guestAgentRevival, RunnerUserAttacks.sharedMemory,
+            RunnerUserAttacks.macDebugger, RunnerUserAttacks.macLeftovers, RunnerUserAttacks.afterReapEverywhere,
+            RunnerUserAttacks.adminShellProbe, RunnerUserAttacks.sshRoute,
         ]
     }
 
@@ -288,6 +404,14 @@ final class RunnerUsersHostileLiveTests: XCTestCase {
     private func run(_ script: String, in guest: String) async throws -> (status: Int32, output: String) {
         let result = try await tart.exec(
             ["exec", guest, "/bin/bash", "-c", "PATH=\"$PATH:/usr/sbin:/sbin\"\n" + script], timeout: 900)
+        return (result.exitCode, result.stdout + result.stderr)
+    }
+
+    /// `run` over SSH, for a guest whose agent is stopped.
+    private func ssh(_ script: String, in guest: String, at ip: String) async throws -> (status: Int32, output: String)
+    {
+        let result = try await SSHExecutor().exec(
+            vm: guest, user: "admin", ip: ip, script: "PATH=\"$PATH:/usr/sbin:/sbin\"\n" + script, timeout: 300)
         return (result.exitCode, result.stdout + result.stderr)
     }
 

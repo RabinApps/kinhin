@@ -89,6 +89,31 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
         }
     }
 
+    /// Ways round the user boundary that are no file of a sibling's: the agent that runs commands as the admin user,
+    /// a debugger, the system services and shared memory.
+    func testARunnerUserCannotUseADebuggerSharedMemoryOrTheGuestAgent() async throws {
+        let guest = try await boot()
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        try await provisionUsers(in: guest)
+        let seeded = try await attack(Self.seedSibling, in: guest)
+        XCTAssertTrue(seeded.contains("SEEDED"), seeded)
+        var output = ""
+        for script in [
+            RunnerUserAttacks.sharedMemory, RunnerUserAttacks.linuxDebuggerAndServices, RunnerUserAttacks.guestAgent,
+            RunnerUserAttacks.guestAgentFiles,
+        ] {
+            output += try await attack(script, in: guest) + "\n"
+        }
+        print(output)
+        XCTAssertFalse(output.contains("LEAK:"), output)
+        for control in RunnerUserAttacks.guestAgentControls + RunnerUserAttacks.guestAgentFileControls + [
+            "own-shm-readable", "ptrace-own-child", "own-memory-opens", "has-systemd",
+        ] {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+        }
+    }
+
     func testAFinishedRunnersUserLeavesNothingBesideItsSibling() async throws {
         let guest = try await boot()
         let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
@@ -102,6 +127,9 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
         XCTAssertTrue(left.contains("LEFT") && !left.contains("not found"), left)
         XCTAssertFalse(left.contains("NOPLANT:"), "positive control: a runner user can plant there\n\(left)")
         let leftUID = try XCTUnwrap(uid, left)
+        let more = try await attack(RunnerUserAttacks.linuxLeftovers, in: guest)
+        print(more)
+        XCTAssertTrue(more.contains("LEFT-MORE"), more)
 
         let reaped = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
         XCTAssertEqual(reaped.status, 0, reaped.output)
@@ -116,6 +144,12 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
         XCTAssertTrue(output.contains("KEPT:sibling-process\n"), "the sibling's job was touched\n\(output)")
         XCTAssertTrue(output.contains("KEPT:sibling-files\n"), "the sibling's files were touched\n\(output)")
 
+        let everywhere = try await run("uid=\(leftUID)\n" + RunnerUserAttacks.afterReapEverywhere, in: guest).output
+        print(everywhere)
+        for line in RunnerUserAttacks.afterReapEverywhereLines {
+            XCTAssertTrue(everywhere.contains(line + "\n"), "\(line) missing\n\(everywhere)")
+        }
+
         let again = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
         XCTAssertEqual(again.status, 0, "a user that is already gone is success\n\(again.output)")
     }
@@ -124,7 +158,10 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
 
     /// Every guest script the tests send, as sent, for `bash -n` without a guest.
     static var allScripts: [String] {
-        [suAdmin, seedSibling, siblingAttacks, leaveBehind, afterReap]
+        [
+            suAdmin, seedSibling, siblingAttacks, leaveBehind, afterReap, RunnerUserAttacks.linuxDebuggerAndServices,
+            RunnerUserAttacks.linuxLeftovers,
+        ]
     }
 
     func testEveryGuestScriptParses() throws {
