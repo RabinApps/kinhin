@@ -83,6 +83,6 @@ the rest of kinhin's state too.
   macOS guest by kinhin's registration script.
 - The sandbox does not make a job already running as root safe, and the sandbox users share the kernel and shared
   temporary folders with every other user on the Mac. For untrusted CI jobs, keep
-  `strict_runners_per_vm: 1` (the default; `strict` ignores `runners_per_vm`).
+  `runners_per_vm: 1` (the default).
 - See [Isolation](../isolation.md#what-is-verified) and [Security](../security.md#known-limits) for what the task
   sandbox was attacked with and what it still allows.

@@ -19,7 +19,7 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 | Gitea, Forgejo, GitLab CE | Supported; live-tested on every runtime by the [end-to-end suite](e2e-testing.md) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
 | Buildkite, Azure Pipelines, Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
-| Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); `strict_runners_per_vm` was attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` passed end to end with nothing skipped on December 16; it runs again on the final code before the tag |
+| Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); several runners in one VM (`runners_per_vm`) were attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` passed end to end with nothing skipped on December 16; it runs again on the final code before the tag |
 | ThreadSanitizer | Clean on beta 4 and re-run for beta 10 (`scripts/tsan.sh`, 0 failures, 0 ThreadSanitizer reports) |
 | Long-running soak test | Not done |
 | In-app updater | Ships in beta-3; not yet exercised by a published release updating itself (needs the next release) |
@@ -98,9 +98,9 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 
 ### beta-10: strict isolation by default, sandbox users and tasks (current)
 
-- `isolation:` is `strict` unless you say otherwise: one job per VM or container, Softnet for Tart, a firewalled network
+- `isolation:` is `strict` unless you say otherwise: one job per VM or container by default, Softnet for Tart, a firewalled network
   per Apple or Docker container, ephemeral Gitea and Forgejo runners, and no runner for Azure DevOps or Bitbucket.
-- `strict_runners_per_vm` lets a strict Tart VM host several runners as separate guest users.
+- `runners_per_vm` works under `strict`: a macOS Tart VM hosts several runners as separate guest users.
 - `kinhin sandbox setup` installs the hidden macOS users that run strict sandboxed tasks, and the tools they need.
 - Tasks start from a file or folder (`kinhin task analyze`), run once to check their tools (`kinhin task check`), and
   take environment variables and secrets.

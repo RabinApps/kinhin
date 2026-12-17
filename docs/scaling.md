@@ -293,15 +293,15 @@ snapshot never looks fresh during an outage. `kinhin status --json` exposes `pau
 
 ## Job density
 
-`runners_per_vm` is the density knob. It takes effect under `isolation: shared` or `none`: `strict`, the default when
-`isolation:` is unset, runs one runner per VM ([Isolation](isolation.md)). With the default `1`, each job gets its own VM (most
+`runners_per_vm` is the density knob, in every isolation mode. With the default `1`, each job gets its own VM (most
 isolation); with `4`, one VM serves four concurrent jobs before the scaler spawns another. In a Tart VM or Linux container, each of those runners
 runs as its own Unix user, with its own copy of the toolchain state ([Runner users in shared VMs](runner-images.md#runner-users-in-shared-vms)); Bitbucket's OAuth secret stays readable by sibling runners' jobs. Small
 jobs on identical macOS stacks are the sweet spot — set it high enough that `vm.cpu`/`vm.memory_gb`
 cover the _sum_ of the jobs you expect on one VM.
 
-Under `strict`, `strict_runners_per_vm` puts several runners in one Tart VM as separate guest users, without the VM
-boundary between those jobs ([Isolation](isolation.md#several-strict-runners-in-one-vm)).
+Under `strict` (the default), only macOS Tart VMs are shared; Linux Tart VMs and containers keep one runner each, and so
+does every VM if one account's forge cannot share. The scaler counts jobs per instance accordingly
+([Isolation](isolation.md#several-strict-runners-in-one-vm)).
 
 With a GitHub scale set (`scale_set:`), keep `runners_per_vm: 1`: GitHub does not hand a second job to another idle
 runner in the same VM, and the scaler counts those slots as capacity, so the job waits for the first one to finish

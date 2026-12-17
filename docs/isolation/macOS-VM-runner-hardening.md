@@ -1,7 +1,7 @@
 # macOS VM runner hardening
 
 How a strict Tart macOS guest keeps several runner users apart from each other and from the admin user. This is the
-isolation model behind `strict_runners_per_vm` on macOS.
+isolation model behind `runners_per_vm` above 1 under `isolation: strict`.
 
 ```mermaid
 ---
@@ -9,7 +9,7 @@ config:
   layout: dagre
 ---
 flowchart TB
-  guest["Tart macOS guest\n(strict_runners_per_vm > 1)"]
+  guest["Tart macOS guest\n(strict, runners_per_vm > 1)"]
 
   subgraph perUser["One Unix user per runner"]
     r1["kinhin-r1\nUID/GID 601"]
@@ -130,7 +130,7 @@ the probe fails, the script refuses to share the guest (fail closed).
 
 ## What was verified live
 
-`strict_runners_per_vm` was attacked on a real macOS 26.6.2 VM (the local `xcode` image): the admin password lock,
+A VM with two runners was attacked on macOS 26.6.2 (the local `xcode` image): the admin password lock,
 sibling files, processes, keychain, signals, `su`/`sudo` and cleanup of a finished runner held. The pf `rdr` gatekeeper
 was installed and probed, then attacked live (`RunnerUsersNetworkHostileLiveTests`): sibling TCP and UDP connections
 failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source
@@ -155,6 +155,6 @@ Later live tests added attacks:
 - Shared temporary directories, disk, memory and the kernel are shared between runner users.
 
 This is per-guest isolation between runner users and the admin user. It is not a guarantee against a job that already
-runs as root. For untrusted code, keep `strict_runners_per_vm: 1` (the default; `strict` ignores `runners_per_vm`).
+runs as root. For untrusted code, keep `runners_per_vm: 1` (the default).
 See [Isolation](../isolation.md#what-is-verified) and
 [Security](../security.md#known-limits).

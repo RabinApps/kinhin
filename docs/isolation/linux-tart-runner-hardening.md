@@ -1,7 +1,8 @@
 # Linux Tart VM runner hardening
 
-How a strict Tart Linux guest keeps several runner users apart from each other. This is the isolation model behind
-`strict_runners_per_vm` on Linux.
+How a Tart Linux guest with several runners keeps their users apart from each other. `strict` never shares a Linux VM: the
+runner users share the whole network stack, so it keeps one runner in each, whatever `runners_per_vm` says. This page
+applies to `runners_per_vm` above 1 under `isolation: shared` or `none`.
 
 ```mermaid
 ---
@@ -9,7 +10,7 @@ config:
   layout: dagre
 ---
 flowchart TB
-  guest["Tart Linux guest\n(strict_runners_per_vm > 1)"]
+  guest["Tart Linux guest\n(shared or none, runners_per_vm > 1)"]
 
   subgraph perUser["One Unix user per runner"]
     r1["kinhin-r1\nno sudo, no docker group"]
@@ -90,7 +91,7 @@ network boundary needs a network namespace per runner, which changes how runners
 
 ## What was verified live
 
-`strict_runners_per_vm` was attacked on a real Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`,
+An Ubuntu VM with two runners was attacked (`ghcr.io/cirruslabs/ubuntu:latest`,
 `RunnerUsersLinuxHostileLiveTests`): the admin password lock, a sibling's files, processes, signals, `su`/`sudo`,
 privileged groups, System V shared memory and clean-up of a finished runner held. The suite ran as part of the full
 `scripts/hostile.sh`, which passed end to end with nothing skipped on
@@ -109,6 +110,6 @@ whole guest was searched for files with the finished user's id, and none were le
 - The loopback network is shared (`OPEN:sibling-loopback-port`).
 - Shared disk, memory and the kernel are shared; a job can starve another of CPU or memory.
 
-For untrusted code, keep `strict_runners_per_vm: 1` (the default; `strict` ignores `runners_per_vm`).
+For untrusted code, keep `isolation: strict` (the default).
 See [Isolation](../isolation.md#what-is-verified) and
 [Security](../security.md#known-limits).

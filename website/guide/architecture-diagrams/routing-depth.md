@@ -21,7 +21,7 @@ flowchart TB
     bootstrap["bootstrap the runner\nagent and work directory"]
   end
 
-  subgraph guest["strict Tart guest (strict_runners_per_vm > 1)"]
+  subgraph guest["Tart guest with several runners (runners_per_vm > 1)"]
     lock["admin password replaced\nmacOS: Tart guest agent stopped\nbefore any runner starts"]
 
     subgraph ids["one Unix user per runner"]
@@ -34,7 +34,7 @@ flowchart TB
       netgate["kinhin-netgate\nproxy port 45999"]
     end
 
-    subgraph linuxNet["Linux guest: shared network"]
+    subgraph linuxNet["Linux guest: shared network\n(never under strict)"]
       open["no per-user rule\nkinhin prints a warning"]
     end
   end

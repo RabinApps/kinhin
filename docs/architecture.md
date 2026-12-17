@@ -192,7 +192,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 6266 test methods (6145 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 6277 test methods (6156 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):
@@ -213,7 +213,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
   SwiftUI form models, App Intents through the bridge.
 
 **Hostile suites** (files named `*Hostile*Tests.swift`) cover bad input, parser/state tampering, redaction, and isolation boundaries. Most run with fakes/stubs. Live hostile suites boot real VMs/containers and are skipped unless their environment variables are set:
-- `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies `strict_runners_per_vm` process isolation (a sibling's files, keychain, environment, processes and shared memory, `su`/`sudo`, Tart's guest agent, and clean-up of a finished runner).
+- `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies process isolation between the runners of a strict VM (a sibling's files, keychain, environment, processes and shared memory, `su`/`sudo`, Tart's guest agent, and clean-up of a finished runner).
 - `RunnerUsersLinuxHostileLiveTests` (Linux Tart, `KINHIN_HOSTILE_TART_LINUX_IMAGE`): verifies Linux runner-user isolation in a real VM.
 - `RunnerUsersNetworkHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies cross-runner network isolation.
 - `TartHostileLiveTests`, `StrictContainerHostileLiveTests`, `RunnerSandboxHostileLiveTests`, `SandboxHostileLiveTests`, `SandboxHostileServiceLiveTests`, `SandboxUserHostileLiveTests`: runtime/sandbox hostile checks on real environments.

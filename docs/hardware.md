@@ -40,7 +40,8 @@ Three things to know before you size anything:
   macOS VMs, whatever the hardware (see [Why kinhin](why.md#why-the-usual-workarounds-fall-short);
   Linux guests and containers are not subject to it). Beyond two concurrent macOS jobs the knob is
   `runners_per_vm` — several runner processes share one VM, so size `vm.cpu`/`vm.memory_gb` for
-  the _sum_ of those jobs.
+  the _sum_ of those jobs. Under `strict` (the default) those jobs
+  [share the VM as separate users](isolation.md#several-strict-runners-in-one-vm), with no VM boundary between them.
 - **`kinhin doctor` is the source of truth.** It prints your cores, RAM, free disk, the computed
   cap, and which constraint binds.
 

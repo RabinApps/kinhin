@@ -24,7 +24,7 @@ let that code reach more than it needed to. **This release has breaking changes*
 
 `isolation:` is new, and unset it means `strict` for every runner VM and container. Under `strict`:
 
-- Each VM runs one runner and one job, with no shared toolchain cache and no `runner_user_sudo`.
+- Each VM runs one job unless you raise `runners_per_vm`, with no shared toolchain cache and no `runner_user_sudo`.
 - Tart VMs go through Softnet and cannot reach ports on your Mac other than DNS and DHCP.
 - Apple containers (and Docker containers on a Linux host) each get their own network and a firewall that allows public
   IPv4 addresses only, with public DNS. They cannot reach your Mac, your LAN, VPN or Tailscale addresses, or each other.
@@ -38,10 +38,14 @@ live and what has not.
 
 ### More than one runner in a strict VM
 
-`strict_runners_per_vm` (1 to 8, default 1) lets a `strict` Tart VM host several runners, each its own guest user, so
+`runners_per_vm` (1 to 8, default 1) works under `strict` too: a macOS Tart VM hosts that many runners, each its own guest user, so
 `strict` no longer halves the macOS jobs Apple's two-VM limit allows. It is weaker than one job per VM: the jobs share
 the VM's kernel, disk, temporary directories and remote-host network, and [Isolation](/guide/isolation#several-strict-runners-in-one-vm)
-says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. On a macOS guest a pf `rdr` gatekeeper refuses a runner user's local TCP and UDP connections (IPv4 and IPv6, loopback and the VM address) to a socket another runner user owns, after a startup probe; own-user loopback and admin or system traffic still work. Linux guests run with a fully shared network.
+says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. A pf `rdr` gatekeeper refuses a runner user's local TCP and UDP connections (IPv4 and IPv6, loopback and the VM address) to a socket another runner user owns, after a startup probe; own-user loopback and admin or system traffic still work. Linux VMs and containers keep one runner each under `strict`.
+
+**Coming from beta 9 with `runners_per_vm` above 1?** Those jobs used to run as one `admin` user with `sudo`. They still
+share a macOS VM, but each is now its own user without `sudo` or Homebrew installs. If a job needs those, set
+`runners_per_vm: 1`.
 
 ### A separate macOS user for sandboxed tasks
 
@@ -111,9 +115,9 @@ Check these before you update. Each has a one-line way back.
 - **Run:** ThreadSanitizer on the release commit (`scripts/tsan.sh`).
 - **Run:** every live hostile suite (`scripts/hostile.sh`): 48 tests in 11 suites, 0 failures, 0 skipped. They attack the
   task sandbox, the sandbox user, `runner_sandbox`, `strict` Tart and container networking, the Docker firewall and
-  `strict_runners_per_vm`, listed in [what is verified](/guide/isolation#what-is-verified).
+  several runners in one VM, listed in [what is verified](/guide/isolation#what-is-verified).
 - **Not yet:** the same hostile suites, with the attacks I added later, on the final code.
-- **Run:** `strict_runners_per_vm` on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
+- **Run:** several runners in one VM, on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
 - **Not yet:** the full end-to-end suite on this release. It runs only in CI.
@@ -137,7 +141,7 @@ You need an Apple Silicon Mac on macOS 15 or newer with about 60 GB of free disk
 1. **`strict` on your projects.** Run a real job under the new default and tell me what it could not reach that it needed.
 2. **Private forges and mirrors.** If a container could not reach your forge, tell me where it lives and what `kinhin doctor` said.
 3. **Sandboxed tasks.** Run `sandbox setup` on a clean Mac and tell me whether the tools and users were found.
-4. **Several strict runners.** Try `strict_runners_per_vm: 2` on a project you trust and tell me what broke.
+4. **Several strict runners.** Try `runners_per_vm: 2` with macOS VMs on a project you trust and tell me what broke.
 5. **Upgrades.** Going from beta 9, tell me whether anything was lost or the daemon failed to start.
 
 One real report is valuable, including when it fails. Open a

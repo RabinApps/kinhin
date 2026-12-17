@@ -19,7 +19,7 @@ ones attack only decoys, listeners and guests they make themselves.
   containers, the Docker firewall, and a strict Tart VM's reach to this Mac and to a second VM. Docker Desktop's Linux
   VM stood in for a Linux host. Host routes, real forges or agents, and other devices on the LAN were not attacked. See
   [Security](security.md#known-limits).
-- **Attacked live on this release (`strict_runners_per_vm`):** on macOS 26.6.2 (local `xcode` image) and Ubuntu
+- **Attacked live on this release (several runners in one Tart VM):** on macOS 26.6.2 (local `xcode` image) and Ubuntu
   (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and clean-up of a
   finished runner held. On macOS the pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and
   UDP connections failed on IPv4, IPv6 and the VM address (including proxy-alias source spoofing, destination-alias and
@@ -42,7 +42,7 @@ ones attack only decoys, listeners and guests they make themselves.
   and reading or removing a sibling's shared memory; on Ubuntu, `ptrace`, `/proc/PID/mem`, `systemctl`, `systemd-run`,
   `loginctl` and `pkexec`. After clean-up, the whole guest was searched for files with the finished user's id, on both
   systems, and none were left.
-- **Still open (`strict_runners_per_vm`):** a runner user can see a sibling's command-line arguments; on macOS a runner
+- **Still open (several runners in one Tart VM):** a runner user can see a sibling's command-line arguments; on macOS a runner
   user can restart a sibling's or the admin user's `launchctl` jobs with `launchctl kickstart`; port squatting and
   connection-table exhaustion (denial of service) and traffic to remote hosts remain shared. On both OSes shared
   temporary directories, disk, memory and the kernel are shared; on Linux the whole network stack is shared. See the
@@ -68,18 +68,32 @@ public IPv4 addresses, with public DNS (`1.1.1.1`, `1.0.0.1`). What it does not 
 
 ## What strict does not change
 
-`strict` changes the runner boundary: one runner per VM or one job per instance, Softnet for Tart VMs, no shared cache,
+`strict` changes the runner boundary: one job per runner, Softnet for Tart VMs, no shared cache,
 and no `runner_user_sudo`. See [Security](security.md#known-limits).
 
 ## Several strict runners in one VM
 
-`strict_runners_per_vm` (1 to 8, default 1) runs several runners in one strict Tart VM as separate Unix users
-(`kinhin-r1`, ...). On a macOS guest a pf `rdr` gatekeeper refuses sibling loopback and VM-address TCP/UDP after a
-startup probe; on Linux the network stack stays shared. In a macOS guest kinhin also turns off Tart's guest agent, which
-would run commands as `admin` for any runner user. See
-[macOS VM runner hardening](/guide/isolation/macOS-VM-runner-hardening) and
-[Linux Tart VM runner hardening](/guide/isolation/linux-tart-runner-hardening) for what each layer does and what is
-still open.
+`isolation:` decides how runners are separated. `runners_per_vm` (1 to 8, default 1) decides how many share a VM, in every
+mode. At 1, each job has a VM to itself.
+
+Above 1, `strict` runs that many runners in each macOS Tart VM as separate Unix users (`kinhin-r1`, ...) without `sudo`.
+There is no VM boundary between those jobs. A pf `rdr` gatekeeper refuses a sibling's loopback and VM-address TCP/UDP
+after a startup probe, and kinhin turns off Tart's guest agent, which would run commands as `admin` for any runner user.
+[macOS VM runner hardening](/guide/isolation/macOS-VM-runner-hardening) says what each layer does and what is still open.
+
+`strict` keeps one runner per instance, whatever `runners_per_vm` says, in:
+
+- Linux Tart VMs, because their runner users share the whole network stack
+  ([Linux Tart VM runner hardening](/guide/isolation/linux-tart-runner-hardening)), and any Tart image whose system kinhin
+  cannot read
+- Apple containers, Docker containers and host routes
+- every VM of a fleet with a GitHub scale set, GitLab, Buildkite, Azure DevOps or Bitbucket account, because those runners
+  cannot share a strict VM and one number serves the whole fleet
+
+`kinhin doctor`, `kinhin config validate`, the engine's log and the app's Runtimes page say which of these applies.
+
+Jobs that share a strict VM cannot use `sudo` or install Homebrew packages, and `runner_user_sudo` is ignored. If a job
+needs either, set `runners_per_vm: 1`.
 
 ## Tier B the task sandbox
 
@@ -89,7 +103,7 @@ it runs as your user; with `isolation: strict` and `runtime: sandboxed` it runs 
 
 ## One job per instance has an exception
 
-Under `strict`, an instance runs one job regardless of `vm.ephemeral`; the exception is the narrow per-forge
+Under `strict`, a runner runs one job regardless of `vm.ephemeral`; the exception is the narrow per-forge
 job-acquisition tokens described in [Security](security.md#known-limits).
 
 ## Forges strict refuses

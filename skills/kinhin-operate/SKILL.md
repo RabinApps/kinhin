@@ -39,7 +39,8 @@ carries only command output, so JSON stays parseable.
   needs `--pool`.
 - Tune `max_runners`, `runners_per_vm` and `reserve` in the config, then `kinhin config validate` and `kinhin doctor`. Doctor prints the capacity cap, the binding constraint and each runtime's image disk usage
   (`imageTotalGB`; `imagePrune` names the reclaimable space and the command when unused images are wasting disk).
-- macOS allows two concurrent macOS VMs per Mac. Beyond that, raise `runners_per_vm` (1 to 8) or add Macs.
+- macOS allows two concurrent macOS VMs per Mac. Beyond that, raise `runners_per_vm` (1 to 8; those jobs share a VM as separate users, with no `sudo`
+  under `strict`) or add Macs.
 - For several Macs, give each its own label (for example `mac-a`, `mac-b`). Nothing coordinates between Macs.
 - Rough sizing: 16 GB gives 1 to 2 VMs of 3 to 4 CPUs and 6 GB; 24 GB gives 2 x (4 CPU / 8 GB); 32 GB gives
   2 x (4 to 6 CPU / 10 to 12 GB). See the hardware guide.
@@ -86,7 +87,7 @@ so give the user the command and let them run it.
   waiting for approval can prune images or reinstall a runtime.
 - Untrusted pull requests: leave `isolation:` unset or `strict`, keep `tart_softnet: true`, leave `share_cache` off (it
   is always off for fork PRs), and avoid host mode (host jobs are not sandboxed). `kinhin doctor` reports the posture.
-- Unset `isolation:` means `strict` (unreleased builds): one runner per VM, Softnet required, no shared cache. Do not set
+- Unset `isolation:` means `strict` (unreleased builds): one runner per VM by default, Softnet required, no shared cache. Do not set
   `shared` or `none` to make a failure go away without asking the user; it weakens isolation for every job.
 
 ## More

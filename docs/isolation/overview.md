@@ -59,9 +59,9 @@ containers on a shared Linux kernel. kinhin can use either.
 
 `isolation:` is `strict` by default. It means:
 
-- One runner per VM (or `strict_runners_per_vm` for a weaker, multi-runner
-  VM; see below).
-- One job per instance.
+- One runner per VM by default. `runners_per_vm` above 1 is weaker: several
+  runners share a macOS VM (see below).
+- One job per runner.
 - Tart VMs must use Softnet. They reach only DNS and DHCP on this Mac.
 - No shared toolchain cache.
 - Linux containers drop capabilities and set `no-new-privileges`.
@@ -106,22 +106,22 @@ broke out. Strict containers were attacked live for this release.
 
 ### Strict runners per VM
 
-`strict_runners_per_vm` (default 1, up to 8) runs several runners in one VM,
-each as its own Unix user (`kinhin-r1`, `kinhin-r2`, ...). There is no VM
+`runners_per_vm` (default 1, up to 8) runs several runners in one macOS Tart VM,
+each as its own Unix user (`kinhin-r1`, `kinhin-r2`, ...). Under `strict`, Linux
+Tart VMs and containers always keep one runner. There is no VM
 boundary between them, only a Unix user boundary. kinhin replaces the guest
 admin password with a random one before any runner starts, so a runner user
-cannot `su` to admin. On macOS it also switches Screen Sharing off, and turns
+cannot `su` to admin. It also switches Screen Sharing off, and turns
 off Tart's guest agent, which would run commands as admin for any user of the
 guest ([details](macOS-VM-runner-hardening.md#guest-agent)). A finished
 runner's user is removed while its siblings keep working; if it cannot be
 removed cleanly, the VM is deleted.
 
-What a job can still do to a sibling in such a VM: read process arguments (on
-Linux through `/proc`, and on macOS through `ps`), plant files in shared temp
-directories, and starve it of CPU or memory. On macOS a runner user can also
-restart a sibling's or the admin user's `launchctl` jobs, and port squatting,
-connection-table exhaustion and traffic to remote hosts remain shared. On
-Linux the whole network stack is shared. The kernel is shared. Use this only
+What a job can still do to a sibling in such a VM: read process arguments
+with `ps`, plant files in shared temp directories, starve it of CPU or memory,
+and restart its or the admin user's `launchctl` jobs. Port squatting,
+connection-table exhaustion and traffic to remote hosts remain shared, and so
+is the kernel. Use this only
 for your own repositories and trusted contributors.
 
 ## Shared mode (`isolation: shared`)
