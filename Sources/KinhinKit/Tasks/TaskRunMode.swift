@@ -11,7 +11,7 @@ public enum TaskRunMode: String, Sendable, Equatable, CaseIterable {
     /// Directly on this Mac as your user (`isolation: none`).
     case unisolated
     /// The task asks for something no executor provides here (`isolation: strict` with `runtime: docker` on a Mac or
-    /// `runtime: sandboxed` on Linux): the run is refused.
+    /// `runtime: sandboxed` on Linux, and every VM or Apple container on Linux): the run is refused.
     case unavailable
 }
 
@@ -24,7 +24,7 @@ extension TaskDefinition {
         if isolation == .none { return .unisolated }
         if runsSandboxed { return isolation == .strict && !isMacOSHost ? .unavailable : .sandboxed }
         switch runtime {
-        case nil, .tart, .container: return .virtualMachine
+        case nil, .tart, .container: return isMacOSHost ? .virtualMachine : .unavailable
         case .docker:
             return isolation == .strict && StrictRefusal.docker(isMacOSHost: isMacOSHost) != nil
                 ? .unavailable : .dockerContainer
@@ -55,11 +55,10 @@ extension TaskDefinition {
 
     func runsIn(isMacOSHost: Bool) -> String {
         switch runMode(isMacOSHost: isMacOSHost) {
-        case .sandboxed:
-            return sandboxAccount(isMacOSHost: isMacOSHost) == .separate ? "sandbox user" : "sandbox"
+        case .sandboxed: return sandboxAccount(isMacOSHost: isMacOSHost) == .separate ? "sandbox user" : "sandbox"
         case .virtualMachine: return runtime == .container ? "container" : "VM"
         case .dockerContainer: return "Docker container"
-        case .unisolated: return "this Mac, unisolated"
+        case .unisolated: return "this \(HostPlatform.noun(isMacOSHost: isMacOSHost)), unisolated"
         case .unavailable: return "cannot run"
         }
     }

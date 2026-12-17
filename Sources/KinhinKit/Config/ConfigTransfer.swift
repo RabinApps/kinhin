@@ -75,8 +75,8 @@ public enum ConfigTransfer {
         let stamp = ISO8601DateFormatter().string(from: date)
         let header = [
             "\(headerPrefix)from \(host) at \(stamp).",
-            "\(headerPrefix)tokens are not included; they stay in that Mac's Keychain.",
-            "\(headerPrefix)on the other Mac run: kinhin config import <this file>",
+            "\(headerPrefix)tokens are not included; they stay on that \(HostPlatform.noun).",
+            "\(headerPrefix)on the other machine run: kinhin config import <this file>",
         ]
         return header.joined(separator: "\n") + "\n" + yaml
     }
@@ -100,7 +100,8 @@ public enum ConfigTransfer {
             ? try String(contentsOf: configURL, encoding: .utf8) : nil
         var warnings: [String] = []
         if let tart = config.tartPath, !fileExists(tart) {
-            warnings.append("tart_path \(tart) does not exist on this Mac; fix or remove it after the import")
+            warnings.append(
+                "tart_path \(tart) does not exist on this \(HostPlatform.noun); fix or remove it after the import")
         }
         var accounts: [AccountStatus] = []
         var mayHaveToken: Set<String> = []
@@ -112,7 +113,8 @@ public enum ConfigTransfer {
             } catch {
                 mayHaveToken.insert(account.name)
                 warnings.append(
-                    "could not check the Keychain for account \(account.name): \(error.localizedDescription)")
+                    "could not check \(KeychainTokenStore.place) for account \(account.name): \(error.localizedDescription)"
+                )
             }
             accounts.append(AccountStatus(name: account.name, forge: account.forge, tokenStored: stored))
         }

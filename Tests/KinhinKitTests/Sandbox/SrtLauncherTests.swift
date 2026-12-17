@@ -84,9 +84,7 @@ final class SrtLauncherTests: XCTestCase {
         func plan(detached: Bool) throws -> SrtLauncher.Plan {
             let launcher = SrtLauncher(
                 requirements: fixture.requirements(),
-                host: SandboxHost(
-                    home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "", supportDirectory: "/Users/me/support",
-                    detached: detached, host: .macOS()),
+                host: .mac(darwinCache: "", detached: detached),
                 callerEnvironment: [:])
             return try launcher.plan(
                 script: "true", environment: [:], profile: .xcode, directory: fixture.directory,

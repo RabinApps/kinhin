@@ -252,7 +252,8 @@ extension ConfigLoader {
                 throw ConfigError.invalid("healing.ollama.host must not contain a user name or password")
             case .cleartextRemote:
                 throw ConfigError.invalid(
-                    "healing.ollama.host must use https unless it is this Mac (localhost, 127.0.0.1 or ::1)")
+                    "healing.ollama.host must use https unless it is this \(HostPlatform.noun) (localhost, 127.0.0.1 or ::1)"
+                )
             case nil:
                 break
             }

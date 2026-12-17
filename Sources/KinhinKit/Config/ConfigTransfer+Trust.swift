@@ -46,12 +46,14 @@ extension ConfigTransfer {
             if let before {
                 let old = Self.server(of: before)
                 guard old != server else { return nil }
-                return "account \(account.name) changes server from \(old) to \(server): its token on this Mac would "
+                return
+                    "account \(account.name) changes server from \(old) to \(server): its token on this \(HostPlatform.noun) would "
                     + "be sent to \(server)"
             }
             // No entry to compare with, and the token outlived it: only a server someone chose is worth a word.
             guard mayHaveToken.contains(account.name), account.instance != nil else { return nil }
-            return "account \(account.name): the token this Mac already stores under that name would be sent to "
+            return
+                "account \(account.name): the token this \(HostPlatform.noun) already stores under that name would be sent to "
                 + server
         }
     }

@@ -168,7 +168,7 @@ enum ConfigCommands {
         }
         try Paths.writePrivateFile(Data(text.utf8), to: url)
         print("wrote \(url.path) — tokens are not included")
-        print("next: on the other Mac run `kinhin config import \(url.lastPathComponent)`")
+        print("next: on the other machine run `kinhin config import \(url.lastPathComponent)`")
     }
 
     /// `kinhin config import FILE|- [--yes]`: validates the file, then writes it
@@ -218,18 +218,19 @@ enum ConfigCommands {
         for warning in plan.warnings { lines.append("warning: \(warning)") }
         if !plan.codeCapable.isEmpty {
             lines.append(
-                "review: this config sets keys that run code, name a server or choose what runs on this Mac and how:")
+                "review: this config sets keys that run code, name a server or choose what runs on this \(HostPlatform.noun) and how:"
+            )
             for setting in plan.codeCapable { lines.append("  \(setting)") }
         }
         let missing = plan.accounts.filter { !$0.tokenStored }
         if !missing.isEmpty {
-            lines.append("tokens to store on this Mac:")
+            lines.append("tokens to store on this \(HostPlatform.noun):")
             for account in missing {
                 lines.append("  kinhin auth set --account \(account.name)   (\(account.forge.rawValue))")
             }
         }
         if applied || plan.unchanged {
-            lines.append("next: `kinhin setup status` shows the images to prepare on this Mac")
+            lines.append("next: `kinhin setup status` shows the images to prepare on this \(HostPlatform.noun)")
         }
         if daemonRunning {
             lines.append("the running fleet uses the new config after you restart the app or the daemon")

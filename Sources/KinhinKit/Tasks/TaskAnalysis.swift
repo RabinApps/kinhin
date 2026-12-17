@@ -112,7 +112,7 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
                 return "Not in the catalog, so no task can install them: \(list)"
             case .noRemoteFolder:
                 return
-                    "A runner VM cannot see a folder on this Mac, so this task runs here with no isolation. Give the "
+                    "A runner VM cannot see a folder on this \(HostPlatform.noun), so this task runs here with no isolation. Give the "
                     + "folder a git remote to run it in a VM."
             case .noLanguageOrToolInFile:
                 return "No language or tool was detected in the file; edit run before adding the task."
@@ -126,7 +126,7 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
             case .environmentVariables(let names):
                 let list = names.joined(separator: ", ")
                 return
-                    "The run references environment variables (\(list)). A runner VM does not inherit this Mac's "
+                    "The run references environment variables (\(list)). A runner VM does not inherit this \(HostPlatform.noun)'s "
                     + "environment: put non-sensitive values in env: and secrets in secrets:, read as "
                     + "$KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME."
             case .fullXcodeNeeded(let image, let pinnedVersion):

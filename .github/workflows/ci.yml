@@ -288,6 +288,10 @@ jobs:
         timeout-minutes: 40
         run: scripts/linux-test.sh
 
+      - name: Run the Linux host suites
+        timeout-minutes: 10
+        run: scripts/linux-test.sh --linux-host
+
   linux-x86:
     # The x86_64 Linux release binary is built from the same sources as arm64, but Glibc's types differ between the
     # two. Compile only: the `linux` job already runs the tests. Not required by `gate`.

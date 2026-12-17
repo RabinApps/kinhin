@@ -56,6 +56,56 @@ final class TokenKeySealTests: XCTestCase {
         return file
     }
 
+    func testTurningEncryptionOnSealsAKeyWhereSystemdCan() throws {
+        try installFake()
+        let file = file(["HOME": bin.path])
+        try file.set("one", account: "a")
+        XCTAssertTrue(TokenEncryption.shouldOffer(for: file))
+        XCTAssertEqual(try TokenEncryption.turnOn(for: file), .sealed)
+        XCTAssertFalse(TokenEncryption.shouldOffer(for: file))
+        try file.set("two", account: "b")
+        XCTAssertTrue(file.hasEnvelope)
+        XCTAssertEqual(try file.entries(), ["a": "one", "b": "two"])
+    }
+
+    func testTurningEncryptionOnMakesAKeyFileElsewhereAndNeverReplacesIt() throws {
+        try installFake(version: 255, failEncrypt: true)
+        let file = file(["HOME": bin.path])
+        let key = bin.appendingPathComponent(".config/kinhin/token-key")
+        XCTAssertEqual(try TokenEncryption.turnOn(for: file), .file(key))
+        XCTAssertEqual(file.keySource, .defaultFile)
+        XCTAssertFalse(file.seal.exists)
+        let mode = try FileManager.default.attributesOfItem(atPath: key.path)[.posixPermissions] as? NSNumber
+        XCTAssertEqual(mode?.intValue, 0o600)
+        try file.set("one", account: "a")
+        XCTAssertTrue(file.hasEnvelope)
+        let made = try Data(contentsOf: key)
+        XCTAssertEqual(try TokenEncryption.turnOn(for: file), .file(key))
+        XCTAssertEqual(try Data(contentsOf: key), made)
+        XCTAssertEqual(try file.entries(), ["a": "one"])
+        let names = try FileManager.default.contentsOfDirectory(atPath: key.deletingLastPathComponent().path)
+        XCTAssertEqual(names, ["token-key"], "no temporary copy of the key is left")
+    }
+
+    func testTurningEncryptionOnNeverDropsAKeyAlreadyInUse() throws {
+        try installFake()
+        let file = file(["HOME": bin.path])
+        _ = try TokenEncryption.turnOn(for: file)
+        try file.set("one", account: "a")
+        // The tool stops working: the key cannot be read back, but the file still needs it.
+        try installBroken()
+        XCTAssertThrowsError(try TokenEncryption.turnOn(for: file))
+        XCTAssertTrue(file.seal.exists)
+        try installFake()
+        XCTAssertEqual(try file.entries(), ["a": "one"])
+    }
+
+    private func installBroken() throws {
+        let url = bin.appendingPathComponent("systemd-creds")
+        try "#!/bin/sh\nexit 1\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    }
+
     func testSealsOnTheOptedInWriteAndReopensItLater() throws {
         try installFake()
         let sealed = file([TokenKeySeal.optInEnvironmentName: TokenKeySeal.optInValue])

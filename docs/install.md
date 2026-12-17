@@ -151,9 +151,13 @@ Under the default `isolation: strict`, jobs reach public IPv4 addresses only. If
 `isolation: shared`. `strict` needs nothing more installed: kinhin builds a small firewall image in Docker before the
 first job ([The network under `strict`](runtimes.md#the-network-under-strict)).
 
+[Tasks](tasks.md) work on Linux too. There is no VM to run them in, so each one says where it runs: in
+[Docker](tasks.md#docker-runs) with `runtime: docker`, or in the [sandbox](tasks.md#sandboxed-runs-on-linux) with
+`isolation: shared`, which needs a few more packages.
+
 `kinhin daemon install` writes a systemd user service. It stops when you log out, unless you run
-`loginctl enable-linger`. Tokens are kept in an owner-only file; see
-[Security](security.md#known-limits) for encrypting it.
+`loginctl enable-linger`. Tokens are kept in an owner-only file, and kinhin
+asks whether to encrypt it when you store one ([Security](security.md#known-limits)).
 
 ### Windows, through WSL
 

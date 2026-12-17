@@ -47,12 +47,12 @@ features:
     linkText: Security
   - icon: { src: /icons/clock.svg }
     title: Scheduled tasks
-    details: Cron jobs and one-off commands, by default each in its own fresh VM.
+    details: Cron jobs and one-off commands on your machine. In a fresh VM, a sandbox or Docker on a Mac; in Docker or a sandbox on Linux.
     link: /guide/tasks
     linkText: Tasks
   - icon: { src: /icons/shield.svg }
     title: Isolation you can choose (unreleased)
-    details: A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.
+    details: A VM per job by default, a sandbox or Docker for tasks, or none, with the limits of each written down. Only partly tested against hostile jobs.
     link: /guide/isolation
     linkText: Isolation
   - icon: { src: /icons/forge.svg }

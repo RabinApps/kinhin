@@ -184,7 +184,7 @@ public actor BenchmarkRunner {
             let names = try await env.localImages(id)
             guard BenchmarkContext.imagePresent(image, in: names) else {
                 return RuntimeStatus(
-                    reason: "image '\(image)' is not on this Mac — run `kinhin image prepare` first")
+                    reason: "image '\(image)' is not on this \(HostPlatform.noun) — run `kinhin image prepare` first")
             }
         } catch is CancellationError {
             return RuntimeStatus(reason: "cancelled")
@@ -361,7 +361,7 @@ struct RunPlan: Sendable {
         if map.values.allSatisfy({ $0.allSatisfy { !ready($0) } }), options.runtimes == nil,
             !(map[.boot] ?? []).isEmpty, options.suites != [.boot]
         {
-            throw BenchmarkError.nothingToRun("no runtime is ready on this Mac (run `kinhin doctor`)")
+            throw BenchmarkError.nothingToRun("no runtime is ready on this \(HostPlatform.noun) (run `kinhin doctor`)")
         }
         let ids = options.allToolchains || options.toolchains.isEmpty ? nil : options.toolchains
         return RunPlan(byRuntime: map, toolchainIDs: ids)

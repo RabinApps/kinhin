@@ -11,9 +11,11 @@ extension RuntimeID {
     }
 }
 
-enum HostPlatform {
+public enum HostPlatform {
     /// This host in a message: "on this Mac", "on this Linux host".
-    static var noun: String { hasMacRuntimes ? "Mac" : "Linux host" }
+    public static var noun: String { noun(isMacOSHost: hasMacRuntimes) }
+
+    static func noun(isMacOSHost: Bool) -> String { isMacOSHost ? "Mac" : "Linux host" }
 
     /// Whether the machine this process runs on is a Mac. Only the default of `HostFacts.current()` and of the
     /// `isMacOS` parameters reads it; code that is given a host uses that host instead.

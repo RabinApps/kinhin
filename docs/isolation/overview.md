@@ -8,8 +8,8 @@ settings and limits, see [Isolation](../isolation.md) and [Security](../security
 
 kinhin runs each CI job in its own place: a virtual machine (VM) or a container.
 The job cannot see the files, processes or memory of another job, or of your Mac,
-unless kinhin lets it. Tasks (scripts you run locally) can run in a sandbox
-instead. The strength depends on the `isolation:` setting and the runtime.
+unless kinhin lets it. Tasks (scripts you run locally) can also run in a sandbox
+or a Docker container. The strength depends on the `isolation:` setting and the runtime.
 
 ## The three tiers
 
@@ -53,7 +53,7 @@ flowchart TB
   %% kinhin: none role=neutral shape=tile open=true col=1.5 row=0.5 side=bottom-left pcol=0.5 prow=1.5 pside=bottom-right
 ```
 
-Docker is drawn apart from the tiers because its jobs share a Linux kernel with each other: your Docker provider's VM
+Docker is drawn apart from the tiers because its jobs and [tasks](#docker-containers-for-tasks) share a Linux kernel with each other: your Docker provider's VM
 on a Mac, the machine's own kernel on a Linux host. With `runners_per_vm` above 1, several runners share one
 Tart VM's kernel too; see [Strict runners per VM](#strict-runners-per-vm).
 
@@ -193,10 +193,27 @@ user is not used again if anything remains. The kernel,
 shared temp folders and what any user of this Mac can read are still shared.
 See [Sandbox setup architecture](sandbox-setup-architecture.md).
 
+## Docker containers for tasks
+
+A task can also run in Docker, with `runtime: docker`. Each run gets a fresh
+container, deleted afterwards. It has few privileges, sees none of your folders,
+and its firewall allows public IPv4 addresses only.
+
+It is weaker than a VM, because the container shares a kernel:
+
+- **On a Mac**, with your other Docker containers. `strict` refuses it, so the
+  task has to say `isolation: shared`.
+- **On a Linux host**, with the host itself. `strict` allows it.
+
+Use the sandbox when the task needs tools you have installed, or a list of the
+only hosts it may reach. Use Docker when it should see only its image. See
+[Sandbox or Docker](../tasks.md#sandbox-or-docker).
+
 ## What kinhin does to protect jobs and credentials
 
 - Guest SSH is key-only. `image prepare` turns off password login.
-- Tokens stay out of reach. They live in the Keychain, not in config files.
+- Tokens stay out of reach. They live in the Keychain, not in config files. A
+  Linux host keeps them in an owner-only file that kinhin offers to encrypt.
   Registration scripts travel over stdin, so tokens do not appear in `ps`.
   The log redactor masks token formats.
 - Forge instances use HTTPS. Plain HTTP is refused unless you allow it.

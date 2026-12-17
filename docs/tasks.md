@@ -1,6 +1,8 @@
 # Scheduled and ad-hoc tasks
 
-Run cron jobs and one-off commands on your Mac with `kinhin task`, by default each in its own fresh VM.
+Run cron jobs and one-off commands on your machine with `kinhin task`. On a Mac, each runs in its own fresh VM by default,
+and can use an Apple container, the task sandbox or a [Docker container](#docker-runs) instead. On Linux, a task runs in Docker
+or the sandbox ([what differs](#mac-and-linux)).
 
 [← Back to README](../README.md) · [Isolation](isolation.md) · [Why kinhin](why.md)
 
@@ -30,7 +32,7 @@ tasks:
       cron: "30 2 * * *"
       timezone: Europe/Berlin
     isolation: strict
-    runtime: sandboxed        # the sandbox on this Mac; leave out for a fresh Tart VM
+    runtime: sandboxed        # the sandbox, as its own macOS user; leave out for a fresh Tart VM
     network: [api.example.com]
     allow_read: [~/Projects/site]
     timeout: 30m
@@ -55,9 +57,9 @@ tasks:
 | `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
 | `retries` | Extra attempts after a failed one (0 to 10). | `0` |
 | `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
-| `missed` | A run that came due while the Mac slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
+| `missed` | A run that came due while the machine slept or kinhin was stopped: `skip` or `run-once`. | `skip` |
 | `env` | Plain variables. | none |
-| `secrets` | A map of file name to Keychain item name, read by the run as [files](#secrets); `{keychain: ITEM, env: true}` also sets it as an environment variable (needs `isolation: strict`). Store the value with `kinhin task set-secret ITEM`. | none |
+| `secrets` | A map of file name to Keychain item name (on Linux, a name in kinhin's own [secret file](#mac-and-linux)), read by the run as [files](#secrets); `{keychain: ITEM, env: true}` also sets it as an environment variable (needs `isolation: strict`). Store the value with `kinhin task set-secret ITEM`. | none |
 | `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
 | `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
@@ -82,7 +84,7 @@ In the app it is **New Task → Choose a File or Folder…**. The sheet shows wh
 From that it suggests `name`, `run`, `runtime`, `isolation`, `image`, `profile`, `timeout` and `network`. Two limits
 shape the result:
 
-- **A runner sees no folder on this Mac.** A folder that is a git repository with a remote becomes
+- **A runner sees no folder on your machine.** A folder that is a git repository with a remote becomes
   `git clone --depth 1 <remote> repo && cd repo && <command>`. With no remote, a VM cannot get the code, so the task
   becomes `isolation: none` and the analysis warns you. A file's text is put into `run` as it is, because a path alone
   would not exist in the guest.
@@ -158,6 +160,25 @@ kinhin task set-secret report-token --token-stdin < secret.txt
 kinhin task set-secret report-token --from-file ./secret.txt
 ```
 
+On a Mac the value goes into your Keychain. Linux has no Keychain, so kinhin keeps it in a file only your user can read, and
+asks whether to encrypt that file (AES-256-GCM) when you store a secret at a terminal. Press Enter for yes. kinhin then
+makes a key, encrypts everything in the file, and finds the key by itself from then on, in the daemon too.
+
+The key is sealed to the machine with `systemd-creds` where that works (systemd 256 or later, for an ordinary user), and
+otherwise kept in `~/.config/kinhin/token-key`. Without its key the file cannot be read, so back a key file up apart from
+the secrets. Encryption protects a copied file or a backup, not secrets from someone who can read your files or is root.
+
+If you answer no, or a script stores the secret with `--token-stdin`, the file stays **plain text** and `set-secret` says
+so. kinhin asks again the next time. For a script, supply a key yourself:
+
+```bash
+(umask 077; openssl rand -base64 32 > ~/.kinhin-key)
+export KINHIN_TOKEN_KEY_FILE=~/.kinhin-key
+```
+
+Set that variable for the daemon too, or it cannot read the file. The [security page](security.md#known-limits) has the other
+ways to supply a key.
+
 List the items tasks reference (names only, never values):
 
 ```bash
@@ -177,21 +198,52 @@ missing items, not one at a time.
 
 ## Where a task runs
 
+On a Mac, leave `runtime` out for a fresh VM. If you want something lighter, or kinhin runs on Linux, the choice is usually between
+the [sandbox](#sandboxed-runs) and [Docker](#docker-runs):
+
+- **The sandbox** runs the task on the machine itself, with the tools you have installed, and can hold it to a list of
+  hosts.
+- **Docker** runs the task in its own container, with only the tools in its image. It can reach any public IPv4 address.
+
+Both share a kernel with something else, so neither is as strong as a VM. [This table](#sandbox-or-docker) compares them.
+
+### Mac and Linux
+
+| | Mac | Linux host (preview) |
+| --- | --- | --- |
+| No `runtime` set, `strict` | a fresh Tart VM | does not run: there are no VMs, so set `runtime: docker` |
+| `runtime: tart` or `container` | yes | no |
+| `runtime: docker` | only with `isolation: shared` | with `strict` (the default) or `shared` |
+| A Docker task shares a kernel with | your other Docker containers | the host itself |
+| `runtime: sandboxed`, `strict` | as a separate [sandbox user](isolation.md#a-separate-macos-user) | refused |
+| `runtime: sandboxed`, `shared` | as your user, in Seatbelt | as your user, in [bubblewrap](#sandboxed-runs-on-linux) |
+| `isolation: none` | directly on the Mac | directly on the host |
+| An `env: true` secret | `strict` VM, Apple container or sandbox user | `strict` Docker task |
+| Secret values are kept in | your Keychain | an owner-only file, encrypted if you say yes when [kinhin asks](#managing-secrets) |
+| Managed from | the app or the CLI | the CLI |
+
+The shortest config that works on both names Docker and `isolation: shared`. On a Linux host, leave `isolation` out to get
+`strict`.
+
+### What each setting does
+
+This table is for a Mac unless it says otherwise.
+
 | `isolation` | `runtime` | The task runs |
 | ----------- | --------- | ------------- |
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
 | `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
 | `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox setup` has made one. Refused on a Linux host. |
-| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac or [Linux host](#sandboxed-runs-on-linux), as your user |
+| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on a Mac or [Linux host](#sandboxed-runs-on-linux), as your user |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
 | `shared` | `docker` | in a fresh, hardened [Docker container](#docker-runs), deleted afterwards |
 | `strict` | `docker` | the same on a Linux host; refused on a Mac |
-| `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
+| `none` | | directly on the machine as your user, on a Mac or a Linux host, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
 
 kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why. So a
 `strict` task with `runtime: sandboxed` fails, naming the install command, until the sandbox users are installed. That
 tier was [attacked](isolation.md#what-is-verified) in a macOS 26 VM only. `kinhin task list` shows where each task runs
-(`sandbox user`, `sandbox`, `VM`, `container`, `Docker container`); the app says **Sandbox user** or **Sandbox (you)** for the two sandbox
+(`sandbox user`, `sandbox`, `VM`, `container`, `Docker container`, or `cannot run` for a task this machine refuses); the app says **Sandbox user** or **Sandbox (you)** for the two sandbox
 kinds.
 
 ### VM and container runs
@@ -245,7 +297,7 @@ the daemon does that when it starts and then every minute, and so does the next 
 Each instance has a record, held by the process that created it for as long as it lives, so a sweep never touches a run
 that is still going (another `kinhin task run` beside the daemon included) and never deletes anything kinhin did not
 create. Processes with a different support directory (`KINHIN_SUPPORT_DIR`) keep separate records and leave each
-other's instances alone. A secret file that a killed process left on this Mac is removed the same way.
+other's instances alone. A secret file that a killed process left on the machine is removed the same way.
 
 Known gaps:
 
@@ -328,12 +380,20 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap
   daemon's next sweep or the next task.
 - **`profile: xcode` is refused**, and so is running kinhin as root.
 
+### Sandbox or Docker
+
+On a Linux host:
+
 | | Sandbox | Docker |
 | --- | ------- | ------ |
 | Sees | your installed tools | only its image |
 | `network:` list | enforced | refused; all public IPv4 is open |
 | Runs as | your user | root in its container |
-| `strict` on Linux | refused | allowed |
+| `strict` | refused | allowed |
+
+On a Mac it is the other way round for `strict`: the sandbox allows it, as a
+[sandbox user](isolation.md#a-separate-macos-user), and Docker refuses it. The rest of the table holds there too, except that
+a `strict` sandboxed task runs as that user and sees only tools installed system-wide.
 
 ## Running and watching tasks
 
@@ -386,7 +446,7 @@ the tools are there; it does not replace a scheduled run.
 
 ## When a run is missed
 
-A Mac sleeps, restarts and gets updated. kinhin stores each task's next slot, so after a gap it knows what it missed. A
+A machine sleeps, restarts and gets updated. kinhin stores each task's next slot, so after a gap it knows what it missed. A
 slot noticed more than two minutes late counts as missed: `missed: skip` records it and waits for the next one,
 `missed: run-once` runs the task once, however many slots passed.
 
@@ -396,7 +456,7 @@ come due meanwhile are held and start once the new daemon is up. `--force` cance
 ## What tasks do not do
 
 - **No dependencies between tasks.** There are no DAGs or "run after" rules.
-- **One Mac.** Tasks run on the Mac that runs kinhin, with no scheduling across machines.
+- **One machine.** Tasks run on the Mac or Linux host that runs kinhin, with no scheduling across machines.
 - **Not a replacement for your CI.** CI jobs still come from your forge; see [Why kinhin](why.md).
 
 See also: [Isolation](isolation.md), [Alerts](alerts.md) and [Security](security.md).

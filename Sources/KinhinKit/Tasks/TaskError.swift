@@ -39,6 +39,11 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
         case .unknownTask(let name): return "no task named '\(name)' (tasks: in the config)"
         case .duplicateTask(let name): return "a task named '\(name)' already exists"
         case .isolationUnavailable(let isolation):
+            guard HostPlatform.hasMacRuntimes else {
+                return
+                    "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, "
+                    + "or isolation: shared with runtime: sandboxed"
+            }
             return
                 "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and on a Mac all Docker "
                 + "containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared "
@@ -47,7 +52,7 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
         case .runtime(let problem): return problem.englishDescription
         case .secretMissing(let env, let item):
             return
-                "secret \(env) is not stored: no Keychain item '\(item)'; store it with `kinhin task set-secret \(item)`"
+                "secret \(env) is not stored: no \(KeychainTokenStore.itemNoun) '\(item)'; store it with `kinhin task set-secret \(item)`"
         case .secretsMissing(let items):
             return "secrets not stored: " + items.map(\.englishDescription).joined(separator: ", ")
                 + "; store each with `kinhin task set-secret ITEM`"
