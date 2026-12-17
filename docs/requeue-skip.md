@@ -51,19 +51,17 @@ as the Stop/Pause row.
 
 ## What they do
 
-`FleetController.requeueQueuedJobs(for:)` and `FleetController.skipQueuedJobs(for:)`
-are the throwing app-facing actions. Both:
+Requeue and skip work the same way in the app. Both:
 
-1. Guard against a command already running (`pendingFleetAction`).
+1. Refuse to start while another fleet command is running.
 2. Dispatch through whichever backend is live — the in-process engine or the
-   daemon — via `FleetBackend`.
+   daemon.
 3. Run the engine operation, then **refresh the status** so the UI shows the
    re-queued/dropped work coming back or draining.
 
-The engine operation itself lives on each queue-capable forge. GitHub (the only
-queue-capable forge today) works on whole workflow runs through the GitHub client's
-`requeueWorkflowRun(ids:)` / `skipWorkflowRun(ids:)`. `EngineError.forgeNotFound`
-is raised when the requested forge has no queue implementation.
+Each queue-capable forge implements the engine operation. GitHub (the only
+queue-capable forge today) works on whole workflow runs. A forge with no queue
+implementation returns a "not found" error.
 
 On GitHub:
 
@@ -144,48 +142,18 @@ in-process engine) the same way the Fleet tab does.
 same `requeue_queued_jobs` / `skip_queued_jobs` RPC methods the app uses; the CLI
 has no in-process backend of its own. Before dispatching, each command:
 
-1. Parses `<forge>` as a `ForgeID` (unknown values list the forges already in
+1. Parses `<forge>` (unknown values list the forges already in
    config or the known forges and suggest adding the forge first).
 2. Prints the dry-run intent (`would requeue …` / `would skip …`) unless
    `--yes` is given, so headless scripts can preview without side effects.
 3. Fails with `no daemon running; requeue/skip works while a daemon is active`
    when the daemon is absent.
 
-Pending-state backstop, the in-app `AlertKit` failure alert, and the
-refresh-after-command path live in the app's `FleetController` and its App Intent
-bridge, so the Fleet tab buttons and status-bar menu keep their UX. The CLI path
+In the app, the Fleet tab buttons and status-bar menu share the same pending-state
+guard, failure alert and refresh after each command. The CLI path
 is the unattended / remote complement: run the daemon on the Mac, then
 `kinhin requeue github --yes` or `kinhin skip github --yes` from another terminal
 or script.
-
-## Tests
-
-`Tests/KinhinAppTests/FleetRequeueSkipTests.swift` covers pending state, backend
-dispatch, refresh after success, failure surfacing, and the no-backend throw.
-`Tests/KinhinKitTests/Forges/GitHubQueueActionTests.swift` runs `GitHubForge` against a stubbed GitHub and asserts the
-real request methods and paths (cancel, wait, rerun, never `/disable`), that a run with an in-progress job gets no
-request, and that rejected calls and a run that will not stop throw.
-
-## Verification and CI
-
-The fleet requeue/skip path is covered by two suites: `Tests/KinhinAppTests/FleetRequeueSkipTests`
-(controller actions, pending state, refresh, AlertKit failure surfacing, no-backend throw) and
-`Tests/KinhinAppTests/FleetDetailModelTests` (filter behavior, breakdown rendering, drill-down).
-Both use the `FakeFleetServing` test double, which records `requeueQueuedJobs(for:)` and
-`skipQueuedJobs(for:)` calls so CI can assert pending-state and backend dispatch precisely.
-
-The CI build and test sequence is:
-
-```bash
-swift build
-swift test
-swift format lint --strict -r Sources Tests
-bash scripts/docs-refs.sh check
-```
-
-`swift test` runs the full `KinhinAppTests`, `KinhinKitTests`, and `KinhinCLITests` trees
-including the new `FleetRequeueSkipTests` and `FleetDetailModelTests`. The CI gate is green
-when the build compiles, the suites pass, and the strict formatter reports no new deviations.
 
 ## See also
 
