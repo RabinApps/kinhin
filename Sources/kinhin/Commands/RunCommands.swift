@@ -187,12 +187,14 @@ enum RunCommands {
                 let host = ResourceProbe().snapshot()
                 let plan = Capacity.plan(for: cfg, host: host)
                 print("capacity: \(plan.maxConcurrent) concurrent VM(s) available (binding: \(plan.bindingConstraint))")
-                let rpv = max(1, cfg.runnersPerVM)
-                let slots = plan.maxConcurrent * rpv
-                print("job slots:  \(slots) concurrent jobs (\(plan.maxConcurrent) VM(s) × runners_per_vm \(rpv))")
+                let rpv = cfg.runnersPerVMInForce
+                let slots = cfg.jobSlots(instances: plan.maxConcurrent, host: host)
+                print(
+                    "job slots:  \(slots) concurrent jobs (\(plan.maxConcurrent) instance(s), up to \(rpv) runner(s) each)"
+                )
                 if rpv >= 3, cfg.vm.memoryGB < 8 {
                     print(
-                        "  note: runners_per_vm \(rpv) with \(cfg.vm.memoryGB) GB/VM risks memory contention — Xcode jobs want ~2-3 GB each"
+                        "  note: \(rpv) runners per VM with \(cfg.vm.memoryGB) GB/VM risks memory contention — Xcode jobs want ~2-3 GB each"
                     )
                 }
             }

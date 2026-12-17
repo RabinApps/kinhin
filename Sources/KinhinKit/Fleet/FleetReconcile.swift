@@ -187,6 +187,8 @@ extension FleetEngine {
         startForgeRetryIfDue()
         // Held recovered instances get another look before the plan counts them.
         await settleAdoptions()
+        // Which images' VMs several `strict` runners may share decides what is retired, planned and built.
+        await refreshGuestKinds()
         // A forge hands jobs to idle runners whether or not the fleet is paused.
         await retireUnfitInstances()
         await syncInstanceRecords()
@@ -495,6 +497,7 @@ extension FleetEngine {
             warmMaxAge: TimeInterval(config.warmMaxAgeMinutes) * 60,
             warmShape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB), imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
+        input.singleRunner = singleRunnerTargets
         input.priorityPools = demand.pinnedPools
         input.priorityImages = demand.pinnedImages
         input.perAccount = .init(
@@ -531,9 +534,9 @@ extension FleetEngine {
 
     /// Publishes the desired count with the caps and records into the status snapshot.
     func publishDesired(_ desired: Int) async {
-        let runnersPerVM = effectiveRunnersPerVM
-        let jobCapacity = Autoscaler.jobCapacity(
-            maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, runnersPerVM: runnersPerVM)
+        let jobCapacity = Self.jobSlots(
+            config: config, capacityCap: capacity.maxConcurrent, caps: router.snapshot.caps,
+            single: singleRunnerTargets)
         let records = store.all
         await statusBox.modify { [capacity] in
             $0.desired = desired
@@ -602,6 +605,7 @@ extension FleetEngine {
             record.image = slot.image
             record.pool = slot.pool
             record.stampShape(from: config)
+            await readGuestKindIfNeeded(of: record)
             stampIsolation(&record)
             guard await admitToSharedSlots(record, queueing: true, pass: &shared) else { continue }
             store.upsert(record)
@@ -723,6 +727,7 @@ extension FleetEngine {
             record.image = slot.image
             record.pooled = true
             record.stampShape(from: config)
+            await readGuestKindIfNeeded(of: record)
             stampIsolation(&record)
             // A warm instance is optional: it takes room only nobody waits for.
             guard await admitToSharedSlots(record, queueing: false, pass: &shared) else { continue }

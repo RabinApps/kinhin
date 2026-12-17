@@ -45,15 +45,42 @@ final class IsolationConfigTests: XCTestCase {
         XCTAssertTrue(bad.contains("account 'ado' isolation"), bad)
     }
 
-    func testStrictRunnersPerVMIsParsedAndBounded() throws {
-        XCTAssertEqual(try ConfigLoader.parse(yaml()).strictRunnersPerVM, 1, "off unless asked for")
-        let cfg = try ConfigLoader.parse(yaml(top: "isolation: strict\nstrict_runners_per_vm: 2\nrunners_per_vm: 4"))
-        XCTAssertEqual(cfg.strictRunnersPerVM, 2)
-        XCTAssertEqual(cfg.runnersPerVM, 1, "a fleet-wide strict still ignores runners_per_vm")
-        for bad in ["0", "9", "-1"] {
-            let text = try XCTUnwrap(message(yaml(top: "strict_runners_per_vm: \(bad)")), bad)
-            XCTAssertTrue(text.contains("strict_runners_per_vm must be between 1 and 8"), text)
+    /// One key for every mode: `isolation:` decides how runners are kept apart, `runners_per_vm` how many share a VM.
+    func testRunnersPerVMIsKeptInEveryMode() throws {
+        for mode in ["", "isolation: strict\n", "isolation: shared\n", "isolation: none\n"] {
+            XCTAssertEqual(try ConfigLoader.parse(yaml(top: mode + "runners_per_vm: 2")).runnersPerVM, 2, mode)
         }
+        for bad in ["0", "9"] {
+            let text = try XCTUnwrap(message(yaml(top: "isolation: strict\nrunners_per_vm: \(bad)")), bad)
+            XCTAssertTrue(text.contains("runners_per_vm must be"), text)
+        }
+    }
+
+    func testTheRemovedStrictKeyNamesItsReplacement() throws {
+        for value in ["1", "2", "9"] {
+            let text = try XCTUnwrap(message(yaml(top: "strict_runners_per_vm: \(value)")), value)
+            XCTAssertTrue(text.contains("strict_runners_per_vm is gone"), text)
+            XCTAssertTrue(text.contains("set runners_per_vm: N"), text)
+        }
+        XCTAssertThrowsError(
+            try ConfigTransfer.plan(
+                incoming: yaml(top: "strict_runners_per_vm: 2"),
+                configURL: URL(fileURLWithPath: "/nonexistent/config.yaml"), tokenStored: { _, _ in false }))
+    }
+
+    func testValidateNotesSayWhatSharingAStrictVMMeans() {
+        func notes(_ top: String, forge: String = "github") -> String {
+            ConfigLoader.notes(forYAML: yaml(forge: forge, top: "image: base\n" + top)).joined(separator: "\n")
+        }
+        let upgraded = notes("runners_per_vm: 2")
+        XCTAssertTrue(upgraded.contains("no VM boundary between those jobs"), upgraded)
+        XCTAssertTrue(upgraded.contains("without sudo"), upgraded)
+        XCTAssertTrue(notes("runners_per_vm: 2", forge: "gitlab").contains("every instance gets one runner"))
+        let linux = notes("runners_per_vm: 2\nbase_image: \(TartBaseImage.defaultLinuxReference)")
+        XCTAssertTrue(linux.contains("strict keeps one runner in each of these: Linux Tart VMs"), linux)
+        XCTAssertFalse(linux.contains("no VM boundary"), linux)
+        XCTAssertEqual(notes("runners_per_vm: 1"), "")
+        XCTAssertEqual(notes("isolation: shared\nrunners_per_vm: 2"), "")
     }
 
     func testAbsentKeysLeaveTheModeUnset() throws {
@@ -101,9 +128,9 @@ final class IsolationConfigTests: XCTestCase {
         XCTAssertEqual(none.runtimes?.routes.first?.isolation, .off)
     }
 
-    func testAFleetWideStrictForcesOneRunnerAndSoftnet() throws {
+    func testAFleetWideStrictForcesSoftnetAndKeepsTheRunners() throws {
         let cfg = try ConfigLoader.parse(yaml(top: "isolation: strict\nrunners_per_vm: 3\ntart_softnet: false"))
-        XCTAssertEqual(cfg.runnersPerVM, 1)
+        XCTAssertEqual(cfg.runnersPerVM, 3)
         XCTAssertEqual(cfg.tartSoftnet, true)
     }
 
@@ -132,6 +159,27 @@ final class IsolationConfigTests: XCTestCase {
                 yaml(forge: "bitbucket", top: "runners_per_vm: 2\nisolation: \(mode)"))
             XCTAssertEqual(cfg.isolation?.rawValue, mode)
         }
+    }
+
+    func testAnAccountLooserThanAStrictFleetDoesNotOptItOut() throws {
+        func text(_ strictAccount: String) -> String {
+            """
+            isolation: strict
+            runners_per_vm: 2
+            labels: [x]
+            accounts:
+              - name: team
+                forge: bitbucket
+                scope: acme/web
+                isolation: shared
+            \(strictAccount)
+            """
+        }
+        let result = message(text(""))
+        XCTAssertTrue(result?.contains("does not keep runners apart") == true, result ?? "accepted")
+
+        let held = try ConfigLoader.parse(text("  - {name: gh, forge: github, scope: acme/api}"))
+        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: held), 1, "a strict account holds every VM to one")
     }
 
     func testAProjectLevelModeDoesNotOptTheFleetOut() {

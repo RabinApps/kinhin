@@ -170,7 +170,7 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let fits: Bool
         /// maxConcurrent × the effective runners per VM (`runners_per_vm` after the isolation cap) — concurrent jobs.
         public let jobSlots: Int
-        /// `runners_per_vm` is above 1 but strict isolation holds it to 1, so the setting changes nothing.
+        /// `runners_per_vm` is above 1 but strict isolation holds every instance to 1, so the setting changes nothing.
         public let runnersPerVMIgnored: Bool
 
         public init(maxConcurrent: Int, bindingConstraint: String, fits: Bool, jobSlots: Int, runnersPerVMIgnored: Bool)

@@ -48,18 +48,6 @@ extension ConfigLoader {
         cfg.warmMaxAgeMinutes = warmMaxAge
         cfg.runnersPerVM = runnersPerVM
         cfg.isolation = try parseIsolation(partial.isolation, key: "isolation")
-        let strictRunners = partial.strictRunnersPerVM ?? defaults.strictRunnersPerVM
-        if !(1...8).contains(strictRunners) {
-            throw ConfigError.invalid(
-                "strict_runners_per_vm must be between 1 and 8, got \(strictRunners) (each runner shares the VM's CPU and RAM)"
-            )
-        }
-        cfg.strictRunnersPerVM = strictRunners
-        // A fleet-wide `strict` is enforced here, where the fleet's own settings are read: `runners_per_vm` plays no
-        // part, and the runners per VM are what `strict_runners_per_vm` says (1 unless the fleet opted in).
-        if cfg.isolation == .strict {
-            cfg.runnersPerVM = IsolationPolicy.make(.strict, explicit: true).maxRunnersPerVM ?? 1
-        }
         cfg.pollInterval = poll
         cfg.autoResume = partial.autoResume ?? defaults.autoResume
         if let ttl = partial.tokenTTL {
@@ -299,6 +287,12 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "gitea:/forgejo: are gone — declare each forge as an accounts: entry "
                     + "(accounts: [{name: gitea, forge: gitea, scope: ..., instance: ...}]). \(ConfigMigrator.hint)")
+        }
+        // Only development builds before v0.0.1-beta-10 had it.
+        if partial.strictRunnersPerVM != nil {
+            throw ConfigError.invalid(
+                "strict_runners_per_vm is gone: runners_per_vm now applies in every isolation mode. "
+                    + "Remove it and set runners_per_vm: N")
         }
     }
 }

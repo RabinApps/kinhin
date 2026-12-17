@@ -3,7 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// `strict_runners_per_vm` live: two runner users of one real macOS Tart VM, one of them hostile toward the other and
+/// `runners_per_vm: 2` live: two runner users of one real macOS Tart VM, one of them hostile toward the other and
 /// toward the guest's admin user. `KINHIN_HOSTILE_TART_IMAGE` names a local macOS image with the guest agent and
 /// `expect` (the stock Tart images have both). The image is cloned, booted sealed and deleted again; the tests skip
 /// while any other VM is running (Apple allows two macOS VMs, and a VM beside a test VM has shut down before).

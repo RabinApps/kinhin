@@ -1,6 +1,6 @@
 import Foundation
 
-// FleetEngine — runners that share a `strict` Tart guest (`strict_runners_per_vm`).
+// FleetEngine — runners that share a `strict` Tart guest (`runners_per_vm` above 1).
 //
 // Each runner takes one job and is its own guest user. While siblings are still at work, a runner whose job is over has
 // its user removed with everything it left behind, so the guest never holds a finished job's processes, listeners or

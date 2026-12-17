@@ -101,6 +101,10 @@ public final class FleetEngine: Sendable {
     let oneJobDirectory: URL?
     /// Whether a Tart VM or image runs macOS.
     let isMacOSGuest: @Sendable (String) async -> Bool
+    /// The same, but nil when it cannot be read: sharing a `strict` VM needs a known macOS guest.
+    let knownMacOSGuest: @Sendable (String) async -> Bool?
+    /// The last answers of `knownMacOSGuest`, by Tart image ("" = the base image). See `refreshGuestKinds`.
+    let guestKinds = Mutex<[String: Bool]>([:])
     /// The daemon process's own CPU and memory.
     let processUsage = ProcessUsage()
     /// When this engine was built, and when its last reconcile pass completed (for `kinhin.reconcile.last_success`).
@@ -237,6 +241,11 @@ public final class FleetEngine: Sendable {
         let tartPath = config.tartPath
         self.isMacOSGuest =
             dependencies.isMacOSGuest ?? { await TartGuestKind.isMacOS($0, tartPath: tartPath, shell: shell) }
+        let injectedGuestKind = dependencies.isMacOSGuest
+        self.knownMacOSGuest = {
+            if let injectedGuestKind { return await injectedGuestKind($0) }
+            return await TartGuestKind.knownMacOS($0, tartPath: tartPath, shell: shell)
+        }
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
             cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },

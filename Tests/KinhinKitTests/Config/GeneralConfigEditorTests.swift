@@ -219,31 +219,31 @@ final class GeneralConfigEditorTests: XCTestCase {
         XCTAssertEqual(try GeneralConfigEditor.snapshot(from: updated).docker?.image, "b")
     }
 
-    // MARK: - strict_runners_per_vm
+    // MARK: - runners_per_vm
 
-    func testStrictRunnersPerVMIsAddedAtTheTopLevelAndKeepsComments() throws {
+    func testRunnersPerVMIsAddedAtTheTopLevelAndKeepsComments() throws {
         try write(Self.sample)
-        _ = try GeneralConfigEditor.apply(.strictRunnersPerVM(3), to: file)
+        _ = try GeneralConfigEditor.apply(.runnersPerVM(3), to: file)
         let text = try String(contentsOf: file, encoding: .utf8)
-        XCTAssertTrue(text.contains("\nstrict_runners_per_vm: 3"))
+        XCTAssertTrue(text.contains("\nrunners_per_vm: 3"))
         XCTAssertTrue(text.contains("cpu: 4          # per-VM cores"), "comments elsewhere survive")
-        XCTAssertEqual(try ConfigLoader.load(from: file).strictRunnersPerVM, 3)
+        XCTAssertEqual(try ConfigLoader.load(from: file).runnersPerVM, 3)
     }
 
-    func testStrictRunnersPerVMEditsInPlaceAndKeepsItsComment() throws {
-        try write(Self.sample + "\nstrict_runners_per_vm: 2   # share a VM\n")
-        _ = try GeneralConfigEditor.apply(.strictRunnersPerVM(1), to: file)
+    func testRunnersPerVMEditsInPlaceAndKeepsItsComment() throws {
+        try write(Self.sample + "\nrunners_per_vm: 2   # share a VM\n")
+        _ = try GeneralConfigEditor.apply(.runnersPerVM(1), to: file)
         let text = try String(contentsOf: file, encoding: .utf8)
-        XCTAssertEqual(text.components(separatedBy: "strict_runners_per_vm:").count - 1, 1)
-        XCTAssertTrue(text.contains("strict_runners_per_vm: 1  # share a VM"))
-        XCTAssertEqual(try ConfigLoader.load(from: file).strictRunnersPerVM, 1)
+        XCTAssertEqual(text.components(separatedBy: "runners_per_vm:").count - 1, 1)
+        XCTAssertTrue(text.contains("runners_per_vm: 1  # share a VM"))
+        XCTAssertEqual(try ConfigLoader.load(from: file).runnersPerVM, 1)
     }
 
-    func testStrictRunnersPerVMOutsideOneToEightNeverWrites() throws {
+    func testRunnersPerVMOutsideOneToEightNeverWrites() throws {
         try write(Self.sample)
         let before = try Data(contentsOf: file)
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(.strictRunnersPerVM(9), to: file))
-        XCTAssertThrowsError(try GeneralConfigEditor.apply(.strictRunnersPerVM(0), to: file))
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.runnersPerVM(9), to: file))
+        XCTAssertThrowsError(try GeneralConfigEditor.apply(.runnersPerVM(0), to: file))
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 

@@ -12,6 +12,8 @@ extension ConfigLoader {
         if partial.image == nil {
             notes.append(Self.defaultImageNote)
         }
+        // A config that does not parse has no meaning to note: parse() reports why.
+        if let config = try? parse(yaml) { notes += config.strictSharingNotes }
         return notes
     }
 

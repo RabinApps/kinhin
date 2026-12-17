@@ -3,7 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// `strict_runners_per_vm` live on a Linux guest: two runner users of one real Tart Linux VM, one hostile toward the
+/// `runners_per_vm: 2` live on a Linux guest: two runner users of one real Tart Linux VM, one hostile toward the
 /// other and toward the guest's admin user. `KINHIN_HOSTILE_TART_LINUX_IMAGE` names a local Linux image with the guest
 /// agent, `sudo`, `perl` and util-linux (`ipcmk`, `ipcs`), and `python3` or `script` for a pty. The image is cloned,
 /// booted sealed and deleted again. Linux VMs do not count toward Apple's two-macOS-VM limit, but the tests still skip

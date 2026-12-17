@@ -24,7 +24,7 @@ extension RunnerBootstrap {
 
     static func runnerUserNetworkRulesScript(runnerCount: Int) -> String {
         guard runnerCount > 1 else {
-            return ": # strict_runners_per_vm: one runner user, no sibling on the network stack"
+            return ": # runners_per_vm: one runner user, no sibling on the network stack"
         }
         let indices = Array(1...runnerCount)
         let uidLines = indices.map { index in
@@ -74,7 +74,7 @@ extension RunnerBootstrap {
             return lines
         }.joined(separator: "\n")
         return #"""
-            # strict_runners_per_vm: a runner user may not connect to a socket another runner user owns.
+            # runners_per_vm: a runner user may not connect to a socket another runner user owns.
             kinhin_gatekeeper_ready="${KINHIN_NETGATE_READY_FILE:-\#(runnerNetworkGatekeeperReadyPath)}"
             kinhin_pf_loaded=0
             kinhin_net_fail() {

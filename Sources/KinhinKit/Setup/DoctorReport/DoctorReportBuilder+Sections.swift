@@ -160,18 +160,7 @@ extension DoctorReportBuilder {
                 "account '\(name)' shares VMs between runners (runners_per_vm \(posture.runnersPerVM)) and its forge does not keep them apart: runners in one VM can read each other's credentials"
             )
         }
-        if config.strictRunnersPerVM > 1, config.runnerIsolationModes.contains(.strict) {
-            let holding = config.accountsHoldingStrictToOneRunner.map(\.name)
-            if holding.isEmpty {
-                warnings.append(
-                    "strict_runners_per_vm is \(config.strictRunnersPerVM): that many strict runners share each Tart VM as separate guest users, so there is no VM boundary between those jobs: a kernel exploit, or what users share (the network stack, /tmp, the disk), reaches the neighbouring job (docs/isolation.md#several-strict-runners-in-one-vm)"
-                )
-            } else {
-                warnings.append(
-                    "strict_runners_per_vm is \(config.strictRunnersPerVM) but strict stays at one runner per VM: \(holding.joined(separator: ", ")) uses a forge or mode that cannot share a strict VM (GitHub classic runners and Gitea or Forgejo can)"
-                )
-            }
-        }
+        warnings += config.strictSharingNotes
         let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
         for entry in refused {
             warnings.append(
@@ -273,9 +262,9 @@ extension DoctorReportBuilder {
             fleetMode: config.isolation?.rawValue, runnersPerVM: config.runnersPerVM,
             sharedGuestsWithoutRunnerUsers: exposed, overrides: overrides, unisolated: unisolated,
             strictNeedsSoftnet: needsSoftnet(config: config, usesTart: usesTart),
-            runnerSandbox: config.runnerSandbox == true, strictRunnersPerVM: config.strictRunnersPerVM,
-            strictRunnersPerVMInForce: config.strictRunnersPerVMInForce,
-            strictSharedGuestHeldBy: config.accountsHoldingStrictToOneRunner.map(\.name))
+            runnerSandbox: config.runnerSandbox == true,
+            runnersPerVMInForce: config.runnersPerVMInForce,
+            runnersPerVMHeldBy: config.asksStrictToShare ? config.accountsHoldingStrictToOneRunner.map(\.name) : [])
     }
 
     /// Maps CLTState to the JSON section, carrying the shared repair lines.

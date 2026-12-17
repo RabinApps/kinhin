@@ -123,7 +123,8 @@ public enum FleetStatusFormatter {
         lines.append(
             "repo:      (see config)   queue: \(status.queueDepth)   desired: \(status.desired)   capacity cap: \(status.capacityCap)"
         )
-        lines.append("job slots: \(status.jobCapacity) concurrent jobs (VM cap × runners_per_vm)")
+        lines.append(
+            "job slots: \(status.jobCapacity) concurrent jobs (VM cap × runners_per_vm, where isolation allows it)")
         if let byRepo = status.queueByRepo, status.queueDepth > 0 || byRepo.count > 1, !byRepo.isEmpty {
             lines.append("queue by repo: \(repoBreakdown(byRepo))")
         }

@@ -3,40 +3,38 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// `strict_runners_per_vm`: how many runners a `strict` Tart VM gets, which accounts hold it down, which instances are
-/// retired when it shrinks, and the removal of a finished runner's user while its siblings work.
+/// `runners_per_vm` under `strict`: how many runners a `strict` Tart VM gets, which accounts hold it down, which
+/// instances are retired when it shrinks, and the removal of a finished runner's user while its siblings work.
 final class StrictSharedGuestTests: XCTestCase {
     private func config(_ edit: (inout KinhinConfig) -> Void = { _ in }) -> KinhinConfig {
         var config = makeTestConfig(repo: "acme/widgets")
         config.isolation = nil
-        config.strictRunnersPerVM = 2
+        config.runnersPerVM = 2
         edit(&config)
         return config
     }
 
     private func makeEngine(
         _ config: KinhinConfig, tart: FakeTart = FakeTart(), github: FakeGitHub = FakeGitHub(),
-        store: FleetStore = makeTestStore(), ssh: SSHExecuting = FakeSSH()
+        store: FleetStore = makeTestStore(), ssh: SSHExecuting = FakeSSH(),
+        macOS: @escaping @Sendable (String) async -> Bool = { _ in true }
     ) -> FleetEngine {
-        FleetEngine(
+        var dependencies = FleetEngine.Dependencies(
+            tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20))
+        dependencies.isMacOSGuest = macOS
+        return FleetEngine(
             config: config, github: github, tart: tart, store: store, ssh: ssh, host: testHost,
-            dependencies: .init(tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20)))
+            dependencies: dependencies)
     }
 
     // MARK: - Sizing
 
-    func testAnUnsetStrictFleetKeepsOneRunnerPerVMEvenWithTheKeyUnset() throws {
-        var cfg = config { $0.strictRunnersPerVM = 1 }
-        cfg.runnersPerVM = 4
-        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: cfg), 1, "runners_per_vm never reaches strict")
-    }
-
-    func testTheKeyPutsSeveralRunnersInAStrictVM() {
-        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: config()), 2)
-        var shared = config()
-        shared.isolation = .shared
-        shared.runnersPerVM = 3
-        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: shared), 3, "the key is for strict only")
+    func testRunnersPerVMDecidesInEveryMode() {
+        for mode in [nil, IsolationMode.strict, .shared, .off] {
+            let cfg = config { $0.isolation = mode }
+            XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: cfg), 2, "\(String(describing: mode))")
+        }
+        XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: config { $0.runnersPerVM = 1 }), 1)
     }
 
     func testAnAccountThatCannotShareAStrictGuestHoldsTheWholeFleetAtOne() {
@@ -96,7 +94,7 @@ final class StrictSharedGuestTests: XCTestCase {
 
     func testASingleRunnerStrictGuestIsLeftAlone() async throws {
         var cfg = config()
-        cfg.strictRunnersPerVM = 1
+        cfg.runnersPerVM = 1
         let github = FakeGitHub()
         github.queueDepth = 1
         let ssh = FakeSSH()
@@ -112,24 +110,84 @@ final class StrictSharedGuestTests: XCTestCase {
 
     // MARK: - Doctor
 
-    func testDoctorReportsTheKeyTheJobSlotsAndWhatHoldsItDown() throws {
+    func testDoctorReportsTheRunnersTheJobSlotsAndWhatHoldsThemDown() throws {
         var cfg = config()
         let posture = DoctorReportBuilder.isolationPosture(config: cfg)
-        XCTAssertEqual(posture.strictRunnersPerVM, 2)
-        XCTAssertEqual(posture.strictRunnersPerVMInForce, 2)
-        XCTAssertEqual(posture.strictSharedGuestHeldBy, [])
+        XCTAssertEqual(posture.runnersPerVM, 2)
+        XCTAssertEqual(posture.runnersPerVMInForce, 2)
+        XCTAssertEqual(posture.runnersPerVMHeldBy, [])
         let slots = try XCTUnwrap(DoctorReportBuilder.capacitySection(config: cfg, host: testHost))
         XCTAssertEqual(slots.jobSlots, slots.maxConcurrent * 2)
         XCTAssertFalse(slots.runnersPerVMIgnored)
 
         cfg.accounts = [.init(name: "lab", forge: .gitlab, scope: "acme/platform")]
         let held = DoctorReportBuilder.isolationPosture(config: cfg)
-        XCTAssertEqual(held.strictRunnersPerVMInForce, 1)
-        XCTAssertEqual(held.strictSharedGuestHeldBy, ["lab"])
-
-        cfg.runnersPerVM = 3
+        XCTAssertEqual(held.runnersPerVMInForce, 1)
+        XCTAssertEqual(held.runnersPerVMHeldBy, ["lab"])
         let ignored = try XCTUnwrap(DoctorReportBuilder.capacitySection(config: cfg, host: testHost))
-        XCTAssertTrue(ignored.runnersPerVMIgnored, "strict still ignores runners_per_vm")
+        XCTAssertTrue(ignored.runnersPerVMIgnored)
+        XCTAssertEqual(ignored.jobSlots, ignored.maxConcurrent)
+    }
+
+    func testDoctorHoldsALinuxTartFleetAtOne() {
+        let cfg = config { $0.baseImage = TartBaseImage.defaultLinuxReference }
+        XCTAssertEqual(cfg.runnersPerVMInForce, 1)
+        var shared = cfg
+        shared.isolation = .shared
+        XCTAssertEqual(shared.runnersPerVMInForce, 2)
+    }
+
+    // MARK: - Where strict keeps one runner
+
+    private func stamped(
+        _ runtime: RuntimeID, image: String? = nil, in engine: FleetEngine
+    ) async -> Int? {
+        var record = VMRecord(id: "kinhin-x")
+        record.runtimeID = runtime
+        record.image = image
+        record.platform = "github"
+        await engine.readGuestKindIfNeeded(of: record)
+        engine.stampIsolation(&record)
+        return record.runners
+    }
+
+    func testOnlyAMacOSTartVMIsShared() async {
+        for mode in [nil, IsolationMode.strict] {
+            let engine = makeEngine(config { $0.isolation = mode }, macOS: { $0 != "linux-vm" })
+            let base = await stamped(.tart, in: engine)
+            XCTAssertEqual(base, 2)
+            let linux = await stamped(.tart, image: "linux-vm", in: engine)
+            XCTAssertEqual(linux, 1, "a local name that turns out to be Linux")
+            for runtime in [RuntimeID.appleContainer, .docker, .host] {
+                let runners = await stamped(runtime, in: engine)
+                XCTAssertEqual(runners, 1, "\(runtime)")
+            }
+        }
+        let shared = makeEngine(config { $0.isolation = .shared }, macOS: { _ in false })
+        for runtime in [RuntimeID.tart, .appleContainer, .docker, .host] {
+            let runners = await stamped(runtime, in: shared)
+            XCTAssertEqual(runners, 2, "shared keeps runners_per_vm on \(runtime)")
+        }
+    }
+
+    func testAnImageNobodyAskedAboutGetsOneRunner() {
+        let engine = makeEngine(config())
+        var record = VMRecord(id: "kinhin-x")
+        record.runtimeID = .tart
+        record.image = "never-read"
+        record.platform = "github"
+        engine.stampIsolation(&record)
+        XCTAssertEqual(record.runners, 1)
+    }
+
+    func testASharedLinuxVMIsRetiredUnderStrict() async {
+        let store = makeTestStore()
+        store.upsert(record("kinhin-two", runners: 2))
+        let engine = makeEngine(config(), store: store, macOS: { _ in false })
+        await engine.refreshGuestKinds()
+        await engine.retireUnfitInstances()
+        await engine.settleDeletes()
+        XCTAssertEqual(store.all.map(\.id), [])
     }
 
     // MARK: - Retiring
@@ -148,7 +206,7 @@ final class StrictSharedGuestTests: XCTestCase {
         store.upsert(record("kinhin-two", runners: 2))
         store.upsert(record("kinhin-one", runners: 1))
         var cfg = config()
-        cfg.strictRunnersPerVM = 1
+        cfg.runnersPerVM = 1
         let engine = makeEngine(cfg, store: store)
         await engine.retireUnfitInstances()
         await engine.settleDeletes()

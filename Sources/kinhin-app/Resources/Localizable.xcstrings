@@ -5101,12 +5101,6 @@
         }
       }
     },
-    "`strict_runners_per_vm` in config.yaml. Off by default." : {
-      "comment" : "Card in StrictRunnersCard"
-    },
-    "1 to 8. At 1, every job has a VM to itself." : {
-      "comment" : "Text in StrictRunnersCard"
-    },
     "1 tool found" : {
       "comment" : "Task check summary: the one tool the task names was found",
       "localizations" : {
@@ -5817,9 +5811,6 @@
           }
         }
       }
-    },
-    "Above 1, runners share one Tart VM as separate guest users. There is no VM boundary between those jobs, only a Unix user. Apple containers stay at 1." : {
-      "comment" : "HintText in StrictRunnersCard"
     },
     "Access token" : {
       "comment" : "HintText in ForgeCard"
@@ -21532,11 +21523,99 @@
         }
       }
     },
-    "Held at 1" : {
-      "comment" : "Chip in StrictRunnersCard"
+    "Held at 1: %@ can't share a strict VM, so every VM and container takes one job." : {
+      "comment" : "Fleet capacity; %@ is a list of accounts, each as name (forge)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّت على 1: لا يمكن لـ %@ مشاركة VM في وضع strict، لذلك تنفّذ كل VM وكل حاوية مهمة واحدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 begrenzt: %@ kann keine strict-VM teilen, daher übernimmt jede VM und jeder Container einen Job."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitado a 1: %@ no puede compartir una VM strict, así que cada VM y cada contenedor acepta un solo trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limité à 1 : %@ ne peut pas partager une VM strict, donc chaque VM et chaque conteneur prend un seul job."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוגבל ל-1: %@ לא יכול לחלוק VM במצב strict, ולכן כל VM וכל קונטיינר מקבל עבודה אחת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitato a 1: %@ non può condividere una VM strict, quindi ogni VM e ogni container esegue un solo job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 に制限中: %@ は strict VM を共有できないため、各 VM とコンテナが受け持つジョブは 1 つです。"
+          }
+        }
+      }
     },
-    "Held at 1: %@ can't share a VM, and one such account holds every strict VM to one runner." : {
-      "comment" : "Isolation page; %@ is a list of accounts, each as name (forge)"
+    "Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each." : {
+      "comment" : "Fleet capacity; Jobs per VM is above 1 but no VM here can be shared",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّت على 1: لا يشارك وضع strict إلا أجهزة VM من macOS. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 begrenzt: strict teilt nur macOS-VMs. Linux-VMs und Container übernehmen je einen Job."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitado a 1: strict solo comparte las VM de macOS. Cada VM de Linux y cada contenedor acepta un solo trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוגבל ל-1: במצב strict משותפות רק מכונות VM של macOS. כל VM של Linux וכל קונטיינר מקבל עבודה אחת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitato a 1: strict condivide solo le VM macOS. Ogni VM Linux e ogni container esegue un solo job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 に制限中: strict で共有されるのは macOS VM だけです。Linux VM とコンテナが受け持つジョブは 1 つずつです。"
+          }
+        }
+      }
     },
     "Help" : {
       "comment" : "Title of the Help menu in the menu bar",
@@ -25245,6 +25324,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VM あたりのジョブ数"
+          }
+        }
+      }
+    },
+    "Jobs share each strict macOS VM as separate guest users without sudo, with no VM boundary between them. Linux VMs and containers take one job each." : {
+      "comment" : "Fleet capacity; shown when Jobs per VM is above 1 under strict isolation",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتشارك المهام كل VM من macOS في وضع strict كمستخدمين ضيوف منفصلين بدون sudo، ولا توجد حدود VM بينها. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jobs teilen sich jede strict-macOS-VM als getrennte Gastbenutzer ohne sudo; zwischen ihnen gibt es keine VM-Grenze. Linux-VMs und Container übernehmen je einen Job."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los trabajos comparten cada VM strict de macOS como usuarios invitados separados sin sudo, sin una barrera de VM entre ellos. Cada VM de Linux y cada contenedor acepta un solo trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les jobs partagent chaque VM macOS strict en tant qu'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עבודות חולקות כל VM של macOS במצב strict כמשתמשי אורח נפרדים ללא sudo, בלי גבול VM ביניהן. כל VM של Linux וכל קונטיינר מקבל עבודה אחת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I job condividono ogni VM macOS strict come utenti guest separati senza sudo, senza un confine di VM tra loro. Ogni VM Linux e ogni container esegue un solo job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブは sudo を使えない別々のゲストユーザーとして各 strict macOS VM を共有し、ジョブ間に VM の境界はありません。Linux VM とコンテナが受け持つジョブは 1 つずつです。"
           }
         }
       }
@@ -32134,49 +32260,49 @@
         }
       }
     },
-    "No effect: every runner here is strict, one per VM." : {
+    "No effect: every runner here is strict." : {
       "comment" : "RowLabel in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "بلا تأثير: كل المشغّلات هنا strict، واحد لكل جهاز افتراضي."
+            "value" : "بلا تأثير: كل المشغّلات هنا strict."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ohne Wirkung: Alle Runner hier sind strict, einer pro VM."
+            "value" : "Ohne Wirkung: Alle Runner hier sind strict."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin efecto: aquí todos los runners son strict, uno por VM."
+            "value" : "Sin efecto: aquí todos los runners son strict."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sans effet : ici tous les runners sont strict, un par VM."
+            "value" : "Sans effet : ici tous les runners sont strict."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ללא השפעה: כל ה-runners כאן הם strict, אחד לכל VM."
+            "value" : "ללא השפעה: כל ה-runners כאן הם strict."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun effetto: qui tutti i runner sono strict, uno per VM."
+            "value" : "Nessun effetto: qui tutti i runner sono strict."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "効果なし: ここのランナーはすべて strict で、VM ごとに 1 つです。"
+            "value" : "効果なし: ここのランナーはすべて strict です。"
           }
         }
       }
@@ -35763,49 +35889,49 @@
         }
       }
     },
-    "One runner per VM under strict" : {
+    "One runner per VM by default" : {
       "comment" : "Text in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مشغّل واحد لكل جهاز افتراضي في strict"
+            "value" : "مشغّل واحد لكل جهاز افتراضي تلقائيًا"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unter strict ein Runner pro VM"
+            "value" : "Standardmäßig ein Runner pro VM"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con strict, un runner por VM"
+            "value" : "Un runner por VM de forma predeterminada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un runner par VM en mode strict"
+            "value" : "Un runner par VM par défaut"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "runner אחד לכל VM במצב strict"
+            "value" : "runner אחד לכל VM כברירת מחדל"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con strict, un runner per VM"
+            "value" : "Un runner per VM per impostazione predefinita"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "strict では VM ごとにランナー 1 つ"
+            "value" : "デフォルトでは VM ごとにランナー 1 つ"
           }
         }
       }
@@ -43751,12 +43877,6 @@
     },
     "runners can read each other's credentials: %@" : {
       "comment" : "Diagnostics isolation row; %@ lists account names"
-    },
-    "Runners per strict VM" : {
-      "comment" : "Card in StrictRunnersCard"
-    },
-    "Runners share each strict Tart VM. Those jobs share the guest's network, disk, memory and kernel." : {
-      "comment" : "StatusText in StrictRunnersCard"
     },
     "running" : {
       "comment" : "VoiceOver state of a busy runtime lane",
@@ -55444,49 +55564,49 @@
         }
       }
     },
-    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
+    "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
       "comment" : "HintText in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
+            "value" : "عدم الضبط يعني strict: ينفّذ كل مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
+            "value" : "Nicht gesetzt bedeutet strict: Jeder Runner bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
+            "value" : "Sin definir significa strict: cada runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
+            "value" : "Non défini signifie strict : chaque runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
+            "value" : "כשלא מוגדר, המצב הוא strict: כל runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
+            "value" : "Se non impostato vale strict: ogni runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
+            "value" : "未設定は strict を意味します。各ランナーは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
           }
         }
       }

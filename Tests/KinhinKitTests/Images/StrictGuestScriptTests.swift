@@ -2,7 +2,7 @@ import XCTest
 
 @testable import KinhinKit
 
-/// The two guest scripts of `strict_runners_per_vm`, run for real against stand-ins for the commands that would touch a
+/// The two guest scripts of a shared VM (`runners_per_vm`), run for real against stand-ins for the commands that would touch a
 /// guest (`sudo`, `dscl`, `id`, `pgrep`, `pkill`, `kill`, `find`, `rm`, ...). Every stand-in appends its command line to
 /// one log, so a test reads what the script did, in order. The live attack on a real guest is
 /// `RunnerUsersHostileLiveTests`.

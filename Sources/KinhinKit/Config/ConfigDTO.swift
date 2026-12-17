@@ -19,6 +19,7 @@ public struct PartialConfig: Decodable {
     var warmMaxAgeMinutes: Int?
     var runnersPerVM: Int?
     var isolation: String?
+    /// Removed: decoded only so the loader can reject it with a pointer to `runners_per_vm`.
     var strictRunnersPerVM: Int?
     var pollInterval: Int?
     var autoResume: Bool?

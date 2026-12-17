@@ -1,8 +1,8 @@
 import Foundation
 
-// MARK: - Several `strict` runners in one Tart guest (`strict_runners_per_vm`)
+// MARK: - Several `strict` runners in one Tart guest (`runners_per_vm` above 1)
 
-/// A `strict` guest normally holds one runner, so the VM is the boundary around its job. With `strict_runners_per_vm`
+/// A `strict` guest normally holds one runner, so the VM is the boundary around its job. With `runners_per_vm` above 1
 /// above 1, each runner is its own guest user (`kinhin-rN`, see `RunnerBootstrap+RunnerUser.swift`) and the boundary
 /// between jobs is that user. Two things make the user boundary mean something, and both live here:
 ///
@@ -56,7 +56,7 @@ extension RunnerBootstrap {
             fi
             """
         return """
-            # strict_runners_per_vm: no runner user may become the guest's admin user with a known password.
+            # runners_per_vm: no runner user may become the guest's admin user with a known password.
             kinhin_admin="$(id -un)"
             if ! sudo -n sh -c \(shellQuote(inner)) sh "$kinhin_admin"; then
               echo "kinhin: could not replace the password of $kinhin_admin; refusing to share this guest between runners" >&2
@@ -161,7 +161,7 @@ extension RunnerBootstrap {
             exit 0
             """
         return """
-            # strict_runners_per_vm: \(name)'s job is over; nothing of it stays beside its siblings.
+            # runners_per_vm: \(name)'s job is over; nothing of it stays beside its siblings.
             sudo -n sh -c \(shellQuote(inner)) sh \(name)
             """
     }

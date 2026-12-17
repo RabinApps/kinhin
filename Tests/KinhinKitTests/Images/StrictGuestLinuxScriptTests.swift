@@ -2,7 +2,7 @@ import XCTest
 
 @testable import KinhinKit
 
-/// The Linux branches of the two guest scripts of `strict_runners_per_vm`, run for real against stand-ins for the
+/// The Linux branches of the two guest scripts of a shared VM (`runners_per_vm`), run for real against stand-ins for the
 /// commands that would touch a guest. The stand-ins log their command lines in order, as in `StrictGuestScriptTests`.
 /// The live attack on a real Linux guest is `RunnerUsersLinuxHostileLiveTests`.
 ///

@@ -11,7 +11,7 @@
 #   - the sandbox users (`sudo "$(command -v kinhin)" sandbox install`)
 #   - Apple `container` with its services running, and the image above already local
 #   - Tart and Softnet, both VM images already local, and no other VM running (stop the fleet first)
-#     (RunnerUsersHostileLiveTests, strict_runners_per_vm, uses the macOS image; RunnerUsersLinuxHostileLiveTests the Linux one,
+#     (RunnerUsersHostileLiveTests, several runners in one VM, uses the macOS image; RunnerUsersLinuxHostileLiveTests the Linux one,
 #     which needs python3 or script in it for a terminal)
 # Nothing is pulled or installed. The attacks target decoys, listeners and guests that the tests make and remove.
 set -uo pipefail

@@ -95,14 +95,12 @@ extension DoctorReportBuilder {
     static func capacitySection(config cfg: KinhinConfig?, host: HostResources) -> DoctorReport.CapacitySection? {
         guard let cfg else { return nil }
         let plan = Capacity.plan(for: cfg, host: host)
-        let runnersPerVM = FleetEngine.effectiveRunnersPerVM(config: cfg)
         return DoctorReport.CapacitySection(
             maxConcurrent: plan.maxConcurrent,
             bindingConstraint: plan.bindingConstraint,
             fits: plan.fits,
-            jobSlots: plan.maxConcurrent * runnersPerVM,
-            runnersPerVMIgnored: cfg.runnersPerVM > 1
-                && FleetEngine.requiredMode(config: cfg, account: nil) == .strict
+            jobSlots: cfg.jobSlots(instances: plan.maxConcurrent, host: host),
+            runnersPerVMIgnored: cfg.runnersPerVM > 1 && cfg.runnersPerVMInForce == 1
         )
     }
 }

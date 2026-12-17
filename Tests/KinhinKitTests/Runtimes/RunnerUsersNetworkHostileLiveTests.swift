@@ -3,7 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// `strict_runners_per_vm` network rules, live: two runner users of one real macOS Tart VM, one hostile toward the
+/// `runners_per_vm: 2` network rules, live: two runner users of one real macOS Tart VM, one hostile toward the
 /// other's loopback and VM-address services. `KINHIN_HOSTILE_TART_IMAGE` names a local macOS image with the guest
 /// agent and `perl` (the stock Tart images have both). Same conventions as `RunnerUsersHostileLiveTests`: the image is
 /// cloned, booted sealed and deleted again, and the tests skip while any other VM is running.

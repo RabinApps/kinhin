@@ -178,12 +178,17 @@ final class DoctorReportTests: XCTestCase {
         let strict = await builder(config: cfg).build()
         let vms = strict.capacity?.maxConcurrent ?? 0
         XCTAssertGreaterThan(vms, 0)
-        XCTAssertEqual(
-            strict.capacity?.jobSlots, vms, "strict allows one runner per VM, so runners_per_vm: 2 adds nothing")
-        XCTAssertEqual(strict.capacity?.runnersPerVMIgnored, true)
-        let text = strict.plainText
-        XCTAssertTrue(text.contains("up to \(vms) concurrent jobs"), text)
-        XCTAssertTrue(text.contains("runners_per_vm has no effect under strict isolation"), text)
+        XCTAssertEqual(strict.capacity?.jobSlots, vms * 2, "strict runners share a macOS VM too")
+        XCTAssertEqual(strict.capacity?.runnersPerVMIgnored, false)
+        XCTAssertTrue(strict.plainText.contains("no VM boundary between those jobs"), strict.plainText)
+
+        var linux = cfg
+        linux.baseImage = TartBaseImage.defaultLinuxReference
+        let capped = await builder(config: linux).build()
+        let text = capped.plainText
+        XCTAssertEqual(capped.capacity?.jobSlots, capped.capacity?.maxConcurrent)
+        XCTAssertEqual(capped.capacity?.runnersPerVMIgnored, true)
+        XCTAssertTrue(text.contains("runners_per_vm has no effect here"), text)
 
         cfg.isolation = .shared
         let shared = await builder(config: cfg).build()
