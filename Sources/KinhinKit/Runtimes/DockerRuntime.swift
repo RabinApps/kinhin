@@ -71,7 +71,7 @@ public struct DockerRuntime: Runtime {
     var cacheLayers: ToolchainCacheLayers?
 
     /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
-    var isMacOSHost = HostPlatform.hasMacRuntimes
+    var isMacOSHost = HostOS.current == .macOS
 
     /// Why this runtime starts no `strict` container; nil when it can.
     var strictRefusal: StrictRefusal? { StrictRefusal.docker(isMacOSHost: isMacOSHost) }

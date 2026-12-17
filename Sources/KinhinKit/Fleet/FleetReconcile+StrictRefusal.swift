@@ -76,7 +76,7 @@ extension FleetEngine {
     /// Says once, in the log and the status, which config entries start nothing.
     func publishStrictRefusals() async {
         recordOneJobSupport()
-        var keys = config.strictRefusedEntries(isMacOSHost: HostPlatform.hasMacRuntimes).map(\.key)
+        var keys = config.strictRefusedEntries(isMacOSHost: HostOS.current == .macOS).map(\.key)
         for account in config.accounts.map(\.name)
         where strictForgeRefusal(account: account) != nil && !keys.contains("accounts.\(account)") {
             keys.append("accounts.\(account)")

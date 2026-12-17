@@ -163,7 +163,7 @@ extension DoctorReportBuilder {
             )
         }
         warnings += config.strictSharingNotes
-        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
+        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? (HostOS.current == .macOS))
         for entry in refused {
             warnings.append(
                 "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))). \(entry.refusal.remedy) (docs/isolation.md)"

@@ -39,6 +39,8 @@ public struct SetupStatusComputer: Sendable {
     /// macOS version runtime install options are judged against (fixture).
     /// nil reads the real version.
     let osVersion: OperatingSystemVersion?
+    /// Operating system of the host (fixture). nil reads the real machine.
+    let hostOS: HostOS?
 
     public init(
         host: HostResources? = nil,
@@ -56,7 +58,8 @@ public struct SetupStatusComputer: Sendable {
         dockerImageArchitecture: String? = nil,
         hostHealth: RuntimeHealth? = nil,
         toolchainCacheState: (usable: Bool, shareCacheOn: Bool)? = nil,
-        osVersion: OperatingSystemVersion? = nil
+        osVersion: OperatingSystemVersion? = nil,
+        hostOS: HostOS? = nil
     ) {
         self.host = host
         self.clt = clt
@@ -74,6 +77,7 @@ public struct SetupStatusComputer: Sendable {
         self.hostHealth = hostHealth
         self.toolchainCacheState = toolchainCacheState
         self.osVersion = osVersion
+        self.hostOS = hostOS
     }
 
     // MARK: - Token rows
@@ -144,7 +148,9 @@ public struct SetupStatusComputer: Sendable {
 
         let realHost = host ?? ResourceProbe().snapshot()
         let facts = HostFacts(
-            resources: realHost, osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+            resources: realHost, os: hostOS ?? HostOS.current,
+            osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+        let tartAvailable = RuntimeID.tart.isAvailable(on: facts)
 
         // The probes that depend on nothing else start together: each is a
         // process spawn or a daemon round trip, so running them in sequence
@@ -182,8 +188,8 @@ public struct SetupStatusComputer: Sendable {
         checks.append(
             SetupCheckResult(
                 id: "arch",
-                title: RuntimeID.tart.runsOnThisHost ? "Apple Silicon Mac" : "Linux host",
-                ok: realHost.arm64 || !RuntimeID.tart.runsOnThisHost,
+                title: tartAvailable ? "Apple Silicon Mac" : "Linux host",
+                ok: realHost.arm64 || !tartAvailable,
                 detail:
                     "\(realHost.logicalCores) cores · \(realHost.memoryGB) GB RAM · \(realHost.freeDiskGB) GB free disk",
                 action: nil
@@ -357,7 +363,7 @@ public struct SetupStatusComputer: Sendable {
         // gate readiness — they only matter for macOS jobs.
         let linuxOnly = health == .missing && (parsed?.hasLinuxRuntime ?? false)
         // On a Linux host those rows do not exist at all, not even as optional ones.
-        if !RuntimeID.tart.runsOnThisHost {
+        if !tartAvailable {
             let macRows: Set<String> = ["clt", "tart", "tart-rollback", "image", "base-image"]
             checks.removeAll { macRows.contains($0.id) }
         }

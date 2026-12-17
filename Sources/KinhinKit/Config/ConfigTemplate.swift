@@ -2,8 +2,8 @@ import Foundation
 
 extension ConfigLoader {
     /// The commented default template written by `kinhin config init`.
-    public static func template() -> String {
-        RuntimeID.tart.runsOnThisHost ? macTemplate() : linuxTemplate()
+    public static func template(host: HostFacts = .current()) -> String {
+        RuntimeID.tart.isAvailable(on: host) ? macTemplate() : linuxTemplate()
     }
 
     private static func macTemplate() -> String {

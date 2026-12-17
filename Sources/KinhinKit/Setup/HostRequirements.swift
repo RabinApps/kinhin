@@ -37,10 +37,12 @@ public struct HostFacts: Sendable {
         self.init(os: .macOS, arch: arm64 ? .arm64 : .x86_64, memoryGB: memoryGB, osVersion: osVersion)
     }
 
-    init(resources: HostResources, osVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) {
+    init(
+        resources: HostResources, os: HostOS = HostOS.current,
+        osVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+    ) {
         self.init(
-            os: HostOS.current, arch: resources.arm64 ? .arm64 : .x86_64, memoryGB: resources.memoryGB,
-            osVersion: osVersion)
+            os: os, arch: resources.arm64 ? .arm64 : .x86_64, memoryGB: resources.memoryGB, osVersion: osVersion)
     }
 
     public static func current() -> HostFacts { HostFacts(resources: ResourceProbe().snapshot()) }
@@ -127,7 +129,7 @@ public enum HostRequirements {
     /// Why none of a tool's install options can run here, or nil when at
     /// least one can.
     public static func blockingReason(for tool: InstallableTool, on host: HostFacts) -> String? {
-        let verdicts = RuntimeInstaller.options(for: tool).map { verdict(for: $0, on: host) }
+        let verdicts = RuntimeInstaller.options(for: tool, host: host).map { verdict(for: $0, on: host) }
         guard !verdicts.isEmpty, verdicts.allSatisfy(\.isUnsupported) else { return nil }
         return verdicts.compactMap(\.reason).first
     }
@@ -135,7 +137,7 @@ public enum HostRequirements {
     /// The options worth offering on this host: unsupported ones are dropped,
     /// and a limited one carries its warning in its detail.
     public static func offeredOptions(for tool: InstallableTool, on host: HostFacts) -> [InstallOption] {
-        RuntimeInstaller.options(for: tool).compactMap { option in
+        RuntimeInstaller.options(for: tool, host: host).compactMap { option in
             switch verdict(for: option, on: host) {
             case .supported:
                 return option

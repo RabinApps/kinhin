@@ -206,6 +206,19 @@ final class SetupStatusTests: XCTestCase {
         XCTAssertEqual(status.ready, false)
     }
 
+    func testLinuxHostHasNoMacRows() async {
+        let computer = SetupStatusComputer(
+            host: host(arm64: false), clt: .missing, tartHealth: .missing, tartList: [], config: .missing,
+            accountTokensStored: ["github": false], hostOS: .linux)
+        let status = await computer.compute()
+
+        let ids = Set(status.checks.map(\.id))
+        XCTAssertTrue(ids.isDisjoint(with: ["clt", "tart", "tart-rollback", "image", "base-image"]))
+        let arch = status.checks.first { $0.id == "arch" }
+        XCTAssertEqual(arch?.title, "Linux host")
+        XCTAssertEqual(arch?.ok, true)
+    }
+
     func testInvalidConfigWithFilePresent() async {
         // Hermetic: the .invalid scenario means "file exists but doesn't parse",
         // regardless of what's on this machine's disk.
