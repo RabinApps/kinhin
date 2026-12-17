@@ -49,9 +49,9 @@ tasks:
 | `run` | A shell command line. Each run starts in an empty working directory, so use absolute paths (`none`) or fetch what you need. | required |
 | `schedule` | `cron:` (five fields) with an optional IANA `timezone:`, or `every: 6h` (at least `1m`). Leave it out for a task you start by hand. | none |
 | `isolation` | `strict`, `shared` or `none`; see [where a task runs](#where-a-task-runs). | `strict` |
-| `runtime` | `tart`, `container` or `sandboxed` (under `strict` it needs the [sandbox users](isolation.md#a-separate-macos-user)). `docker` is accepted by validation but refused when the task runs. | see below |
+| `runtime` | `tart`, `container`, `sandboxed` (under `strict` it needs the [sandbox users](isolation.md#a-separate-macos-user)) or [`docker`](#docker-runs) (on a Mac only with `isolation: shared`). | see below |
 | `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. | `generic` |
-| `image` | Image for the VM or container. Needs `runtime` set to `tart` or `container`. | `tart`: the top-level `image:` |
+| `image` | Image for the VM or container. Needs `runtime` set to `tart`, `container` or `docker`. | `tart`: the top-level `image:` |
 | `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
 | `retries` | Extra attempts after a failed one (0 to 10). | `0` |
 | `concurrency` | `forbid` skips a run that would overlap the previous one, `queue` holds it (at most 10), `allow` runs both. It holds between the daemon and `kinhin task run` too. | `forbid` |
@@ -179,12 +179,14 @@ missing items, not one at a time.
 | `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox setup` has made one |
 | `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac, as your user |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
+| `shared` | `docker` | in a fresh, hardened [Docker container](#docker-runs), deleted afterwards |
+| `strict` | `docker` | the same on a Linux host; refused on a Mac |
 | `none` | | directly on this Mac as your user, with **no isolation**. `runtime`, `image`, `profile` and `network` are refused. |
 
 kinhin never falls back to a weaker tier: if it cannot give a task what it asks for, the run fails and says why. So a
 `strict` task with `runtime: sandboxed` fails, naming the install command, until the sandbox users are installed. That
 tier was [attacked](isolation.md#what-is-verified) in a macOS 26 VM only. `kinhin task list` shows where each task runs
-(`sandbox user`, `sandbox`, `VM`, `container`); the app says **Sandbox user** or **Sandbox (you)** for the two sandbox
+(`sandbox user`, `sandbox`, `VM`, `container`, `Docker container`); the app says **Sandbox user** or **Sandbox (you)** for the two sandbox
 kinds.
 
 ### VM and container runs
@@ -193,6 +195,33 @@ The image must be one `kinhin image prepare` built (the container default is the
 `kinhin-ci-linux`). The command, variables and secrets reach the guest on stdin, never as arguments, and no host folder
 is shared with it. The guest writes the secret files itself, outside the working directory. A Tart run is refused if Softnet is required and not installed
 ([setup](runtimes.md#isolating-runner-vms-from-each-other)).
+
+### Docker runs
+
+`runtime: docker` runs a task in a fresh Docker container. It is one more choice beside the VM, the Apple container and
+the [sandbox](#sandboxed-runs), and replaces none of them. It is never chosen for you: a task has to name it. The other
+three need a Mac, so on a [Linux host](install.md#linux-preview) Docker is the only isolated way to run a task.
+
+```yaml
+tasks:
+  - name: link-check
+    runtime: docker
+    isolation: shared        # needed on a Mac; leave it out on a Linux host
+    image: "ubuntu:24.04"
+    run: ./check-links.sh
+```
+
+**It is weaker than a VM.** The container has no kernel of its own. On a Mac it shares one with every other Docker
+container, so `strict` refuses it there, as it does for runners. On a Linux host it shares the host's own kernel: a kernel
+exploit in a task reaches the host, your files and kinhin's tokens.
+
+Every Docker task gets the limits of a [strict container](isolation.md#the-network-of-a-strict-container), under `shared` too:
+few capabilities, `no-new-privileges`, a process limit, and a firewall that allows public IPv4 addresses only. No host
+folder and no Docker socket is mounted. kinhin builds the firewall image on first use, and runs nothing in a container
+the firewall does not hold in.
+
+The image needs `bash`, and defaults to `docker.image`, else `kinhin-ci-linux`. CPUs and memory follow `docker.cpus` and
+`docker.memory_gb`. On a Mac, an `env: true` secret needs `strict`, so a Docker task there gets its secrets as files only.
 
 ### Sharing the Mac with CI
 
@@ -213,7 +242,8 @@ other's instances alone. A secret file that a killed process left on this Mac is
 
 Known gaps:
 
-- Docker and host-mode runners are not counted against that limit. VMs of another macOS user, or of a process with a
+- Docker and host-mode runners are not counted against that limit, except that a Docker task counts Docker runners. Your
+  other Docker containers never count. VMs of another macOS user, or of a process with a
   different support directory, count only once `tart list` shows them running, or not at all for another user's.
 - A `strict` task in an Apple container reaches public addresses only ([firewall](isolation.md#the-network-of-a-strict-container)). A `shared` one reaches your LAN and this Mac.
 

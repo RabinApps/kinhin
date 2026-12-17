@@ -18,6 +18,11 @@ ones attack only decoys, listeners and guests they make themselves.
   containers, the Docker firewall, and a strict Tart VM's reach to this Mac and to a second VM. Docker Desktop's Linux
   VM stood in for a Linux host. Host routes, real forges or agents, and other devices on the LAN were not attacked. See
   [Security](security.md#known-limits).
+- **Attacked live on December 17 (Docker tasks):** hostile [`runtime: docker` tasks](tasks.md#docker-runs) on a Mac with
+  Docker Desktop, under `shared`, and on an Ubuntu 24.04 VM running its own Docker, under `strict`. They could not load a
+  kernel module, open host devices, reach the Docker socket, the host or private addresses, read another task's secrets or
+  ports, or write outside the artifact folder, and cancelled or orphaned runs left no container. The Docker firewall
+  tests passed on that Ubuntu VM too. A physical Linux machine was not attacked.
 - **Attacked live on this release (several runners in one Tart VM):** on macOS 26.6.2 (local `xcode` image) and Ubuntu
   (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and clean-up of a
   finished runner held. On macOS the pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and
@@ -42,7 +47,8 @@ ones attack only decoys, listeners and guests they make themselves.
   `loginctl` and `pkexec`. After clean-up, the whole guest was searched for files with the finished user's id, on both
   systems, and none were left.
 - **Also probed as the host-kernel and hypervisor boundary:** a `strict` container (Apple and Docker) is checked, as its
-  root job, for loading a kernel module (`finit_module` returns `EPERM` without `CAP_SYS_MODULE`), opening a host-memory
+  root job, for loading a kernel module (`finit_module` returns `EPERM` without `CAP_SYS_MODULE`; Apple's container
+  kernel has no module support at all), opening a host-memory
   device node (`/dev/mem`, `/dev/kmem`, `/dev/port`, `/dev/kcore`) or `/dev/kvm`, creating one with `mknod` for host
   memory or a host disk, and holding `CAP_SYS_MODULE`, `CAP_SYS_RAWIO`, `CAP_SYS_ADMIN` or `CAP_MKNOD`; a `strict` Tart VM
   (macOS and Linux) is checked for a mounted or writable host

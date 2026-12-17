@@ -86,6 +86,9 @@ final class TasksModelTests: XCTestCase {
         XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .container).runMode, .virtualMachine)
         XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .sandboxed).runMode, .sandboxed)
         XCTAssertEqual(TaskDefinition(name: "a", run: "true", runtime: .docker).runMode, .unavailable)
+        let docker = TaskDefinition(name: "a", run: "true", runtime: .docker, isolation: .shared)
+        XCTAssertEqual(docker.runMode, .dockerContainer)
+        XCTAssertNotEqual(TaskText.badge(docker), TaskText.badge(.virtualMachine))
     }
 
     func testAVMTaskFromTheSheetRunsInATartVMUnlessTheSheetSaysContainer() throws {

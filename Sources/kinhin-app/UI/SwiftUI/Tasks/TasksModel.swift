@@ -39,8 +39,9 @@ final class TasksModel {
         var missed = 0
         var runningSandboxed = 0
         var runningInVM = 0
+        var runningInDocker = 0
         var runningUnisolated = 0
-        var running: Int { runningSandboxed + runningInVM + runningUnisolated }
+        var running: Int { runningSandboxed + runningInVM + runningInDocker + runningUnisolated }
     }
 
     static let logLineLimit = 500
@@ -134,6 +135,7 @@ final class TasksModel {
                     switch task.runMode {
                     case .unisolated: stats.runningUnisolated += 1
                     case .virtualMachine: stats.runningInVM += 1
+                    case .dockerContainer: stats.runningInDocker += 1
                     case .sandboxed, .unavailable: stats.runningSandboxed += 1
                     }
                 }

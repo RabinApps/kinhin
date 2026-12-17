@@ -37,7 +37,12 @@ public enum TaskRuntimeProblem: Codable, Equatable, Sendable {
     public var englishDescription: String {
         switch self {
         case .networkUnsupported(let runtime):
-            let name = runtime == .container ? "container" : "Tart VM"
+            let name =
+                switch runtime {
+                case .container: "container"
+                case .docker: "Docker container"
+                default: "Tart VM"
+                }
             return "network: cannot be enforced in a \(name) (it has no host allow-list); the task was not run. "
                 + "Remove network:, or use runtime: sandboxed"
         case .configUnreadable(let detail):

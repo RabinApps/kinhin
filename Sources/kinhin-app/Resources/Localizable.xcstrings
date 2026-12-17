@@ -1438,49 +1438,49 @@
         }
       }
     },
-    "%@ can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml." : {
+    "%@ can't run: on a Mac, isolation strict doesn't allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml." : {
       "comment" : "Tasks page warning; %@ is a task name; the setting stays verbatim",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يمكن تشغيل %@: لا تعمل المهام في Docker. اضبط runtime على tart أو container أو sandboxed في config.yaml."
+            "value" : "لا يمكن تشغيل %@: على Mac لا يسمح isolation strict باستخدام Docker. اضبط runtime على tart أو container أو sandboxed، أو اضبط isolation على shared، في config.yaml."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kann nicht ausgeführt werden: Aufgaben laufen nicht in Docker. Setze runtime in config.yaml auf tart, container oder sandboxed."
+            "value" : "%@ kann nicht ausgeführt werden: Auf einem Mac erlaubt isolation strict kein Docker. Setze in config.yaml runtime auf tart, container oder sandboxed oder isolation auf shared."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no puede ejecutarse: las tareas no se ejecutan en Docker. Pon runtime en tart, container o sandboxed en config.yaml."
+            "value" : "%@ no puede ejecutarse: en un Mac, isolation strict no permite Docker. Pon runtime en tart, container o sandboxed, o isolation en shared, en config.yaml."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ne peut pas s’exécuter : les tâches ne s’exécutent pas dans Docker. Définissez runtime sur tart, container ou sandboxed dans config.yaml."
+            "value" : "%@ ne peut pas s’exécuter : sur un Mac, isolation strict n’autorise pas Docker. Définissez runtime sur tart, container ou sandboxed, ou isolation sur shared, dans config.yaml."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לא ניתן להריץ את %@: משימות לא רצות ב-Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed בקובץ config.yaml."
+            "value" : "לא ניתן להריץ את %@: ב-Mac,‏ isolation strict אינו מאפשר Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed, או את isolation ל-shared, בקובץ config.yaml."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non può essere eseguita: le attività non vengono eseguite in Docker. Imposta runtime su tart, container o sandboxed in config.yaml."
+            "value" : "%@ non può essere eseguita: su un Mac, isolation strict non consente Docker. Imposta runtime su tart, container o sandboxed, oppure isolation su shared, in config.yaml."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ は実行できません。タスクは Docker では実行できません。config.yaml で runtime を tart、container、sandboxed のいずれかにしてください。"
+            "value" : "%@ は実行できません。Mac では isolation strict で Docker を使えません。config.yaml で runtime を tart、container、sandboxed のいずれかにするか、isolation を shared にしてください。"
           }
         }
       }
@@ -24940,49 +24940,49 @@
         }
       }
     },
-    "isolation '%@' needs a VM, a microVM or the sandbox, and Docker containers share one kernel; the task was not run. Use runtime: tart or container" : {
-      "comment" : "Task error: %@ is the isolation name (strict, shared or sandboxed). Keep VM, Docker, runtime, tart and container verbatim.",
+    "isolation '%@' needs a VM, a microVM or the sandbox, and on a Mac all Docker containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared kernel with isolation: shared" : {
+      "comment" : "Task error: %@ is the isolation name (strict, shared or sandboxed). Keep VM, Docker, runtime, tart, container and isolation: shared verbatim.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "العزل '%@' يحتاج إلى VM أو microVM أو بيئة معزولة، وحاويات Docker تتشارك نواة واحدة؛ لم تُشغّل المهمة. استخدم runtime: tart أو container"
+            "value" : "العزل '%@' يحتاج إلى VM أو microVM أو بيئة معزولة، وعلى Mac تتشارك كل حاويات Docker جهاز VM واحدًا؛ لم تُشغّل المهمة. استخدم runtime: tart أو container، أو اقبل النواة المشتركة باستخدام isolation: shared"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isolation '%@' braucht eine VM, eine microVM oder die Sandbox, und Docker-Container teilen sich einen Kernel; die Aufgabe wurde nicht ausgeführt. Verwende runtime: tart oder container"
+            "value" : "Isolation '%@' braucht eine VM, eine microVM oder die Sandbox, und auf einem Mac teilen sich alle Docker-Container eine VM; die Aufgabe wurde nicht ausgeführt. Verwende runtime: tart oder container oder akzeptiere den gemeinsamen Kernel mit isolation: shared"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "el aislamiento '%@' necesita una VM, una microVM o el sandbox, y los contenedores Docker comparten un kernel; la tarea no se ejecutó. Usa runtime: tart o container"
+            "value" : "el aislamiento '%@' necesita una VM, una microVM o el sandbox, y en un Mac todos los contenedores Docker comparten una VM; la tarea no se ejecutó. Usa runtime: tart o container, o acepta el kernel compartido con isolation: shared"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l’isolation '%@' a besoin d’une VM, d’une microVM ou du bac à sable, et les conteneurs Docker partagent un seul noyau ; la tâche n’a pas été exécutée. Utilisez runtime: tart ou container"
+            "value" : "l’isolation '%@' a besoin d’une VM, d’une microVM ou du bac à sable, et sur un Mac tous les conteneurs Docker partagent une seule VM ; la tâche n’a pas été exécutée. Utilisez runtime: tart ou container, ou acceptez le noyau partagé avec isolation: shared"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הבידוד '%@' דורש VM, microVM או ארגז חול, וקונטיינרים של Docker חולקים ליבה אחת; המשימה לא הורצה. השתמשו ב-runtime: tart או container"
+            "value" : "הבידוד '%@' דורש VM, microVM או ארגז חול, וב-Mac כל הקונטיינרים של Docker חולקים VM אחד; המשימה לא הורצה. השתמשו ב-runtime: tart או container, או קבלו את הליבה המשותפת עם isolation: shared"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l'isolamento '%@' richiede una VM, una microVM o la sandbox, e i container Docker condividono un solo kernel; l'attività non è stata eseguita. Usa runtime: tart o container"
+            "value" : "l'isolamento '%@' richiede una VM, una microVM o la sandbox, e su un Mac tutti i container Docker condividono una sola VM; l'attività non è stata eseguita. Usa runtime: tart o container, oppure accetta il kernel condiviso con isolation: shared"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分離 '%@' には VM、microVM、またはサンドボックスが必要です。また Docker コンテナは 1 つのカーネルを共有します。タスクは実行されませんでした。runtime: tart または container を使用してください"
+            "value" : "分離 '%@' には VM、microVM、またはサンドボックスが必要です。Mac ではすべての Docker コンテナが 1 つの VM を共有します。タスクは実行されませんでした。runtime: tart または container を使用するか、isolation: shared で共有カーネルを許容してください"
           }
         }
       }
@@ -25087,49 +25087,49 @@
     "Isolation posture" : {
       "comment" : "Text in IsolationPaneView"
     },
-    "it asks for runtime docker, and tasks do not run in Docker. Use tart, container or sandboxed" : {
-      "comment" : "Task check error: keep runtime docker, Docker, tart, container and sandboxed verbatim.",
+    "on a Mac, isolation strict does not run tasks in Docker. Use runtime tart, container or sandboxed, or set isolation: shared" : {
+      "comment" : "Task check error: keep the setting names and values, and Docker, verbatim.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يطلب runtime docker، والمهام لا تعمل في Docker. استخدم tart أو container أو sandboxed"
+            "value" : "على Mac لا يشغّل isolation strict المهام في Docker. استخدم runtime tart أو container أو sandboxed، أو اضبط isolation: shared"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "es verlangt runtime docker, und Aufgaben laufen nicht in Docker. Verwende tart, container oder sandboxed"
+            "value" : "auf einem Mac führt isolation strict keine Aufgaben in Docker aus. Verwende runtime tart, container oder sandboxed oder setze isolation: shared"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "pide runtime docker y las tareas no se ejecutan en Docker. Usa tart, container o sandboxed"
+            "value" : "en un Mac, isolation strict no ejecuta tareas en Docker. Usa runtime tart, container o sandboxed, o pon isolation: shared"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "il demande runtime docker, et les tâches ne s’exécutent pas dans Docker. Utilisez tart, container ou sandboxed"
+            "value" : "sur un Mac, isolation strict n’exécute pas les tâches dans Docker. Utilisez runtime tart, container ou sandboxed, ou définissez isolation: shared"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הוא דורש runtime docker, ומשימות אינן רצות ב-Docker. השתמשו ב-tart, container או sandboxed"
+            "value" : "ב-Mac,‏ isolation strict אינו מריץ משימות ב-Docker. השתמשו ב-runtime tart, container או sandboxed, או הגדירו isolation: shared"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "richiede runtime docker e le attività non vengono eseguite in Docker. Usa tart, container o sandboxed"
+            "value" : "su un Mac, isolation strict non esegue le attività in Docker. Usa runtime tart, container o sandboxed, oppure imposta isolation: shared"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "runtime docker を要求していますが、タスクは Docker では実行されません。tart、container、sandboxed のいずれかを使ってください"
+            "value" : "Mac では isolation strict のタスクを Docker で実行しません。runtime tart、container、sandboxed のいずれかを使うか、isolation: shared を設定してください"
           }
         }
       }
@@ -58631,6 +58631,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートのラベルに「macos」が含まれているため、macOS ジョブがこの Linux VM に送られます。config.yaml の labels から「macos」を削除してください (ジョブが要求する場合は「linux」を追加してください)。"
+          }
+        }
+      }
+    },
+    "A fresh Docker container per run, deleted afterwards · shares its kernel" : {
+      "comment" : "RowLabel in TaskDetailView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية Docker جديدة لكل تشغيل، تُحذف بعده · تتشارك نواتها"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lauf ein neuer Docker-Container, danach gelöscht · teilt sich den Kernel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un contenedor Docker nuevo en cada ejecución, que se elimina después · comparte su kernel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nouveau conteneur Docker à chaque exécution, supprimé ensuite · partage son noyau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר Docker חדש לכל הרצה, שנמחק לאחריה · חולק את הליבה שלו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nuovo container Docker a ogni esecuzione, eliminato alla fine · condivide il kernel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとに新しい Docker コンテナを作り、終了後に削除します · カーネルは共有されます"
+          }
+        }
+      }
+    },
+    "Docker container" : {
+      "comment" : "Task runtime name: a Docker container",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية Docker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker-Container"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contenedor Docker"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conteneur Docker"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר Docker"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "container Docker"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker コンテナ"
+          }
+        }
+      }
+    },
+    "%lld in Docker" : {
+      "comment" : "Tasks page tile; count of running tasks in Docker containers, shown after the other counts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld في Docker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in Docker"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en Docker"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dans Docker"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ב-Docker"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in Docker"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker %lld"
           }
         }
       }

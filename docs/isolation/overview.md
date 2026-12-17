@@ -89,6 +89,8 @@ containers on a shared Linux kernel. kinhin can use either.
 - Under `shared` or `none`, containers reach your LAN and this Mac.
 - Docker runners share one Linux kernel even under `strict`. Prefer Tart VMs
   for stronger isolation.
+- A Docker [task](../tasks.md#docker-runs) is hardened and firewalled under
+  `shared` too. On a Mac, `strict` refuses it.
 
 ## Strict mode (`isolation: strict`)
 

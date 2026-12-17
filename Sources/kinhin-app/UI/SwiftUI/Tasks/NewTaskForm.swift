@@ -176,8 +176,8 @@ final class NewTaskForm: Identifiable {
             draft.runtime = runtime.rawValue
             let trimmed = image.trimmingCharacters(in: .whitespaces)
             if !trimmed.isEmpty { draft.image = trimmed }
-        case .unavailable:
-            break
+        case .dockerContainer, .unavailable:
+            break  // not offered by the sheet
         }
         draft.env = Self.env(envRows)
         draft.secrets = Self.secrets(secretRows)

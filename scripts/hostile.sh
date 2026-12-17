@@ -27,6 +27,7 @@ suites=(
     RunnerSandboxHostileLiveTests
     StrictContainerHostileLiveTests
     GuestFirewallLiveTests
+    DockerTaskHostileLiveTests
     TartHostileLiveTests
     RunnerUsersHostileLiveTests
     RunnerUsersNetworkHostileLiveTests

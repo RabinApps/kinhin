@@ -73,8 +73,14 @@ public struct DockerRuntime: Runtime {
     /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
     var isMacOSHost = HostPlatform.hasMacRuntimes
 
+    /// Gives a container that did not ask for `strict` the settings of one (dropped capabilities, the firewall), on a
+    /// Mac too. Only for a `shared` task: its user accepted the shared kernel, and nothing else is loosened.
+    var hardensSharedTask = false
+
     /// Why this runtime starts no `strict` container; nil when it can.
-    var strictRefusal: StrictRefusal? { StrictRefusal.docker(isMacOSHost: isMacOSHost) }
+    var strictRefusal: StrictRefusal? {
+        hardensSharedTask ? nil : StrictRefusal.docker(isMacOSHost: isMacOSHost)
+    }
 
     /// This host's addresses, which a `strict` container must not reach (tests inject).
     var hostAddresses: @Sendable () -> [HostAddresses.Interface] = { HostAddresses.ipv4() }
