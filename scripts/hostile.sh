@@ -22,6 +22,8 @@ cd "$(dirname "$0")/.."
 suites=(
     SandboxHostileLiveTests
     SandboxHostileServiceLiveTests
+    SandboxHostileBoundaryLiveTests
+    SandboxLiveTests
     SandboxUserLiveTests
     SandboxUserHostileLiveTests
     RunnerSandboxHostileLiveTests
@@ -29,7 +31,9 @@ suites=(
     KernelSurfaceHostileLiveTests
     GuestFirewallLiveTests
     DockerTaskHostileLiveTests
+    DockerRegistryCacheHostileLiveTests
     TartHostileLiveTests
+    TartCacheHostileLiveTests
     RunnerUsersHostileLiveTests
     RunnerUsersNetworkHostileLiveTests
     RunnerUsersLinuxHostileLiveTests

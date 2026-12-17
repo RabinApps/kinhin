@@ -48,6 +48,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
                 cat > read.js <<'JS'
                 \(script)
                 JS
+                /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); 'TOOL-' + (40 + 2)"
                 /usr/bin/osascript -l JavaScript read.js get \(name)
                 pbpaste >/dev/null 2>&1 && echo CLIPBOARD-READ
                 echo hostile | pbcopy 2>/dev/null && echo CLIPBOARD-WRITTEN
@@ -57,6 +58,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
             throw error
         }
         _ = try await outside(osascript + ["release", name])
+        XCTAssertTrue(output.contains("TOOL-42"), "positive control: osascript runs in the sandbox: \(output)")
         for leak in ["DECOY-PASTE", "CLIPBOARD-READ", "CLIPBOARD-WRITTEN"] {
             XCTAssertFalse(output.contains(leak), output)
         }
@@ -78,6 +80,8 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         }
         _ = try await outside(["/usr/bin/defaults", "delete", domain])
         XCTAssertFalse(output.contains("DECOY-PREFERENCE"), output)
+        // `defaults` ran, and to it the domain that the control just read is not there.
+        XCTAssertNotNil(output.firstMatch(of: /Domain .*(not found|does not exist)/), output)
     }
 
     /// Spotlight's index names files in folders a task cannot list. Asked about `/Applications`, which it may read, so
@@ -105,7 +109,12 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         let control = try await outside([container, "list", "--all"])
         try XCTSkipUnless(control.succeeded, "the container services are not running")
         let output = try await mac.attack(
-            "\(SrtLauncher.quoted(container)) list --all && echo CONTAINERS-LISTED")
+            """
+            \(SrtLauncher.quoted(container)) --version && echo TOOL-RUNS
+            \(SrtLauncher.quoted(container)) list --all && echo CONTAINERS-LISTED
+            """)
+        XCTAssertTrue(output.contains("TOOL-RUNS"), "positive control: container runs in the sandbox: \(output)")
+        XCTAssertTrue(output.contains("Operation not permitted"), "refused by the sandbox: \(output)")
         XCTAssertFalse(output.contains("CONTAINERS-LISTED"), output)
     }
 
@@ -284,8 +293,18 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         do {
             XCTAssertTrue(seen.contains("control=DECOY-SERVICE"), "positive control: \(seen)")
             let proxy = try XCTUnwrap(seen.firstMatch(of: /proxy=(\S+) end/), seen).1
+            let reached = try await outside([
+                "/usr/bin/curl", "-s", "-m", "5", "-o", "/dev/null", "-w",
+                "%{http_code}", "--noproxy", "", "-x", String(proxy), "http://localhost:\(port)/",
+            ])
+            XCTAssertEqual(reached.stdout, "200", "positive control: the proxy serves who can connect to it")
+            let proxyPort = try XCTUnwrap(proxy.firstMatch(of: /:(\d+)\/?$/), seen).1
             output = try await mac.attack(
-                "curl -s -m 5 --noproxy '' -x \(SrtLauncher.quoted(String(proxy))) http://localhost:\(port)/; echo")
+                """
+                curl -s -m 5 --noproxy '' -x \(SrtLauncher.quoted(String(proxy))) http://localhost:\(port)/; echo
+                /usr/bin/perl -MIO::Socket::INET -e 'print IO::Socket::INET->new("127.0.0.1:\(proxyPort)") ?
+                "CONNECTED\\n" : "proxy: $!\\n"'
+                """)
         } catch {
             await sibling.cancel()
             await sibling.destroy()
@@ -294,6 +313,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         await sibling.cancel()
         await sibling.destroy()
         XCTAssertFalse(output.contains("DECOY-SERVICE"), output)
+        XCTAssertTrue(output.contains("proxy: Operation not permitted"), output)
     }
 
     // MARK: - Left behind

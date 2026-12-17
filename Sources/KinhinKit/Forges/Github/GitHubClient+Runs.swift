@@ -271,7 +271,7 @@ extension GitHubClient {
             return String(decoding: body, as: UTF8.self)
         case 401: throw GitHubError.unauthorized
         case 404, 410: return nil  // not available yet, or expired
-        default: throw GitHubError.http(http.statusCode, String(decoding: data.prefix(300), as: UTF8.self))
+        default: throw GitHubError.http(http.statusCode, LogRedactor.excerpt(data, limit: 300))
         }
     }
 

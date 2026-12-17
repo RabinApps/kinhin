@@ -36,6 +36,56 @@ final class SandboxReadRulesTests: XCTestCase {
         }
     }
 
+    /// Other spellings macOS takes for the same folder. These decoys do not exist, so only the names are compared.
+    func testOtherSpellingsOfARefusedFolderAreRefused() {
+        for path in [
+            "/System/Volumes/Data", "/System/Volumes", "/System/Volumes/Data/Users",
+            "/System/Volumes/Data/Users/me/.ssh", "/system/volumes/data/Users/me", "//Users//me/.ssh",
+            "/Users/me//.ssh/",
+            "/Users/me/", "/Users/me/.\u{17F}sh", "/User\u{17F}/me", "/Users/me/Library/\u{212A}eychains",
+            "/USERS/other",
+        ] {
+            XCTAssertNotNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support), path)
+        }
+        let accented = "/Users/jos\u{E9}"
+        XCTAssertNotNil(
+            SandboxReadRules.refusal(of: "/Users/jose\u{301}/.ssh", home: accented, supportDirectory: "/s"))
+        for path in ["/System", "/System/Library", "/System/Volumes/Data/Users/me/Projects", "//opt//sdk"] {
+            XCTAssertNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support), path)
+        }
+    }
+
+    /// On disk the same folder has names no comparison of text finds: links, also to a folder above, and file IDs.
+    func testLinksAndFileIDsOfARefusedFolderAreRefused() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kh-rules-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }  // scratch folder
+        let home = root.appendingPathComponent("me").path
+        for folder in [".ssh", "Projects", "Library/Keychains"] {
+            try FileManager.default.createDirectory(atPath: "\(home)/\(folder)", withIntermediateDirectories: true)
+        }
+        let links = root.appendingPathComponent("links").path
+        try FileManager.default.createDirectory(atPath: links, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: "\(links)/keys", withDestinationPath: "\(home)/.ssh")
+        try FileManager.default.createSymbolicLink(atPath: "\(links)/home", withDestinationPath: home)
+        func refusal(_ path: String) -> String? {
+            SandboxReadRules.refusal(of: path, home: home, supportDirectory: "\(home)/support")
+        }
+        // `support` is not there yet: a name below a link must count too.
+        var paths = [
+            "\(links)/keys", "\(links)/keys/id", "\(links)/home", "\(links)/home/.ssh", "\(links)/home/support",
+        ]
+        #if canImport(Darwin)
+            var info = stat()
+            XCTAssertEqual(stat("\(home)/.ssh", &info), 0)
+            paths += ["/.vol/\(info.st_dev)/\(info.st_ino)", "/System/Volumes/Data/private\(home)/.ssh"]
+            for path in paths.suffix(2) {
+                XCTAssertTrue(FileManager.default.fileExists(atPath: path), "control: \(path) names the folder")
+            }
+        #endif
+        for path in paths { XCTAssertNotNil(refusal(path), path) }
+        for path in ["\(links)/home/Projects", "\(home)/Projects"] { XCTAssertNil(refusal(path), path) }
+    }
+
     func testThePolicyDeniesTheUsersFoldersAndKeepsOnlyHarmlessEntries() {
         let host = SandboxHost(home: home, darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: support)
         let directory = SandboxTaskDirectory(root: URL(fileURLWithPath: "\(support)/work/run1"))

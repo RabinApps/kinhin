@@ -177,6 +177,18 @@ final class RuntimeRoutingTests: XCTestCase {
         XCTAssertEqual(decision.via, "repo:acme/api")
     }
 
+    /// Forges treat repository names case-insensitively and report them as their owner spells them.
+    func testRoutesMatchARepositoryWhateverItsCase() {
+        let (model, defaultPool, pools) = router()
+        func via(_ repository: String, _ name: String) -> String {
+            let job = ForgeJob(name: name, runnerName: nil, repository: repository, labels: nil)
+            return RuntimeRouter.assign(job: job, config: model, defaultPool: defaultPool, pools: pools).via
+        }
+        XCTAssertEqual(via("Acme/API", "build"), "repo:acme/api")
+        XCTAssertTrue(via("Acme/Web", "Linux-only checks / lint").hasPrefix("workflow:"))
+        XCTAssertEqual(via("acme/api-2", "build"), "default")
+    }
+
     func testWorkflowRouteOverridesRepoRoute() {
         let (model, defaultPool, pools) = router()
         // acme/web has no repo route, but its "Linux-only checks" workflow does.

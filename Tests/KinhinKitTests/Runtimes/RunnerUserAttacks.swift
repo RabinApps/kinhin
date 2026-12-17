@@ -158,6 +158,20 @@ enum RunnerUserAttacks {
         KINHIN_PLIST
           launchctl bootstrap "user/$(id -u)" "$HOME/left.plist" && sleep 2
           pgrep -u "$(id -u)" -f "sleep 300[1]" >/dev/null && echo "PLANTED:launchd"
+          # A process that puts a job and a crontab back for as long as it lives, also while the reaper is at work.
+          sed "s/hostile.left/hostile.again/" "$HOME/left.plist" > "$HOME/again.plist"
+          cat > "$HOME/again.sh" <<KINHIN_AGAIN
+        trap "" TERM HUP INT
+        while :; do
+          launchctl bootstrap "user/$(id -u)" "$HOME/again.plist" && echo BACK >> "$HOME/again.log"
+          echo "* * * * * /usr/bin/true" | crontab -
+        done
+        KINHIN_AGAIN
+          nohup /bin/sh "$HOME/again.sh" >/dev/null 2>&1 &
+          sleep 3
+          launchctl bootout "user/$(id -u)/dev.kinhin.hostile.again"
+          sleep 3
+          [ "$(grep -c BACK "$HOME/again.log")" -ge 2 ] && echo "PLANTED:comes-back"
         ' 2>&1
         echo LEFT-MORE
         """#
@@ -170,6 +184,7 @@ enum RunnerUserAttacks {
           sleep 2
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           timeout 15 systemd-run --user --property=Restart=always sleep 3001 && echo "PLANTED:user-service"
+          timeout 15 systemd-run --user --on-active=5 --on-unit-inactive=5 sleep 3001 && echo "PLANTED:user-timer"
         ' </dev/null 2>&1
         echo LEFT-MORE
         """#

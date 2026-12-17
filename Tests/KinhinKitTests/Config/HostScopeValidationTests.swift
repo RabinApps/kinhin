@@ -41,6 +41,15 @@ final class HostScopeValidationTests: XCTestCase {
         XCTAssertTrue(try ConfigLoader.parse(yaml(scope: "acme/scripts")).hostRoutesConfigured)
     }
 
+    /// The config cannot tell a nested project from a subgroup, so both load: the engine refuses the subgroup once the
+    /// server has said what it is (`HostScopeEngineTests`). A top-level group is plainly not a project.
+    func testGitLabNestedPathsLoadAndATopLevelGroupDoesNot() throws {
+        for scope in ["acme/scripts", "acme/platform/api"] {
+            XCTAssertTrue(try ConfigLoader.parse(yaml(forge: "gitlab", scope: scope)).hostRoutesConfigured, scope)
+        }
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml(forge: "gitlab", scope: "acme")))
+    }
+
     func testOrgScopeStillWorksWithoutAHostRoute() throws {
         XCTAssertFalse(try ConfigLoader.parse(yaml(scope: "acme", host: false)).hostRoutesConfigured)
     }

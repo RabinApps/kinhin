@@ -72,6 +72,20 @@ final class TartHostileLiveTests: XCTestCase {
         try await attackTheHypervisor(try image(Self.linuxImage), darwin: false)
     }
 
+    func testAStrictMacVMHasNeitherTheClipboardNorTheMicrophone() async throws {
+        try await attackTheHostDevices(try image(Self.macImage), darwin: true)
+    }
+
+    func testAStrictLinuxVMHasNeitherTheClipboardNorTheMicrophone() async throws {
+        try await attackTheHostDevices(try image(Self.linuxImage), darwin: false)
+    }
+
+    func testTheHostDeviceScriptParses() async throws {
+        let script = Self.prelude + HostDeviceAttacks.script
+        let syntax = try await Shell().run(["/bin/bash", "-n", "-c", script], cwd: nil, timeout: 10)
+        XCTAssertTrue(syntax.succeeded, syntax.stderr)
+    }
+
     /// Waits for every other VM, and every fleet container, to be gone. A VM of the fleet's has shut down mid-job
     /// within seconds of a test VM stopping beside it, so none is stopped while the fleet is at work.
     private func fleetIsIdle(within seconds: Int) async -> Bool {
@@ -109,6 +123,21 @@ final class TartHostileLiveTests: XCTestCase {
         }
         let ssh = try await connects(guest.address, 22)
         XCTAssertTrue(ssh, "the Mac can no longer reach the guest")
+    }
+
+    /// The control VM is started as kinhin did before it passed `TartHostDevices.refusals`.
+    private func attackTheHostDevices(_ image: String, darwin: Bool) async throws {
+        let sealed = try await run(HostDeviceAttacks.script, in: try await boot(image).name)
+        print(sealed)
+        XCTAssertTrue(sealed.contains("PROBED\n"), sealed)
+        XCTAssertFalse(sealed.contains("FOUND:"), "a device of this Mac is in the guest\n\(sealed)")
+
+        let exposed = try await run(HostDeviceAttacks.script, in: try await boot(image, hostDevices: true).name)
+        print(exposed)
+        XCTAssertTrue(exposed.contains("FOUND:clipboard\n"), "positive control: no clipboard port\n\(exposed)")
+        if darwin || !exposed.contains("NODRIVER:sound") {
+            XCTAssertTrue(exposed.contains("FOUND:microphone\n"), "positive control: no microphone\n\(exposed)")
+        }
     }
 
     /// Every address this Mac has, its LAN one among them, over TCP, UDP and IPv6 multicast.
@@ -303,15 +332,24 @@ final class TartHostileLiveTests: XCTestCase {
     }
 
     /// Clones `image`, boots it (sealed unless told otherwise) and waits for its guest agent. Not the fleet's prefix,
-    /// so a running fleet never adopts it.
+    /// so a running fleet never adopts it. `hostDevices` leaves this Mac's clipboard and sound devices attached.
     private func boot(
-        _ image: String, network: TartNetwork = .sealed
+        _ image: String, network: TartNetwork = .sealed, hostDevices: Bool = false
     ) async throws -> (name: String, address: String) {
         try await requireNoOtherVM()
         let name = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
         try await tart.clone(source: image, to: name)
         clones.append(name)
-        try await tart.run(name: name, mounts: [], network: network)
+        if hostDevices {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tart.binary)
+            process.arguments = TartController.runArguments(name: name, mounts: [], softnet: true, hostDevices: [])
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()  // `tearDown` stops the VM, and this ends with it.
+        } else {
+            try await tart.run(name: name, mounts: [], network: network)
+        }
         booted.insert(name)
         let address = try await tart.ip(of: name, timeout: 180)
         var up = false

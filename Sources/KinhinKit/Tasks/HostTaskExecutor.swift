@@ -30,6 +30,8 @@ public struct HostTaskExecutor: TaskExecutor {
         let secrets = scratch.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true)
         var request = request
         let owner: FileLock
+        // What an earlier attempt of this run left is not handed to this one; one that cannot be removed stops it.
+        try RunDirectory.remove(scratch)
         do {
             try Paths.createPrivateDirectory(workDirectory)
             owner = try TaskSecretFiles.own(scratch)

@@ -44,31 +44,90 @@ enum SandboxReadRules {
     }
 
     /// Why `path` (absolute) may not be an `allow_read:` entry, or nil. It may not uncover a home folder or anything
-    /// above one, nor touch keys, the Keychain or kinhin's own files.
+    /// above one, nor touch keys, the Keychain or kinhin's own files, under whatever name it reaches them.
     static func refusal(
         of path: String, home: String, supportDirectory: String, isMacOS: Bool = HostPlatform.hasMacRuntimes
     ) -> String? {
         let homes = isMacOS ? "/Users" : "/home"
-        for candidate in [path, resolved(path)] {
+        let closed = secrets(home: home, isMacOS: isMacOS) + [supportDirectory]
+        for candidate in spellings(of: path, protected: [homes, home] + closed) {
             if covers(candidate, home) || covers(candidate, homes) {
                 return "it would open a whole home folder or more; name a folder inside it"
             }
             let parts = candidate.split(separator: "/")
-            if parts.count == 2, "/\(parts[0])" == homes { return "it is another user's home folder" }
-            for secret in secrets(home: home, isMacOS: isMacOS) + [supportDirectory] {
-                if covers(secret, candidate) || covers(candidate, secret) {
-                    return "it holds or contains keys or kinhin's own files"
-                }
+            if parts.count == 2, folded("/\(parts[0])") == folded(homes) { return "it is another user's home folder" }
+            for secret in closed where covers(secret, candidate) || covers(candidate, secret) {
+                return "it holds or contains keys or kinhin's own files"
             }
         }
         return nil
     }
 
-    /// Whether `inner` is `outer` or below it, without case: the Mac's volume usually ignores it.
+    /// Where macOS mounts the volume that holds `/Users`; a path below it is the same file as the one without it.
+    private static let dataVolume = "/System/Volumes/Data"
+
+    /// `path` as written and with its links resolved, and again with every folder of it that is the same file as one of
+    /// `protected`, or as a folder above one, called by that name. The last finds names only the disk knows to be equal:
+    /// a link, a file ID, another case or another Unicode spelling.
+    private static func spellings(of path: String, protected: [String]) -> [String] {
+        var known: [(id: FileID, path: String)] = []
+        for path in protected {
+            for (folder, _) in ancestors(of: path) where !known.contains(where: { $0.path == folder }) {
+                if let id = FileID(folder) { known.append((id, folder)) }
+            }
+        }
+        var found: [String] = []
+        for written in [path, resolved(path)] {
+            found.append(withoutDataVolume(written))
+            for (folder, rest) in ancestors(of: written) {
+                guard let id = FileID(folder) else { continue }
+                found += known.filter { $0.id == id }.map { joined($0.path, rest) }
+            }
+        }
+        return found
+    }
+
+    /// The file a path names, through links.
+    private struct FileID: Equatable {
+        var device: dev_t
+        var inode: ino_t
+
+        init?(_ path: String) {
+            var info = stat()
+            guard stat(path, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+        }
+    }
+
+    /// `path` and every folder above it, each with the part of `path` below it.
+    private static func ancestors(of path: String) -> [(folder: String, rest: [Substring])] {
+        let parts = path.split(separator: "/")
+        return (0...parts.count).map { ("/" + parts.prefix($0).joined(separator: "/"), Array(parts.dropFirst($0))) }
+    }
+
+    private static func joined(_ folder: String, _ rest: [Substring]) -> String {
+        "/" + (folder.split(separator: "/") + rest).joined(separator: "/")
+    }
+
+    /// Also `/System/Volumes`, which holds the volume. `/System` itself stays allowed: it is readable anyway.
+    private static func withoutDataVolume(_ path: String) -> String {
+        let clean = joined(path, [])
+        if folded(clean) == folded("/System/Volumes") { return "/" }
+        guard covers(dataVolume, clean) else { return clean }
+        return joined("/", Array(clean.split(separator: "/").dropFirst(dataVolume.split(separator: "/").count)))
+    }
+
+    /// Whether `inner` is `outer` or below it, as the Mac's volume compares names: without case or Unicode form.
     private static func covers(_ outer: String, _ inner: String) -> Bool {
-        let outer = outer.lowercased()
-        let inner = inner.lowercased()
+        let outer = folded(outer)
+        let inner = folded(inner)
         return inner == outer || inner.hasPrefix(outer.hasSuffix("/") ? outer : outer + "/")
+    }
+
+    /// Case folding, unlike lowercasing, makes one letter of `s` and the long `ſ`, or of `k` and the Kelvin sign.
+    private static func folded(_ name: String) -> String {
+        name.decomposedStringWithCanonicalMapping.folding(options: .caseInsensitive, locale: nil)
     }
 
     private static func resolved(_ path: String) -> String {

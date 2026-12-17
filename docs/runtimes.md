@@ -336,7 +336,7 @@ limit. So with `docker: true`, kinhin runs a pull-through cache of Docker Hub an
 
 It can be on by default, unlike the shared toolchain cache (`share_cache`), because jobs cannot write to it: a
 pull-through cache only stores what Docker Hub serves, and Docker checks every layer against the digest it asked for,
-so one job cannot plant an image for the next. Only Docker Hub images go through it; other registries (`ghcr.io`,
+so one job cannot plant an image for the next. The registry's debug port answers only inside its own container. Only Docker Hub images go through it; other registries (`ghcr.io`,
 `quay.io`, …) are pulled directly. amd64 pools use it too (the cache stores every architecture an image has).
 
 To keep Docker but skip the cache, give `docker:` a mapping: `docker: { cache: false }`, on `container:` or on one

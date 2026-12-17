@@ -405,4 +405,22 @@ final class StrictGuestScriptTests: XCTestCase {
         }
         XCTAssertFalse(result.log.contains { $0.hasPrefix("dscl") && $0.contains("kinhin-r1") })
     }
+
+    /// A process that lives a moment longer than the first `bootout` can put a KeepAlive job and a crontab back, and
+    /// `launchd` starts the job again long after the last check. What is there once nothing runs any more goes too.
+    func testAJobPutBackWhileTheUserWasBeingKilledIsRemovedAsWell() throws {
+        try macGuest(kills: 2)
+        let result = try run(RunnerBootstrap.reapRunnerUserScript(index: 2))
+        XCTAssertEqual(result.status, 0, result.stderr)
+        let lastKill = try XCTUnwrap(result.log.lastIndex { $0.hasPrefix("pkill") })
+        let firstKill = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("kill") })
+        let delete = try XCTUnwrap(result.log.firstIndex { $0.hasPrefix("dscl . -delete /Users/kinhin-r2") })
+        for command in ["launchctl bootout user/602", "crontab -r -u kinhin-r2"] {
+            let first = try XCTUnwrap(result.log.firstIndex(of: command), "\(result.log)")
+            let last = try XCTUnwrap(result.log.lastIndex(of: command))
+            XCTAssertLessThan(first, firstKill, command)
+            XCTAssertGreaterThan(last, lastKill, command)
+            XCTAssertLessThan(last, delete, command)
+        }
+    }
 }

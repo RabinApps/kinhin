@@ -9,7 +9,7 @@ import KinhinKit
 
 /// `kinhin sandbox install|uninstall|status`: the separate macOS user `isolation: strict` tasks with
 /// `runtime: sandboxed` run as. `install` and `uninstall` are run once with sudo; they read no config, write no log
-/// and run no program the caller can write.
+/// and run no program the caller can write (`install` copies some, see `SandboxToolProvisioner`).
 enum SandboxCommand {
     static let usage = "usage: kinhin sandbox install|setup|uninstall|status (see kinhin sandbox --help)"
 
@@ -31,6 +31,8 @@ enum SandboxCommand {
         var lookup: (String) -> UInt32? = { name in getpwnam(name).map { $0.pointee.pw_uid } }
         /// What the sandbox users would not be able to run.
         var toolProblems: () -> [String] = { SandboxUserStatus.toolProblems() }
+        /// Copies Node, ripgrep and `srt` to where the sandbox users can run them, for this user.
+        var tools: (UInt32) -> SandboxToolProvisioner = { SandboxToolProvisioner(installer: $0) }
         var say: (String) -> Void = { print($0) }
     }
 
@@ -46,20 +48,28 @@ enum SandboxCommand {
             lookup: host.lookup)
         let installer = SandboxUserInstaller(system: host.system)
         let plan = try installer.installPlan(owner: owner, users: count)
-        // Provision Node/ripgrep/srt into a system-wide location the sandbox users can read, so the
-        // installing user does not have to run the Homebrew/npm commands by hand.
-        if !hasFlag("--dry-run", in: rest), host.effectiveUID == 0 {
-            do {
-                let tools = try SandboxToolProvisioner().provision()
-                host.say("provisioned sandbox tools: \(tools.node), \(tools.ripgrep), \(tools.srt)")
-            } catch {
-                host.say("warning: could not provision sandbox tools: \(error.localizedDescription)")
-            }
-        }
+        provision(host.tools(owner.uid), dryRun: hasFlag("--dry-run", in: rest), host: host)
         try carryOut(plan, with: installer, rest, host: host, command: "install")
         for problem in host.toolProblems() { host.say("warning: \(problem)") }
         if !hasFlag("--dry-run", in: rest) {
             host.say("installed \(plan.users) sandbox users for \(owner.name); check with `kinhin sandbox status`")
+        }
+    }
+
+    /// Puts Node, ripgrep and `srt` into a system-wide location the sandbox users can read, so the installing user does
+    /// not have to run the Homebrew/npm commands by hand. Failing is a warning: the users are still worth having.
+    private static func provision(_ tools: SandboxToolProvisioner, dryRun: Bool, host: Host) {
+        do {
+            if dryRun {
+                let steps = try tools.plan()
+                host.say("`sudo kinhin sandbox install` would first provide the tools, as root:")
+                for step in steps { host.say(step.description) }
+            } else if host.effectiveUID == 0 {
+                let placed = try tools.provision()
+                host.say("provisioned sandbox tools: \(placed.node), \(placed.ripgrep), \(placed.srt)")
+            }
+        } catch {
+            host.say("warning: could not provision sandbox tools: \(error.localizedDescription)")
         }
     }
 

@@ -63,6 +63,23 @@ struct SandboxFixture {
             callerEnvironment: environment)
     }
 
+    /// Makes the fake `srt` run the command it is given, without any sandbox, and write down its arguments, its own
+    /// environment and the one the supervisor starts with (`srt.args`, `srt.env`, `supervisor.env` in `root`).
+    func runCommandsInFakeSrt() throws {
+        let folder = SrtLauncher.quoted(root.path)
+        let script = """
+            #!/bin/sh
+            cd \(folder) || exit 1
+            /usr/bin/env > srt.env
+            printf '%s\n' "$@" > srt.args
+            before=${4%%exec /bin/sh*}
+            exec /bin/sh -c "$before /usr/bin/env > \(folder)/supervisor.env; exec /bin/sh${4#*exec /bin/sh}"
+
+            """
+        try Data(script.utf8).write(to: URL(fileURLWithPath: srt))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: srt)
+    }
+
     var directory: SandboxTaskDirectory {
         SandboxTaskDirectory(root: root.appendingPathComponent("run", isDirectory: true))
     }

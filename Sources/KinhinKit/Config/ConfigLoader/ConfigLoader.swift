@@ -143,7 +143,8 @@ public struct ConfigLoader {
     /// registered at the account's scope: any workflow in that scope can ask for
     /// it by label, whatever the routes say. So with a host route configured every
     /// account must be scoped to a single repository, never a whole org, group,
-    /// cluster or pool.
+    /// cluster or pool. A GitLab path that turns out to be a subgroup passes here and is refused by the engine
+    /// (`FleetEngine.refusesHost`).
     private static func validateHostScopes(_ cfg: KinhinConfig) throws {
         guard cfg.hostRoutesConfigured else { return }
         for account in cfg.accounts where !account.isSingleRepositoryScope {

@@ -14,11 +14,14 @@ struct ProjectResolution: Sendable, Equatable {
     /// nil = the global image (no derived image is needed).
     let toolchains: KinhinConfig.ToolchainsConfig?
     let source: Source
-    let shareCache: Bool
+    /// The job's repository when it shares the download cache (the cache and the image are then its own); nil = no cache.
+    let cacheRepository: String?
     /// Set when a repo file was present but unusable; the job falls back.
     let warning: String?
 
-    static let global = ProjectResolution(toolchains: nil, source: .global, shareCache: false, warning: nil)
+    static let global = ProjectResolution(toolchains: nil, source: .global, cacheRepository: nil, warning: nil)
+
+    var shareCache: Bool { cacheRepository != nil }
 
     /// True when this job needs a derived image rather than the global one.
     var needsDerivedImage: Bool { toolchains != nil }
@@ -46,13 +49,13 @@ enum ProjectToolchainResolver {
         repository: String?, projects: [KinhinConfig.ProjectConfig], repoFile: Data?, isFork: Bool = false
     ) -> ProjectResolution {
         guard let repository, let project = project(for: repository, in: projects) else { return .global }
-        let shareCache = project.shareCache == true && !isFork
+        let cacheRepository = project.shareCache == true && !isFork ? repository : nil
         var warning: String?
         if project.repoFile, let repoFile {
             do {
                 if let toolchains = try ProjectFileLoader.parse(repoFile) {
                     return ProjectResolution(
-                        toolchains: toolchains, source: .repoFile, shareCache: shareCache, warning: nil)
+                        toolchains: toolchains, source: .repoFile, cacheRepository: cacheRepository, warning: nil)
                 }
             } catch {
                 warning =
@@ -61,9 +64,9 @@ enum ProjectToolchainResolver {
         }
         if let fallback = project.toolchains {
             return ProjectResolution(
-                toolchains: fallback, source: .project(pattern: project.pattern), shareCache: shareCache,
+                toolchains: fallback, source: .project(pattern: project.pattern), cacheRepository: cacheRepository,
                 warning: warning)
         }
-        return ProjectResolution(toolchains: nil, source: .global, shareCache: shareCache, warning: warning)
+        return ProjectResolution(toolchains: nil, source: .global, cacheRepository: cacheRepository, warning: warning)
     }
 }

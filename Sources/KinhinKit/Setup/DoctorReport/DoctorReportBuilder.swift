@@ -401,6 +401,8 @@ public struct DoctorReportBuilder: Sendable {
             usesTart: parsed?.usesTart(host: resolvedHost) ?? true, softnetHasRules: softnetHasRules,
             oneJobUnenforced: Self.oneJobUnenforcedAccounts(
                 config: parsed, directory: oneJobDirectory ?? OneJobEnforcement.directory),
+            hostScopeRefused: HostScopeRecord.refusedAccounts(
+                config: parsed, in: oneJobDirectory ?? OneJobEnforcement.directory),
             softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit,
             runtimeAdvisories: (resolvedVersions?.warnings ?? []) + [resolvedKernel?.warning].compactMap { $0 })
 

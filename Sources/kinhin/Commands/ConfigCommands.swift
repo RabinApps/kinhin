@@ -216,7 +216,8 @@ enum ConfigCommands {
         }
         for warning in plan.warnings { lines.append("warning: \(warning)") }
         if !plan.codeCapable.isEmpty {
-            lines.append("review: this config sets keys that run code or choose what runs on this Mac:")
+            lines.append(
+                "review: this config sets keys that run code, name a server or choose what runs on this Mac and how:")
             for setting in plan.codeCapable { lines.append("  \(setting)") }
         }
         let missing = plan.accounts.filter { !$0.tokenStored }

@@ -36,14 +36,22 @@ extension TartController {
         }
     }
 
+    /// The `tart run` argument list of `runWithDisk`.
+    static func installArguments(
+        name: String, isoPath: String, hostDevices: [String] = TartHostDevices.refusals
+    ) -> [String] {
+        ["run", "--no-graphics"] + hostDevices + ["--disk", isoPath, name]
+    }
+
     public func runWithDisk(name: String, isoPath: String) async throws {
         // A configured TART_HOME on a volume that is away: stop before tart writes anywhere else.
         try StoragePreflight.live.requireReady(.tartHome)
+        let hostDevices = try await hostDeviceRefusals(required: false)
         defer { listCache?.invalidate() }
         // `tart run` blocks while the VM runs; launch it detached like `run`.
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = ["run", "--no-graphics", "--disk", isoPath, name]
+        process.arguments = Self.installArguments(name: name, isoPath: isoPath, hostDevices: hostDevices)
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice

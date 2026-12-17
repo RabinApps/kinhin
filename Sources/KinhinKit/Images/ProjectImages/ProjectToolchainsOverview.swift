@@ -49,22 +49,29 @@ public struct ProjectToolchainsOverview: Sendable, Equatable {
 
     /// One row per `projects:` entry in declaration order, then the default row.
     public static func build(config: KinhinConfig, images: [ProjectImageRecord]) -> ProjectToolchainsOverview {
-        func imageName(_ toolchains: KinhinConfig.ToolchainsConfig) -> String {
-            let key = ToolchainImageKey.make(toolchains: toolchains, base: config.image, platform: .macOS)
+        func imageName(_ toolchains: KinhinConfig.ToolchainsConfig, _ cacheRepository: String? = nil) -> String {
+            let key = ToolchainImageKey.make(
+                toolchains: toolchains, base: config.image, platform: .macOS, cacheRepository: cacheRepository)
             return ToolchainImageKey.imageName(base: config.image, key: key)
+        }
+        /// Whether `image` was baked from `project`'s own set: the one every repository shares, or the one a
+        /// repository it covers has to itself because the project shares the cache.
+        func serves(_ image: ProjectImageRecord, _ project: KinhinConfig.ProjectConfig) -> Bool {
+            guard let fallback = project.toolchains else { return false }
+            guard let repository = image.cacheRepository else { return image.name == imageName(fallback) }
+            return image.name == imageName(fallback, repository)
+                && ProjectToolchainResolver.project(for: repository, in: config.projects)?.pattern == project.pattern
         }
         var claimed: Set<String> = []
         var rows: [ProjectToolchainsRow] = config.projects.map { project in
             let fallback = project.toolchains
-            let matching = fallback.map { fallbackSet in
-                images.filter { $0.name == imageName(fallbackSet) }
-            }
-            for image in matching ?? [] { claimed.insert(image.name) }
+            let matching = images.filter { serves($0, project) }
+            for image in matching { claimed.insert(image.name) }
             return ProjectToolchainsRow(
                 pattern: project.pattern, isDefault: false,
                 source: project.repoFile ? .repoFile : (fallback == nil ? .none : .projectFallback),
                 specs: fallback?.specs ?? [], brew: fallback?.brew ?? [], stacks: fallback?.stacks ?? [],
-                images: matching ?? [], baseImage: nil, shareCache: project.shareCache ?? false)
+                images: matching, baseImage: nil, shareCache: project.shareCache ?? false)
         }
         rows.append(
             ProjectToolchainsRow(

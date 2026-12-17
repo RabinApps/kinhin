@@ -97,8 +97,13 @@ struct TartRuntime: Runtime {
         }
     }
 
+    func requireVerifiedConnections(to id: String) {
+        strictInstances.withLock { _ = $0.insert(id) }
+        ssh.requireHostKeyPin(vm: id)
+    }
+
     func provision(id: String, route: RepoRoute) async throws {
-        if route.isolation.mode == .strict { strictInstances.withLock { _ = $0.insert(id) } }
+        if route.isolation.mode == .strict { requireVerifiedConnections(to: id) }
         // A failed list must not read as "no VMs": cloning over an existing
         // one would fail later with a far less useful error.
         let existing = try await tart.list()

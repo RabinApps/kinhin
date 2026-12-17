@@ -138,6 +138,11 @@ file-only secret that another process must not see out of the environment and ou
 - Hand it over on stdin or as a file path: `printf` and `read` are built into the shell, so
   `printf '%s' "$(cat "$KINHIN_SECRETS_DIR/API_TOKEN")" | tool --token-stdin` starts no process with the value.
 
+A run's log shows `[REDACTED]` in place of a secret's value, and of each line of a value with several. Values and lines
+shorter than 8 characters are **not** masked, because masking them would mangle ordinary text; kinhin warns in its own log
+when a task uses such a value. Its base64 and percent-encoded forms are masked too. A value the task changes in another way (hex,
+or one with a `'` in it under `set -x`) is not recognized.
+
 ## Managing secrets
 
 Store a value for a Keychain item (hidden prompt):

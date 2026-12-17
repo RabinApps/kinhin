@@ -72,8 +72,6 @@ public struct SandboxTaskDirectory: Sendable, Equatable {
         let root = self.root
         TaskSecretFiles.remove(secrets)
         removeSockets()
-        bestEffort("sandbox", "removing \(root.lastPathComponent)") {
-            if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
-        }
+        bestEffort("sandbox", "removing \(root.lastPathComponent)") { try RunDirectory.remove(root) }
     }
 }

@@ -354,7 +354,7 @@ kinhin image prepare --container --pool linux-large-android
 
 ### Derived images
 
-- **Naming.** Derived images are named `<base image>-p<8 hex>`. Two repos that resolve to the same set share one image.
+- **Naming.** Derived images are named `<base image>-p<8 hex>`. Two repos that resolve to the same set share one image, unless they share the download cache (then `-p<16 hex>`, one per repo).
   Rebuilding the base image changes the digest, so derived images are rebaked.
 - **Baking.** `kinhin image prepare --project owner/name [--ref X]` bakes one ahead of time. Otherwise the first job
   that needs a set starts the bake, and that job (and any queued behind it) runs on the base image until it's ready.
@@ -533,15 +533,17 @@ projects:
     share_cache: true
 ```
 
-The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. Runners get it only
+The cache is mounted into that project's bakes and runners, in a subdirectory of its own for each repository (with a
+pattern like `acme/*`, each matching one), and each repository gets its own image too. Those images count towards `max_project_images`. Runners get it only
 under [`isolation: shared`](isolation.md#the-isolation-setting-for-ci-jobs) (a private copy per instance, whose writes
 are discarded) or `none` (the cache itself): under `strict`, the default when `isolation:` is unset, they do not. It is off by
 default and always off for fork PRs and jobs of unknown origin (GitHub scale-set, Gitea and Forgejo jobs). On Linux container runtimes it is bind-mounted at `/var/kinhin-cache` in runners. The Apple container bake is a `container build`, which cannot mount host folders, so it does not use the cache.
 
 > **Don't enable it for untrusted code.** Under `isolation: none` the cache is writable by jobs and holds things later jobs _execute_ (Cargo's `bin/`,
-> Flutter SDKs, Playwright browsers, Gradle init scripts). A fork PR could plant a binary there that a later job runs,
-> and the next bake could carry it into an image. Per-project subdirectories keep repos from poisoning each other, but
-> leave `share_cache` off on a fleet that runs outside contributors' PRs.
+> Flutter SDKs, Playwright browsers, Gradle init scripts). A hostile job could plant a binary there that a later job runs.
+> Jobs under `none` write a directory that bakes and `shared` runners never read, and per-repository subdirectories keep
+> repos from poisoning each other. But a forge may hand a runner started for one repository to a job of another in the
+> same account, and that job then uses the first one's cache. Leave `share_cache` off on a fleet that runs outside contributors' PRs.
 
 ### Expiry and pruning
 

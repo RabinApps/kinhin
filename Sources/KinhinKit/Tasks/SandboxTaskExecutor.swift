@@ -26,6 +26,8 @@ public struct SandboxTaskExecutor: TaskExecutor {
         environment["KINHIN_TASK_ATTEMPT"] = String(request.attempt)
         let launch: SrtLauncher.Launch
         let owner: FileLock
+        // What an earlier attempt of this run left is not handed to this one; one that cannot be removed stops it.
+        try RunDirectory.remove(directory.root)
         do {
             try Paths.createPrivateDirectory(workRoot)
             try Paths.createPrivateDirectory(directory.root)

@@ -172,13 +172,14 @@ public struct TartController: TartControlling {
     /// The `tart run` argument list; separate from `run` so it can be tested
     /// without launching a VM.
     static func runArguments(
-        name: String, mounts: [String], softnet: Bool, sealedFrom hostAddresses: [String]? = nil
+        name: String, mounts: [String], softnet: Bool, sealedFrom hostAddresses: [String]? = nil,
+        hostDevices: [String] = TartHostDevices.refusals
     ) -> [String] {
         // `--dir name:hostpath` shares: macOS guests auto-mount them under
         // "/Volumes/My Shared Files/<name>" (tart's documented directory-sharing flag).
         let mountArgs = mounts.flatMap { ["--dir", $0] }
         let rules = hostAddresses.map { TartSoftnetRules.arguments(hostAddresses: $0) } ?? []
-        return ["run", "--no-graphics"] + (softnet ? ["--net-softnet"] : []) + rules + mountArgs + [name]
+        return ["run", "--no-graphics"] + hostDevices + (softnet ? ["--net-softnet"] : []) + rules + mountArgs + [name]
     }
 
     /// `tart run --net-softnet` looks `softnet` up on PATH, and a GUI-launched
@@ -250,13 +251,14 @@ public struct TartController: TartControlling {
             throw TartError.missingBinary(path: "softnet (isolation: strict; run `kinhin setup repair tart`)")
         }
         try StoragePreflight.live.requireReady(.tartHome)
+        let hostDevices = try await hostDeviceRefusals(required: network == .sealed)
         defer { listCache?.invalidate() }
         // `tart run` blocks while the VM runs; launch it detached and return.
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = Self.runArguments(
             name: name, mounts: mounts, softnet: softnet,
-            sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil)
+            sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil, hostDevices: hostDevices)
         process.environment = Self.runEnvironment(base: ProcessInfo.processInfo.environment, softnet: softnet)
         process.standardOutput = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice

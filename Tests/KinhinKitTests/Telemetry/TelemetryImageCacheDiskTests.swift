@@ -50,7 +50,7 @@ final class TelemetryImageCacheDiskTests: XCTestCase {
                 try await Task.sleep(for: .milliseconds(30))
                 tart.vms[options.target] = TartVM(name: options.target, source: "local", status: "stopped")
             })
-        let first = try await engine.projectImages.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        let first = try await engine.projectImages.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         guard case .building(let name) = first else { return XCTFail("expected a bake to start, got \(first)") }
         await engine.projectImages.waitForBakes()
 
@@ -68,7 +68,7 @@ final class TelemetryImageCacheDiskTests: XCTestCase {
         struct Boom: LocalizedError { var errorDescription: String? { "disk full at /private/path/secret-123" } }
         let recorder = RecordingTelemetryBackend()
         let engine = makeEngine(recorder, bake: { _ in throw Boom() })
-        _ = try await engine.projectImages.request(toolchains: toolchains("node@20"), shareCache: false)
+        _ = try await engine.projectImages.request(toolchains: toolchains("node@20"), cacheRepository: nil)
         await engine.projectImages.waitForBakes()
 
         XCTAssertEqual(recorder.counterTotal(.imageBakes) { $0[Metric.Attr.outcome] == "failure" }, 1)
@@ -83,7 +83,7 @@ final class TelemetryImageCacheDiskTests: XCTestCase {
     func testCancelledBakeIsNeitherSuccessNorFailure() async throws {
         let recorder = RecordingTelemetryBackend()
         let engine = makeEngine(recorder, bake: { _ in throw CancellationError() })
-        _ = try await engine.projectImages.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        _ = try await engine.projectImages.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         await engine.projectImages.waitForBakes()
         XCTAssertEqual(recorder.counterTotal(.imageBakes), 0)
         XCTAssertTrue(recorder.histograms(.imageBakeDuration).isEmpty)
@@ -98,7 +98,7 @@ final class TelemetryImageCacheDiskTests: XCTestCase {
                 baked.withLock { $0 += 1 }
                 tart.vms[options.target] = TartVM(name: options.target, source: "local", status: "stopped")
             })
-        _ = try await engine.projectImages.request(toolchains: toolchains("go@1.22.5"), shareCache: false)
+        _ = try await engine.projectImages.request(toolchains: toolchains("go@1.22.5"), cacheRepository: nil)
         await engine.projectImages.waitForBakes()
         XCTAssertEqual(baked.withLock { $0 }, 1)
     }

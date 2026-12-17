@@ -4,6 +4,19 @@
 
 <!-- changelog: entries for the next release go here -->
 
+**Security**
+
+- A GitLab account whose path is a subgroup no longer gets host runners when a `runtime: host` route exists: any project in the subgroup could have run jobs unisolated on the Mac. Status and `kinhin doctor` name the account; its VM jobs go on. A GitLab job whose origin the server does not state is treated as untrusted, and runtime routes match repositories whatever their case.
+- `share_cache` now gives each repository its own toolchain cache and image. Projects with equal toolchains shared one directory, so a job of one could plant code for the other. What an `isolation: none` job writes never reaches image bakes or `shared` runners. Images of `share_cache` projects are rebuilt once, and each repository's counts towards `max_project_images`.
+- Tart VMs no longer get this Mac's clipboard or microphone. A Tart from before May 2024 cannot refuse them; kinhin then logs a warning, and `strict` needs a newer one anyway.
+- `strict`: a runner that finished unseen is cleaned up beside its siblings, a guest that may have run a job is deleted after a restart instead of registered again, connections without a pinned host key are refused after a restart too, live logs no longer follow links a job plants, and clean-up also removes launchd jobs and crontabs put back while it runs.
+- A malformed id from an Azure DevOps or Buildkite server can no longer crash the daemon or redirect a request. GitHub scale-set, runner-version and registry answers are size-capped, "Open in browser" opens only http(s) links, and alerts can no longer mention people or channels in Slack or Discord.
+- Logs mask known secrets before the pattern rules run and before an error body is cut, and also mask them percent-encoded or in base64. kinhin warns when a task secret is too short (under 8 characters) to mask.
+- `sudo kinhin sandbox install` copies tools without following planted links, refuses unsafe destinations, checks the whole `srt` package, and refuses a program whose libraries would be missing from the copy. `--dry-run` lists these steps.
+- A retried task never starts in an earlier attempt's directory, artifacts are not collected through a link put in place of the work folder, and `allow_read:` refuses other spellings of protected folders.
+- `kinhin config import` also lists settings that change trust (servers, host routes, weaker isolation, shared caches, sudo) and warns when an account's stored token would go to another server.
+- The Docker Hub cache no longer serves its debug port to job containers. One that is already running changes the next time it starts.
+
 **Added**
 
 - [Tasks](docs/tasks.md#docker-runs) can run in Docker: `runtime: docker` runs each one in a fresh container, deleted afterwards. It is always hardened and behind the strict firewall (public IPv4 addresses only), with no host folder or Docker socket. It is an addition: VM, Apple container and sandboxed tasks work as before. On a Linux host it works under `isolation: strict`. On a Mac all Docker containers share one VM, so `strict` still refuses it and the task must say `isolation: shared`. `kinhin task list` and the app call it a Docker container, never a VM. In the app, choose Docker under Isolation in the New Task sheet.

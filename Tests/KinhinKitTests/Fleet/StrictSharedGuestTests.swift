@@ -16,11 +16,11 @@ final class StrictSharedGuestTests: XCTestCase {
 
     private func makeEngine(
         _ config: KinhinConfig, tart: FakeTart = FakeTart(), github: FakeGitHub = FakeGitHub(),
-        store: FleetStore = makeTestStore(), ssh: SSHExecuting = FakeSSH(),
+        store: FleetStore = makeTestStore(), ssh: SSHExecuting = FakeSSH(), watchdog: Watchdog = Watchdog(),
         macOS: @escaping @Sendable (String) async -> Bool = { _ in true }
     ) -> FleetEngine {
         var dependencies = FleetEngine.Dependencies(
-            tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20))
+            tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20), watchdog: watchdog)
         dependencies.isMacOSGuest = macOS
         return FleetEngine(
             config: config, github: github, tart: tart, store: store, ssh: ssh, host: testHost,
@@ -253,10 +253,10 @@ final class StrictSharedGuestTests: XCTestCase {
     }
 
     private func watch(
-        mode: String = "strict", ssh: SSHExecuting, forge: Forge
+        mode: String = "strict", ssh: SSHExecuting, forge: Forge, watchdog: Watchdog = Watchdog()
     ) async throws -> (engine: FleetEngine, task: Task<Void, Error>) {
         let tart = FakeTart()
-        let engine = makeEngine(config(), tart: tart, ssh: ssh)
+        let engine = makeEngine(config(), tart: tart, ssh: ssh, watchdog: watchdog)
         var record = record(instance, runners: 2, mode: mode)
         record.ip = "10.0.0.2"
         record.phase = .busy
@@ -378,5 +378,68 @@ final class StrictSharedGuestTests: XCTestCase {
         let polled = forge.cachedReads
         try await waitUntil(timeout: 5) { forge.cachedReads >= polled + 5 }
         XCTAssertTrue(reapScripts(ssh, index: 1).isEmpty)
+    }
+
+    // MARK: - A runner no list ever showed
+
+    /// The whole job fitted between two polls, or ran while no daemon was watching: a watch starts with nothing seen.
+    func testARunnerNoListEverShowedIsReapedOnceItsGraceIsOver() async throws {
+        let forge = Forge()
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (engine, task) = try await watch(
+            ssh: ssh, forge: forge, watchdog: Watchdog(unlistedGrace: .milliseconds(200)))
+        defer { task.cancel() }
+
+        try await waitUntil(timeout: 5) { !reapScripts(ssh, index: 1).isEmpty }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(reapScripts(ssh, index: 1).count, 1, "once")
+        XCTAssertTrue(reapScripts(ssh, index: 2).isEmpty, "the runner still at work is never touched")
+        XCTAssertTrue(engine.store.all.contains { $0.id == instance }, "the sibling's job keeps the VM")
+    }
+
+    func testARunnerTheForgeHasNotListedYetIsLeftAloneDuringItsGrace() async throws {
+        let forge = Forge()
+        forge.set(cached: [busy(slot2, id: "2")], fresh: [busy(slot2, id: "2")])
+        let ssh = FakeSSH()
+        let (_, task) = try await watch(ssh: ssh, forge: forge, watchdog: Watchdog(unlistedGrace: .seconds(3600)))
+        defer { task.cancel() }
+
+        let polled = forge.cachedReads
+        try await waitUntil(timeout: 5) { forge.cachedReads >= polled + 10 }
+        XCTAssertTrue(reapScripts(ssh, index: 1).isEmpty)
+    }
+
+    func testARunnerOnlyTheFreshListShowsIsNotReapedAfterTheGrace() async throws {
+        let forge = Forge()
+        let both = [busy(slot1, id: "1"), busy(slot2, id: "2")]
+        forge.set(cached: [busy(slot2, id: "2")], fresh: both)
+        let ssh = FakeSSH()
+        let (_, task) = try await watch(ssh: ssh, forge: forge, watchdog: Watchdog(unlistedGrace: .zero))
+        defer { task.cancel() }
+
+        try await waitUntil(timeout: 5) { forge.freshReads >= 5 }
+        XCTAssertTrue(reapScripts(ssh, index: 1).isEmpty, "a busy job's processes were killed")
+    }
+
+    func testAfterARestartTheUserOfARunnerThatFinishedMeanwhileIsRemoved() async throws {
+        let store = makeTestStore()
+        var record = record(instance, runners: 2)
+        record.ip = "10.0.0.2"
+        record.phase = .busy
+        store.upsert(record)
+        let tart = FakeTart()
+        tart.vms[instance] = TartVM(name: instance, source: "base", status: "running")
+        let github = FakeGitHub()
+        github.register(name: slot2, busy: true)
+        let ssh = FakeSSH()
+        let engine = makeEngine(
+            config(), tart: tart, github: github, store: store, ssh: ssh, watchdog: Watchdog(unlistedGrace: .zero))
+
+        await engine.recoverIfNeeded()
+        try await waitUntil(timeout: 5) { !reapScripts(ssh, index: 1).isEmpty }
+        XCTAssertTrue(reapScripts(ssh, index: 2).isEmpty)
+        XCTAssertTrue(store.all.contains { $0.id == instance })
+        await engine.detachKeepingInstances()
     }
 }

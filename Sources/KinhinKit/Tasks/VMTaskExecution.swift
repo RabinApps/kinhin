@@ -164,9 +164,11 @@ struct VMTaskExecution: TaskExecution {
     }
 
     /// The marker, then `<size> ./<path>` and a NUL per regular file (symlinks are not followed or listed, and nothing
-    /// named `.git` is entered).
+    /// named `.git` is entered). Nothing after the marker when the run put a link in place of `directory`: it would name
+    /// files of wherever the link leads.
     static func listScript(marker: String, directory: String = TaskGuest.workDirectory) -> String {
         """
+        if [ -L \(directory) ]; then printf '%s' '\(marker)'; exit 0; fi
         cd \(directory) || exit 1
         printf '%s' '\(marker)'
         find . -iname .git -prune -o -type f -exec sh -c 'for f; do printf "%s %s\\0" "$(wc -c < "$f" | tr -d " ")" "$f"; done' sh {} +
@@ -176,7 +178,7 @@ struct VMTaskExecution: TaskExecution {
     static func fetchScript(
         _ paths: [String], marker: String, directory: String = TaskGuest.workDirectory
     ) -> String {
-        var lines = ["cd \(directory) || exit 1"]
+        var lines = ["[ ! -L \(directory) ] && cd \(directory) || exit 1"]
         for path in paths {
             lines.append("printf '%s' '\(marker)'")
             lines.append("base64 < \(HostTaskExecutor.singleQuoted("./" + path)) || exit 1")

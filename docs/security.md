@@ -39,7 +39,7 @@ requests off kinhin matters more than any setting below.
 - **Config values can't inject shell.** Toolchain entries are limited to a strict character set and quoted again where they enter a script.
 - **Linux tokens are encrypted only when you give a key.** Without one, `tokens-*.json` is a plain owner-only file, as with `gh` or `docker login`. With `KINHIN_TOKEN_KEY`, `KINHIN_TOKEN_KEY_FILE` or a systemd credential (`LoadCredential=kinhin-token-key:/path`), the file is AES-256-GCM, and a plain file is encrypted on its next write. A key-less run refuses to read or overwrite an encrypted file. With `KINHIN_TOKEN_SEAL=systemd-creds`, the first encrypted write makes a random key and seals it with `systemd-creds` into `token-key.cred` beside the token files, so no key has to live in your environment: systemd 256 or later seals it for your user (`--user`); older systemd seals it with the host key, which only root can use, so a non-root run there stays on the plain file (`kinhin doctor` warns). The daemon opens the sealed key itself; a systemd *user* unit cannot hand it over with `LoadCredentialEncrypted=` (that fails with `status=243/CREDENTIALS`), so kinhin's unit does not use it. This protects a copied file or backup, not root or code running as your user with the key.
 - **The daemon socket and local files are private.** The socket is `0600` in a `0700` directory and only your user can connect. A client has 10 seconds to send its request, the daemon will not start over a live socket, a symlink or another file at the socket path, and `daemon.lock`, the log and state files do not follow a planted symlink. The support directory, logs and state are owner-only.
-- **Host mode is repo-scoped.** A config with a `runtime: host` route is refused unless every account is scoped to a single repository (`owner/name`).
+- **Host mode is repo-scoped.** A config with a `runtime: host` route is refused unless every account is scoped to a single repository (`owner/name`). A GitLab path that turns out to be a subgroup gets no host runner; `kinhin status` and `kinhin doctor` name the account.
 - **Updates are verified.** The updater (Sparkle) installs only archives signed with the release's EdDSA key, and a Developer ID build also needs a Gatekeeper-accepted signature; see [Updates and installs](install.md#how-updates-and-installs-are-verified).
 - **The shared cache is pruned safely.** A symlink planted by a job can't redirect a delete outside the cache.
 
@@ -60,7 +60,7 @@ treated as untrusted input and bounded ([how it works](toolchains.md#per-project
   say whether it is a fork's (GitHub scale-set jobs, Gitea and Forgejo) is treated the same way.
 - **`share_cache` exists only per project and is off by default** and forced off for fork PRs and for
   jobs of unknown origin. The cache
-  subpath is scoped per project so untrusted repos cannot poison each other's cache.
+  subpath is scoped per repository so untrusted repos cannot poison each other's cache.
 - **Bad files never block the fleet.** A failed fetch or parse is logged and the job runs on the
   global image.
 
@@ -112,6 +112,11 @@ A runtime install you approve in
 - **A sandboxed task that runs as your user can ask your launchd session** for its services and `launchctl setenv`
   variables, start an agent that is already loaded, and disable your agents, which outlasts the run
   ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **`network:` hosts are checked by name, not by what is sent to them.** Inside a tunnel (every `https:` address) the sandbox's
+  proxy sees no request, so a server you allow that also serves other names, such as a shared CDN, can be asked for those.
+- **Sandboxed tasks can leave each other a message in POSIX shared memory.** `srt` allows it, and macOS gives kinhin no way
+  to list or clear it, so one run can hand data to a later or concurrent run of the same user that knows the name. It
+  opens no file and reaches no other program's data unless that program shares a segment by a known name.
 - **A sandboxed task that runs as your user reads and writes your temp directory under the `xcode` profile**, which your apps share. A name in `network:` that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **`shared` and `none` Apple containers reach your LAN and this Mac,** and each other. A `strict` one has its own network and a
   [firewall](isolation.md#the-network-of-a-strict-container) that leaves it the public internet only; that page lists what
@@ -122,7 +127,7 @@ A runtime install you approve in
 - **A sandboxed task on Linux shares the host's kernel,** and reads whatever your user can read outside the [hidden
   folders](tasks.md#sandboxed-runs-on-linux). On Ubuntu it needs an AppArmor profile that lets any program use bubblewrap.
 - **Task VMs and containers:** one left by a crashed process runs until the next sweep (the daemon sweeps every minute), and a `shared` Apple container can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
-- **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
+- **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each repository gets its own cache subdirectory (a forge that hands one repository's runner to another's job gives it that cache too). Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **The sandbox users' sudoers rule lets any program running as you start a shell as one of them**, without a password ([Isolation](isolation.md#a-separate-macos-user)). They have no rights of their own. `sudo kinhin sandbox install` and `uninstall` run the binary you name as root; `kinhin reset --scope sandbox` and the app's Settings → Sandbox uninstall ask for administrator rights and run `kinhin sandbox uninstall` as root.
 - **Any process running as you can control the daemon** over its private socket (stop, token swap). The socket is 0600 in a 0700 directory and checks the peer's uid, not its code signature.
 - **Softnet alone leaves this Mac's ports reachable.** With `tart_softnet: true` under `shared` or `none`, a job can

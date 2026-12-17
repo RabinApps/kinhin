@@ -67,10 +67,10 @@ extension FleetEngine {
     }
 
     /// Whether `record`'s instance may serve `account`. Host runners are left to `HostSandboxMode`, except that no
-    /// runner serves an account whose forge `strict` refuses.
+    /// runner serves an account whose forge `strict` refuses, and no host runner one that covers many repositories.
     func satisfiesIsolation(_ record: VMRecord, account: String?) -> Bool {
         if strictForgeRefusal(account: account) != nil { return false }
-        if record.runtimeID == .host { return true }
+        if record.runtimeID == .host { return !refusesHost(account: account) }
         let required = Self.requiredMode(config: config, account: account)
         guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
         // Built when `runners_per_vm` allowed more runners than it does now (or by a forge that cannot share), or in a

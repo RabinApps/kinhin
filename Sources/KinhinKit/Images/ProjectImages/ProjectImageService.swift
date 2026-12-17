@@ -107,9 +107,10 @@ public struct ProjectImageService: Sendable {
         guard let toolchains = resolution.toolchains else {
             return await result(for: resolution, repository: repository, builder: builder, baked: false)
         }
-        var availability = try await builder.request(toolchains: toolchains, shareCache: resolution.shareCache)
+        var availability = try await builder.request(
+            toolchains: toolchains, cacheRepository: resolution.cacheRepository)
         await builder.waitForBakes()
-        availability = try await builder.request(toolchains: toolchains, shareCache: resolution.shareCache)
+        availability = try await builder.request(toolchains: toolchains, cacheRepository: resolution.cacheRepository)
         switch availability {
         case .ready:
             return await result(for: resolution, repository: repository, builder: builder, baked: true)
@@ -157,7 +158,7 @@ public struct ProjectImageService: Sendable {
         }
         return Result(
             repository: repository, source: source, summary: ProjectImageBuilder.summary(of: toolchains),
-            imageName: await builder.imageName(for: toolchains, shareCache: resolution.shareCache),
+            imageName: await builder.imageName(for: toolchains, cacheRepository: resolution.cacheRepository),
             warning: resolution.warning, baked: baked)
     }
 
