@@ -6,6 +6,15 @@ const ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, A: 7, Z: 0 };
 
 export const marks = (names) => Object.fromEntries(names.map((n) => [n, absolute(/ d="([^"]+)"/.exec(readFileSync(new URL(`${n}.svg`, ICONS), "utf8"))[1])]));
 
+// The site's line icons (24 x 24, stroke only) in the same form.
+const LINE = new URL("../../../website/public/icons/", import.meta.url);
+const round = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+const SHAPES = { path: (a) => a("d"), rect: (a) => round(+a("x"), +a("y"), +a("width"), +a("height"), +a("rx")), circle: (a) => round(a("cx") - a("r"), a("cy") - a("r"), 2 * a("r"), 2 * a("r"), +a("r")) };
+export const icons = (names) => Object.fromEntries(names.map((n) => [n, [...readFileSync(new URL(`${n}.svg`, LINE), "utf8").matchAll(/<(\w+)([^>]*)>/g)].filter(([, tag]) => tag !== "svg").flatMap(([, tag, attrs]) => {
+  if (!SHAPES[tag]) throw new Error(`${n}.svg: <${tag}> is not handled`);
+  return absolute(SHAPES[tag]((k) => new RegExp(`\\s${k}="([^"]*)"`).exec(attrs)?.[1] ?? 0));
+})]));
+
 /** SVG path data → [command, ...coordinates][]. Arcs become short straight lines. */
 export function absolute(d) {
   const out = [];

@@ -11,7 +11,7 @@ test.describe('home page', () => {
     await expect(h1).toContainText(hero.text.replace(/\s+/g, ' ').split('. ')[0])
     const last = hero.text.split(/(?<=[.,])\s+/).pop()!
     await expect(h1.locator('.accent')).toHaveText(last)
-    await expect(page.locator('.hero .lead')).toHaveText(hero.tagline)
+    await expect(page.locator('.hero .lead')).toHaveText(hero.tagline.replaceAll('**', ''))
   })
 
   test('the call-to-action buttons go where index.md says', async ({ page }) => {
@@ -34,7 +34,7 @@ test.describe('home page', () => {
   for (const [name, note] of [['Softnet setup', setupNote], ['Linux preview', installNote], ['macOS VM limit', fleetNote]] as const) {
     test(`the ${name} line links to its page`, async ({ page }) => {
       await page.goto('/')
-      const line = page.locator('main p', { hasText: note.text })
+      const line = page.locator('main p, main figcaption small', { hasText: note.text.replaceAll('**', '') })
       await expect(line).toBeVisible()
       await line.getByRole('link').click()
       await expect(page).toHaveURL(new RegExp(`${note.link}$`))
@@ -72,30 +72,35 @@ test.describe('home page', () => {
     await expect(video).toHaveAttribute('loop', '')
     await expect(video.locator('source[type="video/webm"]')).toHaveAttribute('src', '/launch.webm')
     await expect(video.locator('source[type="video/mp4"]')).toHaveAttribute('src', '/launch.mp4')
-    // Only one clip is shown, so there are no tabs.
-    await expect(section.getByRole('tab')).toHaveCount(0)
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ err: v.error?.code ?? 0, net: v.networkState })), { timeout: 15_000 }).toMatchObject({ err: 0 })
   })
 
-  test('the isolation diagram follows the headline, with the install commands beside it or, on a phone, under it', async ({ page }) => {
+  test('the fleet sits beside the headline or, on a phone, under it; the install commands are under the buttons', async ({ page }) => {
     await page.goto('/')
     const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!
-    const [hero, isolation, terminal, fleet] = [await box('.hero'), await box('.start .diagram'), await box('.start .terminal'), await box('.diagram-home')]
-    expect(isolation.y).toBeGreaterThanOrEqual(hero.y + hero.height)
+    const [text, fleet, isolation, terminal] = [await box('.hero-text'), await box('.diagram-home'), await box('.section .diagram'), await box('.hero .terminal')]
+    if (hasPublic('launch.mp4')) {
+      const video = await box('.video-frame')
+      expect(video.y).toBeGreaterThanOrEqual(fleet.y + fleet.height)
+      expect(isolation.y).toBeGreaterThanOrEqual(video.y + video.height)
+    } else expect(isolation.y).toBeGreaterThanOrEqual(fleet.y + fleet.height)
     if (page.viewportSize()!.width >= 1180) {
-      expect(terminal.x).toBeGreaterThanOrEqual(isolation.x + isolation.width)
-      expect(Math.abs(terminal.y - isolation.y)).toBeLessThanOrEqual(1)
-    } else expect(terminal.y).toBeGreaterThanOrEqual(isolation.y + isolation.height)
-    expect(fleet.y).toBeGreaterThan(terminal.y + terminal.height)
+      expect(fleet.x).toBeGreaterThanOrEqual(text.x + text.width)
+      expect(fleet.y).toBeLessThan(text.y + text.height)
+      const [pill, kicker] = [await box('.pill'), await box('.hero .kicker')]
+      expect(Math.abs(pill.y + pill.height / 2 - (kicker.y + kicker.height / 2))).toBeLessThanOrEqual(1)
+    } else expect(fleet.y).toBeGreaterThanOrEqual(text.y + text.height)
+    const buttons = await box('.hero .cta')
+    expect(terminal.y).toBeGreaterThanOrEqual(buttons.y + buttons.height)
   })
 
   test('the isolation diagram shows who shares a kernel and links to sandboxed tasks', async ({ page }) => {
     await page.goto('/')
-    const drawing = page.locator('.start .dg-drawing:visible')
+    const drawing = page.locator('.section .dg-drawing:visible')
     await expect(drawing.locator('text', { hasText: /own kernel/i })).toHaveCount(2)
     await expect(drawing.locator('text', { hasText: /shared linux kernel/i })).toHaveCount(1)
     await expect(drawing.locator('text', { hasText: 'Docker job' })).toHaveCount(2)
-    await page.locator('.start figcaption').getByRole('link', { name: isolationNote.linkText }).click()
+    await page.locator('.section figcaption').getByRole('link', { name: isolationNote.linkText }).click()
     await expect(page).toHaveURL(new RegExp(`${isolationNote.link}$`))
     await expect(page.locator(`[id="${isolationNote.link.split('#')[1]}"]`)).toBeVisible()
   })

@@ -8,7 +8,7 @@
  */
 import { around, arrow, backToFront, type Box, BRIDGE, CELL, centre, COS, type Dir, draw, edgeOf, f, face, fail, type Floor, grow, heading, type Link, meet, PAD, Pen, type Piece, type Pt, room, segments, SIZE, SLAB, STEP, strip, TRACK } from './iso-draw.ts'
 import { movingJobs } from './iso-jobs.ts'
-import { type DiagramSpec, type Drawing, escapeXml, type Placement, type Role, type Side } from './types.ts'
+import { WIDTHS, type DiagramSpec, type Drawing, escapeXml, type Placement, type Role, type Side } from './types.ts'
 
 // ---------- text ----------
 
@@ -333,7 +333,7 @@ const square = (r: Rect): Pt[] => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y
 /** Draws a spec as an isometric picture exactly `width` CSS pixels wide. Throws if it would not be clean. */
 export function renderIso(spec: DiagramSpec, width: number): Drawing {
   if (!spec.nodes.length) fail('nothing to draw')
-  const phone = width < (spec.wide ?? 480)
+  const phone = width === WIDTHS.phone
   const { pieces, floors, links } = layout(spec, phone)
   const top = floors.filter((z) => !z.parent)
   const spans = links.flatMap((l) => bridges(l, top))

@@ -1,5 +1,5 @@
 flowchart LR
-  %% kinhin: view=iso wide=800 jobs=kinhin title="By default each job gets its own VM or Apple container, deleted when the job ends."
+  %% kinhin: view=iso jobs=kinhin title="By default, every job runs in its own VM or container."
   subgraph forges["Forges"]
     github["GitHub"]
     gitlab["GitLab"]
@@ -16,13 +16,13 @@ flowchart LR
   kinhin --> macos
   kinhin --> linux
   kinhin --> docker
-  %% kinhin: forges role=forge col=0 row=0 pside=left
-  %% kinhin: github role=forge logo=github col=0.44 row=0.47 side=left pcol=0.47 prow=0.47 pside=top
-  %% kinhin: gitlab role=forge logo=gitlab col=0.44 row=1.29 side=left pcol=0.47 prow=1.22 pside=top-left
-  %% kinhin: gitea role=forge logo=gitea col=0.44 row=2.11 side=left pcol=1.22 prow=0.47 pside=top-right
-  %% kinhin: forgejo role=forge logo=forgejo col=0.44 row=2.93 side=left pcol=1.22 prow=1.22 pside=bottom-left
-  %% kinhin: mac role=kinhin col=2.75 row=0 pcol=3.65 prow=2.6 pside=left
-  %% kinhin: kinhin role=kinhin shape=tower col=0.7 row=1.7 side=top pcol=0.65 prow=0.65 pside=left
-  %% kinhin: macos role=macos shape=room col=2.78 row=0.6 side=bottom-right pcol=2.02 prow=0.65
-  %% kinhin: linux role=linux shape=room col=2.78 row=1.7 side=bottom-right pcol=0.65 prow=2.02 pside=bottom-left
-  %% kinhin: docker role=docker shape=room col=2.78 row=2.8 side=bottom-right pcol=2.02 prow=2.02 pside=bottom
+  %% kinhin: forges role=forge col=0 row=0 side=left
+  %% kinhin: github role=forge logo=github col=0.47 row=0.47 side=top
+  %% kinhin: gitlab role=forge logo=gitlab col=0.47 row=1.22 side=top-left
+  %% kinhin: gitea role=forge logo=gitea col=1.22 row=0.47 side=top-right
+  %% kinhin: forgejo role=forge logo=forgejo col=1.22 row=1.22 side=bottom-left
+  %% kinhin: mac role=kinhin col=3.65 row=2.6 side=left
+  %% kinhin: kinhin role=kinhin shape=tower col=0.65 row=0.65 side=left
+  %% kinhin: macos role=macos shape=room col=2.02 row=0.65 side=bottom-right
+  %% kinhin: linux role=linux shape=room col=0.65 row=2.02 side=bottom-left
+  %% kinhin: docker role=docker shape=room col=2.02 row=2.02 side=bottom

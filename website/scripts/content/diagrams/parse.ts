@@ -17,7 +17,6 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
   let direction: DiagramSpec['direction'] | undefined
   let view: DiagramSpec['view'] = 'flat'
   let title = ''
-  let wide: number | undefined
   let jobs: string | undefined
 
   const lines = source.split('\n')
@@ -94,7 +93,6 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
         for (const [k, v] of Object.entries(attrs)) {
           if (k === 'title') title = v
           else if (k === 'view' && (v === 'iso' || v === 'flat')) view = v
-          else if (k === 'wide' && /^\d+$/.test(v)) wide = Number(v)
           else if (k === 'jobs' && /^[A-Za-z_]\w*$/.test(v)) jobs = v
           else fail(`unknown setting ${k}=${v}`)
         }
@@ -150,7 +148,7 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
     }
   }
   if (jobs && !nodes.has(jobs)) fail(`jobs=${jobs} is not in the diagram`)
-  return { view, title, direction: direction!, nodes: [...nodes.values()], zones: [...zones.values()], edges, ...(wide && { wide }), ...(jobs && { jobs }), source }
+  return { view, title, direction: direction!, nodes: [...nodes.values()], zones: [...zones.values()], edges, ...(jobs && { jobs }), source }
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"' }

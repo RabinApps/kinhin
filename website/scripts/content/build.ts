@@ -18,7 +18,6 @@ import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
 import { drawDiagram } from './diagrams/index.ts'
-import { WIDTHS } from './diagrams/types.ts'
 import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
 import { extractHeadings, firstParagraph, parseFrontmatter, plainText, type Heading2 } from './text.ts'
@@ -303,11 +302,11 @@ writeFileSync(path.join(out, 'llms-full.txt'), full.join('\n').trimEnd() + '\n')
 
 writeFileSync(path.join(out, 'shiki.css'), shikiCss())
 
-// The homepage's diagrams: the same fences and drawings as the docs, the fleet at the homepage's full width too. They belong to
-// the site, so a release snapshot gets the current ones.
-for (const [name, widths] of [['isolation', [WIDTHS.docs, WIDTHS.phone]], ['fleet', [WIDTHS.home, WIDTHS.docs, WIDTHS.phone]]] as const) {
+// The homepage's diagrams: the same fences and drawings as the docs. They belong to the site,
+// so a release snapshot gets the current ones.
+for (const name of ['isolation', 'fleet']) {
   const file = `diagrams/${name}.mmd`
-  writeFileSync(path.join(out, `${name}-diagram.json`), JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, file), 'utf8'), `website/${file}`, [...widths])))
+  writeFileSync(path.join(out, `${name}-diagram.json`), JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, file), 'utf8'), `website/${file}`)))
 }
 
 // --- search index --------------------------------------------------------------------------------

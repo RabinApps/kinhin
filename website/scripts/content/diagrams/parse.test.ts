@@ -43,12 +43,10 @@ test('reads the site settings', () => {
   assert.deepEqual(d.nodes[0], { id: 'a', lines: ['a'], role: 'macos', shape: 'room', zone: undefined, col: 1, row: 0.5 })
   assert.equal(d.nodes[1].open, true)
   assert.equal(d.nodes[1].icon, 'lock')
-  assert.equal(d.wide, undefined)
 })
 
 test('reads where an isometric drawing puts things', () => {
-  const d = p('flowchart TB\n%% kinhin: view=iso wide=800\nsubgraph z\na --> b\nc\nend\n%% kinhin: z col=1 prow=2.5\n%% kinhin: a pcol=1.5 prow=0 side=top-left pside=bottom\n%% kinhin: c under=a,b')
-  assert.equal(d.wide, 800)
+  const d = p('flowchart TB\n%% kinhin: view=iso\nsubgraph z\na --> b\nc\nend\n%% kinhin: z col=1 prow=2.5\n%% kinhin: a pcol=1.5 prow=0 side=top-left pside=bottom\n%% kinhin: c under=a,b')
   assert.deepEqual([d.zones[0].col, d.zones[0].prow], [1, 2.5])
   const [a, , c] = d.nodes
   assert.deepEqual([a.pcol, a.prow, a.side, a.pside], [1.5, 0, 'top-left', 'bottom'])

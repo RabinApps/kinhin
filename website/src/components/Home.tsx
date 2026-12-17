@@ -11,6 +11,9 @@ const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 /** A long URL may wrap after a slash, and copies as it was. */
 const slashes = (line: string) => line.split(/(?<=\w\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)
 
+/** The text of index.md's frontmatter, with its **bold** parts. */
+const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
+
 export function Home({ data, isolation, fleet }: { data: HomeData; isolation: DrawnDiagram; fleet: DrawnDiagram }) {
   const install = data.install ?? []
   // The last sentence, or the end of a single one after its comma, takes the accent colour.
@@ -19,31 +22,25 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
   const last = words.pop()
   return (
     <>
-      <section className="hero">
-        <div className="orbits" aria-hidden>
-          <i /> <i /> <i />
-        </div>
-        <p className="pill"><span className="dot" /> macOS · Linux preview · 4 forges · beta</p>
-        <h1>
-          {words.join(' ')} <span className="accent">{last}</span>
-        </h1>
-        <p className="lead">{data.hero.tagline}</p>
-        <div className="cta">
-          {(data.hero.actions ?? []).filter((a) => a.link).map((a) => (
-            <Link key={a.link} href={a.link} className={`btn ${a.theme === 'brand' ? 'btn-primary' : ''}`}>
-              {a.text}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="isolation-h">
-        <p className="kicker">{'// HOW JOBS ARE ISOLATED'}</p>
-        <h2 id="isolation-h" className="section-h">What keeps jobs apart.</h2>
-        <div className={install.length > 0 ? 'start' : undefined}>
-          <Diagram {...isolation} note={data.isolationNote && <Link href={data.isolationNote.link}>{data.isolationNote.linkText} →</Link>} />
+      <section className="hero beside">
+        <div className="hero-text">
+          <div className="orbits" aria-hidden>
+            <i /> <i /> <i />
+          </div>
+          <p className="pill"><span className="dot" /> macOS · Linux preview · 4 forges</p>
+          <h1>
+            {words.join(' ')} <span className="accent">{last}</span>
+          </h1>
+          <p className="lead">{bold(data.hero.tagline)}</p>
+          <div className="cta">
+            {(data.hero.actions ?? []).filter((a) => a.link).map((a) => (
+              <Link key={a.link} href={a.link} className={`btn ${a.theme === 'brand' ? 'btn-primary' : ''}`}>
+                {a.text}
+              </Link>
+            ))}
+          </div>
           {install.length > 0 && (
-            <div>
+            <div className="install">
               <div className="terminal">
                 <div className="terminal-bar"><i /><i /><i /><span>up and running</span></div>
                 <pre>
@@ -54,26 +51,39 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
                 </pre>
               </div>
               {data.setupNote && (
-                <p className="install-note">{data.setupNote.text} <Link href={data.setupNote.link}>{data.setupNote.linkText} →</Link></p>
+                <p className="install-note">{bold(data.setupNote.text)} <Link href={data.setupNote.link}>{data.setupNote.linkText} →</Link></p>
               )}
               {data.installNote && (
-                <p className="install-note">{data.installNote.text} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
+                <p className="install-note">{bold(data.installNote.text)} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
               )}
             </div>
           )}
         </div>
+        <div>
+          <h2 className="kicker">{'// PARALLEL JOBS, NOT A QUEUE'}</h2>
+          <Diagram
+            {...fleet}
+            size="home"
+            note={data.fleetNote && <>{data.fleetNote.text} <Link href={data.fleetNote.link}>{data.fleetNote.linkText} →</Link></>}
+          />
+        </div>
       </section>
 
-      <section className="section" aria-labelledby="how-h">
-        <p className="kicker">{'// THE CI SYSTEM'}</p>
-        <h2 id="how-h" className="section-h">Parallel jobs, not a queue.</h2>
-        {data.fleetNote && <p className="muted">{data.fleetNote.text} <Link href={data.fleetNote.link}>{data.fleetNote.linkText} →</Link></p>}
-        <Diagram {...fleet} size="home" note={<>Host mode runs jobs on the Mac itself. Docker on a Mac needs <code>isolation: shared</code>.</>} />
+      <LaunchVideo />
+
+      <section className="section beside" aria-labelledby="isolation-h">
+        <div>
+          <p className="kicker">{'// HOW JOBS ARE ISOLATED'}</p>
+          <h2 id="isolation-h" className="section-h">What keeps jobs apart.</h2>
+          <p className="muted">
+            By default, <strong>each job has its own kernel</strong>. Docker jobs share one, so on a Mac they need <code>isolation: shared</code>.{' '}
+            <Link href="/guide/isolation">How isolation works →</Link>
+          </p>
+        </div>
+        <Diagram {...isolation} note={data.isolationNote && <Link href={data.isolationNote.link}>{data.isolationNote.linkText} →</Link>} />
       </section>
 
       <section className="section"><Banners /></section>
-
-      <LaunchVideo />
 
       <section className="section" aria-labelledby="what-h">
         <p className="kicker">{'// WHAT YOU GET'}</p>

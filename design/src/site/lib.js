@@ -85,12 +85,34 @@ function logoMark(parent, x, y, s, color) {
   const d = s * (36.5 / 64), sw = s * (3.5 / 64);
   return oval(parent, x + (s - d) / 2, y + (s - d) / 2, d, d, { stroke: P(color || K.a1), sw, name: "Ring" });
 }
+// one of the site's line icons (ICONS, from build.mjs) in an s x s box
+function icon(parent, name, x, y, s, color) {
+  const k = s / 24, cmds = ICONS[name], xs = [], ys = [];
+  cmds.forEach(([, ...q]) => { if (q.length) { xs.push(q.at(-2)); ys.push(q.at(-1)); } });
+  const mx = Math.min(...xs), my = Math.min(...ys), n2 = (n) => Math.round(n * k * 1000) / 1000;
+  const v = vec(parent, cmds.map(([c, ...q]) => [c, ...q.map((n, i) => n2(n - (i % 2 ? my : mx)))].join(" ")).join(" "), { name: name + " icon", stroke: P(color), sw: 1.75 * k, x: x + mx * k, y: y + my * k });
+  v.strokeCap = "ROUND"; v.strokeJoin = "ROUND"; return v;
+}
+// muted text with **bold** parts in the main text colour and [links] in the accent colour
+function rich(parent, s, x, y, o = {}) {
+  const runs = s.split(/(\*\*.+?\*\*|\[.+?\])/).filter(Boolean).map((r) => (r.startsWith("**") ? [r.slice(2, -2), "bold"] : r[0] === "[" ? [r.slice(1, -1), "link"] : [r]));
+  const t = text(parent, runs.map(([r]) => r).join(""), x, y, { color: K.mut, ...o }); let at = 0;
+  for (const [r, kind] of runs) {
+    const end = at + r.length;
+    if (kind) t.setRangeFills(at, end, [P(kind === "bold" ? K.tx : K.a1)]);
+    if (kind === "bold") t.setRangeFontName(at, end, { family: "Geist", style: "Bold" }); // Geist 600 on the site; only these faces are bundled
+    at = end;
+  }
+  return t;
+}
 function chip(parent, s, x, y, o = {}) {
   const c = o.color || K.a1; const wd = Math.ceil(s.length * (o.mono === false ? 7 : 7.4)) + 24;
   const f = frame(parent, "Chip", x, y, wd, 26, { r: 13, fill: P(c, 0.1), stroke: P(c, 0.35) });
-  if (o.dot) oval(f, 10, 10, 6, 6, { fill: P(o.dot), name: "dot" });
-  mono(f, s, o.dot ? 22 : 12, 6, { size: 12, color: c, weight: 500 });
-  if (o.dot) f.resize(wd + 12, 26);
+  const t = mono(f, s, 12, 6, { size: 12, color: c, weight: 500 });
+  if (o.dot) { // the dot, 6 apart from the text, centred together
+    f.resize(wd + 12, 26); t.x = (wd + 12 - t.width) / 2 + 6;
+    oval(f, t.x - 12, 10, 6, 6, { fill: P(o.dot), name: "dot" });
+  }
   return f;
 }
 // Platform label (website/platforms.ts). With `beside`, a heading's text node, it sits 14px to its right, centred on it.

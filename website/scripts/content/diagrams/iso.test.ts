@@ -12,7 +12,7 @@ const draw = (source: string, width: number) => renderIso(parseDiagram(source, '
 
 /** Every isometric drawing on the site, at the widths its page asks for. */
 const PICTURES: [name: string, source: string, widths: number[]][] = [
-  ['fleet', read('website/diagrams/fleet.mmd'), [WIDTHS.home, WIDTHS.docs, WIDTHS.phone]],
+  ['fleet', read('website/diagrams/fleet.mmd'), [WIDTHS.docs, WIDTHS.phone]],
   ['isolation', read('website/diagrams/isolation.mmd'), [WIDTHS.docs, WIDTHS.phone]],
   ['macOS guest', fence('docs/isolation/macOS-VM-runner-hardening.md'), [WIDTHS.docs, WIDTHS.phone]],
   ['Linux guest', fence('docs/isolation/linux-tart-runner-hardening.md'), [WIDTHS.docs, WIDTHS.phone]],

@@ -10,8 +10,7 @@
  *
  * An isometric drawing is placed by hand. `col` runs down to the right on screen and `row` down to the left; a node's are its
  * centre inside its zone, a zone's are where its own grid starts, and decimals are fine. `pcol`, `prow` and `pside` replace them
- * on a phone. Setting `wide=800` on the whole diagram uses the phone placement on anything narrower than 800px. `jobs=kinhin` on
- * the whole diagram sends small blocks along the links into that node, and shares them out evenly over the links out of it.
+ * on a phone. `jobs=kinhin` on the whole diagram sends small blocks along the links into that node, and shares them out evenly over the links out of it.
  */
 
 /** What a part of the system is. Each has its own colour tokens (--dg-<role>-top/-left/-right/-line in globals.css). */
@@ -87,8 +86,6 @@ export interface DiagramSpec {
   nodes: DiagramNode[]
   zones: DiagramZone[]
   edges: DiagramEdge[]
-  /** Isometric view: narrowest drawing that uses `col`/`row` rather than `pcol`/`prow`. Default 480. */
-  wide?: number
   /** Isometric view: the node that small moving jobs pass through, from each link into it to each link out of it in turn. */
   jobs?: string
   /** The fence as written. */
@@ -112,8 +109,8 @@ export interface Drawing {
   height: number
 }
 
-/** Inner widths the drawings are made for: the docs column, the homepage panel, and a 375px phone. */
-export const WIDTHS = { docs: 551, home: 1060, phone: 293 } as const
+/** Inner widths the drawings are made for: the docs column (the homepage's panels too) and a 375px phone. */
+export const WIDTHS = { docs: 551, phone: 293 } as const
 /** No text in a drawing may be smaller than this at the width it is made for. */
 export const MIN_TEXT = 12
 

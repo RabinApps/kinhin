@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "kinhin ○"
   text: "Every job in its own clean room, on your own machine."
-  tagline: "Run GitHub Actions, GitLab, Gitea and Forgejo jobs on your own Apple Silicon Mac. By default, each job gets a fresh VM or container, deleted when it ends. Free and open source."
+  tagline: "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac. By default, each gets a fresh VM or container. Free and open source."
   actions:
     - theme: brand
       text: Get started
@@ -12,28 +12,25 @@ hero:
     - theme: alt
       text: Why kinhin?
       link: /guide/why-kinhin
-    - theme: alt
-      text: CLI reference
-      link: /cli/commands
 
 isolationNote:
   link: /guide/isolation/overview#sandbox-users-on-the-host-tasks
   linkText: How sandboxed tasks run
 
 installNote:
-  text: "Also on Linux, as a preview: command line only, jobs run in Docker."
+  text: "**Also on Linux**, as a preview."
   link: /guide/install#linux-preview
-  linkText: Linux preview
+  linkText: Set it up on Linux
 
 # The line under "Parallel jobs, not a queue."
 fleetNote:
-  text: "Apple allows two macOS VMs per Mac at a time. Linux jobs are not limited that way."
+  text: "Apple allows two macOS VMs per Mac at a time."
   link: /how-many-macos-vms-can-run-at-once
-  linkText: How to run more macOS jobs
+  linkText: How to run more jobs
 
 # The line right under the install commands.
 setupNote:
-  text: "The default settings also need a one-time Softnet setup."
+  text: "**First time?** Softnet needs a one-time setup."
   link: /guide/quick-start
   linkText: Quick start
 

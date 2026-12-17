@@ -1,56 +1,24 @@
-'use client'
-import { useEffect, useState } from 'react'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { withBase } from '../lib/base'
+import { DOCS_VERSION } from '../lib/seo'
 
-// The videos are optional drop-ins: put <name>.mp4 (and <name>.webm, <name>-poster.png) in website/public/
-// (see docs/making-a-video.md). A video that is missing is left out, and with none the section shows nothing, so it
-// never renders a broken player. The probe runs in the browser; failures (offline, 404, a non-video response) hide it.
-const VIDEOS = [{ id: 'launch', label: 'What kinhin is' }]
-
-const exists = async (url: string): Promise<boolean> => {
-  try {
-    const r = await fetch(url, { method: 'HEAD' })
-    return r.ok && (r.headers.get('content-type') ?? '').startsWith('video/')
-  } catch {
-    return false
-  }
-}
-
+/**
+ * The launch video is an optional drop-in: launch.mp4, launch.webm and launch-poster.png in website/public/ (see
+ * docs/making-a-video.md). The build leaves the section out when the file is missing, and in a release snapshot, which is
+ * published without videos, so it never renders a broken player and nothing moves when it loads.
+ */
 export function LaunchVideo() {
-  const [clips, setClips] = useState<typeof VIDEOS>([])
-  const [on, setOn] = useState('launch')
-  useEffect(() => {
-    let live = true
-    Promise.all(VIDEOS.map(async (v) => ((await exists(withBase(`/${v.id}.mp4`))) ? v : null))).then((r) => {
-      const found = r.filter((v): v is (typeof VIDEOS)[number] => v !== null)
-      if (live) {
-        setClips(found)
-        if (found[0]) setOn(found[0].id)
-      }
-    })
-    return () => {
-      live = false
-    }
-  }, [])
-  if (!clips.length) return null
+  if (DOCS_VERSION || !existsSync(path.join(process.cwd(), 'public', 'launch.mp4'))) return null
   return (
     <section className="section" aria-labelledby="video-h">
       <p className="kicker">{'// LAUNCH VIDEO'}</p>
       <h2 id="video-h" className="section-h">Rebuilt from your repo, every release.</h2>
       <div className="video-frame">
-        {clips.length > 1 && (
-          <div className="video-tabs" role="tablist">
-            {clips.map((c) => (
-              <button key={c.id} type="button" role="tab" aria-selected={on === c.id} className={on === c.id ? 'on' : ''} onClick={() => setOn(c.id)}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <video key={on} controls loop playsInline preload="metadata" poster={withBase(`/${on}-poster.png`)}>
-          <source src={withBase(`/${on}.webm`)} type="video/webm" />
-          <source src={withBase(`/${on}.mp4`)} type="video/mp4" />
-          <a href={withBase(`/${on}.mp4`)}>Watch the kinhin video</a>
+        <video controls loop playsInline preload="metadata" poster={withBase('/launch-poster.png')}>
+          <source src={withBase('/launch.webm')} type="video/webm" />
+          <source src={withBase('/launch.mp4')} type="video/mp4" />
+          <a href={withBase('/launch.mp4')}>Watch the kinhin video</a>
         </video>
       </div>
     </section>
