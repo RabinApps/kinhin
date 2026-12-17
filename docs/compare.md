@@ -186,7 +186,7 @@ the other forges are not yet.
 
 **What kinhin lacks.** Everything a CI system itself provides: no server, UI, pipeline language or plugins of its own.
 Woodpecker also has Windows agents and Windows container support, and runs on Linux, FreeBSD and Windows servers. kinhin
-runs on an Apple Silicon Mac only and has no Windows runners.
+runs on an Apple Silicon Mac, with Linux as a preview, and has no Windows runners.
 
 **Pick Woodpecker when** you want a small, self-hosted CI server that you fully control, mostly for Linux or container
 workloads. **Pick kinhin when** you already use GitHub Actions or another supported forge and want parallel, clean Mac jobs
@@ -233,7 +233,8 @@ use is unusual. Apple's own terms also limit a Mac to two macOS VMs at once, whi
 An honest summary, with the roadmap for what is planned:
 
 - **No multi-Mac clustering or cloud burst.** One Mac is one fleet.
-- **Apple Silicon Mac hosts only.** No Intel Macs, Linux or Windows hosts.
+- **Apple Silicon Mac hosts first.** [Linux hosts](install.md#linux-preview) are a preview: command line only, with jobs in
+  Docker. No Intel Macs, and no Windows hosts except, untested, [through WSL](install.md#windows-through-wsl).
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
 - **Tasks and isolation tiers are unreleased** ([Tasks](tasks.md), [Isolation](isolation.md)), and they are only partly
   tested against hostile jobs.

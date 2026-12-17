@@ -125,6 +125,41 @@ Homebrew formula need the same libraries.
 `kinhin daemon install` writes a systemd user service. Tokens are kept in an owner-only file; see
 [Security](security.md#known-limits) for encrypting it.
 
+### Windows, through WSL
+
+There is no kinhin for Windows itself, but the Linux CLI should run inside
+[WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install), which is Linux in a virtual machine. **Nobody has tested
+this yet**, and on most PCs it uses the x86_64 build, which is not tested either. Jobs are Linux jobs in Docker: this does
+not give you Windows or macOS runners.
+
+1. In PowerShell, opened as administrator, install WSL and then restart Windows. This needs Windows 11, or Windows 10
+   version 2004 or later, and installs Ubuntu:
+
+   ```powershell
+   wsl --install
+   ```
+
+2. Give Ubuntu Docker in one of two ways, not both, because
+   [they can conflict](https://docs.docker.com/desktop/features/wsl/):
+   - Docker Desktop on Windows, with Ubuntu turned on under **Settings > Resources > WSL Integration**.
+   - [Docker Engine](https://docs.docker.com/engine/install/ubuntu/) installed inside Ubuntu.
+3. Stop WSL from shutting down when it looks idle. It does so after about 15 seconds, and a background service
+   [does not keep it running](https://learn.microsoft.com/en-us/windows/wsl/systemd), so the fleet would stop with it. Put
+   this in `%UserProfile%\.wslconfig` on Windows, then run `wsl --shutdown` in PowerShell:
+
+   ```ini
+   [general]
+   instanceIdleTimeout=-1
+   ```
+
+4. Open Ubuntu and carry on as on any Linux machine, with the two commands above. `kinhin daemon install` needs systemd,
+   which is on by default in the Ubuntu that `wsl --install` sets up. If `systemctl status` fails, add `systemd=true` under
+   `[boot]` in `/etc/wsl.conf` and run `wsl --shutdown` again.
+
+WSL does not start with Windows, so open Ubuntu once after each restart. It may use half of the PC's memory by default;
+change that with `memory` under `[wsl2]` in `.wslconfig`
+([all settings](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)).
+
 ## Installing Tart
 
 Tart runs the macOS runner VMs (and optional Linux VMs). The app's setup window installs it for you; from the terminal
