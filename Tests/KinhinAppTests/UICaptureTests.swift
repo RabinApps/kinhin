@@ -5,8 +5,8 @@ import XCTest
 @testable import KinhinKit
 @testable import kinhin_app
 
-/// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane and the setup
-/// wizard, in light, dark and right-to-left. It is how "Design first" step 4 (compare against the design) is done
+/// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane, the setup
+/// wizard and the Queue ETA help popover, in light, dark and right-to-left. It is how "Design first" step 4 (compare against the design) is done
 /// without launching the app; see CONTRIBUTING.md.
 ///
 /// Not a regression test: it asserts nothing and is skipped unless `KINHIN_CAPTURE_OUT` names a folder. Run it
@@ -93,6 +93,9 @@ final class UICaptureTests: MainWindowTestCase {
         }
         for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
             await captureWizard(variant)
+        }
+        for variant in variants where ["light", "dark"].contains(variant.tag) {
+            await captureETAHelp(variant)
         }
         for variant in variants where ["light", "dark", "rtl"].contains(variant.tag) {
             await captureSheets(variant)
@@ -322,6 +325,56 @@ final class UICaptureTests: MainWindowTestCase {
         }
     }
 
+    /// The Queue ETA info popover, rendered as its own window off screen (SwiftUI presents a popover in a separate
+    /// window). The host window is hidden and moved far off screen so the popover cannot show over the user's work.
+    private func captureETAHelp(_ variant: Variant) async {
+        guard onlyPages?.contains("fleet-eta-help") ?? true else { return }
+        let app = NSApplication.shared
+        let appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)!
+        let previousAppearance = app.appearance
+        app.appearance = appearance
+        defer { app.appearance = previousAppearance }
+        let host = NSHostingView(rootView: FleetETAHelp(isPresented: .constant(true)))
+        host.sizingOptions = []
+        let window = OffscreenTestWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.contentView = host
+        window.alphaValue = 0
+        let existing = Set(NSApplication.shared.windows.map { ObjectIdentifier($0) })
+        window.orderFrontRegardless()
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        defer {
+            let extras = NSApplication.shared.windows.filter {
+                $0 !== window && !existing.contains(ObjectIdentifier($0))
+            }
+            for extra in extras { extra.orderOut(nil) }
+            window.orderOut(nil)
+        }
+        window.layoutIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        await settle(0.5)
+        guard
+            let popover = NSApplication.shared.windows.first(where: {
+                $0 !== window && !existing.contains(ObjectIdentifier($0)) && $0.contentView != nil
+            }),
+            let content = popover.contentView
+        else { return }
+        let size = content.fittingSize
+        content.layoutSubtreeIfNeeded()
+        // The popover material is drawn by its window, not the hosting view; paint the capture's surface color.
+        content.wantsLayer = true
+        var background: CGColor?
+        appearance.performAsCurrentDrawingAppearance {
+            background = NSColor.controlBackgroundColor.cgColor
+        }
+        content.layer?.backgroundColor = background
+        await settle(0.3)
+        await snap(
+            content, window: popover, size: size, name: "fleet-eta-help-\(variant.tag)", variant: variant,
+            applyAppearance: false)
+    }
+
     /// Every sheet, rendered on its own (a sheet is a separate window, which an offscreen render of the main window
     /// does not include). Each is sized to its content.
     private func captureSheets(_ variant: Variant) async {
@@ -456,16 +509,20 @@ final class UICaptureTests: MainWindowTestCase {
 
     // MARK: - Rendering
 
-    private func layout(_ view: NSView, window: NSWindow, size: NSSize, variant: Variant) {
-        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+    private func layout(
+        _ view: NSView, window: NSWindow, size: NSSize, variant: Variant, applyAppearance: Bool = true
+    ) {
+        if applyAppearance { window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua) }
         view.userInterfaceLayoutDirection = variant.rightToLeft ? .rightToLeft : .leftToRight
         view.frame = NSRect(origin: .zero, size: size)
         window.layoutIfNeeded()
         view.layoutSubtreeIfNeeded()
     }
 
-    private func snap(_ view: NSView, window: NSWindow, size: NSSize, name: String, variant: Variant) async {
-        layout(view, window: window, size: size, variant: variant)
+    private func snap(
+        _ view: NSView, window: NSWindow, size: NSSize, name: String, variant: Variant, applyAppearance: Bool = true
+    ) async {
+        layout(view, window: window, size: size, variant: variant, applyAppearance: applyAppearance)
         await settle(0.6)
         view.layoutSubtreeIfNeeded()
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }

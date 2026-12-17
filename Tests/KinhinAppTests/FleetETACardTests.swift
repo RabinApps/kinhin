@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 
 @testable import KinhinKit
@@ -104,6 +106,68 @@ final class FleetETACardTests: XCTestCase {
         XCTAssertEqual(info.state, .ready)
         XCTAssertEqual(info.headline, "Queue is empty — nothing to clear")
         XCTAssertEqual(info.hint, "Mean 1m 18s · median 1m 12s · 8 job slots")
+    }
+
+    // MARK: - Info popover
+
+    func testInfoPopoverShowsTheExplanation() async throws {
+        _ = NSApplication.shared
+        var open = true
+        let binding = Binding(get: { open }, set: { open = $0 })
+        let host = NSHostingView(rootView: FleetETAHelp(isPresented: binding))
+        host.sizingOptions = []
+        let window = OffscreenTestWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.contentView = host
+        window.alphaValue = 0
+        let existing = Set(NSApplication.shared.windows.map { ObjectIdentifier($0) })
+        window.orderFrontRegardless()
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        defer {
+            let extras = NSApplication.shared.windows.filter {
+                $0 !== window && !existing.contains(ObjectIdentifier($0))
+            }
+            for extra in extras { extra.orderOut(nil) }
+            window.orderOut(nil)
+        }
+        window.layoutIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        try? await Task.sleep(for: .milliseconds(500))
+
+        var popoverWindow: NSWindow?
+        let deadline = ContinuousClock.now + .seconds(3)
+        while popoverWindow == nil, ContinuousClock.now < deadline {
+            popoverWindow = NSApplication.shared.windows.first {
+                $0 !== window && !existing.contains(ObjectIdentifier($0)) && $0.contentView != nil
+            }
+            if popoverWindow == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        let popover = try XCTUnwrap(popoverWindow, "the info popover did not open")
+        let content = try XCTUnwrap(popover.contentView)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(content.fittingSize.width, 300, "the popover is wide enough for its copy")
+        XCTAssertGreaterThan(content.fittingSize.height, 200, "the popover is tall enough for every paragraph")
+
+        let rep = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: rep)
+        let background = rep.colorAt(x: 2, y: 2)?.usingColorSpace(.sRGB)
+        var textPixels = 0
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 4) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 4) {
+                guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), let background else { continue }
+                let brightnessDelta = abs(color.brightnessComponent - background.brightnessComponent)
+                let alphaDelta = abs(color.alphaComponent - background.alphaComponent)
+                if brightnessDelta > 0.25 || alphaDelta > 0.5 { textPixels += 1 }
+            }
+        }
+        XCTAssertGreaterThan(textPixels, 100, "the popover draws its explanation text")
+    }
+
+    func testInfoPopoverContentFitsAtItsFixedWidth() {
+        let size = NSHostingView(rootView: FleetETAHelpPopover()).fittingSize
+        XCTAssertGreaterThan(size.width, 300)
+        XCTAssertGreaterThan(size.height, 200, "every paragraph has room in the popover")
     }
 
     func testControllerPollsEtaStatusWhileRunningAndClearsItWhenUnavailable() async {

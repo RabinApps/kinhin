@@ -5,6 +5,13 @@ import XCTest
 @testable import KinhinKit
 @testable import kinhin_app
 
+/// An NSWindow that stays at the offscreen frame it is given. Use it with alpha 0 for views that must present
+/// a child window (such as a popover) without showing anything on the user's screen.
+@MainActor
+final class OffscreenTestWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
 /// Records MainTabsWindowDelegate calls so window actions can be tested
 /// without touching a real engine, daemon, or NSApp.terminate.
 @MainActor
