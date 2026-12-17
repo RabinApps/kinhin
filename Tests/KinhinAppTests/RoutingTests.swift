@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 /// Advanced → Routing: the page must load when shown, and Add Route must
@@ -27,6 +28,7 @@ final class RoutingTests: XCTestCase {
     private func makeModel() -> RuntimesModel {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         return model
     }
 
@@ -75,7 +77,7 @@ final class RoutingTests: XCTestCase {
         let yaml = try String(contentsOf: configURL, encoding: .utf8)
         XCTAssertTrue(yaml.contains("acme/scripts"), yaml)
         XCTAssertTrue(yaml.contains("consent: true"), yaml)
-        let parsed = try ConfigLoader.parse(yaml)
+        let parsed = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertTrue(parsed.hostRoutesConfigured, "the written route must pass config validation")
     }
 
@@ -138,7 +140,7 @@ final class RoutingTests: XCTestCase {
         let yaml = try String(contentsOf: configURL, encoding: .utf8)
         // Exactly one route block for the pattern, and the file still parses.
         XCTAssertTrue(yaml.components(separatedBy: "acme/api").count - 1 <= 2, yaml)
-        _ = try ConfigLoader.parse(yaml)
+        _ = try ConfigLoader.parse(yaml, host: .macOS())
     }
 
     func testEmptyPatternIsRejectedInsideTheSheet() async throws {
@@ -222,10 +224,11 @@ final class RoutingTests: XCTestCase {
 
     func testRoutableRuntimes() throws {
         let plain = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\nlabels: [x]\n")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\nlabels: [x]\n", host: .macOS())
         XCTAssertEqual(RuntimesModel.routableRuntimes(in: plain), [.tart, .host])
         let both = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\nlabels: [x]\ncontainer:\n  image: i\ndocker:\n  image: i\n"
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\nlabels: [x]\ncontainer:\n  image: i\ndocker:\n  image: i\n",
+            host: .macOS()
         )
         XCTAssertEqual(RuntimesModel.routableRuntimes(in: both), [.tart, .appleContainer, .docker, .host])
     }

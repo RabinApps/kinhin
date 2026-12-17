@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `container.platform` and a pool's `platform` (#75, step 3): parsed and inherited like the other keys, and the
 /// cross-pool rules that keep jobs and bakes unambiguous.
@@ -16,7 +17,7 @@ final class ContainerPlatformConfigTests: XCTestCase {
         """
 
     private func parse(_ container: String) throws -> KinhinConfig {
-        try ConfigLoader.parse(Self.head + container)
+        try ConfigLoader.parse(Self.head + container, host: .macOS())
     }
 
     private func invalidMessage(_ container: String, file: StaticString = #filePath, line: UInt = #line) -> String {

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `placement:`: general `runs-on:` names that any target with room may serve, and nothing changing while it is off.
 final class PlacementTests: XCTestCase {
@@ -33,7 +34,7 @@ final class PlacementTests: XCTestCase {
     private let host = HostResources(logicalCores: 32, memoryGB: 128, freeDiskGB: 500, arm64: true)
 
     private func snapshot(_ extra: String = enabled) throws -> Router.Snapshot {
-        Router.Snapshot.make(config: try ConfigLoader.parse(Self.head + extra), host: host)
+        Router.Snapshot.make(config: try ConfigLoader.parse(Self.head + extra, host: .macOS()), host: host)
     }
 
     private func job(_ labels: [String]) -> ForgeJob {
@@ -69,7 +70,7 @@ final class PlacementTests: XCTestCase {
     func testReservedAndEmptySizesAreRejected() {
         for sizes in ["linux-big: { cpus: 2 }", "docker: { cpus: 2 }", "large: {}", "large: { cpus: 0 }"] {
             XCTAssertThrowsError(
-                try ConfigLoader.parse(Self.head + "placement:\n  sizes:\n    \(sizes)\n"), sizes)
+                try ConfigLoader.parse(Self.head + "placement:\n  sizes:\n    \(sizes)\n", host: .macOS()), sizes)
         }
     }
 

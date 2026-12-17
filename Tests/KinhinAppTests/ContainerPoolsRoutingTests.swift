@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 /// Advanced → Routing's Container pools: one card per named pool with what it resolves to and whether its image is
@@ -73,6 +74,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
     private func loadedModel(images: [String]? = ["kinhin-ci-linux:latest"]) async -> RuntimesModel {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.listContainerImages = { [unowned self] in
             listings += 1
             guard let images else { throw ConfigEditError.unsupported("container image list failed") }
@@ -207,7 +209,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         model.onChanged = { edits += 1 }
 
         model.setContainerPoolDefault(name: "big", on: true)
-        var container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        var container = try XCTUnwrap(ConfigLoader.parse(text(), host: .macOS()).container)
         XCTAssertTrue(container.pool(named: "big").isDefault, "the card writes default: true")
         XCTAssertEqual(container.defaultPool.name, "big", "the mark beats linux's one label")
         XCTAssertEqual(edits, 1)
@@ -215,7 +217,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         XCTAssertEqual(model.containerPoolRows.first { $0.id == "big" }?.isMarked, true, "the card follows the file")
 
         model.setContainerPoolDefault(name: "big", on: false)
-        container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        container = try XCTUnwrap(ConfigLoader.parse(text(), host: .macOS()).container)
         XCTAssertFalse(container.pool(named: "big").isDefault, "cleared")
         XCTAssertFalse(try text().contains("default:"), "the key is left out, not written as default: false")
         XCTAssertEqual(container.defaultPool.name, "linux", "no mark: the fewest-labels rule decides again")
@@ -226,7 +228,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         try write(Self.markedDefault)
         let model = await loadedModel()
         model.setContainerPoolDefault(name: "linux", on: true)
-        let container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        let container = try XCTUnwrap(ConfigLoader.parse(text(), host: .macOS()).container)
         XCTAssertTrue(container.pool(named: "linux").isDefault)
         XCTAssertFalse(container.pool(named: "big").isDefault, "one pool is the default: the mark moves")
         XCTAssertEqual(container.defaultPool.name, "linux")
@@ -294,7 +296,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         model.confirmContainerPool(draft)
         XCTAssertNil(model.containerPoolOffer, "the sheet closes after a successful write")
         XCTAssertEqual(edits, 1)
-        let container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        let container = try XCTUnwrap(ConfigLoader.parse(text(), host: .macOS()).container)
         XCTAssertEqual(container.pools.map(\.name), ["big", "gpu", "linux"])
         XCTAssertEqual(container.pool(named: "gpu").cpus, 3)
         XCTAssertEqual(container.pool(named: "gpu").memoryGB, 7, "a blank field inherits the section's value")
@@ -347,7 +349,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         draft.cpus = "6"
         model.confirmContainerPool(draft)
         XCTAssertNil(model.containerPoolOffer, model.sheetProblem)
-        let container = try XCTUnwrap(ConfigLoader.parse(text()).container)
+        let container = try XCTUnwrap(ConfigLoader.parse(text(), host: .macOS()).container)
         XCTAssertEqual(container.pools.map(\.name), ["large", "linux"], "renamed in place")
         XCTAssertEqual(container.pool(named: "large").cpus, 6)
         XCTAssertEqual(container.pool(named: "large").fleetLabels, false)
@@ -367,7 +369,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
 
         removalAnswer = true
         model.removeContainerPool(name: "big")
-        XCTAssertEqual(try ConfigLoader.parse(text()).container?.pools.map(\.name), ["linux"])
+        XCTAssertEqual(try ConfigLoader.parse(text(), host: .macOS()).container?.pools.map(\.name), ["linux"])
     }
 
     // MARK: - Image listing
@@ -403,6 +405,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let gate = ListingGate()
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.listContainerImages = {
             await gate.wait()
             return ["kinhin-ci-linux:latest"]
@@ -421,6 +424,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let gate = ListingGate()
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.listContainerImages = { [unowned self] in
             listings += 1
             if listings == 1 {

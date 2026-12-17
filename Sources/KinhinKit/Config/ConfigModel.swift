@@ -100,6 +100,9 @@ public struct KinhinConfig: Sendable, Equatable {
     /// Per-repo/per-workflow runtime routing (nil → the legacy single-pool
     /// behavior: every VM uses the engine's one runtime and fleet labels).
     public var runtimes: RuntimeConfig?
+    /// Whether the host this config was parsed for runs Tart. `ConfigLoader.parse(_:host:)` sets it; a config built
+    /// by hand describes a Mac, as the fixtures and the template do.
+    public var hostRunsTart: Bool = true
     /// Host path to a script baked into the base image by
     /// `kinhin image prepare` (after the runner agents install) — the place
     /// for toolchains every runner VM should boot with (Go, Rust, a JDK…).

@@ -61,7 +61,7 @@ enum AuthCommand {
         let supplied = try suppliedToken(args, environment: environment)
         let account = AccountConfig(name: name, forge: forge, scope: scope, instance: flag("--instance", in: args))
         do {
-            try AccountsConfigEditor.add(account, to: environment.configURL)
+            try AccountsConfigEditor.add(account, to: environment.configURL, host: environment.host)
         } catch {
             try environment.fail(error.localizedDescription)
         }
@@ -160,7 +160,7 @@ enum AuthCommand {
             )
         }
         do {
-            try AccountsConfigEditor.remove(name: name, at: environment.configURL)
+            try AccountsConfigEditor.remove(name: name, at: environment.configURL, host: environment.host)
         } catch {
             try environment.fail(error.localizedDescription)
         }

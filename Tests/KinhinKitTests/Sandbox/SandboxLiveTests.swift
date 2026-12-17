@@ -1,15 +1,17 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Runs a real sandboxed command. Skipped unless the pinned `srt`, Node and ripgrep are installed;
 /// `KINHIN_SRT=/path/to/srt` points at an `srt` that is not on PATH.
 final class SandboxLiveTests: XCTestCase {
     func testASandboxedTaskCannotWriteOrReadOutsideItsRun() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
 
@@ -25,7 +27,8 @@ final class SandboxLiveTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }  // scratch directory
 
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
+            workRoot: workRoot)
         let task = TaskDefinition(
             name: "live",
             run: """
@@ -56,9 +59,10 @@ final class SandboxLiveTests: XCTestCase {
 
     func testASandboxedTaskCanCloneAndCommitButNotInstallHooks() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
 
@@ -75,7 +79,7 @@ final class SandboxLiveTests: XCTestCase {
         let before = try Data(contentsOf: sourceConfig)
 
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements),
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
             workRoot: base.appendingPathComponent("work root", isDirectory: true))
         let task = TaskDefinition(
             name: "live",
@@ -106,15 +110,17 @@ final class SandboxLiveTests: XCTestCase {
     /// temp directory, which this profile reads, `srt` would deny the run along with the other runs.
     func testTheXcodeProfileBuildsAPackage() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
         let workRoot = URL(fileURLWithPath: "/tmp/kinhin-live-\(UUID().uuidString.prefix(8))", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: workRoot) }  // scratch directory
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
+            workRoot: workRoot)
         let task = TaskDefinition(
             name: "live",
             run: """
@@ -138,16 +144,18 @@ final class SandboxLiveTests: XCTestCase {
 
     func testCancellingEndsTheTasksChildProcesses() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        let requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        let requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, tools) = try await requirements.probe()
         try XCTSkipUnless(tools != nil, "sandbox requirements not installed: \(checks)")
         let workRoot = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin live \(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: workRoot) }  // scratch directory
         let executor = SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements), workRoot: workRoot)
+            launcher: SrtLauncher(requirements: requirements, host: SandboxHost.current(host: .macOS())),
+            workRoot: workRoot)
         // The child holds the output pipe: unless the whole group ends, the stream never finishes.
         let task = TaskDefinition(name: "live", run: "echo up; sleep 60; echo late", isolation: .shared)
         let execution = try await executor.start(

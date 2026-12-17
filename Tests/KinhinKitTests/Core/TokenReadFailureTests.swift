@@ -20,7 +20,7 @@ final class TokenReadFailureTests: XCTestCase {
               - {name: work, forge: github, scope: bigco}
             labels: [x]
 
-            """)
+            """, host: .macOS())
     }
 
     // MARK: - Store
@@ -97,7 +97,7 @@ final class TokenReadFailureTests: XCTestCase {
             tartList: [],
             config: .loaded(githubConfig()),
             accountTokensStored: ["github": false],
-            tokenReadFailures: failures
+            tokenReadFailures: failures, hostOS: .macOS
         ).compute()
     }
 

@@ -11,7 +11,7 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
     /// A task of this name is already in the config.
     case duplicateTask(String)
     /// The requested runtime cannot provide the requested isolation. Fails closed: the task is never run on the host instead.
-    case isolationUnavailable(TaskIsolation)
+    case isolationUnavailable(TaskIsolation, isMacOSHost: Bool)
     /// A `secrets:` reference names a Keychain item that is not stored.
     case secretMissing(env: String, item: String)
     /// Several `secrets:` references name Keychain items that are not stored.
@@ -38,8 +38,8 @@ public enum TaskError: LocalizedError, Equatable, Codable, Sendable {
         case .invalidTimeZone(let name): return "unknown time zone '\(name)': use an IANA name such as Europe/London"
         case .unknownTask(let name): return "no task named '\(name)' (tasks: in the config)"
         case .duplicateTask(let name): return "a task named '\(name)' already exists"
-        case .isolationUnavailable(let isolation):
-            guard HostPlatform.hasMacRuntimes else {
+        case .isolationUnavailable(let isolation, let isMacOSHost):
+            guard isMacOSHost else {
                 return
                     "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, "
                     + "or isolation: shared with runtime: sandboxed"

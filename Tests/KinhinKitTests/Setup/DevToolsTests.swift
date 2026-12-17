@@ -76,7 +76,7 @@ final class DevToolsTests: XCTestCase {
         let state = try await makeProbe(
             receipt: receipt("27.0.0.0.1234"),
             productVersion: "27.0"
-        ).check()
+        ).check(host: .macOS())
         XCTAssertEqual(state, .ok(version: "27.0.0"))
         XCTAssertTrue(state.isOK)
     }
@@ -86,7 +86,7 @@ final class DevToolsTests: XCTestCase {
         let state = try await makeProbe(
             receipt: receipt("26.6.0.0.1781586589"),
             productVersion: "27.0"
-        ).check()
+        ).check(host: .macOS())
         XCTAssertEqual(state, .outdated(version: "26.6.0", macOSVersion: "27.0"))
         XCTAssertFalse(state.isOK)
         XCTAssertTrue(state.detail.contains("Homebrew will refuse"))
@@ -95,9 +95,10 @@ final class DevToolsTests: XCTestCase {
     /// Apple ships CLT per macOS release line, not per patch: CLT 27.0.0 is
     /// current for macOS 27.0.1 (seen live), so doctor must not call it outdated.
     func testPatchOnlyGapBehindMacOSIsStillOK() async throws {
-        let state = try await makeProbe(receipt: receipt("27.0.0.0.1234"), productVersion: "27.0.1").check()
+        let state = try await makeProbe(receipt: receipt("27.0.0.0.1234"), productVersion: "27.0.1").check(
+            host: .macOS())
         XCTAssertEqual(state, .ok(version: "27.0.0"))
-        let minor = try await makeProbe(receipt: receipt("27.0.0.0.1234"), productVersion: "27.1").check()
+        let minor = try await makeProbe(receipt: receipt("27.0.0.0.1234"), productVersion: "27.1").check(host: .macOS())
         XCTAssertEqual(minor, .outdated(version: "27.0.0", macOSVersion: "27.1"), "a minor gap still blocks")
         XCTAssertEqual(CLTProbe.releaseLine("27.0.1"), "27.0")
     }
@@ -105,7 +106,7 @@ final class DevToolsTests: XCTestCase {
     func testMissingReceiptMeansMissing() async throws {
         let state = try await makeProbe(
             receipt: ShellResult(exitCode: 1, stdout: "", stderr: "No receipt for com.apple.pkg.CLTools_Executables")
-        ).check()
+        ).check(host: .macOS())
         XCTAssertEqual(state, .missing)
         XCTAssertFalse(state.isOK)
     }
@@ -114,7 +115,7 @@ final class DevToolsTests: XCTestCase {
         let state = try await makeProbe(
             receipt: receipt("27.0.0.0.0"),
             selected: ShellResult(exitCode: 0, stdout: "error: unable to get active developer directory\n", stderr: "")
-        ).check()
+        ).check(host: .macOS())
         XCTAssertEqual(state, .unselected)
         XCTAssertFalse(state.isOK)
     }
@@ -127,7 +128,7 @@ final class DevToolsTests: XCTestCase {
             }
         }
         do {
-            _ = try await CLTProbe(shell: CancellingShell(), osVersion: { "27.0" }).check()
+            _ = try await CLTProbe(shell: CancellingShell(), osVersion: { "27.0" }).check(host: .macOS())
             XCTFail("a cancelled probe must not read as missing")
         } catch {
             XCTAssertTrue(error is CancellationError)
@@ -137,7 +138,7 @@ final class DevToolsTests: XCTestCase {
     func testMalformedReceiptMeansMissing() async throws {
         let state = try await makeProbe(
             receipt: ShellResult(exitCode: 0, stdout: "package-id: com.apple.pkg.CLTools_Executables\n", stderr: "")
-        ).check()
+        ).check(host: .macOS())
         XCTAssertEqual(state, .missing)
     }
 
@@ -165,7 +166,7 @@ final class DevToolsTests: XCTestCase {
                 TartVM(name: "tahoe-base", source: "ghcr.io/cirruslabs/macos-tahoe-base:latest", status: "suspended")
             ],
             config: .loaded(cfg),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let cltRow = status.checks.first { $0.id == "clt" }

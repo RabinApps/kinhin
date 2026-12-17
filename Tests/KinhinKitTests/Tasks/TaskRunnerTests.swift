@@ -236,7 +236,7 @@ final class TaskRunnerTests: XCTestCase {
     }
 
     func testAnIsolationRefusalIsNotRetried() async throws {
-        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict)))
+        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict, isMacOSHost: true)))
         let record = await harness(executor).runner.run(task { $0.retries = 3 }, trigger: .manual)
         XCTAssertEqual(record.status, .failed)
         XCTAssertEqual(executor.requests.count, 1)

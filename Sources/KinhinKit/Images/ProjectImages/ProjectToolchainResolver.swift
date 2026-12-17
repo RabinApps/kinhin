@@ -15,7 +15,7 @@ struct ProjectResolution: Sendable, Equatable {
     let toolchains: KinhinConfig.ToolchainsConfig?
     let source: Source
     /// The job's repository when it shares the download cache (the cache and the image are then its own); nil = no cache.
-    let cacheRepository: String?
+    let cacheRepository: CacheRepository?
     /// Set when a repo file was present but unusable; the job falls back.
     let warning: String?
 
@@ -45,11 +45,14 @@ enum ProjectToolchainResolver {
     ///     PR the caller passes the base repo's default-branch file, never
     ///     the fork's own.
     ///   - isFork: fork PRs never mount the host cache.
+    ///   - server: the forge's server (`CacheRepository.server(of:)`), which a cache belongs to with the repository.
     static func resolve(
-        repository: String?, projects: [KinhinConfig.ProjectConfig], repoFile: Data?, isFork: Bool = false
+        repository: String?, server: String, projects: [KinhinConfig.ProjectConfig], repoFile: Data?,
+        isFork: Bool = false
     ) -> ProjectResolution {
         guard let repository, let project = project(for: repository, in: projects) else { return .global }
-        let cacheRepository = project.shareCache == true && !isFork ? repository : nil
+        let cacheRepository =
+            project.shareCache == true && !isFork ? CacheRepository(server: server, name: repository) : nil
         var warning: String?
         if project.repoFile, let repoFile {
             do {

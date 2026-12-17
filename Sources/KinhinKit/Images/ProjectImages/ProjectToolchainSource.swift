@@ -41,7 +41,8 @@ actor ProjectToolchainSource {
             }
         }
         let resolution = ProjectToolchainResolver.resolve(
-            repository: repository, projects: projects, repoFile: file, isFork: job.isUntrusted)
+            repository: repository, server: CacheRepository.server(of: forge.credentials), projects: projects,
+            repoFile: file, isFork: job.isUntrusted)
         guard let fetchWarning else { return resolution }
         return ProjectResolution(
             toolchains: resolution.toolchains, source: resolution.source, cacheRepository: resolution.cacheRepository,

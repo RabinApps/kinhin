@@ -39,7 +39,7 @@ public enum TartError: LocalizedError {
             return
                 "tart not found at '\(path)'. Install it with: \(TartHealthProbe.installCommand)"
         case .commandFailed(let what, let stderr):
-            return "tart \(what) failed: \(stderr.prefix(400))"
+            return "tart \(what) failed: \(LogRedactor.head(stderr, limit: 400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
         case .hostKeyNotPinned(let vm):
@@ -393,16 +393,16 @@ extension KinhinConfig {
 
     /// True when the fleet can start on this host: tart is installed, or a
     /// Linux runtime is configured to run instead.
-    public func canRunOnThisHost() -> Bool {
-        guard RuntimeID.tart.runsOnThisHost else { return docker != nil }
+    public func canRunOnThisHost(host: HostFacts = .current()) -> Bool {
+        guard RuntimeID.tart.isAvailable(on: host) else { return docker != nil }
         return TartController.isInstalled(configuredPath: tartPath) || hasLinuxRuntime
     }
 
     /// The tart handle for an engine: the real controller when tart is
     /// installed, an inert stand-in for Linux-only fleets, else the usual
     /// "tart not found" error.
-    public func makeTartControlling() throws -> TartControlling {
-        guard RuntimeID.tart.runsOnThisHost else { return UnavailableTart() }
+    public func makeTartControlling(host: HostFacts = .current()) throws -> TartControlling {
+        guard RuntimeID.tart.isAvailable(on: host) else { return UnavailableTart() }
         if TartController.isInstalled(configuredPath: tartPath) {
             let softnet = tartSoftnet == true
             // Fail at start-up rather than at the first job: with isolation

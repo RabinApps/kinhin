@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `toolchains:` on a bake target: what the loader accepts and refuses, the `runs-on:` labels it derives, how jobs are
 /// routed by them, and that the editors, the migrator and the stored records carry it.
@@ -9,7 +10,7 @@ final class ToolchainTargetsTests: XCTestCase {
 
     private func message(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: .macOS())
             XCTFail("expected the config to be rejected", file: file, line: line)
             return ""
         } catch {
@@ -39,7 +40,7 @@ final class ToolchainTargetsTests: XCTestCase {
             docker:
               image: ci-docker
               toolchains: {specs: ["node@22"]}
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4"])
         XCTAssertEqual(cfg.images.first?.advertisedLabels, ["trimtest", "trimtest-v0-1-6"])
         XCTAssertEqual(cfg.images.first?.toolchains?.releases?["trimtest"]?.checksum, checksum)
@@ -109,7 +110,8 @@ final class ToolchainTargetsTests: XCTestCase {
     func testWrittenLabelsInsideTheFleetLabelsAreRefusedEvenWithToolchains() {
         XCTAssertThrowsError(
             try ConfigLoader.parse(
-                "labels: [build]\nimages: [{name: ci, labels: [build], toolchains: {specs: [\"go@1.23.4\"]}}]"))
+                "labels: [build]\nimages: [{name: ci, labels: [build], toolchains: {specs: [\"go@1.23.4\"]}}]",
+                host: .macOS()))
     }
 
     func testOneDerivedFleetLabelIsEnoughToRefuseAnUnlabelledImage() {
@@ -117,23 +119,23 @@ final class ToolchainTargetsTests: XCTestCase {
             "labels: [go]\nimages: [{name: ci, toolchains: {specs: [\"go@1.23.4\"]}}]",
             "labels: [go]\ntoolchains: {specs: [\"go@1.23.4\"]}",
         ] {
-            XCTAssertThrowsError(try ConfigLoader.parse(yaml), yaml)
+            XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS()), yaml)
         }
     }
 
     func testAnImageRefusesAVersionItsInstallerIgnores() {
-        XCTAssertThrowsError(try ConfigLoader.parse("toolchains: {specs: [\"dotnet@8.0.100\"]}"))
-        XCTAssertNoThrow(try ConfigLoader.parse("toolchains: {specs: [dotnet]}"))
+        XCTAssertThrowsError(try ConfigLoader.parse("toolchains: {specs: [\"dotnet@8.0.100\"]}", host: .macOS()))
+        XCTAssertNoThrow(try ConfigLoader.parse("toolchains: {specs: [dotnet]}", host: .macOS()))
         XCTAssertNoThrow(
-            try ConfigLoader.parse("projects: [{pattern: a/b, toolchains: {specs: [\"dotnet@8\"]}}]"))
+            try ConfigLoader.parse("projects: [{pattern: a/b, toolchains: {specs: [\"dotnet@8\"]}}]", host: .macOS()))
     }
 
     func testAnIgnoredVersionIsJudgedOnTheImagesOwnPlatform() {
         // awscli is a Homebrew formula on macOS and a mise tool on Linux.
-        XCTAssertThrowsError(try ConfigLoader.parse("toolchains: {specs: [\"awscli@2.15.0\"]}"))
-        XCTAssertNoThrow(try ConfigLoader.parse("toolchains: {specs: [\"awscli@latest\"]}"))
+        XCTAssertThrowsError(try ConfigLoader.parse("toolchains: {specs: [\"awscli@2.15.0\"]}", host: .macOS()))
+        XCTAssertNoThrow(try ConfigLoader.parse("toolchains: {specs: [\"awscli@latest\"]}", host: .macOS()))
         XCTAssertNoThrow(
-            try ConfigLoader.parse("container: {image: ci, toolchains: {specs: [\"awscli@2.15.0\"]}}"))
+            try ConfigLoader.parse("container: {image: ci, toolchains: {specs: [\"awscli@2.15.0\"]}}", host: .macOS()))
     }
 
     func testOnlyTheFirstListedVersionOfAToolIsLabelled() {
@@ -144,7 +146,7 @@ final class ToolchainTargetsTests: XCTestCase {
     func testAnEmptyToolchainsBlockSharesAnImageWithNone() {
         XCTAssertNoThrow(
             try ConfigLoader.parse(
-                "container: {image: ci, pools: {a: {labels: [a]}, b: {labels: [b], toolchains: {}}}}"))
+                "container: {image: ci, pools: {a: {labels: [a]}, b: {labels: [b], toolchains: {}}}}", host: .macOS()))
     }
 
     func testImagesMayShareWrittenLabelsWhenToolchainsTellThemApart() throws {
@@ -153,7 +155,7 @@ final class ToolchainTargetsTests: XCTestCase {
             images:
               - {name: a, labels: [build], toolchains: {specs: ["go@1.22.0"]}}
               - {name: b, labels: [build], toolchains: {specs: ["go@1.23.4"]}}
-            """)
+            """, host: .macOS())
         XCTAssertEqual(ImageRouting.image(for: ["build", "go-1-23-4"], in: cfg.images)?.name, "b")
     }
 
@@ -166,7 +168,7 @@ final class ToolchainTargetsTests: XCTestCase {
                   labels: [go]
                   pools:
                     a: {toolchains: {specs: ["go@1.23.4"]}}
-                """))
+                """, host: .macOS()))
     }
 
     func testOnlyVersionedCatalogEntriesInstalledOnThePlatformAreLabelled() {
@@ -202,10 +204,10 @@ final class ToolchainTargetsTests: XCTestCase {
                   releases:
                     trimtest: {checksum: "\(checksum)", base_url: "https://mirror.example/releases"}
             """
-        let before = try ConfigLoader.parse(yaml)
+        let before = try ConfigLoader.parse(yaml, host: .macOS())
         let rewritten = try ImagesConfigEditor.replaceSection(in: yaml, with: before.images)
         XCTAssertFalse(rewritten.contains("trimtest-v0-1-6"), rewritten)
-        XCTAssertEqual(try ConfigLoader.parse(rewritten).images, before.images)
+        XCTAssertEqual(try ConfigLoader.parse(rewritten, host: .macOS()).images, before.images)
     }
 
     func testAPoolRewriteKeepsItsToolchains() {
@@ -218,7 +220,7 @@ final class ToolchainTargetsTests: XCTestCase {
     func testTheMigratorMovesOnlyTheCachePolicyOut() throws {
         let migration = try ConfigMigrator.migrate(
             "toolchains:\n  specs: [\"go@1.23.4\"]\n  cache:\n    max_gb: 5\n")
-        let cfg = try ConfigLoader.parse(migration.yaml)
+        let cfg = try ConfigLoader.parse(migration.yaml, host: .macOS())
         XCTAssertEqual(cfg.toolchains?.specs, ["go@1.23.4"])
         XCTAssertEqual(cfg.toolchainCache?.maxGB, 5)
         XCTAssertTrue(try ConfigMigrator.migrate("toolchains: {specs: [uv]}\n").changes.isEmpty)

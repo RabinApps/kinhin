@@ -1,19 +1,48 @@
 import Foundation
 
+/// The operating system a host runs. It decides which runtimes the host can run.
+public enum HostOS: Sendable, Equatable {
+    case macOS
+    case linux
+
+    /// The OS of this machine. A Linux debug build can say macOS through the interim hook in `HostPlatform`.
+    public static var current: HostOS { HostPlatform.hasMacRuntimes ? .macOS : .linux }
+}
+
+/// The CPU architecture of a host.
+public enum HostArch: Sendable, Equatable {
+    case arm64
+    case x86_64
+}
+
 /// The host facts an install option's requirements are judged against.
 public struct HostFacts: Sendable {
-    let arm64: Bool
+    public let os: HostOS
+    public let arch: HostArch
     let memoryGB: Int
     let osVersion: OperatingSystemVersion
 
-    init(arm64: Bool, memoryGB: Int, osVersion: OperatingSystemVersion) {
-        self.arm64 = arm64
+    /// Apple silicon. The install rules read it as a flag.
+    var arm64: Bool { arch == .arm64 }
+
+    public init(os: HostOS, arch: HostArch, memoryGB: Int, osVersion: OperatingSystemVersion) {
+        self.os = os
+        self.arch = arch
         self.memoryGB = memoryGB
         self.osVersion = osVersion
     }
 
-    init(resources: HostResources, osVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) {
-        self.init(arm64: resources.arm64, memoryGB: resources.memoryGB, osVersion: osVersion)
+    /// Facts of a Mac, given as its Apple silicon flag.
+    init(arm64: Bool, memoryGB: Int, osVersion: OperatingSystemVersion) {
+        self.init(os: .macOS, arch: arm64 ? .arm64 : .x86_64, memoryGB: memoryGB, osVersion: osVersion)
+    }
+
+    init(
+        resources: HostResources, os: HostOS = HostOS.current,
+        osVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+    ) {
+        self.init(
+            os: os, arch: resources.arm64 ? .arm64 : .x86_64, memoryGB: resources.memoryGB, osVersion: osVersion)
     }
 
     public static func current() -> HostFacts { HostFacts(resources: ResourceProbe().snapshot()) }
@@ -100,7 +129,7 @@ public enum HostRequirements {
     /// Why none of a tool's install options can run here, or nil when at
     /// least one can.
     public static func blockingReason(for tool: InstallableTool, on host: HostFacts) -> String? {
-        let verdicts = RuntimeInstaller.options(for: tool).map { verdict(for: $0, on: host) }
+        let verdicts = RuntimeInstaller.options(for: tool, host: host).map { verdict(for: $0, on: host) }
         guard !verdicts.isEmpty, verdicts.allSatisfy(\.isUnsupported) else { return nil }
         return verdicts.compactMap(\.reason).first
     }
@@ -108,7 +137,7 @@ public enum HostRequirements {
     /// The options worth offering on this host: unsupported ones are dropped,
     /// and a limited one carries its warning in its detail.
     public static func offeredOptions(for tool: InstallableTool, on host: HostFacts) -> [InstallOption] {
-        RuntimeInstaller.options(for: tool).compactMap { option in
+        RuntimeInstaller.options(for: tool, host: host).compactMap { option in
             switch verdict(for: option, on: host) {
             case .supported:
                 return option

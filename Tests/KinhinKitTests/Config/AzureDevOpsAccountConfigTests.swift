@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `forge: azuredevops` entries in `accounts:`.
 final class AzureDevOpsAccountConfigTests: XCTestCase {
@@ -10,7 +11,7 @@ final class AzureDevOpsAccountConfigTests: XCTestCase {
             labels: [macos]
             accounts:
             \(account)
-            """)
+            """, host: .macOS())
     }
 
     func testOrganizationURLAndPool() throws {

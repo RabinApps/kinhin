@@ -49,7 +49,8 @@ public struct ProjectToolchainsOverview: Sendable, Equatable {
 
     /// One row per `projects:` entry in declaration order, then the default row.
     public static func build(config: KinhinConfig, images: [ProjectImageRecord]) -> ProjectToolchainsOverview {
-        func imageName(_ toolchains: KinhinConfig.ToolchainsConfig, _ cacheRepository: String? = nil) -> String {
+        func imageName(_ toolchains: KinhinConfig.ToolchainsConfig, _ cacheRepository: CacheRepository? = nil) -> String
+        {
             let key = ToolchainImageKey.make(
                 toolchains: toolchains, base: config.image, platform: .macOS, cacheRepository: cacheRepository)
             return ToolchainImageKey.imageName(base: config.image, key: key)
@@ -58,9 +59,10 @@ public struct ProjectToolchainsOverview: Sendable, Equatable {
         /// repository it covers has to itself because the project shares the cache.
         func serves(_ image: ProjectImageRecord, _ project: KinhinConfig.ProjectConfig) -> Bool {
             guard let fallback = project.toolchains else { return false }
-            guard let repository = image.cacheRepository else { return image.name == imageName(fallback) }
+            guard let repository = image.cacheOwner else { return image.name == imageName(fallback) }
             return image.name == imageName(fallback, repository)
-                && ProjectToolchainResolver.project(for: repository, in: config.projects)?.pattern == project.pattern
+                && ProjectToolchainResolver.project(for: repository.name, in: config.projects)?.pattern
+                    == project.pattern
         }
         var claimed: Set<String> = []
         var rows: [ProjectToolchainsRow] = config.projects.map { project in

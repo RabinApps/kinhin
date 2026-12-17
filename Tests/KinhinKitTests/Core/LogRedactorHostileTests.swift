@@ -143,6 +143,60 @@ final class LogRedactorHostileTests: XCTestCase {
         XCTAssertTrue(LogRedactor.redact(cut).contains("unprefixed0secret0va"))
     }
 
+    /// Every error that quotes a tool's output, with a secret across the place where it cuts.
+    func testErrorsMaskAToolsOutputBeforeCuttingIt() {
+        let secret = "unprefixed0secret0value0of0some0length"
+        LogRedactor.registerSecret(secret)
+        let errors: [(String, Int, (String) -> String)] = [
+            ("tart", 400, { TartError.commandFailed(what: "run", stderr: $0).localizedDescription }),
+            ("container", 400, { ContainerManagerError.commandFailed(what: "run", stderr: $0).localizedDescription }),
+            ("engine", 300, { EngineError.registrationFailed(vm: "v", stderr: $0).localizedDescription }),
+            ("watch", 300, { RuntimeWatchError.registrationFailed(vm: "v", stderr: $0).localizedDescription }),
+            ("installer", 500, { summarize("error: " + $0) }),
+            (
+                "tart health", 200,
+                { TartHealthProbe.classifyFailure(ShellResult(exitCode: 1, stdout: "", stderr: $0)) ?? "" }
+            ),
+        ]
+        for (name, limit, message) in errors {
+            for lead in stride(from: limit - 50, through: limit + 5, by: 1) {
+                let shown = message(String(repeating: ".", count: lead) + secret + " and more")
+                XCTAssertTrue(shown.contains("....."), "control: \(name) quotes the output")
+                XCTAssertFalse(shown.contains("unpre"), "\(name) at \(lead): \(shown.suffix(60))")
+            }
+        }
+    }
+
+    /// The end of the output: a cut leaves the secret's last characters.
+    func testAFailuresExcerptIsMaskedBeforeItIsCut() {
+        let secret = "unprefixed0secret0value0of0some0length"
+        LogRedactor.registerSecret(secret)
+        for after in stride(from: 640, through: 705, by: 1) {
+            let stderr = String(repeating: "x", count: 300) + secret + String(repeating: ".", count: after)
+            let shown = ShellResult(exitCode: 1, stdout: "", stderr: stderr).failureExcerpt
+            XCTAssertFalse(shown.contains("length") || shown.contains("gth."), "\(after): \(shown.prefix(60))")
+            XCTAssertTrue(shown.hasSuffix("..."))
+            XCTAssertFalse(LogRedactor.tail(stderr, limit: 700).contains("gth."), "\(after)")
+        }
+        XCTAssertTrue(
+            String(("xx" + secret + String(repeating: ".", count: 690)).suffix(700)).contains("length"),
+            "control: cut first, the end of the secret is left")
+    }
+
+    /// Only the end of a long output is read, and it must not start inside a secret.
+    func testTheEndOfAHugeOutputShowsNoPieceOfASecret() {
+        let secret = "start-" + String(repeating: "z", count: 5000) + "-finish"
+        LogRedactor.registerSecret(secret)
+        for separator in [" ", "\n"] {
+            let text = String(repeating: secret + separator, count: 40)
+            let shown = LogRedactor.tail(text, limit: 16_000)
+            XCTAssertFalse(shown.contains("finish") || shown.contains("zz"), String(shown.prefix(200)))
+            XCTAssertTrue(shown.contains(LogRedactor.mask))
+        }
+        let lines = (0..<5000).map { "line \($0)" }.joined(separator: "\n")
+        XCTAssertTrue(LogRedactor.tail(lines, limit: 100).hasSuffix("line 4998\nline 4999"), "control")
+    }
+
     /// A body made of secrets shrinks so much when masked that the end of what was read would show.
     func testAnExcerptOfAHugeBodyOfSecretsShowsNoPiece() {
         let secret = "start-" + String(repeating: "z", count: 5000)

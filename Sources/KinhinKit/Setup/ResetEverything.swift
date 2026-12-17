@@ -176,13 +176,14 @@ public enum ResetEverything {
         supportRoot: URL? = nil,
         isDaemonAlive: @escaping @Sendable () -> Bool = { RPCClient.isDaemonAlive() },
         tart: (any TartControlling)? = nil,
-        keychainAccounts: () throws -> [String] = { try KeychainTokenStore.accounts() }
+        keychainAccounts: () throws -> [String] = { try KeychainTokenStore.accounts() },
+        host: HostFacts = .current()
     ) async throws -> ResetPlan {
         let supportRoot = supportRoot ?? Paths.appSupport
         var plan = ResetPlan(scope: scope, supportRoot: supportRoot)
         let config: KinhinConfig
         do {
-            config = try ConfigLoader.load(from: configURL)
+            config = try ConfigLoader.load(from: configURL, host: host)
         } catch let error as ConfigError {
             config = .default
             // A missing file is the normal "nothing configured yet" state;

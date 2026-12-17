@@ -55,11 +55,11 @@ actor ProjectImageBuilder {
     }
 
     /// The derived image name for a toolchain set; `cacheRepository` as in `request`.
-    func imageName(for toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String? = nil) -> String {
+    func imageName(for toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: CacheRepository? = nil) -> String {
         ToolchainImageKey.imageName(base: baseImage, key: imageKey(toolchains, cacheRepository: cacheRepository))
     }
 
-    private func imageKey(_ toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?) -> String {
+    private func imageKey(_ toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: CacheRepository?) -> String {
         ToolchainImageKey.make(
             toolchains: toolchains, base: baseImage, platform: .macOS, cacheRepository: cacheRepository)
     }
@@ -70,7 +70,9 @@ actor ProjectImageBuilder {
     /// bake over a ready image would be wasted work at best. `cacheRepository`
     /// is the job's repository when its project shares the download cache, nil
     /// for no cache. Throws only `CancellationError`.
-    func request(toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?) async throws -> Availability {
+    func request(toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: CacheRepository?) async throws
+        -> Availability
+    {
         let key = imageKey(toolchains, cacheRepository: cacheRepository)
         let name = ToolchainImageKey.imageName(base: baseImage, key: key)
         if building.contains(name) { return .building(name: name) }
@@ -99,7 +101,9 @@ actor ProjectImageBuilder {
         await tail?.value
     }
 
-    private func start(name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?) {
+    private func start(
+        name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: CacheRepository?
+    ) {
         building.insert(name)
         let previous = tail
         let bake = self.bake
@@ -128,7 +132,8 @@ actor ProjectImageBuilder {
     }
 
     private func finished(
-        name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: String?, error: Error?
+        name: String, key: String, toolchains: KinhinConfig.ToolchainsConfig, cacheRepository: CacheRepository?,
+        error: Error?
     ) {
         building.remove(name)
         if let error {
@@ -144,7 +149,7 @@ actor ProjectImageBuilder {
             ProjectImageRecord(
                 name: name, key: key, base: baseImage, summary: Self.summary(of: toolchains), createdAt: stamp,
                 lastUsedAt: stamp, toolchains: .init(toolchains), shareCache: cacheRepository != nil,
-                cacheRepository: cacheRepository.map(ToolchainImageKey.normalized(repository:))))
+                cacheOwner: cacheRepository))
         Log.info("images", "project image \(name) is ready")
     }
 

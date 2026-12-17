@@ -354,7 +354,7 @@ kinhin image prepare --container --pool linux-large-android
 
 ### Derived images
 
-- **Naming.** Derived images are named `<base image>-p<8 hex>`. Two repos that resolve to the same set share one image, unless they share the download cache (then `-p<16 hex>`, one per repo).
+- **Naming.** Derived images are named `<base image>-p<16 hex>`. Two repos that resolve to the same set share one image, unless they share the download cache: then each repository on each server has its own. Images named with 8 hex digits are from beta 9 or older; kinhin no longer uses them and deletes them in its daily sweep, once no VM runs from them.
   Rebuilding the base image changes the digest, so derived images are rebaked.
 - **Baking.** `kinhin image prepare --project owner/name [--ref X]` bakes one ahead of time. Otherwise the first job
   that needs a set starts the bake, and that job (and any queued behind it) runs on the base image until it's ready.

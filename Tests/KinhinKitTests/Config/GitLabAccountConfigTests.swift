@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `forge: gitlab` entries in `accounts:` (GitLab has no top-level section).
 final class GitLabAccountConfigTests: XCTestCase {
@@ -10,7 +11,7 @@ final class GitLabAccountConfigTests: XCTestCase {
             labels: [macos]
             accounts:
             \(account)
-            """)
+            """, host: .macOS())
     }
 
     func testNestedScopeDefaultsToGitLabDotCom() throws {
@@ -80,7 +81,7 @@ final class GitLabAccountConfigTests: XCTestCase {
                   - name: gl
                     forge: gitlab
                     scope: acme/api
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("vm.ephemeral"), "\(error)")
         }
@@ -96,7 +97,7 @@ final class GitLabAccountConfigTests: XCTestCase {
               - name: gh
                 forge: github
                 scope: acme/api
-            """)
+            """, host: .macOS())
         XCTAssertFalse(cfg.vm.ephemeral)
     }
 

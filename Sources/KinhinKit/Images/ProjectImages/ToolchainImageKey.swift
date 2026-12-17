@@ -10,14 +10,14 @@ import Foundation
 /// toolchain set, the platform, the cache-share setting and the base image
 /// it is cloned from. Repos that resolve to the same set share one image,
 /// unless they share the download cache: then the key names the repository
-/// too. It scopes the cache directory, and the bake reads that directory, so
+/// and its server too. It scopes the cache directory, and the bake reads that directory, so
 /// a shared image would carry one repository's cache into another's jobs.
 enum ToolchainImageKey {
-    /// `p` + 8 hex characters, e.g. `p3a9f12c4`; 16 with a `cacheRepository` (the job's `owner/name`, set when its
-    /// project shares the cache), where a repo file could otherwise be ground until it hits another repository's key.
+    /// `p` + 16 hex characters, e.g. `p3a9f12c45b7d0e68`: long enough that a repo file cannot be ground until it hits
+    /// another repository's key. `cacheRepository` is the job's repository when its project shares the cache.
     static func make(
         toolchains: KinhinConfig.ToolchainsConfig, base: String, platform: ToolchainPlatform,
-        cacheRepository: String? = nil
+        cacheRepository: CacheRepository? = nil
     ) -> String {
         var parts = [
             "base=\(base)",
@@ -32,20 +32,21 @@ enum ToolchainImageKey {
             parts.append(
                 "release=\(id),\(settings.checksum ?? ""),\(settings.repository ?? ""),\(settings.baseURL ?? "")")
         }
-        if let cacheRepository { parts.append("repository=\(normalized(repository: cacheRepository))") }
+        if let cacheRepository {
+            parts.append("server=\(cacheRepository.server)")
+            parts.append("repository=\(cacheRepository.name)")
+        }
         let canonical = parts.joined(separator: "\n")
         let digest = SHA256.hash(data: Data(canonical.utf8))
         let hex = digest.map { String(format: "%02x", $0) }.joined()
-        return "p" + hex.prefix(cacheRepository == nil ? 8 : 16)
+        return "p" + hex.prefix(16)
     }
 
     /// The derived image name for a base image and key.
     static func imageName(base: String, key: String) -> String { "\(base)-\(key)" }
 
-    /// Forges treat `Acme/API` and `acme/api` as one repository.
-    static func normalized(repository: String) -> String {
-        repository.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    }
+    /// Whether `key` is one that kinhin made before keys had 16 characters. Nothing asks for such an image any more.
+    static func isOutdated(_ key: String) -> Bool { key.wholeMatch(of: /p[0-9a-f]{8}/) != nil }
 
     /// Sorted, trimmed, lower-cased so `Node@22` and `node@22` hash alike.
     private static func normalized(_ entries: [String]?) -> [String] {

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `isolation:` in config.yaml: parsing at each level and the shared-guest validation.
 final class IsolationConfigTests: XCTestCase {
@@ -22,7 +23,7 @@ final class IsolationConfigTests: XCTestCase {
 
     private func message(_ text: String) -> String? {
         do {
-            _ = try ConfigLoader.parse(text)
+            _ = try ConfigLoader.parse(text, host: .macOS())
             return nil
         } catch ConfigError.invalid(let message) {
             return message
@@ -37,7 +38,7 @@ final class IsolationConfigTests: XCTestCase {
         let text =
             "accounts:\n  - name: ado\n    forge: azuredevops\n    scope: Default\n"
             + "    instance: https://dev.azure.com/acme\n    isolation: shared\n"
-        let cfg = try ConfigLoader.parse(text)
+        let cfg = try ConfigLoader.parse(text, host: .macOS())
         XCTAssertEqual(cfg.accounts.first?.isolation, .shared)
         XCTAssertNil(cfg.isolation, "the fleet's mode is untouched")
         XCTAssertTrue(AccountsConfigEditor.sectionText(cfg.accounts).contains("isolation: shared"))
@@ -48,7 +49,11 @@ final class IsolationConfigTests: XCTestCase {
     /// One key for every mode: `isolation:` decides how runners are kept apart, `runners_per_vm` how many share a VM.
     func testRunnersPerVMIsKeptInEveryMode() throws {
         for mode in ["", "isolation: strict\n", "isolation: shared\n", "isolation: none\n"] {
-            XCTAssertEqual(try ConfigLoader.parse(yaml(top: mode + "runners_per_vm: 2")).runnersPerVM, 2, mode)
+            XCTAssertEqual(
+                try ConfigLoader.parse(
+                    yaml(top: mode + "runners_per_vm: 2"),
+                    host: .macOS()
+                ).runnersPerVM, 2, mode)
         }
         for bad in ["0", "9"] {
             let text = try XCTUnwrap(message(yaml(top: "isolation: strict\nrunners_per_vm: \(bad)")), bad)
@@ -65,12 +70,14 @@ final class IsolationConfigTests: XCTestCase {
         XCTAssertThrowsError(
             try ConfigTransfer.plan(
                 incoming: yaml(top: "strict_runners_per_vm: 2"),
-                configURL: URL(fileURLWithPath: "/nonexistent/config.yaml"), tokenStored: { _, _ in false }))
+                configURL: URL(fileURLWithPath: "/nonexistent/config.yaml"), host: .macOS(),
+                tokenStored: { _, _ in false }))
     }
 
     func testValidateNotesSayWhatSharingAStrictVMMeans() {
         func notes(_ top: String, forge: String = "github") -> String {
-            ConfigLoader.notes(forYAML: yaml(forge: forge, top: "image: base\n" + top)).joined(separator: "\n")
+            ConfigLoader.notes(forYAML: yaml(forge: forge, top: "image: base\n" + top), host: .macOS()).joined(
+                separator: "\n")
         }
         let upgraded = notes("runners_per_vm: 2")
         XCTAssertTrue(upgraded.contains("no VM boundary between those jobs"), upgraded)
@@ -84,7 +91,7 @@ final class IsolationConfigTests: XCTestCase {
     }
 
     func testAbsentKeysLeaveTheModeUnset() throws {
-        let cfg = try ConfigLoader.parse(yaml())
+        let cfg = try ConfigLoader.parse(yaml(), host: .macOS())
         XCTAssertNil(cfg.isolation)
     }
 
@@ -93,7 +100,7 @@ final class IsolationConfigTests: XCTestCase {
             yaml(
                 top: "isolation: shared",
                 projects: "  - pattern: acme/web\n    isolation: strict",
-                routes: "    - pattern: acme/web\n      runtime: tart\n      isolation: none"))
+                routes: "    - pattern: acme/web\n      runtime: tart\n      isolation: none"), host: .macOS())
         XCTAssertEqual(cfg.isolation, .shared)
         XCTAssertEqual(cfg.projects.first?.isolation, .strict)
         XCTAssertEqual(cfg.runtimes?.routes.first?.isolation, .off)
@@ -124,25 +131,27 @@ final class IsolationConfigTests: XCTestCase {
         let strict = message(yaml(routes: host + "      isolation: strict"))
         XCTAssertTrue(strict?.contains("host jobs run unisolated") == true, strict ?? "")
         XCTAssertNotNil(message(yaml(routes: host + "      isolation: shared")))
-        let none = try ConfigLoader.parse(yaml(routes: host + "      isolation: none"))
+        let none = try ConfigLoader.parse(yaml(routes: host + "      isolation: none"), host: .macOS())
         XCTAssertEqual(none.runtimes?.routes.first?.isolation, .off)
     }
 
     func testAFleetWideStrictForcesSoftnetAndKeepsTheRunners() throws {
-        let cfg = try ConfigLoader.parse(yaml(top: "isolation: strict\nrunners_per_vm: 3\ntart_softnet: false"))
+        let cfg = try ConfigLoader.parse(
+            yaml(top: "isolation: strict\nrunners_per_vm: 3\ntart_softnet: false"),
+            host: .macOS())
         XCTAssertEqual(cfg.runnersPerVM, 3)
         XCTAssertEqual(cfg.tartSoftnet, true)
     }
 
     func testOtherFleetModesLeaveRunnersAndSoftnetAlone() throws {
-        let cfg = try ConfigLoader.parse(yaml(top: "isolation: shared\nrunners_per_vm: 3"))
+        let cfg = try ConfigLoader.parse(yaml(top: "isolation: shared\nrunners_per_vm: 3"), host: .macOS())
         XCTAssertEqual(cfg.runnersPerVM, 3)
         XCTAssertNil(cfg.tartSoftnet)
     }
 
     func testUnknownKeysAreStillCaughtInProjectsAndRoutes() {
         XCTAssertThrowsError(
-            try ConfigLoader.parse(yaml(projects: "  - pattern: acme/web\n    isolaton: strict")))
+            try ConfigLoader.parse(yaml(projects: "  - pattern: acme/web\n    isolaton: strict"), host: .macOS()))
     }
 
     // MARK: - runners_per_vm on forges without runner users
@@ -156,7 +165,7 @@ final class IsolationConfigTests: XCTestCase {
     func testSharedOrNoneOrStrictOptsOutOfTheRefusal() throws {
         for mode in ["shared", "none", "strict"] {
             let cfg = try ConfigLoader.parse(
-                yaml(forge: "bitbucket", top: "runners_per_vm: 2\nisolation: \(mode)"))
+                yaml(forge: "bitbucket", top: "runners_per_vm: 2\nisolation: \(mode)"), host: .macOS())
             XCTAssertEqual(cfg.isolation?.rawValue, mode)
         }
     }
@@ -178,7 +187,7 @@ final class IsolationConfigTests: XCTestCase {
         let result = message(text(""))
         XCTAssertTrue(result?.contains("does not keep runners apart") == true, result ?? "accepted")
 
-        let held = try ConfigLoader.parse(text("  - {name: gh, forge: github, scope: acme/api}"))
+        let held = try ConfigLoader.parse(text("  - {name: gh, forge: github, scope: acme/api}"), host: .macOS())
         XCTAssertEqual(FleetEngine.effectiveRunnersPerVM(config: held), 1, "a strict account holds every VM to one")
     }
 
@@ -189,7 +198,7 @@ final class IsolationConfigTests: XCTestCase {
     }
 
     func testOneRunnerPerVMAndRunnerUserForgesAreNeverRefused() throws {
-        _ = try ConfigLoader.parse(yaml(forge: "gitlab", top: "runners_per_vm: 1"))
+        _ = try ConfigLoader.parse(yaml(forge: "gitlab", top: "runners_per_vm: 1"), host: .macOS())
         for forge in ["github", "gitea", "forgejo", "gitlab"] {
             let instance = forge == "github" ? "" : "\n    instance: https://git.example.com"
             let text = """
