@@ -16,7 +16,7 @@ Scripts can branch on them: `0` success, `1` general, `2` usage (bad command lin
 
 | Command | Use |
 | --- | --- |
-| `kinhin start` | Run in the foreground |
+| `kinhin start` | Start a running daemon's fleet and return; with no daemon, run in the foreground |
 | `kinhin daemon` | Headless, foreground |
 | `kinhin daemon install` / `uninstall` | LaunchAgent (`com.kinhin.daemon`), survives reboots |
 | `kinhin pause` / `resume` / `stop` | Control a running fleet |

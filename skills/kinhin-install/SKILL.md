@@ -83,7 +83,8 @@ Run these in order, stopping to fix any failure before the next step:
    can avoid it. `--token-stdin` reads it from stdin; `--token X` still works but prints a warning.
 4. `kinhin doctor` checks Tart, disk, the token and the capacity cap.
 5. `kinhin image prepare` builds the base image. It runs once, is slow and uses roughly 40 to 60 GB.
-6. `kinhin start` runs in the foreground. `kinhin daemon install` installs a LaunchAgent that survives reboots.
+6. `kinhin start` runs in the foreground when no daemon is running. `kinhin daemon install` installs a LaunchAgent that
+   survives reboots.
 7. Trigger a workflow with `runs-on: [self-hosted, macos, arm64]` and watch with `kinhin watch` or `kinhin status`.
 
 ## Second Mac with the same setup

@@ -106,7 +106,7 @@ kinhin doctor
 kinhin image prepare
 
 # 5. Go
-kinhin start          # foreground, Ctrl-C to stop
+kinhin start          # no daemon yet: foreground, Ctrl-C to stop
 # or
 kinhin daemon install # headless LaunchAgent, survives reboots
 ```

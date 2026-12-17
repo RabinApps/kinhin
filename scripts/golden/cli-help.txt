@@ -51,7 +51,7 @@ IMAGES AND TOOLCHAINS:
     mobile init [DIR]                       Add fastlane lanes and the CI release workflow
 
 RUNNING:
-    start                                   Start the fleet in this terminal (Ctrl-C to stop)
+    start                                   Start the daemon's fleet, or run one in this terminal
     daemon                                  Run the headless daemon in this terminal
     daemon install                          Install and start a LaunchAgent daemon
     daemon restart                          Restart the installed daemon, draining first

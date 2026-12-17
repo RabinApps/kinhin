@@ -2,7 +2,16 @@ import Foundation
 import KinhinKit
 
 enum RunCommands {
+    /// Starts a running daemon's fleet, or with no daemon runs the fleet here until Ctrl-C.
     static func start(_ args: [String]) async throws {
+        if let daemon = await FleetBackend.attachToDaemon() {
+            do {
+                print(try await startFleet(on: daemon))
+            } catch let error as ControlFailure {
+                fail(error.message, exit: error.exit)
+            }
+            return
+        }
         Paths.ensureSupportDirectories()
         Log.setLogFile(directory: Paths.logsDirectory)
         let cfg = loadConfigOrExit()
@@ -10,6 +19,10 @@ enum RunCommands {
         await TelemetryService.shared.apply(cfg.telemetry)
         let engine = try engineFromConfig(cfg)
         await engine.start()
+        if let failure = startFailure(await engine.status(includeUsage: false)) {
+            await TelemetryService.shared.shutdown()
+            fail(failure.message, exit: failure.exit)
+        }
         let scopes =
             cfg.accounts.map { account -> String in
                 account.forge == .github ? account.scope : "\(account.forge.rawValue): \(account.scope)"

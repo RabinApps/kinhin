@@ -75,6 +75,9 @@
 
 **Fixed**
 
+- `kinhin start` starts a running daemon's fleet, for example after `kinhin stop`, and returns. It used to try to run a
+  second fleet, which was refused, and then wait forever saying the fleet was running. When a fleet cannot start, with or
+  without a daemon, the command now prints the reason and exits 4.
 - After a daemon restart, kinhin again checks the SSH host key of the Tart VMs it had verified at boot. The key was only remembered in memory, so connections to VMs that were already running went unverified.
 - On phones, tables on the website keep their text columns wide enough to read and scroll sideways, instead of squeezing a sentence into a strip one word wide.
 - `kinhin task check` gives a shell builtin such as `set` or `echo` a found row with no version, instead of
