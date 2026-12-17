@@ -10,6 +10,9 @@ extension RuntimeID {
 }
 
 enum HostPlatform {
+    /// This host in a message: "on this Mac", "on this Linux host".
+    static var noun: String { hasMacRuntimes ? "Mac" : "Linux host" }
+
     /// Whether this host is judged as a Mac. In a Linux debug build, `KINHIN_HOST_PLATFORM=macos` says yes, so the
     /// tests of a Mac fleet's behaviour (with fake runtimes) run there too.
     static var hasMacRuntimes: Bool {

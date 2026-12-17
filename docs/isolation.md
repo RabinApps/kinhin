@@ -23,6 +23,12 @@ ones attack only decoys, listeners and guests they make themselves.
   kernel module, open host devices, reach the Docker socket, the host or private addresses, read another task's secrets or
   ports, or write outside the artifact folder, and cancelled or orphaned runs left no container. The Docker firewall
   tests passed on that Ubuntu VM too. A physical Linux machine was not attacked.
+- **Attacked live on December 17 (sandboxed tasks on Linux):** hostile tasks in the bubblewrap sandbox on an Ubuntu 24.04
+  VM. They could not read decoy keys, kinhin's files or another run's secrets, write outside the run, see or signal other
+  processes, reach shared memory, message queues or keyrings of the same user, mount, make namespaces, or connect to a
+  local port, a socket or an unlisted host. Nothing outlived a finished, cancelled or killed run. `srt` alone leaves shared
+  memory open; kinhin closes it. The suite (`SandboxLinuxHostileLiveTests`) runs on a Linux host only, so
+  `scripts/hostile.sh` does not cover it. A physical Linux machine was not attacked.
 - **Attacked live on this release (several runners in one Tart VM):** on macOS 26.6.2 (local `xcode` image) and Ubuntu
   (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and clean-up of a
   finished runner held. On macOS the pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and
@@ -116,6 +122,9 @@ needs either, set `runners_per_vm: 1`.
 A task runs in a macOS Seatbelt sandbox (`srt`) with a private home, temp and working directory. With `isolation: shared`
 it runs as your user; with `isolation: strict` and `runtime: sandboxed` it runs as a separate sandbox user. See
 [Security](security.md#known-limits) for what the sandbox hides and what it does not.
+
+On a Linux host, `srt` uses bubblewrap instead, and only `isolation: shared` is accepted. A run there sees no other
+process, shared memory or socket of yours ([Sandboxed runs on Linux](tasks.md#sandboxed-runs-on-linux)).
 
 ## One job per instance has an exception
 

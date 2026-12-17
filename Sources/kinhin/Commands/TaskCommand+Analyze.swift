@@ -70,7 +70,7 @@ extension TaskCommand {
             fail(error)
         }
         guard task.runMode != .unavailable else {
-            fail(TaskError.checkUnavailable(.dockerRuntime))
+            fail(task.runtime == .sandboxed ? TaskError.sandbox(.usersNeedMac) : .checkUnavailable(.dockerRuntime))
         }
         let report = await checks.run(task, timeout: timeout)
         if hasFlag("--json", in: rest) {

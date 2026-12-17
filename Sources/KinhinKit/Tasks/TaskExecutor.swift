@@ -72,6 +72,8 @@ public protocol TaskSecretResolving: Sendable {
 /// | `shared` | `docker` | in a fresh, hardened Docker container (`VMTaskExecutor`) |
 /// | `strict` | `docker` | the same on a Linux host; refused on a Mac |
 ///
+/// The sandbox user is a macOS account, so a Linux host refuses `strict` with `sandboxed`.
+///
 /// On a Mac every Docker container shares one VM, so `strict` with `runtime: docker` throws
 /// `TaskError.isolationUnavailable`: the task is not run, rather than run with less protection than it asked for.
 public struct DefaultTaskExecutor: TaskExecutor {
@@ -118,10 +120,10 @@ public struct DefaultTaskExecutor: TaskExecutor {
         if let workRoot { TaskSecretFiles.sweep(workRoot) }
         let task = request.task
         if task.isolation == .none { return try await host.start(request) }
-        switch task.sandboxAccount {
-        case .yours: return try await sandbox.start(request)
-        case .separate: return try await sandboxUser.start(request)
-        case nil: break
+        if task.runsSandboxed {
+            guard task.isolation == .strict else { return try await sandbox.start(request) }
+            guard isMacOSHost else { throw TaskError.sandbox(.usersNeedMac) }
+            return try await sandboxUser.start(request)
         }
         switch task.runtime {
         case nil, .tart, .container: return try await virtualMachine.start(request)

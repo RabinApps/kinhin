@@ -176,8 +176,8 @@ missing items, not one at a time.
 | ----------- | --------- | ------------- |
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
 | `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
-| `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox setup` has made one |
-| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac, as your user |
+| `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox setup` has made one. Refused on a Linux host. |
+| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on this Mac or [Linux host](#sandboxed-runs-on-linux), as your user |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
 | `shared` | `docker` | in a fresh, hardened [Docker container](#docker-runs), deleted afterwards |
 | `strict` | `docker` | the same on a Linux host; refused on a Mac |
@@ -199,8 +199,8 @@ is shared with it. The guest writes the secret files itself, outside the working
 ### Docker runs
 
 `runtime: docker` runs a task in a fresh Docker container. It is one more choice beside the VM, the Apple container and
-the [sandbox](#sandboxed-runs), and replaces none of them. It is never chosen for you: a task has to name it. The other
-three need a Mac, so on a [Linux host](install.md#linux-preview) Docker is the only isolated way to run a task.
+the [sandbox](#sandboxed-runs), and replaces none of them. It is never chosen for you: a task has to name it. On a
+[Linux host](install.md#linux-preview), which has no Tart or Apple `container`, the choice is Docker or the sandbox.
 
 ```yaml
 tasks:
@@ -272,6 +272,61 @@ commands above are then optional), creates hidden users and a sudoers rule, copi
 were installed by an older build, run `setup` again. These runs have no connection to `launchd`, so `launchctl` and `open` do not work in them. With
 `profile: xcode`, `xcodebuild` runs with device lookup switched off. See
 [A separate macOS user](isolation.md#a-separate-macos-user).
+
+### Sandboxed runs on Linux
+
+On a [Linux host](install.md#linux-preview) the same `srt` uses [bubblewrap](https://github.com/containers/bubblewrap)
+instead of Seatbelt. The task has to say `isolation: shared`: `strict` with `sandboxed` means a separate macOS user, so it
+is refused there.
+
+```yaml
+tasks:
+  - name: link-check
+    runtime: sandboxed
+    isolation: shared
+    network: [example.com]
+    run: curl -fsS https://example.com > /dev/null
+```
+
+Install Node.js 22.12 or later (Ubuntu 24.04's own is too old), then:
+
+```bash
+sudo apt-get install -y bubblewrap socat ripgrep && sudo npm install -g @anthropic-ai/sandbox-runtime@0.0.83
+```
+
+Ubuntu 23.10 and later stop bubblewrap from making namespaces. This AppArmor profile allows it for `/usr/bin/bwrap`
+only, which is narrower than turning the restriction off. Any program on the machine can then use bubblewrap to reach
+kernel features that Ubuntu closes by default:
+
+```bash
+sudo tee /etc/apparmor.d/bwrap >/dev/null <<'PROFILE'
+abi <abi/4.0>,
+include <tunables/global>
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+}
+PROFILE
+sudo apparmor_parser -r /etc/apparmor.d/bwrap
+```
+
+`kinhin doctor` says what is missing, and a task is refused rather than run without the sandbox.
+
+- **The run sees only its own processes, shared memory and network.** It has no capabilities and cannot open Unix
+  sockets, the Docker socket included. It reaches the hosts in `network:` and nothing else.
+- **Home folders, `/root`, `/tmp`, `/var/tmp`, `/run`, `/srv`, `/media` and `/mnt` are hidden**, apart from the run's own
+  folder, the tools it needs and `allow_read:`. The rest of the system, such as `/etc` and `/opt`, stays readable where
+  your user can read it.
+- **It shares the host's kernel**, like a Docker task, so a kernel exploit gets out.
+- **A cancelled run ends at once**, without a chance to clean up. If kinhin itself crashes, the run goes on until the
+  daemon's next sweep or the next task.
+- **`profile: xcode` is refused**, and so is running kinhin as root.
+
+| | Sandbox | Docker |
+| --- | ------- | ------ |
+| Sees | your installed tools | only its image |
+| `network:` list | enforced | refused; all public IPv4 is open |
+| Runs as | your user | root in its container |
+| `strict` on Linux | refused | allowed |
 
 ## Running and watching tasks
 

@@ -31,6 +31,27 @@ struct SandboxFixture {
         return SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
     }
 
+    /// A Linux host with everything installed, `srt`'s seccomp helper included.
+    func linuxRequirements(
+        missing: Set<String> = [], seccomp: Bool = true, userID: uid_t = 1000
+    ) throws -> SandboxRequirements {
+        for arch in ["arm64", "x64"] where seccomp {
+            let folder = root.appendingPathComponent("pkg/vendor/seccomp/\(arch)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let helper = folder.appendingPathComponent("apply-seccomp")
+            try Data("#!/bin/sh\n".utf8).write(to: helper)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+        }
+        let paths = [
+            "node": "/opt/node/bin/node", "rg": "/usr/bin/rg", "srt": srt, "bwrap": "/usr/bin/bwrap",
+            "socat": "/usr/bin/socat",
+        ]
+        var requirements = SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        requirements.isMacOS = false
+        requirements.userID = userID
+        return requirements
+    }
+
     func launcher(
         missing: Set<String> = [], environment: [String: String] = [:]
     ) -> SrtLauncher {

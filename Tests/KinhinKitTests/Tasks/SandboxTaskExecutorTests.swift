@@ -112,7 +112,9 @@ final class SandboxTaskExecutorTests: XCTestCase {
             do {
                 _ = try await executor.start(request(task))
             } catch {
-                XCTAssertEqual(error as? TaskError, .isolationUnavailable(isolation))
+                let noUsers = runtime == .sandboxed
+                XCTAssertEqual(
+                    error as? TaskError, noUsers ? .sandbox(.usersNeedMac) : .isolationUnavailable(isolation))
                 return "refused"
             }
             if host.requests.count > before.0 { return "host" }
@@ -134,6 +136,12 @@ final class SandboxTaskExecutorTests: XCTestCase {
             await route(.strict, .docker, on: executor), await route(.strict, .docker, on: onLinux),
         ]
         XCTAssertEqual(strictDocker, ["refused", "vm"])
+        // The sandbox user is a macOS account, so `strict` is refused on Linux rather than run as the caller.
+        let sandboxedOnLinux = [
+            await route(.shared, nil, on: onLinux), await route(.shared, .sandboxed, on: onLinux),
+            await route(.strict, .sandboxed, on: onLinux),
+        ]
+        XCTAssertEqual(sandboxedOnLinux, ["sandbox", "sandbox", "refused"])
     }
 
     /// A Docker container has no kernel of its own, so nothing may call it a VM.

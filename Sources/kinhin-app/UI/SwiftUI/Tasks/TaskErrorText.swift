@@ -381,6 +381,8 @@ enum TaskErrorText {
             return String(
                 localized: "sandbox user: a sandbox user has your own user id; nothing was run", bundle: .l10n,
                 comment: "Task sandbox user error: a sandbox user has the same user id as the person running kinhin")
+        case .usersNeedMac:
+            return problem.englishDescription  // Linux hosts only, where this app does not run
         case .couldNotClean(let user, let detail):
             return String(
                 localized:
@@ -406,6 +408,8 @@ enum TaskErrorText {
                 comment:
                     "Sandbox limitation name: signing code with the login Keychain. Keep Keychain consistent with the app."
             )
+        case .xcode:
+            return limit.summary  // a product name
         }
     }
 

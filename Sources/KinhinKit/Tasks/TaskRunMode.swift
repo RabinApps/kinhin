@@ -1,6 +1,6 @@
 /// Where `DefaultTaskExecutor` would run a task, for UIs that must not claim more isolation than a run gets.
 public enum TaskRunMode: String, Sendable, Equatable, CaseIterable {
-    /// Under the `srt` sandbox on this Mac.
+    /// Under the `srt` sandbox on this host: Seatbelt on a Mac, bubblewrap on Linux.
     /// Which account it runs as is `TaskDefinition.sandboxAccount`.
     case sandboxed
     /// In a fresh Tart VM or Apple container, deleted afterwards.
@@ -10,8 +10,8 @@ public enum TaskRunMode: String, Sendable, Equatable, CaseIterable {
     case dockerContainer
     /// Directly on this Mac as your user (`isolation: none`).
     case unisolated
-    /// The task asks for something no executor provides here (`isolation: strict` with `runtime: docker` on a Mac): the
-    /// run is refused.
+    /// The task asks for something no executor provides here (`isolation: strict` with `runtime: docker` on a Mac or
+    /// `runtime: sandboxed` on Linux): the run is refused.
     case unavailable
 }
 
@@ -22,7 +22,7 @@ extension TaskDefinition {
     /// (`StrictRefusal.docker`).
     func runMode(isMacOSHost: Bool) -> TaskRunMode {
         if isolation == .none { return .unisolated }
-        if runsSandboxed { return .sandboxed }
+        if runsSandboxed { return isolation == .strict && !isMacOSHost ? .unavailable : .sandboxed }
         switch runtime {
         case nil, .tart, .container: return .virtualMachine
         case .docker:

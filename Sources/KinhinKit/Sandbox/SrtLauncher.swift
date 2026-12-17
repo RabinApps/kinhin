@@ -48,8 +48,10 @@ public struct SrtLauncher: Sendable {
         allowRead: [String] = []
     ) async throws -> Launch {
         if let limit = SandboxLimit.required(by: script) { throw SandboxError.unavailable(limit) }
+        if profile == .xcode, !host.isMacOS { throw SandboxError.unavailable(.xcode) }
         let tools = try await requirements.resolve()
         try directory.create()
+        if tools.bubblewrap != nil { try directory.createSockets() }
         try SandboxReaper(directory: directory).prepare()
         let plan = try plan(
             script: script, environment: environment, profile: profile, directory: directory, tools: tools,
@@ -96,10 +98,17 @@ public struct SrtLauncher: Sendable {
             lines.append("export \(name)=\(Self.quoted(value))")
         }
         lines.append(script)
+        var shims = profile == .xcode ? shims(for: directory, detached: host.detached) : []
+        var bwrapPath: String?
+        if let bubblewrap = tools.bubblewrap {
+            let shim = Self.bubblewrapShim(bubblewrap)
+            shims.append(shim)
+            bwrapPath = directory.shims.appendingPathComponent(shim.name).path
+        }
         return Plan(
-            policy: policy, settings: try SrtSettings(policy: policy).encoded(),
+            policy: policy, settings: try SrtSettings(policy: policy, bwrapPath: bwrapPath).encoded(),
             script: Data((lines.joined(separator: "\n") + "\n").utf8), supervisor: Data(Self.supervisorScript.utf8),
-            shims: profile == .xcode ? shims(for: directory, detached: host.detached) : [],
+            shims: shims,
             argv: argv(tools: tools, policy: policy, directory: directory))
     }
 
@@ -118,15 +127,22 @@ public struct SrtLauncher: Sendable {
         for name in policy.environmentAllowList {
             if let value = callerEnvironment[name] { argv.append("\(name)=\(value)") }
         }
+        var program = "/bin/sh"
+        if tools.bubblewrap != nil {
+            argv.append("TMPDIR=\(directory.sockets.path)")  // `srt`'s own
+        } else {
+            program += " \(Self.quoted(directory.supervisor.path))"
+        }
         let command =
             "export TMPDIR=\(Self.quoted(directory.temporary.path)); cd \(Self.quoted(directory.work.path)) && "
-            + "exec /bin/sh \(Self.quoted(directory.supervisor.path)) \(Self.quoted(directory.script.path))"
+            + "exec \(program) \(Self.quoted(directory.script.path))"
         return argv + [tools.srt, "--settings", directory.settingsFile.path, "-c", command]
     }
 
     /// Runs the script in its own process group and ends the whole group when told to stop or when the script ends.
     /// `srt` passes SIGTERM only to its direct child, so without this a script's own children would outlive a
     /// cancelled run. A process that starts a new session escapes the group (and stays sandboxed).
+    /// Not used on Linux, where a run's processes end with its process namespace.
     static let supervisorScript = """
         set -m
         /bin/sh "$1" &
@@ -144,6 +160,12 @@ public struct SrtLauncher: Sendable {
         exit "$status"
 
         """
+
+    /// `srt` separates processes and network but not System V and POSIX shared memory, through which a run could read
+    /// another program's and talk to another run.
+    static func bubblewrapShim(_ bubblewrap: String) -> Shim {
+        Shim(name: "bwrap", contents: Data("#!/bin/sh\nexec \(quoted(bubblewrap)) --unshare-ipc \"$@\"\n".utf8))
+    }
 
     /// `swift` and `xcodebuild` wrappers early on PATH. Both tools start a sandbox of their own, which cannot nest
     /// inside this one, and both keep caches under the real home unless told otherwise.

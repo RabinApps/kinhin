@@ -16,7 +16,7 @@ instead. The strength depends on the `isolation:` setting and the runtime.
 - **Tier A: a VM or microVM.** A Tart VM (macOS or Linux) or an Apple
   `container` microVM. Each has its own kernel. This is the strongest option
   and the default for CI jobs.
-- **Tier B: a sandbox.** A macOS Seatbelt sandbox around one task, with private
+- **Tier B: a sandbox.** A macOS Seatbelt sandbox (bubblewrap on a Linux host) around one task, with private
   home, temp and working directories. The kernel and your user account are
   shared. Used for tasks, not CI jobs.
 - **Tier C: none.** The job runs as the user that runs kinhin. No isolation.

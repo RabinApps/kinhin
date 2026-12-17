@@ -2,8 +2,9 @@
 
 > **Status:** the plan for runners in a Tart VM was approved on 2026-12-17 and kept for later. Apple containers,
 > Docker and [sandboxed tasks](#sandboxed-tasks-on-linux) were added afterwards, and two of their questions are
-> [decided](#decided). [Docker tasks](#docker-tasks) (step 7) are built. Nothing else here is, sandboxed tasks on Linux
-> included, and the open decisions at the end are unanswered.
+> [decided](#decided). [Docker tasks](#docker-tasks) (step 7) and [sandboxed tasks on a Linux
+> host](../tasks.md#sandboxed-runs-on-linux) are built. Sharing one Linux instance is not, and the open decisions at the
+> end are unanswered.
 
 ## Context
 
@@ -146,10 +147,11 @@ So the claim stays "separate sandboxed users, no VM boundary", never "as safe as
 
 - **On a Mac, a Linux task gets its own instance per run:** a fresh Tart VM, or an Apple `container`, which is also a
   small VM with its own kernel (`VMTaskExecutor`). Both are deleted afterwards.
-- **`runtime: sandboxed` is macOS only.** It runs on the Mac itself under Seatbelt (`srt`), as you or as a sandbox
-  user. `SandboxRequirements` needs `sandbox-exec`.
-- **On a Linux host** (preview), Tart, Apple `container` and the sandbox are missing, because all three need a Mac. Docker
-  tasks are the only isolated ones.
+- **`runtime: sandboxed` runs on the host itself**, through `srt`: Seatbelt on a Mac, as you or as a sandbox user, and
+  [bubblewrap on a Linux host](../tasks.md#sandboxed-runs-on-linux), as you. The Linux side needed none of the sharing
+  work below, and it enforces `network:`.
+- **On a Linux host** (preview), Tart and Apple `container` are missing, because both need a Mac. The isolated tasks are
+  Docker and sandboxed ones.
 
 ### Recommended order for tasks
 
@@ -205,7 +207,7 @@ clean-up as a runner. What differs:
 
 **Later: `network:` allow-lists.** A VM or container refuses a task with `network:` today, because it cannot enforce
 one. A namespace per run could: block all egress except a proxy outside the sandbox that checks host names. That would
-be the first Linux tier to support `network:`, and it is the strongest reason to build this. It needs its own design
+be the first Linux guest to support `network:` (the sandbox on a Linux host already does). It needs its own design
 and attacks (DNS, direct IP addresses, names that resolve to private addresses), so the first version keeps refusing
 `network:`.
 
@@ -292,8 +294,8 @@ Docker tasks (step 7) depended on nothing else here and were done first.
 
 - **Docker tasks are allowed, if the attacks on a Linux host pass.** They passed. `strict` may use them on a Linux host, as it
   does for runners. On a Mac, `strict` still refuses Docker.
-- **Docker tasks are an addition, not a replacement.** `runtime: sandboxed` on a Mac stays as it is, and sandboxed tasks
-  on Linux stay in this plan (step 6).
+- **Docker tasks are an addition, not a replacement.** `runtime: sandboxed` works on a Mac and on
+  a Linux host. Only a shared instance for tasks (step 6) is still a plan.
 - **Tart VMs and Apple containers both get sharing.** Neither waits for the other.
 
 ## Open decisions

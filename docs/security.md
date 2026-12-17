@@ -119,6 +119,8 @@ A runtime install you approve in
 - **CI jobs on host routes are not sandboxed** ([Isolation](isolation.md#ci-jobs-on-host-routes)).
 - **A Docker task shares its kernel** with your other Docker containers on a Mac, and with the host itself on Linux. It is
   hardened and firewalled in every isolation mode, but a kernel exploit gets out ([Tasks](tasks.md#docker-runs)).
+- **A sandboxed task on Linux shares the host's kernel,** and reads whatever your user can read outside the [hidden
+  folders](tasks.md#sandboxed-runs-on-linux). On Ubuntu it needs an AppArmor profile that lets any program use bubblewrap.
 - **Task VMs and containers:** one left by a crashed process runs until the next sweep (the daemon sweeps every minute), and a `shared` Apple container can reach your LAN ([Tasks](tasks.md#vm-and-container-runs)).
 - **The toolchain cache is shared, writable and trusted by later jobs** under `isolation: none` when a project's `share_cache` is on. A job can plant content a later job uses, though each project gets its own cache subdirectory. Under `shared` a job gets a private copy and its writes are discarded; under `strict`, the default, the cache is not mounted. It defaults to off and is always off for fork PRs and for jobs whose forge does not say whether they come from a fork. Keep it off for untrusted repositories.
 - **The sandbox users' sudoers rule lets any program running as you start a shell as one of them**, without a password ([Isolation](isolation.md#a-separate-macos-user)). They have no rights of their own. `sudo kinhin sandbox install` and `uninstall` run the binary you name as root; `kinhin reset --scope sandbox` and the app's Settings → Sandbox uninstall ask for administrator rights and run `kinhin sandbox uninstall` as root.
