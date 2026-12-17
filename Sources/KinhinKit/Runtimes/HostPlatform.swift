@@ -15,6 +15,9 @@ public enum HostPlatform {
 
     static func noun(isMacOSHost: Bool) -> String { isMacOSHost ? "Mac" : "Linux host" }
 
+    /// What runs a strict task here, in a message: "A runner VM cannot see…".
+    public static var taskRunner: String { hasMacRuntimes ? "runner VM" : "Docker container" }
+
     /// Whether this host is judged as a Mac. In a Linux debug build, `KINHIN_HOST_PLATFORM=macos` says yes, so the
     /// tests of a Mac fleet's behaviour (with fake runtimes) run there too.
     static var hasMacRuntimes: Bool {

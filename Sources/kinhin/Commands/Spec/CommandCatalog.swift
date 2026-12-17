@@ -780,7 +780,7 @@ enum CommandCatalog {
                         "Scans a folder's manifests, or reads a script's shebang, extension and commands, and prints "
                             + "the suggested tasks: entry on stdout, with the tools it found and its warnings on stderr. It writes "
                             + "nothing.",
-                        "A runner VM sees no folder of this \(HostPlatform.noun): a script's text is inlined, and a folder without a git "
+                        "A \(HostPlatform.taskRunner) sees no folder of this \(HostPlatform.noun): a script's text is inlined, and a folder without a git "
                             + "remote becomes an unisolated task on this \(HostPlatform.noun).",
                     ]),
                 CommandSpec(

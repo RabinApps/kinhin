@@ -81,13 +81,15 @@ In the app it is **New Task → Choose a File or Folder…**. The sheet shows wh
 | Folder | The project detector's manifests and version files (`package.json`, `Package.swift`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `Gemfile`, Gradle, Maven), and the test command each one implies. |
 | File | Its extension and shebang for the language, and the first word of each command line for the tools. At most 64 KiB of UTF-8; a binary or larger file is refused with the reason. |
 
-From that it suggests `name`, `run`, `runtime`, `isolation`, `image`, `profile`, `timeout` and `network`. Two limits
-shape the result:
+From that it suggests `name`, `run`, `runtime`, `isolation`, `image`, `profile`, `timeout` and `network`. Three
+things shape the result:
 
 - **A runner sees no folder on your machine.** A folder that is a git repository with a remote becomes
-  `git clone --depth 1 <remote> repo && cd repo && <command>`. With no remote, a VM cannot get the code, so the task
-  becomes `isolation: none` and the analysis warns you. A file's text is put into `run` as it is, because a path alone
-  would not exist in the guest.
+  `git clone --depth 1 <remote> repo && cd repo && <command>`. With no remote, the runner cannot get the code, so
+  the task becomes `isolation: none` and the analysis warns you. A file's text is put into `run` as it is, because a path
+  alone would not exist in the guest.
+- **On Linux the runner is a Docker container.** The suggestion is `runtime: docker` with the image from your `docker:`
+  section. An Xcode project gets a warning, because Xcode runs only on a Mac.
 - **An image bakes some tools and not others.** When the tools a task needs are not in the chosen image, the run starts
   with `kinhin-toolchain install <specs> || exit 1`, so the run fails on the install instead of in the middle of the
   work.

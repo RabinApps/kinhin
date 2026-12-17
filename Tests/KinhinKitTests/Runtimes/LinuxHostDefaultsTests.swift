@@ -48,6 +48,32 @@
             XCTAssertFalse(missing.contains("Keychain"), missing)
         }
 
+        func testAnalyzeSuggestsATaskThisHostCanRun() async throws {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-\(UUID().uuidString).sh")
+            try "#!/bin/bash\nnpm ci\n".write(to: url, atomically: true, encoding: .utf8)
+            defer { XCTAssertNoThrow(try FileManager.default.removeItem(at: url)) }
+            let config = try ConfigLoader.parse(
+                """
+                version: 1
+                accounts:
+                  - {name: gitea, forge: gitea, scope: e2e/demo, instance: "https://git.example.com"}
+                docker: {image: my-ci}
+                """)
+            XCTAssertEqual(TaskAnalyzer.Context.from(config: config).docker?.image, "my-ci")
+            for context in [TaskAnalyzer.Context.from(config: config), .unknown] {
+                let analysis = try await TaskAnalyzer(context: context).analyze(TaskSource.inspect(url))
+                XCTAssertEqual(try analysis.definition().runMode, .dockerContainer)
+            }
+            let warnings: [TaskAnalysis.Warning] = [
+                .noRemoteFolder, .environmentVariables(["$A"]), .needsFullXcode(image: "i"),
+                .fullXcodeNeeded(image: "i", pinnedVersion: nil),
+            ]
+            for text in warnings.map(\.englishDescription) {
+                XCTAssertTrue(text.contains("this Linux host"), text)
+                XCTAssertFalse(text.contains("VM"), text)
+            }
+        }
+
         func testTheSandboxUsesBubblewrapAndLinuxFolders() async throws {
             XCTAssertFalse(SandboxHost.current().isMacOS)
             let checks = try await SandboxRequirements(locate: { _ in nil }).probe().checks.map(\.name)

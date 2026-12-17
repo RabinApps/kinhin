@@ -38,12 +38,13 @@ final class TaskAnalyzerTests: XCTestCase {
     }
 
     private func analyzer(
-        container: TaskImageFacts? = nil, tart: TaskImageFacts? = nil, remote: String? = nil
+        container: TaskImageFacts? = nil, tart: TaskImageFacts? = nil, docker: TaskImageFacts? = nil,
+        remote: String? = nil
     ) -> TaskAnalyzer {
         TaskAnalyzer(
             context: TaskAnalyzer.Context(
                 container: container, tart: tart ?? facts(.tart, image: "local-macos", baked: nil),
-                gitRemote: { _ in remote }))
+                docker: docker, gitRemote: { _ in remote }))
     }
 
     // MARK: - Folders
@@ -104,6 +105,34 @@ final class TaskAnalyzerTests: XCTestCase {
         XCTAssertEqual(analysis.runtime, .tart, "a container cannot build an Xcode project")
         XCTAssertEqual(analysis.profile, .xcode)
         XCTAssertTrue(analysis.warnings.contains { $0.contains("Xcode") }, "\(analysis.warnings)")
+    }
+
+    func testALinuxHostIsOfferedDocker() async throws {
+        let root = try folder(["package.json": "{}\n", ".nvmrc": "20\n"])
+        let linux = analyzer(
+            docker: facts(.docker, image: "my-ci", baked: []), remote: "https://github.com/acme/web.git")
+        let analysis = try await linux.analyze(TaskSource.inspect(root))
+        XCTAssertEqual(analysis.runtime, .docker)
+        XCTAssertEqual(analysis.image, "my-ci")
+        XCTAssertEqual(analysis.isolation, .strict)
+        XCTAssertTrue(analysis.run.hasPrefix("kinhin-toolchain install node@20 || exit 1\n"), analysis.run)
+        XCTAssertEqual(try analysis.definition().runMode(isMacOSHost: false), .dockerContainer)
+        XCTAssertTrue(analysis.yaml().contains("    runtime: docker\n    image: my-ci\n"), analysis.yaml())
+
+        let script = try await analyzer(docker: facts(.docker, image: nil, baked: []))
+            .analyze(TaskSource.inspect(try file("a.sh", "#!/bin/bash\nnpm ci\n")))
+        XCTAssertEqual(script.runtime, .docker)
+        XCTAssertNil(script.image, "no docker: section leaves the default image")
+    }
+
+    func testAnXcodeProjectOnALinuxHostIsWarnedAboutOnce() async throws {
+        let root = try folder(["App.xcodeproj/project.pbxproj": "// project\n"])
+        let analysis = try await analyzer(
+            docker: facts(.docker, image: "linux", baked: []), remote: "https://github.com/acme/app.git"
+        ).analyze(TaskSource.inspect(root))
+        XCTAssertEqual(analysis.runtime, .docker)
+        XCTAssertNotEqual(analysis.profile, .xcode)
+        XCTAssertEqual(analysis.warnings.filter { $0.contains("Xcode") }.count, 1, "\(analysis.warnings)")
     }
 
     func testAFolderWithNoKnownCommandIsFlagged() async throws {
