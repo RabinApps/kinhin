@@ -213,7 +213,12 @@ enum CommandCatalog {
                                 flags: [
                                     .value(
                                         "--method", "desktop|orbstack|colima",
-                                        "How to install (default: the first this Mac supports)")
+                                        "How to install on a Mac (default: the first it supports)"),
+                                    .bool("--yes", "On Linux, run the commands without asking"),
+                                ],
+                                details: [
+                                    "On Ubuntu it shows the sudo commands and asks before running them. On other "
+                                        + "distributions it links to Docker's instructions."
                                 ]),
                             CommandSpec(
                                 name: "container",

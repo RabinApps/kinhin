@@ -8,7 +8,7 @@ import KinhinKit
 /// This Mac form uses.
 enum SetupRepairCommand {
     static let usage =
-        "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] | container | tart"
+        "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] [--yes] | container | tart"
 
     static func run(_ args: [String], host: HostFacts = .current()) async throws {
         guard args.dropFirst().first == "repair", let target = args.dropFirst(2).first else {
@@ -27,6 +27,10 @@ enum SetupRepairCommand {
                     "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))",
                     exit: .usage)
             }
+        }
+        if tool == .docker, host.os == .linux {
+            try repairLinuxDocker(try await LinuxDockerPlan.current(), confirmed: hasFlag("--yes", in: args))
+            return
         }
         try await install(tool, method: method, host: host)
     }
@@ -65,9 +69,11 @@ enum SetupRepairCommand {
         let option = try RuntimeInstaller.option(for: tool, method: method, on: host)
         if case .limited(let reason) = HostRequirements.verdict(for: option, on: host) { warning(reason) }
         output("installing \(option.title): \(option.commandLine)")
+        // Docker Desktop's licence is worth knowing before it is installed.
+        if tool == .docker { output(option.detail) }
         try await RuntimeInstaller.install(
             option, tool: tool, shell: shell, brew: brew, host: host, isInstalled: isInstalled)
-        output("installed \(tool.title). \(option.detail)")
+        output(tool == .docker ? "installed Docker" : "installed \(tool.title). \(option.detail)")
     }
 
     /// Softnet is Tart's network isolator for `isolation: strict` (the default),

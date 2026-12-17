@@ -120,6 +120,41 @@ On Linux the script always installs the CLI only, and it refuses a release it ca
 attached to a release: a copy from a checkout has no signing key and refuses too. `npm i -g @kinhin/cli` and the
 Homebrew formula need the same libraries.
 
+### Docker on Linux
+
+Installing kinhin never installs Docker, and never asks about it. When Docker is missing, the install script only names
+the command below in its next steps. If you already have Docker, or would rather install it yourself, skip this.
+
+On Ubuntu 22.04, 24.04 or 26.04, kinhin can install Docker when you ask it to:
+
+```bash
+kinhin setup repair docker
+```
+
+1. It prints the commands it would run and a warning, and changes nothing yet:
+
+   ```text
+   sudo apt-get update
+   sudo apt-get install -y --no-remove docker.io docker-buildx
+   sudo usermod -aG docker <you>
+   ```
+
+   These are Ubuntu's own packages. `--no-remove` makes apt stop rather than remove a package that conflicts.
+2. It asks `Run these commands? [y/N]`. Anything but `y` or `yes` changes nothing. Without a terminal (a script, CI) it
+   stops with an error instead of asking, unless you pass `--yes`.
+3. After a yes, `sudo` asks for your password and the commands run. With `--yes` and no terminal, `sudo` must not need a
+   password, or the command fails without changing anything.
+4. Log out of every session and back in, or restart the machine if you use `loginctl enable-linger`: a login keeps the
+   groups it started with, and so do your background services. Then check with `docker ps`.
+
+Members of the `docker` group can control the whole machine, like root. kinhin needs that access to run jobs.
+
+The command changes nothing when Docker already works, when the `docker` command is Podman's, or when Docker is
+installed but stopped (it says how to start it). If Docker is installed but refuses your user, it offers only the
+`usermod` step. On other distributions it prints a link to
+[Docker's instructions](https://docs.docker.com/engine/install/); follow those, then add your user to the `docker` group.
+`kinhin doctor` and the [healing agent](healing.md) never install Docker on Linux: they name this command.
+
 Then set up the fleet. Docker must be running, and your user must be able to run `docker ps`:
 
 ```bash
@@ -176,7 +211,8 @@ not give you Windows or macOS runners.
 2. Give Ubuntu Docker in one of two ways, not both, because
    [they can conflict](https://docs.docker.com/desktop/features/wsl/):
    - Docker Desktop on Windows, with Ubuntu turned on under **Settings > Resources > WSL Integration**.
-   - [Docker Engine](https://docs.docker.com/engine/install/ubuntu/) installed inside Ubuntu.
+   - Docker Engine installed inside Ubuntu, with `kinhin setup repair docker` once kinhin is installed. Run
+     `wsl --shutdown` in PowerShell afterwards.
 3. Stop WSL from shutting down when it looks idle. It does so after about 15 seconds, and a background service
    [does not keep it running](https://learn.microsoft.com/en-us/windows/wsl/systemd), so the fleet would stop with it. Put
    this in `%UserProfile%\.wslconfig` on Windows, then run `wsl --shutdown` in PowerShell:
@@ -302,6 +338,9 @@ brew install --cask orbstack           # --method orbstack (OrbStack: open it on
 brew install colima docker && colima start   # --method colima (command line only, no app)
 ```
 
+Docker Desktop is free for companies with fewer than 250 employees and less than $10 million in yearly revenue; larger
+ones and government bodies need a paid subscription
+([Docker's terms](https://www.docker.com/legal/docker-subscription-service-agreement/)).
 Docker Desktop needs macOS 15 or newer and at least 4 GB of RAM. Then bake the image with
 `kinhin image prepare --docker`. kinhin does not configure or start your Docker provider; it only runs containers in it.
 

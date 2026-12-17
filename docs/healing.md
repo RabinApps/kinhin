@@ -28,7 +28,7 @@ it; kinhin says how). The rules, the advisor and the config can lower what runs 
 | An account was refused (401/403, bad token) | `kinhin auth set --account NAME` | Yours |
 | A token is missing or the Keychain cannot be read | `kinhin auth set` | Yours |
 | The Apple container system is not running | `container system start` | Automatic |
-| A runtime is missing (its setup check fails, or its runners keep failing) | Install it, as `kinhin setup repair <runtime>` does | Approval |
+| A runtime is missing (its setup check fails, or its runners keep failing) | Install it, as `kinhin setup repair <runtime>` does | Approval; yours for Docker on a Linux host, which needs `sudo` |
 | Tart is killed on launch or broken | Reinstall from the OpenAI tap | Approval |
 | An image is not prepared | `kinhin image prepare` | Yours |
 | Another runtime or image setup check fails | The fix `kinhin setup status` lists | Yours |
@@ -206,7 +206,7 @@ kind is what `remediation.kind` says in the journal.
 | `reclaim_idle_instances` | Automatic (Approval with `idle_reclaim: approval`; not run with `idle_reclaim: off`) | Deletes every warm instance and the ready instances above `min_runners` and `min_idle` (the floors are kept, as scale-down keeps them), plus any leftover Tart VM with a generated instance name that no record tracks (never benchmark, image, image-bake scratch or hand-named VMs), only while the fleet has no busy runner, no queued job and no spawn in flight. It does not start while a teardown is in flight either (the idle grace period is not restarted); a teardown that has failed and is being retried does not count, and once the reclaim is under way only returning work stops it. A queue read counts as current for three polls at the slower of `poll_interval` and once a minute. Ready instances get the scale-down forge re-check first, and a busy one stops the whole reclaim before anything is deleted. Each ready instance's runner registrations on its own account are removed before its VM is torn down, so it cannot take a job during teardown; a busy runner, or a failed first removal, keeps that instance, while a failure after one of its registrations is gone still removes it. A busy fleet ends as `expired` (deferred), not counted as an attempt |
 | `start_container_system` | Automatic | `container system start` |
 | `prune_images` | Approval | The plan `kinhin image prune --yes` runs: stale records and unused local images across Tart, Apple container and Docker; images the fleet uses stay |
-| `repair_runtime` | Approval | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
+| `repair_runtime` | Approval (not offered for Docker on a Linux host) | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
 | `repair_tart` | Approval | The first repair the tart health check lists (reinstall from the OpenAI tap), each command allowed 30 minutes; on a Mac below macOS 26 it refuses, because Tart's Softnet dependency needs macOS 26 |
 | `update_image` | Approval | The rebuild `kinhin image update --apply --image NAME` runs, for an image (macOS, or Linux as `container:NAME` / `docker:NAME`) whose update mode is `approve` and whose registry source has a newer version than the one it was baked from |
 | `replace_token` | Yours | Shown: `kinhin auth set --account NAME` |

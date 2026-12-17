@@ -39,12 +39,14 @@ public struct InstallOption: Identifiable, Equatable, Sendable {
     /// Commands run after a successful install (e.g. start the service).
     let postInstall: [[String]]
     public let needsBrew: Bool
+    /// Needs `sudo`, so only `kinhin setup repair` in the user's terminal may carry it out.
+    public let needsSudo: Bool
     /// Where to download it by hand when Homebrew is not available.
     public let manualURL: URL?
 
     public init(
         id: String, title: String, detail: String, commands: [[String]], postInstall: [[String]] = [],
-        needsBrew: Bool = true, manualURL: URL? = nil
+        needsBrew: Bool = true, needsSudo: Bool = false, manualURL: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -52,6 +54,7 @@ public struct InstallOption: Identifiable, Equatable, Sendable {
         self.commands = commands
         self.postInstall = postInstall
         self.needsBrew = needsBrew
+        self.needsSudo = needsSudo
         self.manualURL = manualURL
     }
 
@@ -81,6 +84,7 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
     case commandFailed(command: String, output: String)
     case notInstalledAfterwards(InstallableTool)
     case unsupportedHost(String)
+    case needsTerminal(InstallableTool)
     case unknownMethod(method: String, tool: InstallableTool, valid: [String])
 
     var errorDescription: String? {
@@ -95,6 +99,9 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
                 "The install finished but \(tool.binaryName) still isn't on this Mac's PATH. Open a new Terminal or restart kinhin."
         case .unsupportedHost(let reason):
             return reason
+        case .needsTerminal(let tool):
+            return
+                "Installing \(tool.title) here needs sudo. Run `kinhin setup repair \(tool.binaryName)` in a terminal."
         case .unknownMethod(let method, let tool, let valid):
             return "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))."
         }
@@ -140,8 +147,10 @@ public enum RuntimeInstaller {
                 InstallOption(
                     id: "docker-engine",
                     title: "Docker Engine",
-                    detail: "Install it with your distribution's instructions, then add your user to the docker group.",
-                    commands: [],
+                    detail:
+                        "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; "
+                        + "elsewhere, follow Docker's instructions, then add your user to the docker group.",
+                    commands: [], needsBrew: false, needsSudo: true,
                     manualURL: URL(string: "https://docs.docker.com/engine/install/")
                 )
             ]
@@ -151,7 +160,9 @@ public enum RuntimeInstaller {
                     id: "docker-desktop",
                     title: "Docker Desktop",
                     detail:
-                        "The standard choice (large download). Open Docker once after installing to finish its setup.",
+                        "The standard choice (large download). Open Docker once after installing to finish its setup. "
+                        + "Free for companies with fewer than 250 employees and less than $10 million in yearly revenue; "
+                        + "larger ones and government bodies need a paid subscription.",
                     commands: [["brew", "install", "--cask", "docker-desktop"]],
                     manualURL: URL(string: "https://www.docker.com/products/docker-desktop/")
                 ),
@@ -221,6 +232,7 @@ public enum RuntimeInstaller {
         if case .unsupported(let reason) = HostRequirements.verdict(for: option, on: host) {
             throw RuntimeInstallerError.unsupportedHost(reason)
         }
+        if option.needsSudo { throw RuntimeInstallerError.needsTerminal(tool) }
         if option.needsBrew, brew == nil { throw RuntimeInstallerError.brewMissing }
         for command in option.commands + option.postInstall {
             guard let argv = resolve(command, brew: brew) else {

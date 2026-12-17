@@ -14,6 +14,8 @@ public struct HealingHostActions: Sendable {
     var repairTart: @Sendable (KinhinConfig) async throws -> String
     /// Whether this host meets what Tart's brew formula asks for; no repair is offered where it does not.
     var canInstallTart: @Sendable () -> Bool
+    /// Whether Docker can be installed without the user's terminal: not on Linux, where it needs sudo.
+    var canInstallDocker: @Sendable () -> Bool
     var tartHealth: @Sendable (KinhinConfig) async -> TartHealth
     var setupChecks: @Sendable (KinhinConfig) async -> [SetupCheckResult]
     /// Rebuilds the named image from its registry source (the image name; the primary `image:` included).
@@ -29,6 +31,7 @@ public struct HealingHostActions: Sendable {
         repairRuntime: @escaping @Sendable (RuntimeID) async throws -> String,
         repairTart: @escaping @Sendable (KinhinConfig) async throws -> String,
         canInstallTart: @escaping @Sendable () -> Bool = { true },
+        canInstallDocker: @escaping @Sendable () -> Bool = { true },
         tartHealth: @escaping @Sendable (KinhinConfig) async -> TartHealth,
         setupChecks: @escaping @Sendable (KinhinConfig) async -> [SetupCheckResult],
         updateImage: @escaping @Sendable (KinhinConfig, String) async throws -> String = { _, _ in
@@ -42,6 +45,7 @@ public struct HealingHostActions: Sendable {
         self.repairRuntime = repairRuntime
         self.repairTart = repairTart
         self.canInstallTart = canInstallTart
+        self.canInstallDocker = canInstallDocker
         self.tartHealth = tartHealth
         self.setupChecks = setupChecks
         self.updateImage = updateImage
@@ -137,6 +141,7 @@ public struct HealingHostActions: Sendable {
             return repair.title
         },
         canInstallTart: { HostRequirements.blockingReason(for: .tart, on: .current()) == nil },
+        canInstallDocker: { HostOS.current == .macOS },
         tartHealth: { config in await TartHealthProbe(configuredPath: config.tartPath).check() },
         setupChecks: { config in await SetupStatusComputer(config: .loaded(config)).compute().checks },
         updateImage: { config, image in

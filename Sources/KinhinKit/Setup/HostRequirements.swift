@@ -147,6 +147,7 @@ public enum HostRequirements {
                 return InstallOption(
                     id: option.id, title: option.title, detail: "\(option.detail) ⚠︎ \(warning)",
                     commands: option.commands, postInstall: option.postInstall, needsBrew: option.needsBrew,
+                    needsSudo: option.needsSudo,
                     manualURL: option.manualURL)
             }
         }

@@ -163,6 +163,30 @@ final class RuntimeInstallerTests: XCTestCase {
         XCTAssertTrue(shell.calls.isEmpty, "brew never runs for something that can't run here")
     }
 
+    func testDockerOnLinuxIsNeverInstalledWithoutATerminal() async throws {
+        let options = RuntimeInstaller.options(for: .docker, host: .linux)
+        XCTAssertEqual(options.map(\.id), ["docker-engine"])
+        let engine = try XCTUnwrap(options.first)
+        XCTAssertFalse(engine.needsBrew)
+        XCTAssertTrue(engine.needsSudo)
+        let shell = FakeShell()
+        do {
+            try await RuntimeInstaller.install(
+                engine, tool: .docker, shell: shell, brew: "/b/brew", host: .linux, isInstalled: { _ in true })
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertEqual(error as? RuntimeInstallerError, .needsTerminal(.docker))
+            XCTAssertTrue(error.localizedDescription.contains("kinhin setup repair docker"))
+        }
+        XCTAssertEqual(shell.calls, [])
+    }
+
+    func testNoMacOptionNeedsSudo() {
+        for tool in InstallableTool.allCases {
+            XCTAssertFalse(RuntimeInstaller.options(for: tool, host: .macOS()).contains(where: \.needsSudo), "\(tool)")
+        }
+    }
+
     func testMethodNamesAreTheIDSuffix() {
         XCTAssertEqual(
             RuntimeInstaller.options(

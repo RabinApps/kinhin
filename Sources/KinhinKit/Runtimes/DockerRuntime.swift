@@ -111,7 +111,9 @@ public struct DockerRuntime: Runtime {
         guard exists(resolved) else {
             return .missing(
                 tool: "docker",
-                fix: "install Docker Desktop (or colima: brew install colima && colima start)"
+                fix: isMacOSHost
+                    ? "install Docker Desktop (or colima: brew install colima && colima start)"
+                    : "kinhin setup repair docker"
             )
         }
         // The CLI exists; require the daemon to answer (every command fails
@@ -121,10 +123,21 @@ public struct DockerRuntime: Runtime {
             if info.succeeded, !info.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return .ready
             }
+            if !isMacOSHost, LinuxDockerHost.isAccessDenied(info) {
+                return .broken(
+                    "Docker refuses this user — run `kinhin setup repair docker`, then log out of every session and back in"
+                )
+            }
         } catch {
             Log.warn("docker", "daemon probe failed: \(error.localizedDescription)")
         }
-        return .broken("the Docker daemon is not reachable — start Docker Desktop (or: colima start)")
+        guard !isMacOSHost else {
+            return .broken("the Docker daemon is not reachable — start Docker Desktop (or: colima start)")
+        }
+        if await LinuxDockerHost.isPodman(shell: shell, binary: resolved) {
+            return .broken("the docker command here is Podman's stand-in, which kinhin does not support")
+        }
+        return .broken("the Docker daemon is not reachable — start it with: sudo systemctl start docker")
     }
 
     // MARK: - Lifecycle (the shared container CLI)
