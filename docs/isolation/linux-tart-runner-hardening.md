@@ -5,40 +5,25 @@ runner users share the whole network stack, so it keeps one runner in each, what
 applies to `runners_per_vm` above 1 under `isolation: shared` or `none`.
 
 ```mermaid
----
-config:
-  layout: dagre
----
 flowchart TB
-  guest["Tart Linux guest\n(shared or none, runners_per_vm > 1)"]
-
-  subgraph perUser["One Unix user per runner"]
-    r1["kinhin-r1\nno sudo, no docker group"]
-    r2["kinhin-r2\nno sudo, no docker group"]
-    admin["admin user\npassword replaced\n(passwordless sudo)"]
+  %% kinhin: view=iso title="Two runners in one Linux VM, under shared or none: separate users on one shared network"
+  subgraph guest["Tart Linux guest, runners_per_vm > 1"]
+    admin["admin user<br>password replaced,<br>keeps sudo"]
+    r1["kinhin-r1<br>no sudo by default,<br>docker group if any"]
+    r2["kinhin-r2<br>no sudo by default,<br>docker group if any"]
+    net["Shared network<br>no check between<br>runners"]
+    shared["Shared in this VM<br>kernel, CPU,<br>disk, /tmp"]
   end
-
-  guest -- each runner runs as its own user --> perUser
-
-  subgraph beforeStart["Before any runner starts"]
-    lock["lockGuestAdminScript\nchpasswd + shadow hash check"]
-  end
-
-  subgraph whenFinished["When a runner finishes"]
-    reap["reapRunnerUserScript\nkill loop, crontab, ipcrm\nsweep files, userdel/groupdel"]
-  end
-
-  subgraph networkLayer["Network stack (shared)"]
-    net["no per-user rule\nnftables cannot see a listener's owner\nscript prints a warning"]
-  end
-
-  guest -- before runners --> lock
-  lock -- admin password locked --> perUser
-  guest -- finished runner --> reap
-  reap -- removes its user only --> perUser
-
-  r1 -- loopback and VM traffic --> net
-  r2 -- loopback and VM traffic --> net
+  admin -- "starts as its own user" --> r1
+  admin -- "starts as its own user" --> r2
+  r1 <-- "loopback open" --> net
+  r2 <-- "loopback open" --> net
+  %% kinhin: guest role=linux side=top-right pside=left
+  %% kinhin: admin role=host col=0 row=1.8 side=top pcol=0.18 prow=1.5 pside=bottom-left
+  %% kinhin: r1 role=linux shape=room col=1.8 row=0 side=bottom-right pcol=0 prow=0 pside=top-right
+  %% kinhin: r2 role=linux shape=room col=1.8 row=3.6 side=bottom-right pcol=1.68 prow=1.68 pside=bottom
+  %% kinhin: net role=neutral shape=tile open=true col=1.8 row=1.8 side=bottom-right pcol=1.5 prow=0.18 pside=bottom-right
+  %% kinhin: shared role=neutral shape=tile open=true under=r1,r2 side=bottom-left pside=top-left
 ```
 
 ## What each layer does

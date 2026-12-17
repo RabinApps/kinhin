@@ -11,12 +11,13 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { marks } from "./marks.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-site.fig");
 const OUT = join(design, "exports/site");
-const lib = readFileSync(join(here, "lib.js"), "utf8");
+const lib = `const MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
 
 // [file, call expression, theme, frame name, width]
 const PAGES = [

@@ -1,7 +1,7 @@
 import { desktopOnly, expect, test } from './support/fixtures'
 import { hasPublic, latestPostRoute, manifest, releaseVersion, stage } from './support/site'
 
-const { hero, features, install, questions } = manifest.home
+const { hero, features, install, installNote, questions } = manifest.home
 const latestPost = '/' + latestPostRoute
 
 test.describe('home page', () => {
@@ -9,7 +9,7 @@ test.describe('home page', () => {
     await page.goto('/')
     const h1 = page.locator('h1')
     await expect(h1).toContainText(hero.text.replace(/\s+/g, ' ').split('. ')[0])
-    const last = hero.text.split(/(?<=\.)\s+/).pop()!
+    const last = hero.text.split(/(?<=[.,])\s+/).pop()!
     await expect(h1.locator('.accent')).toHaveText(last)
     await expect(page.locator('.hero .lead')).toHaveText(hero.tagline)
   })
@@ -26,9 +26,16 @@ test.describe('home page', () => {
 
   test('the terminal shows the install commands', async ({ page }) => {
     await page.goto('/')
-    const term = page.locator('.hero .terminal')
+    const term = page.locator('.terminal').first()
     for (const line of install) await expect(term).toContainText(line)
     await expect(term).toContainText('fleet online')
+  })
+
+  test('the line under the install commands links to the Linux preview', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('.install-note')).toContainText(installNote.text)
+    await page.locator('.install-note a').click()
+    await expect(page).toHaveURL(new RegExp(`${installNote.link}$`))
   })
 
   test('the beta banner names the current release and links to the newest post', async ({ page, request }) => {
@@ -59,9 +66,15 @@ test.describe('home page', () => {
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ err: v.error?.code ?? 0, net: v.networkState })), { timeout: 15_000 }).toMatchObject({ err: 0 })
   })
 
+  test('how it runs comes before the install commands', async ({ page }) => {
+    await page.goto('/')
+    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
+    expect(await top('.diagram-home')).toBeLessThan(await top('.terminal'))
+  })
+
   test('the fleet diagram and the agents section are present', async ({ page }) => {
     await page.goto('/')
-    for (const node of ['FORGES', 'KINHIN', 'JOBS']) await expect(page.locator('.fleet-node h3', { hasText: node })).toBeVisible()
+    for (const label of ['GitHub', 'GitLab', 'Gitea', 'Forgejo', 'kinhin', 'macOS VM', 'Linux container', 'Docker']) await expect(page.locator('.diagram-home .dg-drawing:visible text', { hasText: label }).first()).toBeVisible()
     await expect(page.locator('section.agents')).toContainText('Every page is also markdown.')
     await expect(page.locator('section.agents').getByRole('link', { name: 'llms.txt' })).toHaveAttribute('href', '/llms.txt')
   })

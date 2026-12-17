@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { siteDescription } from '../../site.config.ts'
 import { Home } from '../components/Home'
 import { JsonLd } from '../components/JsonLd'
-import { getManifest } from '../lib/content'
+import { getManifest, readGenerated } from '../lib/content'
 import { DOCS_VERSION, canonical, homeLd, metaDescription, ogImage } from '../lib/seo'
 
 const title = 'kinhin: Your Mac is your CI'
@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <>
       <JsonLd data={homeLd()} />
-      <Home data={getManifest().home} />
+      <Home data={getManifest().home} fleet={JSON.parse(readGenerated('fleet-diagram.json'))} />
     </>
   )
 }

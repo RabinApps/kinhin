@@ -11,22 +11,36 @@ Contributor conventions (layout, style, error handling, formatting) are in [CONT
 A fleet runs on a Mac. The app or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket. The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
 
 ```mermaid
----
-config:
-  layout: dagre
----
 flowchart LR
-    operator["Menu bar app or CLI"] -- commands --> frontend["App backend / CLI dispatch"]
-    frontend -- "in-process mode" --> engine["FleetEngine"]
-    frontend -- "daemon mode: Unix-socket RPC" --> daemon["kinhin daemon"]
-    daemon -- dispatches RPC --> engine
-    capacity["Mac capacity<br>CPU, memory, disk"] -- limits --> engine
-    adapters["Forge adapters / scale-set listener"] -- queue demand and runner state --> engine
-    adapters <-- API requests, events, runner state --> forge["CI provider APIs"]
-    engine -- provision, bootstrap, teardown --> runtimes["Runtime pools<br>Tart, Apple container, Docker, host"]
-    runtimes -- start --> runners["Runner instances"]
-    forge -- dispatches jobs --> runners
-    runners -- job results --> forge
+  %% kinhin: view=flat title="The fleet engine on your Mac turns queued jobs into runners"
+  subgraph providers["CI providers"]
+    forge["CI provider APIs"]
+  end
+  subgraph mac["Your Mac"]
+    operator["Menu bar app or CLI"]
+    daemon["kinhin daemon<br>optional"]
+    engine["FleetEngine"]
+    capacity["Mac capacity<br>CPU, memory, disk"]
+    adapters["Forge adapters<br>scale-set listener"]
+    runners["Runner instances<br>Tart, Apple container,<br>Docker, host"]
+  end
+  operator -- "in process" --> engine
+  operator -- "Unix socket" --> daemon
+  daemon --> engine
+  capacity -- limits --> engine
+  forge <-- "queue and runner state" --> adapters
+  adapters --> engine
+  engine -- "start and remove" --> runners
+  forge <-- "jobs and results" --> runners
+  %% kinhin: providers role=forge
+  %% kinhin: forge role=forge
+  %% kinhin: mac role=host
+  %% kinhin: operator role=kinhin icon=terminal
+  %% kinhin: daemon role=kinhin icon=clock
+  %% kinhin: engine role=kinhin icon=gear
+  %% kinhin: adapters role=kinhin icon=cloud
+  %% kinhin: capacity role=host icon=chip
+  %% kinhin: runners role=host icon=play
 ```
 
 Job completion is observed through provider runner state or events; runners do not report completion directly to `FleetEngine`. The engine reconciles demand and runtime state, and removes ephemeral instances when their runners finish. Beside the reconcile loop, the healing agent (`Fleet/Healing/`) runs its own loop: it turns alerts, records, the spawn backoff and the setup checks into signals and applies fixes from a closed allowlist by tier. [Scaling details](scaling.md) · [Runtime and routing details](runtimes.md) · [Security model](security.md) · [The healing agent](healing.md).
@@ -41,31 +55,36 @@ config:
   layout: dagre
 ---
 flowchart TB
- subgraph providers["External CI providers"]
+    %% kinhin: view=flat title="Inside the control plane"
+    subgraph providers["CI providers"]
         apis["Forge APIs and message services"]
         scheduling["Job scheduling"]
-  end
- subgraph kinhin["kinhin control plane"]
+    end
+    subgraph kinhin["kinhin control plane"]
         adapters["Forge adapters / scale-set listener"]
         lifecycle["Instance lifecycle"]
-        scale["Autoscale within capacity"]
-        route["Route jobs to pools"]
+        route["Route and scale<br>jobs to pools, within capacity"]
         reconcile["Reconcile demand"]
-        runtimes["Tart, Apple container,<br>Docker, Host"]
-        runtimeProtocol["Runtime protocol"]
-  end
+        runtimeProtocol["Runtime protocol<br>Tart, Apple container, Docker, Host"]
+    end
     apis --> scheduling
     reconcile --> route
-    route --> scale
-    scale --> lifecycle
-    runtimeProtocol --> runtimes
+    route --> lifecycle
     adapters <-- demand queries, responses, and events --> reconcile
-    lifecycle -- "registration-token / JIT-config request" --> adapters
-    adapters -- registration material --> lifecycle
+    adapters <-- "registration-token / JIT-config request and reply" --> lifecycle
     lifecycle -- provision, bootstrap, teardown --> runtimeProtocol
-    adapters <-- API calls, queue responses, events --> apis
-    scheduling -- dispatches job --> runners["Runner instance / job environment"]
-    runners -- job result and runner state --> scheduling
+    apis <-- API calls, queue responses, events --> adapters
+    scheduling <-- "jobs out, results and runner state back" --> runners["Runner instance / job environment"]
+    %% kinhin: providers role=forge
+    %% kinhin: apis role=forge icon=cloud
+    %% kinhin: scheduling role=forge icon=queue
+    %% kinhin: kinhin role=kinhin
+    %% kinhin: adapters role=kinhin icon=cloud
+    %% kinhin: reconcile role=kinhin icon=queue
+    %% kinhin: route role=kinhin icon=chip
+    %% kinhin: lifecycle role=kinhin icon=clock
+    %% kinhin: runtimeProtocol role=kinhin icon=box
+    %% kinhin: runners role=host icon=play
 ```
 
 The runtime protocol keeps the fleet independent of whether a job uses a VM, container, Docker instance, or host process. The CI provider schedules work to registered runners; the engine learns runner state and job completion through the provider API or scale-set event flow.
@@ -78,6 +97,7 @@ captures store screenshots on a macOS runner. CI runs both, and the video CI add
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="The video and screenshot pipelines"
     cli["kinhin video / kinhin mobile"] --> runner["VideoRunner<br>container or Docker"]
     cli --> scaffold["MobileScaffold<br>writes fastlane files"]
     runner --> image["Video image<br>Motion Canvas, Chromium, ffmpeg"]
@@ -87,6 +107,14 @@ flowchart LR
     image --> videos["Videos in out/"]
     lane --> shots["Screenshot PNGs"]
     shots -. "props.screens" .-> image
+    %% kinhin: cli role=kinhin icon=terminal
+    %% kinhin: runner role=kinhin icon=play
+    %% kinhin: scaffold role=kinhin icon=file
+    %% kinhin: image role=docker icon=box
+    %% kinhin: lane role=host icon=phone
+    %% kinhin: ci role=forge icon=cloud
+    %% kinhin: videos role=host icon=film
+    %% kinhin: shots role=host icon=image
 ```
 
 - [Videos](architecture-videos.md): the capture and render halves, the build steps, the CI job graph, and verification.

@@ -12,9 +12,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MiniSearch from 'minisearch'
 import { sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
+import { platforms, type Platform } from '../../platforms.ts'
 import { outsideFences, stripVue } from './fences.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
+import { drawDiagram } from './diagrams/index.ts'
+import { WIDTHS } from './diagrams/types.ts'
+import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
 import { extractHeadings, firstParagraph, parseFrontmatter, plainText, type Heading2 } from './text.ts'
 
@@ -33,6 +37,8 @@ export interface PageMeta {
   title: string
   description: string
   headings: Heading2[]
+  /** The machine kinhin must run on for this page to apply (platforms.ts). */
+  platform?: Platform
   /** ISO date of a blog post, read from the blog index's list ("October 24, 2026: [Title](/blog/beta-3)"). */
   date?: string
 }
@@ -171,14 +177,17 @@ for (const { src, route } of sources) {
   const description = (data.description as string | undefined) ?? firstParagraph(body)
   // The page header shows the title, so a leading H1 is dropped from the body.
   if (h1) body = body.replace(/^#[ \t]+.+\n+/m, '')
-  const meta: PageMeta = { route, src, title, description, headings }
+  // A release snapshot shows no platform badges: the facts are about the current kinhin, and older ones had no Linux build.
+  const platform = platformsFor(route, snapshot ? {} : platforms)
+  const meta: PageMeta = { route, src, title, description, headings, platform: platform.page }
   pages.push(meta)
-  const tree = await toHast(body.trim() + '\n')
+  const tree = await toHast(body.trim() + '\n', { where: src, onDiagramError: (m) => errors.push(m) })
   idsByRoute.set(route, collectIds(tree))
+  markSections(tree, platform)
   writeFileSync(path.join(out, 'pages', fileName(route) + '.json'), hastJSON(tree))
   let md = agentBody(src, content).trim()
   if (!/^#\s/m.test(md)) md = `# ${route === '' ? 'kinhin' : title}\n\n${route === '' ? `> ${siteDescription}\n\n` : ''}${md}`
-  agentPages.set(route, { meta, md })
+  agentPages.set(route, { meta, md: markMarkdown(md, platform) })
   const text = plainText(body)
   if (route !== '') searchDocs.push({ id: '/' + route, title, description, headings: headings.map((h) => h.text).join(' · '), text: text.slice(0, 8000) })
 }
@@ -214,6 +223,9 @@ for (const a of anchorLinks) {
   if (ids && !ids.has(a.id)) errors.push(`${a.from}: dead anchor /${a.route}#${a.id}`)
 }
 
+// Every platform fact must name a page, or a heading on it, that exists.
+errors.push(...unknownPlatformKeys(platforms, new Map(pages.map((p) => [p.route, new Set(p.headings.map((h) => h.id).filter((id) => idsByRoute.get(p.route)?.has(id)))]))))
+
 // Blog post dates live in the hand-written blog index; the manifest carries them for structured data.
 const blogIndex = sources.find((x) => x.route === 'blog')
 if (blogIndex) {
@@ -241,7 +253,7 @@ function homeMarkdown(): string {
   const h = home as Record<string, any>
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
-  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', '## Common questions', '')
+  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', ...(h.installNote ? [`${h.installNote.text} [${h.installNote.linkText}](${origin}${h.installNote.link.replace('#', '.md#')})`, ''] : []), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
 }
@@ -287,6 +299,13 @@ for (const p of ordered) full.push('---', '', `Source: ${abs(p.meta.route)}`, ''
 writeFileSync(path.join(out, 'llms-full.txt'), full.join('\n').trimEnd() + '\n')
 
 writeFileSync(path.join(out, 'shiki.css'), shikiCss())
+
+// The homepage's fleet diagram: the same fences and drawings as the docs, at the homepage's width too. It belongs to the site,
+// so a release snapshot gets the current one.
+writeFileSync(
+  path.join(out, 'fleet-diagram.json'),
+  JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, 'diagrams', 'fleet.mmd'), 'utf8'), 'website/diagrams/fleet.mmd', [WIDTHS.home, WIDTHS.docs, WIDTHS.phone])),
+)
 
 // --- search index --------------------------------------------------------------------------------
 const mini = new MiniSearch({ fields: ['title', 'headings', 'description', 'text'], storeFields: ['title', 'description'], searchOptions: { boost: { title: 4, headings: 2 }, prefix: true, fuzzy: 0.15 } })

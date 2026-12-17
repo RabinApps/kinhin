@@ -53,11 +53,22 @@ test('ids and names that would shadow browser globals are neutralised', async ()
 })
 
 test('the directive elements are allowed through', async () => {
-  const { tags, attrs } = walk(await toHast(':::tip[Hello]\nBody\n:::\n\n```mermaid\ngraph TD; A-->B\n```\n\n::search-next-steps\n'))
+  const { tags, attrs } = walk(await toHast(':::tip[Hello]\nBody\n:::\n\n```mermaid\nflowchart TB\n%% kinhin: title="T"\nA-->B\n```\n\n::search-next-steps\n'))
   assert.ok(tags.has('callout'))
-  assert.ok(tags.has('mermaid-chart'))
+  assert.ok(tags.has('kinhin-diagram'))
   assert.ok(tags.has('search-next-steps'))
-  assert.ok(attrs.has('kind') && attrs.has('chart'))
+  assert.ok(attrs.has('kind') && attrs.has('drawn'))
+})
+
+test('a diagram element written in markdown is dropped, and a fence that cannot be drawn fails or falls back to its source', async () => {
+  const raw = await toHast('<kinhin-diagram drawn="{}"><svg><script>1</script></svg></kinhin-diagram>\n\n<svg onload="x"></svg>\n')
+  assert.ok(!walk(raw).tags.has('kinhin-diagram') && !walk(raw).tags.has('svg'))
+  const bad = '```mermaid\nflowchart TB\na[\\"<img src=x>\\"]\n```\n'
+  await assert.rejects(toHast(bad, { where: 'docs/x.md' }), /docs\/x\.md, diagram line 2/)
+  const errors: string[] = []
+  const { tags, attrs } = walk(await toHast(bad, { where: 'docs/x.md', onDiagramError: (m) => errors.push(m) }))
+  assert.equal(errors.length, 1)
+  assert.ok(tags.has('kinhin-diagram') && attrs.has('source') && !tags.has('img'))
 })
 
 test('external images are dropped, relative images stay', async () => {

@@ -94,6 +94,21 @@ test.describe('responsive layout', () => {
   })
 })
 
+test('Support is in the header, or in the menu where the header has no room', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'sets its own widths')
+  for (const width of [360, 390, 768, 900, 901, 950, 1000, 1001, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await hydrated(page)
+    const menu = page.getByRole('button', { name: 'Menu' })
+    if (await menu.isVisible()) await menu.click()
+    const support = page.locator('.site-header').getByRole('link', { name: /^Support/ })
+    await expect(support, `${width}px`).toHaveCount(1)
+    await expect(support).toHaveAttribute('href', /\/guide\/support$/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 test.describe('phone menu', () => {
   mobileOnly(test)
 

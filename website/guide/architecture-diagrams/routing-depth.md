@@ -7,48 +7,42 @@ outline: [2, 3]
 How a job on a strict Tart macOS or Linux guest is isolated from sibling runners and the admin user, from demand to job shell.
 
 ```mermaid
----
-config:
-  layout: dagre
----
 flowchart TB
+  %% kinhin: view=flat title="From queued job to a runner user inside a Tart guest with several runners"
   forge["CI provider"]
-
-  subgraph control["kinhin control plane"]
-    engine["FleetEngine"]
-    route["route demand to a runtime pool"]
-    boot["boot a runner instance"]
-    bootstrap["bootstrap the runner\nagent and work directory"]
+  subgraph control["kinhin on your Mac"]
+    engine["FleetEngine<br>routes demand to a runtime pool"]
+    boot["Boot a guest<br>from the base image"]
   end
-
-  subgraph guest["Tart guest with several runners (runners_per_vm > 1)"]
-    lock["admin password replaced\nmacOS: Tart guest agent stopped\nbefore any runner starts"]
-
-    subgraph ids["one Unix user per runner"]
-      r1["kinhin-r1\nmacOS: UID 601"]
-      r2["kinhin-r2\nmacOS: UID 602"]
-    end
-
-    subgraph macNet["macOS guest: loopback gatekeeper"]
-      pf["pf rdr on lo0"]
-      netgate["kinhin-netgate\nproxy port 45999"]
-    end
-
-    subgraph linuxNet["Linux guest: shared network\n(never under strict)"]
-      open["no per-user rule\nkinhin prints a warning"]
-    end
+  subgraph guest["Tart guest, runners_per_vm > 1"]
+    lock["Lock down the guest<br>admin password replaced, macOS guest agent stopped"]
+    users["Create one Unix user per runner"]
+    r1["kinhin-r1<br>macOS: UID 601"]
+    r2["kinhin-r2<br>macOS: UID 602"]
+    mac["macOS, strict: netgate<br>checks loopback TCP and UDP between runners"]
+    linux["Linux, never strict: shared network<br>no check between runners"]
   end
-
-  forge -- queue demand --> engine
-  engine --> route
-  route --> boot
-  boot --> bootstrap
-  bootstrap -- starts each agent as its own user --> ids
-  forge -- dispatches jobs --> ids
-  lock -- runs first --> ids
-  ids -- "macOS: lo0 TCP and UDP" --> pf
-  pf --> netgate
-  ids -- "Linux: loopback" --> open
+  forge -- "queued jobs and runner state" --> engine
+  engine --> boot
+  boot -- "over SSH, as admin" --> lock
+  lock --> users
+  users --> r1
+  users --> r2
+  forge -- "dispatches jobs" --> guest
+  r1 --> mac
+  r2 --> mac
+  r1 -.-> linux
+  r2 -.-> linux
+  %% kinhin: forge role=forge icon=cloud
+  %% kinhin: control role=kinhin
+  %% kinhin: engine role=kinhin icon=gear
+  %% kinhin: boot role=kinhin icon=play
+  %% kinhin: lock role=kinhin icon=lock
+  %% kinhin: users role=kinhin icon=user
+  %% kinhin: r1 role=host icon=user
+  %% kinhin: r2 role=host icon=user
+  %% kinhin: mac role=macos icon=shield
+  %% kinhin: linux role=linux icon=cloud open=true
 ```
 
 This view ties together:

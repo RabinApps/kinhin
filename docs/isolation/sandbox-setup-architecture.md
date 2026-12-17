@@ -9,21 +9,22 @@ config:
   layout: dagre
 ---
 flowchart TB
-  admin["admin user on the Mac"]
+  %% kinhin: view=flat title="Sandbox setup, then one task run"
+  admin["Admin user on the Mac"]
 
   subgraph setup["sudo kinhin sandbox setup, run once"]
-    users["sandbox user pool<br>_kinhinsb1 ... _kinhinsbN"]
-    state["manifest and helper<br>owned by root"]
-    homes["home folders, each owned<br>by its sandbox user"]
-    rule["passwd lines and<br>sudoers rule"]
-    tools["Node, ripgrep and srt<br>in /usr/local"]
+    users["Sandbox user pool<br>_kinhinsb1 ... _kinhinsbN"]
+    state["Manifest and helper<br>owned by root"]
+    homes["Home folders<br>each owned by its sandbox user"]
+    rule["Login rules<br>passwd lines, sudoers rule"]
+    tools["Tools in /usr/local<br>Node, ripgrep, srt"]
   end
 
   subgraph run["one sandboxed task run"]
-    lock["your kinhin holds the<br>user's lock file"]
-    detach["sudo to _kinhinsbN, then<br>the helper gives up launchd"]
-    srt["srt / Seatbelt profile<br>no access to your home<br>or Keychain"]
-    task["task script"]
+    lock["Lock file<br>held by your kinhin"]
+    detach["Detach helper<br>runs as _kinhinsbN, gives up launchd"]
+    srt["srt / Seatbelt profile<br>no access to your home or Keychain"]
+    task["Task script"]
   end
 
   admin -- runs with sudo --> setup
@@ -33,6 +34,18 @@ flowchart TB
   srt --> task
   rule -- allows --> detach
   tools -- provides --> srt
+  %% kinhin: setup role=kinhin
+  %% kinhin: run role=host
+  %% kinhin: admin role=host icon=user
+  %% kinhin: users role=host icon=user
+  %% kinhin: state role=host icon=file
+  %% kinhin: homes role=host icon=folder
+  %% kinhin: rule role=host icon=key
+  %% kinhin: tools role=host icon=box
+  %% kinhin: lock role=kinhin icon=lock
+  %% kinhin: detach role=kinhin icon=shield
+  %% kinhin: srt role=host icon=shield
+  %% kinhin: task role=host icon=terminal
 ```
 
 ## What `sandbox setup` installs

@@ -1,13 +1,16 @@
 import Link from 'next/link'
 import type { HomeData } from '../lib/content'
 import { Banners } from './Banners'
+import { Diagram, type DrawnDiagram } from './Diagram'
 import { LaunchVideo } from './LaunchVideo'
 import { Logo } from './Logo'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
-export function Home({ data }: { data: HomeData }) {
-  const words = data.hero.text.split(/(?<=\.)\s+/)
+export function Home({ data, fleet }: { data: HomeData; fleet: DrawnDiagram }) {
+  // The last sentence, or the end of a single one after its comma, takes the accent colour.
+  const text = data.hero.text
+  const words = text.split(/(?<=\.)\s+/.test(text) ? /(?<=\.)\s+/ : /(?<=,)\s+/)
   const last = words.pop()
   return (
     <>
@@ -27,7 +30,16 @@ export function Home({ data }: { data: HomeData }) {
             </Link>
           ))}
         </div>
-        {(data.install ?? []).length > 0 && (
+      </section>
+
+      <section className="section" aria-labelledby="how-h">
+        <p className="kicker">{'// HOW IT RUNS'}</p>
+        <h2 id="how-h" className="section-h">Parallel jobs, not a queue.</h2>
+        <Diagram {...fleet} size="home" note="Host mode runs jobs on the Mac itself." />
+      </section>
+
+      {(data.install ?? []).length > 0 && (
+        <section className="section" aria-label="Install">
           <div className="terminal">
             <div className="terminal-bar"><i /><i /><i /><span>up and running in three commands</span></div>
             <pre>
@@ -37,27 +49,15 @@ export function Home({ data }: { data: HomeData }) {
               <em>✓ fleet online</em>
             </pre>
           </div>
-        )}
-      </section>
+          {data.installNote && (
+            <p className="install-note">{data.installNote.text} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
+          )}
+        </section>
+      )}
 
       <section className="section"><Banners /></section>
 
       <LaunchVideo />
-
-      <section className="section" aria-labelledby="how-h">
-        <p className="kicker">{'// HOW IT RUNS'}</p>
-        <h2 id="how-h" className="section-h">Parallel jobs, not a queue.</h2>
-        <div className="fleet">
-          {[['FORGES', ['GitHub', 'GitLab', 'Gitea', 'Forgejo']], ['KINHIN', ['ephemeral', 'runners', 'autoscale']], ['JOBS', ['macOS · Tart', 'Linux · container', 'Docker · host']]].map(([title, items], i) => (
-            <div key={title as string} className={`fleet-node ${i === 1 ? 'core' : ''}`}>
-              <h3>{title}</h3>
-              <ul>{(items as string[]).map((s) => <li key={s}>{s}</li>)}</ul>
-            </div>
-          ))}
-          <span className="wire w1" aria-hidden><i /></span>
-          <span className="wire w2" aria-hidden><i /></span>
-        </div>
-      </section>
 
       <section className="section" aria-labelledby="what-h">
         <p className="kicker">{'// WHAT YOU GET'}</p>

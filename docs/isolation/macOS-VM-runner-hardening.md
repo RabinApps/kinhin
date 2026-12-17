@@ -4,48 +4,28 @@ How a strict Tart macOS guest keeps several runner users apart from each other a
 isolation model behind `runners_per_vm` above 1 under `isolation: strict`.
 
 ```mermaid
----
-config:
-  layout: dagre
----
 flowchart TB
-  guest["Tart macOS guest\n(strict, runners_per_vm > 1)"]
-
-  subgraph perUser["One Unix user per runner"]
-    r1["kinhin-r1\nUID/GID 601"]
-    r2["kinhin-r2\nUID/GID 602"]
-    admin["admin user\npassword replaced\n(passwordless sudo)"]
+  %% kinhin: view=iso title="Two runners in one strict macOS VM: separate users, with a gatekeeper on loopback traffic"
+  subgraph guest["Tart macOS guest, runners_per_vm > 1"]
+    admin["admin user<br>password replaced,<br>keeps sudo"]
+    agent["Tart guest agent<br>stopped before any<br>runner user exists"]
+    r1["kinhin-r1<br>UID 601"]
+    r2["kinhin-r2<br>UID 602"]
+    netgate["kinhin-netgate<br>checks loopback<br>TCP and UDP"]
+    shared["Shared in this VM<br>kernel, CPU,<br>disk, /tmp"]
   end
-
-  guest -- each runner runs as its own user --> perUser
-
-  subgraph beforeStart["Before any runner starts"]
-    lock["lockGuestAdminScript\ndscl passwd + authonly\nScreen Sharing off"]
-    agent["stopGuestAgentScript\nTart guest agent disabled\nand stopped"]
-  end
-
-  subgraph whenFinished["When a runner finishes"]
-    reap["reapRunnerUserScript\nkill loop, launchctl bootout, ipcrm\nunlock and sweep files, delete user/group/home"]
-  end
-
-  subgraph networkLayer["Loopback network"]
-    pf["pf rdr on lo0\nIPv4 + IPv6"]
-    proxy["proxy addresses\n127.0.0.254\nfd6b:696e:6869:6e00::1\nport 45999"]
-    netgate["root launchd daemon\nkinhin-netgate\npcblist_n + DIOCNATLOOK\nlistener/sender owner check"]
-  end
-
-  guest -- before runners --> lock
-  lock --> agent
-  agent -- admin password locked, agent off --> perUser
-  guest -- finished runner --> reap
-  reap -- removes its user only --> perUser
-
-  r1 -- lo0 TCP/UDP --> pf
-  r2 -- lo0 TCP/UDP --> pf
-  pf -- no rdr: proxy to/from proxy --> proxy
-  pf -- everything else on lo0 --> netgate
-  netgate -- drops cross-runner sockets --> r1
-  netgate -- allows same-user / root / admin --> r1
+  admin -- "stops" --> agent
+  admin -- "starts as its own user" --> r1
+  admin -- "starts as its own user" --> r2
+  r1 -- "pf rdr on lo0" --> netgate
+  r2 -- "pf rdr on lo0" --> netgate
+  %% kinhin: guest role=macos side=top-right pside=left
+  %% kinhin: admin role=host col=0 row=1.5 side=top-left pcol=0.2 prow=1.7 pside=top-left
+  %% kinhin: agent role=host shape=tile open=true col=0 row=0 side=top-left pcol=0.2 prow=3.1 pside=bottom-left
+  %% kinhin: r1 role=macos shape=room col=1.9 row=0 side=bottom-right pcol=0 prow=0 pside=top-right
+  %% kinhin: r2 role=macos shape=room col=1.9 row=3 side=bottom-right pcol=1.9 prow=1.9 pside=bottom
+  %% kinhin: netgate role=kinhin shape=gate col=1.9 row=1.5 side=bottom-right pcol=1.7 prow=0.2 pside=bottom-right
+  %% kinhin: shared role=neutral shape=tile open=true under=r1,r2 side=bottom-left pside=top-left
 ```
 
 ## What each layer does

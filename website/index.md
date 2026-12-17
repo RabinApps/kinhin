@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: "kinhin ○"
-  text: "Every job on your Mac, in its own clean room."
+  text: "Every job in its own clean room, on your own machine."
   tagline: "Ephemeral runners that scale to your queue, with scheduled and ad-hoc tasks coming in the next release. Plus store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
   actions:
     - theme: brand
@@ -15,6 +15,11 @@ hero:
     - theme: alt
       text: CLI reference
       link: /cli/commands
+
+installNote:
+  text: "Also on Linux, as a preview: command line only, jobs run in Docker."
+  link: /guide/install#linux-preview
+  linkText: Linux preview
 
 features:
   - icon: { src: /icons/parallel.svg }

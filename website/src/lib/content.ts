@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Root } from 'hast'
+import type { Platform } from '../../platforms.ts'
 import { sidebar, flattenSidebar, type SidebarItem } from '../../site.config.ts'
 
 /** Server-only reads of website/.generated (written by scripts/content/build.ts before `next build`). */
@@ -12,9 +13,12 @@ export interface PageMeta {
   title: string
   description: string
   headings: { depth: number; text: string; id: string }[]
+  platform?: Platform
   date?: string
 }
 export interface HomeData {
+  /** A line under the install commands. A release snapshot's own index.md may not have one. */
+  installNote?: { text: string; link: string; linkText: string }
   hero: { name?: string; text: string; tagline: string; actions: { theme: string; text: string; link: string }[] }
   features: { icon?: { src: string }; title: string; details: string; link: string; linkText: string }[]
   install: string[]

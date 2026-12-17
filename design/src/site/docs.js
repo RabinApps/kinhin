@@ -17,9 +17,11 @@ function sidebar(f, x, y, w, active) {
     yy += 18;
   });
 }
-function article(f, x, y, w, mobile) {
+// badge: draw the platform label under the title (website/platforms.ts); it moves the rest down
+function article(f, x, y, w, mobile, badge) {
   mono(f, "GUIDE / GET STARTED", x, y, { size: 12, color: K.a1, weight: 500, ls: 8 });
   text(f, "Quick start", x, y + 28, { size: mobile ? 36 : 52, weight: 700, ls: -3.5 });
+  if (badge) y = platformBadge(f, "macOS", "This is the machine kinhin runs on, not your jobs. For a Linux host, see Linux (preview) on the Install page.", x, y + 108, { w }) + 20 - 108;
   const act = frame(f, "Page actions", x, y + (mobile ? 88 : 108), mobile ? 350 : 360, 34, {});
   const b1 = frame(act, "Copy markdown", 0, 0, 160, 34, { r: 8, fill: P(K.panel, K.pa), stroke: BORDER() });
   mono(b1, "Copy as Markdown", 0, 9, { size: 12, color: K.mut, w: 160, align: "CENTER" });
@@ -54,12 +56,12 @@ function article(f, x, y, w, mobile) {
   return yy + 76;
 }
 function desktop(themeName) {
-  const W = 1440, H = 1260; const f = pageFrame(`Docs / Desktop / ${themeName}`, W, H, { gridH: 1260 });
+  const W = 1440, H = themeName === "dark" ? 1330 : 1260; const f = pageFrame(`Docs / Desktop / ${themeName}`, W, H, { gridH: H });
   glow(f, 1250, 120, 700, K.a2, K.glow * 0.8, "glow"); glow(f, 330, 60, 600, K.a1, K.glow * 0.6, "glow");
   nav(f, W, { active: 2 });
   line(f, 300, 68, 1, H - 68, BORDER(), "sidebar edge");
   sidebar(f, 40, 108, 230, "Quick start");
-  article(f, 360, 112, 720, false);
+  article(f, 360, 112, 720, false, themeName === "dark");
   // TOC
   line(f, 1160, 124, 1, 200, BORDER(), "toc rail"); rect(f, 1159, 124, 3, 36, { fill: P(K.a1), name: "toc active" });
   mono(f, "ON THIS PAGE", 1184, 120, { size: 11.5, color: K.dim, weight: 500, ls: 8 });

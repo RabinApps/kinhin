@@ -22,6 +22,41 @@ instead. The strength depends on the `isolation:` setting and the runtime.
 - **Tier C: none.** The job runs as the user that runs kinhin. No isolation.
   Use only for code you fully trust.
 
+### What each one shares
+
+```mermaid
+flowchart TB
+  %% kinhin: view=iso title="Each floor is one kernel. Whatever stands on the same floor shares it."
+  subgraph vmk["Own kernel"]
+    vm["Tart VM<br>macOS or Linux"]
+  end
+  subgraph applek["Own kernel"]
+    apple["Apple container<br>Linux"]
+  end
+  subgraph dockerk["Shared Linux kernel"]
+    d1["Docker job"]
+    d2["Docker job"]
+  end
+  subgraph mack["Your Mac's kernel"]
+    sandbox["Sandboxed task<br>private home<br>and temp"]
+    none["No isolation<br>runs as your user"]
+  end
+  %% kinhin: vmk role=macos col=2.6 row=0 side=bottom-right pcol=0 pside=left
+  %% kinhin: applek role=linux col=0 row=0 side=top-left pcol=1.7 prow=1.7 pside=left
+  %% kinhin: dockerk role=docker col=2.8 row=2.4 side=bottom-left pcol=3.55 prow=3.55 pside=left
+  %% kinhin: mack role=host col=0 row=2.2 side=bottom-left pcol=5.4 prow=5.4 pside=bottom-right
+  %% kinhin: vm role=macos shape=room col=0.5 row=0.5 side=top pside=top-right
+  %% kinhin: apple role=linux shape=room col=0.5 row=0.5 side=right pside=top-right
+  %% kinhin: d1 role=docker shape=room col=0.5 row=0.5 side=bottom-right pside=top-right
+  %% kinhin: d2 role=docker shape=room col=0.5 row=1.6 side=bottom-right pside=top-left
+  %% kinhin: sandbox role=host shape=room col=0.5 row=0.5 side=left pside=top-right
+  %% kinhin: none role=neutral shape=tile open=true col=1.5 row=0.5 side=bottom-left pcol=0.5 prow=1.5 pside=bottom-right
+```
+
+Docker is drawn apart from the tiers because its jobs share a Linux kernel with each other: your Docker provider's VM
+on a Mac, the machine's own kernel on a Linux host. With `runners_per_vm` above 1, several runners share one
+Tart VM's kernel too; see [Strict runners per VM](#strict-runners-per-vm).
+
 ## VMs: Tart (macOS and Linux)
 
 Tart runs macOS or Linux guests on Apple's Virtualization framework. Each guest
