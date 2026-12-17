@@ -20,7 +20,7 @@ final class ProjectCacheScopeTests: XCTestCase {
 
     /// Bakes an image for each repository and gives each a running VM; returns the engine and the scope each bake got.
     private func fleet(
-        _ repositories: [String], isolation: IsolationMode
+        _ repositories: [String], servers: [String]? = nil, isolation: IsolationMode
     ) async throws -> (engine: FleetEngine, baked: [String?]) {
         let tart = FakeTart()
         let scopes = Locked<[String?]>([])
@@ -39,7 +39,7 @@ final class ProjectCacheScopeTests: XCTestCase {
         let projects = [KinhinConfig.ProjectConfig(pattern: "acme/*", toolchains: toolchains, shareCache: true)]
         for (index, repository) in repositories.enumerated() {
             let resolution = ProjectToolchainResolver.resolve(
-                repository: repository, projects: projects, repoFile: nil)
+                repository: repository, server: servers?[index] ?? "github", projects: projects, repoFile: nil)
             _ = try await engine.projectImages.request(
                 toolchains: XCTUnwrap(resolution.toolchains), cacheRepository: resolution.cacheRepository)
             await engine.projectImages.waitForBakes()
@@ -66,6 +66,41 @@ final class ProjectCacheScopeTests: XCTestCase {
         XCTAssertNotEqual(routes[0].image, routes[1].image, "the bake reads the cache")
         XCTAssertEqual(routes[0].cacheScope, routes[2].cacheScope, "case does not make another repository")
         XCTAssertEqual(baked, [routes[0].cacheScope, routes[1].cacheScope], "the bake fills the directory jobs read")
+    }
+
+    /// Anyone can create `acme/api` on a server where nobody has taken the name.
+    func testTheSameNameOnTwoServersGetsTwoCaches() async throws {
+        let (engine, baked) = try await fleet(
+            ["acme/api", "acme/api", "acme/api"], servers: ["github", "git.example.com", "github"], isolation: .shared)
+        let routes = (0..<3).map { engine.route(forRecord: "kinhin-\($0)") }
+        XCTAssertNotNil(routes[0].cacheScope)
+        XCTAssertNotEqual(routes[0].cacheScope, routes[1].cacheScope)
+        XCTAssertNotEqual(routes[0].image, routes[1].image)
+        XCTAssertEqual(routes[0].cacheScope, routes[2].cacheScope, "control: one server, one cache")
+        XCTAssertEqual(baked, [routes[0].cacheScope, routes[1].cacheScope])
+    }
+
+    func testAServerIsItsAddressNotHowItIsWritten() {
+        func server(_ instance: String?, _ forge: ForgeID = .gitea) -> String {
+            CacheRepository(server: CacheRepository.server(forge: forge, instance: instance), name: "a/b").server
+        }
+        XCTAssertEqual(server("https://Git.Example.com/"), "git.example.com")
+        XCTAssertEqual(server("http://git.example.com"), "git.example.com")
+        XCTAssertEqual(server("https://user@git.example.com"), "git.example.com")
+        XCTAssertEqual(server("https://git.example.com:3000/forge/"), "git.example.com:3000/forge")
+        XCTAssertEqual(server(nil, .github), "github")
+        XCTAssertNotEqual(server(nil, .github), server(nil, .bitbucket))
+    }
+
+    /// The cache key follows the account a job came from, not only its repository.
+    func testAJobsCacheNamesItsForgesServer() async {
+        let project = KinhinConfig.ProjectConfig(pattern: "acme/api", toolchains: toolchains, shareCache: true)
+        let job = ForgeJob(name: "j", runnerName: nil, repository: "acme/api", isFork: false, forkKnown: true)
+        let forge = FakeGitHub()
+        let resolution = await ProjectToolchainSource().resolve(job: job, forge: forge, projects: [project])
+        XCTAssertEqual(
+            resolution.cacheRepository,
+            CacheRepository(server: CacheRepository.server(of: forge.credentials), name: "acme/api"))
     }
 
     func testAFilePlantedByOneRepositoryIsNotInAnothersCopyOrInItsOwnSeed() async throws {
@@ -124,7 +159,7 @@ final class ProjectCacheScopeTests: XCTestCase {
             .init(pattern: "acme/web", toolchains: toolchains, shareCache: true),
         ]
         let overview = ProjectToolchainsOverview.build(config: config, images: engine.projectStore.all)
-        XCTAssertEqual(overview.rows.map { $0.images.map(\.cacheRepository) }, [["acme/api"], ["acme/web"], []])
+        XCTAssertEqual(overview.rows.map { $0.images.map(\.cacheOwner?.name) }, [["acme/api"], ["acme/web"], []])
         XCTAssertEqual(overview.repoFileImages, [])
     }
 }

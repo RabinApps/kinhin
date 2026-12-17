@@ -77,7 +77,7 @@ struct GuestFirewall: Sendable {
             [bin, "exec", id, "/bin/bash", "-c", Self.probeScript(method, targets: targets)], cwd: nil, timeout: 60)
         guard result.succeeded, result.outputLines.contains(Self.probeMarker) else {
             let detail = (result.stdout + result.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
-            throw Failure("\(id) is not held in: \(detail.suffix(300))")
+            throw Failure("\(id) is not held in: \(LogRedactor.tail(detail, limit: 300))")
         }
     }
 

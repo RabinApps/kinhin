@@ -175,15 +175,47 @@ enum LogRedactor {
     /// The start of a server's answer for an error message, at most `limit` bytes, masked before it is cut: a cut
     /// through a token leaves a piece that nothing recognizes.
     static func excerpt(_ body: Data, limit: Int) -> String {
-        var window = Array(body.prefix(excerptWindow))
-        if window.count < body.count {
+        String(decoding: maskedStart(body).utf8.prefix(limit), as: UTF8.self)
+    }
+
+    /// The first `limit` characters of a tool's output for an error message, masked before they are cut.
+    static func head(_ text: String, limit: Int) -> String {
+        String(maskedStart(text.utf8).prefix(limit))
+    }
+
+    /// The last `limit` characters of a tool's output, masked before they are cut.
+    static func tail(_ text: String, limit: Int) -> String {
+        String(maskedEnd(text).suffix(limit))
+    }
+
+    /// The masked end of `text`, at most about `excerptWindow` bytes. A window that starts inside a line leaves that
+    /// line out, unless it is the only one: the line can start in the middle of a secret.
+    static func maskedEnd(_ text: String) -> String {
+        let bytes = text.utf8
+        guard bytes.count > excerptWindow else { return redact(text) }
+        var window = Array(bytes.suffix(excerptWindow))
+        let newline = UInt8(ascii: "\n")
+        let startsALine = bytes[bytes.index(bytes.endIndex, offsetBy: -(excerptWindow + 1))] == newline
+        if !startsALine {
+            guard let end = window.firstIndex(of: newline), end + 1 < window.count else {
+                // One endless line: nothing says where a secret starts, so mask all of it, whatever its length.
+                return redact(text)
+            }
+            window.removeFirst(end + 1)
+        }
+        return redact(String(decoding: window, as: UTF8.self))
+    }
+
+    private static func maskedStart(_ bytes: some Collection<UInt8>) -> String {
+        var window = Array(bytes.prefix(excerptWindow))
+        if window.count < bytes.count {
             // Masking shortens the text, so the window's own end can show: leave out a secret it cuts.
             window.removeLast(window.count - SecretMatcher.occurrences(of: allSecrets(), in: window).partial)
         }
-        return String(decoding: redact(String(decoding: window, as: UTF8.self)).utf8.prefix(limit), as: UTF8.self)
+        return redact(String(decoding: window, as: UTF8.self))
     }
 
-    /// How much of a body `excerpt` reads; far more than any message shows.
+    /// How much of a text an excerpt reads; far more than any message shows.
     private static let excerptWindow = 16 * 1024
 
     private static func allSecrets() -> [[UInt8]] {
