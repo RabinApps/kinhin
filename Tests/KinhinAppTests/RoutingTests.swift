@@ -28,6 +28,7 @@ final class RoutingTests: XCTestCase {
     private func makeModel() -> RuntimesModel {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         return model
     }
 

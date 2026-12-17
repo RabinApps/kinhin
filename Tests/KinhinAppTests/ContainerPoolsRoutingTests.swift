@@ -74,6 +74,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
     private func loadedModel(images: [String]? = ["kinhin-ci-linux:latest"]) async -> RuntimesModel {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.listContainerImages = { [unowned self] in
             listings += 1
             guard let images else { throw ConfigEditError.unsupported("container image list failed") }
@@ -404,6 +405,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let gate = ListingGate()
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.listContainerImages = {
             await gate.wait()
             return ["kinhin-ci-linux:latest"]
@@ -422,6 +424,7 @@ final class ContainerPoolsRoutingTests: XCTestCase {
         let gate = ListingGate()
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.listContainerImages = { [unowned self] in
             listings += 1
             if listings == 1 {
