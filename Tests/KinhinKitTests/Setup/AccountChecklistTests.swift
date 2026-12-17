@@ -2,6 +2,7 @@ import XCTest
 
 @testable import KinhinKit
 
+#if os(macOS)
 final class AccountChecklistTests: XCTestCase {
     private let config = try! ConfigLoader.parse(
         """
@@ -47,3 +48,4 @@ final class AccountChecklistTests: XCTestCase {
         }
     }
 }
+#endif

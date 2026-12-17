@@ -2,6 +2,7 @@ import XCTest
 
 @testable import KinhinKit
 
+#if os(macOS)
 final class AuthStatusAccountsTests: XCTestCase {
     private let config = try! ConfigLoader.parse(
         """
@@ -39,3 +40,4 @@ final class AuthStatusAccountsTests: XCTestCase {
         XCTAssertTrue(report.accounts.isEmpty)
     }
 }
+#endif

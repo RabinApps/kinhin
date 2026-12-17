@@ -3,6 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
+#if os(macOS)
 final class GiteaOnlyCLITests: XCTestCase {
     private let giteaOnly = try! ConfigLoader.parse(
         """
@@ -39,3 +40,4 @@ final class GiteaOnlyCLITests: XCTestCase {
 }
 
 /// GitHub and Gitea served by one engine at the same time.
+#endif

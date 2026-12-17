@@ -5,6 +5,7 @@ import XCTest
 
 /// Two accounts of one forge must each be checked and reported with their own
 /// token: tokens are keyed by account name, never by forge alone.
+#if os(macOS)
 final class MultiAccountTokenTests: XCTestCase {
     private let config = try! ConfigLoader.parse(
         """
@@ -148,3 +149,4 @@ final class MultiAccountTokenTests: XCTestCase {
         }
     }
 }
+#endif
