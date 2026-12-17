@@ -121,10 +121,10 @@ function desktop(themeName) {
   // orbit rings: drawn first and kept inside the hero, so no panel sits on them
   for (const [d, a] of [[560, 0.05], [440, 0.08], [320, 0.12]]) oval(f, 720 - d / 2, 356 - d / 2, d, d, { stroke: P(K.a1, a), sw: 1, name: "orbit" });
   nav(f, W, { active: -1 });
-  chip(f, "macOS fleet CI · 4 forges · beta", 520, 128, { dot: K.a1 });
+  chip(f, "macOS · Linux preview · 4 forges · beta", (W - 325) / 2, 128, { dot: K.a1 });
   text(f, "Every job in its own clean room,", 0, 200, { size: 72, weight: 700, ls: -4.5, w: W, align: "CENTER", lh: 78, name: "H1 a" });
   text(f, "on your own machine.", 0, 278, { size: 72, weight: 700, ls: -4.5, w: W, align: "CENTER", lh: 78, color: K.a1, name: "H1 b" });
-  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 360, 392, { size: 19, color: K.mut, lh: 30, w: 720, align: "CENTER" });
+  text(f, "Ephemeral runners that scale to your queue, plus scheduled and ad-hoc tasks. Store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark.", 360, 392, { size: 19, color: K.mut, lh: 30, w: 720, align: "CENTER" });
   button(f, "Get started", 500, 520, { primary: true, w: 140, h: 52 });
   button(f, "Why kinhin?", 656, 520, { w: 140, h: 52 });
   button(f, "CLI reference", 812, 520, { w: 140, h: 52 });
@@ -200,12 +200,12 @@ function mobile(themeName) {
   const f = pageFrame(`Home / Mobile / ${themeName}`, W, H, { gridH: 760 });
   glow(f, 195, 250, 560, K.a1, K.glow, "hero glow"); glow(f, 330, 200, 360, K.a2, K.glow * 0.9, "hero glow 2");
   nav(f, W);
-  chip(f, "macOS fleet CI · 4 forges · beta", 20, 100, { dot: K.a1 });
+  chip(f, "macOS · Linux preview · 4 forges · beta", 20, 100, { dot: K.a1 });
   text(f, "Every job in its\nown clean room,", 20, 150, { size: 44, weight: 700, ls: -4, w: 350, lh: 48 });
   text(f, "on your own\nmachine.", 20, 246, { size: 44, weight: 700, ls: -4, w: 350, lh: 48, color: K.a1 });
-  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 20, 356, { size: 16, color: K.mut, lh: 25, w: 350 });
-  button(f, "Get started", 20, 480, { primary: true, w: 350, h: 50 });
-  button(f, "Why kinhin?", 20, 542, { w: 350, h: 50 });
+  text(f, "Ephemeral runners that scale to your queue, plus scheduled and ad-hoc tasks. Store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark.", 20, 356, { size: 16, color: K.mut, lh: 25, w: 350 });
+  button(f, "Get started", 20, 494, { primary: true, w: 350, h: 50 });
+  button(f, "Why kinhin?", 20, 556, { w: 350, h: 50 });
   mono(f, "// HOW JOBS ARE ISOLATED", 20, 650, { size: 12, color: K.a1, weight: 500, ls: 8 });
   text(f, "What keeps jobs apart.", 20, 674, { size: 28, weight: 700, ls: -2, w: 350 });
   const id = panel(f, "Isolation diagram", 20, 730, 350, 412, { r: 18 });
@@ -239,10 +239,10 @@ function tablet(themeName) {
   const f = pageFrame(`Home / Tablet / ${themeName}`, W, H, { gridH: 1000 });
   glow(f, 384, 300, 800, K.a1, K.glow, "hero glow");
   nav(f, W, { active: -1 });
-  chip(f, "macOS fleet CI · 4 forges · beta", (W - 262) / 2, 118, { dot: K.a1 });
+  chip(f, "macOS · Linux preview · 4 forges · beta", (W - 325) / 2, 118, { dot: K.a1 });
   text(f, "Every job in its own clean room,", 0, 172, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, name: "H1 a" });
   text(f, "on your own machine.", 0, 234, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, color: K.a1, name: "H1 b" });
-  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
+  text(f, "Ephemeral runners that scale to your queue, plus scheduled and ad-hoc tasks. Store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark.", 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
   button(f, "Get started", 124, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 280, 470, { w: 140, h: 50 }); button(f, "CLI reference", 436, 470, { w: 160, h: 50 });
   mono(f, "// HOW JOBS ARE ISOLATED", M, 600, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   text(f, "What keeps jobs apart.", M, 628, { size: 36, weight: 700, ls: -2.5, w: IW });

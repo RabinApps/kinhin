@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "kinhin ○"
   text: "Every job in its own clean room, on your own machine."
-  tagline: "Ephemeral runners that scale to your queue, with scheduled and ad-hoc tasks coming in the next release. Plus store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
+  tagline: "Ephemeral runners that scale to your queue, plus scheduled and ad-hoc tasks. Store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
   actions:
     - theme: brand
       text: Get started
@@ -37,8 +37,8 @@ features:
     link: /guide/security
     linkText: Security
   - icon: { src: /icons/clean.svg }
-    title: Scheduled tasks (unreleased)
-    details: Cron jobs and one-off commands, by default each in its own fresh VM. Not in a release yet.
+    title: Scheduled tasks
+    details: Cron jobs and one-off commands, by default each in its own fresh VM.
     link: /guide/tasks
     linkText: Tasks
   - icon: { src: /icons/clean.svg }

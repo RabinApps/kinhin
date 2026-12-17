@@ -23,7 +23,7 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
         <div className="orbits" aria-hidden>
           <i /> <i /> <i />
         </div>
-        <p className="pill"><span className="dot" /> macOS fleet CI · 4 forges · beta</p>
+        <p className="pill"><span className="dot" /> macOS · Linux preview · 4 forges · beta</p>
         <h1>
           {words.join(' ')} <span className="accent">{last}</span>
         </h1>
