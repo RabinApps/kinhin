@@ -12,6 +12,7 @@ extension FleetEngine {
         let built = store.isBuilt
         let samples = store.samples()
         let estimate: QueueClearETA?
+        let runningEstimates: [RunningJobETA]?
         if samples.count >= store.config.minSamples, let overall = Self.meanAndMedian(samples.map(\.durationSeconds)) {
             let data = await queueClearData(samples: samples, overall: overall)
             let unknownRuntimes = samples.filter { RuntimeID(rawValue: $0.runtime) == nil }.count
@@ -29,14 +30,18 @@ extension FleetEngine {
                 queueDepth: data.depth,
                 effectiveJobCapacity: data.capacity,
                 estimatedClearSeconds: data.seconds,
-                confidence: confidence
+                confidence: confidence,
+                jobEstimates: data.jobEstimates
             )
+            runningEstimates = data.runningJobEstimates
         } else {
             estimate = nil
+            runningEstimates = nil
         }
         return ETAStatus(
             enabled: enabled, storeBuilt: built, queueClear: estimate, samples: samples.count,
-            minSamples: store.config.minSamples, lookbackDays: store.config.lookbackDays)
+            minSamples: store.config.minSamples, lookbackDays: store.config.lookbackDays,
+            runningJobEstimates: runningEstimates)
     }
 
     /// Clear the store's history. Mutating.
@@ -90,31 +95,32 @@ extension FleetEngine {
     /// samples (when it has enough) and job slots.
     private func queueClearData(
         samples: [TimingSample], overall: (mean: Double, median: Double)
-    ) async -> (depth: Int, capacity: Int, seconds: Double?, fallbackRuntimes: Set<String>) {
+    ) async -> QueueClearData {
         let status = await statusBox.get()
         let depth = status.queueDepth
         let capacity = effectiveJobCapacity()
-        guard depth > 0 else { return (depth, capacity, nil, []) }
 
         // Runtime-specific means use the runtime's own samples when it has at
         // least `min_samples`; otherwise fall back to the overall mean.
-        let minSamples = etaStore.config.minSamples
-        let grouped = Dictionary(grouping: samples, by: \.runtime)
-        var runtimeMeans: [String: Double] = [:]
-        for (runtime, group) in grouped where group.count >= minSamples {
-            if let stats = Self.meanAndMedian(group.map(\.durationSeconds)) {
-                runtimeMeans[runtime] = stats.mean
-            }
-        }
+        let runtimeMeans = Self.runtimeMeans(from: samples, minSamples: etaStore.config.minSamples)
 
         let queued = queuedCounts(status: status, depth: depth)
+        let running = runningRemaining(
+            status: status, runtimeMeans: runtimeMeans, overallMean: overall.mean, now: Date())
+        let jobEstimates = queuedJobEstimates(
+            status: status, depth: depth, runtimeMeans: runtimeMeans, overallMean: overall.mean,
+            capacity: capacity, running: running)
+        guard depth > 0 else {
+            return QueueClearData(
+                depth: depth, capacity: capacity, seconds: nil, fallbackRuntimes: [],
+                jobEstimates: [], runningJobEstimates: running.estimates)
+        }
+
         var fallbackRuntimes: Set<String> = []
         for runtime in queued.byRuntime.keys where runtimeMeans[runtime.rawValue] == nil {
             fallbackRuntimes.insert(runtime.rawValue)
         }
         if queued.unknown > 0 { fallbackRuntimes.insert("unknown") }
-        let running = runningRemaining(
-            status: status, runtimeMeans: runtimeMeans, overallMean: overall.mean, now: Date())
         var estimates: [Double] = []
         var missingCapacity = false
         for (runtime, count) in queued.byRuntime {
@@ -128,12 +134,71 @@ extension FleetEngine {
             estimates.append((Double(count) * mean + remaining) / Double(slots))
         }
         if queued.unknown > 0 {
-            guard capacity > 0 else { return (depth, capacity, nil, fallbackRuntimes) }
+            guard capacity > 0 else {
+                return QueueClearData(
+                    depth: depth, capacity: capacity, seconds: nil, fallbackRuntimes: fallbackRuntimes,
+                    jobEstimates: jobEstimates, runningJobEstimates: running.estimates)
+            }
             let remaining = running.all.reduce(0, +)
             estimates.append((Double(queued.unknown) * overall.mean + remaining) / Double(capacity))
         }
-        guard !missingCapacity else { return (depth, capacity, nil, fallbackRuntimes) }
-        return (depth, capacity, estimates.max(), fallbackRuntimes)
+        guard !missingCapacity else {
+            return QueueClearData(
+                depth: depth, capacity: capacity, seconds: nil, fallbackRuntimes: fallbackRuntimes,
+                jobEstimates: jobEstimates, runningJobEstimates: running.estimates)
+        }
+        return QueueClearData(
+            depth: depth, capacity: capacity, seconds: estimates.max(), fallbackRuntimes: fallbackRuntimes,
+            jobEstimates: jobEstimates, runningJobEstimates: running.estimates)
+    }
+
+    /// Per-job finish estimates for the queued entries that carry an id: each
+    /// job takes the next free job slot for its runtime, starting after any
+    /// running job in that slot and after earlier queued jobs in that slot.
+    private func queuedJobEstimates(
+        status: FleetStatus, depth: Int, runtimeMeans: [String: Double], overallMean: Double,
+        capacity: Int, running: (byRuntime: [RuntimeID: [Double]], all: [Double], estimates: [RunningJobETA])
+    ) -> [QueueJobETA] {
+        let listed = Array((status.queuedJobs ?? []).prefix(depth))
+        guard !listed.isEmpty else { return [] }
+        var availability: [String: [Double]] = [:]
+        var out: [QueueJobETA] = []
+        for entry in listed {
+            let runtime = entry.pool.flatMap(RuntimeID.init(rawValue:))
+            let key = runtime?.rawValue ?? ""
+            let mean: Double
+            let slots: Int
+            let remaining: [Double]
+            if let runtime {
+                mean = runtimeMeans[runtime.rawValue] ?? overallMean
+                slots = runtimeJobCapacity(runtime)
+                remaining = running.byRuntime[runtime] ?? []
+            } else {
+                mean = overallMean
+                slots = capacity
+                remaining = running.all
+            }
+            guard slots > 0 else { continue }
+            var free = availability[key] ?? Self.slotAvailability(running: remaining, slots: slots)
+            guard let slot = free.indices.min(by: { free[$0] < free[$1] }) else { continue }
+            let finish = free[slot] + mean
+            free[slot] = finish
+            availability[key] = free
+            if let id = entry.id {
+                out.append(QueueJobETA(id: id, estimatedFinishSeconds: finish))
+            }
+        }
+        return out
+    }
+
+    /// When each job slot frees up: running jobs occupy slots first, and free
+    /// slots start at zero.
+    private static func slotAvailability(running: [Double], slots: Int) -> [Double] {
+        var free = Array(repeating: 0.0, count: max(1, slots))
+        for (index, remaining) in running.enumerated() {
+            free[index % free.count] += max(0, remaining)
+        }
+        return free
     }
 
     /// Queued jobs per runtime and with an unknown runtime. Uses the head of
@@ -198,9 +263,10 @@ extension FleetEngine {
     /// when the forge supplied no start time.
     private func runningRemaining(
         status: FleetStatus, runtimeMeans: [String: Double], overallMean: Double, now: Date
-    ) -> (byRuntime: [RuntimeID: [Double]], all: [Double]) {
+    ) -> (byRuntime: [RuntimeID: [Double]], all: [Double], estimates: [RunningJobETA]) {
         var byRuntime: [RuntimeID: [Double]] = [:]
         var all: [Double] = []
+        var estimates: [RunningJobETA] = []
         for record in status.records {
             let stamps = FleetStatusFormatter.runningJobs(of: record)
             guard !stamps.isEmpty else { continue }
@@ -215,9 +281,11 @@ extension FleetEngine {
                 }
                 byRuntime[runtime, default: []].append(remaining)
                 all.append(remaining)
+                estimates.append(
+                    RunningJobETA(vm: record.id, runner: stamp.runner, estimatedRemainingSeconds: remaining))
             }
         }
-        return (byRuntime, all)
+        return (byRuntime, all, estimates)
     }
 
     /// Concurrent job slots for one runtime: its share of the instance cap
@@ -240,7 +308,7 @@ extension FleetEngine {
         return partitioned > 0 ? min(partitioned, global) : global
     }
 
-    private static func meanAndMedian(_ durations: [Double]) -> (mean: Double, median: Double)? {
+    static func meanAndMedian(_ durations: [Double]) -> (mean: Double, median: Double)? {
         guard !durations.isEmpty else { return nil }
         let sorted = durations.sorted()
         let mean = durations.reduce(0, +) / Double(durations.count)

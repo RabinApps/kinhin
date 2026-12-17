@@ -3,7 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import kinhin_app
 
-/// The Fleet tab's "Queue-clear ETA" card: its states and the controller's poll of `etaStatus`.
+/// The Fleet tab's "Queue ETA" card: its states and the controller's poll of `etaStatus`.
 @MainActor
 final class FleetETACardTests: XCTestCase {
     private func ready(

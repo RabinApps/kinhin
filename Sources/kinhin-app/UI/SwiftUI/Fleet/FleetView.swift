@@ -178,10 +178,6 @@ struct FleetView: View {
     }
 
     private func jobRow(_ row: FleetModel.JobRow, stacked: Bool) -> some View {
-        let title = Text(verbatim: model.jobTitle(for: row))
-            .typeStyle(.body)
-            .lineLimit(1)
-            .truncationMode(.middle)
         let location = Text(verbatim: model.jobLocation(for: row))
             .typeStyle(.caption)
             .foregroundStyle(.secondary)
@@ -193,7 +189,7 @@ struct FleetView: View {
         return Group {
             if stacked {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    title
+                    jobTitleLine(row)
                     HStack(spacing: Spacing.sm) {
                         location
                         Spacer(minLength: Spacing.md)
@@ -203,7 +199,7 @@ struct FleetView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: Spacing.sm) {
-                    title
+                    jobTitleLine(row)
                     Spacer(minLength: Spacing.md)
                     location
                     view
@@ -214,6 +210,22 @@ struct FleetView: View {
         .padding(.vertical, Spacing.sm)
         .background(RoundedRectangle(cornerRadius: Radius.md).fill(Palette.grouped))
         .accessibilityElement(children: .contain)
+    }
+
+    /// The job title with its ETA on the same line, when an estimate is ready.
+    private func jobTitleLine(_ row: FleetModel.JobRow) -> some View {
+        HStack(spacing: Spacing.sm) {
+            Text(verbatim: model.jobTitle(for: row))
+                .typeStyle(.body)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if let eta = row.eta {
+                Text(verbatim: eta)
+                    .typeStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
+        }
     }
 
     // MARK: - Queued work

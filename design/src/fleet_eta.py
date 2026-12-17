@@ -1,4 +1,4 @@
-"""Patch the Fleet page's running frames with the "Queue-clear ETA" card, and add its state frames, in design/kinhin-app.fig.
+"""Patch the Fleet page's running frames with the "Queue ETA" card, and add its state frames, in design/kinhin-app.fig.
 
 Usage, from design/src (no OpenPencil app; run `python3 headless-fonts.py` once so text renders):
   python3 fleet_eta.py
@@ -17,8 +17,8 @@ import lib, fleet, fleet_queue as fq
 from lib import *
 
 REAL = os.path.abspath(os.path.join(HERE, "../kinhin-app.fig"))
-CARD = "Queue-clear ETA"
-CARD_NODE = "Stack: Queue-clear ETA"
+CARD = "Queue ETA"
+CARD_NODE = "Stack: Queue ETA"
 
 EN = dict(
     title=CARD,
@@ -35,7 +35,7 @@ EN = dict(
 )
 
 DE = dict(
-    title="Warteschlange leeren · ETA",
+    title="Warteschlange · ETA",
     ready_sub="Aus 24 abgeschlossenen Jobs · letzte 30 Tage",
     ready_headline="≈ 29s zum Leeren von 3 wartenden Jobs",
     ready_hint="Mittelwert 1m 18s · Median 1m 12s · 8 Job-Slots",
@@ -60,7 +60,10 @@ def insert_card(frame, jsx):
     """Insert the ETA card after the status block in `frame` and refit its height, sidebar and footer."""
     win = fq.win(frame)
     fq.js(f"""const w={win};
-const old=w.children.find(c=>c.name==={json.dumps(CARD_NODE)}); if (old) old.remove(); return 1""")
+for (const name of [{json.dumps(CARD_NODE)}, "Stack: Queue-clear ETA"]) {{
+  const old=w.children.find(c=>c.name===name); if (old) old.remove();
+}}
+return 1""")
     fq.render_into(frame, jsx)
     fq.js(f"""const w={win};
 const card=w.children[w.children.length-1];

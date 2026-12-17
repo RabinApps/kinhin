@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// The Fleet tab's "Queue-clear ETA" card (`design/kinhin-app.fig`: Fleet page, under the status block).
+/// The Fleet tab's "Queue ETA" card (`design/kinhin-app.fig`: Fleet page, under the status block).
 struct FleetETACard: View {
     let info: FleetETACardInfo
 
     var body: some View {
-        Card(title: Text("Queue-clear ETA"), subtitle: Text(verbatim: info.subtitle), layout: .fill) {
+        Card(
+            title: Text("Queue ETA"), subtitle: Text(verbatim: info.subtitle), layout: .fill,
+            trailing: { FleetETAHelp() }
+        ) {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 if let headline = info.headline {
                     Text(verbatim: headline)

@@ -202,6 +202,126 @@ final class FleetEngineETATests: XCTestCase {
         XCTAssertEqual(clear.estimatedClearSeconds ?? -1, (4 * 60 + 60) / Double(slots), accuracy: 0.001)
     }
 
+    func testStatusReportsPerQueuedJobEstimates() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        let entries = [
+            FleetJobsReport.Entry(name: "job-0", forge: "github", id: "github#0", pool: "tart"),
+            FleetJobsReport.Entry(name: "job-1", forge: "github", id: "github#1", pool: "tart"),
+        ]
+        await engine.statusBox.modify {
+            $0.queueDepth = 2
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+        let clear = try XCTUnwrap(status.queueClear)
+        let estimates = try XCTUnwrap(clear.jobEstimates)
+
+        XCTAssertEqual(estimates.map(\.id), ["github#0", "github#1"])
+        XCTAssertEqual(estimates[0].estimatedFinishSeconds ?? -1, 60, accuracy: 0.001)
+        XCTAssertEqual(estimates[1].estimatedFinishSeconds ?? -1, 60, accuracy: 0.001)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, 60, accuracy: 0.001)
+    }
+
+    func testQueuedJobEstimatesUseNextFreeSlot() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        let slots = runtimeCapacity(engine, .tart)
+        let entries = (0..<3).map {
+            FleetJobsReport.Entry(name: "job-\($0)", forge: "github", id: "github#\($0)", pool: "tart")
+        }
+        await engine.statusBox.modify {
+            $0.queueDepth = 3
+            $0.queuedJobs = entries
+        }
+
+        let status = try await engine.etaStatus()
+        let estimates = try XCTUnwrap(status.queueClear?.jobEstimates)
+
+        for (index, estimate) in estimates.enumerated() {
+            let expected = Double(index / slots + 1) * 60
+            XCTAssertEqual(estimate.estimatedFinishSeconds ?? -1, expected, accuracy: 0.001)
+        }
+    }
+
+    func testQueuedJobEstimateWaitsForRunningJobWhenNoSlotIsFree() async throws {
+        var cfg = makeTestConfig()
+        cfg.maxRunners = 1
+        let engine = makeEngine(eta: makeConfig(minSamples: 1), config: cfg)
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        let entries = [
+            FleetJobsReport.Entry(name: "job-0", forge: "github", id: "github#0", pool: "tart")
+        ]
+        let records = [runningRecord(startedAt: Date().addingTimeInterval(-30))]
+        await engine.statusBox.modify {
+            $0.queueDepth = 1
+            $0.queuedJobs = entries
+            $0.records = records
+        }
+
+        let status = try await engine.etaStatus()
+        let estimate = try XCTUnwrap(status.queueClear?.jobEstimates?.first)
+
+        XCTAssertEqual(estimate.estimatedFinishSeconds ?? -1, 90, accuracy: 1.0)
+    }
+
+    func testStatusReportsRunningJobRemainingTime() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        engine.etaStore.write(record(duration: 60, runtime: "tart"))
+        let records = [
+            runningRecord(id: "kinhin-running-1", runtime: "tart", startedAt: Date().addingTimeInterval(-30))
+        ]
+        await engine.statusBox.modify {
+            $0.queueDepth = 0
+            $0.records = records
+        }
+
+        let status = try await engine.etaStatus()
+        let running = try XCTUnwrap(status.runningJobEstimates?.first)
+
+        XCTAssertEqual(running.vm, "kinhin-running-1")
+        XCTAssertEqual(running.runner, "kinhin-running-1")
+        XCTAssertEqual(running.estimatedRemainingSeconds ?? -1, 30, accuracy: 1.0)
+    }
+
+    func testPipelineEstimatesJobsAndStepsFromHistory() async throws {
+        let engine = makeEngine(eta: makeConfig(minSamples: 1))
+        let completed = Date()
+        engine.etaStore.write(
+            TimingRecord(
+                capturedAt: completed,
+                job: TimingJob(id: "job-1", runID: "run-1", forge: "github", runtime: "tart"),
+                durationSeconds: 60, queueWaitSeconds: nil, outcome: .success,
+                steps: [
+                    TimingStep(
+                        index: 0, name: "Build", startedAt: completed.addingTimeInterval(-60),
+                        finishedAt: completed.addingTimeInterval(-40), durationSeconds: 20),
+                    TimingStep(
+                        index: 1, name: "Test", startedAt: completed.addingTimeInterval(-40), finishedAt: completed,
+                        durationSeconds: 40),
+                ]))
+        let detail = PipelineDetail(
+            forge: .github, title: "CI", state: .running,
+            jobs: [
+                PipelineJob(
+                    id: "1", name: "build", state: .running, startedAt: completed.addingTimeInterval(-10),
+                    steps: [
+                        PipelineStep(name: "Build", state: .running, startedAt: completed.addingTimeInterval(-10)),
+                        PipelineStep(name: "Test", state: .pending),
+                        PipelineStep(name: "Unknown", state: .pending),
+                    ], isCurrent: true)
+            ], granularity: .step)
+
+        let enriched = engine.estimatedPipelineDetail(detail, vmID: "kinhin-vm-1")
+        let job = try XCTUnwrap(enriched.jobs.first)
+
+        XCTAssertEqual(job.estimatedDurationSeconds ?? -1, 60, accuracy: 0.0001)
+        XCTAssertEqual(job.steps[0].estimatedDurationSeconds ?? -1, 20, accuracy: 0.0001)
+        XCTAssertEqual(job.steps[1].estimatedDurationSeconds ?? -1, 40, accuracy: 0.0001)
+        XCTAssertNil(job.steps[2].estimatedDurationSeconds)
+    }
+
     func testRunningJobCountsOnlyItsRemainingTime() async throws {
         let engine = makeEngine(eta: makeConfig(minSamples: 1))
         engine.etaStore.write(record(duration: 60))

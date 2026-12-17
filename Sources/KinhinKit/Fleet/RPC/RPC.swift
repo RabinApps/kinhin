@@ -203,10 +203,13 @@ public struct ETAStatus: Codable, Sendable, Equatable {
     public let minSamples: Int?
     /// Days of finished-job history the store samples. Absent from older daemons.
     public let lookbackDays: Int?
+    /// Remaining-time estimates for jobs currently running, keyed by VM and
+    /// runner. Absent from older daemons.
+    public let runningJobEstimates: [RunningJobETA]?
 
     public init(
         enabled: Bool, storeBuilt: Bool, queueClear: QueueClearETA?, samples: Int? = nil, minSamples: Int? = nil,
-        lookbackDays: Int? = nil
+        lookbackDays: Int? = nil, runningJobEstimates: [RunningJobETA]? = nil
     ) {
         self.enabled = enabled
         self.storeBuilt = storeBuilt
@@ -214,6 +217,7 @@ public struct ETAStatus: Codable, Sendable, Equatable {
         self.samples = samples
         self.minSamples = minSamples
         self.lookbackDays = lookbackDays
+        self.runningJobEstimates = runningJobEstimates
     }
 }
 
@@ -235,6 +239,9 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
     /// How much to trust the estimate, from sample spread, recency and runtime
     /// mix. Absent from daemons that predate the field.
     public let confidence: ETAConfidence?
+    /// Per-job estimates for the queued entries in `FleetStatus.queuedJobs`,
+    /// keyed by each entry's `id`. Absent from older daemons.
+    public let jobEstimates: [QueueJobETA]?
 
     public init(
         samples: Int,
@@ -243,7 +250,8 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
         queueDepth: Int,
         effectiveJobCapacity: Int,
         estimatedClearSeconds: Double?,
-        confidence: ETAConfidence? = nil
+        confidence: ETAConfidence? = nil,
+        jobEstimates: [QueueJobETA]? = nil
     ) {
         self.samples = samples
         self.typicalDurationSeconds = typicalDurationSeconds
@@ -252,6 +260,32 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
         self.effectiveJobCapacity = effectiveJobCapacity
         self.estimatedClearSeconds = estimatedClearSeconds
         self.confidence = confidence
+        self.jobEstimates = jobEstimates
+    }
+}
+
+/// One queued job's ETA, identified by the queued entry's id.
+public struct QueueJobETA: Codable, Sendable, Equatable {
+    public let id: String?
+    /// Estimated seconds from now until the job finishes.
+    public let estimatedFinishSeconds: Double?
+
+    public init(id: String?, estimatedFinishSeconds: Double?) {
+        self.id = id
+        self.estimatedFinishSeconds = estimatedFinishSeconds
+    }
+}
+
+/// One running job's remaining-time estimate, keyed by the VM and runner that holds it.
+public struct RunningJobETA: Codable, Sendable, Equatable {
+    public let vm: String
+    public let runner: String
+    public let estimatedRemainingSeconds: Double?
+
+    public init(vm: String, runner: String, estimatedRemainingSeconds: Double?) {
+        self.vm = vm
+        self.runner = runner
+        self.estimatedRemainingSeconds = estimatedRemainingSeconds
     }
 }
 

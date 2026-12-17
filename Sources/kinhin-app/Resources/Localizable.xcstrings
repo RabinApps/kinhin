@@ -5173,6 +5173,9 @@
     "`strict_runners_per_vm` in config.yaml. Off by default." : {
       "comment" : "Card in StrictRunnersCard"
     },
+    "≈ %@ left" : {
+      "comment" : "Estimated time left for a queued, pending, or running job or step; %@ is the formatted duration"
+    },
     "≈ %@ to clear %lld queued jobs" : {
       "comment" : "Fleet ETA card headline; plural by queued job count; %@ is the formatted duration, %lld the queued jobs",
       "localizations" : {
@@ -12586,6 +12589,9 @@
         }
       }
     },
+    "Confidence reflects sample spread, recency and runtime coverage." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "Config change not applied" : {
       "comment" : "Alert title when a saved config edit couldn't be applied to the running fleet",
       "localizations" : {
@@ -18139,6 +18145,9 @@
         }
       }
     },
+    "Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "Each secret needs a name and a Keychain item." : {
       "comment" : "New task form: a secret row is missing its variable name or Keychain item",
       "localizations" : {
@@ -20048,6 +20057,9 @@
           }
         }
       }
+    },
+    "Failed, cancelled, timed-out and skipped jobs do not count as samples." : {
+      "comment" : "Text in FleetETAHelp"
     },
     "Fast preview" : {
       "comment" : "Toggle in VideosView",
@@ -22583,6 +22595,9 @@
           }
         }
       }
+    },
+    "How Queue ETA works" : {
+      "comment" : ".help in FleetETAHelp"
     },
     "How toolchains work" : {
       "comment" : "Card in ToolchainsGuideView"
@@ -26723,6 +26738,9 @@
           }
         }
       }
+    },
+    "Kinhin records how long finished jobs and their steps take." : {
+      "comment" : "Text in FleetETAHelp"
     },
     "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk." : {
       "comment" : "Confirmation body for removing a container pool; keep kinhin",
@@ -39230,6 +39248,12 @@
     "Queue %lld · Desired %@ · Cap %lld" : {
       "comment" : "Fleet status headline: queued jobs, desired and maximum VMs"
     },
+    "Queue ETA" : {
+      "comment" : "Text in FleetETACard"
+    },
+    "Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "Queue is empty — nothing to clear" : {
       "comment" : "Fleet ETA card headline when the queue has no jobs to clear"
     },
@@ -39279,9 +39303,6 @@
           }
         }
       }
-    },
-    "Queue-clear ETA" : {
-      "comment" : "Text in FleetETACard"
     },
     "Queued work" : {
       "comment" : "FormCard in FleetView",
@@ -48693,6 +48714,9 @@
           }
         }
       }
+    },
+    "Step estimates match finished steps by name, preferring the job's runtime." : {
+      "comment" : "Text in FleetETAHelp"
     },
     "Steps" : {
       "comment" : "Text in PipelineView"

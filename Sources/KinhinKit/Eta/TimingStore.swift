@@ -21,7 +21,7 @@ private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.sel
 public final class TimingStore: Sendable {
     /// The SQLite database, opened once and reused. Access is serialized
     /// through the internal mutex so concurrent callers never race the handle.
-    private let db: Mutex<SQLiteDB>
+    let db: Mutex<SQLiteDB>
     /// The store's config snapshot, taken at construction. Changing config
     /// requires a rebuild (the daemon clears/rebuilds on a reload that changes
     /// `eta:`).
@@ -156,7 +156,7 @@ public final class TimingStore: Sendable {
 
 // MARK: - SQLite helper
 
-private final class SQLiteDB: @unchecked Sendable {
+final class SQLiteDB: @unchecked Sendable {
     var handle: OpaquePointer?
     let url: URL
 

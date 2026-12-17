@@ -69,9 +69,9 @@ public enum TimingIngest {
     }
 
     private static func timingSteps(_ steps: [PipelineStep]) -> [TimingStep] {
-        steps.map { step in
+        steps.enumerated().map { index, step in
             TimingStep(
-                index: nil,
+                index: index,
                 name: step.name.isEmpty ? nil : step.name,
                 startedAt: step.startedAt,
                 finishedAt: step.finishedAt,

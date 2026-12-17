@@ -100,17 +100,23 @@
                     enabled: true, storeBuilt: true, queueClear: nil, samples: 12, minSamples: minSamples,
                     lookbackDays: lookbackDays)
             }
-            let queueDepth = 3
+            let queueDepth = 5
             let capacity = 8
             let mean = 78.0
             let median = 72.0
+            let queuedIDs = ["github#3", "github#4", "github#0", "github#1", "github#2"]
+            let jobEstimates = queuedIDs.map { QueueJobETA(id: $0, estimatedFinishSeconds: mean) }
             return ETAStatus(
                 enabled: true, storeBuilt: true,
                 queueClear: QueueClearETA(
                     samples: 24, typicalDurationSeconds: mean, medianDurationSeconds: median, queueDepth: queueDepth,
                     effectiveJobCapacity: capacity,
-                    estimatedClearSeconds: Double(queueDepth) * mean / Double(capacity), confidence: .high),
-                samples: 24, minSamples: minSamples, lookbackDays: lookbackDays)
+                    estimatedClearSeconds: Double(queueDepth) * mean / Double(capacity), confidence: .high,
+                    jobEstimates: jobEstimates),
+                samples: 24, minSamples: minSamples, lookbackDays: lookbackDays,
+                runningJobEstimates: [
+                    RunningJobETA(vm: "kinhin-vm-a1", runner: "kinhin-vm-a1", estimatedRemainingSeconds: 49)
+                ])
         }
 
         func etaClear() async throws {}

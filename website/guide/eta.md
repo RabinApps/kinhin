@@ -1,7 +1,8 @@
-# Queue-clear ETA
+# Queue ETA
 
 The ETA store keeps finished-job timings and estimates how long the fleet's
-current queue will take to clear. It is off by default.
+current queue will take to clear, plus per-job and per-step estimates for the
+Fleet tab and pipeline sheet. It is off by default.
 
 ## Turn it on
 
@@ -135,10 +136,11 @@ with `action`, `result` (`ok`, `would` or `nothing`) and `message`.
 
 ## Fleet tab card
 
-The app's **Fleet** tab shows a **Queue-clear ETA** card under the status block.
-It updates with the fleet status poll while the fleet runs. It is hidden when
-the fleet is stopped or unreachable, or when the backend does not answer ETA
-status (an older daemon).
+The app's **Fleet** tab shows a **Queue ETA** card under the status block. Its
+info button opens a short explanation of how the estimates are computed. It
+updates with the fleet status poll while the fleet runs. It is hidden when the
+fleet is stopped or unreachable, or when the backend does not answer ETA status
+(an older daemon).
 
 The card has four states:
 
@@ -153,6 +155,22 @@ When the queue is empty in the ready state, the card says `Queue is empty —
 nothing to clear`. The counts in the card come from the same `samples`,
 `minSamples` and `lookbackDays` fields as the CLI JSON. An older daemon that
 does not report `confidence` shows no indicator.
+
+## Per-job and per-step estimates
+
+In the ready state, the app also shows estimates in the places that list jobs
+and steps:
+
+- **Queued work** rows show each job's estimated finish, from the next free
+job slot for its runtime and that runtime's mean duration.
+- **Current jobs** rows show each running job's estimated time left, from the
+mean duration of its runtime minus the time it has already run.
+- The **pipeline sheet** shows each job's time left or expected duration, and
+each step's time left or expected duration. Step estimates use finished-step
+durations with the same name, preferring the job's runtime when samples exist.
+
+Only successful jobs and steps feed these estimates. Finished jobs, finished
+steps, and older daemons without the new fields show no estimate.
 
 ## How the estimate is computed
 

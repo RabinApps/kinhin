@@ -65,6 +65,7 @@ final class UICaptureTests: MainWindowTestCase {
             hostHealth: .ready)
         window.models.ensureDiagnosticsModel().loadReport = { await report.build() }
         fleet.status = Self.demoStatus()
+        fake.pipeline = Self.demoPipeline()
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
         try await seedTasks()
@@ -334,11 +335,15 @@ final class UICaptureTests: MainWindowTestCase {
         guard let runtimes = models.runtimesModel else { return }
         let tool = InstallableTool.docker
         let options = RuntimeInstaller.options(for: tool)
+        let pipelineSteps = models.makePipelineModel(vmID: "kinhin-vm-a1")
+        await pipelineSteps.load()
+        if let job = pipelineSteps.detail?.jobs.first { pipelineSteps.select(job) }
         var sheets: [(String, AnyView)] = [
             ("sponsor", AnyView(SponsorSheet(close: {}))),
             ("workflow-test", AnyView(WorkflowTestView(model: WorkflowTestModel(), onClose: {}))),
             ("videos", AnyView(VideosView(model: models.ensureVideosModel(), onClose: {}))),
             ("pipeline", AnyView(PipelineView(model: models.makePipelineModel(vmID: "kinhin-vm-a1"), onClose: {}))),
+            ("pipeline-steps", AnyView(PipelineView(model: pipelineSteps, onClose: {}))),
             ("add-route", AnyView(AddRouteSheet(model: runtimes, runtimes: [.tart, .appleContainer, .docker]))),
             (
                 "install",
@@ -488,12 +493,17 @@ final class UICaptureTests: MainWindowTestCase {
 
     /// The ETA card states: ready, empty, building and off.
     private static func demoETAReady() -> ETAStatus {
-        ETAStatus(
+        let queuedIDs = ["github#3", "github#4", "github#0", "github#1", "github#2"]
+        let jobEstimates = queuedIDs.map { QueueJobETA(id: $0, estimatedFinishSeconds: 78) }
+        return ETAStatus(
             enabled: true, storeBuilt: true,
             queueClear: QueueClearETA(
-                samples: 24, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: 3,
-                effectiveJobCapacity: 8, estimatedClearSeconds: 3 * 78 / 8),
-            samples: 24, minSamples: 20, lookbackDays: 30)
+                samples: 24, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: 5,
+                effectiveJobCapacity: 8, estimatedClearSeconds: 5 * 78 / 8, jobEstimates: jobEstimates),
+            samples: 24, minSamples: 20, lookbackDays: 30,
+            runningJobEstimates: [
+                RunningJobETA(vm: "kinhin-vm-a1", runner: "kinhin-vm-a1", estimatedRemainingSeconds: 49)
+            ])
     }
 
     private static func demoETAEmpty() -> ETAStatus {
@@ -508,6 +518,27 @@ final class UICaptureTests: MainWindowTestCase {
 
     private static func demoETAOff() -> ETAStatus {
         ETAStatus(enabled: false, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
+    }
+
+    /// A live pipeline with per-job and per-step ETA values for the pipeline sheet capture.
+    private static func demoPipeline() -> PipelineDetail {
+        let now = Date()
+        let start = now.addingTimeInterval(-30)
+        let steps = [
+            PipelineStep(
+                name: "Checkout", state: .succeeded, startedAt: start, finishedAt: start.addingTimeInterval(10),
+                estimatedDurationSeconds: 10),
+            PipelineStep(
+                name: "Build", state: .running, startedAt: start.addingTimeInterval(10),
+                estimatedDurationSeconds: 60),
+            PipelineStep(name: "Test", state: .pending, estimatedDurationSeconds: 40),
+        ]
+        let job = PipelineJob(
+            id: "job-1", name: "build", state: .running, startedAt: start, steps: steps, isCurrent: true,
+            estimatedDurationSeconds: 90)
+        return PipelineDetail(
+            forge: .github, title: "CI", repository: "acme/api", ref: "main", sha: "9f3c2ab", state: .running,
+            startedAt: start, jobs: [job], granularity: .step)
     }
 
     /// A fleet with one instance in each of three phases, spread over the three runtimes.

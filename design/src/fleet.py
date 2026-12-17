@@ -12,17 +12,17 @@ def modebadge(s): return f'<Frame flex="row" px={{8}} py={{3}} rounded={{6}} bg=
 def header(state,sc,mode,btns,sub=""):
     return head("Fleet",sub,hrow(chip(state,sc),modebadge(mode),sp(),*btns,fill=False,gap=8))
 STATUSLINES=vcol(T("Queue 3 · Desired 4 · Cap 6 · 8 job slots",13,500),status("Queue age 42s · checking every 15s"),status("Host CPU 34% · RAM 21 / 64 GB"),status("↳ queued: acme/api ×2, acme/web ×1"),status("▶ running: acme/api ×1, acme/web ×2"),gap=3)
-def qrow(rank,name,repo,pool,age,pinned=False,act=True):
-    left=vcol(T(name,13,500,fill=True),T(repo,11,400,TX2,fill=True),gap=2)
+def qrow(rank,name,repo,pool,age,eta="",pinned=False,act=True):
+    left=vcol(hrow(T(name,13,500,fill=True),T(eta,11,400,TX2) if eta else "",gap=6),T(repo,11,400,TX2,fill=True),gap=2)
     num=f'<Frame flex="row" w={{24}} justify="end">{T("▲" if pinned else rank,13,600,ACCT if pinned else TX2)}</Frame>'
     tag=chip("Next",ACC,solid=True) if pinned else ""
     btn_=(sbtn("Clear") if pinned else sbtn("Run next")) if act else ""
     bg=ACC+"1A" if pinned else BG
     return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{10}} rounded={{6}} bg="{bg}">{num}{left}{tag}{chip(pool,ACC)}{T(age,11,400,TX2)}{btn_}</Frame>'
-QJOBS=[("1","build","acme/web","macOS (Tart)","waiting 6m"),("2","test","acme/api","Linux (Apple container)","waiting 4m"),("3","lint","acme/api","Linux (Apple container)","waiting 4m"),("4","e2e","acme/web","macOS (Tart)","waiting 2m"),("5","deploy","acme/infra","Docker","waiting 40s")]
-def qpin(order,name,repo,pool,age,lifted=False):
+QJOBS=[("1","build","acme/web","macOS (Tart)","waiting 6m","≈ 1m 18s left"),("2","test","acme/api","Linux (Apple container)","waiting 4m","≈ 1m 5s left"),("3","lint","acme/api","Linux (Apple container)","waiting 4m","≈ 40s left"),("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 30s left"),("5","deploy","acme/infra","Docker","waiting 40s","≈ 25s left")]
+def qpin(order,name,repo,pool,age,eta="",lifted=False):
     """A pinned row in the priority list: a drag handle, its place (▲1, ▲2) and Clear."""
-    left=vcol(T(name,13,500,fill=True),T(repo,11,400,TX2,fill=True),gap=2)
+    left=vcol(hrow(T(name,13,500,fill=True),T(eta,11,400,TX2) if eta else "",gap=6),T(repo,11,400,TX2,fill=True),gap=2)
     handle=T("≡",15,600,TX2)
     num=f'<Frame flex="row" w={{28}} justify="end">{T("▲"+str(order),13,600,ACCT)}</Frame>'
     stroke=f' stroke="{ACC}"' if lifted else ""
@@ -32,7 +32,7 @@ def dropline(): return f'<Frame w="fill" h={{3}} rounded={{2}} bg="{ACC}"/>'
 def qlist(rows,more=0,pin=None,note=""):
     body=[qrow(*r) for r in rows]
     if pin is not None:  # the pinned job moves to the top; the rest keep their order
-        j=rows[pin]; body=[qrow(j[0],j[1],j[2],j[3],j[4],pinned=True)]+[qrow(*r) for i,r in enumerate(rows) if i!=pin]
+        j=rows[pin]; body=[qrow(j[0],j[1],j[2],j[3],j[4],j[5] if len(j)>5 else "",pinned=True)]+[qrow(*r) for i,r in enumerate(rows) if i!=pin]
     if note: body.append(status(note,"warn"))
     if more: body.append(T(f"and {more} more — kinhin queue lists all",11,400,TX2))
     return vcol(*body,gap=6)
@@ -42,7 +42,7 @@ def queued(daemon=False,state="list",de=False):
     if state=="empty":
         return card("Queued work","Oldest first",T("No jobs queued.",13,400,TX2))
     if state=="de":
-        rows=[("1","Bauen und Testen der Release-Pakete","acme/mobile-app-ios-und-android","Linux (Apple container)","wartet seit 6 Min."),("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.")]
+        rows=[("1","Bauen und Testen der Release-Pakete","acme/mobile-app-ios-und-android","Linux (Apple container)","wartet seit 6 Min.","≈ 1m 18s übrig"),("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.","≈ 1m 5s übrig")]
         return card("Wartende Jobs","Älteste zuerst · 14 insgesamt",qlist(rows,more=12).replace("and 12 more — kinhin queue lists all","und 12 weitere — kinhin queue zeigt alle"))
     if state=="stale":
         return card("Queued work","Oldest first · last checked 3m ago",qlist(QJOBS[:2])+status("Couldn't reach GitHub · acme — showing the last result.","warn"))
@@ -50,7 +50,7 @@ def queued(daemon=False,state="list",de=False):
         return card("Queued work","Oldest first · 1 pinned · 5 queued",qlist(QJOBS,pin=3)+status("Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.")+tail0(daemon,forge))
     if state in ("pinned-order","dragging"):
         drag=state=="dragging"
-        e2e=("e2e","acme/web","macOS (Tart)","waiting 2m"); deploy=("deploy","acme/infra","Docker","waiting 40s")
+        e2e=("e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 30s left"); deploy=("deploy","acme/infra","Docker","waiting 40s","≈ 25s left")
         pins=([dropline()] if drag else [])+[qpin(1,*e2e)]+[qpin(2,*deploy,lifted=drag)]
         rest=[qrow(*r) for r in QJOBS[:3]]
         hint=status("Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.")
@@ -62,14 +62,17 @@ def queued(daemon=False,state="list",de=False):
     tail=status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.","warn") if daemon else forge
     sub=("Oldest first · 17 queued" if more else "Oldest first · 5 queued")
     return card("Queued work",sub,qlist(QJOBS,more=more)+tail)
-def jrow(l,loc,label="View job"):
-    """One Current jobs row: title, then location and a View job button."""
-    return row(l,hrow(T(loc,13,400,TX2),sbtn(label),gap=8,fill=False))
+def jrow(l,loc,label="View job",eta=""):
+    """One Current jobs row: title with ETA, then location and a View job button."""
+    title=hrow(T(l,13,500),T(eta,11,400,TX2) if eta else "",gap=6,fill=False)
+    left=vcol(title,gap=2,fill=False)
+    right=hrow(T(loc,13,400,TX2),sbtn(label),gap=8,fill=False)
+    return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{8}} rounded={{6}} bg="{BG}">{left}{sp()}{right}</Frame>'
 def jobs(de=False):
     if de:
-        return card("Aktuelle Jobs","",vcol(jrow("build — acme/web","runner-a1 · beschäftigt",label="Job ansehen"),jrow("test — acme/api","vm-b1 · Runner 1 · beschäftigt",label="Job ansehen"),jrow("Job läuft","kinhin-3 · beschäftigt",label="Job ansehen"),gap=6))
+        return card("Aktuelle Jobs","",vcol(jrow("build — acme/web","runner-a1 · beschäftigt",label="Job ansehen",eta="≈ 48s übrig"),jrow("test — acme/api","vm-b1 · Runner 1 · beschäftigt",label="Job ansehen",eta="≈ 1m 5s übrig"),jrow("Job läuft","kinhin-3 · beschäftigt",label="Job ansehen"),gap=6))
     # Every row is a busy VM, and a busy VM always opens its pipeline (FleetDiagramModel.opensPipeline), so every row has the button.
-    return card("Current jobs","",vcol(jrow("build — acme/web","runner-a1 · busy"),jrow("test — acme/api","vm-b1 · runner 1 · busy"),jrow("lint — acme/api","vm-b1 · runner 2 · busy"),jrow("Running a job","kinhin-3 · busy"),gap=6))
+    return card("Current jobs","",vcol(jrow("build — acme/web","runner-a1 · busy",eta="≈ 48s left"),jrow("test — acme/api","vm-b1 · runner 1 · busy",eta="≈ 1m 5s left"),jrow("lint — acme/api","vm-b1 · runner 2 · busy",eta="≈ 40s left"),jrow("Running a job","kinhin-3 · busy"),gap=6))
 def running(daemon):
     c=header("Running",OK,"background daemon" if daemon else "in-process engine",[btn("Pause"),btn("Stop")])
     c+=banner("warn","Disk is almost full — new VMs are held until space frees up.",sbtn("Dismiss"))

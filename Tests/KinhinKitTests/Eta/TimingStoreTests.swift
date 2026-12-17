@@ -292,6 +292,40 @@ final class TimingStoreTests: XCTestCase {
         XCTAssertTrue(store.allRecords().isEmpty)
     }
 
+    func testStepSamplesReturnSuccessfulStepsWithRuntime() {
+        let store = makeStore()
+        let completed = Date()
+        let started = completed.addingTimeInterval(-60)
+        store.write(
+            TimingRecord(
+                capturedAt: completed,
+                job: TimingJob(id: "job-1", runID: "run-1", forge: "github", runtime: "tart"),
+                durationSeconds: 60, queueWaitSeconds: nil, outcome: .success,
+                steps: [
+                    TimingStep(
+                        index: 0, name: "Build", startedAt: started,
+                        finishedAt: started.addingTimeInterval(20), durationSeconds: 20),
+                    TimingStep(
+                        index: 1, name: "Test", startedAt: started.addingTimeInterval(20), finishedAt: completed,
+                        durationSeconds: 40),
+                ]))
+        store.write(
+            TimingRecord(
+                capturedAt: completed.addingTimeInterval(1),
+                job: TimingJob(id: "job-2", runID: "run-1", forge: "github", runtime: "docker"),
+                durationSeconds: 5, queueWaitSeconds: nil, outcome: .failure,
+                steps: [
+                    TimingStep(
+                        index: 0, name: "Skipped", startedAt: started, finishedAt: completed, durationSeconds: 5)
+                ]))
+
+        let samples = store.stepSamples()
+
+        XCTAssertEqual(samples.map(\.name), ["Build", "Test"])
+        XCTAssertEqual(samples.map(\.runtime), ["tart", "tart"])
+        XCTAssertEqual(samples.map(\.durationSeconds), [20, 40])
+    }
+
     // MARK: - Rebuild
 
     func testRebuildReplacesHistoryAndKeepsOnlyRecordsInLookback() {

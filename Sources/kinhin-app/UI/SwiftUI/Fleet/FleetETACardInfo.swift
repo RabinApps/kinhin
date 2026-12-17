@@ -1,8 +1,8 @@
 import Foundation
 import KinhinKit
 
-/// The Fleet tab's "Queue-clear ETA" card, built from the daemon's ETA store status.
-/// Off, empty and building show one explanatory line; ready shows the queue-clear estimate
+/// The Fleet tab's "Queue ETA" card, built from the daemon's ETA store status.
+/// Off, empty and building show one explanatory line; ready shows the queue estimate
 /// and the job-duration summary. Nil when the backend has no ETA status to show.
 struct FleetETACardInfo: Equatable {
     enum State: Equatable {
