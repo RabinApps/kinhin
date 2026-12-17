@@ -15,9 +15,10 @@ public enum TokenEncryption {
         case file(URL)
     }
 
-    /// Whether to ask: this host keeps secrets in a file, and no key is configured for it.
-    public static var shouldOffer: Bool {
-        guard !HostPlatform.hasMacRuntimes, KeychainTokenStore.mode == .keychain else { return false }
+    /// Whether to ask on this host: it keeps secrets in a file, and no key is configured for it. A Mac has a Keychain,
+    /// so it never asks.
+    public static func shouldOffer(on host: HostFacts = .current()) -> Bool {
+        guard host.os == .linux, KeychainTokenStore.mode == .keychain else { return false }
         return shouldOffer(for: TokenFile.forService(KeychainTokenStore.service))
     }
 
