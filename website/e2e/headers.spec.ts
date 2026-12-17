@@ -48,7 +48,8 @@ test.describe('security headers', () => {
   })
 
   test('responses the middleware skips carry the full set too', async ({ request }) => {
-    for (const path of ['/llms.txt', '/search-index.json', '/sitemap.xml', '/guide/quick-start.md', '/no-such-file.png', '/cdn-cgi/image/w=1/favicon.svg']) {
+    // Not /cdn-cgi/image/…: a current `wrangler dev` answers that path itself, so the Worker never sees it (the next test checks its 404).
+    for (const path of ['/llms.txt', '/search-index.json', '/sitemap.xml', '/guide/quick-start.md', '/no-such-file.png', '/cdn-cgi/_next_cache/x.cache']) {
       expectSecure((await request.get(path)).headers(), path)
     }
   })

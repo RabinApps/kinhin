@@ -51,10 +51,10 @@
     "@types/react-dom": "^19.2.0",
     "mermaid": "13.0.0",
     "typescript": "^7.0.2",
-    "wrangler": "^4.164.0"
+    "wrangler": "^4.175.0"
   },
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=22.19.0"
   },
   "overrides": {
     "minimatch": "^11.0.1",
