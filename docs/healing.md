@@ -29,7 +29,7 @@ it; kinhin says how). The rules, the advisor and the config can lower what runs 
 | A token is missing or the Keychain cannot be read | `kinhin auth set` | Yours |
 | The Apple container system is not running | `container system start` | Automatic |
 | A runtime is missing (its setup check fails, or its runners keep failing) | Install it, as `kinhin setup repair <runtime>` does | Approval |
-| Tart is killed on launch or broken | Reinstall, or roll back to the notarized build | Approval |
+| Tart is killed on launch or broken | Reinstall from the OpenAI tap | Approval |
 | An image is not prepared | `kinhin image prepare` | Yours |
 | Another runtime or image setup check fails | The fix `kinhin setup status` lists | Yours |
 | A teardown has kept failing for 10 minutes | Remove the instance with its runtime, then `kinhin cleanup --vms` | Yours |
@@ -216,7 +216,7 @@ kind is what `remediation.kind` says in the journal.
 | `start_container_system` | Automatic | `container system start` |
 | `prune_images` | Approval | The plan `kinhin image prune --yes` runs: stale records and unused local images across Tart, Apple container and Docker; images the fleet uses stay |
 | `repair_runtime` | Approval | The installer `kinhin setup repair <runtime>` runs (for host, the runner agents); nothing when it is already installed |
-| `repair_tart` | Approval | The first repair the tart health check lists (reinstall, or roll back to the notarized build), each command allowed 30 minutes |
+| `repair_tart` | Approval | The first repair the tart health check lists (reinstall from the OpenAI tap), each command allowed 30 minutes; on a Mac below macOS 26 it refuses, because Tart's Softnet dependency needs macOS 26 |
 | `update_image` | Approval | The rebuild `kinhin image update --apply --image NAME` runs, for an image (macOS, or Linux as `container:NAME` / `docker:NAME`) whose update mode is `approve` and whose registry source has a newer version than the one it was baked from |
 | `replace_token` | Yours | Shown: `kinhin auth set --account NAME` |
 | `prepare_image` | Yours | Shown: `kinhin image prepare` |

@@ -7,7 +7,7 @@ aside: false
 
 # Beta 10: strict isolation by default, sandbox users for tasks, and several strict runners in one VM
 
-_Wednesday, December 16, 2026 · Alex Rabin_
+_Thursday, December 17, 2026 · Alex Rabin_
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the
@@ -29,8 +29,8 @@ let that code reach more than it needed to. **This release has breaking changes*
 - Apple containers (and Docker containers on a Linux host) each get their own network and a firewall that allows public
   IPv4 addresses only, with public DNS. They cannot reach your Mac, your LAN, VPN or Tailscale addresses, or each other.
 - Gitea and Forgejo runners register as ephemeral, a GitLab runner's token is revoked before the job's first stage, and a
-  Buildkite agent takes one job with a job token. Forges that cannot offer one job per credential, Azure DevOps and
-  Bitbucket, get no runner.
+  Buildkite agent takes one job with a job token. Under `strict`, Azure DevOps and Bitbucket cannot offer one job per
+  credential, so kinhin starts no runner for those accounts; set `isolation: shared` for them to keep running.
 
 `isolation: shared` keeps the old behaviour, and `none` removes the checks. Read
 [Isolation](/guide/isolation) for what each tier does and does not stop, including a table of what has been attacked

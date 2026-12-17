@@ -20,7 +20,7 @@ Every way to install kinhin, how each one updates, and how to remove it.
 | Homebrew cask | `brew install --cask rabinapps/tap/kinhin` | app and CLI | macOS arm64 | the app, or `kinhin update`, which runs brew |
 | Homebrew formula | `brew install rabinapps/tap/kinhin-cli` | CLI | macOS arm64, Linux | `kinhin update`, which runs brew |
 
-The macOS app and CLI need macOS 15 or newer on Apple Silicon. Every route serves the same files from GitHub
+The macOS app and CLI need macOS 15 or newer on Apple Silicon. Tart VMs need **macOS 26 or newer** — their Homebrew install pulls in [Softnet](#installing-softnet), which requires it — so running macOS jobs, and the default `isolation: strict`, need macOS 26. Apple container, the recommended Linux runtime, needs macOS 26 too, so on macOS 15 the only runtime for Linux jobs is Docker Desktop, used with `isolation: shared` (the default `strict` refuses Docker). Every route serves the same files from GitHub
 Releases. Use one route per machine.
 `kinhin doctor` warns when more than one `kinhin` is on your `PATH`.
 
@@ -214,15 +214,17 @@ brew trust openai/tools
 brew install openai/tools/tart
 
 # If `kinhin doctor` reports "INSTALLED BUT KILLED ON LAUNCH": the OpenAI-tap bottle is un-notarized
-# (openai/homebrew-tools#27) and Gatekeeper kills it. Roll back to a notarized build:
-brew uninstall openai/tools/tart openai/tools/softnet
-brew tap openai/cli
-brew trust openai/cli
-brew install openai/cli/tart
+# (openai/homebrew-tools#27) and Gatekeeper kills it. Reinstall to pull the current bottle:
+brew uninstall openai/tools/tart
+brew tap openai/tools
+brew trust openai/tools
+brew install openai/tools/tart
 ```
 
-Re-run `kinhin doctor` afterwards; it offers to move back to the OpenAI tap once a fixed bottle ships. The commands
-`doctor` prints are authoritative if they differ from this page.
+Re-run `kinhin doctor` afterwards. If Tart is still killed on launch, the bottle has not been fixed yet: track
+[openai/homebrew-tools#27](https://github.com/openai/homebrew-tools/issues/27), or install a notarized release by hand
+from [github.com/openai/tart/releases](https://github.com/openai/tart/releases). The commands `doctor` prints are
+authoritative if they differ from this page.
 
 ### Installing Softnet
 
@@ -236,7 +238,7 @@ sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlin
 ```
 
 The second line lets Softnet run as root, which it needs to filter traffic. Repeat it after `brew upgrade softnet`. The
-Homebrew formula needs macOS 26 or newer (checked with 0.26.0).
+Homebrew formula needs macOS 26 or newer (checked with 0.26.0), and Tart's formula depends on Softnet, so `brew install openai/tools/tart` needs macOS 26 too.
 `kinhin doctor` says whether Softnet is missing, too old or not set up. More in
 [Isolating runner VMs from each other](runtimes.md#isolating-runner-vms-from-each-other).
 
