@@ -29,12 +29,13 @@ final class LinuxDockerHostTests: XCTestCase {
     }
 
     private func probe(
-        _ shell: FakeShell, docker: String? = nil, environment: [String: String] = [:], isRoot: Bool = false,
+        _ shell: FakeShell, docker: String? = nil, id: String? = "/usr/bin/id", environment: [String: String] = [:],
+        isRoot: Bool = false,
         release: String? = LinuxDockerHostTests.ubuntu, kernel: String = "6.8.0-90-generic\n",
         existing: Set<String> = ["/run/systemd/system"]
     ) async throws -> LinuxDockerHost {
         try await LinuxDockerHost.probe(
-            shell: shell, docker: docker, environment: environment, isRoot: isRoot,
+            shell: shell, docker: docker, id: id, environment: environment, isRoot: isRoot,
             readFile: { path in
                 switch path {
                 case "/etc/os-release": return release
@@ -122,6 +123,32 @@ final class LinuxDockerHostTests: XCTestCase {
         shell.failAll = "id: cannot find name for user ID 1000"
         do {
             _ = try await probe(shell)
+            XCTFail("expected a throw")
+        } catch { XCTAssertEqual(error as? RuntimeInstallerError, .unknownUser) }
+    }
+
+    func testAFailingGroupLookupIsNotReadAsNoGroup() async {
+        let shell = FakeShell()
+        shell.scriptedResponses = [
+            ScriptedResponse(whenContains: "-un", ShellResult(exitCode: 0, stdout: "me\n", stderr: "")),
+            ScriptedResponse(whenContains: "-nG", ShellResult(exitCode: 1, stdout: "", stderr: "id: no such user")),
+        ]
+        do {
+            _ = try await probe(shell)
+            XCTFail("expected a throw")
+        } catch { XCTAssertEqual(error as? RuntimeInstallerError, .unknownUser) }
+    }
+
+    func testAHostWithoutIdStillGetsTheLinkWhereKinhinCannotInstall() async throws {
+        let host = try await probe(FakeShell(), id: nil, release: "ID=nixos\nVERSION_ID=\"25.11\"\n")
+        XCTAssertNil(host.user)
+        guard case .stop(let text) = LinuxDockerPlan.make(for: host) else { return XCTFail("expected a stop") }
+        XCTAssertTrue(text.contains(LinuxDockerPlan.instructionsURL), text)
+    }
+
+    func testOnUbuntuAMissingIdStopsTheProbe() async {
+        do {
+            _ = try await probe(shell(), id: nil)
             XCTFail("expected a throw")
         } catch { XCTAssertEqual(error as? RuntimeInstallerError, .unknownUser) }
     }

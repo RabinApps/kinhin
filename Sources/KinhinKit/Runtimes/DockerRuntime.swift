@@ -134,7 +134,7 @@ public struct DockerRuntime: Runtime {
         guard !isMacOSHost else {
             return .broken("the Docker daemon is not reachable — start Docker Desktop (or: colima start)")
         }
-        if await LinuxDockerHost.isPodman(shell: shell, binary: resolved) {
+        if await LinuxDockerHost.isPodmanRemembered(shell: shell, binary: resolved) {
             return .broken("the docker command here is Podman's stand-in, which kinhin does not support")
         }
         return .broken("the Docker daemon is not reachable — start it with: sudo systemctl start docker")

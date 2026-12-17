@@ -46,6 +46,10 @@ public enum LinuxDockerPlan: Equatable, Sendable {
         }
     }
 
+    static func installs(on host: LinuxDockerHost) -> Bool {
+        host.distribution == "ubuntu" && ubuntuReleases.contains(host.version)
+    }
+
     private static func accessPlan(_ host: LinuxDockerHost) -> LinuxDockerPlan {
         guard let user = host.user else {
             return .stop("Docker is installed, but it refuses root. Check its socket and any security policy.")
@@ -60,7 +64,7 @@ public enum LinuxDockerPlan: Equatable, Sendable {
     }
 
     private static func installPlan(_ host: LinuxDockerHost) -> LinuxDockerPlan {
-        guard host.distribution == "ubuntu", ubuntuReleases.contains(host.version) else {
+        guard installs(on: host) else {
             return .stop(
                 "kinhin can install Docker on Ubuntu \(ubuntuReleases.joined(separator: ", ")) only, not on "
                     + "\(host.name). Follow Docker's instructions, then add your user to the docker group: "

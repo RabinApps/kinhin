@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// What decides how Docker can be installed on a Linux host.
 public struct LinuxDockerHost: Sendable, Equatable {
@@ -31,6 +32,7 @@ public struct LinuxDockerHost: Sendable, Equatable {
 
     static func probe(
         shell: ShellRunning = Shell(), docker binary: String? = Paths.findExecutable(named: "docker"),
+        id: String? = Paths.findExecutable(named: "id"),
         environment: [String: String] = ProcessInfo.processInfo.environment, isRoot: Bool = geteuid() == 0,
         // A file that cannot be read says nothing: the host then counts as an unknown distribution.
         readFile: (String) -> String? = { try? String(contentsOfFile: $0, encoding: .utf8) },
@@ -38,28 +40,34 @@ public struct LinuxDockerHost: Sendable, Equatable {
     ) async throws -> LinuxDockerHost {
         let release = osRelease(readFile("/etc/os-release") ?? "")
         let kernel = readFile("/proc/sys/kernel/osrelease") ?? ""
-        let user: String?
-        if isRoot {
-            user = environment["SUDO_USER"].flatMap { $0.isEmpty || $0 == "root" ? nil : $0 }
-        } else {
-            let result = try await shell.run(["/usr/bin/id", "-un"], cwd: nil, timeout: 20)
-            let name = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard result.succeeded, !name.isEmpty else { throw RuntimeInstallerError.unknownUser }
-            user = name
-        }
-        var groups: [Substring] = []
-        if let user {
-            // With a name, `id` reads the group database. Without one it lists the groups of this login.
-            let result = try await shell.run(["/usr/bin/id", "-nG", user], cwd: nil, timeout: 20)
-            groups = result.stdout.split(whereSeparator: \.isWhitespace)
-        }
-        return LinuxDockerHost(
+        var host = LinuxDockerHost(
             docker: try await dockerState(shell: shell, binary: binary),
             distribution: release["ID"] ?? "", version: release["VERSION_ID"] ?? "",
             name: release["PRETTY_NAME"] ?? release["ID"] ?? "this distribution",
             isWSL: kernel.lowercased().contains("microsoft"), hasSystemd: fileExists("/run/systemd/system"),
-            isRoot: isRoot, user: user, isInDockerGroup: groups.contains("docker"),
-            lingers: user.map { fileExists("/var/lib/systemd/linger/\($0)") } ?? false)
+            isRoot: isRoot)
+        // Here the answer is a link, whoever asks: a host without a usable `id` still gets it.
+        if host.docker == .missing, !LinuxDockerPlan.installs(on: host) { return host }
+        let user: String?
+        if isRoot {
+            user = environment["SUDO_USER"].flatMap { $0.isEmpty || $0 == "root" ? nil : $0 }
+        } else {
+            guard let id else { throw RuntimeInstallerError.unknownUser }
+            let result = try await shell.run([id, "-un"], cwd: nil, timeout: 20)
+            let name = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard result.succeeded, !name.isEmpty else { throw RuntimeInstallerError.unknownUser }
+            user = name
+        }
+        guard let user else { return host }
+        // With a name, `id` reads the group database. Without one it lists the groups of this login. A failure
+        // must not read as "not in the group".
+        guard let id else { throw RuntimeInstallerError.unknownUser }
+        let result = try await shell.run([id, "-nG", user], cwd: nil, timeout: 20)
+        guard result.succeeded else { throw RuntimeInstallerError.unknownUser }
+        host.user = user
+        host.isInDockerGroup = result.stdout.split(whereSeparator: \.isWhitespace).contains("docker")
+        host.lingers = fileExists("/var/lib/systemd/linger/\(user)")
+        return host
     }
 
     private static func dockerState(shell: ShellRunning, binary: String?) async throws -> Docker {
@@ -75,6 +83,23 @@ public struct LinuxDockerHost: Sendable, Equatable {
         do {
             let result = try await shell.run([binary, "--version"], cwd: nil, timeout: 20)
             return result.stdout.lowercased().hasPrefix("podman")
+        } catch {
+            Log.warn("docker", "could not read the docker command's version: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// What `isPodman` answered for each `docker` path, so that a daemon that stays down costs one check, not one
+    /// for every health poll.
+    private static let podmanAnswers = Mutex<[String: Bool]>([:])
+
+    static func isPodmanRemembered(shell: ShellRunning, binary: String) async -> Bool {
+        if let known = podmanAnswers.withLock({ $0[binary] }) { return known }
+        do {
+            let result = try await shell.run([binary, "--version"], cwd: nil, timeout: 20)
+            let answer = result.stdout.lowercased().hasPrefix("podman")
+            if result.succeeded { podmanAnswers.withLock { $0[binary] = answer } }
+            return answer
         } catch {
             Log.warn("docker", "could not read the docker command's version: \(error.localizedDescription)")
             return false
