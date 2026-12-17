@@ -108,7 +108,9 @@ enum RuntimesCommand {
 
     /// The route-editing core. Receives the arguments *after* `runtimes
     /// route` — i.e. `add <pattern> <runtime>` / `remove <pattern>`.
-    static func route(_ args: [String], configURL: URL = Paths.config, notifyDaemon: Bool = true) async throws {
+    static func route(
+        _ args: [String], configURL: URL = Paths.config, host: HostFacts = .current(), notifyDaemon: Bool = true
+    ) async throws {
         let op = args.first
         guard op == "add" || op == "remove" else {
             throw RouteError.usage(
@@ -139,7 +141,7 @@ enum RuntimesCommand {
         do {
             // nil (no section yet) is normal; a throw means the section exists
             // but is malformed.
-            existing = try RuntimesConfigEditor.parsed(from: yaml)
+            existing = try RuntimesConfigEditor.parsed(from: yaml, host: host)
         } catch {
             throw RouteError.usage("config.yaml has an invalid runtimes section — fix it, or run: kinhin doctor")
         }
@@ -185,7 +187,7 @@ enum RuntimesCommand {
         }
 
         do {
-            try RuntimesConfigEditor.apply(rc, to: configURL)
+            try RuntimesConfigEditor.apply(rc, to: configURL, host: host)
         } catch let error as ConfigEditError {
             throw RouteError.usage(error.errorDescription ?? "config update rejected")
         }

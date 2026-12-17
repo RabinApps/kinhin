@@ -87,7 +87,9 @@ final class TelemetryOwnershipTests: XCTestCase {
 
     private func installEngine() throws -> FleetEngine {
         let engine = FleetEngine(
-            config: try ConfigLoader.parse(yaml(telemetry: nil)), github: FakeGitHub(), tart: FakeTart(),
+            config: try ConfigLoader.parse(
+                yaml(telemetry: nil),
+                host: .macOS()), github: FakeGitHub(), tart: FakeTart(),
             store: makeTestStore(), ssh: FakeSSH(), host: host,
             dependencies: .init(tokenLoader: { _, _ in "test-token" }, lifecycleDrainTimeout: .seconds(5)))
         fleet.service = FleetBackend.inProcess(engine)

@@ -115,7 +115,8 @@ final class ToolchainAddSharedGuestTests: XCTestCase {
         let records = [record("kinhin-a", runners: 2), record("kinhin-b", runners: 2)]
         let report = try await ToolchainAdd(
             configURL: config, records: { records }, bakedImages: { BakedImageStore(directory: directory) },
-            updateImage: { _, _ in }, exec: ToolchainAdd.hostExec(tartPath: nil, shell: FakeShell(), ssh: ssh)
+            updateImage: { _, _ in }, exec: ToolchainAdd.hostExec(tartPath: nil, shell: FakeShell(), ssh: ssh),
+            host: .macOS()
         ).run(ids: ["go"], pool: nil)
         XCTAssertEqual(report.updated, ["kinhin-a"])
         XCTAssertEqual(

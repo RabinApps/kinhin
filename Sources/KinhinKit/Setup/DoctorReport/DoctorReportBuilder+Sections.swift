@@ -90,10 +90,11 @@ extension DoctorReportBuilder {
         containerHasVMInit: Bool? = nil, runtimeAdvisories: [String] = []
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
+        let macHost = isMacOSHost ?? (HostOS.current == .macOS)
         // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
         let enabled =
             config.tartSoftnet == true || (usesTart && config.runnerIsolationModes.allSatisfy { $0 == .strict })
-        let required = enabled || needsSoftnet(config: config, usesTart: usesTart)
+        let required = enabled || needsSoftnet(config: config, usesTart: usesTart, isMacOSHost: macHost)
         let installed = softnetInstalled ?? (Paths.findExecutable(named: "softnet", override: nil) != nil)
         var warnings: [String] = []
         var fix: String?
@@ -101,10 +102,10 @@ extension DoctorReportBuilder {
             fix =
                 "run `kinhin setup repair tart` to install Softnet, then give it root (one-time): "
                 + TartHealthProbe.softnetRootSetup
-        } else if softnetHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
+        } else if softnetHasRules == false, needsSoftnet(config: config, usesTart: usesTart, isMacOSHost: macHost) {
             // A strict VM boots with allow and block rules, which an older Softnet rejects.
             fix = "brew upgrade openai/tools/softnet (then repeat Tart's Softnet setup)"
-        } else if tartHasRules == false, needsSoftnet(config: config, usesTart: usesTart) {
+        } else if tartHasRules == false, needsSoftnet(config: config, usesTart: usesTart, isMacOSHost: macHost) {
             fix = "brew upgrade openai/tools/tart (isolation: strict needs --net-softnet-block)"
         } else if containerHasVMInit == false, config.runnerIsolationModes.contains(.strict) {
             fix = "upgrade Apple container to 1.7 or later (isolation: strict needs it for its network firewall)"
@@ -151,7 +152,7 @@ extension DoctorReportBuilder {
                 "account '\(account)' covers many repositories, so it gets no host runner and its kinhin-host jobs wait. Give it a single-repository scope, or remove the runtime: host route (docs/security.md)"
             )
         }
-        let posture = isolationPosture(config: config, usesTart: usesTart)
+        let posture = isolationPosture(config: config, usesTart: usesTart, isMacOSHost: macHost)
         let sharedCache = config.projects.contains {
             $0.shareCache == true && config.configuredIsolation(repository: $0.pattern) == .off
         }
@@ -170,7 +171,7 @@ extension DoctorReportBuilder {
         }
         warnings += config.strictSharingNotes
         warnings += runtimeAdvisories
-        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
+        let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? (HostOS.current == .macOS))
         for entry in refused {
             warnings.append(
                 "\(entry.key): no runner starts from it under isolation: strict (\(entry.refusal.reasons.joined(separator: "; "))). \(entry.refusal.remedy) (docs/isolation.md)"
@@ -235,15 +236,18 @@ extension DoctorReportBuilder {
     }
 
     /// Whether a `strict` runner VM or task VM has to boot behind Softnet.
-    private static func needsSoftnet(config: KinhinConfig, usesTart: Bool) -> Bool {
+    private static func needsSoftnet(config: KinhinConfig, usesTart: Bool, isMacOSHost: Bool) -> Bool {
         if usesTart, config.runnerIsolationModes.contains(.strict) { return true }
         return config.tasks.contains { task in
-            task.isolation == .strict && task.runMode == .virtualMachine && task.runtime != .container
+            task.isolation == .strict && task.runMode(isMacOSHost: isMacOSHost) == .virtualMachine
+                && task.runtime != .container
         }
     }
 
     /// The `isolation:` settings of a config, summarised for the security block.
-    static func isolationPosture(config: KinhinConfig, usesTart: Bool = true)
+    static func isolationPosture(
+        config: KinhinConfig, usesTart: Bool = true, isMacOSHost: Bool = HostOS.current == .macOS
+    )
         -> DoctorReport.SecuritySection.IsolationPosture
     {
         var overrides: [String: String] = [:]
@@ -270,7 +274,7 @@ extension DoctorReportBuilder {
         return DoctorReport.SecuritySection.IsolationPosture(
             fleetMode: config.isolation?.rawValue, runnersPerVM: config.runnersPerVM,
             sharedGuestsWithoutRunnerUsers: exposed, overrides: overrides, unisolated: unisolated,
-            strictNeedsSoftnet: needsSoftnet(config: config, usesTart: usesTart),
+            strictNeedsSoftnet: needsSoftnet(config: config, usesTart: usesTart, isMacOSHost: isMacOSHost),
             runnerSandbox: config.runnerSandbox == true,
             runnersPerVMInForce: config.runnersPerVMInForce,
             runnersPerVMHeldBy: config.asksStrictToShare ? config.accountsHoldingStrictToOneRunner.map(\.name) : [])

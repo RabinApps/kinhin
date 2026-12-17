@@ -13,22 +13,24 @@ public struct SandboxHost: Sendable, Equatable {
     public var supportDirectory: String
     /// The run has no connection to `launchd` (`SandboxDetach`): a sandbox user's.
     public var detached: Bool
-    /// Which folders are denied: a Mac's (Seatbelt) or a Linux host's (bubblewrap).
-    var isMacOS = HostPlatform.hasMacRuntimes
+    /// Which folders are denied: a Mac's (Seatbelt) or a Linux host's (bubblewrap). Taken from the host it describes.
+    public var isMacOS: Bool
 
     public init(
-        home: String, darwinTemp: String, darwinCache: String, supportDirectory: String, detached: Bool = false
+        home: String, darwinTemp: String, darwinCache: String, supportDirectory: String, detached: Bool = false,
+        host: HostFacts = .current()
     ) {
         self.home = home
         self.darwinTemp = darwinTemp
         self.darwinCache = darwinCache
         self.supportDirectory = supportDirectory
         self.detached = detached
+        self.isMacOS = host.os == .macOS
     }
 
     /// This host. `confstr` answers what `getconf` prints. Linux has no per-user Darwin directories, so both are
     /// empty there, and the policy leaves them out rather than open the shared `/tmp`.
-    public static func current() -> SandboxHost {
+    public static func current(host: HostFacts = .current()) -> SandboxHost {
         #if canImport(Darwin)
             let temp = darwinDirectory(_CS_DARWIN_USER_TEMP_DIR)
             let cache = darwinDirectory(_CS_DARWIN_USER_CACHE_DIR)
@@ -37,7 +39,8 @@ public struct SandboxHost: Sendable, Equatable {
             let cache = ""
         #endif
         return SandboxHost(
-            home: NSHomeDirectory(), darwinTemp: temp, darwinCache: cache, supportDirectory: Paths.appSupport.path)
+            home: NSHomeDirectory(), darwinTemp: temp, darwinCache: cache, supportDirectory: Paths.appSupport.path,
+            host: host)
     }
 
     #if canImport(Darwin)

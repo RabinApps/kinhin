@@ -32,11 +32,13 @@ public struct TaskAnalyzer: Sendable {
         }
 
         /// A context with no facts: unknown images, no remote reads. Config errors land here.
-        public static let unknown = Context(
-            container: nil, tart: TaskImageFacts(runtime: .tart, image: nil, bakedTools: nil),
-            docker: HostPlatform.hasMacRuntimes
-                ? nil : TaskImageFacts(runtime: .docker, image: nil, bakedTools: nil),
-            gitRemote: { _ in nil })
+        public static func unknown(on host: HostOS = .current) -> Context {
+            Context(
+                container: nil, tart: TaskImageFacts(runtime: .tart, image: nil, bakedTools: nil),
+                docker: host == .macOS
+                    ? nil : TaskImageFacts(runtime: .docker, image: nil, bakedTools: nil),
+                gitRemote: { _ in nil })
+        }
 
         /// Reads `origin` from the folder's git config. Read-only, and a folder without one is the normal case.
         public static func defaultGitRemote(_ url: URL) async -> String? {
@@ -52,14 +54,15 @@ public struct TaskAnalyzer: Sendable {
         }
 
         public static func from(
-            config: KinhinConfig, gitRemote: @escaping @Sendable (URL) async -> String? = Context.defaultGitRemote
+            config: KinhinConfig, on host: HostOS = .current,
+            gitRemote: @escaping @Sendable (URL) async -> String? = Context.defaultGitRemote
         )
             -> Context
         {
             let facts = TaskImageFacts.from(config: config)
             return Context(
                 container: facts.container, tart: facts.tart,
-                docker: HostPlatform.hasMacRuntimes ? nil : .docker(config: config), gitRemote: gitRemote)
+                docker: host == .macOS ? nil : .docker(config: config), gitRemote: gitRemote)
         }
     }
 
@@ -81,7 +84,7 @@ public struct TaskAnalyzer: Sendable {
             return TaskAnalyzer(context: .from(config: try ConfigLoader.load(from: configURL)))
         } catch {
             Log.warn("tasks", "analyzing without the config: \(error.localizedDescription)")
-            return TaskAnalyzer(context: .unknown)
+            return TaskAnalyzer(context: .unknown())
         }
     }
 

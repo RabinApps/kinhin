@@ -106,7 +106,12 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
         private static let xcodeNeedsMac =
             "This needs Xcode, which runs only on a Mac, so the task cannot work on this Linux host."
 
-        public var englishDescription: String {
+        public var englishDescription: String { englishDescription(on: .current) }
+
+        func englishDescription(on host: HostOS) -> String {
+            let isMacOSHost = host == .macOS
+            let noun = HostPlatform.noun(isMacOSHost: isMacOSHost)
+            let runner = HostPlatform.taskRunner(isMacOSHost: isMacOSHost)
             switch self {
             case .noCommandInFolder:
                 return "No build or test command was found in the folder; edit run before adding the task."
@@ -115,8 +120,8 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
                 return "Not in the catalog, so no task can install them: \(list)"
             case .noRemoteFolder:
                 return
-                    "A \(HostPlatform.taskRunner) cannot see a folder on this \(HostPlatform.noun), so this task runs here with no isolation. Give the "
-                    + "folder a git remote to run it in a \(HostPlatform.taskRunner)."
+                    "A \(runner) cannot see a folder on this \(noun), so this task runs here with no isolation. Give the "
+                    + "folder a git remote to run it in a \(runner)."
             case .noLanguageOrToolInFile:
                 return "No language or tool was detected in the file; edit run before adding the task."
             case .configUnreadable:
@@ -124,17 +129,17 @@ public struct TaskAnalysis: Codable, Sendable, Equatable {
                     "kinhin could not read config.yaml, so it does not know what the image bakes. The check shows "
                     + "which tools are missing."
             case .needsFullXcode(let image):
-                guard HostPlatform.hasMacRuntimes else { return Self.xcodeNeedsMac }
+                guard isMacOSHost else { return Self.xcodeNeedsMac }
                 return
                     "This needs full Xcode: prepare the image from a base that includes it, such as \(image)."
             case .environmentVariables(let names):
                 let list = names.joined(separator: ", ")
                 return
-                    "The run references environment variables (\(list)). A \(HostPlatform.taskRunner) does not inherit this \(HostPlatform.noun)'s "
+                    "The run references environment variables (\(list)). A \(runner) does not inherit this \(noun)'s "
                     + "environment: put non-sensitive values in env: and secrets in secrets:, read as "
                     + "$KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME."
             case .fullXcodeNeeded(let image, let pinnedVersion):
-                guard HostPlatform.hasMacRuntimes else { return Self.xcodeNeedsMac }
+                guard isMacOSHost else { return Self.xcodeNeedsMac }
                 let pin = pinnedVersion.map { " (pins Xcode \($0))" } ?? ""
                 return
                     "Full Xcode is needed\(pin) and cannot be installed as a toolchain: set base_image: (or "

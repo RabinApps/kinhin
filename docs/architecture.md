@@ -45,6 +45,49 @@ flowchart LR
 
 Job completion is observed through provider runner state or events; runners do not report completion directly to `FleetEngine`. The engine reconciles demand and runtime state, and removes ephemeral instances when their runners finish. Beside the reconcile loop, the healing agent (`Fleet/Healing/`) runs its own loop: it turns alerts, records, the spawn backoff and the setup checks into signals and applies fixes from a closed allowlist by tier. [Scaling details](scaling.md) · [Runtime and routing details](runtimes.md) · [Security model](security.md) · [The healing agent](healing.md).
 
+### CI jobs, tasks and isolation together
+
+The same daemon runs CI runners and [tasks](tasks.md). Both draw on one capacity budget, and both run in an isolation tier. The forge decides when a CI job runs; a schedule or `kinhin task run` decides when a task runs. A task's `isolation` and `runtime` settings pick its tier. kinhin never falls back to a weaker tier: if it cannot give a job or task the tier it asks for, the run fails and says why. On a Linux host there are no Tart VMs, so the tiers are Docker, the bubblewrap sandbox and the host.
+
+```mermaid
+flowchart LR
+  %% kinhin: view=flat title="CI jobs and tasks share one daemon, one capacity budget and the isolation tiers"
+  subgraph providers["CI providers"]
+    forge["Forge APIs and job queues"]
+  end
+  subgraph host["Your Mac or Linux host"]
+    daemon["kinhin daemon<br>FleetEngine and task scheduler"]
+    budget["Capacity budget<br>instances shared by CI and tasks"]
+    adapters["Forge adapters<br>CI jobs"]
+    task["Task run<br>scheduled or ad hoc"]
+    subgraph tiers["Isolation tiers"]
+      vm["Fresh VM<br>Tart, strict by default (Mac)"]
+      container["Fresh container<br>Apple container or Docker"]
+      sandbox["Task sandbox<br>sandbox user, Seatbelt or bubblewrap"]
+      direct["Host directly<br>isolation: none"]
+    end
+  end
+  forge <-- "jobs and results" --> adapters
+  adapters --> daemon
+  daemon -- "start and remove CI runners" --> tiers
+  daemon -- "run" --> task
+  task -- "isolation and runtime pick the tier" --> tiers
+  budget -- limits --> daemon
+  %% kinhin: providers role=forge
+  %% kinhin: forge role=forge
+  %% kinhin: host role=host
+  %% kinhin: daemon role=kinhin icon=gear
+  %% kinhin: budget role=host icon=chip
+  %% kinhin: adapters role=kinhin icon=cloud
+  %% kinhin: task role=kinhin icon=clock
+  %% kinhin: vm role=host icon=box
+  %% kinhin: container role=host icon=box
+  %% kinhin: sandbox role=host icon=terminal
+  %% kinhin: direct role=host icon=play
+```
+
+The [isolation guide](isolation.md) covers what each tier protects against, and [the task sandbox](isolation.md#tier-b-the-task-sandbox) describes the sandbox tier. [Where a task runs](tasks.md#where-a-task-runs) covers the choice for each task. The [CI section](#ci) lists the workflows that test kinhin itself.
+
 ## Low-level systems
 
 The Fleet subsystem reconciles normalized demand, routes jobs to runtime pools, applies autoscaling and capacity limits, and manages instance lifecycles. Forge adapters normalize each provider's queue, runner, and registration APIs. GitHub scale-set accounts use a message listener and per-runner JIT configuration rather than the classic queued-work poll.
@@ -220,7 +263,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 6501 test methods (6380 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 6511 test methods (6390 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):

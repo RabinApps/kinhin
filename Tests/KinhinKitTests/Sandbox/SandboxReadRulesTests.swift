@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// What a sandboxed run reads inside the denied folders, and what `allow_read:` may name.
 final class SandboxReadRulesTests: XCTestCase {
@@ -19,7 +20,8 @@ final class SandboxReadRulesTests: XCTestCase {
             SandboxReadRules.toolRoots(of: ["/Users/me/.homebrew/Cellar/node/24/bin/node"], home: home),
             ["/Users/me/.homebrew"])
         XCTAssertEqual(
-            SandboxReadRules.toolRoots(of: ["/Users/me/.npm/srt/dist/cli.js"], home: home), ["/Users/me/.npm/srt/dist"])
+            SandboxReadRules.toolRoots(of: ["/Users/me/.npm/srt/dist/cli.js"], home: home),
+            ["/Users/me/.npm/srt/dist"])
         // `~/bin/node` opens `~/bin` and not `~`, and `~/node` opens nothing.
         let roots = SandboxReadRules.toolRoots(of: ["/Users/me/bin/node"], home: home)
         XCTAssertTrue(roots.contains("/Users/me/bin"))

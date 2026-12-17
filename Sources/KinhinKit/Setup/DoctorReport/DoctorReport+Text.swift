@@ -106,15 +106,20 @@ extension DoctorReport {
     }
 
     /// The report as aligned "label: value" lines (no trailing newline).
-    public var plainText: String {
+    public var plainText: String { plainText(on: HostOS.current) }
+
+    /// The report as aligned lines for a host running `os` (Tart and the Mac-only rows follow the OS).
+    public func plainText(on os: HostOS) -> String {
+        // Tart and the Mac-only rows exist on macOS only, the same rule as `RuntimeID.tart.isAvailable(on:)`.
+        let tartRuns = os == .macOS
         var lines = ["kinhin doctor"]
         func row(_ label: String, _ value: String) {
             lines.append("  \((label + ":").padding(toLength: 11, withPad: " ", startingAt: 0)) \(value)")
         }
         func more(_ text: String) { lines.append("              \(text)") }
 
-        row(RuntimeID.tart.runsOnThisHost ? "macOS" : "os", ProcessInfo.processInfo.operatingSystemVersionString)
-        if RuntimeID.tart.runsOnThisHost {
+        row(tartRuns ? "macOS" : "os", ProcessInfo.processInfo.operatingSystemVersionString)
+        if tartRuns {
             row("arch", host.arm64 ? "arm64 ✓" : "NOT arm64 — Tart requires Apple Silicon ✗")
         } else {
             row("arch", "\(LinuxPlatform.native.runnerLabel) ✓")
@@ -128,7 +133,7 @@ extension DoctorReport {
         }
 
         // Command Line Tools and Tart exist only on macOS.
-        if RuntimeID.tart.runsOnThisHost {
+        if tartRuns {
             switch clt.state {
             case "ok": row("clt", "Command Line Tools \(clt.version ?? "") ✓")
             case "outdated": row("clt", "OUTDATED ✗ (\(clt.version ?? "?")) — Homebrew will refuse to build")

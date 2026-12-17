@@ -125,6 +125,32 @@ final class TaskAnalyzerTests: XCTestCase {
         XCTAssertNil(script.image, "no docker: section leaves the default image")
     }
 
+    func testTheHostDecidesWhatIsSuggested() async throws {
+        let source = try TaskSource.inspect(try file("a.sh", "#!/bin/bash\nnpm ci\n"))
+        let config = try ConfigLoader.parse(
+            """
+            version: 1
+            accounts:
+              - {name: gitea, forge: gitea, scope: e2e/demo, instance: "https://git.example.com"}
+            docker: {image: my-ci}
+            """)
+        XCTAssertEqual(TaskAnalyzer.Context.from(config: config, on: .linux).docker?.image, "my-ci")
+        for (host, mode) in [(HostOS.linux, TaskRunMode.dockerContainer), (.macOS, .virtualMachine)] {
+            for context in [TaskAnalyzer.Context.from(config: config, on: host), .unknown(on: host)] {
+                let task = try await TaskAnalyzer(context: context).analyze(source).definition()
+                XCTAssertEqual(task.runMode(isMacOSHost: host == .macOS), mode)
+            }
+        }
+        let warnings: [TaskAnalysis.Warning] = [
+            .noRemoteFolder, .environmentVariables(["$A"]), .needsFullXcode(image: "i"),
+            .fullXcodeNeeded(image: "i", pinnedVersion: nil),
+        ]
+        for text in warnings.map({ $0.englishDescription(on: .linux) }) {
+            XCTAssertTrue(text.contains("this Linux host"), text)
+            XCTAssertFalse(text.contains("VM"), text)
+        }
+    }
+
     func testAnXcodeProjectOnALinuxHostIsWarnedAboutOnce() async throws {
         let root = try folder(["App.xcodeproj/project.pbxproj": "// project\n"])
         let analysis = try await analyzer(

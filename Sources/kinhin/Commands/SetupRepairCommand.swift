@@ -10,7 +10,7 @@ enum SetupRepairCommand {
     static let usage =
         "usage: kinhin setup repair host-agent | docker [--method desktop|orbstack|colima] | container | tart"
 
-    static func run(_ args: [String]) async throws {
+    static func run(_ args: [String], host: HostFacts = .current()) async throws {
         guard args.dropFirst().first == "repair", let target = args.dropFirst(2).first else {
             fail(usage, exit: .usage)
         }
@@ -21,14 +21,14 @@ enum SetupRepairCommand {
         guard let tool = tool(named: target) else { fail(usage, exit: .usage) }
         let method = flag("--method", in: args)
         if let method {
-            let valid = RuntimeInstaller.options(for: tool).map(\.method)
+            let valid = RuntimeInstaller.options(for: tool, host: host).map(\.method)
             guard valid.contains(method) else {
                 fail(
                     "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))",
                     exit: .usage)
             }
         }
-        try await install(tool, method: method)
+        try await install(tool, method: method, host: host)
     }
 
     static func tool(named name: String) -> InstallableTool? {

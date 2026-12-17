@@ -23,7 +23,7 @@ final class OllamaHostValidationTests: XCTestCase {
 
     private func load(_ host: String) throws -> KinhinConfig {
         try ConfigLoader.parse(
-            accounts + "healing:\n  ai: ollama\n  ollama:\n    model: m\n    host: \"\(host)\"\n")
+            accounts + "healing:\n  ai: ollama\n  ollama:\n    model: m\n    host: \"\(host)\"\n", host: .macOS())
     }
 
     /// Hosts that must be refused, with the reason the loader gives.

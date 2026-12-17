@@ -230,11 +230,13 @@ final class MinIdleValidationTests: XCTestCase {
             max_runners: 2
             image_min_idle: 3
             """
-        var expected = try ConfigLoader.parse("accounts:\n  - name: github\n    forge: github\n    scope: \"acme\"\n")
+        var expected = try ConfigLoader.parse(
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme\"\n",
+            host: .macOS())
         expected.maxRunners = 2
         expected.imageMinIdle = 3
         let message = try XCTUnwrap(MinIdleValidation.issues(for: expected).first?.message)
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml)) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS())) { error in
             XCTAssertEqual((error as? ConfigError).map { "\($0)" }?.contains(message), true, "\(error)")
         }
     }

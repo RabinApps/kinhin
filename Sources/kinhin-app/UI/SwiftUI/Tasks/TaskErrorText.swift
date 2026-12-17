@@ -35,7 +35,7 @@ enum TaskErrorText {
             return String(
                 localized: "a task named '\(name)' already exists", bundle: .l10n,
                 comment: "Task error: %@ is the task name that is already in the config")
-        case .isolationUnavailable(let isolation):
+        case .isolationUnavailable(let isolation, _):
             return String(
                 localized:
                     "isolation '\(isolation.rawValue)' needs a VM, a microVM or the sandbox, and on a Mac all Docker containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared kernel with isolation: shared",

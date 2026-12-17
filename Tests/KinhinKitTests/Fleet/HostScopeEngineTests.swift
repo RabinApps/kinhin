@@ -64,7 +64,7 @@ final class HostScopeEngineTests: XCTestCase {
                       consent: true
                 """
         }
-        return try ConfigLoader.parse(yaml)
+        return try ConfigLoader.parse(yaml, host: .macOS())
     }
 
     private func makeEngine(_ config: KinhinConfig, markers: URL? = nil) -> FleetEngine {

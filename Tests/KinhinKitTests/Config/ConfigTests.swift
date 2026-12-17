@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class ConfigTests: XCTestCase {
     private static let account = """
@@ -21,7 +22,7 @@ final class ConfigTests: XCTestCase {
             \(Self.account)
             labels: ["kinhin"]
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertEqual(cfg.repo, "acme/widgets")
         XCTAssertEqual(cfg.labels, ["kinhin"])
         XCTAssertEqual(cfg.maxRunners, KinhinConfig.default.maxRunners)  // default
@@ -35,33 +36,49 @@ final class ConfigTests: XCTestCase {
             labels: ["x"]
             base_image: "ghcr.io/cirruslabs/macos-sequoia-base:latest"
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertEqual(cfg.baseImage, "ghcr.io/cirruslabs/macos-sequoia-base:latest")
         // A local VM name is valid too (the --linux scratch path).
         XCTAssertEqual(
-            try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nbase_image: ubuntu-scratch\n").baseImage,
+            try ConfigLoader.parse(
+                "\(Self.account)\nlabels: [x]\nbase_image: ubuntu-scratch\n",
+                host: .macOS()
+            ).baseImage,
             "ubuntu-scratch")
-        XCTAssertNil(try ConfigLoader.parse("\(Self.account)\nlabels: [x]\n").baseImage, "absent key = default")
+        XCTAssertNil(
+            try ConfigLoader.parse(
+                "\(Self.account)\nlabels: [x]\n",
+                host: .macOS()
+            ).baseImage, "absent key = default")
     }
 
     func testBaseImageValidation() {
-        XCTAssertThrowsError(try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nbase_image: \"\"\n"))
-        XCTAssertThrowsError(try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nbase_image: \"--privileged\"\n"))
-        XCTAssertThrowsError(try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nbase_image: \"two words\"\n"))
+        XCTAssertThrowsError(try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nbase_image: \"\"\n", host: .macOS()))
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                "\(Self.account)\nlabels: [x]\nbase_image: \"--privileged\"\n",
+                host: .macOS()))
+        XCTAssertThrowsError(
+            try ConfigLoader.parse(
+                "\(Self.account)\nlabels: [x]\nbase_image: \"two words\"\n",
+                host: .macOS()))
     }
 
     func testBaseImageDigestPinsParseAndMalformedOnesAreRejected() throws {
         let digest = String(repeating: "ab", count: 32)
         let pinned = try ConfigLoader.parse(
-            "\(Self.account)\nlabels: [x]\nbase_image: \"ghcr.io/cirruslabs/ubuntu:latest@sha256:\(digest)\"\n")
+            "\(Self.account)\nlabels: [x]\nbase_image: \"ghcr.io/cirruslabs/ubuntu:latest@sha256:\(digest)\"\n",
+            host: .macOS())
         XCTAssertEqual(pinned.baseImage, "ghcr.io/cirruslabs/ubuntu:latest@sha256:\(digest)")
         // A pin that isn't 64 lowercase hex chars is a typo, not a pin.
         XCTAssertThrowsError(
             try ConfigLoader.parse(
-                "\(Self.account)\nlabels: [x]\nbase_image: \"ghcr.io/cirruslabs/ubuntu@sha256:short\"\n"))
+                "\(Self.account)\nlabels: [x]\nbase_image: \"ghcr.io/cirruslabs/ubuntu@sha256:short\"\n",
+                host: .macOS()))
         XCTAssertThrowsError(
             try ConfigLoader.parse(
-                "\(Self.account)\nlabels: [x]\nbase_image: \"ghcr.io/cirruslabs/ubuntu@sha256:\(String(repeating: "AB", count: 32))\"\n"
+                "\(Self.account)\nlabels: [x]\nbase_image: \"ghcr.io/cirruslabs/ubuntu@sha256:\(String(repeating: "AB", count: 32))\"\n",
+                host: .macOS()
             ))
     }
 
@@ -72,7 +89,7 @@ final class ConfigTests: XCTestCase {
             max_runners: 2
             runners_per_vm: 6
             """
-        XCTAssertEqual(try ConfigLoader.parse(yaml).runnersPerVM, 6)
+        XCTAssertEqual(try ConfigLoader.parse(yaml, host: .macOS()).runnersPerVM, 6)
     }
 
     func testRunnersPerVMRejectsZeroAndNine() throws {
@@ -85,7 +102,7 @@ final class ConfigTests: XCTestCase {
                 labels: ["x"]
                 runners_per_vm: \(bad)
                 """
-            XCTAssertThrowsError(try ConfigLoader.parse(yaml)) { error in
+            XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS())) { error in
                 guard case ConfigError.invalid(let why) = (error as! ConfigError) else {
                     return XCTFail("wrong error")
                 }
@@ -112,7 +129,7 @@ final class ConfigTests: XCTestCase {
               memory_gb: 2
               disk_gb: 15
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertEqual(cfg.minRunners, 1)
         XCTAssertEqual(cfg.maxRunners, 3)
         XCTAssertEqual(cfg.vm.cpuCount, 3)
@@ -125,13 +142,13 @@ final class ConfigTests: XCTestCase {
     }
 
     func testReserveDiskDefaultsToTen() throws {
-        let cfg = try ConfigLoader.parse("\(Self.account)\nlabels: [x]\n")
+        let cfg = try ConfigLoader.parse("\(Self.account)\nlabels: [x]\n", host: .macOS())
         XCTAssertEqual(cfg.reserve.diskGB, 10, "the default reserve keeps disk headroom too")
     }
 
     func testNegativeReserveDiskThrows() {
         XCTAssertThrowsError(
-            try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nreserve:\n  disk_gb: -1\n")
+            try ConfigLoader.parse("\(Self.account)\nlabels: [x]\nreserve:\n  disk_gb: -1\n", host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else {
                 return XCTFail("wrong error: \(error)")
@@ -143,14 +160,16 @@ final class ConfigTests: XCTestCase {
     func testMissingAccountsIsTheTemplateState() throws {
         // No accounts is valid: it is the starter-template state (the
         // checklist classifies it; the engine refuses to run).
-        let cfg = try ConfigLoader.parse("labels: [\"x\"]")
+        let cfg = try ConfigLoader.parse("labels: [\"x\"]", host: .macOS())
         XCTAssertTrue(cfg.accounts.isEmpty)
     }
 
     func testBadScopeShapeThrows() {
         // Three segments is neither owner/name nor an org.
         XCTAssertThrowsError(
-            try ConfigLoader.parse("accounts:\n  - name: github\n    forge: github\n    scope: \"a/b/c\"\n")
+            try ConfigLoader.parse(
+                "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b/c\"\n",
+                host: .macOS())
         ) { error in
             guard case ConfigError.invalid(let why) = (error as! ConfigError) else {
                 return XCTFail("wrong error")
@@ -158,7 +177,9 @@ final class ConfigTests: XCTestCase {
             XCTAssertTrue(why.contains("scope must be"), why)
         }
         XCTAssertThrowsError(
-            try ConfigLoader.parse("accounts:\n  - name: github\n    forge: github\n    scope: \"acme//widgets\"\n")
+            try ConfigLoader.parse(
+                "accounts:\n  - name: github\n    forge: github\n    scope: \"acme//widgets\"\n",
+                host: .macOS())
         ) { _ in
             // empty segment
         }
@@ -167,7 +188,7 @@ final class ConfigTests: XCTestCase {
     // MARK: - org scope (many repos, one fleet)
 
     func testOrgScopeParses() throws {
-        let cfg = try ConfigLoader.parse(Self.orgAccount)
+        let cfg = try ConfigLoader.parse(Self.orgAccount, host: .macOS())
         XCTAssertEqual(cfg.repo, "acme")
         XCTAssertFalse(cfg.repo.contains("/"))
     }
@@ -192,7 +213,7 @@ final class ConfigTests: XCTestCase {
             min_runners: 3
             max_runners: 2
             """
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml)) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS())) { error in
             guard case ConfigError.invalid(let why) = (error as! ConfigError) else {
                 return XCTFail("wrong error")
             }
@@ -206,12 +227,12 @@ final class ConfigTests: XCTestCase {
             labels: ["x"]
             poll_interval: 1
             """
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml))
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS()))
     }
 
     func testTemplateContainsKeyFields() {
         // The shipped template must document every knob a user may set.
-        let template = ConfigLoader.template()
+        let template = ConfigLoader.template(host: .macOS())
         for key in [
             "accounts:", "labels:", "min_runners:", "max_runners:", "runners_per_vm:", "poll_interval:", "vm:",
             "image:",
