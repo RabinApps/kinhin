@@ -104,7 +104,7 @@ enum RuntimeInstallerError: LocalizedError, Equatable {
             return
                 "Installing \(tool.title) here needs sudo. Run `kinhin setup repair \(tool.binaryName)` in a terminal."
         case .unknownUser:
-            return "Could not read your user name (`id -un` failed)."
+            return "Could not read your user name or groups (`id` failed or is missing)."
         case .unknownMethod(let method, let tool, let valid):
             return "'\(method)' is not a way to install \(tool.title). Use one of: \(valid.joined(separator: ", "))."
         }

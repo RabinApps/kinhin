@@ -7,14 +7,15 @@ import XCTest
 final class DockerHealthTests: XCTestCase {
     private func health(
         isMacOSHost: Bool, installed: Bool = true, stderr: String = "Cannot connect to the Docker daemon",
-        version: String = "Docker version 29.1.3, build 1\n"
+        version: String = "Docker version 29.1.3, build 1\n", shell: FakeShell = FakeShell()
     ) async -> RuntimeHealth {
-        let shell = FakeShell()
+        // The Podman answer is remembered for each path, so each kind of `docker` gets a path of its own.
+        let path = "/usr/bin/docker-\(version.prefix(6))"
         shell.scriptedResponses = [
             ScriptedResponse(whenContains: "info", ShellResult(exitCode: 1, stdout: "", stderr: stderr)),
             ScriptedResponse(whenContains: "--version", ShellResult(exitCode: 0, stdout: version, stderr: "")),
         ]
-        var docker = DockerRuntime(shell: shell, image: "i", binPath: "/usr/bin/docker", exists: { _ in installed })
+        var docker = DockerRuntime(shell: shell, image: "i", binPath: path, exists: { _ in installed })
         docker.isMacOSHost = isMacOSHost
         return await docker.health()
     }
@@ -43,6 +44,17 @@ final class DockerHealthTests: XCTestCase {
             XCTAssertFalse(text.contains("Docker Desktop"), text)
             XCTAssertFalse(text.contains("colima"), text)
         }
+    }
+
+    func testADaemonThatStaysDownIsAskedForItsVersionOnce() async {
+        let shell = FakeShell()
+        for _ in 0..<3 {
+            let text = advice(
+                await health(isMacOSHost: false, version: "Docker version 28.0.0, build 2\n", shell: shell))
+            XCTAssertTrue(text.contains("sudo systemctl start docker"), text)
+        }
+        XCTAssertEqual(shell.calls.filter { $0.contains("--version") }.count, 1)
+        XCTAssertEqual(shell.calls.filter { $0.contains("info") }.count, 3)
     }
 
     func testOnAMacTheAdviceIsDockerDesktopOrColima() async {
