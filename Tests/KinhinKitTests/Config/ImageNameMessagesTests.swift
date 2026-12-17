@@ -62,18 +62,18 @@ final class ImageNameMessagesTests: XCTestCase {
     // MARK: - The default image: note
 
     func testLeavingImageOutIsNoted() {
-        let notes = ConfigLoader.notes(forYAML: Self.head)
+        let notes = ConfigLoader.notes(forYAML: Self.head, host: .macOS())
         XCTAssertEqual(notes, [ConfigLoader.defaultImageNote])
         XCTAssertTrue(notes[0].contains("'tahoe-base'"), notes[0])
         XCTAssertTrue(notes[0].contains("set image:"), notes[0])
     }
 
     func testASetImageHasNoNote() {
-        XCTAssertEqual(ConfigLoader.notes(forYAML: Self.head + "image: tahoe-base\n"), [])
+        XCTAssertEqual(ConfigLoader.notes(forYAML: Self.head + "image: tahoe-base\n", host: .macOS()), [])
     }
 
     func testAnUndecodableFileHasNoNotes() {
-        XCTAssertEqual(ConfigLoader.notes(forYAML: "image: [unclosed"), [])
+        XCTAssertEqual(ConfigLoader.notes(forYAML: "image: [unclosed", host: .macOS()), [])
     }
 
     func testNotesAtAPathReadTheFile() throws {

@@ -179,7 +179,7 @@ final class ToolchainCacheHostileTests: XCTestCase {
         let tart = FakeTart()
         let plan = try await ResetEverything.plan(
             scope: .all, configURL: config, supportRoot: support, isDaemonAlive: { false }, tart: tart,
-            keychainAccounts: { [] })
+            keychainAccounts: { [] }, host: .macOS())
         _ = try await ResetEverything.execute(
             plan, tart: tart, shell: FakeShell(), stopFleet: {}, uninstallDaemon: {}, ensureDirs: {})
 

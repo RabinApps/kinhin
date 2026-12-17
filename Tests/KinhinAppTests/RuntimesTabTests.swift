@@ -80,7 +80,7 @@ final class RuntimesTabTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
 
         let edited = validConfig + "\nmax_runners: 6\n"
-        let written = try ConfigEditor.save(edited, to: url)
+        let written = try ConfigEditor.save(edited, to: url, host: .macOS())
         XCTAssertEqual(written, edited)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), edited)
     }
@@ -89,7 +89,7 @@ final class RuntimesTabTests: XCTestCase {
         let url = tempConfig(validConfig)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        XCTAssertThrowsError(try ConfigEditor.save("accounts: [unclosed", to: url)) { error in
+        XCTAssertThrowsError(try ConfigEditor.save("accounts: [unclosed", to: url, host: .macOS())) { error in
             guard case ConfigEditError.rejected = error else {
                 return XCTFail("expected a validation error, got: \(error)")
             }
@@ -106,14 +106,14 @@ final class RuntimesTabTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
 
         // Parses as YAML but fails the engine's validation (empty repo).
-        XCTAssertThrowsError(try ConfigEditor.save(invalidConfig, to: url))
+        XCTAssertThrowsError(try ConfigEditor.save(invalidConfig, to: url, host: .macOS()))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), validConfig)
     }
 
     func testEditorReportsMissingFile() {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("kinhin-missing-\(UUID().uuidString).yaml")
-        XCTAssertThrowsError(try ConfigEditor.save(validConfig, to: url))
+        XCTAssertThrowsError(try ConfigEditor.save(validConfig, to: url, host: .macOS()))
     }
 
     // MARK: - the model against a real scratch config

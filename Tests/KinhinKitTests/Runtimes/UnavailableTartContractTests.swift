@@ -20,7 +20,7 @@ final class UnavailableTartContractTests: XCTestCase {
         cfg.tartPath = "/no/such/tart"  // authoritative: the host's tart can't answer this probe
         var realError: Error?
         do {
-            _ = try cfg.makeTartControlling()
+            _ = try cfg.makeTartControlling(host: .macOS())
         } catch {
             realError = error
         }

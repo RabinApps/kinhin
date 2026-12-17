@@ -285,7 +285,8 @@ final class PoolEnabledConfigTests: XCTestCase {
                 runtimes: { default: tart }
                 """
         let vm = await RuntimesPaneViewModel.load(
-            configYAML: yaml, host: HostResources(logicalCores: 16, memoryGB: 64, freeDiskGB: 500, arm64: true),
+            configYAML: yaml,
+            host: HostResources(logicalCores: 16, memoryGB: 64, freeDiskGB: 500, arm64: true), hostOS: .macOS,
             reserve: .init(cpu: 0, memoryGB: 0, diskGB: 0))
         XCTAssertEqual(vm.disabledPools, [.docker])
         XCTAssertFalse(vm.pools.contains { $0.runtime == .docker })

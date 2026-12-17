@@ -28,7 +28,7 @@ struct SandboxFixture {
 
     func requirements(missing: Set<String> = []) -> SandboxRequirements {
         let paths = ["node": "/opt/node/bin/node", "rg": "/opt/rg/bin/rg", "srt": srt, "sandbox-exec": "/usr/bin/x"]
-        return SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        return SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] }, host: .macOS())
     }
 
     /// A Linux host with everything installed, `srt`'s seccomp helper included.
@@ -46,7 +46,8 @@ struct SandboxFixture {
             "node": "/opt/node/bin/node", "rg": "/usr/bin/rg", "srt": srt, "bwrap": "/usr/bin/bwrap",
             "socat": "/usr/bin/socat",
         ]
-        var requirements = SandboxRequirements(shell: shell, locate: { missing.contains($0) ? nil : paths[$0] })
+        var requirements = SandboxRequirements(
+            shell: shell, locate: { missing.contains($0) ? nil : paths[$0] }, host: .macOS())
         requirements.isMacOS = false
         requirements.userID = userID
         return requirements
@@ -59,7 +60,7 @@ struct SandboxFixture {
             requirements: requirements(missing: missing),
             host: SandboxHost(
                 home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C",
-                supportDirectory: "/Users/me/support"),
+                supportDirectory: "/Users/me/support", host: .macOS()),
             callerEnvironment: environment)
     }
 

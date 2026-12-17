@@ -43,15 +43,20 @@ public enum TaskSandboxAccount: String, Codable, Sendable, CaseIterable {
 
 extension TaskDefinition {
     /// Nil when the task does not run in the sandbox.
-    public var sandboxAccount: TaskSandboxAccount? {
-        guard runMode == .sandboxed else { return nil }
+    public var sandboxAccount: TaskSandboxAccount? { sandboxAccount(isMacOSHost: HostPlatform.hasMacRuntimes) }
+
+    func sandboxAccount(isMacOSHost: Bool) -> TaskSandboxAccount? {
+        guard runMode(isMacOSHost: isMacOSHost) == .sandboxed else { return nil }
         return isolation == .strict ? .separate : .yours
     }
 
     /// Where the task runs, in the words of the docs and the CLI.
-    public var runsIn: String {
-        switch runMode {
-        case .sandboxed: return sandboxAccount == .separate ? "sandbox user" : "sandbox"
+    public var runsIn: String { runsIn(isMacOSHost: HostPlatform.hasMacRuntimes) }
+
+    func runsIn(isMacOSHost: Bool) -> String {
+        switch runMode(isMacOSHost: isMacOSHost) {
+        case .sandboxed:
+            return sandboxAccount(isMacOSHost: isMacOSHost) == .separate ? "sandbox user" : "sandbox"
         case .virtualMachine: return runtime == .container ? "container" : "VM"
         case .dockerContainer: return "Docker container"
         case .unisolated: return "this Mac, unisolated"

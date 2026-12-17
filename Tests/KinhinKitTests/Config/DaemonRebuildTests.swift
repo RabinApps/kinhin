@@ -74,7 +74,7 @@ final class DaemonRebuildTests: XCTestCase {
             configURL: url,
             engineFactory: { _ in
                 XCTFail("routing-only reload must not rebuild"); return engine
-            }
+            }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         XCTAssertTrue(ref.engine === engine, "routing-only edit keeps the same engine")
@@ -99,7 +99,7 @@ final class DaemonRebuildTests: XCTestCase {
             engineFactory: { cfg in
                 XCTAssertEqual(cfg.vm.cpuCount, 6, "the factory receives the on-disk config")
                 return replacement
-            }
+            }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         XCTAssertTrue(ref.engine === replacement, "the ref now serves the rebuilt engine")
@@ -129,7 +129,7 @@ final class DaemonRebuildTests: XCTestCase {
                 group.addTask {
                     await Daemon.handle(
                         .init(id: 40 + id, method: .reloadConfig), engineRef: ref, configURL: url,
-                        engineFactory: factory)
+                        engineFactory: factory, host: .macOS())
                 }
             }
             return await group.reduce(into: []) { $0.append($1) }
@@ -156,7 +156,7 @@ final class DaemonRebuildTests: XCTestCase {
             .init(id: 22, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in throw Boom() }
+            engineFactory: { _ in throw Boom() }, host: .macOS()
         )
         XCTAssertFalse(response.ok, "a failed rebuild must surface as ok:false")
         XCTAssertTrue(response.error?.contains("Boom") ?? false, "got: \(response.error ?? "")")
@@ -185,7 +185,7 @@ final class DaemonRebuildTests: XCTestCase {
             .init(id: 23, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         XCTAssertTrue(ref.engine === replacement)
@@ -211,7 +211,7 @@ final class DaemonRebuildTests: XCTestCase {
             .init(id: 24, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         let status = await replacement.status()
@@ -253,7 +253,7 @@ final class DaemonRebuildTests: XCTestCase {
             .init(id: 25, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         await release
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
@@ -293,7 +293,7 @@ final class DaemonRebuildTests: XCTestCase {
             .init(id: 26, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         XCTAssertFalse(response.ok)
         XCTAssertTrue(ref.engine === engine)

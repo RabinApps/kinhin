@@ -50,7 +50,8 @@ final class ConfigTransferTests: XCTestCase {
     func testExportIsTheConfigUnderAHeaderThatNamesTheMacAndNoTokens() throws {
         try writeConfig(yaml)
         let text = try ConfigTransfer.export(
-            configURL: configURL, host: "mini.local", date: Date(timeIntervalSince1970: 0))
+            configURL: configURL, host: "mini.local", date: Date(timeIntervalSince1970: 0),
+            facts: .macOS())
         let lines = text.components(separatedBy: "\n")
         XCTAssertEqual(lines[0], "# kinhin export: from mini.local at 1970-01-01T00:00:00Z.")
         XCTAssertTrue(lines[1].contains("tokens are not included"))
@@ -60,8 +61,8 @@ final class ConfigTransferTests: XCTestCase {
 
     func testReExportingDoesNotStackHeaders() throws {
         try writeConfig(yaml)
-        try writeConfig(try ConfigTransfer.export(configURL: configURL, host: "a"))
-        let again = try ConfigTransfer.export(configURL: configURL, host: "b")
+        try writeConfig(try ConfigTransfer.export(configURL: configURL, host: "a", facts: .macOS()))
+        let again = try ConfigTransfer.export(configURL: configURL, host: "b", facts: .macOS())
         XCTAssertEqual(again.components(separatedBy: "\n").filter { $0.hasPrefix("# kinhin export:") }.count, 3)
         XCTAssertTrue(again.contains("from b at"))
         XCTAssertFalse(again.contains("from a at"))
@@ -69,14 +70,14 @@ final class ConfigTransferTests: XCTestCase {
 
     func testAnInvalidConfigIsNotExported() throws {
         try writeConfig("labels: [a]\nbogus_key: 1\n")
-        XCTAssertThrowsError(try ConfigTransfer.export(configURL: configURL, host: "a"))
+        XCTAssertThrowsError(try ConfigTransfer.export(configURL: configURL, host: "a", facts: .macOS()))
     }
 
     // MARK: - Import
 
     func testImportIntoAFreshMacWritesAPrivateConfigWithoutTheHeader() throws {
         try writeConfig(yaml)
-        let exported = try ConfigTransfer.export(configURL: configURL, host: "a")
+        let exported = try ConfigTransfer.export(configURL: configURL, host: "a", facts: .macOS())
         try FileManager.default.removeItem(at: configURL.deletingLastPathComponent())
 
         let plan = try plan(exported)
@@ -102,7 +103,7 @@ final class ConfigTransferTests: XCTestCase {
 
     func testTheSameConfigIsUnchanged() throws {
         try writeConfig(yaml)
-        let exported = try ConfigTransfer.export(configURL: configURL, host: "a")
+        let exported = try ConfigTransfer.export(configURL: configURL, host: "a", facts: .macOS())
         XCTAssertTrue(try plan(exported).unchanged, "the header alone is no change")
     }
 

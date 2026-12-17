@@ -162,15 +162,15 @@ final class SandboxTaskExecutorTests: XCTestCase {
         func task(_ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?) -> TaskDefinition {
             TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation)
         }
-        XCTAssertEqual(task(.strict, .sandboxed).sandboxAccount, .separate)
-        XCTAssertEqual(task(.shared, .sandboxed).sandboxAccount, .yours)
-        XCTAssertEqual(task(.shared, nil).sandboxAccount, .yours)
-        XCTAssertNil(task(.strict, nil).sandboxAccount)
-        XCTAssertNil(task(.none, nil).sandboxAccount)
-        XCTAssertEqual(task(.strict, .sandboxed).runsIn, "sandbox user")
-        XCTAssertEqual(task(.shared, nil).runsIn, "sandbox")
-        XCTAssertEqual(task(.strict, nil).runsIn, "VM")
-        XCTAssertEqual(task(.strict, .container).runsIn, "container")
-        XCTAssertEqual(task(.none, nil).runsIn, "this Mac, unisolated")
+        XCTAssertEqual(task(.strict, .sandboxed).sandboxAccount(isMacOSHost: true), .separate)
+        XCTAssertEqual(task(.shared, .sandboxed).sandboxAccount(isMacOSHost: true), .yours)
+        XCTAssertEqual(task(.shared, nil).sandboxAccount(isMacOSHost: true), .yours)
+        XCTAssertNil(task(.strict, nil).sandboxAccount(isMacOSHost: true))
+        XCTAssertNil(task(.none, nil).sandboxAccount(isMacOSHost: true))
+        XCTAssertEqual(task(.strict, .sandboxed).runsIn(isMacOSHost: true), "sandbox user")
+        XCTAssertEqual(task(.shared, nil).runsIn(isMacOSHost: true), "sandbox")
+        XCTAssertEqual(task(.strict, nil).runsIn(isMacOSHost: true), "VM")
+        XCTAssertEqual(task(.strict, .container).runsIn(isMacOSHost: true), "container")
+        XCTAssertEqual(task(.none, nil).runsIn(isMacOSHost: true), "this Mac, unisolated")
     }
 }

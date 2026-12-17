@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// What a sandboxed run reads inside the denied folders, and what `allow_read:` may name.
 final class SandboxReadRulesTests: XCTestCase {
@@ -15,7 +16,8 @@ final class SandboxReadRulesTests: XCTestCase {
             SandboxReadRules.toolRoots(of: ["/Users/me/.homebrew/Cellar/node/24/bin/node"], home: home),
             ["/Users/me/.homebrew"])
         XCTAssertEqual(
-            SandboxReadRules.toolRoots(of: ["/Users/me/.npm/srt/dist/cli.js"], home: home), ["/Users/me/.npm/srt/dist"])
+            SandboxReadRules.toolRoots(of: ["/Users/me/.npm/srt/dist/cli.js"], home: home),
+            ["/Users/me/.npm/srt/dist"])
         // `~/bin/node` opens `~/bin` and not `~`, and `~/node` opens nothing.
         let roots = SandboxReadRules.toolRoots(of: ["/Users/me/bin/node"], home: home)
         XCTAssertTrue(roots.contains("/Users/me/bin"))
@@ -29,10 +31,11 @@ final class SandboxReadRulesTests: XCTestCase {
             "/Users/me/Library", "/Users/me/Library/Keychains", support, "\(support)/state",
             "/Users/me/Library/Application Support",
         ] {
-            XCTAssertNotNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support), path)
+            XCTAssertNotNil(
+                SandboxReadRules.refusal(of: path, home: home, supportDirectory: support, isMacOS: true), path)
         }
         for path in ["/Users/me/Projects", "/Users/me/.cargo/bin", "/Users/other/shared", "/Volumes/Build/sdk"] {
-            XCTAssertNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support), path)
+            XCTAssertNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support, isMacOS: true), path)
         }
     }
 
@@ -45,13 +48,15 @@ final class SandboxReadRulesTests: XCTestCase {
             "/Users/me/", "/Users/me/.\u{17F}sh", "/User\u{17F}/me", "/Users/me/Library/\u{212A}eychains",
             "/USERS/other",
         ] {
-            XCTAssertNotNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support), path)
+            XCTAssertNotNil(
+                SandboxReadRules.refusal(of: path, home: home, supportDirectory: support, isMacOS: true), path)
         }
         let accented = "/Users/jos\u{E9}"
         XCTAssertNotNil(
-            SandboxReadRules.refusal(of: "/Users/jose\u{301}/.ssh", home: accented, supportDirectory: "/s"))
+            SandboxReadRules.refusal(
+                of: "/Users/jose\u{301}/.ssh", home: accented, supportDirectory: "/s", isMacOS: true))
         for path in ["/System", "/System/Library", "/System/Volumes/Data/Users/me/Projects", "//opt//sdk"] {
-            XCTAssertNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support), path)
+            XCTAssertNil(SandboxReadRules.refusal(of: path, home: home, supportDirectory: support, isMacOS: true), path)
         }
     }
 
@@ -68,7 +73,7 @@ final class SandboxReadRulesTests: XCTestCase {
         try FileManager.default.createSymbolicLink(atPath: "\(links)/keys", withDestinationPath: "\(home)/.ssh")
         try FileManager.default.createSymbolicLink(atPath: "\(links)/home", withDestinationPath: home)
         func refusal(_ path: String) -> String? {
-            SandboxReadRules.refusal(of: path, home: home, supportDirectory: "\(home)/support")
+            SandboxReadRules.refusal(of: path, home: home, supportDirectory: "\(home)/support", isMacOS: true)
         }
         // `support` is not there yet: a name below a link must count too.
         var paths = [
@@ -87,7 +92,8 @@ final class SandboxReadRulesTests: XCTestCase {
     }
 
     func testThePolicyDeniesTheUsersFoldersAndKeepsOnlyHarmlessEntries() {
-        let host = SandboxHost(home: home, darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: support)
+        let host = SandboxHost(
+            home: home, darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: support, host: .macOS())
         let directory = SandboxTaskDirectory(root: URL(fileURLWithPath: "\(support)/work/run1"))
         let policy = SandboxPolicy.make(
             .generic, directory: directory, host: host, tools: ["/Users/me/.n/bin/node"],

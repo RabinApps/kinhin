@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class SrtLauncherTests: XCTestCase {
     private func text(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
@@ -85,7 +86,7 @@ final class SrtLauncherTests: XCTestCase {
                 requirements: fixture.requirements(),
                 host: SandboxHost(
                     home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "", supportDirectory: "/Users/me/support",
-                    detached: detached),
+                    detached: detached, host: .macOS()),
                 callerEnvironment: [:])
             return try launcher.plan(
                 script: "true", environment: [:], profile: .xcode, directory: fixture.directory,

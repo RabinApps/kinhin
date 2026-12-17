@@ -25,7 +25,7 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
                 shell: shell, system: pool.system, layout: pool.layout, currentUID: uid,
                 ownerHost: SandboxHost(
                     home: "/Users/alex", darwinTemp: "/var/f/T", darwinCache: "/var/f/C",
-                    supportDirectory: "/Users/alex/support"),
+                    supportDirectory: "/Users/alex/support", host: .macOS()),
                 requirements: tools.requirements(),
                 tools: SandboxUserTools(
                     item: { _ in SandboxFileItem(kind: .directory, owner: 0, group: 0, mode: 0o755) },

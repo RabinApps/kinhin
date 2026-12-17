@@ -53,7 +53,7 @@ final class HostScopeValidationTests: XCTestCase {
     }
 
     func testOrgScopeStillWorksWithoutAHostRoute() throws {
-        XCTAssertFalse(try ConfigLoader.parse(yaml(scope: "acme", host: false)).hostRoutesConfigured)
+        XCTAssertFalse(try ConfigLoader.parse(yaml(scope: "acme", host: false), host: .macOS()).hostRoutesConfigured)
     }
 }
 

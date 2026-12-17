@@ -67,8 +67,10 @@ public enum ConfigTransfer {
 
     /// The export: the validated config with a header naming where it came from.
     /// Throws the loader's error for a config that would not import cleanly.
-    public static func export(configURL: URL = Paths.config, host: String, date: Date = Date()) throws -> String {
-        _ = try ConfigLoader.load(from: configURL)
+    public static func export(
+        configURL: URL = Paths.config, host: String, date: Date = Date(), facts: HostFacts = .current()
+    ) throws -> String {
+        _ = try ConfigLoader.load(from: configURL, host: facts)
         let yaml = stripHeader(try String(contentsOf: configURL, encoding: .utf8))
         let stamp = ISO8601DateFormatter().string(from: date)
         let header = [

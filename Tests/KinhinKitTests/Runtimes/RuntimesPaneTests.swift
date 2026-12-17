@@ -157,7 +157,7 @@ final class RuntimesPaneTests: XCTestCase {
 
     func testViewModelSinglePoolWithoutRuntimesSection() async throws {
         let yaml = configWithContainer()
-        let vm = await RuntimesPaneViewModel.load(configYAML: yaml, host: testHost, reserve: .default)
+        let vm = await RuntimesPaneViewModel.load(configYAML: yaml, host: testHost, hostOS: .macOS, reserve: .default)
         XCTAssertFalse(vm.routingConfigured)
         XCTAssertTrue(vm.containerConfigured)
         // Single pool: container-only fleet keeps legacy behavior.
@@ -175,7 +175,7 @@ final class RuntimesPaneTests: XCTestCase {
         let yaml =
             configWithContainer()
             + "\nruntimes:\n  default: tart\n  budget: {tart: 0.6, appleContainer: 0.4}\n  routes:\n    - pattern: \"acme/api\"\n      runtime: appleContainer\n    - pattern: \"acme/web@Nightly\"\n      runtime: appleContainer\n"
-        let vm = await RuntimesPaneViewModel.load(configYAML: yaml, host: testHost, reserve: .default)
+        let vm = await RuntimesPaneViewModel.load(configYAML: yaml, host: testHost, hostOS: .macOS, reserve: .default)
 
         XCTAssertTrue(vm.routingConfigured)
         XCTAssertEqual(vm.defaultRuntime, .tart)
@@ -209,7 +209,7 @@ final class RuntimesPaneTests: XCTestCase {
         let yaml =
             configWithContainer()
             + "\nruntimes:\n  default: tart\n  routes:\n    - pattern: \"acme/api\"\n      runtime: appleContainer\n"
-        let vm = await RuntimesPaneViewModel.load(configYAML: yaml, host: testHost, reserve: .default)
+        let vm = await RuntimesPaneViewModel.load(configYAML: yaml, host: testHost, hostOS: .macOS, reserve: .default)
         let tart = try XCTUnwrap(vm.pools.first { $0.runtime == .tart })
         let container = try XCTUnwrap(vm.pools.first { $0.runtime == .appleContainer })
         // Tart pool carries the fleet labels verbatim.
@@ -227,7 +227,7 @@ final class RuntimesPaneTests: XCTestCase {
         let yaml = configWithContainer() + "\nruntimes:\n  default: tart\n  budget: {tart: 0.6, appleContainer: 0.4}\n"
         let vm = await RuntimesPaneViewModel.load(
             configYAML: yaml,
-            host: testHost,
+            host: testHost, hostOS: .macOS,
             reserve: .default,
             loadHealth: true,
             tartHealth: { .ready },
@@ -241,7 +241,8 @@ final class RuntimesPaneTests: XCTestCase {
     }
 
     func testHealthNilWhenNotProbed() async throws {
-        let vm = await RuntimesPaneViewModel.load(configYAML: configWithContainer(), host: testHost, reserve: .default)
+        let vm = await RuntimesPaneViewModel.load(
+            configYAML: configWithContainer(), host: testHost, hostOS: .macOS, reserve: .default)
         // Default loadHealth: false — pure math, no probes, no nil surprises
         // for pools that exist.
         for pool in vm.pools {
@@ -257,7 +258,7 @@ final class RuntimesPaneTests: XCTestCase {
             + "\ntart_path: \"/nonexistent/kinhin-test-tart\"\nruntimes:\n  default: tart\n"
         let vm = await RuntimesPaneViewModel.load(
             configYAML: yaml,
-            host: testHost,
+            host: testHost, hostOS: .macOS,
             reserve: .default,
             loadHealth: true,
             tartHealth: nil,  // no injection: real path; construction fails on the missing override
@@ -300,7 +301,7 @@ final class RuntimesPaneTests: XCTestCase {
         let yaml = baseConfig + "\ntart_path: \"\(stub.path)\"\nruntimes:\n  default: tart\n"
         let vm = await RuntimesPaneViewModel.load(
             configYAML: yaml,
-            host: testHost,
+            host: testHost, hostOS: .macOS,
             reserve: .default,
             loadHealth: true,
             tartHealth: nil,  // no injection: real probe against the configured binary

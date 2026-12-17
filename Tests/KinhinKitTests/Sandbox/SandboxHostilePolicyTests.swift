@@ -7,7 +7,8 @@ import XCTest
 /// starts `srt`; `SandboxHostileLiveTests` attacks a real one.
 final class SandboxHostilePolicyTests: XCTestCase {
     private let host = SandboxHost(
-        home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: "/Users/me/support")
+        home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: "/Users/me/support",
+        host: .macOS())
     private let run = SandboxTaskDirectory(root: URL(fileURLWithPath: "/Users/me/support/work/run-a"))
 
     private func policy(_ profile: SandboxProfile) -> SandboxPolicy {

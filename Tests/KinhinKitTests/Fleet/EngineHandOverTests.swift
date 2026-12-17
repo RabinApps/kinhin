@@ -178,14 +178,15 @@ final class EngineHandOverTests: XCTestCase {
         let reload = Task {
             await Daemon.handle(
                 .init(id: 60, method: .reloadConfig), engineRef: ref, configURL: url,
-                engineFactory: { _ in replacement })
+                engineFactory: { _ in replacement }, host: .macOS())
         }
         await waitForCondition { await !old.status().running }  // detach (the drain) is in flight
 
         let stopDone = Locked(false)
         let stop = Task {
             let response = await Daemon.handle(
-                .init(id: 61, method: .stop), engineRef: ref, configURL: url, engineFactory: { _ in replacement })
+                .init(id: 61, method: .stop), engineRef: ref, configURL: url, engineFactory: { _ in replacement },
+                host: .macOS())
             stopDone.withLock { $0 = true }
             return response
         }
@@ -217,12 +218,12 @@ final class EngineHandOverTests: XCTestCase {
         let reload = Task {
             await Daemon.handle(
                 .init(id: 62, method: .reloadConfig), engineRef: ref, configURL: url,
-                engineFactory: { _ in replacement })
+                engineFactory: { _ in replacement }, host: .macOS())
         }
         await waitForCondition { await !old.status().running }
 
-        let ping = await Daemon.handle(.init(id: 63, method: .ping), engineRef: ref, configURL: url)
-        let status = await Daemon.handle(.init(id: 64, method: .status), engineRef: ref, configURL: url)
+        let ping = await Daemon.handle(.init(id: 63, method: .ping), engineRef: ref, configURL: url, host: .macOS())
+        let status = await Daemon.handle(.init(id: 64, method: .status), engineRef: ref, configURL: url, host: .macOS())
         XCTAssertTrue(ping.ok, "\(ping.error ?? "")")
         XCTAssertTrue(status.ok, "\(status.error ?? "")")
         XCTAssertTrue(tart.isBlockedInIP, "the reload was still in flight when the reads answered")

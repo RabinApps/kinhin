@@ -163,7 +163,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
     }
 
     func testTheWholeFileEditorKeepsThePools() throws {
-        try ConfigEditor.save(String(contentsOf: url, encoding: .utf8), to: url)
+        try ConfigEditor.save(String(contentsOf: url, encoding: .utf8), to: url, host: .macOS())
         try assertPoolsKept(after: "Edit YAML")
     }
 }

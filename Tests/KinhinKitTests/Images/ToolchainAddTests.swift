@@ -64,7 +64,7 @@ final class ToolchainAddTests: XCTestCase {
         let directory: URL = workDir
         return ToolchainAdd(
             configURL: url, records: { records }, bakedImages: { BakedImageStore(directory: directory) },
-            updateImage: updateImage, exec: exec)
+            updateImage: updateImage, exec: exec, host: .macOS())
     }
 
     // MARK: - Config

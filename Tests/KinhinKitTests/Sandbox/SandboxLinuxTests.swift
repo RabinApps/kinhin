@@ -7,7 +7,8 @@ import XCTest
 final class SandboxLinuxTests: XCTestCase {
     private var host: SandboxHost {
         var host = SandboxHost(
-            home: "/var/lib/me", darwinTemp: "", darwinCache: "", supportDirectory: "/var/lib/me/support")
+            home: "/var/lib/me", darwinTemp: "", darwinCache: "", supportDirectory: "/var/lib/me/support",
+            host: .macOS())
         host.isMacOS = false
         return host
     }

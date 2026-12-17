@@ -76,7 +76,8 @@ final class IsolationConfigTests: XCTestCase {
 
     func testValidateNotesSayWhatSharingAStrictVMMeans() {
         func notes(_ top: String, forge: String = "github") -> String {
-            ConfigLoader.notes(forYAML: yaml(forge: forge, top: "image: base\n" + top)).joined(separator: "\n")
+            ConfigLoader.notes(forYAML: yaml(forge: forge, top: "image: base\n" + top), host: .macOS()).joined(
+                separator: "\n")
         }
         let upgraded = notes("runners_per_vm: 2")
         XCTAssertTrue(upgraded.contains("no VM boundary between those jobs"), upgraded)
