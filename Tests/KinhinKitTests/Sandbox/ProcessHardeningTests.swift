@@ -54,6 +54,37 @@ final class ProcessHardeningTests: XCTestCase {
         #endif
     }
 
+    /// Erasing the environment others can read must leave kinhin's own copy: `PATH`, tokens and `KINHIN_*` settings.
+    /// It needs a fresh process, because this one's test setup has called `setenv`, which moves `environ` off the stack.
+    func testARunningKinhinStillReadsItsOwnEnvironment() throws {
+        #if !os(macOS)
+            throw XCTSkip("csops is macOS only")
+        #else
+            let binary = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("kinhin")
+            try XCTSkipUnless(
+                FileManager.default.isExecutableFile(atPath: binary.path), "kinhin is not built beside the tests")
+            let support = TaskTestDates.temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: support) }  // scratch directory
+            let logs = support.appendingPathComponent("logs")
+            try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+            try Data("line from the relocated log\n".utf8).write(to: logs.appendingPathComponent("kinhin.log"))
+            let process = Process()
+            process.executableURL = binary
+            process.arguments = ["logs"]
+            // Shells started from a Mac app have the second one. When it is missing, CoreFoundation adds it at launch
+            // with `setenv`, which hides the bug this is about.
+            process.environment = ["KINHIN_SUPPORT_DIR": support.path, "__CF_USER_TEXT_ENCODING": "0x1F5:0x0:0x0"]
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            let printed = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            // Not the output itself: without the variable it is this Mac's real log.
+            XCTAssertTrue(printed.contains("line from the relocated log"), "KINHIN_SUPPORT_DIR was not seen")
+        #endif
+    }
+
     /// The built `kinhin`, started with a decoy variable.
     func testTheEnvironmentOfARunningKinhinCannotBeRead() throws {
         #if !os(macOS)
