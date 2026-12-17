@@ -20,4 +20,8 @@ on:
         options: [beta, release, screenshots]
         default: beta
 
+# The jobs only read the repository; stores and the certificates repository have their own credentials.
+permissions:
+  contents: read
+
 jobs:

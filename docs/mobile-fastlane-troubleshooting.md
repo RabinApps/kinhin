@@ -97,9 +97,10 @@ once from a trusted machine to create them. Check that `MATCH_GIT_URL` is readab
 
 ### `Keychain` or signing errors on the runner
 
-The iOS lanes call `setup_ci` on CI, which makes a temporary keychain. If the runner's keychain is locked or has no access to the
-signing identity, the build fails with a codesign error. Check the job log for the keychain step, and that the runner is a
-macOS machine with Xcode.
+On CI the iOS `beta` lane calls `setup_ci`, which makes a temporary keychain for the `match` certificates, and deletes that
+keychain when the lane ends. Set `MATCH_KEYCHAIN_NAME` to use (and keep) a keychain of your own. If the runner's keychain is
+locked or has no access to the signing identity, the build fails with a codesign error. Check the job log for the keychain
+step, and that the runner is a macOS machine with Xcode.
 
 ### `Upload fails with 403` (Google Play)
 
