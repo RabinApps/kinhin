@@ -169,6 +169,7 @@ extension DoctorReport {
                 row("cont from", install.summaryLine)
                 if let warning = install.warning ?? install.note { more("⚠ \(warning)") }
             }
+            if let kernel = container.kernel { row("vm kernel", kernel.summaryLine) }
         }
         if let docker {
             row("docker", docker.ok ? "ready ✓ (\(docker.platform))" : docker.fix ?? "✗")
@@ -180,6 +181,7 @@ extension DoctorReport {
                         : "\(docker.image) NOT LOCAL — prepare with: kinhin image prepare --docker --target \(docker.image)"
                 )
             }
+            if let versions = docker.versions { row("dock vers", versions.summaryLine) }
             if let note = docker.note { more("⚠ \(note)") }
         }
         if let hostRuntime {

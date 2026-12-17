@@ -119,6 +119,38 @@ kernel.
 `strict` puts on jobs: no firewall, and Softnet only with `tart_softnet: true`. A container bake also mounts the toolchain
 cache writable. Use base images and tools you trust.
 
+## Runtime versions
+
+A container is only as strong as the runtime and kernel under it. kinhin does not keep Docker up to date, so
+`kinhin doctor` (and the app's Diagnostics) reads the versions in use and warns about a container escape that is already
+fixed upstream:
+
+| Component | Warned about | Fixed in |
+| --------- | ------------ | -------- |
+| runc | [CVE-2025-31133](https://github.com/opencontainers/runc/security/advisories/GHSA-9493-h29p-rfm2), [CVE-2025-52565](https://github.com/opencontainers/runc/security/advisories/GHSA-qw9x-cqr3-wc7r), [CVE-2025-52881](https://github.com/opencontainers/runc/security/advisories/GHSA-cgrx-mc8f-2prm) | 1.2.8, 1.3.3, 1.4.0-rc.3. Older lines (1.1 and before) got no fix |
+| Docker Desktop | [CVE-2025-9074](https://docs.docker.com/security/security-announcements/) | 4.44.3 |
+| Docker Desktop (Docker Model Runner) | [CVE-2026-5817, CVE-2026-5843](https://docs.docker.com/security/security-announcements/) | 4.71.0 |
+
+- These are warnings. They never make the report not ready, and `strict` still starts containers on an old runtime. A
+  version kinhin cannot read is shown as unknown, without a warning.
+- A runtime that only a [task](tasks.md) uses is checked too. Its warning appears under `security`, without a version row.
+- The list is part of kinhin, so it knows only the escapes published before your kinhin release. No warning does not mean
+  the runtime has no known problem.
+- A Linux distribution can fix runc without raising its version number. The warning then says to check its security notices.
+- runc's [CVE-2026-119101](https://github.com/opencontainers/runc/security/advisories/GHSA-g2c3-j8g3-7gpw) is not in the
+  list: it needs a container to be checkpointed and restored, which kinhin never does.
+
+**The kernel of Apple containers.** kinhin installs the Linux kernel that Apple's `container` recommends once, when there is
+none. Neither kinhin nor an upgrade of `container` replaces it afterwards. `kinhin doctor` shows its name and how many days
+ago it was installed, and warns when your `container` version recommends another one. To update it, upgrade `container`, then
+run:
+
+```bash
+container system kernel set --recommended --force
+```
+
+Containers started after that boot the new kernel.
+
 ## What strict does not change
 
 `strict` changes the runner boundary: one job per runner, Softnet for Tart VMs, no shared cache,

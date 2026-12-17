@@ -86,7 +86,8 @@ extension DoctorReportBuilder {
         config: KinhinConfig?, softnetInstalled: Bool? = nil, tartHealthy: Bool = true,
         hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
         softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = [],
-        softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil, containerHasVMInit: Bool? = nil
+        softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil, containerHasVMInit: Bool? = nil,
+        runtimeAdvisories: [String] = []
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         // Softnet is on for every runner VM with `tart_softnet`, or when each of them is `strict`.
@@ -163,6 +164,7 @@ extension DoctorReportBuilder {
             )
         }
         warnings += config.strictSharingNotes
+        warnings += runtimeAdvisories
         let refused = config.strictRefusedEntries(isMacOSHost: isMacOSHost ?? HostPlatform.hasMacRuntimes)
         for entry in refused {
             warnings.append(
