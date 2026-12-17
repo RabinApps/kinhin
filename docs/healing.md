@@ -49,6 +49,28 @@ scaling. On each pass it collects the current problems from the status alerts, t
 and the setup checks, one entry per problem. The setup checklist runs once when the fleet starts, then again (at most
 every 5 minutes) only while it reports a problem or runners keep failing to start: a healthy fleet does not re-run it.
 
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="What happens to a problem"
+    problem["A problem lasts<br>past its waiting time"] --> left{"Any fix left to try?"}
+    left -- yes --> tier{"Who may run it?"}
+    left -- no --> advisor{"Advisor picks one?<br>asked once"}
+    advisor -- yes --> tier
+    advisor -- no --> shown["Shown to you"]
+    tier -- automatic --> run["kinhin runs it"]
+    tier -- approval --> approve["Waits for<br>your approval"]
+    tier -- yours --> shown
+    approve -- approved --> run
+    run -- "still there" --> left
+    %% kinhin: problem role=host icon=question
+    %% kinhin: left role=neutral
+    %% kinhin: tier role=neutral
+    %% kinhin: advisor role=neutral
+    %% kinhin: run role=kinhin icon=play
+    %% kinhin: approve role=host icon=lock
+    %% kinhin: shown role=host icon=user
+```
+
 - **It waits before acting.** An account must stay detached for a minute, a queue read or a reconcile pass must keep
   failing for 2 minutes, and a teardown for 10 minutes; a one-off failure heals by itself.
 - **It tries each fix a few times.** A fix is tried at most `max_attempts` times for one problem, at least 2 minutes

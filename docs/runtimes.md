@@ -728,6 +728,28 @@ runtimes:
       runtime: appleContainer
 ```
 
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="How kinhin picks the pool for a job"
+    job["Queued job"] --> workflow{"Workflow route?"}
+    workflow -- no --> repo{"Repo route?"}
+    repo -- no --> label{"Pool label in runs-on?"}
+    label -- no --> fallback["The default pool"]
+    workflow -- yes --> match["The pool it names"]
+    repo -- yes --> match
+    label -- yes --> match
+    %% kinhin: job role=forge icon=queue
+    %% kinhin: workflow role=neutral
+    %% kinhin: repo role=neutral
+    %% kinhin: label role=neutral
+    %% kinhin: match role=kinhin icon=check
+    %% kinhin: fallback role=host icon=box
+```
+
+Two kinds of job differ. A GitHub scale-set job goes to the pool its scale set belongs to, whatever the routes say. A job
+that asks for `x64` and reaches the end goes to a pool with x64 runners if the default pool has none. With `placement:` on,
+[general names](scaling.md#general-names-run-a-job-wherever-there-is-room) such as `kinhin` are turned into one pool first.
+
 Precedence: **workflow route → repo route → `runs-on:` label → default**. Capacity is split by the `budget` weights —
 each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow — and
 `kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you

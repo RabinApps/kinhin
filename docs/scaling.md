@@ -30,6 +30,25 @@ counted with the smallest pool's CPU and memory, an upper bound, and each runner
 
 ## The scaling loop
 
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="One pass of the scaling loop"
+    clean["Clean up<br>failed instances"] --> ask["Ask each forge<br>for queued jobs"]
+    ask --> route["Route each job<br>to a pool"]
+    route --> count["Work out how many<br>instances to run"]
+    count --> start["Start the missing ones<br>as far as the Mac has room"]
+    start --> remove["Remove idle ones<br>nothing needs"]
+    remove --> wait["Wait poll_interval<br>longer when idle"]
+    wait -- "next pass" --> clean
+    %% kinhin: clean role=kinhin icon=gear
+    %% kinhin: ask role=forge icon=queue
+    %% kinhin: route role=kinhin icon=cloud
+    %% kinhin: count role=kinhin icon=chip
+    %% kinhin: start role=host icon=play
+    %% kinhin: remove role=host icon=box
+    %% kinhin: wait role=neutral icon=clock
+```
+
 Every `poll_interval` seconds the engine:
 
 1. Cleans up any failed instances from the previous pass.
