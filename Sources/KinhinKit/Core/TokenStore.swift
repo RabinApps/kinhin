@@ -42,10 +42,19 @@ public enum KeychainTokenStore {
     public static var place: String { place(on: .current()) }
 
     /// `place` on a host with these facts, for messages about a host other than this one.
-    public static func place(on host: HostFacts) -> String { host.os == .macOS ? "the Keychain" : "the token file" }
+    public static func place(on host: HostFacts) -> String { place(os: host.os) }
+
+    /// `place` on a host of this OS.
+    public static func place(os: HostOS) -> String { os == .macOS ? "the Keychain" : "the token file" }
 
     /// One entry of the store: "no Keychain item 'x'".
-    public static var itemNoun: String { HostPlatform.hasMacRuntimes ? "Keychain item" : "stored item" }
+    public static var itemNoun: String { itemNoun(on: .current()) }
+
+    /// `itemNoun` on a host with these facts.
+    public static func itemNoun(on host: HostFacts) -> String { itemNoun(os: host.os) }
+
+    /// `itemNoun` on a host of this OS.
+    public static func itemNoun(os: HostOS) -> String { os == .macOS ? "Keychain item" : "stored item" }
 
     /// `place` after a save, which on Linux also says whether the file is encrypted: it is only with a key.
     public static var savedPlace: String {

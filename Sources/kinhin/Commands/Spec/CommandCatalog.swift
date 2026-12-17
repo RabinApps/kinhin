@@ -30,6 +30,8 @@ enum CommandCatalog {
 
     static func all(on host: HostOS = .current) -> [CommandSpec] {
         let noun = HostPlatform.noun(isMacOSHost: host == .macOS)
+        let tokenPlace = KeychainTokenStore.place(os: host)
+        let tokenItem = KeychainTokenStore.itemNoun(os: host)
         return [
             // MARK: setup
             CommandSpec(
@@ -102,7 +104,7 @@ enum CommandCatalog {
                     CommandSpec(
                         name: "set",
                         command: .auth,
-                        summary: "Store (or replace) a token in \(KeychainTokenStore.place)",
+                        summary: "Store (or replace) a token in \(tokenPlace)",
                         flags: forgeFlags() + [accountFlag, tokenStdinFlag, tokenFlag],
                         details: [
                             "With no forge flag this is the GitHub PAT. Without --token-stdin the token is read from a "
@@ -673,7 +675,7 @@ enum CommandCatalog {
                     CommandSpec(
                         name: "set-token",
                         command: .alerts,
-                        summary: "Store the webhook's bearer token in \(KeychainTokenStore.place)",
+                        summary: "Store the webhook's bearer token in \(tokenPlace)",
                         positionals: "NAME",
                         flags: [tokenStdinFlag],
                         details: [
@@ -762,7 +764,7 @@ enum CommandCatalog {
                             .value("--env", "NAME=VALUE", "An environment variable (repeatable)"),
                             .value(
                                 "--secret", "NAME=ITEM",
-                                "A secret file NAME from a \(KeychainTokenStore.itemNoun) (repeatable)"),
+                                "A secret file NAME from a \(tokenItem) (repeatable)"),
                             .value(
                                 "--env-secret", "NAME=ITEM",
                                 "A secret file NAME, also exported as $NAME (repeatable); needs isolation strict"
@@ -852,11 +854,11 @@ enum CommandCatalog {
                     CommandSpec(
                         name: "set-secret",
                         command: .task,
-                        summary: "Store a task secret in \(KeychainTokenStore.place)",
+                        summary: "Store a task secret in \(tokenPlace)",
                         positionals: "ITEM",
                         flags: [tokenStdinFlag, fromFileFlag],
                         details: [
-                            "ITEM is the \(KeychainTokenStore.itemNoun) a task's secrets: entry names. The value is read from a hidden "
+                            "ITEM is the \(tokenItem) a task's secrets: entry names. The value is read from a hidden "
                                 + "prompt, or from stdin with --token-stdin, or from a file with --from-file; it never goes on a command line.",
                             "A run gets the value as a file, $KINHIN_SECRETS_DIR/NAME, removed after the run. A secrets: "
                                 + "entry with env: true in config.yaml also exports it as $NAME; that needs isolation strict.",
