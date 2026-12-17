@@ -1,11 +1,11 @@
 ---
-title: "Beta 10: strict isolation by default, sandbox users for tasks, and several strict runners in one VM"
-description: The tenth public beta of kinhin, the mindful CI for your Mac. What is new in beta 10, the breaking changes to check before you upgrade, what has been run, what has not, and where I need your help.
+title: "Beta 10: strict isolation by default, Linux support, and sandbox users for tasks"
+description: The tenth public beta of kinhin, the mindful CI for your Mac and Linux. What is new in beta 10, the breaking changes to check before you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false
 aside: false
 ---
 
-# Beta 10: strict isolation by default, sandbox users for tasks, and several strict runners in one VM
+# Beta 10: strict isolation by default, Linux support, and sandbox users for tasks
 
 _Thursday, December 17, 2026 · Alex Rabin_
 
