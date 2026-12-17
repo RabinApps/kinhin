@@ -297,12 +297,13 @@ enum TaskCommand {
             }
             value = entered
         }
+        offerTokenEncryption()
         do {
             try save(value, item)
         } catch {
             fail(error)
         }
-        print("secret '\(item)' stored in the Keychain; reference it from a task's secrets:")
+        print("secret '\(item)' stored in \(KeychainTokenStore.savedPlace); reference it from a task's secrets:")
     }
 
     // MARK: - secrets
@@ -378,6 +379,7 @@ enum TaskCommand {
         guard let entered = readSecretLine()?.trimmingCharacters(in: .whitespacesAndNewlines), !entered.isEmpty else {
             fail("no value entered", exit: .general)
         }
+        offerTokenEncryption()
         do { try KeychainTaskSecrets.save(entered, item: item) } catch { fail(error) }
         print("secret '\(item)' rotated")
     }

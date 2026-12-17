@@ -73,7 +73,7 @@ public enum ConfigTransfer {
         let stamp = ISO8601DateFormatter().string(from: date)
         let header = [
             "\(headerPrefix)from \(host) at \(stamp).",
-            "\(headerPrefix)tokens are not included; they stay in that Mac's Keychain.",
+            "\(headerPrefix)tokens are not included; they stay on that \(HostPlatform.noun).",
             "\(headerPrefix)on the other machine run: kinhin config import <this file>",
         ]
         return header.joined(separator: "\n") + "\n" + yaml
@@ -110,7 +110,8 @@ public enum ConfigTransfer {
             } catch {
                 mayHaveToken.insert(account.name)
                 warnings.append(
-                    "could not check the Keychain for account \(account.name): \(error.localizedDescription)")
+                    "could not check \(KeychainTokenStore.place) for account \(account.name): \(error.localizedDescription)"
+                )
             }
             accounts.append(AccountStatus(name: account.name, forge: account.forge, tokenStored: stored))
         }

@@ -126,7 +126,9 @@ public struct DefaultTaskExecutor: TaskExecutor {
             return try await sandboxUser.start(request)
         }
         switch task.runtime {
-        case nil, .tart, .container: return try await virtualMachine.start(request)
+        case nil, .tart, .container:
+            guard isMacOSHost else { throw TaskError.isolationUnavailable(task.isolation) }
+            return try await virtualMachine.start(request)
         case .docker where task.runMode(isMacOSHost: isMacOSHost) == .dockerContainer:
             return try await virtualMachine.start(request)
         case .docker, .sandboxed: throw TaskError.isolationUnavailable(task.isolation)

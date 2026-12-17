@@ -133,7 +133,7 @@ extension DoctorReportBuilder {
         // Only Linux hosts keep tokens in a file; the caller passes false elsewhere.
         if tokenFileIsPlain {
             warnings.append(
-                "tokens are stored in a plain owner-only file: set KINHIN_TOKEN_KEY, KINHIN_TOKEN_KEY_FILE or KINHIN_TOKEN_SEAL=systemd-creds to encrypt it (docs/security.md)"
+                "tokens are stored in a plain owner-only file: store one again in a terminal and answer yes to encrypt them all, or set KINHIN_TOKEN_KEY, KINHIN_TOKEN_KEY_FILE or KINHIN_TOKEN_SEAL=systemd-creds (docs/security.md)"
             )
         }
         let insecure = config.accounts.filter(\.sendsTokenOverPlainHTTP).map(\.name)
@@ -342,13 +342,13 @@ extension DoctorReportBuilder {
             do {
                 if try tokenStored(name) { return status(stored: true, problem: nil, fix: nil) }
                 return status(
-                    stored: false, problem: "no Keychain item '\(name)' holds the webhook's token",
+                    stored: false, problem: "no \(KeychainTokenStore.itemNoun) '\(name)' holds the webhook's token",
                     fix: "kinhin alerts set-token \(name)")
             } catch {
                 return status(
                     stored: nil,
                     problem:
-                        "the Keychain item '\(name)' could not be read: \(LogRedactor.redact(error.localizedDescription))",
+                        "the \(KeychainTokenStore.itemNoun) '\(name)' could not be read: \(LogRedactor.redact(error.localizedDescription))",
                     fix: nil)
             }
         }

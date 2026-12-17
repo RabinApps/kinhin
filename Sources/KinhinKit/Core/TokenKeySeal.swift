@@ -75,7 +75,7 @@ struct TokenKeySeal: Sendable {
         guard flock(descriptor, LOCK_EX) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         if let existing = try unseal() { return existing }
         guard let major = version() else { throw Failure(message: "systemd-creds is not available.") }
-        let key = Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64EncodedString().utf8)
+        let key = Self.randomKey()
         let result = try run(
             ["encrypt", "--name=\(Self.credentialName)"] + scope(major) + ["-", fileURL.path], input: key)
         guard result.status == 0 else {
@@ -85,6 +85,11 @@ struct TokenKeySeal: Sendable {
         }
         try Paths.restrictToOwner(fileURL)
         return key
+    }
+
+    /// A random 256-bit key as base64 text.
+    static func randomKey() -> Data {
+        Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64EncodedString().utf8)
     }
 
     /// The key text, or nil when no sealed key exists. A sealed key that cannot be opened throws: it is never treated

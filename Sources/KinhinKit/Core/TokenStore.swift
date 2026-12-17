@@ -37,6 +37,26 @@ public enum KeychainTokenStore {
             return "the token file"
         #endif
     }
+
+    /// `storeName` inside a sentence: "stored in the Keychain". Judged like the rest of the host's wording.
+    public static var place: String { HostPlatform.hasMacRuntimes ? "the Keychain" : "the token file" }
+
+    /// One entry of the store: "no Keychain item 'x'".
+    public static var itemNoun: String { HostPlatform.hasMacRuntimes ? "Keychain item" : "stored item" }
+
+    /// `place` after a save, which on Linux also says whether the file is encrypted: it is only with a key.
+    public static var savedPlace: String {
+        guard !HostPlatform.hasMacRuntimes, mode == .keychain else { return place }
+        return savedPlace(in: TokenFile.forService(service))
+    }
+
+    static func savedPlace(in file: TokenFile) -> String {
+        file.hasEnvelope
+            ? "the token file (encrypted)"
+            : "the token file (only you can read it; it is not encrypted, set \(TokenFile.keyFileEnvironmentName) to "
+                + "encrypt it)"
+    }
+
     /// Account name for a forge's token ("github-pat", "gitea-pat", …).
     public static func account(for forge: ForgeID) -> String {
         "\(forge.rawValue)-pat"

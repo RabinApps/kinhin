@@ -24,6 +24,9 @@
             XCTAssertEqual(mode(.shared, .docker), .dockerContainer)
             XCTAssertEqual(mode(.shared, .sandboxed), .sandboxed)
             XCTAssertEqual(mode(.strict, .sandboxed), .unavailable)
+            for runtime in [nil, TaskRuntimeKind.tart, .container] {
+                XCTAssertEqual(mode(.strict, runtime), .unavailable)
+            }
         }
 
         func testMessagesDoNotCallThisHostAMac() {
@@ -31,11 +34,18 @@
                 TaskDefinition(name: "t", run: "true", isolation: .none).runsIn, LocalWorkflowRunner.isolationNotice,
                 TaskInstanceSlots.explanation(of: .total(running: 1, limit: 1)),
                 TaskRuntimeProblem.noRoom(bindingConstraint: "cpu").englishDescription,
+                TaskError.isolationUnavailable(.strict).localizedDescription,
             ]
             for message in messages {
                 XCTAssertTrue(message.contains("this Linux host"), message)
                 XCTAssertFalse(message.contains("Mac"), message)
             }
+        }
+
+        func testSecretsAreNotSaidToBeInAKeychain() {
+            XCTAssertEqual(KeychainTokenStore.place, "the token file")
+            let missing = TaskError.secretMissing(env: "A", item: "a").localizedDescription
+            XCTAssertFalse(missing.contains("Keychain"), missing)
         }
 
         func testTheSandboxUsesBubblewrapAndLinuxFolders() async throws {

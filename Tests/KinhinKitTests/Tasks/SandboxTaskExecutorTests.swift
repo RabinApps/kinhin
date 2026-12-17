@@ -142,6 +142,11 @@ final class SandboxTaskExecutorTests: XCTestCase {
             await route(.strict, .sandboxed, on: onLinux),
         ]
         XCTAssertEqual(sandboxedOnLinux, ["sandbox", "sandbox", "refused"])
+        let machinesOnLinux = [
+            await route(.strict, nil, on: onLinux), await route(.shared, .tart, on: onLinux),
+            await route(.strict, .container, on: onLinux),
+        ]
+        XCTAssertEqual(machinesOnLinux, ["refused", "refused", "refused"])
     }
 
     /// A Docker container has no kernel of its own, so nothing may call it a VM.
@@ -171,6 +176,9 @@ final class SandboxTaskExecutorTests: XCTestCase {
         XCTAssertEqual(task(.shared, nil).runsIn(isMacOSHost: true), "sandbox")
         XCTAssertEqual(task(.strict, nil).runsIn(isMacOSHost: true), "VM")
         XCTAssertEqual(task(.strict, .container).runsIn(isMacOSHost: true), "container")
+        for runtime in [nil, TaskRuntimeKind.tart, .container] {
+            XCTAssertEqual(task(.strict, runtime).runsIn(isMacOSHost: false), "cannot run", "no VMs on Linux")
+        }
         XCTAssertEqual(task(.none, nil).runsIn(isMacOSHost: true), "this Mac, unisolated")
         XCTAssertEqual(task(.none, nil).runsIn(isMacOSHost: false), "this Linux host, unisolated")
         XCTAssertNil(task(.strict, .sandboxed).sandboxAccount(isMacOSHost: false))
