@@ -116,7 +116,7 @@ enum EtaCommand {
                 result = .nothing
             } else {
                 message =
-                    "nothing to rebuild: the daemon has captured no finished-job timings since it started; stored history is unchanged"
+                    "nothing to rebuild: no persisted history or forge finished-job durations were found; stored history is unchanged"
                 result = .nothing
             }
             if json {

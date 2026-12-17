@@ -94,6 +94,13 @@ public final class TimingStore: Sendable {
 
     // MARK: - Read
 
+    /// Every persisted finished-job record, including failed jobs and steps,
+    /// oldest first. Used to rebuild the store from history after a restart.
+    public func allRecords() -> [TimingRecord] {
+        guard config.enabled else { return [] }
+        return db.withLock { $0.selectRecords() }
+    }
+
     /// Finished-job samples within the lookback window, optionally filtered to
     /// one runtime. Only successful samples (or samples with an unknown
     /// outcome) with a known duration are returned.
@@ -317,6 +324,61 @@ private final class SQLiteDB: @unchecked Sendable {
             )
             """
         sqlite3_exec(handle, deleteSteps, nil, nil, nil)
+    }
+
+    func selectRecords() -> [TimingRecord] {
+        guard let handle else { return [] }
+        func text(_ s: OpaquePointer?, _ index: Int32) -> String? {
+            guard sqlite3_column_type(s, index) != SQLITE_NULL,
+                let ptr = sqlite3_column_text(s, index)
+            else { return nil }
+            return String(cString: ptr)
+        }
+        func double(_ s: OpaquePointer?, _ index: Int32) -> Double? {
+            sqlite3_column_type(s, index) == SQLITE_NULL ? nil : sqlite3_column_double(s, index)
+        }
+        func date(_ s: OpaquePointer?, _ index: Int32) -> Date? {
+            double(s, index).map { Date(timeIntervalSince1970: $0) }
+        }
+        var stepsByJob: [String: [TimingStep]] = [:]
+        var stepStmt: OpaquePointer?
+        let stepSQL = """
+            SELECT run_id, job_id, step_index, step_name, started_at, finished_at, duration_seconds
+            FROM step_timings ORDER BY id ASC
+            """
+        if sqlite3_prepare_v2(handle, stepSQL, -1, &stepStmt, nil) == SQLITE_OK, let s = stepStmt {
+            defer { sqlite3_finalize(s) }
+            while sqlite3_step(s) == SQLITE_ROW {
+                let key = "\(text(s, 0) ?? "")\u{1F}\(text(s, 1) ?? "")"
+                let index = sqlite3_column_type(s, 2) == SQLITE_NULL ? nil : Int(sqlite3_column_int(s, 2))
+                let step = TimingStep(
+                    index: index, name: text(s, 3), startedAt: date(s, 4), finishedAt: date(s, 5),
+                    durationSeconds: double(s, 6))
+                stepsByJob[key, default: []].append(step)
+            }
+        }
+        var records: [TimingRecord] = []
+        var jobStmt: OpaquePointer?
+        let jobSQL = """
+            SELECT captured_at, job_id, run_id, forge, runtime, duration_seconds, queue_wait_seconds, outcome
+            FROM job_timings ORDER BY captured_at ASC, id ASC
+            """
+        guard sqlite3_prepare_v2(handle, jobSQL, -1, &jobStmt, nil) == SQLITE_OK, let s = jobStmt else { return [] }
+        defer { sqlite3_finalize(s) }
+        while sqlite3_step(s) == SQLITE_ROW {
+            let jobID = text(s, 1)
+            let runID = text(s, 2)
+            let key = "\(runID ?? "")\u{1F}\(jobID ?? "")"
+            records.append(
+                TimingRecord(
+                    capturedAt: date(s, 0) ?? Date(),
+                    job: TimingJob(id: jobID, runID: runID, forge: text(s, 3) ?? "", runtime: text(s, 4) ?? ""),
+                    durationSeconds: double(s, 5),
+                    queueWaitSeconds: double(s, 6),
+                    outcome: text(s, 7).flatMap(JobOutcome.Result.init(rawValue:)),
+                    steps: stepsByJob[key] ?? []))
+        }
+        return records
     }
 
     func countSamples(runtime: String?, lookbackDays: Int) -> Int {

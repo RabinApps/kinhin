@@ -44,13 +44,19 @@ extension FleetEngine {
         etaStore.clear()
     }
 
-    /// Rebuild the store's history from finished-job timings the engine has
-    /// captured this run. Leaves the stored history untouched and returns false
-    /// when the engine has captured nothing (for example, right after a
-    /// restart). Mutating.
+    /// Rebuild the store's history from the persisted history, the timings
+    /// the engine has captured this run, and the attached forges' recent
+    /// finished-job durations (when a forge can list them). Duplicate jobs are
+    /// kept once, preferring the persisted or captured record because it
+    /// carries the job's runtime. Leaves the stored history untouched and
+    /// returns false when no source has a record. Mutating.
     @discardableResult
-    public func etaRebuild() -> Bool {
-        let records = rebuildRecords()
+    public func etaRebuild() async -> Bool {
+        guard etaStore.enabled else { return false }
+        let captured = finishedTimings.withLock { $0 }
+        let persisted = etaStore.allRecords()
+        let forged = await forgeFinishedTimings()
+        let records = Self.mergedHistory(persisted: persisted, captured: captured, forged: forged)
         guard !records.isEmpty else { return false }
         etaStore.rebuild(from: records)
         return true
@@ -246,10 +252,46 @@ extension FleetEngine {
 
     // MARK: - Rebuild records
 
-    /// Finished-job records captured while this engine ran, kept up to
-    /// `eta.max_samples` by `recordFinishedJobTiming`.
-    private func rebuildRecords() -> [TimingRecord] {
-        guard config.eta.enabled else { return [] }
-        return finishedTimings.withLock { $0 }
+    /// Finished jobs the attached forges report within the lookback window.
+    /// Forges that cannot list history are skipped, and a forge read error is
+    /// logged and skipped so it cannot hide the local history. The runtime is
+    /// unknown ("") because the forge does not report which runner ran a past job.
+    private func forgeFinishedTimings() async -> [TimingRecord] {
+        let limit = max(1, etaStore.config.maxSamples)
+        let since = Date().addingTimeInterval(-Double(etaStore.config.lookbackDays * 86400))
+        let attached = forgeState.withLock { Array($0.byPlatform.values) }
+        var records: [TimingRecord] = []
+        for forge in attached {
+            do {
+                guard let jobs = try await forge.finishedJobs(since: since, limit: limit) else { continue }
+                records.append(
+                    contentsOf: jobs.map { TimingIngest.record(for: $0, forge: forge.id.rawValue, vmRuntime: "") })
+            } catch {
+                Log.warn("eta", "could not read finished jobs from \(forge.name): \(error.localizedDescription)")
+            }
+        }
+        return records
+    }
+
+    /// Merge history sources in preference order (persisted, captured this
+    /// run, forge) and keep one record per job.
+    private static func mergedHistory(
+        persisted: [TimingRecord], captured: [TimingRecord], forged: [TimingRecord]
+    ) -> [TimingRecord] {
+        var seen = Set<String>()
+        var merged: [TimingRecord] = []
+        for record in persisted + captured + forged {
+            if let key = identity(of: record.job) {
+                guard seen.insert(key).inserted else { continue }
+            }
+            merged.append(record)
+        }
+        return merged
+    }
+
+    /// Forge + run + job id, or nil when the job has no id to deduplicate on.
+    private static func identity(of job: TimingJob) -> String? {
+        guard let id = job.id, !id.isEmpty else { return nil }
+        return "\(job.forge)|\(job.runID ?? "")|\(id)"
     }
 }

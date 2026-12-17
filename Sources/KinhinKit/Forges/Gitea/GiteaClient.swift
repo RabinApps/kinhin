@@ -573,6 +573,28 @@ struct GiteaJob: Decodable {
     let sha: String?
     /// The job's `runs-on` labels: `labels` on Gitea, `runs_on` on Forgejo. Routing opts a job into a pool by them.
     let labels: [String]?
+    /// The run id, verdict and timestamps the jobs endpoint reports (Gitea 1.25+); nil on queue shapes that omit them.
+    let runID: Int?
+    let conclusion: String?
+    let createdAt: String?
+    let startedAt: String?
+    let completedAt: String?
+    let steps: [Step]?
+
+    struct Step: Decodable {
+        let name: String
+        let number: Int?
+        let status: String?
+        let conclusion: String?
+        let startedAt: String?
+        let completedAt: String?
+
+        enum CodingKeys: String, CodingKey {
+            case name, number, status, conclusion
+            case startedAt = "started_at"
+            case completedAt = "completed_at"
+        }
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -591,6 +613,12 @@ struct GiteaJob: Decodable {
         labels =
             try c.decodeIfPresent([String].self, forKey: .labels)
             ?? c.decodeIfPresent([String].self, forKey: .runsOn)
+        runID = try c.decodeIfPresent(Int.self, forKey: .runID)
+        conclusion = try c.decodeIfPresent(String.self, forKey: .conclusion)
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+        startedAt = try c.decodeIfPresent(String.self, forKey: .startedAt)
+        completedAt = try c.decodeIfPresent(String.self, forKey: .completedAt)
+        steps = try c.decodeIfPresent([Step].self, forKey: .steps)
     }
 
     /// `owner/name` from a job's API URL (`…/api/v1/repos/<owner>/<name>/actions/jobs/<id>`), nil for any other shape.
@@ -610,7 +638,11 @@ struct GiteaJob: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, status, repository, ref, sha, labels, url
+        case id, name, status, repository, ref, sha, labels, url, conclusion, steps
+        case runID = "run_id"
+        case createdAt = "created_at"
+        case startedAt = "started_at"
+        case completedAt = "completed_at"
         case runsOn = "runs_on"
         case headBranch = "head_branch"
         case headSHA = "head_sha"

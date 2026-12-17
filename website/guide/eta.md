@@ -36,7 +36,7 @@ The CLI reports `ETA: off`, and the Fleet tab's ETA card says **Off**.
 kinhin eta status          # store state and queue-clear estimate
 kinhin eta status --json   # machine-readable payload
 kinhin eta clear --yes     # empty the store
-kinhin eta rebuild --yes   # rebuild from the engine's captured job traces
+kinhin eta rebuild --yes   # rebuild from persisted history and forge job durations
 ```
 
 `status` is the default subcommand, so `kinhin eta` means the same thing. It
@@ -114,12 +114,23 @@ with `action`, `result` (`ok`, `would` or `nothing`) and `message`.
 
 - `kinhin eta clear --yes` empties the finished-job and step history and marks
   the store as not built.
-- `kinhin eta rebuild --yes` replaces the stored history with the finished-job
-  timings the daemon has captured since it started. If the daemon has captured
-  nothing since it started, for example right after a restart, it leaves the
-  stored history as it is and reports `nothing to rebuild: the daemon has
-  captured no finished-job timings since it started; stored history is
-  unchanged`. `--json` uses `result: "nothing"`. If ETA is off, it says that
+- `kinhin eta rebuild --yes` replaces the stored history with the merged
+  finished-job timings from three sources: the persisted history, the timings
+  the daemon has captured since it started, and the recent finished jobs of
+  attached forges that can list history (GitHub, GitLab, Gitea 1.25+,
+  Buildkite, Azure DevOps and Bitbucket list finished jobs within
+  `lookback_days`; Azure DevOps reads only a bounded recent window of
+  completed job requests). Forgejo is skipped because its API has no job list
+  with reliable per-job times. A job in more than one source is kept once,
+  preferring the persisted or captured record because it knows the job's
+  runtime. Forge records have an unknown runtime, so a history rebuilt only
+  from a forge reports low confidence until more jobs finish. The rebuild
+  works after a restart from the persisted history even when the daemon has
+  captured nothing in this run. If no source has a record (for example, after
+  `kinhin eta clear --yes` with no forge history), it leaves the stored
+  history as it is and reports `nothing to rebuild: no persisted history or
+  forge finished-job durations were found; stored history is unchanged`.
+  `--json` uses `result: "nothing"`. If ETA is off, it says that
   `eta.enabled` must be turned on instead.
 
 ## Fleet tab card

@@ -134,6 +134,10 @@ struct GitHubForge: Forge {
         return try await client.jobOutcome(repository: correlation.repository, jobID: jobID)
     }
 
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        try await client.finishedJobs(since: since, limit: limit)
+    }
+
     func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? {
         guard let ref = job.logRef, let bar = ref.lastIndex(of: "|"), let jobID = Int(ref[ref.index(after: bar)...]),
             let raw = try await client.jobLog(repository: String(ref[..<bar]), jobID: jobID)

@@ -180,6 +180,9 @@ public protocol Forge: Sendable {
     /// What the forge says the job described by `correlation` did, once it has finished: the verdict, its own
     /// times and its steps. Nil when the forge cannot say. Read once per job, for telemetry only.
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome?
+    /// Recent finished jobs since `since`, newest first, at most `limit`, for rebuilding the ETA timing
+    /// history. Nil when the forge cannot list finished jobs.
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]?
     /// The output of `step` of `job` (the whole job when `step` is nil) as the
     /// forge has it so far, or nil when the forge can't provide it. `job` and
     /// `step` come from this forge's own `pipelineDetail`.
@@ -226,6 +229,11 @@ extension Forge {
     public func pipelineDetail(runnerName: String, repository: String?) async throws -> PipelineDetail? { nil }
 
     public func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? { nil }
+
+    /// Recent finished jobs since `since`, newest first, at most `limit`, for
+    /// rebuilding the ETA timing history. Nil when the forge cannot list
+    /// finished jobs.
+    public func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? { nil }
 
     public func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? { nil }
 

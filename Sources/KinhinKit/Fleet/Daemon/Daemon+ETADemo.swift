@@ -173,11 +173,11 @@
         }
 
         private func rebuild() -> Bool {
-            state.withLock { current in
-                guard !current.records.isEmpty else { return false }
-                store.rebuild(from: current.records)
-                return true
-            }
+            let captured = state.withLock { $0.records }
+            let records = captured.isEmpty ? store.allRecords() : captured
+            guard !records.isEmpty else { return false }
+            store.rebuild(from: records)
+            return true
         }
 
         private func handle(_ request: RPCRequest) async -> RPCResponse {

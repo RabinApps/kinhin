@@ -246,6 +246,52 @@ final class TimingStoreTests: XCTestCase {
         XCTAssertNil(store.typicalDuration())
     }
 
+    // MARK: - Persisted records
+
+    func testAllRecordsReturnsJobsAndStepsIncludingFailedJobs() throws {
+        let store = makeStore()
+        let completed = Date()
+        let started = completed.addingTimeInterval(-60)
+        let successful = TimingRecord(
+            capturedAt: completed,
+            job: TimingJob(id: "job-7", runID: "run-9", forge: "github", runtime: "tart"),
+            durationSeconds: 60, queueWaitSeconds: 5, outcome: .success,
+            steps: [
+                TimingStep(index: 0, name: "build", startedAt: started, finishedAt: completed, durationSeconds: 12)
+            ])
+        let failed = TimingRecord(
+            capturedAt: completed.addingTimeInterval(1),
+            job: TimingJob(id: "job-8", runID: "run-9", forge: "github", runtime: "docker"),
+            durationSeconds: 1, queueWaitSeconds: nil, outcome: .failure)
+        store.write(successful)
+        store.write(failed)
+
+        let records = makeStore().allRecords()
+
+        XCTAssertEqual(records.count, 2)
+        let first = try XCTUnwrap(records.first { $0.job.id == "job-7" })
+        XCTAssertEqual(first.job, successful.job)
+        XCTAssertEqual(first.durationSeconds, 60)
+        XCTAssertEqual(first.queueWaitSeconds, 5)
+        XCTAssertEqual(first.outcome, .success)
+        XCTAssertEqual(first.capturedAt.timeIntervalSince1970, completed.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(first.steps.count, 1)
+        let step = try XCTUnwrap(first.steps.first)
+        XCTAssertEqual(step.index, 0)
+        XCTAssertEqual(step.name, "build")
+        XCTAssertEqual(step.durationSeconds, 12)
+        XCTAssertEqual(step.startedAt?.timeIntervalSince1970 ?? 0, started.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(step.finishedAt?.timeIntervalSince1970 ?? 0, completed.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(records.first { $0.job.id == "job-8" }?.outcome, .failure)
+    }
+
+    func testDisabledStoreReturnsNoPersistedRecords() {
+        let store = makeStore(enabled: false)
+        store.write(record(duration: 100))
+
+        XCTAssertTrue(store.allRecords().isEmpty)
+    }
+
     // MARK: - Rebuild
 
     func testRebuildReplacesHistoryAndKeepsOnlyRecordsInLookback() {

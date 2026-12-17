@@ -87,7 +87,7 @@ final class EtaRebuildCommandTests: XCTestCase {
         try waitForDaemon(support: support)
 
         let expected =
-            "nothing to rebuild: the daemon has captured no finished-job timings since it started; stored history is unchanged"
+            "nothing to rebuild: no persisted history or forge finished-job durations were found; stored history is unchanged"
         let text = try run(["eta", "rebuild", "--yes"], support: support)
         XCTAssertEqual(text.status, 0, "\(text.stdout)\n\(text.stderr)")
         XCTAssertEqual(text.stdout.trimmingCharacters(in: .whitespacesAndNewlines), expected)

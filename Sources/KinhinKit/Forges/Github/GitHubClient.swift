@@ -38,6 +38,8 @@ public protocol GitHubServing: Sendable {
     /// One job's verdict, times and steps; nil when it can't be read. `repository` is `owner/name`, nil for a
     /// repository-scoped client (its own repository).
     func jobOutcome(repository: String?, jobID: Int) async throws -> JobOutcome?
+    /// Recent completed jobs finished since `since`, newest first, at most `limit`, for rebuilding ETA history.
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]?
 }
 
 extension GitHubServing {
@@ -45,6 +47,7 @@ extension GitHubServing {
     public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? { nil }
     public func jobLog(repository: String, jobID: Int) async throws -> String? { nil }
     public func jobOutcome(repository: String?, jobID: Int) async throws -> JobOutcome? { nil }
+    public func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? { nil }
     public func projectFile(repository: String, ref: String?) async throws -> Data? { nil }
 }
 

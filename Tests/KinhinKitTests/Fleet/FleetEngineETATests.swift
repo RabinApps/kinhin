@@ -55,6 +55,21 @@ final class FleetEngineETATests: XCTestCase {
             outcome: outcome)
     }
 
+    private func forgeJob(
+        id: String = "job-1", runID: String = "run-1", duration: Double, completedAt: Date = Date()
+    ) -> ForgeFinishedJob {
+        let started = completedAt.addingTimeInterval(-duration)
+        return ForgeFinishedJob(
+            correlation: JobCorrelation(
+                runID: runID, jobID: id, repository: "acme/widgets", enqueuedAt: started.addingTimeInterval(-5),
+                startedAt: started, completedAt: completedAt),
+            outcome: JobOutcome(
+                result: .success, startedAt: started, completedAt: completedAt,
+                steps: [
+                    PipelineStep(name: "build", state: .succeeded, startedAt: started, finishedAt: completedAt)
+                ]))
+    }
+
     private func queuedEntry(_ index: Int, pool: String) -> FleetJobsReport.Entry {
         FleetJobsReport.Entry(name: "job-\(index)", forge: "github", pool: pool)
     }
@@ -452,7 +467,8 @@ final class FleetEngineETATests: XCTestCase {
         engine.etaClear()
         XCTAssertFalse(engine.etaStore.isBuilt)
 
-        XCTAssertTrue(engine.etaRebuild())
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertTrue(rebuilt)
 
         XCTAssertTrue(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 1)
@@ -480,18 +496,19 @@ final class FleetEngineETATests: XCTestCase {
 
     // MARK: - etaRebuild
 
-    func testEtaRebuildWithoutCapturedTimingsKeepsStoredSamples() async throws {
+    func testEtaRebuildRebuildsFromPersistedHistoryWithoutCapturedTimings() async throws {
         let engine = makeEngine(eta: makeConfig(minSamples: 1))
         engine.etaStore.write(record(duration: 60))
 
-        XCTAssertFalse(engine.etaRebuild())
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertTrue(rebuilt)
 
         XCTAssertTrue(engine.etaStore.isBuilt)
-        XCTAssertEqual(engine.etaStore.sampleCount(), 1, "rebuild must not clear stored samples")
+        XCTAssertEqual(engine.etaStore.sampleCount(), 1, "persisted samples are kept")
         XCTAssertEqual(engine.etaStore.samples().map(\.durationSeconds), [60])
     }
 
-    func testEtaRebuildAfterRestartReportsNothingToRebuildAndKeepsStoredSamples() async throws {
+    func testEtaRebuildAfterRestartRebuildsFromPersistedHistory() async throws {
         let first = makeEngine(eta: makeConfig(minSamples: 1))
         first.etaStore.write(record(duration: 60))
         XCTAssertEqual(first.etaStore.sampleCount(), 1)
@@ -501,7 +518,8 @@ final class FleetEngineETATests: XCTestCase {
         let restarted = makeEngine(eta: makeConfig(minSamples: 1))
         XCTAssertTrue(restarted.finishedTimings.withLock { $0.isEmpty })
 
-        XCTAssertFalse(restarted.etaRebuild(), "a restart has nothing captured to rebuild from")
+        let rebuilt = await restarted.etaRebuild()
+        XCTAssertTrue(rebuilt, "persisted history is rebuilt after a restart")
 
         XCTAssertEqual(restarted.etaStore.sampleCount(), 1)
         XCTAssertEqual(restarted.etaStore.samples().map(\.durationSeconds), [60])
@@ -511,13 +529,69 @@ final class FleetEngineETATests: XCTestCase {
         XCTAssertNotNil(status.queueClear?.estimatedClearSeconds)
     }
 
+    func testEtaRebuildFetchesFinishedJobsFromForgeWhenHistoryIsEmpty() async throws {
+        let github = FakeGitHub()
+        let completed = Date()
+        github.finishedJobsResult = [forgeJob(duration: 45, completedAt: completed)]
+        let engine = makeEngine(eta: makeConfig(minSamples: 1), github: github)
+        engine.etaStore.write(record(duration: 60))
+        engine.etaClear()
+        XCTAssertFalse(engine.etaStore.isBuilt)
+
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertTrue(rebuilt)
+
+        XCTAssertEqual(github.finishedJobsCalls, 1)
+        let sample = try XCTUnwrap(engine.etaStore.samples().first)
+        XCTAssertEqual(sample.durationSeconds, 45, accuracy: 0.0001)
+        XCTAssertEqual(sample.queueWaitSeconds ?? -1, 5, accuracy: 0.0001)
+        XCTAssertEqual(sample.runtime, "", "a forge does not report the runner's runtime")
+        XCTAssertEqual(sample.capturedAt.timeIntervalSince1970, completed.timeIntervalSince1970, accuracy: 0.001)
+    }
+
+    func testEtaRebuildMergesPersistedAndForgeHistoryAndDeduplicatesJobs() async throws {
+        let github = FakeGitHub()
+        let engine = makeEngine(eta: makeConfig(minSamples: 1), github: github)
+        let captured = Date()
+        engine.etaStore.write(
+            TimingRecord(
+                capturedAt: captured,
+                job: TimingJob(id: "job-1", runID: "run-1", forge: "github", runtime: "tart"),
+                durationSeconds: 60, queueWaitSeconds: nil, outcome: .success))
+        github.finishedJobsResult = [
+            forgeJob(id: "job-1", runID: "run-1", duration: 30, completedAt: captured),
+            forgeJob(id: "job-2", runID: "run-1", duration: 40, completedAt: captured.addingTimeInterval(-10)),
+        ]
+
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertTrue(rebuilt)
+
+        let samples = engine.etaStore.samples().sorted { $0.durationSeconds < $1.durationSeconds }
+        XCTAssertEqual(samples.map(\.durationSeconds), [40, 60])
+        XCTAssertEqual(samples.last?.runtime, "tart", "the persisted record wins over the forge copy")
+    }
+
+    func testEtaRebuildKeepsPersistedHistoryWhenForgeReadFails() async throws {
+        let github = FakeGitHub()
+        github.finishedJobsError = .unauthorized
+        let engine = makeEngine(eta: makeConfig(minSamples: 1), github: github)
+        engine.etaStore.write(record(duration: 60))
+
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertTrue(rebuilt)
+
+        XCTAssertEqual(engine.etaStore.sampleCount(), 1)
+        XCTAssertEqual(engine.etaStore.samples().map(\.durationSeconds), [60])
+    }
+
     func testEtaRebuildKeepsClearedStoreEmptyWhenNoTimingsCaptured() async throws {
         let engine = makeEngine(eta: makeConfig(minSamples: 1))
         engine.etaStore.write(record(duration: 60))
         engine.etaClear()
         XCTAssertFalse(engine.etaStore.isBuilt)
 
-        XCTAssertFalse(engine.etaRebuild())
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertFalse(rebuilt)
 
         XCTAssertFalse(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 0)
@@ -532,7 +606,8 @@ final class FleetEngineETATests: XCTestCase {
 
         engine.etaClear()
         XCTAssertFalse(engine.etaStore.isBuilt)
-        XCTAssertFalse(engine.etaRebuild())
+        let rebuilt = await engine.etaRebuild()
+        XCTAssertFalse(rebuilt)
         XCTAssertFalse(engine.etaStore.isBuilt)
         XCTAssertEqual(engine.etaStore.sampleCount(), 0)
     }
