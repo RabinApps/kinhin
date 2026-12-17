@@ -23,7 +23,7 @@ final class ConfigTransferCommandTests: XCTestCase {
 
     private func importConfig(_ args: [String], stdin: String = "") throws {
         try ConfigCommands.importConfig(
-            args, configURL: configURL, readStdin: { Data(stdin.utf8) }, daemonRunning: { false })
+            args, configURL: configURL, host: .macOS(), readStdin: { Data(stdin.utf8) }, daemonRunning: { false })
     }
 
     private var current: String? { try? String(contentsOf: configURL, encoding: .utf8) }
@@ -83,7 +83,8 @@ final class ConfigTransferCommandTests: XCTestCase {
     func testAnOversizedStdinIsRefusedNotImported() {
         let big = Data(repeating: 0x23, count: ConfigTransfer.maxImportBytes + 1)  // '#'
         XCTAssertThrowsError(
-            try ConfigCommands.importConfig(["-"], configURL: configURL, readStdin: { big }, daemonRunning: { false }))
+            try ConfigCommands.importConfig(
+                ["-"], configURL: configURL, readStdin: { big }, daemonRunning: { false }))
         XCTAssertNil(current)
     }
 

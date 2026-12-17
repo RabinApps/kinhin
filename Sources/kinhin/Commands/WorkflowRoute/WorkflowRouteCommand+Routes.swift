@@ -11,11 +11,11 @@ extension WorkflowRouteCommand {
     /// but nothing is written.
     static func reconcileRouteIfNeeded(
         document: WorkflowDocument, targetRuntime: RuntimeID, config: KinhinConfig,
-        scope: String, jobs: [WorkflowJob], configURL: URL, dryRun: Bool
+        scope: String, jobs: [WorkflowJob], configURL: URL, host: HostFacts, dryRun: Bool
     ) throws -> RouteAction {
         let rc: KinhinConfig.RuntimeConfig?
         do {
-            rc = try RuntimesConfigEditor.parsed(from: try String(contentsOf: configURL, encoding: .utf8))
+            rc = try RuntimesConfigEditor.parsed(from: try String(contentsOf: configURL, encoding: .utf8), host: host)
         } catch {
             throw CLIError(
                 "config.yaml has an invalid runtimes: section — fix it, or run: kinhin config validate",
@@ -57,7 +57,7 @@ extension WorkflowRouteCommand {
             updated.routes.append(
                 KinhinConfig.RuntimeConfig.Route(
                     pattern: pattern, runtime: targetRuntime, consent: targetRuntime == .host ? true : nil))
-            try applyRoute(updated, to: configURL)
+            try applyRoute(updated, to: configURL, host: host)
         }
         return action
     }
@@ -111,9 +111,9 @@ extension WorkflowRouteCommand {
     }
 
     /// A live daemon picks route edits up without a restart.
-    private static func applyRoute(_ updated: KinhinConfig.RuntimeConfig, to configURL: URL) throws {
+    private static func applyRoute(_ updated: KinhinConfig.RuntimeConfig, to configURL: URL, host: HostFacts) throws {
         do {
-            try RuntimesConfigEditor.apply(updated, to: configURL)
+            try RuntimesConfigEditor.apply(updated, to: configURL, host: host)
         } catch let error as ConfigEditError {
             throw CLIError(error.errorDescription ?? "config update rejected", exit: .config)
         } catch {

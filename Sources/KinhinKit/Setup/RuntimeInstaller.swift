@@ -187,7 +187,7 @@ public enum RuntimeInstaller {
             }
             return first
         }
-        let all = options(for: tool)
+        let all = options(for: tool, host: host)
         guard let known = all.first(where: { $0.method == method }) else {
             throw RuntimeInstallerError.unknownMethod(method: method, tool: tool, valid: all.map(\.method))
         }

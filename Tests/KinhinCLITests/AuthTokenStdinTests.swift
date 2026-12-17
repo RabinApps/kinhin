@@ -38,6 +38,7 @@ final class AuthTokenStdinTests: XCTestCase {
         env.notifyDaemonAccount = { recorder.recordNotifyAccount($0, $1) }
         env.configURL = configURL
         env.jsonConfig = .some(KinhinConfig.default)
+        env.host = .macOS()
         return env
     }
 

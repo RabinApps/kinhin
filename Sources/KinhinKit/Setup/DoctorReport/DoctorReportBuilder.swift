@@ -302,7 +302,8 @@ public struct DoctorReportBuilder: Sendable {
             dockerHealth: resolvedDockerHealth,
             dockerImages: resolvedDockerImages?.names,
             dockerImageArchitecture: dockerArchitecture,
-            hostHealth: resolvedHostHealth
+            hostHealth: resolvedHostHealth,
+            hostOS: hostOS
         ).computeDetailed()
         let status = detailed.status
 

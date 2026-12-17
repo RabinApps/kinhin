@@ -92,7 +92,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
     }
 
     private func run(_ args: [String]) async throws {
-        try await WorkflowRouteCommand.run(args, configURL: configURL, notifyDaemon: false)
+        try await WorkflowRouteCommand.run(args, configURL: configURL, host: .macOS(), notifyDaemon: false)
     }
 
     private func routes() throws -> [KinhinConfig.RuntimeConfig.Route] {

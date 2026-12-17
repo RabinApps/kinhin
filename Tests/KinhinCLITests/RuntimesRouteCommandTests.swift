@@ -74,7 +74,7 @@ final class RuntimesRouteCommandTests: XCTestCase {
 
     private func runRoute(_ tail: [String]) async throws {
         // The core receives the args *after* `runtimes route`.
-        try await RuntimesCommand.route(tail, configURL: configURL, notifyDaemon: false)
+        try await RuntimesCommand.route(tail, configURL: configURL, host: .macOS(), notifyDaemon: false)
     }
 
     // MARK: - add
