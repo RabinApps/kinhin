@@ -101,6 +101,19 @@ the two.
   values and a reveal button while you type, and secrets go to the Keychain. The Tasks flow and sheet are translated
   into all seven app languages.
 
+### Linux
+
+- `kinhin setup repair docker` installs Docker on Ubuntu 22.04, 24.04 and 26.04 from Ubuntu's packages. It shows the
+  `sudo` commands and runs them only after a yes. The `docker` group is like root, so the command says when a new login
+  or a restart is needed. On other distributions it gives a link to Docker's install page.
+- On Linux, storing a token or secret at a terminal asks whether to encrypt the file. Enter means yes. kinhin seals the
+  key with `systemd-creds` where that works. A sealed key cannot be read on another machine or after a reinstall, and the
+  command says so. Scripts are not asked.
+- On Linux, `kinhin task analyze` suggests `runtime: docker`, not a macOS VM.
+- `kinhin doctor` warns about Docker Desktop and runc versions with container escapes that are fixed upstream, and shows
+  the age of the kernel Apple containers boot.
+- A task that runs `kinhin-toolchain install` can use the tools it installed in the rest of its run.
+
 ### Install and update
 
 `kinhin update` updates kinhin, `kinhin daemon restart` waits for running jobs and tasks, and there are new ways to
@@ -148,6 +161,8 @@ Check these before you update. Each has a one-line way back.
 - **Run, but not on the release commit:** hostile Docker tasks on a Mac and in an Ubuntu 24.04 VM, and hostile sandboxed
   tasks in that VM. None of the attacks worked in the final runs. A physical Linux machine was not attacked.
 - **Run:** several runners in one VM, on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
+- **Not yet:** a Docker install from `kinhin setup repair docker` on a real Ubuntu machine.
+- **Not yet:** the sealed-key path with systemd 257, in a container. I have no record that it ran.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
 - **Not yet:** the full end-to-end suite on this release. It runs only in CI.
@@ -183,7 +198,7 @@ One real report is valuable, including when it fails. Open a
 The attack suite was built with Claude agents, which I directed. The first hostile-job suite landed on 9 December (`372af7c8`, Claude Sonnet 5.5). Attacks were added and fixed through 11 December. On 16 and 17 December, Claude Fable 5.2 and Claude Opus 4.8 agents wrote the guest-agent, VM-network, kernel and hypervisor probes (`7466f0cb`, `560dd8af`, `07a67f3c`, `db32c326`, `0eba94d6`). The commit trailers name the model that co-wrote each change; they do not show who ran which attack.
 
 I ran `scripts/hostile.sh` on December 16 with the fleet stopped. It fails if any attack skips. All 11 suites ran: 55 tests,
-0 failures, 0 skipped, in about 20 minutes on one Mac.
+0 failures, 0 skipped, in about 20 minutes on one Mac. That run was on the 16 December tip. Commits after it, such as `95f96125`, `0ce29418` and `db32c326`, are not covered by it, and a final run is pending.
 
 The guests were a macOS 26.6.2 VM, an Ubuntu VM, and `ubuntu:24.04` in Apple containers and in Docker. Docker ran in Docker
 Desktop's Linux VM, not on a Linux host. The tests attack decoys they make themselves. They did not attack host routes, real
