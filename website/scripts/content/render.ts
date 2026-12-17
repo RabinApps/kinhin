@@ -110,6 +110,32 @@ function rehypeAnchors() {
   }
 }
 
+/** From how many characters in its longest cell a column counts as prose, and as long prose. */
+const PROSE_COLUMN = 24
+const LONG_PROSE_COLUMN = 70
+
+/**
+ * Marks the table columns that hold prose, on their header cell. A browser shrinks a column to its longest word before it lets a
+ * table scroll, so on a phone a sentence became a 30-line strip; globals.css gives the marked columns a width worth reading.
+ * CSS cannot tell such a column from a "Yes" one, and short ones must stay narrow.
+ */
+function rehypeTableColumns() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (table: Element) => {
+      if (table.tagName !== 'table') return
+      const rows: Element[][] = []
+      visit(table, 'element', (row: Element) => {
+        if (row.tagName === 'tr') rows.push(row.children.filter((c): c is Element => c.type === 'element' && (c.tagName === 'td' || c.tagName === 'th')))
+      })
+      rows[0]?.forEach((cell, column) => {
+        const longest = Math.max(...rows.map((row) => (row[column] ? toString(row[column]).trim().length : 0)))
+        if (longest < PROSE_COLUMN) return
+        cell.properties = { ...cell.properties, className: [longest < LONG_PROSE_COLUMN ? 'col-prose' : 'col-prose-long'] }
+      })
+    })
+  }
+}
+
 /**
  * Markdown may contain raw HTML (docs are written for GitHub), and an old tag's docs are rendered too, so nothing from it is
  * trusted: GitHub's allowlist (no script, iframe, object, form, style, event handlers or javascript: URLs) plus the few
@@ -157,6 +183,7 @@ const processor = unified()
   .use(rehypeSanitize, sanitizeSchema)
   .use(rehypeSameOriginImages)
   .use(rehypeMermaid)
+  .use(rehypeTableColumns)
   .use(rehypeSlug)
   .use(rehypeAnchors)
   .use(rehypeShiki, {

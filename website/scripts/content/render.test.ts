@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { toHast } from './render.ts'
+import { hastJSON, toHast } from './render.ts'
 
 /** Every element and attribute in a rendered tree, as strings to assert on. */
 function walk(node: any, out: { tags: Set<string>; attrs: Set<string>; values: string[]; inputs: any[] } = { tags: new Set(), attrs: new Set(), values: [], inputs: [] }) {
@@ -100,4 +100,13 @@ test('picture sources and srcset lists follow the same-origin image policy', asy
   assert.equal(sets[0], undefined)
   assert.equal(sets[1], undefined)
   assert.ok(String(sets[2]).includes('/c.png'), 'a list of local candidates is kept')
+})
+
+test('only table columns that hold prose are marked, on their header cell', async () => {
+  const long = 'A sentence that is much too long to read in a column as narrow as its longest word.'
+  const tree = await toHast(`| Key | Default | Meaning |\n| -- | -- | -- |\n| \`a\` | a value of some length here | ${long} |\n| b | 1 | short |`)
+  const json = hastJSON(tree)
+  const classes = [...json.matchAll(/"tagName":"(th|td)","properties":(\{[^}]*\})/g)].map((m) => [m[1], JSON.parse(m[2]!).className?.[0]])
+  assert.deepEqual(classes.slice(0, 3), [['th', undefined], ['th', 'col-prose'], ['th', 'col-prose-long']])
+  assert.ok(classes.slice(3).every(([tag, name]) => tag === 'td' && name === undefined))
 })

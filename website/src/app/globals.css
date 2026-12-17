@@ -241,6 +241,11 @@ code, kbd, pre { font-family: var(--mono); }
 .prose pre, .prose code { overflow-wrap: normal; }
 /* `anywhere` lets table layout shrink a column to one character; `break-word` keeps whole words, and .table-wrap scrolls instead. */
 .prose table { overflow-wrap: break-word; }
+/* Columns of prose (marked by rehypeTableColumns) keep a readable width on small screens; the table scrolls sideways instead. */
+@media (max-width: 900px) {
+  .prose th, .prose td { padding: 10px 12px; }
+  .prose .col-prose { min-width: 150px; } .prose .col-prose-long { min-width: min(240px, 66vw); }
+}
 .docs-shell > *, .features > *, .faq > *, .banners > * { min-width: 0; }
 .code pre, .table-wrap { scrollbar-gutter: stable; }
 .article { max-width: 940px; }

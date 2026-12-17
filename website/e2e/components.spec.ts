@@ -65,6 +65,17 @@ test.describe('content rendering', () => {
     expect(await wrap.evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto')
   })
 
+  test('a prose column stays readable on a phone, and the table scrolls instead of the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/guide/architecture')
+    const wrap = page.locator('.table-wrap').filter({ has: page.locator('.col-prose-long') }).first()
+    const width = (await wrap.locator('.col-prose-long').first().boundingBox())!.width
+    expect(width).toBeGreaterThanOrEqual(239)
+    const [inner, shown] = await wrap.evaluate((e) => [e.scrollWidth, e.clientWidth])
+    expect(inner, 'the table scrolls').toBeGreaterThan(shown)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page does not').toBe(true)
+  })
+
   test('relative images from docs/ load', async ({ page }) => {
     await page.goto('/guide/video-gallery')
     const imgs = page.locator('.prose img')
