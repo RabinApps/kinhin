@@ -38,7 +38,7 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
 
 ## Requirements
 
-- Apple Silicon Mac, macOS 15+, ~60 GB free disk ([sizing](docs/hardware.md))
+- Apple Silicon Mac, macOS 26+ (on macOS 15, Linux jobs in Docker), ~60 GB free disk ([sizing](docs/hardware.md))
 - An access token for your [forge](docs/forges.md), such as a GitHub PAT with `repo` scope
 
 ## Install

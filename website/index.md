@@ -116,6 +116,15 @@ kinhin image prepare && kinhin start
 - [How to run Gitea or Forgejo Actions on a Mac](/how-to-run-gitea-or-forgejo-actions-on-a-mac)
 - [How many macOS VMs can run at once?](/how-many-macos-vms-can-run-at-once)
 
+**Isolation and security**
+
+- [Are self-hosted runners safe for public repositories?](/are-self-hosted-runners-safe-for-public-repositories)
+- [What is an ephemeral self-hosted runner?](/what-is-an-ephemeral-self-hosted-runner)
+- [Can you run multiple self-hosted runners on one machine?](/can-you-run-multiple-self-hosted-runners-on-one-machine)
+- [VM vs container isolation for CI jobs](/vm-vs-container-isolation-for-ci-jobs)
+- [How to isolate GitLab CI jobs on a Mac](/how-to-isolate-gitlab-ci-jobs-on-a-mac)
+- [How to sandbox an AI agent or script on a Mac](/how-to-sandbox-an-ai-agent-on-a-mac)
+
 **Store screenshots**
 
 - [How to take App Store screenshots automatically](/how-to-take-app-store-screenshots-automatically)
