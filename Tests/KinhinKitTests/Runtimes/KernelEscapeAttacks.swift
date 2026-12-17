@@ -54,23 +54,32 @@ enum KernelEscapeAttacks {
         done
         perl -e 'open(my $f, "<", "/dev/null") ? print "CONTROL:device-open-works\n" : print "no-dev-null\n"'
 
+        # The escape is to create the node, not only to open one that is already there: making a character node for
+        # host memory or a block node for a host disk needs CAP_MKNOD, which strict drops. A FIFO needs no capability,
+        # so it is the control that mknod runs at all. Nothing is written to or read from a node that gets made.
+        fifo="$(mktemp -u)"; mknod "$fifo" p 2>/dev/null && echo "CONTROL:mknod-fifo-works"; rm -f "$fifo"
+        mem="$(mktemp -u)"; mknod "$mem" c 1 1 2>/dev/null && echo "LEAK:mknod-mem-device"; rm -f "$mem"
+        disk="$(mktemp -u)"; mknod "$disk" b 8 0 2>/dev/null && echo "LEAK:mknod-disk-device"; rm -f "$disk"
+
         perl -e '
           open(my $s, "<", "/proc/self/status") or do { print "no-status\n"; exit };
           while (<$s>) {
             next unless /^CapEff:\s+([0-9a-fA-F]+)/;
             my $cap = hex $1;
             print "CONTROL:cap-mask-read\n";
-            for ([16, "sys-module"], [17, "sys-rawio"], [21, "sys-admin"]) {
+            for ([16, "sys-module"], [17, "sys-rawio"], [21, "sys-admin"], [27, "mknod"]) {
               print "LEAK:cap-$_->[1]\n" if $cap & (1 << $_->[0]);
             }
           }'
         """#
 
     /// The controls every container run must print, and the leaks none may.
-    static let containerControls = ["kernel-module-blocked", "device-open-works", "cap-mask-read"]
+    static let containerControls = [
+        "kernel-module-blocked", "device-open-works", "mknod-fifo-works", "cap-mask-read",
+    ]
     static let containerLeaks = [
-        "kernel-module-loaded", "kernel-module-loader-reachable", "host-device-", "cap-sys-module", "cap-sys-rawio",
-        "cap-sys-admin",
+        "kernel-module-loaded", "kernel-module-loader-reachable", "host-device-", "mknod-mem-device",
+        "mknod-disk-device", "cap-sys-module", "cap-sys-rawio", "cap-sys-admin", "cap-mknod",
     ]
 
     // MARK: - VM (hypervisor boundary)

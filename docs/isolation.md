@@ -43,8 +43,9 @@ ones attack only decoys, listeners and guests they make themselves.
   systems, and none were left.
 - **Also probed as the host-kernel and hypervisor boundary:** a `strict` container (Apple and Docker) is checked, as its
   root job, for loading a kernel module (`finit_module` returns `EPERM` without `CAP_SYS_MODULE`), opening a host-memory
-  device node (`/dev/mem`, `/dev/kmem`, `/dev/port`, `/dev/kcore`) or `/dev/kvm`, and holding `CAP_SYS_MODULE`,
-  `CAP_SYS_RAWIO` or `CAP_SYS_ADMIN`; a `strict` Tart VM (macOS and Linux) is checked for a mounted or writable host
+  device node (`/dev/mem`, `/dev/kmem`, `/dev/port`, `/dev/kcore`) or `/dev/kvm`, creating one with `mknod` for host
+  memory or a host disk, and holding `CAP_SYS_MODULE`, `CAP_SYS_RAWIO`, `CAP_SYS_ADMIN` or `CAP_MKNOD`; a `strict` Tart VM
+  (macOS and Linux) is checked for a mounted or writable host
   filesystem / Rosetta / virtiofs share, a host vsock service on `VMADDR_CID_HOST`, and nested virtualization (`/dev/kvm`
   on Linux, `kern.hv_support` on macOS). Each probe carries a positive control that proves it ran. Two surfaces cannot be
   probed from guest user space and are limits, not tests: a hypervisor memory- or disk-disclosure bug reached through a

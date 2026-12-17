@@ -131,8 +131,9 @@ A runtime install you approve in
   on the LAN were not ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 - **The host-kernel and hypervisor boundary is only partly verifiable from inside a guest.** The hostile suite checks, as
-  a root job, that a `strict` container cannot load a kernel module, open a host-memory device node or `/dev/kvm`, or
-  hold `CAP_SYS_MODULE`/`CAP_SYS_RAWIO`/`CAP_SYS_ADMIN`, and that a `strict` Tart VM has no mounted or writable host
+  a root job, that a `strict` container cannot load a kernel module, open or `mknod` a host-memory or host-disk device
+  node, open `/dev/kvm`, or hold `CAP_SYS_MODULE`/`CAP_SYS_RAWIO`/`CAP_SYS_ADMIN`/`CAP_MKNOD`, and that a `strict` Tart VM
+  (whose own kernel it may still load modules into without reaching this Mac) has no mounted or writable host
   filesystem/Rosetta/virtiofs share, no host vsock service and nested virtualization off
   ([Isolation](isolation.md#what-is-verified)). Two surfaces it cannot reach from guest user space: a hypervisor memory-
   or disk-disclosure bug behind a device node (a VM's `/dev/mem` is its own guest memory, so the probe would always pass
