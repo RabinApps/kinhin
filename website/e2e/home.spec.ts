@@ -1,7 +1,7 @@
 import { desktopOnly, expect, hydrated, test } from './support/fixtures'
 import { hasPublic, latestPostRoute, manifest, releaseVersion, stage } from './support/site'
 
-const { hero, features, install, installNote, isolationNote, questions } = manifest.home
+const { hero, features, install, installNote, setupNote, fleetNote, isolationNote, questions } = manifest.home
 const latestPost = '/' + latestPostRoute
 
 test.describe('home page', () => {
@@ -31,11 +31,22 @@ test.describe('home page', () => {
     await expect(term).toContainText('fleet online')
   })
 
-  test('the line under the install commands links to the Linux preview', async ({ page }) => {
+  for (const [name, note] of [['Softnet setup', setupNote], ['Linux preview', installNote], ['macOS VM limit', fleetNote]] as const) {
+    test(`the ${name} line links to its page`, async ({ page }) => {
+      await page.goto('/')
+      const line = page.locator('main p', { hasText: note.text })
+      await expect(line).toBeVisible()
+      await line.getByRole('link').click()
+      await expect(page).toHaveURL(new RegExp(`${note.link}$`))
+    })
+  }
+
+  test('every feature card draws its own icon', async ({ page, request }) => {
     await page.goto('/')
-    await expect(page.locator('.install-note')).toContainText(installNote.text)
-    await page.locator('.install-note a').click()
-    await expect(page).toHaveURL(new RegExp(`${installNote.link}$`))
+    const masks = await page.locator('.feature .icon i').evaluateAll((els) => els.map((e) => getComputedStyle(e).maskImage))
+    expect(masks).toHaveLength(features.length)
+    expect(new Set(masks).size).toBe(features.length)
+    for (const f of features) expect((await request.get(f.icon.src)).status()).toBe(200)
   })
 
   test('the beta banner names the current release and links to the newest post', async ({ page, request }) => {
@@ -73,7 +84,7 @@ test.describe('home page', () => {
     expect(isolation.y).toBeGreaterThanOrEqual(hero.y + hero.height)
     if (page.viewportSize()!.width >= 1180) {
       expect(terminal.x).toBeGreaterThanOrEqual(isolation.x + isolation.width)
-      expect(terminal.y).toBeLessThan(isolation.y + isolation.height)
+      expect(Math.abs(terminal.y - isolation.y)).toBeLessThanOrEqual(1)
     } else expect(terminal.y).toBeGreaterThanOrEqual(isolation.y + isolation.height)
     expect(fleet.y).toBeGreaterThan(terminal.y + terminal.height)
   })

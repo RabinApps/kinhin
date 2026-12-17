@@ -93,7 +93,7 @@ code, kbd, pre { font-family: var(--mono); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .hero h1 { font-size: clamp(44px, 6.4vw, 72px); line-height: 1.08; letter-spacing: -0.055em; font-weight: 700; margin: 0 auto 28px; text-wrap: balance; } .hero h1 .accent { display: block; }
 .accent { color: var(--accent-tx); }
-.lead { font-size: 19px; line-height: 1.6; color: var(--mut); max-width: 720px; margin: 0 auto 32px; }
+.lead { font-size: 19px; line-height: 1.6; color: var(--mut); max-width: 720px; text-wrap: balance; margin: 0 auto 32px; }
 .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 .terminal { position: relative; max-width: 780px; margin: 0 auto; text-align: left; background: var(--code); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .terminal-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font: 12px var(--mono); color: #8b93a7; }
@@ -104,7 +104,7 @@ code, kbd, pre { font-family: var(--mono); }
 /* The isolation diagram with the install commands beside it. Two columns only where the diagram's 551px drawing still fits. */
 .start { display: grid; gap: 24px; } .start > * { min-width: 0; } .start .diagram { margin: 0; } .start .terminal, .start .install-note { max-width: none; }
 .start pre { white-space: pre-wrap; overflow-wrap: anywhere; } .start .cmd { display: block; padding-left: 2ch; text-indent: -2ch; }
-@media (min-width: 1180px) { .start { grid-template-columns: minmax(594px, 1.1fr) minmax(0, 1fr); align-items: center; } }
+@media (min-width: 1180px) { .start { grid-template-columns: minmax(594px, 1.1fr) minmax(0, 1fr); align-items: start; } }
 .install-note { margin: 16px auto 0; max-width: 780px; text-align: center; font-size: 14.5px; line-height: 1.5; color: var(--mut); } .install-note a { color: var(--accent-tx); white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 
 /* sections */
@@ -118,9 +118,11 @@ code, kbd, pre { font-family: var(--mono); }
 .feature { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--tx); min-height: 236px; }
 .feature:hover { text-decoration: none; border-color: var(--tint-line); }
 .feature .icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--tint); border: 1px solid var(--tint-line); color: var(--accent-tx); margin-bottom: 14px; }
+.feature .icon i { width: 24px; height: 24px; background: currentColor; mask: center / contain no-repeat; }
 .feature h3 { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -0.03em; } .feature p { margin: 0; color: var(--mut); font-size: 14.5px; line-height: 1.55; flex: 1; }
 .feature .more { font: 500 12.5px var(--mono); color: var(--accent-tx); }
 .agents { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding: 40px; margin-top: 72px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-xl); }
+.section-h:has(+ .muted) { margin-bottom: 12px; } .section-h + .muted { margin: 0 0 28px; }
 .agents .section-h { font-size: 30px; margin-bottom: 12px; }
 .faq { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 48px; } .faq h3 { font: 500 12px var(--mono); letter-spacing: 0.3em; color: var(--dim); text-transform: uppercase; margin: 0 0 10px; }
 .faq ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
@@ -352,6 +354,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } .dg-jobs, .dg-pause { display: none; } }
 @media (forced-colors: active) {
+  .feature .icon i { forced-color-adjust: none; background: CanvasText; }
   .chip-btn, .btn, .feature, .panel, .callout, .terminal, .palette, .video-frame, .tabs-list, .table-wrap, .code pre { border: 1px solid CanvasText; }
   .btn-primary { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   a[aria-current], .tabs-list .on { outline: 2px solid Highlight; }

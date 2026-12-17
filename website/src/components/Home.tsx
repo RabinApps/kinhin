@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { Fragment } from 'react'
+import { withBase } from '../lib/base'
 import type { HomeData } from '../lib/content'
 import { Banners } from './Banners'
 import { Diagram, type DrawnDiagram } from './Diagram'
 import { LaunchVideo } from './LaunchVideo'
-import { Logo } from './Logo'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
@@ -45,7 +45,7 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
           {install.length > 0 && (
             <div>
               <div className="terminal">
-                <div className="terminal-bar"><i /><i /><i /><span>up and running in three commands</span></div>
+                <div className="terminal-bar"><i /><i /><i /><span>up and running</span></div>
                 <pre>
                   {install.map((l, i) => (
                     <span key={i} className="cmd"><b>$</b> {slashes(l)}{'\n'}</span>
@@ -53,6 +53,9 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
                   <em>✓ fleet online</em>
                 </pre>
               </div>
+              {data.setupNote && (
+                <p className="install-note">{data.setupNote.text} <Link href={data.setupNote.link}>{data.setupNote.linkText} →</Link></p>
+              )}
               {data.installNote && (
                 <p className="install-note">{data.installNote.text} <Link href={data.installNote.link}>{data.installNote.linkText} →</Link></p>
               )}
@@ -64,7 +67,8 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
       <section className="section" aria-labelledby="how-h">
         <p className="kicker">{'// THE CI SYSTEM'}</p>
         <h2 id="how-h" className="section-h">Parallel jobs, not a queue.</h2>
-        <Diagram {...fleet} size="home" note="Host mode runs jobs on the Mac itself." />
+        {data.fleetNote && <p className="muted">{data.fleetNote.text} <Link href={data.fleetNote.link}>{data.fleetNote.linkText} →</Link></p>}
+        <Diagram {...fleet} size="home" note={<>Host mode runs jobs on the Mac itself. Docker on a Mac needs <code>isolation: shared</code>.</>} />
       </section>
 
       <section className="section"><Banners /></section>
@@ -78,7 +82,7 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
           {(data.features ?? []).map((f, i) => {
             const body = (
               <>
-                <span className="icon"><Logo size={30} /></span>
+                {f.icon && <span className="icon" aria-hidden><i style={{ maskImage: `url(${withBase(f.icon.src)})` }} /></span>}
                 <h3>{f.title}</h3>
                 <p>{f.details}</p>
                 {f.link && <span className="more">{f.linkText ?? 'Read more'} →</span>}

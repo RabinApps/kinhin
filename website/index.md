@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "kinhin ○"
   text: "Every job in its own clean room, on your own machine."
-  tagline: "Ephemeral runners that scale to your queue, plus scheduled and ad-hoc tasks. Store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
+  tagline: "Run GitHub Actions, GitLab, Gitea and Forgejo jobs on your own Apple Silicon Mac. By default, each job gets a fresh VM or container, deleted when it ends. Free and open source."
   actions:
     - theme: brand
       text: Get started
@@ -25,6 +25,18 @@ installNote:
   link: /guide/install#linux-preview
   linkText: Linux preview
 
+# The line under "Parallel jobs, not a queue."
+fleetNote:
+  text: "Apple allows two macOS VMs per Mac at a time. Linux jobs are not limited that way."
+  link: /how-many-macos-vms-can-run-at-once
+  linkText: How to run more macOS jobs
+
+# The line right under the install commands.
+setupNote:
+  text: "The default settings also need a one-time Softnet setup."
+  link: /guide/quick-start
+  linkText: Quick start
+
 features:
   - icon: { src: /icons/parallel.svg }
     title: Parallel jobs, not a queue
@@ -36,19 +48,19 @@ features:
     details: By default, every job gets a fresh VM or container, deleted when the job ends.
     link: /guide/security
     linkText: Security
-  - icon: { src: /icons/clean.svg }
+  - icon: { src: /icons/clock.svg }
     title: Scheduled tasks
     details: Cron jobs and one-off commands, by default each in its own fresh VM.
     link: /guide/tasks
     linkText: Tasks
-  - icon: { src: /icons/clean.svg }
+  - icon: { src: /icons/shield.svg }
     title: Isolation you can choose (unreleased)
     details: A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.
     link: /guide/isolation
     linkText: Isolation
   - icon: { src: /icons/forge.svg }
     title: Multi-forge, multi-runtime
-    details: GitHub, Gitea, Forgejo and GitLab served from one pool, on Tart, apple/container, Docker or host mode.
+    details: GitHub, Gitea, Forgejo and GitLab served from one fleet, on Tart, apple/container, Docker or host mode.
     link: /guide/runtimes
     linkText: Runtimes & routing
   - icon: { src: /icons/screenshot.svg }
@@ -70,10 +82,11 @@ features:
 
 <div class="home-section">
 
-## Up and running in three commands
+## Up and running
 
 ```bash
 curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
+kinhin setup repair tart
 kinhin config init && kinhin auth set
 kinhin image prepare && kinhin start
 ```

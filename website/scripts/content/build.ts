@@ -14,6 +14,7 @@ import MiniSearch from 'minisearch'
 import { sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
 import { platforms, type Platform } from '../../platforms.ts'
 import { outsideFences, stripVue } from './fences.ts'
+import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
 import { drawDiagram } from './diagrams/index.ts'
@@ -166,7 +167,8 @@ const fileName = (route: string) => (route === '' ? 'index' : route.replace(/\//
 let home: Record<string, unknown> | undefined
 for (const { src, route } of sources) {
   const raw = readFileSync(path.join(root, src), 'utf8')
-  const { data, content } = parseFrontmatter(raw)
+  const { data, content: written } = parseFrontmatter(raw)
+  const content = includeDiagrams(written, src, path.join(root, 'website', 'diagrams'), errors)
   if (route === '') {
     home = { ...data, ...parseHome(content) }
     // The home page is composed in React; its markdown copy is built from the same data below.
@@ -251,10 +253,10 @@ for (const l of flat) if (!routeSet.has(l.link) && !snapshot) errors.push(`sideb
 const mdName = (route: string) => (route === '' ? 'index' : route)
 function homeMarkdown(): string {
   const h = home as Record<string, any>
-  const note = (n?: { text?: string; link: string; linkText: string }) => (n ? [`${n.text ? n.text + ' ' : ''}[${n.linkText}](${origin}${n.link.replace('#', '.md#')})`, ''] : [])
+  const note = (n?: { text?: string; link: string; linkText: string }) => (n ? [`${n.text ? n.text + ' ' : ''}[${n.linkText}](${origin}${n.link.replace(/#|$/, '.md$&')})`, ''] : [])
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
-  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', ...note(h.installNote), ...note(h.isolationNote), '## Common questions', '')
+  lines.push('', '## Up and running', '', '```bash', ...(h.install ?? []), '```', '', ...note(h.setupNote), ...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
 }

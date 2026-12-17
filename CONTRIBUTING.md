@@ -367,6 +367,8 @@ version from the same fence at build time (`website/scripts/content/diagrams/`),
 one component, `website/src/components/Diagram.tsx`. The homepage uses the same component with
 `website/diagrams/isolation.mmd` and `fleet.mmd`.
 
+- To show a diagram from `website/diagrams/` on a page in `website/`, put `<!-- diagram: fleet -->` alone on its line; the build swaps in
+  the file as a fence. Not in `docs/`: GitHub would show nothing there.
 - Give every fence a title. Mermaid ignores these comments, the site reads them: `%% kinhin: title="What it shows"`, and per node or
   subgraph `%% kinhin: <id> role=macos shape=room`. Roles, shapes and the other settings are in `diagrams/types.ts`.
 - `view=iso` (isometric) is for "what is inside what". Leave it out for steps and decisions, which read better flat.
