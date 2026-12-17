@@ -17,22 +17,51 @@ isolationNote:
   link: /guide/isolation/overview#sandbox-users-on-the-host-tasks
   linkText: How sandboxed tasks run
 
-installNote:
-  text: "**Also on Linux**, as a preview."
-  link: /guide/install#linux-preview
-  linkText: Set it up on Linux
-
 # The line under "Parallel jobs, not a queue."
 fleetNote:
   text: "Apple allows two macOS VMs per Mac at a time."
   link: /how-many-macos-vms-can-run-at-once
   linkText: How to run more jobs
 
-# The line right under the install commands.
-setupNote:
-  text: "**First time?** Softnet needs a one-time setup."
-  link: /guide/quick-start
-  linkText: Quick start
+# The tabs of the install terminal; the first one shows first. A line starts with its prompt ("$ ", "> "), "# " for a
+# comment or "✓ " for the result. The note goes under the terminal.
+setups:
+  - name: macOS
+    lines:
+      - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+      - "$ kinhin setup repair tart"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare && kinhin start"
+      - "✓ fleet online"
+    note:
+      text: "**First time?** Softnet needs a one-time setup."
+      link: /guide/quick-start
+      linkText: Quick start
+  - name: Linux
+    lines:
+      - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare --docker"
+      - "$ kinhin start"
+      - "✓ fleet online"
+    note:
+      text: "**Preview.** Needs Docker and a few packages first."
+      link: /guide/install#linux-preview
+      linkText: Set it up on Linux
+  # Nobody has run this one yet, so it shows no result.
+  - name: WSL
+    lines:
+      - "# PowerShell as administrator, then restart"
+      - "> wsl --install"
+      - "# In Ubuntu, with Docker running"
+      - "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare --docker"
+      - "$ kinhin start"
+    note:
+      text: "**Not tested yet.** WSL also needs a setting that keeps it running."
+      link: /guide/install#windows-through-wsl
+      linkText: Set it up in WSL
 
 features:
   - icon: { src: /icons/parallel.svg }
@@ -80,13 +109,6 @@ features:
 <div class="home-section">
 
 ## Up and running
-
-```bash
-curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
-kinhin setup repair tart
-kinhin config init && kinhin auth set
-kinhin image prepare && kinhin start
-```
 
 [Read the quick start](/guide/quick-start)
 
