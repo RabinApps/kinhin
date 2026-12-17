@@ -134,14 +134,24 @@ function button(parent, s, x, y, o = {}) {
 function panel(parent, name, x, y, w, h, o = {}) {
   return frame(parent, name, x, y, w, h, { r: o.r === undefined ? 16 : o.r, fill: o.fill || P(K.panel, K.pa), stroke: o.stroke || BORDER(), clip: o.clip, fx: o.fx });
 }
-// terminal / code block. lines: array of [text, color?]
+// terminal / code block. lines: array of [text, color?]. o.title: a window bar; o.tabs: a window bar with tabs, o.open the one showing
 function codeBlock(parent, x, y, w, lines, o = {}) {
-  const lh = 22, pad = 18, head = o.title ? 38 : 0, h = lines.length * lh + pad * 2 + head;
+  const lh = 22, pad = 18, head = o.tabs ? 45 : o.title ? 38 : 0, h = lines.length * lh + pad * 2 + head;
   const f = frame(parent, o.name || "Code", x, y, w, h, { r: 12, fill: P(K.code), stroke: BORDER(),  });
   if (o.title) {
     line(f, 0, head - 1, w, 1, BORDER(), "sep");
     for (let i = 0; i < 3; i++) oval(f, 16 + i * 16, 13, 10, 10, { fill: P("#FFFFFF", 0.18) });
     mono(f, o.title, 0, 11, { size: 12, color: "#8B93A7", w, align: "CENTER" });
+  }
+  if (o.tabs) {
+    line(f, 0, head - 1, w, 1, BORDER(), "sep");
+    for (let i = 0; i < 3; i++) oval(f, 16 + i * 18, 17, 10, 10, { fill: P("#FFFFFF", 0.18) });
+    let tx = 78;
+    o.tabs.forEach((s, i) => {
+      const on = i === o.open, t = mono(f, s, tx + 14, 14, { size: 12.5, color: on ? "#EAEEF6" : "#8B93A7", weight: 500 }), tw = Math.ceil(t.width) + 28;
+      if (on) rect(f, tx, head - 2, tw, 2, { fill: P("#3D8BFF"), name: "open tab" });
+      tx += tw;
+    });
   }
   lines.forEach((l, i) => {
     const [s, c] = Array.isArray(l) ? l : [l];

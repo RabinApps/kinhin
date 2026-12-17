@@ -105,7 +105,8 @@ final class SandboxTaskExecutorTests: XCTestCase {
         let onLinux = DefaultTaskExecutor(
             host: host, sandbox: sandbox, sandboxUser: sandboxUser, virtualMachine: vm, isMacOSHost: false)
         func route(
-            _ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?, on executor: DefaultTaskExecutor
+            _ isolation: TaskIsolation, _ runtime: TaskRuntimeKind?, on executor: DefaultTaskExecutor,
+            macHost: Bool
         ) async -> String {
             let task = TaskDefinition(name: "t", run: "true", runtime: runtime, isolation: isolation)
             let before = (host.requests.count, sandboxUser.requests.count, vm.requests.count)
@@ -114,7 +115,8 @@ final class SandboxTaskExecutorTests: XCTestCase {
             } catch {
                 let noUsers = runtime == .sandboxed
                 XCTAssertEqual(
-                    error as? TaskError, noUsers ? .sandbox(.usersNeedMac) : .isolationUnavailable(isolation))
+                    error as? TaskError,
+                    noUsers ? .sandbox(.usersNeedMac) : .isolationUnavailable(isolation, isMacOSHost: macHost))
                 return "refused"
             }
             if host.requests.count > before.0 { return "host" }
@@ -122,29 +124,32 @@ final class SandboxTaskExecutorTests: XCTestCase {
             return vm.requests.count > before.2 ? "vm" : "sandbox"
         }
         var results: [String] = []
-        results.append(await route(.none, nil, on: executor))
-        results.append(await route(.shared, nil, on: executor))
-        results.append(await route(.shared, .sandboxed, on: executor))
-        results.append(await route(.strict, .sandboxed, on: executor))
-        results.append(await route(.strict, nil, on: executor))
-        results.append(await route(.shared, .tart, on: executor))
-        results.append(await route(.strict, .container, on: executor))
-        results.append(await route(.shared, .docker, on: executor))
+        results.append(await route(.none, nil, on: executor, macHost: true))
+        results.append(await route(.shared, nil, on: executor, macHost: true))
+        results.append(await route(.shared, .sandboxed, on: executor, macHost: true))
+        results.append(await route(.strict, .sandboxed, on: executor, macHost: true))
+        results.append(await route(.strict, nil, on: executor, macHost: true))
+        results.append(await route(.shared, .tart, on: executor, macHost: true))
+        results.append(await route(.strict, .container, on: executor, macHost: true))
+        results.append(await route(.shared, .docker, on: executor, macHost: true))
         XCTAssertEqual(results, ["host", "sandbox", "sandbox", "sandbox user", "vm", "vm", "vm", "vm"])
         // On a Mac all Docker containers share one VM, so `strict` refuses it there, as it does for runners.
         let strictDocker = [
-            await route(.strict, .docker, on: executor), await route(.strict, .docker, on: onLinux),
+            await route(.strict, .docker, on: executor, macHost: true),
+            await route(.strict, .docker, on: onLinux, macHost: false),
         ]
         XCTAssertEqual(strictDocker, ["refused", "vm"])
         // The sandbox user is a macOS account, so `strict` is refused on Linux rather than run as the caller.
         let sandboxedOnLinux = [
-            await route(.shared, nil, on: onLinux), await route(.shared, .sandboxed, on: onLinux),
-            await route(.strict, .sandboxed, on: onLinux),
+            await route(.shared, nil, on: onLinux, macHost: false),
+            await route(.shared, .sandboxed, on: onLinux, macHost: false),
+            await route(.strict, .sandboxed, on: onLinux, macHost: false),
         ]
         XCTAssertEqual(sandboxedOnLinux, ["sandbox", "sandbox", "refused"])
         let machinesOnLinux = [
-            await route(.strict, nil, on: onLinux), await route(.shared, .tart, on: onLinux),
-            await route(.strict, .container, on: onLinux),
+            await route(.strict, nil, on: onLinux, macHost: false),
+            await route(.shared, .tart, on: onLinux, macHost: false),
+            await route(.strict, .container, on: onLinux, macHost: false),
         ]
         XCTAssertEqual(machinesOnLinux, ["refused", "refused", "refused"])
     }

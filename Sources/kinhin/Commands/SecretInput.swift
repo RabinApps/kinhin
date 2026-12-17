@@ -43,7 +43,7 @@ func readBoundedLine(limit: Int = maxSecretLineBytes, next: () -> UInt8?) -> Str
 /// terminal only, and again at the next save after a "no"; a script is told by the save message instead.
 func offerTokenEncryption(
     interactive: Bool = isatty(STDIN_FILENO) == 1 && isatty(STDOUT_FILENO) == 1,
-    needed: () -> Bool = { TokenEncryption.shouldOffer },
+    needed: () -> Bool = { TokenEncryption.shouldOffer() },
     answer: () -> String? = { readLine() },
     turnOn: () throws -> TokenEncryption.KeyPlace = { try TokenEncryption.turnOn() }
 ) {

@@ -155,12 +155,29 @@ function isolationNote(p, x, y, w, size = 15) {
   text(p, "How sandboxed tasks run →", x, y + size + 12, { size, color: K.a1, lh: size + 8, w });
 }
 
-// Under the install terminal (tm): the Softnet line, then the Linux preview. Returns the bottom edge.
-function installNotes(f, tm, x, w, size, align = "CENTER") {
-  const o = { size, lh: size + 8, w, align };
-  const a = rich(f, "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]", x, tm.y + tm.height + 16, { ...o, name: "Softnet" });
-  const b = rich(f, "**Also on Linux**, as a preview. [Set it up on Linux\u00a0→]", x, a.y + a.height + 8, { ...o, name: "Linux preview" });
-  return b.y + b.height;
+// The install terminal's tabs (website/index.md, setups): name, lines, the note under it. The page opens on the first.
+const CURL = "$ curl -fsSL …/install.sh | bash";
+const SETUPS = [
+  ["macOS", [CURL, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
+    "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]"],
+  ["Linux", [CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
+    "**Preview.** Needs Docker and a few packages first. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]"],
+  ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
+    "**Not tested yet.** WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]"],
+];
+const lineColor = (l) => (l[0] === "✓" ? K.a1 : l[0] === "#" ? "#8B93A7" : "#EAEEF6");
+// The terminal with one tab open and its note. Returns the bottom edge.
+function installTerminal(f, x, y, w, size, align = "CENTER", open = 0) {
+  const [name, lines, note] = SETUPS[open];
+  const tm = codeBlock(f, x, y, w, lines.map((l) => [l, lineColor(l)]), { tabs: SETUPS.map((s) => s[0]), open, name: `Install terminal / ${name}` });
+  const n = rich(f, note, x, tm.y + tm.height + 16, { size, lh: size + 8, w, align, name: "Install note" });
+  return n.y + n.height;
+}
+// The other tabs, open: a reference frame, not a page.
+function terminals(themeName) {
+  const f = pageFrame(`Home / Terminal tabs / ${themeName}`, 1440, 400, { grid: false });
+  const ends = SETUPS.map((_, i) => installTerminal(f, 40 + i * 460, 40, 440, 14.5, "LEFT", i));
+  f.resize(1440, Math.max(...ends) + 40); return f;
 }
 // Beside or above the isolation diagram: kicker, heading, what the diagram shows and a link. Returns the bottom edge.
 function isolationIntro(f, x, y, w, h, size) {
@@ -188,15 +205,7 @@ function desktop(themeName) {
   button(f, "Get started", x, top + 375, { primary: true, w: 140, h: 52 });
   button(f, "Why kinhin?", x + 154, top + 375, { w: 140, h: 52 });
 
-  const tm = codeBlock(f, x, top + 467, 550, [
-    ["$ curl -fsSL https://github.com/RabinApps/kinhin/releases", "#EAEEF6"],
-    ["  /latest/download/install.sh | bash", "#EAEEF6"],
-    ["$ kinhin setup repair tart", "#EAEEF6"],
-    ["$ kinhin config init && kinhin auth set", "#EAEEF6"],
-    ["$ kinhin image prepare && kinhin start", "#EAEEF6"],
-    ["✓ fleet online", K.a1],
-  ], { title: "up and running", glow: true, name: "Install terminal" });
-  installNotes(f, tm, x, 550, 14.5, "LEFT");
+  installTerminal(f, x, top + 467, 550, 14.5, "LEFT");
 
   const vy = fd.y + fd.height + 120, iy = vy + 1022, wy = iy + 578;
   // launch video
@@ -255,8 +264,7 @@ function mobile(themeName) {
   rich(f, INTRO, 20, 356, { size: 16, color: K.mut, lh: 25, w: 350 });
   button(f, "Get started", 20, 494, { primary: true, w: 350, h: 50 });
   button(f, "Why kinhin?", 20, 556, { w: 350, h: 50 });
-  const tm = codeBlock(f, 20, 646, 350, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin setup repair tart", "#EAEEF6"], ["$ kinhin config init && kinhin auth set", "#EAEEF6"], ["$ kinhin image prepare && kinhin start", "#EAEEF6"], ["✓ fleet online", K.a1]], { title: "up and running", glow: true });
-  const fy = installNotes(f, tm, 20, 350, 15) + 56;
+  const fy = installTerminal(f, 20, 646, 350, 15) + 56;
   const fd = fleetPanel(f, 20, fy, 350), vy = fd.y + fd.height + 80; // each section below starts from the one above it
   mono(f, "// LAUNCH VIDEO", 20, vy, { size: 12, color: K.a1, weight: 500, ls: 8 });
   text(f, "Rebuilt from your repo,\nevery release.", 20, vy + 24, { size: 28, weight: 700, ls: -2, w: 350, lh: 34 });
@@ -296,8 +304,7 @@ function tablet(themeName) {
   text(f, "on your own machine.", 0, 234, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, color: K.a1, name: "H1 b" });
   rich(f, INTRO, 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
   button(f, "Get started", 236, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 392, 470, { w: 140, h: 50 });
-  const tm = codeBlock(f, M, 560, IW, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin setup repair tart", "#EAEEF6"], ["$ kinhin config init && kinhin auth set", "#EAEEF6"], ["$ kinhin image prepare && kinhin start", "#EAEEF6"], ["✓ fleet online", K.a1]], { title: "up and running", glow: true, name: "Install terminal" });
-  const fy = installNotes(f, tm, M, IW, 16) + 56;
+  const fy = installTerminal(f, M, 560, IW, 16) + 56;
   const fd = fleetPanel(f, M, fy, IW), vy = fd.y + fd.height + 80, iy = vy + 690; // each section below starts from the one above it
   mono(f, "// LAUNCH VIDEO", M, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   text(f, "Rebuilt from your repo, every release.", M, vy + 28, { size: 36, weight: 700, ls: -2.5, w: IW });

@@ -45,15 +45,18 @@ public struct SandboxRequirements: Sendable {
     let shell: any ShellRunning
     /// Finds a program by name; nil when it is not installed.
     let locate: @Sendable (String) -> String?
-    var isMacOS = HostPlatform.hasMacRuntimes
+    /// Whether the host is a Mac (`sandbox-exec`) or a Linux host (bubblewrap), from the host it probes.
+    var isMacOS: Bool
     var userID = getuid()
 
     public init(
         shell: any ShellRunning = Shell(),
-        locate: @escaping @Sendable (String) -> String? = { Paths.findExecutable(named: $0) }
+        locate: @escaping @Sendable (String) -> String? = { Paths.findExecutable(named: $0) },
+        host: HostFacts = .current()
     ) {
         self.shell = shell
         self.locate = locate
+        self.isMacOS = host.os == .macOS
     }
 
     /// Every requirement with its verdict, and the tools when all of them pass.

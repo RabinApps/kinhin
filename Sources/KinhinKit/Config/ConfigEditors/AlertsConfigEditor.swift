@@ -53,8 +53,9 @@ public enum AlertsConfigEditor {
     /// Applies one edit to the file on disk and returns the written text. Nothing is written when the result does not
     /// validate (a duplicate name, a bad URL, switching alerts on with no webhook).
     @discardableResult
-    public static func apply(_ field: Field, to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { try replace(field, in: $0) }
+    public static func apply(_ field: Field, to url: URL = Paths.config, host: HostFacts = .current()) throws -> String
+    {
+        try ConfigFileEdit.apply(to: url, host: host) { try replace(field, in: $0) }
     }
 
     // MARK: - Text surgery

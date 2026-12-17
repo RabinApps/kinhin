@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// A made-up Mac for hostile live runs: a decoy home with a decoy SSH key, kinhin support directory and SwiftPM
 /// caches, decoy per-user temp and cache directories, and a work root. Everything is under one temporary directory;
@@ -14,9 +15,10 @@ struct SandboxHostileFixture {
     /// not on PATH).
     init() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
-        requirements = SandboxRequirements(locate: { name in
-            name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
-        })
+        requirements = SandboxRequirements(
+            locate: { name in
+                name == "srt" ? override ?? Paths.findExecutable(named: name) : Paths.findExecutable(named: name)
+            }, host: .macOS())
         let (checks, found) = try await requirements.probe()
         guard let found else { throw XCTSkip("sandbox requirements not installed: \(checks)") }
         tools = found
@@ -48,7 +50,7 @@ struct SandboxHostileFixture {
     var executor: SandboxTaskExecutor {
         let host = SandboxHost(
             home: url("home").path, darwinTemp: url("darwin-T").path, darwinCache: url("darwin-C").path,
-            supportDirectory: url("home/support").path)
+            supportDirectory: url("home/support").path, host: .macOS())
         return SandboxTaskExecutor(
             launcher: SrtLauncher(requirements: requirements, host: host), workRoot: url("work"))
     }

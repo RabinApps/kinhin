@@ -1,32 +1,32 @@
 import Foundation
 
 extension RuntimeID {
-    /// Whether this kind of host can run the pool at all. Linux hosts run Docker only: Tart and Apple `container`
-    /// need macOS, and host-mode runners download macOS agents.
-    public var runsOnThisHost: Bool { self == .docker || HostPlatform.hasMacRuntimes }
+    /// Whether a host with these facts can run this pool at all. Linux hosts run Docker only: Tart and Apple
+    /// `container` need macOS, and host-mode runners download macOS agents.
+    public func isAvailable(on host: HostFacts = .current()) -> Bool { self == .docker || host.os == .macOS }
 
-    /// The runtime for repos with no route when the config names none.
-    public static var platformDefault: RuntimeID { HostPlatform.hasMacRuntimes ? .tart : .docker }
+    /// The runtime for repos with no route when the config names none, on a host with these facts.
+    public static func platformDefault(on host: HostFacts = .current()) -> RuntimeID {
+        host.os == .macOS ? .tart : .docker
+    }
 }
 
 public enum HostPlatform {
     /// This host in a message: "on this Mac", "on this Linux host".
     public static var noun: String { noun(isMacOSHost: hasMacRuntimes) }
 
-    static func noun(isMacOSHost: Bool) -> String { isMacOSHost ? "Mac" : "Linux host" }
+    public static func noun(isMacOSHost: Bool) -> String { isMacOSHost ? "Mac" : "Linux host" }
 
     /// What runs a strict task here, in a message: "A runner VM cannot see…".
-    public static var taskRunner: String { hasMacRuntimes ? "runner VM" : "Docker container" }
+    public static var taskRunner: String { taskRunner(isMacOSHost: hasMacRuntimes) }
 
-    /// Whether this host is judged as a Mac. In a Linux debug build, `KINHIN_HOST_PLATFORM=macos` says yes, so the
-    /// tests of a Mac fleet's behaviour (with fake runtimes) run there too.
+    public static func taskRunner(isMacOSHost: Bool) -> String { isMacOSHost ? "runner VM" : "Docker container" }
+
+    /// Whether the machine this process runs on is a Mac. Only the default of `HostFacts.current()` and of the
+    /// `isMacOS` parameters reads it; code that is given a host uses that host instead.
     static var hasMacRuntimes: Bool {
         #if os(Linux)
-            #if DEBUG
-                return ProcessInfo.processInfo.environment["KINHIN_HOST_PLATFORM"] == "macos"
-            #else
-                return false
-            #endif
+            return false
         #else
             return true
         #endif

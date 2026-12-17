@@ -171,12 +171,12 @@ final class FleetEdgeTests: XCTestCase {
     func testResumeOverRPCLiftsAnAbandonedDrain() async {
         let engine = makeEngine(tart: FakeTart(), github: FakeGitHub(), ssh: FakeSSH())
 
-        _ = await Daemon.handle(RPCRequest(id: 1, method: .drain), engine: engine)
+        _ = await Daemon.handle(RPCRequest(id: 1, method: .drain), engine: engine, host: .macOS())
         var status = await engine.status()
         XCTAssertEqual(status.draining, true)
         XCTAssertNotNil(engine.runState.withLock { $0.drainHold?.expires }, "an RPC drain lapses if abandoned")
 
-        _ = await Daemon.handle(RPCRequest(id: 2, method: .resume), engine: engine)
+        _ = await Daemon.handle(RPCRequest(id: 2, method: .resume), engine: engine, host: .macOS())
         status = await engine.status()
         XCTAssertEqual(status.draining, false)
     }
@@ -191,14 +191,15 @@ final class FleetEdgeTests: XCTestCase {
             runner: TaskRunner(executor: executor, store: store, secrets: FakeTaskSecrets()))
         let ref = Daemon.EngineRef(engine)
 
-        _ = await Daemon.handle(RPCRequest(id: 1, method: .drain), engineRef: ref, tasks: scheduler)
+        _ = await Daemon.handle(RPCRequest(id: 1, method: .drain), engineRef: ref, tasks: scheduler, host: .macOS())
         try await scheduler.runNow("adhoc")
         XCTAssertTrue(executor.requests.isEmpty)
-        let response = await Daemon.handle(RPCRequest(id: 2, method: .status), engineRef: ref, tasks: scheduler)
+        let response = await Daemon.handle(
+            RPCRequest(id: 2, method: .status), engineRef: ref, tasks: scheduler, host: .macOS())
         let status = try JSONDecoder().decode(FleetStatus.self, from: XCTUnwrap(response.payload))
         XCTAssertEqual(status.runningTasks, 0)
 
-        _ = await Daemon.handle(RPCRequest(id: 3, method: .undrain), engineRef: ref, tasks: scheduler)
+        _ = await Daemon.handle(RPCRequest(id: 3, method: .undrain), engineRef: ref, tasks: scheduler, host: .macOS())
         await scheduler.tick()
         await scheduler.waitForRuns()
         XCTAssertEqual(executor.requests.count, 1)
@@ -213,17 +214,21 @@ final class FleetEdgeTests: XCTestCase {
             runner: TaskRunner(executor: executor, store: store, secrets: FakeTaskSecrets()))
         let ref = Daemon.EngineRef()
 
-        let idle = await Daemon.handle(RPCRequest(id: 1, method: .status), engineRef: ref, tasks: scheduler)
+        let idle = await Daemon.handle(
+            RPCRequest(id: 1, method: .status), engineRef: ref, tasks: scheduler, host: .macOS())
         XCTAssertFalse(idle.ok, "with nothing running the error stands")
 
         try await scheduler.runNow("adhoc")
-        let drain = await Daemon.handle(RPCRequest(id: 2, method: .drain), engineRef: ref, tasks: scheduler)
+        let drain = await Daemon.handle(
+            RPCRequest(id: 2, method: .drain), engineRef: ref, tasks: scheduler, host: .macOS())
         XCTAssertTrue(drain.ok)
-        let response = await Daemon.handle(RPCRequest(id: 3, method: .status), engineRef: ref, tasks: scheduler)
+        let response = await Daemon.handle(
+            RPCRequest(id: 3, method: .status), engineRef: ref, tasks: scheduler, host: .macOS())
         let status = try JSONDecoder().decode(FleetStatus.self, from: XCTUnwrap(response.payload))
         XCTAssertEqual(status.runningTasks, 1)
 
-        let cancel = await Daemon.handle(RPCRequest(id: 4, method: .cancelTasks), engineRef: ref, tasks: scheduler)
+        let cancel = await Daemon.handle(
+            RPCRequest(id: 4, method: .cancelTasks), engineRef: ref, tasks: scheduler, host: .macOS())
         XCTAssertTrue(cancel.ok)
         let left = await scheduler.runningCount
         XCTAssertEqual(left, 0)

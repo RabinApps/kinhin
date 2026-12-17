@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 /// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane and the setup
@@ -318,7 +319,7 @@ final class UICaptureTests: MainWindowTestCase {
         await waitForLoads()
         guard let runtimes = models.runtimesModel else { return }
         let tool = InstallableTool.docker
-        let options = RuntimeInstaller.options(for: tool)
+        let options = RuntimeInstaller.options(for: tool, host: .macOS())
         var sheets: [(String, AnyView)] = [
             ("sponsor", AnyView(SponsorSheet(close: {}))),
             ("workflow-test", AnyView(WorkflowTestView(model: WorkflowTestModel(), onClose: {}))),

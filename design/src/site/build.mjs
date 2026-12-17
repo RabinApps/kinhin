@@ -46,6 +46,7 @@ const PAGES = [
   ["more.js", 'notFoundMobile("dark")', "dark", "404 / Mobile / dark", 390],
   ["more.js", 'versionMobile("dark")', "dark", "Version banner / Mobile / dark", 390],
   ["tasks.js", 'mobile("dark")', "dark", "Tasks / Mobile / dark", 390],
+  ["home.js", 'terminals("dark")', "dark", "Home / Terminal tabs / dark", 1440],
 ];
 
 const filter = process.argv.slice(2);

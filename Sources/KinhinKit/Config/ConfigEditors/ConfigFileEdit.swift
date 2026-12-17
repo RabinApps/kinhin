@@ -8,9 +8,9 @@ enum ConfigFileEdit {
     /// Applies `edit` to the file's text and writes the result if it
     /// validates. Returns the written text.
     @discardableResult
-    static func apply(to url: URL, _ edit: (String) throws -> String) throws -> String {
+    static func apply(to url: URL, host: HostFacts, _ edit: (String) throws -> String) throws -> String {
         let updated = try edit(read(url))
-        try validate(updated)
+        try validate(updated, host: host)
         try updated.write(toFile: url.path, atomically: true, encoding: .utf8)
         return updated
     }
@@ -23,9 +23,9 @@ enum ConfigFileEdit {
 
     /// Throws `validation` (with the loader's message) when `yaml` isn't a
     /// config the engine would accept.
-    static func validate(_ yaml: String) throws {
+    static func validate(_ yaml: String, host: HostFacts) throws {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: host)
         } catch {
             throw ConfigEditError.validation(error.localizedDescription)
         }

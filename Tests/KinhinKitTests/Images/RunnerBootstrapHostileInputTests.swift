@@ -3,6 +3,12 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// Every forge's registration script is built from values an operator or a forge supplies (tokens, runner names,
 /// labels, URLs). Pushed through each generator, a hostile value must stay inert: the script parses, and the value
 /// only ever appears inside single quotes (where nothing expands). The mac registration flows are also run with
@@ -132,7 +138,8 @@ final class RunnerBootstrapHostileInputTests: XCTestCase {
             process.standardError = errors
             process.standardOutput = FileHandle.nullDevice
             try process.runWithClearSignalMask()
-            input.fileHandleForWriting.write(Data(script.utf8))
+            _ = signal(SIGPIPE, SIG_IGN)
+            try input.fileHandleForWriting.write(contentsOf: Data(script.utf8))
             try input.fileHandleForWriting.close()
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             process.waitForExit()

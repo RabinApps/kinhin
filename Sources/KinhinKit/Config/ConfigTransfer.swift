@@ -67,8 +67,10 @@ public enum ConfigTransfer {
 
     /// The export: the validated config with a header naming where it came from.
     /// Throws the loader's error for a config that would not import cleanly.
-    public static func export(configURL: URL = Paths.config, host: String, date: Date = Date()) throws -> String {
-        _ = try ConfigLoader.load(from: configURL)
+    public static func export(
+        configURL: URL = Paths.config, host: String, date: Date = Date(), facts: HostFacts = .current()
+    ) throws -> String {
+        _ = try ConfigLoader.load(from: configURL, host: facts)
         let yaml = stripHeader(try String(contentsOf: configURL, encoding: .utf8))
         let stamp = ISO8601DateFormatter().string(from: date)
         let header = [
@@ -87,18 +89,20 @@ public enum ConfigTransfer {
     public static func plan(
         incoming: String,
         configURL: URL = Paths.config,
+        host: HostFacts = .current(),
         tokenStored: (ForgeID, String) throws -> Bool = defaultTokenStored,
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) throws -> ImportPlan {
         let yaml = stripHeader(incoming)
-        let config = try ConfigLoader.parse(yaml)
+        let config = try ConfigLoader.parse(yaml, host: host)
         let current: String? =
             FileManager.default.fileExists(atPath: configURL.path)
             ? try String(contentsOf: configURL, encoding: .utf8) : nil
         var warnings: [String] = []
         if let tart = config.tartPath, !fileExists(tart) {
             warnings.append(
-                "tart_path \(tart) does not exist on this \(HostPlatform.noun); fix or remove it after the import")
+                "tart_path \(tart) does not exist on this \(HostPlatform.noun(isMacOSHost: host.os == .macOS)); fix or remove it after the import"
+            )
         }
         var accounts: [AccountStatus] = []
         var mayHaveToken: Set<String> = []
@@ -110,13 +114,13 @@ public enum ConfigTransfer {
             } catch {
                 mayHaveToken.insert(account.name)
                 warnings.append(
-                    "could not check \(KeychainTokenStore.place) for account \(account.name): \(error.localizedDescription)"
+                    "could not check \(KeychainTokenStore.place(on: host)) for account \(account.name): \(error.localizedDescription)"
                 )
             }
             accounts.append(AccountStatus(name: account.name, forge: account.forge, tokenStored: stored))
         }
         // A current config that does not parse has no accounts to compare with: every stored token then counts as new.
-        let currentConfig = current.flatMap { try? ConfigLoader.parse($0) }
+        let currentConfig = current.flatMap { try? ConfigLoader.parse($0, host: host) }
         warnings += redirectedTokens(config, current: currentConfig, mayHaveToken: mayHaveToken)
         return ImportPlan(
             yaml: yaml,

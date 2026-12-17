@@ -59,7 +59,8 @@ final class ContainerKernelTests: XCTestCase {
             host: HostResources(logicalCores: 10, memoryGB: 64, freeDiskGB: 120, arm64: true),
             clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [], config: .loaded(cfg),
             accountTokensStored: ["github": true],
-            containerHealth: .ready, containerImages: ["kinhin-ci-linux"], containerKernelInstalled: kernel
+            containerHealth: .ready, containerImages: ["kinhin-ci-linux"], containerKernelInstalled: kernel,
+            hostOS: .macOS
         ).compute()
     }
 

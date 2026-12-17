@@ -47,7 +47,7 @@ final class DoctorReportTests: XCTestCase {
         containerImages: ImageInventory.RuntimeImages? = nil
     ) -> DoctorReportBuilder {
         DoctorReportBuilder(
-            host: host,
+            host: host, hostOS: .macOS,
             clt: clt,
             tartHealth: tartHealth,
             tartList: [
@@ -125,7 +125,7 @@ final class DoctorReportTests: XCTestCase {
         let macOS26 = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
         func build(installed: Bool) async -> DoctorReport {
             await DoctorReportBuilder(
-                host: host, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
+                host: host, hostOS: .macOS, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
                 config: .loaded(Self.config()), authLoad: { _ in nil }, dockerInstalled: installed, osVersion: macOS26
             ).build()
         }
@@ -237,7 +237,7 @@ final class DoctorReportTests: XCTestCase {
         var local = Self.config()
         local.baseImage = "sequoia-scratch"
         let localBuilder = DoctorReportBuilder(
-            host: host, clt: .ok(version: "26.6"), tartHealth: .healthy,
+            host: host, hostOS: .macOS, clt: .ok(version: "26.6"), tartHealth: .healthy,
             tartList: [TartVM(name: "sequoia-scratch", source: "anywhere", status: "stopped")],
             config: .loaded(local), authLoad: { _ in "ghp_x" })
         let localReport = await localBuilder.build()
@@ -487,7 +487,7 @@ final class DoctorReportTests: XCTestCase {
     /// a missing account token and the capacity all come from the report.
     func testPlainTextRendersTheSharedReport() async {
         let report = await builder(config: Self.config(), tartHealth: .killedOnLaunch).build()
-        let text = report.plainText
+        let text = report.plainText(on: .macOS)
         XCTAssertTrue(text.hasPrefix("kinhin doctor"), text)
         XCTAssertTrue(text.contains("tart:       INSTALLED BUT KILLED ON LAUNCH ✗"), text)
         XCTAssertTrue(text.contains("tok github: no token stored — run: kinhin auth set --account github"), text)
@@ -517,7 +517,8 @@ final class DoctorReportTests: XCTestCase {
     func testUnparseableOrTemplateConfigStillGetsThePathLine() async {
         for scenario in [ConfigScenario.invalid, .template] {
             let text = await DoctorReportBuilder(
-                host: host, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [], config: scenario,
+                host: host, hostOS: .macOS, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
+                config: scenario,
                 authLoad: { _ in nil }, accountLoad: { _, _ in nil }
             ).buildPlainText()
             XCTAssertTrue(text.contains("  config:     \(Paths.config.path)"), "\(scenario): \(text)")

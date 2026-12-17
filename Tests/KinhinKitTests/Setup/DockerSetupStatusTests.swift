@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Covers the Docker rows of the setup checklist: config-gated appearance
 /// (rows only when `docker:` is set), the daemon health states with their fix
@@ -38,7 +39,7 @@ final class DockerSetupStatusTests: XCTestCase {
             accountTokensStored: ["github": true],
             dockerHealth: dockerHealth,
             dockerImages: dockerImages,
-            dockerImageArchitecture: dockerImageArchitecture
+            dockerImageArchitecture: dockerImageArchitecture, hostOS: .macOS
         )
     }
 

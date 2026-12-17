@@ -2,6 +2,12 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// `kinhin` marks itself restricted, which hides its environment from other processes of the same user.
 final class ProcessHardeningTests: XCTestCase {
     func testMarkingSetsTheRestrictedFlag() throws {
@@ -113,7 +119,8 @@ final class ProcessHardeningTests: XCTestCase {
             // An answer shows it is past startup. The padding fills the server's 64 KiB read, so it answers while stdin
             // stays open.
             let ping = #"{"jsonrpc":"2.0","id":1,"method":"ping"}"# + "\n"
-            input.fileHandleForWriting.write(Data((ping + String(repeating: " ", count: 65_536)).utf8))
+            _ = signal(SIGPIPE, SIG_IGN)
+            try input.fileHandleForWriting.write(contentsOf: Data((ping + String(repeating: " ", count: 65_536)).utf8))
             XCTAssertFalse(output.fileHandleForReading.availableData.isEmpty)
             let seen = procargs(of: process.processIdentifier)
             XCTAssertTrue(seen.contains("mcp"), "positive control: the arguments are readable")

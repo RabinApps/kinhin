@@ -24,6 +24,6 @@ final class TokenEncryptionPromptTests: XCTestCase {
     func testAsksOnlyAtATerminalAndWhenThereIsNoKey() {
         XCTAssertFalse(turnsOn("y", interactive: false))
         XCTAssertFalse(turnsOn("y", needed: false))
-        XCTAssertFalse(TokenEncryption.shouldOffer, "a Mac has a Keychain")
+        XCTAssertFalse(TokenEncryption.shouldOffer(on: .macOS()), "a Mac has a Keychain")
     }
 }

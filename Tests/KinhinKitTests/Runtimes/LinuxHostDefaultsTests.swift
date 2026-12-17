@@ -3,16 +3,12 @@
 
     @testable import KinhinKit
 
-    /// What kinhin decides by itself on a Linux host, with no platform named. The full Linux test run is judged as a Mac
-    /// (`KINHIN_HOST_PLATFORM=macos`), so `scripts/linux-test.sh --linux-host` runs these without it.
+    /// What kinhin decides by itself on a Linux host, with no platform named. These read the real host's defaults, so
+    /// they run on a Linux host only; `scripts/linux-test.sh --linux-host` runs them.
     final class LinuxHostDefaultsTests: XCTestCase {
-        override func setUpWithError() throws {
-            try XCTSkipIf(HostPlatform.hasMacRuntimes, "judged as a Mac: KINHIN_HOST_PLATFORM=macos")
-        }
-
         func testOnlyDockerRunsHere() {
-            XCTAssertEqual(RuntimeID.platformDefault, .docker)
-            XCTAssertEqual(RuntimeID.allCases.filter(\.runsOnThisHost), [.docker])
+            XCTAssertEqual(RuntimeID.platformDefault(), .docker)
+            XCTAssertEqual(RuntimeID.allCases.filter { $0.isAvailable() }, [.docker])
             XCTAssertFalse(DockerRuntime(image: "i").isMacOSHost)
         }
 
@@ -34,7 +30,7 @@
                 TaskDefinition(name: "t", run: "true", isolation: .none).runsIn, LocalWorkflowRunner.isolationNotice,
                 TaskInstanceSlots.explanation(of: .total(running: 1, limit: 1)),
                 TaskRuntimeProblem.noRoom(bindingConstraint: "cpu").englishDescription,
-                TaskError.isolationUnavailable(.strict).localizedDescription,
+                TaskError.isolationUnavailable(.strict, isMacOSHost: false).localizedDescription,
             ]
             for message in messages {
                 XCTAssertTrue(message.contains("this Linux host"), message)

@@ -11,10 +11,10 @@ public enum ConfigEditor {
     /// Writes the edited YAML if (and only if) it parses cleanly. Returns
     /// the text that was written (identical to the input on success).
     @discardableResult
-    public static func save(_ yaml: String, to url: URL = Paths.config) throws -> String {
+    public static func save(_ yaml: String, to url: URL = Paths.config, host: HostFacts = .current()) throws -> String {
         _ = try ConfigFileEdit.read(url)
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: host)
         } catch {
             throw ConfigEditError.rejected(error.localizedDescription)
         }

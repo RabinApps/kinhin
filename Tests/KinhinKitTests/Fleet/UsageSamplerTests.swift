@@ -207,12 +207,12 @@ final class UsageSamplerTests: XCTestCase {
             config: makeTestConfig(), github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(),
             ssh: FakeSSH(), host: testHost)
         // No payload: the full status, as older clients ask.
-        let plain = await Daemon.handle(RPCRequest(id: 1, method: .status), engine: engine)
+        let plain = await Daemon.handle(RPCRequest(id: 1, method: .status), engine: engine, host: .macOS())
         XCTAssertTrue(plain.ok)
         let lean = await Daemon.handle(
             RPCRequest(
                 id: 2, method: .status, payload: try JSONEncoder().encode(Daemon.StatusRequest(includeUsage: false))),
-            engine: engine)
+            engine: engine, host: .macOS())
         XCTAssertTrue(lean.ok)
         let leanStatus = try JSONDecoder().decode(FleetStatus.self, from: try XCTUnwrap(lean.payload))
         XCTAssertNil(leanStatus.host)

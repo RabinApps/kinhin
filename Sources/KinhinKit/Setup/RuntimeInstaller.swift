@@ -105,7 +105,7 @@ public enum RuntimeInstaller {
     public static var brewPath: String? { Paths.findExecutable(named: "brew") }
 
     /// Install options for a tool, best first.
-    public static func options(for tool: InstallableTool) -> [InstallOption] {
+    public static func options(for tool: InstallableTool, host: HostFacts = .current()) -> [InstallOption] {
         switch tool {
         case .tart:
             let repair = TartHealthProbe.repairs(for: .missing)[0]
@@ -135,7 +135,7 @@ public enum RuntimeInstaller {
                     manualURL: URL(string: "https://github.com/apple/container/releases")
                 )
             ]
-        case .docker where !RuntimeID.tart.runsOnThisHost:
+        case .docker where !RuntimeID.tart.isAvailable(on: host):
             return [
                 InstallOption(
                     id: "docker-engine",
@@ -187,7 +187,7 @@ public enum RuntimeInstaller {
             }
             return first
         }
-        let all = options(for: tool)
+        let all = options(for: tool, host: host)
         guard let known = all.first(where: { $0.method == method }) else {
             throw RuntimeInstallerError.unknownMethod(method: method, tool: tool, valid: all.map(\.method))
         }

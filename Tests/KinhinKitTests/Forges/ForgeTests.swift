@@ -630,7 +630,7 @@ final class ForgeTests: XCTestCase {
                 labels: ["macos:host"]
             labels: ["self-hosted"]
             """
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertEqual(cfg.gitea?.instance, "https://gitea.example.com")
         XCTAssertEqual(cfg.gitea?.scope, "acme")
         XCTAssertEqual(cfg.gitea?.labels, ["macos:host"])
@@ -645,7 +645,7 @@ final class ForgeTests: XCTestCase {
                     forge: gitea
                     scope: "acme"
                 labels: ["self-hosted"]
-                """), "missing instance must be rejected")
+                """, host: .macOS()), "missing instance must be rejected")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -655,7 +655,7 @@ final class ForgeTests: XCTestCase {
                     instance: "not a url"
                     scope: "acme"
                 labels: ["self-hosted"]
-                """), "non-URL instance must be rejected")
+                """, host: .macOS()), "non-URL instance must be rejected")
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -665,12 +665,13 @@ final class ForgeTests: XCTestCase {
                     instance: "https://gitea.example.com"
                     scope: "a/b/c"
                 labels: ["self-hosted"]
-                """), "invalid scope must be rejected")
+                """, host: .macOS()), "invalid scope must be rejected")
     }
 
     func testConfigWithoutGiteaSectionParsesCleanly() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"self-hosted\"]")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [\"self-hosted\"]",
+            host: .macOS())
         XCTAssertNil(cfg.gitea)
     }
 

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class SandboxPolicyTests: XCTestCase {
     private let host = SandboxHost.mac()
