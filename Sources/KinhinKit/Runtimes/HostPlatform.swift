@@ -17,9 +17,7 @@ public enum HostPlatform {
 
     public static func noun(isMacOSHost: Bool) -> String { isMacOSHost ? "Mac" : "Linux host" }
 
-    /// What runs a strict task here, in a message: "A runner VM cannot see…".
-    public static var taskRunner: String { taskRunner(isMacOSHost: hasMacRuntimes) }
-
+    /// What runs a strict task on a host, in a message: "A runner VM cannot see…".
     public static func taskRunner(isMacOSHost: Bool) -> String { isMacOSHost ? "runner VM" : "Docker container" }
 
     /// Whether the machine this process runs on is a Mac. Only the default of `HostFacts.current()` and of the
