@@ -13,12 +13,14 @@ every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure De
 
 ## Requirements
 
-- Apple Silicon and macOS 15 or newer (Intel is unsupported).
+- Apple Silicon (Intel is unsupported) and macOS 26 or newer, which Tart and Apple container need. kinhin itself runs on
+  macOS 15, where Linux jobs can run in Docker with `isolation: shared`.
 - About 60 GB free disk and at least 16 GB RAM. An 8 GB Mac should use Linux containers only.
 - A forge token (see the `kinhin-configure` skill).
 - Tart, for macOS VMs, and Softnet, which the default `isolation: strict` needs for every Tart VM.
 
-Check the machine first: `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 15 or newer.
+Check the machine first: `uname -m` must print `arm64`, and `sw_vers -productVersion` must be 26 or newer
+(15 is enough for Linux jobs in Docker).
 
 ## 1. Install Tart and Softnet
 

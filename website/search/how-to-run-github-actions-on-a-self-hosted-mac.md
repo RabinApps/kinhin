@@ -15,7 +15,7 @@ changes by one line: `runs-on`.
 
 ## What you need
 
-- An Apple Silicon Mac on macOS 15 or later, with about 60 GB of free disk. [Hardware and sizing](/guide/hardware) shows how
+- An Apple Silicon Mac on macOS 26 or later, which Tart VMs need, with about 60 GB of free disk. [Hardware and sizing](/guide/hardware) shows how
   much fleet a given Mac can run.
 - A GitHub token for the repository or organization, with the permissions listed under [GitHub in Forge support](/guide/forges#github).
 
