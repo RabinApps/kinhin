@@ -4,12 +4,8 @@ import XCTest
 @testable import KinhinTestSupport
 
 final class HostFactsTests: XCTestCase {
-    func testCurrentReportsThisBinaryOS() {
-        #if os(macOS)
-            XCTAssertEqual(HostFacts.current().os, .macOS)
-        #else
-            XCTAssertEqual(HostFacts.current().os, .linux)
-        #endif
+    func testCurrentReportsThisHostOS() {
+        XCTAssertEqual(HostFacts.current().os, HostOS.current)
     }
 
     func testMacFixtureCarriesVersionAndArchitecture() {

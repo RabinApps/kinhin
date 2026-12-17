@@ -50,7 +50,7 @@ extension KinhinConfig {
         }
 
         public init(
-            defaultRuntime: RuntimeID = .platformDefault, budget: [String: Double] = [:], routes: [Route] = [],
+            defaultRuntime: RuntimeID = .platformDefault(), budget: [String: Double] = [:], routes: [Route] = [],
             tartEnabled: Bool = RuntimeID.tart.runsOnThisHost, borrowIdle: Bool = false
         ) {
             self.borrowIdle = borrowIdle

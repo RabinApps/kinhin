@@ -75,7 +75,9 @@ public struct ConfigLoader {
         return config
     }
 
-    public static func parse(_ yaml: String) throws -> KinhinConfig {
+    /// Parses and validates a config as it would load on `host`. Pools the host cannot run are rejected or
+    /// defaulted from its facts, not from the machine the code runs on.
+    public static func parse(_ yaml: String, host: HostFacts = .current()) throws -> KinhinConfig {
         let partial = try Self.decode(yaml)
         try rejectRemovedKeys(partial)
         try checkSchema(partial, yaml: yaml)
@@ -109,9 +111,9 @@ public struct ConfigLoader {
         cfg.container = try partial.container.map(parseContainer)
         cfg.docker = try partial.docker.map(parseDocker)
         if let runtimes = partial.runtimes {
-            cfg.runtimes = try parseRuntimes(runtimes, container: cfg.container, docker: cfg.docker)
+            cfg.runtimes = try parseRuntimes(runtimes, container: cfg.container, docker: cfg.docker, host: host)
         }
-        try applyHostRuntimes(&cfg)
+        try applyHostRuntimes(&cfg, host: host)
         try parseReserve(partial.reserve, into: &cfg)
         if let healing = partial.healing { cfg.healing = try parseHealing(healing) }
         if let telemetry = partial.telemetry { cfg.telemetry = try parseTelemetry(telemetry) }

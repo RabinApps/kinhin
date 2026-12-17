@@ -5,14 +5,8 @@ public enum HostOS: Sendable, Equatable {
     case macOS
     case linux
 
-    /// The OS this binary runs on.
-    public static var current: HostOS {
-        #if os(macOS)
-            return .macOS
-        #else
-            return .linux
-        #endif
-    }
+    /// The OS of this machine. A Linux debug build can say macOS through the interim hook in `HostPlatform`.
+    public static var current: HostOS { HostPlatform.hasMacRuntimes ? .macOS : .linux }
 }
 
 /// The CPU architecture of a host.

@@ -33,7 +33,7 @@ public enum RuntimesConfigEditor {
             return id
         }
         return KinhinConfig.RuntimeConfig(
-            defaultRuntime: try rt.default.map(resolve) ?? .platformDefault,
+            defaultRuntime: try rt.default.map(resolve) ?? .platformDefault(),
             budget: rt.budget ?? [:],
             routes: try (rt.routes ?? []).compactMap { route in
                 guard let pattern = route.pattern, let name = route.runtime else { return nil }
