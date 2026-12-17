@@ -66,9 +66,9 @@ public struct InstallOption: Identifiable, Equatable, Sendable {
 }
 
 /// Tool output is mostly noise (Homebrew prints auto-update chatter first and
-/// the real error last). Keep the lines that say what went wrong.
+/// the real error last). Keep the lines that say what went wrong, masked before they are cut.
 func summarize(_ output: String) -> String {
-    let lines = output.split(whereSeparator: \.isNewline)
+    let lines = LogRedactor.redact(output).split(whereSeparator: \.isNewline)
         .map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { !$0.isEmpty }
     let errors = lines.filter { $0.lowercased().hasPrefix("error") || $0.lowercased().contains("error:") }

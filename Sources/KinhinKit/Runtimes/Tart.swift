@@ -39,7 +39,7 @@ public enum TartError: LocalizedError {
             return
                 "tart not found at '\(path)'. Install it with: \(TartHealthProbe.installCommand)"
         case .commandFailed(let what, let stderr):
-            return "tart \(what) failed: \(stderr.prefix(400))"
+            return "tart \(what) failed: \(LogRedactor.head(stderr, limit: 400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
         case .hostKeyNotPinned(let vm):

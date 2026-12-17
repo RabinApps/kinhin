@@ -226,7 +226,7 @@ extension ImagePreparer {
         if let label = step.outputLabel {
             // Audit trail: the tail of the script's stdout (version prints
             // etc.) lands in the log, recording what went into this image.
-            let tail = String(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400))
+            let tail = LogRedactor.tail(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), limit: 400)
             if !tail.isEmpty { Log.info("image", label + tail) }
         }
         Log.info("image", step.doneMessage)

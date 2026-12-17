@@ -134,7 +134,7 @@ public struct TartHealthProbe {
         let detail = !result.stderr.isEmpty ? result.stderr : result.stdout
         let trimmed = detail.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "exited with code \(result.exitCode)" }
-        return "exited with code \(result.exitCode): \(String(trimmed.prefix(200)))"
+        return "exited with code \(result.exitCode): \(LogRedactor.head(trimmed, limit: 200))"
     }
 
     /// Scans the unified log for an AMFI / code-signature kill of tart.
