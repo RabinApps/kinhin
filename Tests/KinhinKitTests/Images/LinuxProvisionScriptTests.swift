@@ -207,7 +207,7 @@ final class LinuxProvisionScriptTests: XCTestCase {
             docker:
               image: kinhin-ci-docker
               provision_script: "~/docker.sh"
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.provisionScript, "~/mac.sh")
         XCTAssertEqual(cfg.container?.provisionScript, "~/container.sh")
         XCTAssertEqual(cfg.docker?.provisionScript, "~/docker.sh")
@@ -224,7 +224,7 @@ final class LinuxProvisionScriptTests: XCTestCase {
                 docker:
                   image: kinhin-ci-docker
                   provision_script: "  "
-                """))
+                """, host: .macOS()))
     }
 
     // MARK: - ImageBuildService wiring

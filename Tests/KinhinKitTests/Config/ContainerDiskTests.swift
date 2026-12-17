@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `disk_gb` on `container:` and on each `container.pools:` entry: the planning footprint an Apple container
 /// runner is expected to use. It sizes nothing, so these tests pin the parsing and the precedence the scaler plans
@@ -26,7 +27,7 @@ final class ContainerDiskTests: XCTestCase {
         """
 
     private func parse(_ body: String) throws -> KinhinConfig {
-        try ConfigLoader.parse(Self.head + body)
+        try ConfigLoader.parse(Self.head + body, host: .macOS())
     }
 
     private func invalidMessage(_ body: String, file: StaticString = #filePath, line: UInt = #line) -> String {

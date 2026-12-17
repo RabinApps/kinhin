@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `min_idle` (idle registered runners per pool and per Tart image): parsing, defaults, the bounds the loader
 /// enforces, and the editors that rewrite whole sections keeping it.
@@ -15,7 +16,7 @@ final class MinIdleConfigTests: XCTestCase {
 
     private func invalidMessage(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: .macOS())
             XCTFail("expected a ConfigError", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -31,7 +32,7 @@ final class MinIdleConfigTests: XCTestCase {
     func testDefaultsToOffEverywhere() throws {
         let cfg = try ConfigLoader.parse(
             "\(Self.head)\nimages:\n  - name: xcode\n    labels: [xcode]\n"
-                + "container:\n  image: kinhin-ci-linux\ndocker:\n  image: kinhin-ci-linux\n")
+                + "container:\n  image: kinhin-ci-linux\ndocker:\n  image: kinhin-ci-linux\n", host: .macOS())
         XCTAssertEqual(cfg.imageMinIdle, 0)
         XCTAssertEqual(cfg.images.first?.minIdle, 0)
         XCTAssertEqual(cfg.container?.minIdle, 0)
@@ -54,7 +55,7 @@ final class MinIdleConfigTests: XCTestCase {
             docker:
               image: kinhin-ci-linux
               min_idle: 3
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.imageMinIdle, 1)
         XCTAssertEqual(cfg.images.first?.minIdle, 1)
         XCTAssertEqual(cfg.container?.minIdle, 2)
@@ -76,12 +77,12 @@ final class MinIdleConfigTests: XCTestCase {
     }
 
     func testTheStarterTemplateStillParses() throws {
-        XCTAssertEqual(try ConfigLoader.parse(ConfigLoader.template()).imageMinIdle, 0)
+        XCTAssertEqual(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()).imageMinIdle, 0)
     }
 
     func testTheSynthesizedDefaultImageEntryCarriesNoFloor() throws {
         // image_labels synthesizes an images-style entry for `image:`; its floor stays the top-level key.
-        let cfg = try ConfigLoader.parse("\(Self.head)\nimage_labels: [mac]\nimage_min_idle: 1\n")
+        let cfg = try ConfigLoader.parse("\(Self.head)\nimage_labels: [mac]\nimage_min_idle: 1\n", host: .macOS())
         XCTAssertEqual(cfg.effectiveImages().first { $0.name == cfg.image }?.minIdle, 0)
         XCTAssertEqual(cfg.imageMinIdle, 1)
     }
@@ -154,7 +155,7 @@ final class MinIdleConfigTests: XCTestCase {
             "\(Self.head)\nmax_runners: 10\n"
                 + "images:\n  - name: macos-27\n    labels: [macos]\n    min_idle: 2\n"
                 + "  - name: linux\n    base_image: \"\(TartBaseImage.defaultLinuxReference)\"\n"
-                + "    labels: [linux]\n    min_idle: 2\n")
+                + "    labels: [linux]\n    min_idle: 2\n", host: .macOS())
         XCTAssertEqual(cfg.images.map(\.minIdle), [2, 2])
     }
 

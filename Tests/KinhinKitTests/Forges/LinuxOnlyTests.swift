@@ -13,9 +13,8 @@ final class LinuxOnlyTests: XCTestCase {
         labels: [a]
         docker:
           image: "kinhin-ci-linux"
-        """)
-#if os(macOS)
-    // A Mac-only config is refused on a Linux host, so this fixture exists only where the Mac rules apply.
+        """, host: .linux)
+    // A Mac-only config is refused on a Linux host, so it is parsed as a Mac here.
     private let macOnly = try! ConfigLoader.parse(
         """
         accounts:
@@ -23,14 +22,11 @@ final class LinuxOnlyTests: XCTestCase {
             forge: github
             scope: "acme/widgets"
         labels: [a]
-        """)
-#endif
+        """, host: .macOS())
 
     func testHasLinuxRuntime() {
         XCTAssertTrue(linux.hasLinuxRuntime)
-#if os(macOS)
         XCTAssertFalse(macOnly.hasLinuxRuntime)
-#endif
     }
 
     func testLinuxOnlyEngineRunsWithoutTart() async throws {
@@ -57,20 +53,19 @@ final class LinuxOnlyTests: XCTestCase {
             clt: .ok(version: "15"), tartHealth: .missing, tartList: [], config: .loaded(linux),
             // Keyed by account NAME ("github"), not forge — an unlisted
             // account falls back to probing the real Keychain.
-            accountTokensStored: ["github": true], dockerHealth: .ready, dockerImages: ["kinhin-ci-linux"]
+            accountTokensStored: ["github": true], dockerHealth: .ready, dockerImages: ["kinhin-ci-linux"],
+            hostOS: .linux
         ).compute()
-        XCTAssertFalse(status.checks.first { $0.id == "tart" }!.ok, "tart itself is still reported as missing")
+        XCTAssertNil(status.checks.first { $0.id == "tart" }, "a Linux host has no tart row at all")
         XCTAssertTrue(
             status.ready, "but it no longer blocks a Linux-only fleet: \(status.checks.filter { !$0.ok }.map(\.id))")
     }
 
-#if os(macOS)
     func testChecklistStillNeedsTartForAMacOnlyConfig() async {
         let status = await SetupStatusComputer(
             clt: .ok(version: "15"), tartHealth: .missing, tartList: [], config: .loaded(macOnly),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         ).compute()
         XCTAssertFalse(status.ready)
     }
-#endif
 }

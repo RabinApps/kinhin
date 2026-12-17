@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Whole-catalog invariants: every entry must be usable on the platforms it
 /// claims, so a macOS-only Homebrew tool can't silently vanish from Linux
@@ -19,7 +20,7 @@ final class ToolchainCatalogInvariantTests: XCTestCase {
             projects:
               - pattern: acme/widgets
                 toolchains: {specs: [\(specList)], stacks: [\(stackList)]}
-            """)
+            """, host: .macOS())
         return try XCTUnwrap(cfg.projects[0].toolchains)
     }
 

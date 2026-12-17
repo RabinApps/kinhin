@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `docker:` on `container:` and on each pool as `true` / `false` or `{ cache: false }`: the Docker Hub cache is on
 /// whenever Docker is, pools inherit the section's whole `docker:` value, and every editor that rewrites the section
@@ -19,12 +20,12 @@ final class ContainerDockerCacheConfigTests: XCTestCase {
         """
 
     private func container(_ keys: String) throws -> KinhinConfig.ContainerConfig {
-        try XCTUnwrap(ConfigLoader.parse(Self.head + keys).container)
+        try XCTUnwrap(ConfigLoader.parse(Self.head + keys, host: .macOS()).container)
     }
 
     private func invalidMessage(_ keys: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(Self.head + keys)
+            _ = try ConfigLoader.parse(Self.head + keys, host: .macOS())
             XCTFail("expected a ConfigError for:\n\(keys)", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -167,7 +168,7 @@ final class ContainerDockerCacheConfigTests: XCTestCase {
         var edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
         edited.cpus = 6
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let section = try XCTUnwrap(ConfigLoader.parse(rewritten).container)
+        let section = try XCTUnwrap(ConfigLoader.parse(rewritten, host: .macOS()).container)
         XCTAssertEqual(section.cpus, 6)
         XCTAssertTrue(section.docker, rewritten)
         XCTAssertFalse(section.dockerCache, rewritten)
@@ -214,7 +215,7 @@ final class ContainerDockerCacheConfigTests: XCTestCase {
     }
 
     func testTheStarterTemplateMentionsTheCache() throws {
-        XCTAssertNil(try ConfigLoader.parse(ConfigLoader.template()).container)
-        XCTAssertTrue(ConfigLoader.template().contains("docker: { cache: false }"))
+        XCTAssertNil(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()).container)
+        XCTAssertTrue(ConfigLoader.template(host: .macOS()).contains("docker: { cache: false }"))
     }
 }

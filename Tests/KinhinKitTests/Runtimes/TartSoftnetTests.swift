@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class TartSoftnetTests: XCTestCase {
     func testSoftnetFlagIsAddedOnlyWhenRequested() {
@@ -18,9 +19,9 @@ final class TartSoftnetTests: XCTestCase {
     }
 
     func testConfigKeyParses() throws {
-        let on = try ConfigLoader.parse("tart_softnet: true\n")
+        let on = try ConfigLoader.parse("tart_softnet: true\n", host: .macOS())
         XCTAssertEqual(on.tartSoftnet, true)
-        XCTAssertNil(try ConfigLoader.parse("labels: [macos]\n").tartSoftnet, "off unless asked for")
+        XCTAssertNil(try ConfigLoader.parse("labels: [macos]\n", host: .macOS()).tartSoftnet, "off unless asked for")
     }
 }
 

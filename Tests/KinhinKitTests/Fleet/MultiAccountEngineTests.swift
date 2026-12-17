@@ -19,7 +19,7 @@ final class MultiAccountEngineTests: XCTestCase {
             labels: [kinhin]
             poll_interval: 5
 
-            """)
+            """, host: .macOS())
     }
 
     /// One `FakeGitHub` per token, so each account's traffic is observable.
@@ -153,7 +153,7 @@ final class MultiAccountEngineTests: XCTestCase {
             labels: [kinhin]
             poll_interval: 5
 
-            """)
+            """, host: .macOS())
         let seen = Locked<[String: String?]>([:])
         let engine = FleetEngine(
             config: config, pat: "legacy", tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),

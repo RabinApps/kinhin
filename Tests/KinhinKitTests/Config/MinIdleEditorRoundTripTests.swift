@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The scalar `min_idle` family through the editors: each value lands in its own key, comments survive, and a
 /// combination the loader rejects never reaches the disk.
@@ -87,7 +88,7 @@ final class MinIdleEditorRoundTripTests: XCTestCase {
         ] {
             XCTAssertTrue(written.contains(comment), "\(comment) was dropped")
         }
-        XCTAssertEqual(try ConfigLoader.parse(written).docker?.minIdle, 1)
+        XCTAssertEqual(try ConfigLoader.parse(written, host: .macOS()).docker?.minIdle, 1)
     }
 
     func testAnEditedKeyKeepsItsTrailingComment() throws {

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// #107: a duplicate image name says which key already has it and how to fix it, and a config that leaves `image:`
 /// out is told the default it gets (`ConfigLoader.notes`) instead of getting `tahoe-base` silently.
@@ -16,7 +17,7 @@ final class ImageNameMessagesTests: XCTestCase {
 
     private func message(_ yaml: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(Self.head + yaml)
+            _ = try ConfigLoader.parse(Self.head + yaml, host: .macOS())
             XCTFail("expected a ConfigError for:\n\(yaml)", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {

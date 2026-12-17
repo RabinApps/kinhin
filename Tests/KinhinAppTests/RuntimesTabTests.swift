@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 @MainActor
@@ -165,7 +166,7 @@ final class RuntimesTabTests: XCTestCase {
         var text = try String(contentsOf: model.configURL, encoding: .utf8)
         XCTAssertTrue(text.contains("enabled: false"), text)
         XCTAssertTrue(text.contains("max_slots: 3"), "switching off keeps the section's settings")
-        XCTAssertEqual(try ConfigLoader.parse(text).docker?.enabled, false)
+        XCTAssertEqual(try ConfigLoader.parse(text, host: .macOS()).docker?.enabled, false)
 
         model.setPoolEnabled(.docker, true)
         text = try String(contentsOf: model.configURL, encoding: .utf8)

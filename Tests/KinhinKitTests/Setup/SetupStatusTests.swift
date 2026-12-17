@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Locks the setup-status contract: `kinhin setup-status` and the menu bar
 /// setup window must always agree, because both consume SetupStatusComputer.
@@ -44,7 +45,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
 
@@ -69,7 +70,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .missing,
             tartList: [],
             config: .missing,
-            accountTokensStored: ["github": false]
+            accountTokensStored: ["github": false], hostOS: .macOS
         )
         let status = await computer.compute()
 
@@ -114,7 +115,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .killedOnLaunch,
             tartList: [],
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let rollback = status.checks.first { $0.id == "tart-rollback" }
@@ -132,7 +133,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "other-image"), vm(name: "tahoe-base")],
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let image = status.checks.first { $0.id == "image" }
@@ -146,7 +147,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "unrelated")],
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let image = status.checks.first { $0.id == "image" }
@@ -161,7 +162,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .broken("segfault"),
             tartList: nil,
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let image = status.checks.first { $0.id == "image" }
@@ -185,7 +186,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: nil,
             config: .loaded(cfg),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let image = await computer.compute().checks.first { $0.id == "image" }
         XCTAssertEqual(image?.ok, false)
@@ -199,7 +200,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .missing,
             tartList: [],
             config: .missing,
-            accountTokensStored: ["github": false]
+            accountTokensStored: ["github": false], hostOS: .macOS
         )
         let status = await computer.compute()
         XCTAssertEqual(status.checks.first { $0.id == "arch" }?.ok, false)
@@ -227,7 +228,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .invalid,
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let configCheck = status.checks.first { $0.id == "config" }
@@ -267,7 +268,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(configWithProvisionScript(nil)),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         XCTAssertNil(
@@ -290,7 +291,7 @@ final class SetupStatusTests: XCTestCase {
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
             config: .loaded(cfg), accountTokensStored: ["github": true],
             containerHealth: .ready, containerImages: ["ci"], containerKernelInstalled: true,
-            dockerHealth: .ready, dockerImages: ["ci"])
+            dockerHealth: .ready, dockerImages: ["ci"], hostOS: .macOS)
         let status = await computer.compute()
         XCTAssertNil(status.checks.first { $0.id == "provision-script" })
         let docker = status.checks.first { $0.id == "docker-provision-script" }
@@ -309,7 +310,7 @@ final class SetupStatusTests: XCTestCase {
         let computer = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
             config: .loaded(cfg), accountTokensStored: ["github": true],
-            containerHealth: .ready, containerImages: ["ci"], containerKernelInstalled: true)
+            containerHealth: .ready, containerImages: ["ci"], containerKernelInstalled: true, hostOS: .macOS)
         let status = await computer.compute()
         XCTAssertNil(status.checks.first { $0.id == "container-provision-script" })
         let row = status.checks.first { $0.id == "container-provision-script-android" }
@@ -325,7 +326,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(configWithProvisionScript(path)),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let row = status.checks.first { $0.id == "provision-script" }
@@ -347,7 +348,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(configWithProvisionScript(missing)),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let row = status.checks.first { $0.id == "provision-script" }
@@ -367,7 +368,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(configWithProvisionScript(path)),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let row = status.checks.first { $0.id == "provision-script" }
@@ -386,7 +387,7 @@ final class SetupStatusTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(configWithProvisionScript("~/kinhin/provision-\(UUID().uuidString).sh")),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let row = status.checks.first { $0.id == "provision-script" }
@@ -407,7 +408,7 @@ final class SetupStatusTests: XCTestCase {
     func testBaseImageRowAbsentWithoutConfigKey() async {
         let computer = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-            config: .loaded(configWithBaseImage(nil)), accountTokensStored: ["github": true])
+            config: .loaded(configWithBaseImage(nil)), accountTokensStored: ["github": true], hostOS: .macOS)
         let status = await computer.compute()
         XCTAssertNil(status.checks.first { $0.id == "base-image" }, "no base_image: → no row")
         XCTAssertTrue(status.ready)
@@ -418,7 +419,7 @@ final class SetupStatusTests: XCTestCase {
         let curated = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [],
             config: .loaded(configWithBaseImage("ghcr.io/cirruslabs/macos-sequoia-base:latest")),
-            accountTokensStored: ["github": true])
+            accountTokensStored: ["github": true], hostOS: .macOS)
         let curatedStatus = await curated.compute()
         let curatedRow = curatedStatus.checks.first { $0.id == "base-image" }
         XCTAssertEqual(curatedRow?.ok, true)
@@ -428,7 +429,8 @@ final class SetupStatusTests: XCTestCase {
         // A local VM name resolves against the tart list the image row uses.
         let local = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "ubuntu-scratch")],
-            config: .loaded(configWithBaseImage("ubuntu-scratch")), accountTokensStored: ["github": true])
+            config: .loaded(configWithBaseImage("ubuntu-scratch")), accountTokensStored: ["github": true],
+            hostOS: .macOS)
         let localRow = await local.compute().checks.first { $0.id == "base-image" }
         XCTAssertEqual(localRow?.ok, true)
         XCTAssertTrue(localRow?.detail.contains("ubuntu-scratch") ?? false)
@@ -437,7 +439,8 @@ final class SetupStatusTests: XCTestCase {
     func testBaseImageRowFlagsAnUnknownReferenceWithTheFix() async {
         let computer = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-            config: .loaded(configWithBaseImage("ghcr.io/acme/vanished:latest")), accountTokensStored: ["github": true])
+            config: .loaded(configWithBaseImage("ghcr.io/acme/vanished:latest")), accountTokensStored: ["github": true],
+            hostOS: .macOS)
         let status = await computer.compute()
         let row = status.checks.first { $0.id == "base-image" }
         XCTAssertEqual(row?.ok, false)
@@ -455,7 +458,7 @@ final class SetupStatusTests: XCTestCase {
         let computer = SetupStatusComputer(
             host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
             config: .loaded(configWithBaseImage("ghcr.io/cirruslabs/macos-sequoia-base:latest")),
-            accountTokensStored: ["github": true])
+            accountTokensStored: ["github": true], hostOS: .macOS)
         let status = await computer.compute()
         XCTAssertEqual(
             status.checks.map(\.id),
@@ -474,7 +477,7 @@ final class SetupStatusTests: XCTestCase {
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(config()),
             accountTokensStored: ["github": true],
-            toolchainCacheState: (usable: false, shareCacheOn: true)
+            toolchainCacheState: (usable: false, shareCacheOn: true), hostOS: .macOS
         )
         let status = await computer.compute()
         XCTAssertEqual(
@@ -495,7 +498,7 @@ final class SetupStatusTests: XCTestCase {
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(config()),
             accountTokensStored: ["github": true],
-            toolchainCacheState: (usable: true, shareCacheOn: true)
+            toolchainCacheState: (usable: true, shareCacheOn: true), hostOS: .macOS
         )
         let status = await computer.compute()
         let row = try! XCTUnwrap(status.checks.first { $0.id == "toolchain-cache" })
@@ -512,7 +515,7 @@ final class SetupStatusTests: XCTestCase {
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(config()),
             accountTokensStored: ["github": true],
-            toolchainCacheState: (usable: true, shareCacheOn: false)
+            toolchainCacheState: (usable: true, shareCacheOn: false), hostOS: .macOS
         )
         let status = await computer.compute()
         let row = try! XCTUnwrap(status.checks.first { $0.id == "toolchain-cache" })
@@ -538,7 +541,7 @@ enum SetupCheckHelper {
             tartHealth: tartHealth,
             tartList: tartList,
             config: .loaded(config),
-            accountTokensStored: ["github": githubTokenStored]
+            accountTokensStored: ["github": githubTokenStored], hostOS: .macOS
         )
     }
 }

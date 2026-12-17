@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class TasksConfigEditorTests: XCTestCase {
     private func task(_ name: String = "backup") throws -> TaskDefinition {
@@ -18,7 +19,7 @@ final class TasksConfigEditorTests: XCTestCase {
 
     func testAddsASectionToAConfigWithoutOne() throws {
         let added = try TasksConfigEditor.inserting(try task(), into: "labels: [self-hosted]\n")
-        let parsed = try ConfigLoader.parse(added).tasks
+        let parsed = try ConfigLoader.parse(added, host: .macOS()).tasks
         XCTAssertEqual(parsed, [try task()])
         XCTAssertTrue(added.hasPrefix("labels: [self-hosted]\n"))
     }
@@ -34,7 +35,7 @@ final class TasksConfigEditorTests: XCTestCase {
               enabled: false
             """
         let added = try TasksConfigEditor.inserting(try task("second"), into: yaml)
-        let parsed = try ConfigLoader.parse(added).tasks
+        let parsed = try ConfigLoader.parse(added, host: .macOS()).tasks
         XCTAssertEqual(parsed.map(\.name), ["first", "second"])
         XCTAssertTrue(added.contains("# my fleet"))
         XCTAssertTrue(added.contains("# trailing note"))
@@ -43,7 +44,7 @@ final class TasksConfigEditorTests: XCTestCase {
 
     func testReplacesAnEmptyInlineList() throws {
         let added = try TasksConfigEditor.inserting(try task(), into: "tasks: []\nlabels: [a]\n")
-        XCTAssertEqual(try ConfigLoader.parse(added).tasks.map(\.name), ["backup"])
+        XCTAssertEqual(try ConfigLoader.parse(added, host: .macOS()).tasks.map(\.name), ["backup"])
     }
 
     func testAddWritesTheFileAndRejectsADuplicate() throws {
@@ -93,7 +94,7 @@ final class TasksConfigEditorTests: XCTestCase {
         let added = try TasksConfigEditor.inserting(task, into: "labels: [self-hosted]\n")
         XCTAssertTrue(added.contains("DATABASE_URL:\n        keychain: \"db-url\"\n        env: true"), added)
         XCTAssertTrue(added.contains("API_TOKEN: \"report-token\""), added)
-        XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
+        XCTAssertEqual(try ConfigLoader.parse(added, host: .macOS()).tasks, [task])
     }
 
     func testSecretItemsThatYAMLCouldReadAsOtherTypesRoundTrip() throws {
@@ -107,6 +108,6 @@ final class TasksConfigEditorTests: XCTestCase {
         ]
         let task = try draft.definition()
         let added = try TasksConfigEditor.inserting(task, into: "tasks: []\n")
-        XCTAssertEqual(try ConfigLoader.parse(added).tasks, [task])
+        XCTAssertEqual(try ConfigLoader.parse(added, host: .macOS()).tasks, [task])
     }
 }

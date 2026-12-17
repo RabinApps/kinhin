@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Moving a config between Macs: the export header, validation before anything
 /// is written, the backup, and what the new Mac still needs.
@@ -54,7 +55,7 @@ final class ConfigTransferTests: XCTestCase {
         XCTAssertEqual(lines[0], "# kinhin export: from mini.local at 1970-01-01T00:00:00Z.")
         XCTAssertTrue(lines[1].contains("tokens are not included"))
         XCTAssertTrue(text.hasSuffix(yaml), "the config itself is unchanged")
-        XCTAssertNoThrow(try ConfigLoader.parse(text), "an export is itself a valid config")
+        XCTAssertNoThrow(try ConfigLoader.parse(text, host: .macOS()), "an export is itself a valid config")
     }
 
     func testReExportingDoesNotStackHeaders() throws {

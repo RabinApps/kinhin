@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Every editor the app saves settings through, run on a config with `container.pools:`: none may drop a pool, a
 /// key a pool sets, or one it leaves to the section's defaults. The editors that rewrite the whole `container:`
@@ -60,7 +61,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
         url = dir.appendingPathComponent("config.yaml")
         try Self.yaml.write(to: url, atomically: true, encoding: .utf8)
         writtenPools = try XCTUnwrap(GeneralConfigEditor.snapshot(from: Self.yaml).container?.pools)
-        effectivePools = try XCTUnwrap(ConfigLoader.parse(Self.yaml).container?.pools)
+        effectivePools = try XCTUnwrap(ConfigLoader.parse(Self.yaml, host: .macOS()).container?.pools)
         XCTAssertEqual(writtenPools.map(\.name), ["big", "gpu", "linux", "nocache", "plain"])
         XCTAssertEqual(writtenPools.filter { $0.dockerCache == false }.map(\.name), ["big", "nocache"])
     }
@@ -75,7 +76,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
             "\(edit) changed the pools as written:\n\(text)", file: file, line: line)
         if !sectionDefaultsChanged {
             XCTAssertEqual(
-                try ConfigLoader.parse(text).container?.pools, effectivePools,
+                try ConfigLoader.parse(text, host: .macOS()).container?.pools, effectivePools,
                 "\(edit) changed what the pools resolve to:\n\(text)", file: file, line: line)
         }
     }
@@ -120,7 +121,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
         XCTAssertEqual(container.diskGB, 20, "the section disk_gb survives:\\n\\(text)")
         XCTAssertEqual(container.pools.first { $0.name == "big" }?.diskGB, 40, "the pool disk_gb survives:\\n\\(text)")
         XCTAssertEqual(container.pools.first { $0.name == "big" }?.isDefault, true)
-        XCTAssertEqual(try ConfigLoader.parse(text).container?.pool(named: "big").diskGB, 40)
+        XCTAssertEqual(try ConfigLoader.parse(text, host: .macOS()).container?.pool(named: "big").diskGB, 40)
     }
 
     func testThePoolsEditorKeepsTheOtherPools() throws {

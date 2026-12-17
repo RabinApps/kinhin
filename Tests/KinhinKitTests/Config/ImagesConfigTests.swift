@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class ImagesConfigTests: XCTestCase {
     private static let head = """
@@ -23,7 +24,7 @@ final class ImagesConfigTests: XCTestCase {
     // MARK: - Loader
 
     func testAbsentImagesIsEmpty() throws {
-        XCTAssertEqual(try ConfigLoader.parse(Self.head).images, [])
+        XCTAssertEqual(try ConfigLoader.parse(Self.head, host: .macOS()).images, [])
     }
 
     func testParsesNamedImages() throws {
@@ -35,7 +36,7 @@ final class ImagesConfigTests: XCTestCase {
                 base_image: "ghcr.io/cirruslabs/macos-tahoe-xcode:latest"
                 labels: [xcode]
               - name: plain
-            """)
+            """, host: .macOS())
         XCTAssertEqual(
             cfg.images,
             [
@@ -45,7 +46,11 @@ final class ImagesConfigTests: XCTestCase {
     }
 
     func testRejectsBadNames() {
-        func parse(_ entry: String) throws { _ = try ConfigLoader.parse("\(Self.head)\nimages:\n\(entry)\n") }
+        func parse(_ entry: String) throws {
+            _ = try ConfigLoader.parse(
+                "\(Self.head)\nimages:\n\(entry)\n",
+                host: .macOS())
+        }
         XCTAssertThrowsError(try parse("  - base_image: x/y"), "name is required")
         XCTAssertThrowsError(try parse("  - name: \"-rf\""))
         XCTAssertThrowsError(try parse("  - name: \"two words\""))

@@ -60,7 +60,7 @@ final class UnavailableTartContractTests: XCTestCase {
             labels: [a]
             docker:
               image: "kinhin-ci-linux"
-            """)
+            """, host: .macOS())
         cfg.tartPath = "/no/such/tart"
         let tart = try cfg.makeTartControlling()
         XCTAssertTrue(

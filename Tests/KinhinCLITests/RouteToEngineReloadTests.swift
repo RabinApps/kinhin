@@ -70,7 +70,7 @@ final class RouteToEngineReloadTests: XCTestCase {
     }
 
     private func loadConfig() throws -> KinhinConfig {
-        try ConfigLoader.parse(String(contentsOf: configURL, encoding: .utf8))
+        try ConfigLoader.parse(String(contentsOf: configURL, encoding: .utf8), host: .macOS())
     }
 
     private func makeEngine(_ config: KinhinConfig) -> FleetEngine {

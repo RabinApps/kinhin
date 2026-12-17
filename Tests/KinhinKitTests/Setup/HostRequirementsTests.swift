@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class HostRequirementsTests: XCTestCase {
     private func host(arm64: Bool = true, memoryGB: Int = 16, macOS major: Int = 26) -> HostFacts {
@@ -10,7 +11,7 @@ final class HostRequirementsTests: XCTestCase {
     }
 
     private func option(_ id: String) throws -> InstallOption {
-        let all = InstallableTool.allCases.flatMap { RuntimeInstaller.options(for: $0) }
+        let all = InstallableTool.allCases.flatMap { RuntimeInstaller.options(for: $0, host: .macOS()) }
         return try XCTUnwrap(all.first { $0.id == id })
     }
 

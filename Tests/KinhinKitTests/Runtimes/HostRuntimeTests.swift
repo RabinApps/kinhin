@@ -33,7 +33,7 @@ final class HostRuntimeTests: XCTestCase {
                   routes:
                     - pattern: "acme/scripts"
                       runtime: host
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("consent: true"), message)
@@ -54,7 +54,7 @@ final class HostRuntimeTests: XCTestCase {
                 - pattern: "acme/scripts"
                   runtime: host
                   consent: true
-            """)
+            """, host: .macOS())
         let route = try XCTUnwrap(cfg.runtimes?.routes.first)
         XCTAssertEqual(route.consent, true)
         XCTAssertTrue(cfg.hostRoutesConfigured)
@@ -71,7 +71,7 @@ final class HostRuntimeTests: XCTestCase {
                 labels: [x]
                 runtimes:
                   default: host
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("default cannot be 'host'"), message)
@@ -92,7 +92,7 @@ final class HostRuntimeTests: XCTestCase {
                     - pattern: "acme/web"
                       runtime: appleContainer
                       consent: true
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("consent applies to host routes only"), message)
@@ -101,7 +101,8 @@ final class HostRuntimeTests: XCTestCase {
 
     func testNoHostRoutesMeansNoHostRuntime() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n",
+            host: .macOS())
         XCTAssertFalse(cfg.hostRoutesConfigured)
     }
 

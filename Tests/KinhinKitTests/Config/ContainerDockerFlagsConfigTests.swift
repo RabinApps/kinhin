@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `container.docker` and `container.flags` (#75): parsing, defaults, the flags the loader rejects because kinhin
 /// sets them itself, and the editors that rewrite the whole `container:` section keeping both.
@@ -17,7 +18,7 @@ final class ContainerDockerFlagsConfigTests: XCTestCase {
         """
 
     private func parse(flags: String) throws -> KinhinConfig {
-        try ConfigLoader.parse("\(Self.head)  flags: \(flags)\n")
+        try ConfigLoader.parse("\(Self.head)  flags: \(flags)\n", host: .macOS())
     }
 
     private func invalidMessage(flags: String, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -36,20 +37,22 @@ final class ContainerDockerFlagsConfigTests: XCTestCase {
     // MARK: - Parsing
 
     func testBothDefaultToOff() throws {
-        let cfg = try ConfigLoader.parse(Self.head)
+        let cfg = try ConfigLoader.parse(Self.head, host: .macOS())
         XCTAssertEqual(cfg.container?.docker, false)
         XCTAssertEqual(cfg.container?.flags, [])
     }
 
     func testParsesDockerAndFlags() throws {
         let cfg = try ConfigLoader.parse(
-            "\(Self.head)  docker: true\n  flags: [\"--shm-size\", \"2g\", \"--dns\", \"1.1.1.1\"]\n")
+            "\(Self.head)  docker: true\n  flags: [\"--shm-size\", \"2g\", \"--dns\", \"1.1.1.1\"]\n", host: .macOS())
         XCTAssertEqual(cfg.container?.docker, true)
         XCTAssertEqual(cfg.container?.flags, ["--shm-size", "2g", "--dns", "1.1.1.1"])
     }
 
     func testFlagsMayBeABlockList() throws {
-        let cfg = try ConfigLoader.parse("\(Self.head)  flags:\n    - \"--shm-size=2g\"\n    - \"--init\"\n")
+        let cfg = try ConfigLoader.parse(
+            "\(Self.head)  flags:\n    - \"--shm-size=2g\"\n    - \"--init\"\n",
+            host: .macOS())
         XCTAssertEqual(cfg.container?.flags, ["--shm-size=2g", "--init"])
     }
 
@@ -58,9 +61,9 @@ final class ContainerDockerFlagsConfigTests: XCTestCase {
     }
 
     func testTheStarterTemplateStillParses() throws {
-        XCTAssertNil(try ConfigLoader.parse(ConfigLoader.template()).container)
-        XCTAssertTrue(ConfigLoader.template().contains("#   docker: true"))
-        XCTAssertTrue(ConfigLoader.template().contains("#   flags: [\"--shm-size\", \"2g\"]"))
+        XCTAssertNil(try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS()).container)
+        XCTAssertTrue(ConfigLoader.template(host: .macOS()).contains("#   docker: true"))
+        XCTAssertTrue(ConfigLoader.template(host: .macOS()).contains("#   flags: [\"--shm-size\", \"2g\"]"))
     }
 
     // MARK: - Validation
@@ -181,7 +184,7 @@ final class ContainerDockerFlagsConfigTests: XCTestCase {
         var edited = try XCTUnwrap(GeneralConfigEditor.snapshot(from: yaml).container)
         edited.cpus = 6
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let cfg = try ConfigLoader.parse(rewritten)
+        let cfg = try ConfigLoader.parse(rewritten, host: .macOS())
         XCTAssertEqual(cfg.container?.cpus, 6)
         XCTAssertEqual(cfg.container?.docker, true, rewritten)
         XCTAssertEqual(cfg.container?.flags, ["--init"], rewritten)

@@ -1,13 +1,14 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class ConfigMigratorTests: XCTestCase {
     private func parsed(_ migration: ConfigMigration, file: StaticString = #filePath, line: UInt = #line) throws
         -> KinhinConfig
     {
         XCTAssertEqual(migration.warnings.filter { $0.contains("does not validate") }, [], file: file, line: line)
-        return try ConfigLoader.parse(migration.yaml)
+        return try ConfigLoader.parse(migration.yaml, host: .macOS())
     }
 
     // MARK: - No-ops
@@ -171,7 +172,7 @@ final class ConfigMigratorTests: XCTestCase {
             "repo: acme/widgets", "gitea:\n  scope: a/b\n  instance: https://g.example.com",
             "toolchains:\n  cache:\n    max_gb: 5",
         ] {
-            XCTAssertThrowsError(try ConfigLoader.parse(legacy)) { error in
+            XCTAssertThrowsError(try ConfigLoader.parse(legacy, host: .macOS())) { error in
                 XCTAssertTrue(error.localizedDescription.contains(ConfigMigrator.hint), error.localizedDescription)
             }
         }
@@ -179,8 +180,8 @@ final class ConfigMigratorTests: XCTestCase {
 
     func testMigratedLegacyConfigLoadsWhereTheOriginalDoesNot() throws {
         let legacy = "repo: acme/widgets\nlabels: [a]\n"
-        XCTAssertThrowsError(try ConfigLoader.parse(legacy))
-        XCTAssertNoThrow(try ConfigLoader.parse(try ConfigMigrator.migrate(legacy).yaml))
+        XCTAssertThrowsError(try ConfigLoader.parse(legacy, host: .macOS()))
+        XCTAssertNoThrow(try ConfigLoader.parse(try ConfigMigrator.migrate(legacy).yaml, host: .macOS()))
     }
 
     func testMigratingAFileDoesNotWriteIt() throws {

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The per-pool `enabled:` switch: parsing, what the loader rejects, how a disabled pool drops out of the routing
 /// table, capacity and `min_idle`, and that the editors keep the switch when they rewrite a section.
@@ -16,7 +17,7 @@ final class PoolEnabledConfigTests: XCTestCase {
         """
 
     private func parse(_ body: String) throws -> KinhinConfig {
-        try ConfigLoader.parse(Self.head + body)
+        try ConfigLoader.parse(Self.head + body, host: .macOS())
     }
 
     private func message(_ body: String, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -186,7 +187,7 @@ final class PoolEnabledConfigTests: XCTestCase {
                 max_runners: 2
                 container: { image: kinhin-ci-linux, min_idle: 3, enabled: false }
                 docker: { image: kinhin-ci-linux, min_idle: 3, enabled: false }
-                """))
+                """, host: .macOS()))
     }
 
     func testReviewFollowUps() throws {
@@ -217,7 +218,7 @@ final class PoolEnabledConfigTests: XCTestCase {
                 image_min_idle: 1
                 container: { image: kinhin-ci-linux, min_idle: 2 }
                 runtimes: { default: appleContainer, tart: { enabled: false } }
-                """))
+                """, host: .macOS()))
         // Switching Tart needs an engine rebuild: its floors live in the frozen config.
         var on = try parse("container: { image: kinhin-ci-linux }\nruntimes: { default: appleContainer }\n")
         var off = on

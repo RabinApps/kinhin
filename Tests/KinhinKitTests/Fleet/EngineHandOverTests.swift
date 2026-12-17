@@ -71,7 +71,7 @@ final class EngineHandOverTests: XCTestCase {
 
     func testHandOverDoesNotLaunchReplacementUntilOldLifecyclesDrain() async throws {
         let (store, tart) = blockedFleet()
-        let config = try ConfigLoader.parse(yaml())
+        let config = try ConfigLoader.parse(yaml(), host: .macOS())
         let old = makeEngine(config, store: store, tart: tart)
         let replacement = makeEngine(config, store: store, tart: tart)
         await startAndWaitBlocked(old, tart)
@@ -102,7 +102,7 @@ final class EngineHandOverTests: XCTestCase {
 
     func testHandOverRejectedLeavesOldEngineOwningTheFleet() async throws {
         let (store, tart) = blockedFleet()
-        let config = try ConfigLoader.parse(yaml())
+        let config = try ConfigLoader.parse(yaml(), host: .macOS())
         let old = makeEngine(config, store: store, tart: tart)
         let denied = FakeGitHub()
         denied.permissionDenied = true
@@ -131,7 +131,7 @@ final class EngineHandOverTests: XCTestCase {
 
     func testHandOverKeepsAStoppedFleetStopped() async throws {
         let (store, tart) = blockedFleet()
-        let config = try ConfigLoader.parse(yaml())
+        let config = try ConfigLoader.parse(yaml(), host: .macOS())
         let old = makeEngine(config, store: store, tart: tart)
         let replacement = makeEngine(config, store: store, tart: tart)
 
@@ -146,7 +146,7 @@ final class EngineHandOverTests: XCTestCase {
     func testHandOverKeepsAPausedFleetPaused() async throws {
         let store = makeTestStore()
         let tart = FakeTart()
-        let config = try ConfigLoader.parse(yaml())
+        let config = try ConfigLoader.parse(yaml(), host: .macOS())
         let old = makeEngine(config, store: store, tart: tart)
         let replacement = makeEngine(config, store: store, tart: tart)
         await old.start()
@@ -169,8 +169,8 @@ final class EngineHandOverTests: XCTestCase {
         let (dir, url) = try scratchConfig()
         defer { try? FileManager.default.removeItem(at: dir) }
         let (store, tart) = blockedFleet()
-        let old = makeEngine(try ConfigLoader.parse(yaml()), store: store, tart: tart)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)), store: store, tart: tart)
+        let old = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart)
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart)
         let ref = Daemon.EngineRef(old)
         await startAndWaitBlocked(old, tart)
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
@@ -208,8 +208,8 @@ final class EngineHandOverTests: XCTestCase {
         let (dir, url) = try scratchConfig()
         defer { try? FileManager.default.removeItem(at: dir) }
         let (store, tart) = blockedFleet()
-        let old = makeEngine(try ConfigLoader.parse(yaml()), store: store, tart: tart)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)), store: store, tart: tart)
+        let old = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart)
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart)
         let ref = Daemon.EngineRef(old)
         await startAndWaitBlocked(old, tart)
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)

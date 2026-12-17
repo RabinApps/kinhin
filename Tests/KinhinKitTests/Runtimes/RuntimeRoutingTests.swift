@@ -349,7 +349,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   runtime: appleContainer
                 - pattern: "acme/web@Nightly"
                   runtime: appleContainer
-            """)
+            """, host: .macOS())
         let runtimes = try XCTUnwrap(cfg.runtimes)
         XCTAssertEqual(runtimes.defaultRuntime, .tart)
         XCTAssertEqual(runtimes.routes.count, 2)
@@ -370,7 +370,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: kubernetes
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("unknown runtime"), "got: \(error)")
         }
@@ -389,7 +389,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: docker
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("no docker: section"), "got: \(error)")
         }
@@ -408,7 +408,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: appleContainer
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("no container: section"))
         }
@@ -427,7 +427,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   image: "img"
                 runtimes:
                   budget: {tart: 0.8, appleContainer: 0.8}
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("must be <= 1.0"))
         }
@@ -448,7 +448,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "just-a-name"
                       runtime: tart
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("owner/name"))
         }
@@ -471,7 +471,7 @@ final class RuntimeRoutingTests: XCTestCase {
                       runtime: appleContainer
                     - pattern: "acme/api"
                       runtime: tart
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("duplicate"))
         }

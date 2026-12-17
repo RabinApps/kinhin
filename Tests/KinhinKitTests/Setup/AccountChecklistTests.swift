@@ -1,8 +1,8 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
-#if os(macOS)
 final class AccountChecklistTests: XCTestCase {
     private let config = try! ConfigLoader.parse(
         """
@@ -13,13 +13,13 @@ final class AccountChecklistTests: XCTestCase {
           - {name: work, forge: github, scope: bigco}
           - {name: home, forge: gitea, scope: me, instance: "https://git.lan"}
 
-        """)
+        """, host: .macOS())
 
     private func status(_ stored: [String: Bool]) async -> SetupStatus {
         await SetupStatusComputer(
             host: HostResources(logicalCores: 10, memoryGB: 64, freeDiskGB: 120, arm64: true),
             clt: .ok(version: "15"), tartHealth: .healthy, tartList: [], config: .loaded(config),
-            accountTokensStored: ["github": true, "home": false].merging(stored) { _, new in new }
+            accountTokensStored: ["github": true, "home": false].merging(stored) { _, new in new }, hostOS: .macOS
         ).compute()
     }
 
@@ -48,4 +48,3 @@ final class AccountChecklistTests: XCTestCase {
         }
     }
 }
-#endif

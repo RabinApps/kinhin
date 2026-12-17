@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 // The route-editing subcommands must behave exactly like the pane's
@@ -171,7 +172,7 @@ final class RuntimesRouteCommandTests: XCTestCase {
         XCTAssertEqual(rc.routes.first?.runtime, .host)
         XCTAssertEqual(rc.routes.first?.consent, true)
         XCTAssertTrue(try onDiskText().contains("consent: true"))
-        XCTAssertTrue(try ConfigLoader.parse(onDiskText()).hostRoutesConfigured)
+        XCTAssertTrue(try ConfigLoader.parse(onDiskText(), host: .macOS()).hostRoutesConfigured)
     }
 
     func testAddHostRouteWithoutConsentIsRefused() async throws {

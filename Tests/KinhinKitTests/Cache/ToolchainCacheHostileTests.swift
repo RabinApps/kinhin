@@ -233,7 +233,7 @@ final class ToolchainCacheHostileTests: XCTestCase {
                 scope: "acme/widgets"
             toolchain_cache_path: \(value)
             """
-        return try ConfigLoader.parse(yaml).storage.toolchainCachePath
+        return try ConfigLoader.parse(yaml, host: .macOS()).storage.toolchainCachePath
     }
 
     func testToolchainCachePathRejectsWhatCannotBeMounted() {
@@ -252,7 +252,7 @@ final class ToolchainCacheHostileTests: XCTestCase {
 
     func testOtherStoragePathsMayStillContainColons() throws {
         let yaml = "accounts:\n  - name: github\n    forge: github\n    scope: \"a/b\"\ntart_home: \"/a:b/tart\"\n"
-        XCTAssertEqual(try ConfigLoader.parse(yaml).storage.tartHome, "/a:b/tart")
+        XCTAssertEqual(try ConfigLoader.parse(yaml, host: .macOS()).storage.tartHome, "/a:b/tart")
     }
 
     // MARK: - 5. Robustness

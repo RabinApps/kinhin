@@ -61,7 +61,7 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         let routed = yaml(
@@ -87,11 +87,11 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)))
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()))
         let response = await Daemon.handle(
             .init(id: 21, method: .reloadConfig),
             engineRef: ref,
@@ -115,7 +115,7 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let ref = Daemon.EngineRef(makeEngine(try ConfigLoader.parse(yaml())))
+        let ref = Daemon.EngineRef(makeEngine(try ConfigLoader.parse(yaml(), host: .macOS())))
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
         let builds = Locked(0)
@@ -146,7 +146,7 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
@@ -173,14 +173,14 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         // Fleet running (FakeGitHub's permission probe passes).
         await engine.start()
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)))
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()))
         let response = await Daemon.handle(
             .init(id: 23, method: .reloadConfig),
             engineRef: ref,
@@ -202,11 +202,11 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)))
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()))
         let response = await Daemon.handle(
             .init(id: 24, method: .reloadConfig),
             engineRef: ref,
@@ -234,14 +234,14 @@ final class DaemonRebuildTests: XCTestCase {
         // cancellation, so the reload's drain would wait on it; release it just after the reload starts instead.
         let ssh = FakeSSH()
         ssh.blockOnCall(0)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()), store: store, tart: tart, ssh: ssh)
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart, ssh: ssh)
         let ref = Daemon.EngineRef(engine)
         await engine.start()
         await ssh.waitUntilBlocked()
         XCTAssertEqual(engine.lifecycleTasks.withLock { Array($0.keys) }, ["kinhin-live"])
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)), store: store, tart: tart)
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart)
         async let release: Void = {
             try? await Task.sleep(for: .milliseconds(50))
             ssh.releaseBlocked()
@@ -275,7 +275,7 @@ final class DaemonRebuildTests: XCTestCase {
         // runner never registers), which removed its entry from lifecycleTasks and made the assertions below race.
         let ssh = FakeSSH()
         ssh.blockOnCall(0)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()), store: store, tart: tart, ssh: ssh)
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart, ssh: ssh)
         let ref = Daemon.EngineRef(engine)
         await engine.start()
         await ssh.waitUntilBlocked()
@@ -285,7 +285,7 @@ final class DaemonRebuildTests: XCTestCase {
         let deniedGitHub = FakeGitHub()
         deniedGitHub.permissionDenied = true
         let replacement = makeEngine(
-            try ConfigLoader.parse(yaml(vmCPU: 6)), store: store, tart: tart, github: deniedGitHub)
+            try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart, github: deniedGitHub)
         let response = await Daemon.handle(
             .init(id: 26, method: .reloadConfig),
             engineRef: ref,

@@ -19,7 +19,7 @@ final class TelemetryExporterKeysTests: XCTestCase {
     }
 
     private func parse(_ body: String) throws -> KinhinConfig.TelemetryConfig {
-        try ConfigLoader.parse(accounts + "telemetry:\n  \(body)\n").telemetry
+        try ConfigLoader.parse(accounts + "telemetry:\n  \(body)\n", host: .macOS()).telemetry
     }
 
     private func caFile(_ text: String) throws -> String {
@@ -29,7 +29,7 @@ final class TelemetryExporterKeysTests: XCTestCase {
     }
 
     func testDefaults() throws {
-        let telemetry = try ConfigLoader.parse(accounts).telemetry
+        let telemetry = try ConfigLoader.parse(accounts, host: .macOS()).telemetry
         XCTAssertEqual(telemetry.samplingRatio, 1)
         XCTAssertEqual(telemetry.logLevel, .info)
         XCTAssertNil(telemetry.headersKeychain)
@@ -88,11 +88,11 @@ final class TelemetryExporterKeysTests: XCTestCase {
     }
 
     func testTemplateMentionsTheNewKeysAndStillParses() throws {
-        let template = ConfigLoader.template()
+        let template = ConfigLoader.template(host: .macOS())
         for key in ["sampling_ratio", "log_level", "headers_keychain", "ca_file", "persist"] {
             XCTAssertTrue(template.contains(key), key)
         }
-        XCTAssertFalse(try ConfigLoader.parse(template).telemetry.enabled)
+        XCTAssertFalse(try ConfigLoader.parse(template, host: .macOS()).telemetry.enabled)
     }
 
     func testSettingsCarryTheKeys() {

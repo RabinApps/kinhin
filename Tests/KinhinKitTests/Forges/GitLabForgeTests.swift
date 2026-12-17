@@ -186,7 +186,7 @@ final class GitLabForgeTests: XCTestCase {
               - name: gitlab
                 forge: gitlab
                 scope: acme/api
-            """)
+            """, host: .macOS())
         config.pollInterval = 5
         config.vmBootTimeout = 30
         let tart = FakeTart()
@@ -220,7 +220,7 @@ final class GitLabForgeTests: XCTestCase {
               - name: gitlab
                 forge: gitlab
                 scope: acme/api
-            """)
+            """, host: .macOS())
         var cfg = config
         cfg.pollInterval = 5
         cfg.vmBootTimeout = 30
