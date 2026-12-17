@@ -1,19 +1,52 @@
 import Foundation
 
+/// The operating system a host runs. It decides which runtimes the host can run.
+public enum HostOS: Sendable, Equatable {
+    case macOS
+    case linux
+
+    /// The OS this binary runs on.
+    public static var current: HostOS {
+        #if os(macOS)
+            return .macOS
+        #else
+            return .linux
+        #endif
+    }
+}
+
+/// The CPU architecture of a host.
+public enum HostArch: Sendable, Equatable {
+    case arm64
+    case x86_64
+}
+
 /// The host facts an install option's requirements are judged against.
 public struct HostFacts: Sendable {
-    let arm64: Bool
+    public let os: HostOS
+    public let arch: HostArch
     let memoryGB: Int
     let osVersion: OperatingSystemVersion
 
-    init(arm64: Bool, memoryGB: Int, osVersion: OperatingSystemVersion) {
-        self.arm64 = arm64
+    /// Apple silicon. The install rules read it as a flag.
+    var arm64: Bool { arch == .arm64 }
+
+    public init(os: HostOS, arch: HostArch, memoryGB: Int, osVersion: OperatingSystemVersion) {
+        self.os = os
+        self.arch = arch
         self.memoryGB = memoryGB
         self.osVersion = osVersion
     }
 
+    /// Facts of a Mac, given as its Apple silicon flag.
+    init(arm64: Bool, memoryGB: Int, osVersion: OperatingSystemVersion) {
+        self.init(os: .macOS, arch: arm64 ? .arm64 : .x86_64, memoryGB: memoryGB, osVersion: osVersion)
+    }
+
     init(resources: HostResources, osVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) {
-        self.init(arm64: resources.arm64, memoryGB: resources.memoryGB, osVersion: osVersion)
+        self.init(
+            os: HostOS.current, arch: resources.arm64 ? .arm64 : .x86_64, memoryGB: resources.memoryGB,
+            osVersion: osVersion)
     }
 
     public static func current() -> HostFacts { HostFacts(resources: ResourceProbe().snapshot()) }
