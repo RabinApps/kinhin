@@ -149,7 +149,7 @@ The card has four states:
 | Off | `Off` | `Set eta.enabled: true in config.yaml to record finished-job timings.` |
 | Store empty | `Store empty` | `No finished jobs recorded yet. Timings appear as jobs finish.` |
 | Building samples | `Building samples` | `12 of 20 finished jobs recorded`, then `The estimate appears once 20 finished jobs are recorded.` |
-| Ready | `From 24 finished jobs · last 30 days` | `≈ 29s to clear 3 queued jobs`, then `Mean 1m 18s · median 1m 12s · 8 job slots`, then the confidence indicator (`High confidence`) |
+| Ready | `From 24 finished jobs · last 30 days` | `≈ 1m 18s to clear 5 queued jobs`, then `Mean 1m 18s · median 1m 12s · 8 job slots`, then the confidence indicator (`High confidence`) |
 
 When the queue is empty in the ready state, the card says `Queue is empty —
 nothing to clear`. The counts in the card come from the same `samples`,
@@ -181,19 +181,20 @@ For the queue-clear estimate, queued jobs are grouped by runtime. A runtime
 uses its own mean duration when it has at least `min_samples` samples; otherwise
 it uses the overall mean. Each runtime uses its own job slots: its share of the
 instance cap (per-runtime caps in a mixed fleet, else the fleet cap) times
-`max(1, runners_per_vm)`. Jobs already running add their remaining work, so the
-estimate accounts for slots they still hold:
+`max(1, runners_per_vm)`. Jobs already running occupy slots first, with their
+remaining time:
 
 ```text
 remaining_running = max(0, typical_seconds - elapsed_seconds)
                     (typical_seconds when the forge gave no start time)
-work = queued_jobs * typical_seconds + sum(remaining_running)
-clear_seconds = work / runtime_job_slots
 ```
 
-The result is the largest `clear_seconds` across the runtimes that have queued
-jobs, since runtimes drain in parallel. When a runtime has queued jobs but no
-job slots, when the queue is empty, or when there are too few samples,
+Each queued job takes the next free slot for its runtime and finishes after
+`typical_seconds`. The queue-clear estimate is the finish time of the last
+queued job, which is the same value shown on the last queued job row. The
+result is the largest finish time across the runtimes that have queued jobs,
+since runtimes drain in parallel. When a runtime has queued jobs but no job
+slots, when the queue is empty, or when there are too few samples,
 `estimatedClearSeconds` is absent. `effectiveJobCapacity` reports the fleet's
 total job slots.
 

@@ -110,8 +110,7 @@
                 enabled: true, storeBuilt: true,
                 queueClear: QueueClearETA(
                     samples: 24, typicalDurationSeconds: mean, medianDurationSeconds: median, queueDepth: queueDepth,
-                    effectiveJobCapacity: capacity,
-                    estimatedClearSeconds: Double(queueDepth) * mean / Double(capacity), confidence: .high,
+                    effectiveJobCapacity: capacity, estimatedClearSeconds: mean, confidence: .high,
                     jobEstimates: jobEstimates),
                 samples: 24, minSamples: minSamples, lookbackDays: lookbackDays,
                 runningJobEstimates: [

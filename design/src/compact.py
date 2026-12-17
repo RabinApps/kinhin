@@ -113,7 +113,7 @@ def fleet_running(daemon=True):
     c+=bannerc("error","Couldn't apply your last settings change: config.yaml: max_runners must be ≥ min_runners.")
     if daemon: c+=bannerc("warn","Stale daemon LaunchAgent: its binary is missing — run `kinhin daemon uninstall`.")
     c+=cardc("","",status_c("Queue 3 · Desired 4 · Cap 6 · 8 job slots","Queue age 42s · checking every 15s","Host CPU 34% · RAM 21 / 64 GB","↳ queued: acme/api ×2, acme/web ×1","▶ running: acme/api ×1, acme/web ×2"))
-    c+=cardc("Queue ETA","From 24 finished jobs · last 30 days",vcol(T("≈ 29s to clear 3 queued jobs",13,500,fill=True),T("Mean 1m 18s · median 1m 12s · 8 job slots",11,400,TX2,fill=True),gap=3))
+    c+=cardc("Queue ETA","From 24 finished jobs · last 30 days",vcol(T("≈ 1m 18s to clear 5 queued jobs",13,500,fill=True),T("Mean 1m 18s · median 1m 12s · 8 job slots",11,400,TX2,fill=True),gap=3))
     c+=T("Baking image for acme/api (go@1.22.5), using base meanwhile.",11,400,TX2,fill=True)
     c+=lane_c("macOS (Tart)",TART,"3 instances · cap 2",[inst_c("vm-a1","busy","acme/web · build · CPU 120% · RAM 3.2/8 GB",True),inst_c("vm-a2","warm","ready to claim"),inst_c("vm-a3","booting","cloning image…")])
     c+=lane_c("Linux (Apple container)",CONT,"2 instances · cap 4",[inst_c("vm-b1","busy","pool big · acme/api · 2 jobs: test, lint · CPU 80% · RAM 2/4 GB",True),inst_c("vm-b2","failed","⚠︎ image not found: kinhin-linux",err=True)])
@@ -121,7 +121,7 @@ def fleet_running(daemon=True):
     c+=cardc("Current jobs","",vcol(jrow_c("build — acme/web","runner-a1 · busy",eta="≈ 48s left"),jrow_c("test — acme/api","vm-b1 · runner 1 · busy",eta="≈ 1m 5s left"),jrow_c("lint — acme/api","vm-b1 · runner 2 · busy",eta="≈ 40s left"),jrow_c("Running a job","kinhin-3 · busy"),gap=6))
     q=[qrow_c(*r) for r in QJOBS[:2]]
     q=[qrow_c("1","build","acme/web","Next","","",)] if False else q
-    pinned=qrow_c("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 30s left",pinned=True)
+    pinned=qrow_c("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 18s left",pinned=True)
     q=[pinned]+[qrow_c(*r) for r in [QJOBS[0],QJOBS[1],QJOBS[2]]]+[T("and 12 more — kinhin queue lists all",11,400,TX2,fill=True)]
     c+=cardc("Queued work","Oldest first · 1 pinned · 17 queued",vcol(*q,gap=6)+T("Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.",11,400,TX2,fill=True)
        +vcol(arow(vcol(nm("GitHub · acme"),T("3 queued",11,400,TX2),gap=2),[sbtn("Requeue"),sbtn("Skip")]),arow(vcol(nm("GitLab · group/x"),T("0 queued",11,400,TX2),gap=2),[sbtn("Requeue"),sbtn("Skip")]),gap=6))
@@ -129,7 +129,7 @@ def fleet_running(daemon=True):
 def fleet_de():
     c=fleet_header("Flotte","Läuft",OK,"Hintergrund-Daemon",btn("Pausieren"),btn("Stoppen"),sub="Wo Jobs laufen und wie viele.")
     c+=bannerc("warn","Der Datenträger ist fast voll — neue VMs werden zurückgehalten, bis wieder Speicher frei ist.",sbtn("Ausblenden"))
-    c+=cardc("Warteschlange · ETA","Aus 24 abgeschlossenen Jobs · letzte 30 Tage",vcol(T("≈ 29s zum Leeren von 3 wartenden Jobs",13,500,fill=True),T("Mittelwert 1m 18s · Median 1m 12s · 8 Job-Slots",11,400,TX2,fill=True),gap=3))
+    c+=cardc("Warteschlange · ETA","Aus 24 abgeschlossenen Jobs · letzte 30 Tage",vcol(T("≈ 1m 18s zum Leeren von 5 wartenden Jobs",13,500,fill=True),T("Mittelwert 1m 18s · Median 1m 12s · 8 Job-Slots",11,400,TX2,fill=True),gap=3))
     c+=lane_c("macOS (Tart)",TART,"3 Instanzen · Limit 2",[
         inst_c("vm-release-build-sehr-langer-instanzname-0042","busy","acme/mobile-app-ios-und-android · Bauen und Testen der Release-Pakete · CPU 120 % · RAM 3,2/8 GB",True,dele="Löschen"),
         inst_c("vm-a2","warm","bereit zur Übernahme",dele="Löschen"),
@@ -138,13 +138,13 @@ def fleet_de():
     c+=cardc("Aktuelle Jobs","",vcol(jrow_c("Bauen und Testen der Release-Pakete — acme/mobile-app-ios-und-android","runner-a1 · beschäftigt","Job ansehen",eta="≈ 48s übrig"),jrow_c("Integrationstests — acme/api","vm-b1 · Runner 1 · beschäftigt","Job ansehen",eta="≈ 1m 5s übrig"),gap=6))
     c+=cardc("Wartende Jobs","Älteste zuerst · 14 insgesamt",vcol(
         qrow_c("1","Bauen und Testen der Release-Pakete","acme/mobile-app-ios-und-android","Linux (Apple container)","wartet seit 6 Min.","≈ 1m 18s übrig",run="Als Nächstes",clear_="Entfernen"),
-        qrow_c("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.","≈ 1m 5s übrig",run="Als Nächstes",clear_="Entfernen"),
+        qrow_c("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.","≈ 1m 18s übrig",run="Als Nächstes",clear_="Entfernen"),
         T("und 12 weitere — kinhin queue zeigt alle",11,400,TX2,fill=True),gap=6))
     return c
 def fleet_ar():
     c=fleet_header("الأسطول","قيد التشغيل",OK,"عملية الخلفية",btn("إيقاف مؤقت"),btn("إيقاف"),sub="أين تعمل المهام وكم عددها.")
     c+=bannerc("warn","القرص ممتلئ تقريبًا — تُحجز الأجهزة الافتراضية الجديدة حتى تتوفر مساحة.",sbtn("إخفاء"))
-    c+=cardc("قائمة الانتظار · ETA","من 24 مهمة منتهية · آخر 30 يومًا",vcol(T("≈ 29 ث لتفريغ 3 مهام في الانتظار",13,500,fill=True),T("المتوسط 1د 18ث · الوسيط 1د 12ث · 8 خانات مهام",11,400,TX2,fill=True),gap=3))
+    c+=cardc("قائمة الانتظار · ETA","من 24 مهمة منتهية · آخر 30 يومًا",vcol(T("≈ 1د 18ث لتفريغ 5 مهام في الانتظار",13,500,fill=True),T("المتوسط 1د 18ث · الوسيط 1د 12ث · 8 خانات مهام",11,400,TX2,fill=True),gap=3))
     c+=lane_c("macOS (Tart)",TART,"٣ نسخ · الحد ٢",[
         inst_c("vm-a1","busy","acme/web · build · المعالج ١٢٠٪ · الذاكرة ٣٫٢/٨ ج.ب",True,dele="حذف",pipe="خط المعالجة"),
         inst_c("vm-a2","warm","جاهز للاستخدام",dele="حذف")])
@@ -409,7 +409,7 @@ def draw_setup():
 def draw_components():
     page("Components");clear_mine("Components",None)
     row_inst=inst_c("vm-b1-with-a-very-long-instance-name","busy","pool big · acme/api · 2 jobs: test, lint · CPU 80% · RAM 2/4 GB",True)
-    row_q=qrow_c("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 30s left",pinned=True)
+    row_q=qrow_c("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 18s left",pinned=True)
     row_j=jrow_c("build — acme/web","runner-a1 · busy",eta="≈ 48s left")
     hd=hdr("Page header","Title, subtitle, then the controls on their own line.",btn("Secondary"),btn("Primary","p"))
     grp=wrapgrp(field("Field","value",w=200),stepper("Stepper",2),stepper("Stepper with hint",1,"Applies on Apply"),combo("Combo","Linux (Apple container)",w=240),gap=16)

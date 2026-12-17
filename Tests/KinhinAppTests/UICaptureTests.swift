@@ -499,7 +499,7 @@ final class UICaptureTests: MainWindowTestCase {
             enabled: true, storeBuilt: true,
             queueClear: QueueClearETA(
                 samples: 24, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: 5,
-                effectiveJobCapacity: 8, estimatedClearSeconds: 5 * 78 / 8, jobEstimates: jobEstimates),
+                effectiveJobCapacity: 8, estimatedClearSeconds: 78, jobEstimates: jobEstimates),
             samples: 24, minSamples: 20, lookbackDays: 30,
             runningJobEstimates: [
                 RunningJobETA(vm: "kinhin-vm-a1", runner: "kinhin-vm-a1", estimatedRemainingSeconds: 49)

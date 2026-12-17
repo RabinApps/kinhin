@@ -130,8 +130,10 @@ extension FleetEngine {
                 missingCapacity = true
                 continue
             }
-            let remaining = running.byRuntime[runtime]?.reduce(0, +) ?? 0
-            estimates.append((Double(count) * mean + remaining) / Double(slots))
+            let remaining = running.byRuntime[runtime] ?? []
+            if let finish = Self.makespan(count: count, mean: mean, slots: slots, running: remaining) {
+                estimates.append(finish)
+            }
         }
         if queued.unknown > 0 {
             guard capacity > 0 else {
@@ -139,8 +141,11 @@ extension FleetEngine {
                     depth: depth, capacity: capacity, seconds: nil, fallbackRuntimes: fallbackRuntimes,
                     jobEstimates: jobEstimates, runningJobEstimates: running.estimates)
             }
-            let remaining = running.all.reduce(0, +)
-            estimates.append((Double(queued.unknown) * overall.mean + remaining) / Double(capacity))
+            if let finish = Self.makespan(
+                count: queued.unknown, mean: overall.mean, slots: capacity, running: running.all)
+            {
+                estimates.append(finish)
+            }
         }
         guard !missingCapacity else {
             return QueueClearData(
@@ -199,6 +204,18 @@ extension FleetEngine {
             free[index % free.count] += max(0, remaining)
         }
         return free
+    }
+
+    /// The finish time of the last job when `count` jobs of `mean` duration
+    /// run on `slots` parallel job slots, starting after any running jobs.
+    private static func makespan(count: Int, mean: Double, slots: Int, running: [Double]) -> Double? {
+        guard count > 0, slots > 0 else { return nil }
+        var free = slotAvailability(running: running, slots: slots)
+        for _ in 0..<count {
+            guard let slot = free.indices.min(by: { free[$0] < free[$1] }) else { return nil }
+            free[slot] += mean
+        }
+        return free.max()
     }
 
     /// Queued jobs per runtime and with an unknown runtime. Uses the head of

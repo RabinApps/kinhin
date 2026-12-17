@@ -168,7 +168,8 @@ final class FleetEngineETATests: XCTestCase {
         XCTAssertEqual(clear.medianDurationSeconds ?? -1, 60, accuracy: 0.0001)
         XCTAssertEqual(clear.queueDepth, 4)
         XCTAssertEqual(clear.effectiveJobCapacity, capacity)
-        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, 4 * 60 / Double(capacity), accuracy: 0.0001)
+        XCTAssertEqual(
+            clear.estimatedClearSeconds ?? -1, Double((4 + capacity - 1) / capacity) * 60, accuracy: 0.0001)
     }
 
     func testStatusWithEmptyQueueKeepsQueueClearButHasNoEstimate() async throws {
@@ -186,7 +187,6 @@ final class FleetEngineETATests: XCTestCase {
     func testRunningJobsAddRemainingWorkToQueueClearEstimate() async throws {
         let engine = makeEngine(eta: makeConfig(minSamples: 1))
         engine.etaStore.write(record(duration: 60))
-        let slots = runtimeCapacity(engine, .tart)
         let entries = (0..<4).map { queuedEntry($0, pool: "tart") }
         let records = [runningRecord(startedAt: nil)]
         await engine.statusBox.modify {
@@ -199,7 +199,7 @@ final class FleetEngineETATests: XCTestCase {
 
         let clear = try XCTUnwrap(status.queueClear)
         XCTAssertEqual(clear.queueDepth, 4)
-        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, (4 * 60 + 60) / Double(slots), accuracy: 0.001)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, 180, accuracy: 0.001)
     }
 
     func testStatusReportsPerQueuedJobEstimates() async throws {
@@ -243,6 +243,7 @@ final class FleetEngineETATests: XCTestCase {
             let expected = Double(index / slots + 1) * 60
             XCTAssertEqual(estimate.estimatedFinishSeconds ?? -1, expected, accuracy: 0.001)
         }
+        XCTAssertEqual(status.queueClear?.estimatedClearSeconds ?? -1, 120, accuracy: 0.001)
     }
 
     func testQueuedJobEstimateWaitsForRunningJobWhenNoSlotIsFree() async throws {
@@ -264,6 +265,7 @@ final class FleetEngineETATests: XCTestCase {
         let estimate = try XCTUnwrap(status.queueClear?.jobEstimates?.first)
 
         XCTAssertEqual(estimate.estimatedFinishSeconds ?? -1, 90, accuracy: 1.0)
+        XCTAssertEqual(status.queueClear?.estimatedClearSeconds ?? -1, 90, accuracy: 1.0)
     }
 
     func testStatusReportsRunningJobRemainingTime() async throws {
@@ -325,7 +327,6 @@ final class FleetEngineETATests: XCTestCase {
     func testRunningJobCountsOnlyItsRemainingTime() async throws {
         let engine = makeEngine(eta: makeConfig(minSamples: 1))
         engine.etaStore.write(record(duration: 60))
-        let slots = runtimeCapacity(engine, .tart)
         let entries = (0..<4).map { queuedEntry($0, pool: "tart") }
         let records = [runningRecord(startedAt: Date().addingTimeInterval(-30))]
         await engine.statusBox.modify {
@@ -337,7 +338,7 @@ final class FleetEngineETATests: XCTestCase {
         let status = try await engine.etaStatus()
 
         let clear = try XCTUnwrap(status.queueClear)
-        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, (4 * 60 + 30) / Double(slots), accuracy: 1.0)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, 150, accuracy: 1.0)
     }
 
     func testRunningJobPastTypicalDurationAddsNoRemainingWork() async throws {
@@ -355,7 +356,7 @@ final class FleetEngineETATests: XCTestCase {
         let status = try await engine.etaStatus()
 
         let clear = try XCTUnwrap(status.queueClear)
-        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, 4 * 60 / Double(slots), accuracy: 0.001)
+        XCTAssertEqual(clear.estimatedClearSeconds ?? -1, Double((4 + slots - 1) / slots) * 60, accuracy: 0.001)
     }
 
     func testQueueClearUsesRuntimeSamplesAndCapacity() async throws {
@@ -383,8 +384,8 @@ final class FleetEngineETATests: XCTestCase {
         let status = try await engine.etaStatus()
 
         let clear = try XCTUnwrap(status.queueClear)
-        let tartSeconds = 2 * 60 / Double(tartSlots)
-        let containerSeconds = 600 / Double(containerSlots)
+        let tartSeconds = Double((2 + tartSlots - 1) / tartSlots) * 60
+        let containerSeconds = Double((1 + containerSlots - 1) / containerSlots) * 600
         XCTAssertEqual(clear.samples, 2)
         XCTAssertEqual(clear.typicalDurationSeconds ?? -1, 330, accuracy: 0.001)
         XCTAssertEqual(clear.estimatedClearSeconds ?? -1, max(tartSeconds, containerSeconds), accuracy: 0.001)
@@ -410,8 +411,9 @@ final class FleetEngineETATests: XCTestCase {
 
         let clear = try XCTUnwrap(status.queueClear)
         // appleContainer has only one sample (< minSamples), so it uses the overall mean (240s).
-        let tartSeconds = 2 * 60 / Double(slots)
-        let containerSeconds = 240 / Double(runtimeCapacity(engine, .appleContainer))
+        let tartSeconds = Double((2 + slots - 1) / slots) * 60
+        let containerSlots = runtimeCapacity(engine, .appleContainer)
+        let containerSeconds = Double((1 + containerSlots - 1) / containerSlots) * 240
         XCTAssertEqual(clear.estimatedClearSeconds ?? -1, max(tartSeconds, containerSeconds), accuracy: 0.001)
     }
 
@@ -544,8 +546,9 @@ final class FleetEngineETATests: XCTestCase {
         let clear = try XCTUnwrap(status.queueClear)
         XCTAssertEqual(clear.samples, 1)
         XCTAssertEqual(clear.typicalDurationSeconds ?? -1, 60, accuracy: 0.001)
+        let capacity = clear.effectiveJobCapacity
         XCTAssertEqual(
-            clear.estimatedClearSeconds ?? -1, 3 * 60 / Double(clear.effectiveJobCapacity), accuracy: 0.001)
+            clear.estimatedClearSeconds ?? -1, Double((3 + capacity - 1) / capacity) * 60, accuracy: 0.001)
     }
 
     func testFailedFinishedJobKeepsOutcomeButIsExcludedFromEstimate() async throws {

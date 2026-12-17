@@ -19,7 +19,7 @@ def qrow(rank,name,repo,pool,age,eta="",pinned=False,act=True):
     btn_=(sbtn("Clear") if pinned else sbtn("Run next")) if act else ""
     bg=ACC+"1A" if pinned else BG
     return f'<Frame flex="row" w="fill" px={{10}} py={{8}} items="center" gap={{10}} rounded={{6}} bg="{bg}">{num}{left}{tag}{chip(pool,ACC)}{T(age,11,400,TX2)}{btn_}</Frame>'
-QJOBS=[("1","build","acme/web","macOS (Tart)","waiting 6m","≈ 1m 18s left"),("2","test","acme/api","Linux (Apple container)","waiting 4m","≈ 1m 5s left"),("3","lint","acme/api","Linux (Apple container)","waiting 4m","≈ 40s left"),("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 30s left"),("5","deploy","acme/infra","Docker","waiting 40s","≈ 25s left")]
+QJOBS=[("1","build","acme/web","macOS (Tart)","waiting 6m","≈ 1m 18s left"),("2","test","acme/api","Linux (Apple container)","waiting 4m","≈ 1m 18s left"),("3","lint","acme/api","Linux (Apple container)","waiting 4m","≈ 1m 18s left"),("4","e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 18s left"),("5","deploy","acme/infra","Docker","waiting 40s","≈ 1m 18s left")]
 def qpin(order,name,repo,pool,age,eta="",lifted=False):
     """A pinned row in the priority list: a drag handle, its place (▲1, ▲2) and Clear."""
     left=vcol(hrow(T(name,13,500,fill=True),T(eta,11,400,TX2) if eta else "",gap=6),T(repo,11,400,TX2,fill=True),gap=2)
@@ -42,7 +42,7 @@ def queued(daemon=False,state="list",de=False):
     if state=="empty":
         return card("Queued work","Oldest first",T("No jobs queued.",13,400,TX2))
     if state=="de":
-        rows=[("1","Bauen und Testen der Release-Pakete","acme/mobile-app-ios-und-android","Linux (Apple container)","wartet seit 6 Min.","≈ 1m 18s übrig"),("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.","≈ 1m 5s übrig")]
+        rows=[("1","Bauen und Testen der Release-Pakete","acme/mobile-app-ios-und-android","Linux (Apple container)","wartet seit 6 Min.","≈ 1m 18s übrig"),("2","Integrationstests","acme/api","macOS (Tart)","wartet seit 4 Min.","≈ 1m 18s übrig")]
         return card("Wartende Jobs","Älteste zuerst · 14 insgesamt",qlist(rows,more=12).replace("and 12 more — kinhin queue lists all","und 12 weitere — kinhin queue zeigt alle"))
     if state=="stale":
         return card("Queued work","Oldest first · last checked 3m ago",qlist(QJOBS[:2])+status("Couldn't reach GitHub · acme — showing the last result.","warn"))
@@ -50,7 +50,7 @@ def queued(daemon=False,state="list",de=False):
         return card("Queued work","Oldest first · 1 pinned · 5 queued",qlist(QJOBS,pin=3)+status("Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.")+tail0(daemon,forge))
     if state in ("pinned-order","dragging"):
         drag=state=="dragging"
-        e2e=("e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 30s left"); deploy=("deploy","acme/infra","Docker","waiting 40s","≈ 25s left")
+        e2e=("e2e","acme/web","macOS (Tart)","waiting 2m","≈ 1m 18s left"); deploy=("deploy","acme/infra","Docker","waiting 40s","≈ 1m 18s left")
         pins=([dropline()] if drag else [])+[qpin(1,*e2e)]+[qpin(2,*deploy,lifted=drag)]
         rest=[qrow(*r) for r in QJOBS[:3]]
         hint=status("Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.")

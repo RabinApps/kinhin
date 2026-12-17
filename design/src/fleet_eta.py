@@ -30,14 +30,14 @@ EN = dict(
     building_headline="12 of 20 finished jobs recorded",
     building_hint="The estimate appears once 20 finished jobs are recorded.",
     ready_sub="From 24 finished jobs · last 30 days",
-    ready_headline="≈ 29s to clear 3 queued jobs",
+    ready_headline="≈ 1m 18s to clear 5 queued jobs",
     ready_hint="Mean 1m 18s · median 1m 12s · 8 job slots",
 )
 
 DE = dict(
     title="Warteschlange · ETA",
     ready_sub="Aus 24 abgeschlossenen Jobs · letzte 30 Tage",
-    ready_headline="≈ 29s zum Leeren von 3 wartenden Jobs",
+    ready_headline="≈ 1m 18s zum Leeren von 5 wartenden Jobs",
     ready_hint="Mittelwert 1m 18s · Median 1m 12s · 8 Job-Slots",
 )
 
@@ -84,7 +84,7 @@ def state_frame(title, state, x, y, de=False):
 def run():
     insert_card("Fleet · Running (in-process)", eta_card("ready"))
     insert_card("Fleet · Running (daemon)", eta_card("ready"))
-    base = int(float(fq.js(f"""return Math.max(...{fq.PAGE}.children.filter(f=>!f.name.startsWith("Fleet · ETA ")).map(f=>f.y+f.height))"""))) + 100
+    base = int(float(fq.js(f"""return Math.max(...{fq.PAGE}.children.filter(f=>!f.name.startsWith("Fleet · ETA ") && f.name!=="Fleet · Current jobs (German)").map(f=>f.y+f.height))"""))) + 100
     state_frame("ready", "ready", 0, base)
     state_frame("empty", "empty", 1100, base)
     state_frame("building", "building", 0, base + 580)
