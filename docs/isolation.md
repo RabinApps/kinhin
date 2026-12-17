@@ -41,6 +41,16 @@ ones attack only decoys, listeners and guests they make themselves.
   and reading or removing a sibling's shared memory; on Ubuntu, `ptrace`, `/proc/PID/mem`, `systemctl`, `systemd-run`,
   `loginctl` and `pkexec`. After clean-up, the whole guest was searched for files with the finished user's id, on both
   systems, and none were left.
+- **Also probed as the host-kernel and hypervisor boundary:** a `strict` container (Apple and Docker) is checked, as its
+  root job, for loading a kernel module (`finit_module` returns `EPERM` without `CAP_SYS_MODULE`), opening a host-memory
+  device node (`/dev/mem`, `/dev/kmem`, `/dev/port`, `/dev/kcore`) or `/dev/kvm`, and holding `CAP_SYS_MODULE`,
+  `CAP_SYS_RAWIO` or `CAP_SYS_ADMIN`; a `strict` Tart VM (macOS and Linux) is checked for a mounted or writable host
+  filesystem / Rosetta / virtiofs share, a host vsock service on `VMADDR_CID_HOST`, and nested virtualization (`/dev/kvm`
+  on Linux, `kern.hv_support` on macOS). Each probe carries a positive control that proves it ran. Two surfaces cannot be
+  probed from guest user space and are limits, not tests: a hypervisor memory- or disk-disclosure bug reached through a
+  device node (a VM's `/dev/mem` is its own guest memory, not this Mac's), and VMware/QEMU-style backdoor I/O ports and
+  `fw_cfg`, which Apple Virtualization.framework does not expose and which no user-space process can reach without a
+  driver. See [Security](security.md#known-limits).
 - **Still open (several runners in one Tart VM):** a runner user can see a sibling's command-line arguments; on macOS a runner
   user can restart a sibling's or the admin user's `launchctl` jobs with `launchctl kickstart`; port squatting and
   connection-table exhaustion (denial of service) and traffic to remote hosts remain shared. On both OSes shared

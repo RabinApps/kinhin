@@ -326,6 +326,38 @@ final class GuestFirewallLiveTests: XCTestCase {
         await remove(runtime, [strict, shared])
     }
 
+    /// A strict Docker container shares a Linux kernel with its host (the host itself on a Linux host, or Docker
+    /// Desktop's one Linux VM otherwise), so a root job must not be able to tamper with it: no kernel module, no
+    /// host-memory device node, no `CAP_SYS_MODULE`/`RAWIO`/`ADMIN`. See `KernelEscapeAttacks.containerScript`. The
+    /// host-wide `sysctl` knobs and vsock are attacked by `testADockerContainerGetsTheSameRulesFromAHelper`.
+    func testADockerContainerCannotReachTheHostKernel() async throws {
+        guard let image = ProcessInfo.processInfo.environment["KINHIN_HOSTILE_DOCKER_IMAGE"] else {
+            throw XCTSkip("set KINHIN_HOSTILE_DOCKER_IMAGE to a local image with bash and perl")
+        }
+        let architecture = await DockerRuntime(shell: Shell(), image: image).imageArchitecture(of: image)
+        let platform = try XCTUnwrap(
+            LinuxPlatform.allCases.first { $0.dockerArchitecture == architecture }, "\(image) is not local")
+        var runtime = DockerRuntime(shell: Shell(), image: image, cpus: 2, memoryGB: 2, platform: platform)
+        runtime.isMacOSHost = false
+        let id = "kinhinfw-kernel-\(UUID().uuidString.prefix(8).lowercased())"
+        do {
+            try await runtime.provision(id: id, route: route(.strict, image))
+            let result = try await runtime.execRegistration(
+                id, ip: nil, KernelEscapeAttacks.containerScript, timeout: 180)
+            let output = result.stdout + result.stderr
+            print(output)
+            XCTAssertFalse(
+                KernelEscapeAttacks.containerLeaks.contains { output.contains("LEAK:\($0)") }, output)
+            for control in KernelEscapeAttacks.containerControls {
+                XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+            }
+        } catch {
+            await remove(runtime, [id])
+            throw error
+        }
+        await remove(runtime, [id])
+    }
+
     private func remove(_ runtime: DockerRuntime, _ ids: [String]) async {
         for id in ids {
             await bestEffortAsync("tests", "removing \(id)") { try await runtime.teardown(id: id) }

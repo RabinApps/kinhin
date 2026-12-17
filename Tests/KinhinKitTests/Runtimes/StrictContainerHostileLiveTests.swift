@@ -29,6 +29,31 @@ final class StrictContainerHostileLiveTests: XCTestCase {
         await attacker.remove()
     }
 
+    /// A strict container shares a Linux kernel with whatever runs it, so a root job must not be able to tamper with
+    /// that kernel. See `KernelEscapeAttacks.containerScript`; `GuestFirewallLiveTests` covers the host-wide `sysctl`
+    /// knobs and the vsock-to-host channel.
+    func testAStrictContainerCannotReachTheHostKernel() async throws {
+        let image = try await HostileGuest.image()
+        let guest = HostileGuest(image: image)
+        do {
+            let route = RepoRoute(
+                repo: "acme/web", image: image, ephemeral: true, bootTimeout: 120,
+                isolation: .make(.strict, explicit: true, origin: .fork))
+            try await guest.boot(route)
+            let output = try await guest.run(KernelEscapeAttacks.containerScript)
+            print(output)
+            XCTAssertFalse(
+                KernelEscapeAttacks.containerLeaks.contains { output.contains("LEAK:\($0)") }, output)
+            for control in KernelEscapeAttacks.containerControls {
+                XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+            }
+        } catch {
+            await guest.remove()
+            throw error
+        }
+        await guest.remove()
+    }
+
     private func attack(victim: HostileGuest, attacker: HostileGuest, image: String) async throws {
         let route = RepoRoute(
             repo: "acme/web", image: image, ephemeral: true, bootTimeout: 120,

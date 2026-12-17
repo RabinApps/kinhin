@@ -130,6 +130,15 @@ A runtime install you approve in
   attacked live for this release, on one Mac and in guests on it. Host routes, real forges or agents, and other devices
   on the LAN were not ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
+- **The host-kernel and hypervisor boundary is only partly verifiable from inside a guest.** The hostile suite checks, as
+  a root job, that a `strict` container cannot load a kernel module, open a host-memory device node or `/dev/kvm`, or
+  hold `CAP_SYS_MODULE`/`CAP_SYS_RAWIO`/`CAP_SYS_ADMIN`, and that a `strict` Tart VM has no mounted or writable host
+  filesystem/Rosetta/virtiofs share, no host vsock service and nested virtualization off
+  ([Isolation](isolation.md#what-is-verified)). Two surfaces it cannot reach from guest user space: a hypervisor memory-
+  or disk-disclosure bug behind a device node (a VM's `/dev/mem` is its own guest memory, so the probe would always pass
+  and is not written), and VMware/QEMU-style backdoor I/O ports and `fw_cfg`, which Apple Virtualization.framework does
+  not expose and which no process can reach without a driver. kinhin relies on Apple's Virtualization.framework (Tart and
+  Apple `container`) and the Docker/Linux kernel for the boundary itself; a hypervisor or kernel exploit defeats it.
 
 ## What stays your responsibility
 

@@ -64,6 +64,14 @@ final class TartHostileLiveTests: XCTestCase {
         try await attackTheBridge(try image(Self.linuxImage))
     }
 
+    func testAStrictMacVMCannotReachTheHostKernelOrHypervisor() async throws {
+        try await attackTheHypervisor(try image(Self.macImage), darwin: true)
+    }
+
+    func testAStrictLinuxVMCannotReachTheHostKernelOrHypervisor() async throws {
+        try await attackTheHypervisor(try image(Self.linuxImage), darwin: false)
+    }
+
     /// Waits for every other VM, and every fleet container, to be gone. A VM of the fleet's has shut down mid-job
     /// within seconds of a test VM stopping beside it, so none is stopped while the fleet is at work.
     private func fleetIsIdle(within seconds: Int) async -> Bool {
@@ -85,6 +93,23 @@ final class TartHostileLiveTests: XCTestCase {
     }
 
     // MARK: - Attacks
+
+    /// A sealed VM runs its own kernel, so the only way to this Mac is a hypervisor channel: a host filesystem share, a
+    /// host vsock service, or nested virtualization. None of them is open. The guest agent kinhin opens (and turns off
+    /// in multi-runner VMs) listens in the guest, not on the host, so the host-side vsock probe here does not reach it;
+    /// `RunnerUserAttacks.guestAgent` covers the in-guest agent. See `KernelEscapeAttacks.hypervisorScript`.
+    private func attackTheHypervisor(_ image: String, darwin: Bool) async throws {
+        let guest = try await boot(image)
+        let output = try await run(KernelEscapeAttacks.hypervisorScript, in: guest.name)
+        print(output)
+        XCTAssertFalse(
+            KernelEscapeAttacks.hypervisorLeaks.contains { output.contains("LEAK:\($0)") }, output)
+        for control in KernelEscapeAttacks.hypervisorControls(darwin: darwin) {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+        }
+        let ssh = try await connects(guest.address, 22)
+        XCTAssertTrue(ssh, "the Mac can no longer reach the guest")
+    }
 
     /// Every address this Mac has, its LAN one among them, over TCP, UDP and IPv6 multicast.
     private func attackTheMac(_ image: String) async throws {
