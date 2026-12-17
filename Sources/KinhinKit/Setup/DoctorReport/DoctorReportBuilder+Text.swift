@@ -63,3 +63,12 @@ extension DoctorReportBuilder {
         return lines
     }
 }
+
+extension DoctorReportBuilder {
+    /// The facts this report judges the config by: the host's resources, the OS it is rendered for, and its version.
+    func hostFacts(_ resources: HostResources) -> HostFacts {
+        HostFacts(
+            resources: resources, os: hostOS ?? HostOS.current,
+            osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+    }
+}
