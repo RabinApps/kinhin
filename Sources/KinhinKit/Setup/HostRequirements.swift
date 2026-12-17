@@ -55,9 +55,13 @@ public enum HostRequirements {
     /// this floor moves yearly: below it, warn rather than block.
     static let dockerDesktopMinimumMacOS = 15
     static let dockerDesktopMinimumMemoryGB = 4
+    /// Tart's Homebrew formula depends on Softnet, whose formula requires
+    /// macOS 26, so brew-installing Tart needs macOS 26 even though Tart's own
+    /// formula asks for less.
+    static let tartMinimumMacOS = 26
 
     /// Judges one install option against the host. Options without known
-    /// requirements (tart, OrbStack, colima) are supported on every Mac
+    /// requirements (OrbStack, colima) are supported on every Mac
     /// kinhin itself runs on.
     public static func verdict(for option: InstallOption, on host: HostFacts) -> RequirementVerdict {
         switch option.id {
@@ -78,6 +82,14 @@ public enum HostRequirements {
                 return .limited(
                     "Docker Desktop supports macOS \(dockerDesktopMinimumMacOS) or later (this Mac runs \(host.osLabel)); the install may fail."
                 )
+            }
+            return .supported
+        case "tart-brew":
+            guard host.arm64 else { return .unsupported("Tart needs a Mac with Apple silicon.") }
+            guard host.osVersion.majorVersion >= tartMinimumMacOS else {
+                return .unsupported(
+                    "Tart needs macOS \(tartMinimumMacOS) or later — its Softnet dependency requires it "
+                        + "(this Mac runs \(host.osLabel)).")
             }
             return .supported
         default:

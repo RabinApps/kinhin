@@ -34,6 +34,21 @@ final class HostRequirementsTests: XCTestCase {
         XCTAssertNotNil(HostRequirements.blockingReason(for: .appleContainer, on: host(macOS: 15)))
     }
 
+    // MARK: - Tart
+
+    func testTartIsSupportedOnMacOS26() throws {
+        XCTAssertEqual(HostRequirements.verdict(for: try option("tart-brew"), on: host()), .supported)
+    }
+
+    func testTartIsUnsupportedBelowMacOS26AndBlamesSoftnet() throws {
+        let verdict = HostRequirements.verdict(for: try option("tart-brew"), on: host(macOS: 15))
+        XCTAssertTrue(verdict.isUnsupported)
+        XCTAssertTrue(verdict.reason?.contains("macOS 26") ?? false)
+        XCTAssertTrue(verdict.reason?.contains("Softnet") ?? false)
+        XCTAssertTrue(verdict.reason?.contains("15.1") ?? false, "says what this Mac runs")
+        XCTAssertNotNil(HostRequirements.blockingReason(for: .tart, on: host(macOS: 15)))
+    }
+
     // MARK: - Docker
 
     func testDockerDesktopNeedsFourGBOfRAM() throws {

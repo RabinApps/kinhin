@@ -69,7 +69,7 @@ enum HealingPlaybook {
             guard let runtime = signal.subject.flatMap(RuntimeID.init(rawValue:)) else { return [] }
             var fixes = [Remediation(.repairRuntime, subject: runtime.rawValue)]
             if runtime == .appleContainer { fixes.append(Remediation(.startContainerSystem)) }
-            if runtime == .tart { fixes.append(Remediation(.repairTart)) }
+            if runtime == .tart { fixes += tartRepair() }
             fixes.append(Remediation(.pruneImages))
             return fixes
         case .accountDetached, .queueUnreadable:
@@ -95,11 +95,16 @@ enum HealingPlaybook {
         return fixes
     }
 
+    /// The Tart repair, offered only where Tart can be installed: its brew formula needs macOS 26.
+    private static func tartRepair() -> [Remediation] {
+        HostRequirements.blockingReason(for: .tart, on: .current()) == nil ? [Remediation(.repairTart)] : []
+    }
+
     private static func spawnFailureFixes(_ signal: HealingSignal) -> [Remediation] {
         switch signal.evidence {
         case .runtimeMissing: return [Remediation(.repairRuntime, subject: signal.subject)]
         case .containerSystemStopped: return [Remediation(.startContainerSystem)]
-        case .tartKilledOnLaunch, .tartBroken: return [Remediation(.repairTart)]
+        case .tartKilledOnLaunch, .tartBroken: return tartRepair()
         default: return []
         }
     }
@@ -110,7 +115,7 @@ enum HealingPlaybook {
         switch action {
         case "start_container_system": return [Remediation(.startContainerSystem)]
         case "install_tart": return [Remediation(.repairRuntime, subject: RuntimeID.tart.rawValue)]
-        case "reinstall_tart", "rollback_tart": return [Remediation(.repairTart)]
+        case "reinstall_tart", "rollback_tart": return tartRepair()
         case "install_docker": return [Remediation(.repairRuntime, subject: RuntimeID.docker.rawValue)]
         case "install_container_cli":
             return [Remediation(.repairRuntime, subject: RuntimeID.appleContainer.rawValue)]

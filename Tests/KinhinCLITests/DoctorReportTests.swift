@@ -324,11 +324,12 @@ final class DoctorReportTests: XCTestCase {
         let killed = DoctorReportBuilder.tartSection(from: .killedOnLaunch)
         XCTAssertFalse(killed.ok)
         XCTAssertTrue(killed.reason?.contains("openai/homebrew-tools#27") ?? false)
-        XCTAssertEqual(killed.repairCommands.count, 2)
+        XCTAssertEqual(killed.repairCommands.count, 1)
         XCTAssertTrue(
-            killed.repairCommands[0].contains("openai/cli/tart"),
-            "a Gatekeeper kill rolls back to the notarized Cirrus build FIRST")
-        XCTAssertTrue(killed.repairCommands[1].contains("openai/tools/tart"))
+            killed.repairCommands[0].contains("openai/tools/tart"),
+            "reinstall from the live tap to pick up a fixed bottle")
+        XCTAssertFalse(
+            killed.repairCommands[0].contains("openai/cli"), "the dead openai/cli rollback tap is gone")
 
         let broken = DoctorReportBuilder.tartSection(from: .broken("exited with code 1"))
         XCTAssertEqual(broken.state, "broken")
@@ -336,7 +337,7 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertTrue(
             broken.repairCommands[0].contains("openai/tools/tart"),
             "an unknown breakage tries a reinstall first")
-        XCTAssertEqual(broken.repairCommands.count, 2)
+        XCTAssertEqual(broken.repairCommands.count, 1)
 
         let missingRepair = DoctorReportBuilder.tartSection(from: .missing)
         XCTAssertEqual(missingRepair.repairCommands.count, 1)

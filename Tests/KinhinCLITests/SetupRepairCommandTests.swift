@@ -57,6 +57,30 @@ final class SetupRepairCommandTests: XCTestCase {
         XCTAssertEqual(shell.calls, [["/b/brew", "install", "--cask", "orbstack"]])
     }
 
+    func testTartRepairBelowMacOS26RefusesBeforeRunningBrew() async {
+        let shell = FakeShell()
+        do {
+            try await SetupRepairCommand.install(
+                .tart, method: nil, host: host(macOS: 15), shell: shell, brew: "/b/brew",
+                isInstalled: { _ in false }, output: { _ in })
+            XCTFail("expected a refusal on macOS 15")
+        } catch {
+            guard case RuntimeInstallerError.unsupportedHost(let why) = error else { return XCTFail("\(error)") }
+            XCTAssertTrue(why.contains("macOS 26"), "names the required version")
+        }
+        XCTAssertTrue(shell.calls.isEmpty, "no brew ran")
+    }
+
+    func testTartAlreadyInstalledOnMacOS15PrintsTheReasonAndSkipsSoftnet() async throws {
+        let shell = FakeShell()
+        var lines: [String] = []
+        try await SetupRepairCommand.install(
+            .tart, method: nil, host: host(macOS: 15), shell: shell, brew: "/b/brew",
+            isInstalled: { _ in true }, output: { lines.append($0) })
+        XCTAssertTrue(lines.contains { $0.contains("macOS 26") }, "prints why Softnet is skipped")
+        XCTAssertTrue(shell.calls.isEmpty, "never tried to install Softnet")
+    }
+
     func testLowMemorySkipsDockerDesktopByDefault() async throws {
         let shell = FakeShell()
         var checks = 0

@@ -146,7 +146,7 @@ extension DoctorReport {
             default: row("tart", "BROKEN ✗ (\(tart.reason ?? "unknown"))")
             }
             if !tart.ok, tart.state != "missing" {
-                row("tart fix", "roll back to the notarized Cirrus Labs build:")
+                row("tart fix", "reinstall from the OpenAI tap:")
                 tart.repairCommands.forEach(more)
             }
         }

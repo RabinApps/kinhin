@@ -52,7 +52,14 @@ enum SetupRepairCommand {
     ) async throws {
         if isInstalled(tool) {
             output("\(tool.title) is already installed")
-            if tool == .tart { try await ensureSoftnet(shell: shell, brew: brew, output: output) }
+            if tool == .tart {
+                // Softnet is brew-installed and needs macOS 26; on an older Mac, say why and stop.
+                if let reason = HostRequirements.blockingReason(for: .tart, on: host) {
+                    output("Tart is installed, but Softnet can't be set up here: \(reason)")
+                    return
+                }
+                try await ensureSoftnet(shell: shell, brew: brew, output: output)
+            }
             return
         }
         let option = try RuntimeInstaller.option(for: tool, method: method, on: host)

@@ -221,14 +221,14 @@ public struct SetupStatusComputer: Sendable {
                     title: "Tart is killed on launch",
                     ok: false,
                     detail:
-                        "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — roll back to the notarized Cirrus Labs build",
+                        "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — reinstall from the OpenAI tap",
                     action: "rollback_tart"
                 ))
         case .broken(let reason):
             checks.append(
                 SetupCheckResult(
                     id: "tart", title: "Tart is not working", ok: false,
-                    detail: "\(reason) — reinstall, or roll back to the Cirrus build", action: "reinstall_tart"))
+                    detail: "\(reason) — reinstall from the OpenAI tap", action: "reinstall_tart"))
         }
 
         // 4. Config — four states: working config, untouched template (the

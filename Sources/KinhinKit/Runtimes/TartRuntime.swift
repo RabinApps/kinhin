@@ -91,7 +91,7 @@ struct TartRuntime: Runtime {
             return .missing(
                 tool: "tart", fix: TartHealthProbe.installCommand)
         case .killedOnLaunch:
-            return .missing(tool: "tart (notarization rollback)", fix: "roll back to the notarized Cirrus Labs build")
+            return .missing(tool: "tart (notarization rollback)", fix: "reinstall from the OpenAI tap")
         case .broken(let why):
             return .broken(why)
         }

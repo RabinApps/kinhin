@@ -172,19 +172,18 @@ public struct TartHealthProbe {
                 ["brew", "install", "openai/tools/tart"],
             ]
         )
-        let cirrusRollback = TartRepair(
-            title: "Roll back to the notarized Cirrus Labs build (openai/cli/tart, known-good 2.32.1)",
+        // There is no brew tap for an older notarized Tart to roll back to:
+        // Tart moved to github.com/openai/tart, and the old cirruslabs/cli and
+        // the openai/cli taps no longer carry it. The best automatic move for a
+        // Gatekeeper-killed bottle is to reinstall, which pulls the current
+        // (hopefully fixed) bottle; if it is still killed, the title points at
+        // the tracking issue and a notarized release to install by hand.
+        let reinstall = TartRepair(
+            title: "Reinstall tart from the OpenAI tap to pick up a fixed bottle "
+                + "(if it is still killed on launch, see openai/homebrew-tools#27, or install a notarized release "
+                + "by hand from https://github.com/openai/tart/releases)",
             commands: [
-                ["brew", "uninstall", "openai/tools/tart", "openai/tools/softnet"],
-                ["brew", "tap", "openai/cli"],
-                ["brew", "trust", "openai/cli"],
-                ["brew", "install", "openai/cli/tart"],
-            ]
-        )
-        let openaiRetry = TartRepair(
-            title: "Retry the OpenAI tap (check openai/homebrew-tools#27 for a fixed bottle first)",
-            commands: [
-                ["brew", "uninstall", "openai/cli/tart"],
+                ["brew", "uninstall", "openai/tools/tart"],
                 ["brew", "tap", "openai/tools"],
                 ["brew", "trust", "openai/tools"],
                 ["brew", "install", "openai/tools/tart"],
@@ -197,11 +196,11 @@ public struct TartHealthProbe {
         case .healthy:
             return []
         case .killedOnLaunch:
-            // Gatekeeper kill: the current bottle will never run. Roll back first.
-            return [cirrusRollback, openaiRetry]
+            // Gatekeeper kill: reinstall to pull a fixed bottle (no old-version tap exists to roll back to).
+            return [reinstall]
         case .broken:
-            // Some other breakage: reinstall first, roll back as plan B.
-            return [openaiInstall, cirrusRollback]
+            // Some other breakage: reinstall from the tap.
+            return [openaiInstall]
         }
     }
 }
