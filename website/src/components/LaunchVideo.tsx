@@ -11,7 +11,7 @@ import { DOCS_VERSION } from '../lib/seo'
 export function LaunchVideo() {
   if (DOCS_VERSION || !existsSync(path.join(process.cwd(), 'public', 'launch.mp4'))) return null
   return (
-    <section className="section" aria-labelledby="video-h">
+    <section className="section video" aria-labelledby="video-h">
       <p className="kicker">{'// LAUNCH VIDEO'}</p>
       <h2 id="video-h" className="section-h">Rebuilt from your repo, every release.</h2>
       <div className="video-frame">

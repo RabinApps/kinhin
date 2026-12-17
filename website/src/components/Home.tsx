@@ -5,6 +5,7 @@ import type { HomeData } from '../lib/content'
 import { Banners } from './Banners'
 import { Diagram, type DrawnDiagram } from './Diagram'
 import { LaunchVideo } from './LaunchVideo'
+import { UsedBy } from './UsedBy'
 
 const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 
@@ -70,6 +71,7 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
       </section>
 
       <LaunchVideo />
+      <UsedBy />
 
       <section className="section beside" aria-labelledby="isolation-h">
         <div>

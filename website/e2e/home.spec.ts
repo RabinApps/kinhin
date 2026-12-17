@@ -75,6 +75,36 @@ test.describe('home page', () => {
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ err: v.error?.code ?? 0, net: v.networkState })), { timeout: 15_000 }).toMatchObject({ err: 0 })
   })
 
+  test('the "Used by" row is right under the video and shows SupDesk with the logo for the theme', async ({ page }) => {
+    await page.goto('/')
+    const row = page.locator('.used-by')
+    await expect(row.getByRole('heading', { name: 'Used by' })).toBeVisible()
+    const link = row.getByRole('link', { name: 'SupDesk', exact: true })
+    await expect(link).toHaveAttribute('href', 'https://supdesk.app')
+    const before = (await row.boundingBox())!
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      const logo = link.getByRole('img', { name: 'SupDesk' })
+      await logo.scrollIntoViewIfNeeded()
+      await expect(logo).toHaveCount(1)
+      await expect(logo).toHaveAttribute('src', `/used-by/supdesk-on-${theme}.png`)
+      await expect.poll(() => logo.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+    }
+    // One line: the label and the logo are centred on each other.
+    const middle = async (l: import('@playwright/test').Locator) => l.boundingBox().then((b) => b!.y + b!.height / 2)
+    expect(Math.abs((await middle(row.getByRole('heading'))) - (await middle(link)))).toBeLessThanOrEqual(1)
+    // The logo's size is set before it loads, so the row keeps its height.
+    expect((await row.boundingBox())!.height).toBe(before.height)
+    await link.focus()
+    await expect(link).toBeFocused()
+    if (hasPublic('launch.mp4')) {
+      const video = (await page.locator('.video-frame').boundingBox())!
+      const bar = (await page.locator('.used-by-row').boundingBox())!
+      expect(Math.round(bar.y - video.y - video.height)).toBe(24)
+      expect([bar.x, bar.width]).toEqual([video.x, video.width])
+    }
+  })
+
   test('the fleet sits beside the headline or, on a phone, under it; the install commands are under the buttons', async ({ page }) => {
     await page.goto('/')
     const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!

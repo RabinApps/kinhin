@@ -58,6 +58,20 @@ function playButton(parent, x, y, d = 64) {
   vec(parent, "M 0 0 L 18 11 L 0 22 Z", { x: x + d / 2 - 7, y: y + d / 2 - 11, stroke: P("#FFFFFF"), sw: 2 });
 }
 
+// "Used by", straight under the video: one centred row with the label and the logos, each 28 tall. A project's own logo
+// file is placed as it is: its colours on light pages, its white version on dark ones. Returns the bottom edge.
+function usedBy(f, x, y, w, small) {
+  const p = panel(f, "Used by", x, y, w, 76), gap = small ? 24 : 40;
+  const label = mono(p, "// USED BY", 0, 30, { size: small ? 12 : 12.5, color: K.a1, weight: 500, ls: 8, lh: 16 });
+  const logos = USED_BY.map(([name, light, dark]) => {
+    const img = figma.createImage(Uint8Array.from(atob(K === THEMES.dark ? dark : light), (c) => c.charCodeAt(0)));
+    return rect(p, 0, 24, 145, 28, { fill: { type: "IMAGE", imageHash: img.hash, scaleMode: "FIT" }, name: name + " logo" });
+  });
+  let at = (w - [label, ...logos].reduce((sum, n) => sum + n.width + gap, -gap)) / 2;
+  for (const n of [label, ...logos]) { n.x = at; at += n.width + gap; }
+  return y + p.height;
+}
+
 // ---- fleet diagram: forges, kinhin and one clean room per job -----------------------------------
 const FORGES = ["GitHub", "GitLab", "Gitea", "Forgejo"];
 const ROOMS = [["macOS VM", "Tart", "macos"], ["Linux container", "apple/container", "linux"], ["Docker", "needs shared mode", "docker"]];
@@ -155,7 +169,7 @@ function isolationIntro(f, x, y, w, h, size) {
 
 // ---- desktop ---------------------------------------------------------------------------------
 function desktop(themeName) {
-  const W = 1440, H = 3735, TOP = 140; // TOP: 72 under the header
+  const W = 1440, H = 3835, TOP = 140; // TOP: 72 under the header
   const f = pageFrame(`Home / Desktop / ${themeName}`, W, H, { gridH: H });
   // hero atmosphere
   glow(f, 720, 330, 1100, K.a1, K.glow, "hero glow"); glow(f, 1080, 260, 760, K.a2, K.glow * 0.9, "hero glow 2");
@@ -181,7 +195,7 @@ function desktop(themeName) {
   ], { title: "up and running", glow: true, name: "Install terminal" });
   installNotes(f, tm, x, 550, 14.5, "LEFT");
 
-  const vy = fd.y + fd.height + 120, iy = vy + 872, wy = iy + 578;
+  const vy = fd.y + fd.height + 120, iy = vy + 972, wy = iy + 578;
   // launch video
   mono(f, "// LAUNCH VIDEO", 120, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   text(f, "Rebuilt from your repo, every release.", 120, vy + 28, { size: 40, weight: 700, ls: -3, w: 700 });
@@ -190,6 +204,7 @@ function desktop(themeName) {
   mono(v, "launch.mp4  ·  1:12  ·  captions · narration · vertical cut", 24, 600, { size: 12.5, color: "#8B93A7" });
   const tabs = frame(v, "tabs", 940, 20, 240, 34, { r: 8, fill: P("#FFFFFF", 0.06), stroke: BORDER() });
   mono(tabs, "launch", 18, 9, { size: 12.5, color: "#EAEEF6", weight: 500 }); mono(tabs, "beta-4", 120, 9, { size: 12.5, color: "#8B93A7" });
+  usedBy(f, 120, v.y + v.height + 24, 1200); // 120 above the next section
 
   // isolation diagram, with its text beside it, centred against it
   isolationIntro(f, 120, iy + 154, 520, 40, 17);
@@ -244,7 +259,7 @@ function mobile(themeName) {
   text(f, "Rebuilt from your repo,\nevery release.", 20, vy + 24, { size: 28, weight: 700, ls: -2, w: 350, lh: 34 });
   const v = panel(f, "Video", 20, vy + 112, 350, 284, { r: 18, fill: P(K.code) });
   laptop(v, 40, 30, 270, 170, "tiny"); playButton(v, 288, 222, 44);
-  const iy = v.y + v.height + 80;
+  const iy = usedBy(f, 20, v.y + v.height + 24, 350, true) + 80;
   const py = isolationIntro(f, 20, iy, 350, 28, 15) + 20, wy = py + 412 + 80;
   const id = panel(f, "Isolation diagram", 20, py, 350, 412, { r: 18 });
   isolation(id, 175, 22, 0.64, true); isolationNote(id, 18, 340, 314, 14);
@@ -280,11 +295,12 @@ function tablet(themeName) {
   button(f, "Get started", 236, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 392, 470, { w: 140, h: 50 });
   const tm = codeBlock(f, M, 560, IW, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin setup repair tart", "#EAEEF6"], ["$ kinhin config init && kinhin auth set", "#EAEEF6"], ["$ kinhin image prepare && kinhin start", "#EAEEF6"], ["✓ fleet online", K.a1]], { title: "up and running", glow: true, name: "Install terminal" });
   const fy = installNotes(f, tm, M, IW, 16) + 56;
-  const fd = fleetPanel(f, M, fy, IW), vy = fd.y + fd.height + 80, iy = vy + 540; // each section below starts from the one above it
+  const fd = fleetPanel(f, M, fy, IW), vy = fd.y + fd.height + 80, iy = vy + 640; // each section below starts from the one above it
   mono(f, "// LAUNCH VIDEO", M, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
   text(f, "Rebuilt from your repo, every release.", M, vy + 28, { size: 36, weight: 700, ls: -2.5, w: IW });
   const v = panel(f, "Video", M, vy + 100, IW, 360, { r: 20, fill: P(K.code) });
   laptop(v, 132, 54, 376, 240, "small"); playButton(v, 552, 272);
+  usedBy(f, M, v.y + v.height + 24, IW); // 80 above the next section
   const py = isolationIntro(f, M, iy, IW, 36, 16) + 24, wy = py + 458 + 80;
   const id = panel(f, "Isolation diagram", M, py, IW, 458, { r: 12 });
   isolation(id, IW / 2, 6, 1, false); isolationNote(id, 28, 388, 584);

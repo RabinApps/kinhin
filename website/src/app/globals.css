@@ -8,6 +8,7 @@
   --accent: #3d8bff; --accent-tx: #3d8bff; --on-accent: #04060b;
   --line: rgb(255 255 255 / 0.09); --panel: rgb(255 255 255 / 0.04); --grid: rgb(255 255 255 / 0.035);
   --tint: rgb(61 139 255 / 0.1); --tint-line: rgb(61 139 255 / 0.4);
+  --logo-on-light: none; --logo-on-dark: block;
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px;
   --font: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -25,6 +26,7 @@
     --accent: #1d5fe0; --accent-tx: #1850c8; --on-accent: #fff;
     --line: rgb(11 14 20 / 0.1); --panel: rgb(11 14 20 / 0.035); --grid: rgb(11 14 20 / 0.05);
     --tint: rgb(29 95 224 / 0.08); --tint-line: rgb(29 95 224 / 0.35);
+    --logo-on-light: block; --logo-on-dark: none;
     color-scheme: light;
   }
 }
@@ -34,6 +36,7 @@
   --accent: #1d5fe0; --accent-tx: #1850c8; --on-accent: #fff;
   --line: rgb(11 14 20 / 0.1); --panel: rgb(11 14 20 / 0.035); --grid: rgb(11 14 20 / 0.05);
   --tint: rgb(29 95 224 / 0.08); --tint-line: rgb(29 95 224 / 0.35);
+  --logo-on-light: block; --logo-on-dark: none;
   color-scheme: light;
 }
 
@@ -119,6 +122,12 @@ code, kbd, pre { font-family: var(--mono); }
 .section-h { font-size: clamp(30px, 4vw, 40px); letter-spacing: -0.045em; line-height: 1.15; margin: 0 0 32px; max-width: 760px; }
 .video-frame { position: relative; border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden; background: var(--code); }
 .video-frame video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; }
+/* "Used by": one centred row, close under the video, or a section of its own when there is no video. */
+.video + .used-by { padding-top: 24px; }
+.used-by-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 40px; padding: 15px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.used-by-row .kicker { margin: 0; } .used-by-row ul { display: contents; list-style: none; } .used-by-row a { display: block; padding: 8px 0; }
+.logo-on-light { display: var(--logo-on-light); } .logo-on-dark { display: var(--logo-on-dark); }
+@media (max-width: 640px) { .used-by-row { column-gap: 24px; padding-inline: 16px; } .used-by-row .kicker { letter-spacing: 0.25em; } }
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
 .feature { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--tx); min-height: 236px; }
 .feature:hover { text-decoration: none; border-color: var(--tint-line); }
@@ -357,7 +366,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } .dg-jobs, .dg-pause { display: none; } }
 @media (forced-colors: active) {
   .feature .icon i { forced-color-adjust: none; background: CanvasText; }
-  .chip-btn, .btn, .feature, .panel, .callout, .terminal, .palette, .video-frame, .tabs-list, .table-wrap, .code pre { border: 1px solid CanvasText; }
+  .chip-btn, .btn, .feature, .panel, .callout, .terminal, .palette, .video-frame, .used-by-row, .tabs-list, .table-wrap, .code pre { border: 1px solid CanvasText; }
   .btn-primary { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   a[aria-current], .tabs-list .on { outline: 2px solid Highlight; }
   /* Faces lose their colour here, so pieces are told apart by outline, shape and label. */
@@ -365,6 +374,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   .dg-logo, .dg-iso .dg-arrow, .dg-iso .dg-zone-label, .dg-drawing[data-width='293'] .dg-iso .dg-label { fill: CanvasText; } .dg-edge, .dg-open, .dg-flow, .dg-icon, .dg-ring, .dg-iso .dg-flow { stroke: CanvasText; } .dg-arrow, .diagram text, .dg-view-stage text { fill: CanvasText; stroke: none; }
 }
 @media print {
+  :root, :root[data-theme] { --logo-on-light: block; --logo-on-dark: none; }
   :root { --bg: #fff; --tx: #000; --mut: #333; --dim: #555; --accent-tx: #000; --line: #bbb; --bg2: #fff;
     --dg-forge-top: #a78bfa; --dg-forge-left: #7c5ce0; --dg-forge-right: #5b3fb8; --dg-kinhin-top: #6ba3ff; --dg-kinhin-left: #1d5fe0; --dg-kinhin-right: #1648ab; --dg-macos-top: #4fd1bd; --dg-macos-left: #0f9482; --dg-macos-right: #0b6b5e; --dg-linux-top: #f7c04a; --dg-linux-left: #c98a0a; --dg-linux-right: #94640a; --dg-docker-top: #f58a9b; --dg-docker-left: #d6405c; --dg-docker-right: #a32c44; --dg-host-top: #c3cbdb; --dg-host-left: #8a95ad; --dg-host-right: #667089;
     --dg-floor: #e6eaf4; --dg-floor-left: #cfd6e6; --dg-floor-right: #bdc6da; --dg-floor-line: #a9b4cc; --dg-link: #586179; --dg-halo: #f6f7fb;
