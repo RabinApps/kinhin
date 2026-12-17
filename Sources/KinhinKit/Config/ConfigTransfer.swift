@@ -101,7 +101,8 @@ public enum ConfigTransfer {
         var warnings: [String] = []
         if let tart = config.tartPath, !fileExists(tart) {
             warnings.append(
-                "tart_path \(tart) does not exist on this \(HostPlatform.noun); fix or remove it after the import")
+                "tart_path \(tart) does not exist on this \(HostPlatform.noun(isMacOSHost: host.os == .macOS)); fix or remove it after the import"
+            )
         }
         var accounts: [AccountStatus] = []
         var mayHaveToken: Set<String> = []
@@ -113,7 +114,7 @@ public enum ConfigTransfer {
             } catch {
                 mayHaveToken.insert(account.name)
                 warnings.append(
-                    "could not check \(KeychainTokenStore.place) for account \(account.name): \(error.localizedDescription)"
+                    "could not check \(KeychainTokenStore.place(on: host)) for account \(account.name): \(error.localizedDescription)"
                 )
             }
             accounts.append(AccountStatus(name: account.name, forge: account.forge, tokenStored: stored))

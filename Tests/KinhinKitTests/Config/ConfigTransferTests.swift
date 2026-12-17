@@ -133,6 +133,16 @@ final class ConfigTransferTests: XCTestCase {
             fileExists: { _ in true })
         XCTAssertEqual(plan.warnings.first, "could not check the Keychain for account home: keychain locked")
         XCTAssertEqual(plan.warnings.count, 2, "a token may be there, so its server is named too: \(plan.warnings)")
+        // A Linux host keeps tokens in the token file, and says so.
+        // A Linux host runs Docker only, so its config names a docker: section and a docker default.
+        let linuxYAML = yaml + "docker: { image: kinhin-ci-linux, enabled: true }\nruntimes: { default: docker }\n"
+        let linux = try ConfigTransfer.plan(
+            incoming: linuxYAML, configURL: configURL, host: .linux,
+            tokenStored: { _, name in
+                if name == "home" { throw Locked() }; return true
+            },
+            fileExists: { _ in true })
+        XCTAssertEqual(linux.warnings.first, "could not check the token file for account home: keychain locked")
     }
 
     func testAnUnreadableCurrentConfigThrowsInsteadOfBeingReplacedWithoutABackup() throws {

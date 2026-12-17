@@ -39,7 +39,10 @@ public enum KeychainTokenStore {
     }
 
     /// `storeName` inside a sentence: "stored in the Keychain". Judged like the rest of the host's wording.
-    public static var place: String { HostPlatform.hasMacRuntimes ? "the Keychain" : "the token file" }
+    public static var place: String { place(on: .current()) }
+
+    /// `place` on a host with these facts, for messages about a host other than this one.
+    public static func place(on host: HostFacts) -> String { host.os == .macOS ? "the Keychain" : "the token file" }
 
     /// One entry of the store: "no Keychain item 'x'".
     public static var itemNoun: String { HostPlatform.hasMacRuntimes ? "Keychain item" : "stored item" }
