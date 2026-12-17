@@ -89,6 +89,21 @@ skipped and fails when any job fails. When you add a test target, a new top-leve
 
 Formatting is configured in `.swift-format` (4 spaces, 120 columns). Run the formatter before committing; CI lints with `--strict`.
 
+### Clean up after use
+
+Always remove what you create once you are done with it. This is a gate: a change is not done while its files are still
+lying around.
+
+- **Tests** delete their temporary files, folders, VMs, containers, users, Keychain items and launchd jobs in `tearDown`,
+  `defer` or `addTeardownBlock`, also when the test fails. Use a unique name, so a run never removes another's files.
+- **Scripts** make temporary files with `mktemp` and remove them in `trap ... EXIT`.
+- **kinhin itself** removes what a job or task leaves, and checks that it is gone. If something is left, fail or log it;
+  do not discard the error.
+- **By hand or as an agent**, delete scratch scripts, logs, test VMs (`tart list`), containers and images you made. Before
+  you finish, `git status` shows only files that belong to the change.
+
+Delete only what you made. Leave anything you do not recognize, and ask its owner.
+
 ### ThreadSanitizer testing (scripts/tsan.sh)
 
 Run `scripts/tsan.sh` when touching shared state, actors/locks, or anything `nonisolated(unsafe)`.

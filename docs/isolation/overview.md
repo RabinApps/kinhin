@@ -102,8 +102,7 @@ rules before the job starts and removes the container if they fail.
 Limits: public addresses learned later are not blocked; a public address that
 leads back into your network (port forwarding) is not covered; and a container
 with `runner_sandbox` has `SYS_ADMIN`, which could undo the rules if the job
-broke out. Strict containers were attacked earlier in development; those
-checks were not repeated on the release commit.
+broke out. Strict containers were attacked live for this release.
 
 ### Strict runners per VM
 
@@ -111,7 +110,9 @@ checks were not repeated on the release commit.
 each as its own Unix user (`kinhin-r1`, `kinhin-r2`, ...). There is no VM
 boundary between them, only a Unix user boundary. kinhin replaces the guest
 admin password with a random one before any runner starts, so a runner user
-cannot `su` to admin. On macOS it also switches Screen Sharing off. A finished
+cannot `su` to admin. On macOS it also switches Screen Sharing off, and turns
+off Tart's guest agent, which would run commands as admin for any user of the
+guest ([details](macOS-VM-runner-hardening.md#guest-agent)). A finished
 runner's user is removed while its siblings keep working; if it cannot be
 removed cleanly, the VM is deleted.
 
@@ -127,7 +128,8 @@ for your own repositories and trusted contributors.
 
 `shared` keeps the old behaviour: several runners per VM, a private copy of the
 shared cache per instance, and `runner_user_sudo` applies. Runner users are
-still separate Unix users, but sudo can be granted. This is weaker than
+still separate Unix users, but sudo can be granted. The admin password is
+replaced, and on macOS the guest agent is turned off, as above. This is weaker than
 `strict` and is meant for your own CI where you want speed or a warm cache.
 
 On Linux, `runner_sandbox: true` can put several shared-mode runners in their
@@ -147,7 +149,9 @@ separate hidden macOS user (`_kinhinsb1`, `_kinhinsb2`, ...). You install
 these users once with `sudo "$(command -v kinhin)" sandbox setup` (or
 `sandbox install`), and remove them with `sudo "$(command -v kinhin)" sandbox
 uninstall`. Setup also copies Node, ripgrep and `srt` where the users can read
-them. Each run has a private directory and a private temp space. The kernel,
+them. Each run has a private directory and a private temp space. What a run leaves in
+the user's home and temp folders is deleted, locked files included, and the
+user is not used again if anything remains. The kernel,
 shared temp folders and what any user of this Mac can read are still shared.
 See [Sandbox setup architecture](sandbox-setup-architecture.md).
 
@@ -168,7 +172,8 @@ See [Sandbox setup architecture](sandbox-setup-architecture.md).
 
 Yes. The host (you, or anyone with access to your Mac) can reach a VM. The VM
 runs on your Mac, and kinhin uses SSH keys and Tart's guest agent to control
-it. The host operator can inspect the guest, read its files and processes, and
+it. (In a macOS VM with several runners the agent is turned off, and kinhin
+uses SSH alone.) The host operator can inspect the guest, read its files and processes, and
 see registration material that a job can also see. kinhin's isolation is
 between jobs and between jobs and the network; it is not a boundary against the
 host operator. Treat your Mac as trusted. If you do not trust the operator of
@@ -180,12 +185,11 @@ guarantee. The host is assumed trusted.
 
 ## What is not verified
 
-Many tiers are only partly attacked. See "What is verified" in
-[Isolation](../isolation.md#what-is-verified). `strict_runners_per_vm` was
-attacked live on macOS 26.6.2 and Ubuntu; earlier attacks on other tiers were
-not repeated on the release commit, and `scripts/hostile.sh` end to end on the
-release commit is still outstanding. Host routes, real forges or agents,
-other devices on the LAN, and kernel or hypervisor escapes were not attacked.
+Every tier was attacked live for this release (`scripts/hostile.sh`, end to
+end on one Mac; it runs again on the final code before the tag), but only with the attacks listed in "What is verified" in
+[Isolation](../isolation.md#what-is-verified). Host routes, real forges or
+agents, other devices on the LAN, and kernel or hypervisor escapes were not
+attacked.
 
 ## See also
 

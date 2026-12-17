@@ -101,7 +101,7 @@ The host, daemon, and engine form the control plane; forge services and runner e
 | ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App / CLI ↔ daemon        | Fleet commands and status over Unix-socket RPC                     | The socket is restricted to the current user. Any process running as that user can control the daemon; this is not a boundary against same-user malware.                                                                              |
 | Engine ↔ forge            | API requests, queue/runner state, and runner-registration material | Forge tokens are loaded from Keychain storage; forge API transport and opt-in plain-HTTP exceptions are detailed in [security](security.md). Registration material is delivered to the selected runner environment.                   |
-| Host ↔ runner environment | Provisioning, bootstrap scripts, and job execution                 | Tart uses per-instance SSH host-key pinning when guest-agent rotation succeeds; failed pinning falls back to unverified SSH. Containers use their runtime's local execution path. See the [security guide](security.md#known-limits). |
+| Host ↔ runner environment | Provisioning, bootstrap scripts, and job execution                 | Tart uses per-instance SSH host-key pinning when guest-agent rotation succeeds; failed pinning falls back to unverified SSH. In a macOS guest with several runners the guest agent is then turned off, and only SSH remains. Containers use their runtime's local execution path. See the [security guide](security.md#known-limits). |
 | Job ↔ host resources      | Job code, mounted cache, runtime capabilities                      | Tart and container isolation differ; host mode runs code directly on the Mac, and shared cache is writable when enabled. Choose a runtime and cache policy for the trust level of the repository.                                     |
 
 Passing fake-based unit tests does not establish live provider compatibility or prove a runtime's isolation boundary. See the [README](../README.md) and [security guide](security.md) for current test coverage, limitations, and safer settings.
@@ -192,7 +192,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 6220 test methods (6099 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 6266 test methods (6145 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):
@@ -213,7 +213,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
   SwiftUI form models, App Intents through the bridge.
 
 **Hostile suites** (files named `*Hostile*Tests.swift`) cover bad input, parser/state tampering, redaction, and isolation boundaries. Most run with fakes/stubs. Live hostile suites boot real VMs/containers and are skipped unless their environment variables are set:
-- `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies `strict_runners_per_vm` process isolation (`LEAK:` assertions for sibling `ps` argv, `launchctl kickstart`, and process limits).
+- `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies `strict_runners_per_vm` process isolation (a sibling's files, keychain, environment, processes and shared memory, `su`/`sudo`, Tart's guest agent, and clean-up of a finished runner).
 - `RunnerUsersLinuxHostileLiveTests` (Linux Tart, `KINHIN_HOSTILE_TART_LINUX_IMAGE`): verifies Linux runner-user isolation in a real VM.
 - `RunnerUsersNetworkHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies cross-runner network isolation.
 - `TartHostileLiveTests`, `StrictContainerHostileLiveTests`, `RunnerSandboxHostileLiveTests`, `SandboxHostileLiveTests`, `SandboxHostileServiceLiveTests`, `SandboxUserHostileLiveTests`: runtime/sandbox hostile checks on real environments.

@@ -12,75 +12,47 @@ config:
   layout: dagre
 ---
 flowchart TB
-  forge["CI provider\ndispatches a job"]
+  forge["CI provider"]
 
   subgraph control["kinhin control plane"]
     engine["FleetEngine"]
-    route["route job to runtime pool"]
+    route["route demand to a runtime pool"]
     boot["boot a runner instance"]
-    bootstrap["bootstrap runner\nagent + work dir"]
+    bootstrap["bootstrap the runner\nagent and work directory"]
   end
 
-  subgraph runtime["runtime pool"]
-    tartMac["Tart macOS"]
-    tartLin["Tart Linux"]
-    docker["Docker"]
-    host["host mode"]
-  end
+  subgraph guest["strict Tart guest (strict_runners_per_vm > 1)"]
+    lock["admin password replaced\nmacOS: Tart guest agent stopped\nbefore any runner starts"]
 
-  subgraph guest["strict guest (strict_runners_per_vm > 1)"]
-
-    subgraph ids["runner identity"]
-      r1["kinhin-r1\nUID 1000+"]
-      r2["kinhin-r2\nUID 1000+"]
-      adminUser["admin user\n(passwordless sudo)"]
+    subgraph ids["one Unix user per runner"]
+      r1["kinhin-r1\nmacOS: UID 601"]
+      r2["kinhin-r2\nmacOS: UID 602"]
     end
 
-    subgraph limits["limits"]
-      pri["ulimit -S -u 512"]
-      hri["ulimit -H -u 512"]
-    end
-
-    subgraph macIsolation["macOS isolation layers"]
-      ps["/usr/local/bin/ps\n(non-setuid)"]
-      lc["(deny mach-bootstrap)\nblock launchctl"]
-    end
-
-    subgraph linuxIsolation["Linux isolation layers"]
-      procCmd["/proc/*/cmdline\nper-owner"]
-      net["iptables/nftables\nloopback policy"]
-    end
-
-    subgraph network["loopback network (macOS)"]
+    subgraph macNet["macOS guest: loopback gatekeeper"]
       pf["pf rdr on lo0"]
-      netgate["kinhin-netgate"]
-      proxyAddr["127.0.0.254\n:45999"]
+      netgate["kinhin-netgate\nproxy port 45999"]
     end
 
-    subgraph sandbox["job sandbox"]
-      shell["job shell\nunder sandbox-exec"]
+    subgraph linuxNet["Linux guest: shared network"]
+      open["no per-user rule\nkinhin prints a warning"]
     end
-
   end
 
-  forge -- job --> engine
-  engine -- route --> route
-  route -- runtime --> boot
-  boot -- start instance --> bootstrap
-  bootstrap -- runs job as --> ids
-
-  ids --> limits
-  macIsolation -- applies to --> shell
-  linuxIsolation -- applies to --> shell
-  network -- isolates --> shell
-
-  r1 -- ps --> ps
-  shell -- blocked from siblings/admin --> lc
+  forge -- queue demand --> engine
+  engine --> route
+  route --> boot
+  boot --> bootstrap
+  bootstrap -- starts each agent as its own user --> ids
+  forge -- dispatches jobs --> ids
+  lock -- runs first --> ids
+  ids -- "macOS: lo0 TCP and UDP" --> pf
+  pf --> netgate
+  ids -- "Linux: loopback" --> open
 ```
 
 This view ties together:
 
 - the fleet control plane (demand → runtime pool → instance → runner user)
-- the per-runner identity and limits
-- the isolation layers that differ by OS
-- the loopback network that sits on top on macOS
+- the separate Unix user each runner gets, and what runs before any runner starts: the admin password lock and, on macOS, stopping Tart's guest agent
+- the network difference: a macOS guest checks loopback traffic between runner users, a Linux guest does not

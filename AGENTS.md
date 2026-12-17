@@ -30,6 +30,10 @@ file/line annotations. Additional gates, run when they apply:
   changing how pages render, route, or negotiate markdown, also run
   `scripts/website-check.sh --e2e` (the Playwright suite in `website/e2e`).
 
+- Clean up after use: delete the temporary files, VMs, containers and logs you
+  created, and nothing you did not. The rule is "Clean up after use" in
+  `CONTRIBUTING.md`.
+
 Single-suite iteration during development:
 
 ```bash

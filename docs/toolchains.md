@@ -517,7 +517,9 @@ Without it, the tools go into the default `image:`. Pools that share an image ge
 
 If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
 VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
-Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated. A VM
+that several runners share is reached over SSH instead, and only if kinhin verified its host key at boot; otherwise it
+is reported as not updated and gets the tools when it is replaced from the updated image.
 
 ## The shared download cache
 

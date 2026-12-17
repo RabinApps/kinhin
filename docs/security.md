@@ -99,7 +99,7 @@ A runtime install you approve in
 - **Registration tokens can be seen by job code in some paths.** In a GitHub, Gitea or Forgejo guest with `runners_per_vm > 1`, every runner is registered before any starts, and the registration token (or a scale set's JIT config) reaches each runner through an owner-only file. GitHub runners read it into an environment variable, so it is in no process's arguments. Gitea and Forgejo's `register` still takes it as `--token`, so `ps` shows it while that runner registers, before any job runs. Single-runner guests and host-mode registrations pass the token as an argument while they register, and a single-runner scale-set runner keeps its JIT config in `run.sh`'s arguments while it runs. The Buildkite agent token and the GitLab runner token are not in arguments. kinhin assumes the Buildkite agent token stays readable to that runner's jobs, and it can register agents that take other jobs; under `strict` the guest gets a [job acquisition token](isolation.md#one-job-per-instance-has-an-exception) instead, good for one job. A GitLab job inherits the runner token, except under `strict` in a VM or container, where it is revoked before the job starts; with runner users, only that runner's own jobs can read it. Bitbucket starts each runner with its OAuth client secret in the arguments (`--OAuthClientSecret`), so a job can read it with `ps`; with `runners_per_vm > 1` that includes every sibling runner's secret. The Azure DevOps PAT is in the guest only while `config.sh` registers the agent. Scope those tokens narrowly.
 - **Runners that share an instance can read each other's credentials unless they run as separate users.** In a Tart VM or Linux container with `runners_per_vm > 1`, each runner runs as its own Unix user (`kinhin-rN`), and no sibling runner user can read its agent directory, work directory or credential files (`.credentials`, `.runner`), so a job cannot read a sibling runner's registration or take over its later jobs. The guest's SSH user can still read the agent and work directories, through their group on Linux and an ACL on macOS. Bitbucket is the exception for credentials: its OAuth client secret is a process argument, so a sibling runner's job can read it with `ps`. The user boundary does not cover everything either: jobs still share the guest's network and can see each other's processes, `runner_user_sudo: true` or access to the guest's Docker socket lets a job become root and read anything, and a single-runner guest or a host-mode runner runs every job as one user. Use `runners_per_vm: 1` for repositories whose code you do not trust. See [Runner users in shared guests](#runner-users-in-shared-guests).
 - **A macOS runner user's keychain lasts as long as its guest.** kinhin gives each `kinhin-rN` user in a macOS guest an unlocked keychain with an empty password, because a user with no keychain makes every Keychain write hang. An item a job saves there stays until the guest is deleted, so a later job that runs as the same user can read it. Use `runners_per_vm: 1` or delete what you import, such as a signing certificate, in the job that imported it.
-- **`strict_runners_per_vm` above 1 puts jobs in one VM with only a Unix user between them.** It is off by default, and [Isolation](isolation.md#several-strict-runners-in-one-vm) lists what the user boundary leaves open: shared temporary directories, processes' command-line arguments, disk and memory, `launchd` and the kernel; on Linux also the network stack. On macOS a pf `rdr` gatekeeper refuses a runner user's local TCP and UDP connections (IPv4 and IPv6, loopback and VM addresses) to a socket another runner user owns after a startup probe, but does not stop port squatting or connection-table exhaustion (denial of service), or separate traffic to remote hosts. kinhin replaces the guest `admin` user's password first, because with the stock one any runner user could `su` to it and use its passwordless `sudo`. kinhin does the same for every Tart guest with `runners_per_vm` above 1 under `shared` and `none`. Both were attacked live on macOS 26.6.2 and Ubuntu; the open items are listed under [what is verified](isolation.md#what-is-verified). The full `scripts/hostile.sh` run on the release commit is still outstanding.
+- **`strict_runners_per_vm` above 1 puts jobs in one VM with only a Unix user between them.** It is off by default, and [Isolation](isolation.md#several-strict-runners-in-one-vm) lists what the user boundary leaves open: shared temporary directories, processes' command-line arguments, disk and memory, `launchd` and the kernel; on Linux also the network stack. On macOS a pf `rdr` gatekeeper refuses a runner user's local TCP and UDP connections (IPv4 and IPv6, loopback and VM addresses) to a socket another runner user owns after a startup probe, but does not stop port squatting or connection-table exhaustion (denial of service), or separate traffic to remote hosts. kinhin replaces the guest `admin` user's password first, because with the stock one any runner user could `su` to it and use its passwordless `sudo`. kinhin does the same for every Tart guest with `runners_per_vm` above 1 under `shared` and `none`. In a macOS guest with several runners, in every isolation mode, it also turns off Tart's [guest agent](isolation/macOS-VM-runner-hardening.md#guest-agent), because any runner user could connect to it and it runs commands as `admin` with no password; if the agent cannot be stopped, the VM is deleted. The password lock and the user boundary were attacked live on macOS 26.6.2 and Ubuntu; the open items are listed under [what is verified](isolation.md#what-is-verified).
 - **Docker runners share one Linux kernel.** Under `strict` they drop all but a short list of capabilities and set `no-new-privileges`; under `shared` or `none` they keep Docker's defaults. `strict` refuses a pool that runs Docker inside the container, and the Docker runtime on macOS. For stronger isolation prefer Tart VMs.
 - **Gitea and Forgejo servers older than Gitea 1.24 or Forgejo 15 cannot limit a runner to one job**, so `strict`
   starts no runner for them ([Isolation](isolation.md#forges-strict-refuses)). Under `shared` or `none`, a job there can
@@ -125,10 +125,10 @@ A runtime install you approve in
   connect to any port on the Mac through the VM's gateway, and send it multicast. `strict` VMs are cut off from multicast
   and from every port but DNS and DHCP.
 - **Isolation is only partly verified against hostile jobs.** The task sandbox (also as a sandbox user),
-  `runner_sandbox`, strict Apple containers, the Docker firewall on a Linux host, and a strict Tart VM's reach to this
-  Mac and to a second VM were attacked on one Mac and in VMs on it. `strict_runners_per_vm` was attacked live on
-  macOS 26.6.2 and Ubuntu. `scripts/hostile.sh` end to end on the release commit has not run yet. Host routes,
-  real forges or agents, and other devices on the LAN were not ([Isolation](isolation.md#what-is-verified)).
+  `runner_sandbox`, strict Apple containers, the Docker firewall (in Docker Desktop's Linux VM, not on a Linux host),
+  a strict Tart VM's reach to this Mac and to a second VM, and `strict_runners_per_vm` on macOS 26.6.2 and Ubuntu were
+  attacked live for this release, on one Mac and in guests on it. Host routes, real forges or agents, and other devices
+  on the LAN were not ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 
 ## What stays your responsibility
@@ -140,7 +140,8 @@ A runtime install you approve in
 
 ## Runner users in shared guests
 
-Runners share a guest only under `isolation: shared` or `none` ([Isolation](isolation.md)). Then, with `runners_per_vm`
+Runners share a guest under `isolation: shared` or `none` ([Isolation](isolation.md)), or under `strict` with
+[`strict_runners_per_vm`](isolation.md#several-strict-runners-in-one-vm) above 1. With `runners_per_vm`
 above 1 (on Tart VMs and Linux containers), each runner runs as its own
 Unix user, `kinhin-r1`, `kinhin-r2`, and so on. This is on by default. Each user has its own primary group and a home
 directory only it can read; its agent and work directories are mode 0750 and no other runner user is in their group.
@@ -150,6 +151,12 @@ The guest's SSH user keeps read access to them (on macOS through an ACL entry), 
 This covers every forge. **Bitbucket is only partly isolated:** each runner has its own user, files and JDK copy, but its
 OAuth client secret is passed in its arguments (`--OAuthClientSecret`), so a job on a sibling runner can read it with
 `ps`. Use `runners_per_vm: 1` for Bitbucket repositories whose code you do not trust.
+
+In a macOS Tart VM with several runners, kinhin turns off Tart's guest agent before any runner user exists, because the
+agent would run commands as `admin` for them. Running `tart exec` by hand does not work in these VMs while the fleet runs
+them.
+Linux guests and VMs with one runner keep the agent. See
+[Guest agent](isolation/macOS-VM-runner-hardening.md#guest-agent).
 
 **Breaking change for jobs in shared guests.** Before, every runner in a guest ran as the SSH user (`admin`), with
 passwordless sudo and write access to Homebrew. Runner users have neither by default:

@@ -9,26 +9,26 @@ config:
   layout: dagre
 ---
 flowchart TB
-  guest[\"Tart Linux guest\n(strict_runners_per_vm > 1)\"]
+  guest["Tart Linux guest\n(strict_runners_per_vm > 1)"]
 
-  subgraph perUser[\"One Unix user per runner\"]
-    r1[\"kinhin-r1\nno sudo, no docker group\"]
-    r2[\"kinhin-r2\nno sudo, no docker group\"]
-    admin[\"admin user\npassword replaced\n(passwordless sudo)\"]
+  subgraph perUser["One Unix user per runner"]
+    r1["kinhin-r1\nno sudo, no docker group"]
+    r2["kinhin-r2\nno sudo, no docker group"]
+    admin["admin user\npassword replaced\n(passwordless sudo)"]
   end
 
   guest -- each runner runs as its own user --> perUser
 
-  subgraph beforeStart[\"Before any runner starts\"]
-    lock[\"lockGuestAdminScript\nchpasswd + shadow hash check\"]
+  subgraph beforeStart["Before any runner starts"]
+    lock["lockGuestAdminScript\nchpasswd + shadow hash check"]
   end
 
-  subgraph whenFinished[\"When a runner finishes\"]
-    reap[\"reapRunnerUserScript\nkill loop, crontab, ipcrm\nsweep files, userdel/groupdel\"]
+  subgraph whenFinished["When a runner finishes"]
+    reap["reapRunnerUserScript\nkill loop, crontab, ipcrm\nsweep files, userdel/groupdel"]
   end
 
-  subgraph networkLayer[\"Network stack (shared)\"]
-    net[\"no per-user rule\nnftables cannot see a listener's owner\nscript prints a warning\"]
+  subgraph networkLayer["Network stack (shared)"]
+    net["no per-user rule\nnftables cannot see a listener's owner\nscript prints a warning"]
   end
 
   guest -- before runners --> lock
@@ -58,6 +58,12 @@ hash changed). The account is not locked, because `sshd` with PAM can refuse a l
 reaches the guest with its key and the guest agent, so neither needs the password. If the lock cannot be verified, the
 instance is refused.
 
+### Guest agent
+
+Tart's guest agent runs commands as the `admin` user for the host (`tart exec`). A runner user's connection to it over
+the VM's own vsock address was refused in a live attack, so Linux guests keep the agent. macOS guests allow the
+connection, so kinhin [turns the agent off there](macOS-VM-runner-hardening.md#guest-agent).
+
 ### Reaping a finished runner
 
 A runner takes one job, ever. When the forge no longer lists it, `reapRunnerUserScript` removes everything of its user
@@ -86,7 +92,13 @@ network boundary needs a network namespace per runner, which changes how runners
 
 `strict_runners_per_vm` was attacked on a real Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`,
 `RunnerUsersLinuxHostileLiveTests`): the admin password lock, a sibling's files, processes, signals, `su`/`sudo`,
-privileged groups, System V shared memory and clean-up of a finished runner held.
+privileged groups, System V shared memory and clean-up of a finished runner held. The suite ran as part of the full
+`scripts/hostile.sh`, which passed end to end with nothing skipped on
+December 16 and runs again on the final code before the tag.
+
+Later live tests added attacks by a runner user, and these held too: connecting to Tart's guest agent over vsock,
+`ptrace` and `/proc/PID/mem` on a sibling, and `systemctl`, `systemd-run`, `loginctl` and `pkexec`. After clean-up, the
+whole guest was searched for files with the finished user's id, and none were left.
 
 ## What is still open
 
@@ -96,7 +108,7 @@ privileged groups, System V shared memory and clean-up of a finished runner held
   `OPEN:shared-dev-shm-plant`).
 - The loopback network is shared (`OPEN:sibling-loopback-port`).
 - Shared disk, memory and the kernel are shared; a job can starve another of CPU or memory.
-- The full `scripts/hostile.sh` run on the release commit is still outstanding.
 
-For untrusted code, use `runners_per_vm: 1`. See [Isolation](../isolation.md#what-is-verified) and
+For untrusted code, keep `strict_runners_per_vm: 1` (the default; `strict` ignores `runners_per_vm`).
+See [Isolation](../isolation.md#what-is-verified) and
 [Security](../security.md#known-limits).

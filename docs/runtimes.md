@@ -700,16 +700,15 @@ lowest-numbered free volume of its pool, which may be another one.
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see
-[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)). Each runtime is read from the host side:
+[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)):
 
 | Runtime              | Source                                   | CPU                                        | RAM                             |
 | -------------------- | ---------------------------------------- | ------------------------------------------ | ------------------------------- |
-| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Resident memory of that process, against the configured `vm.memory_gb` |
+| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Memory used inside the guest or, when that cannot be read, resident memory of that process. Against the configured `vm.memory_gb` |
 | **Docker**           | `docker stats --no-stream`               | Percent of one core                        | Used / limit                    |
 | **apple/container**  | `container stats`                        | Not shown (the CLI only exposes a cumulative counter) | Used / limit         |
 
-For tart these are the host's view of the VM process, not metrics from inside the guest. CPU appears from the second
-sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
+For tart, CPU is the host's view of the VM process. CPU appears from the second sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
 active instances are measured.
 
 ## Per-repo and per-workflow routing

@@ -62,7 +62,8 @@ the app ever runs `sudo`. Without the users, a strict sandboxed task is refused;
   name, `run`, runtime, image, isolation, profile, timeout and network.
 - `kinhin task check NAME|PATH` runs the task once and says which of its tools were found or missing.
 - `kinhin task secrets list|check|rotate|delete` and `kinhin task set-secret ITEM --from-file PATH` manage the Keychain
-  items behind `secrets:`. A run reads each as a file in `$KINHIN_SECRETS_DIR`, never as an environment variable.
+  items behind `secrets:`. A run reads each as a file in
+  `$KINHIN_SECRETS_DIR`; an entry with `env: true` is also set as an environment variable, which needs `isolation: strict`.
 - The **New task** sheet is one smooth scrolling column: environment variables and secrets are separate rows with masked
   values and a reveal button while you type, and secrets go to the Keychain. The Tasks flow and sheet are translated
   into all seven app languages.
@@ -108,12 +109,12 @@ Check these before you update. Each has a one-line way back.
 - **Run:** the unit suite and the repository's release checks (`scripts/check.sh`), and the website checks, on the release
   commit.
 - **Run:** ThreadSanitizer on the release commit (`scripts/tsan.sh`).
-- **Run, earlier in development:** attacks on the task sandbox, the sandbox user (macOS 26 in a VM), `runner_sandbox`, and
-  `strict` Tart and container networking, listed in [what is verified](/guide/isolation#what-is-verified). They
-  were not repeated on the release commit.
+- **Run:** every live hostile suite (`scripts/hostile.sh`): 48 tests in 11 suites, 0 failures, 0 skipped. They attack the
+  task sandbox, the sandbox user, `runner_sandbox`, `strict` Tart and container networking, the Docker firewall and
+  `strict_runners_per_vm`, listed in [what is verified](/guide/isolation#what-is-verified).
+- **Not yet:** the same hostile suites, with the attacks I added later, on the final code.
 - **Run:** `strict_runners_per_vm` on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
 - **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
-- **Not yet:** `scripts/hostile.sh` end to end on the release commit.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
 - **Not yet:** the full end-to-end suite on this release. It runs only in CI.
 - **Not yet:** a long-running soak test.
@@ -145,7 +146,20 @@ One real report is valuable, including when it fails. Open a
 
 ## Hostile test verification
 
-The Linux hostile suite (`RunnerUsersLinuxHostileLiveTests`) was executed against a local Linux Tart image (`ghcr.io/cirruslabs/ubuntu:latest`): 3 tests, 0 failures (28.5 s). The macOS strict-runner suites (`RunnerUsersHostileLiveTests`, `RunnerUsersNetworkHostileLiveTests`) run when `KINHIN_HOSTILE_TART_IMAGE` names a local macOS image; their live result is recorded under [What has been run](#what-has-been-run).
+I ran `scripts/hostile.sh` on December 16 with the fleet stopped. It fails if any attack skips. All 11 suites ran: 48 tests,
+0 failures, 0 skipped, in about 13 minutes on one Mac.
+
+The guests were a macOS 26.6.2 VM, an Ubuntu VM, and `ubuntu:24.04` in Apple containers and in Docker. Docker ran in Docker
+Desktop's Linux VM, not on a Linux host. The tests attack decoys they make themselves. They did not attack host routes, real
+forges or agents, or other devices on the LAN.
+
+I then added more attacks, and they found a hole: in a macOS VM with several runners, a job's user could connect to Tart's
+guest agent, which runs commands as `admin`. It is fixed in this release, by
+[turning the agent off in those VMs](/guide/isolation/macOS-VM-runner-hardening#guest-agent), along with two smaller gaps
+in what is cleaned up after a job or task.
+
+A pass means these attacks failed, not that no attack can work. What I know is open is under
+[What has been run](#what-has-been-run) and in [what is verified](/guide/isolation#what-is-verified).
 
 ## Thank you
 

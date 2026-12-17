@@ -159,7 +159,8 @@ rather than failing the status. CPU needs two samples, so it appears on the seco
 disk. An older daemon simply reports none, and the app shows no usage. How each runtime is measured is in
 [Runtimes](runtimes.md#how-usage-is-measured).
 
-Not included: history or graphs, alerts, metrics from inside the guest, and per-job attribution.
+Not included: history or graphs, alerts, metrics from inside the guest other than a Tart VM's memory, and per-job
+attribution.
 
 ## Healing
 

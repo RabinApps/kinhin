@@ -9,32 +9,34 @@ config:
   layout: dagre
 ---
 flowchart TB
-  guest[\"Tart macOS guest\n(strict_runners_per_vm > 1)\"]
+  guest["Tart macOS guest\n(strict_runners_per_vm > 1)"]
 
-  subgraph perUser[\"One Unix user per runner\"]
-    r1[\"kinhin-r1\nUID/GID 601\"]
-    r2[\"kinhin-r2\nUID/GID 602\"]
-    admin[\"admin user\npassword replaced\n(passwordless sudo)\"]
+  subgraph perUser["One Unix user per runner"]
+    r1["kinhin-r1\nUID/GID 601"]
+    r2["kinhin-r2\nUID/GID 602"]
+    admin["admin user\npassword replaced\n(passwordless sudo)"]
   end
 
   guest -- each runner runs as its own user --> perUser
 
-  subgraph beforeStart[\"Before any runner starts\"]
-    lock[\"lockGuestAdminScript\ndscl passwd + authonly\nScreen Sharing off\"]
+  subgraph beforeStart["Before any runner starts"]
+    lock["lockGuestAdminScript\ndscl passwd + authonly\nScreen Sharing off"]
+    agent["stopGuestAgentScript\nTart guest agent disabled\nand stopped"]
   end
 
-  subgraph whenFinished[\"When a runner finishes\"]
-    reap[\"reapRunnerUserScript\nkill loop, launchctl bootout\nsweep files, delete user/group/home\"]
+  subgraph whenFinished["When a runner finishes"]
+    reap["reapRunnerUserScript\nkill loop, launchctl bootout, ipcrm\nunlock and sweep files, delete user/group/home"]
   end
 
-  subgraph networkLayer[\"Loopback network\"]
-    pf[\"pf rdr on lo0\nIPv4 + IPv6\"]
-    proxy[\"proxy addresses\n127.0.0.254\nfd6b:696e:6869:6e00::1\nport 45999\"]
-    netgate[\"root launchd daemon\nkinhin-netgate\npcblist_n + DIOCNATLOOK\nlistener/sender owner check\"]
+  subgraph networkLayer["Loopback network"]
+    pf["pf rdr on lo0\nIPv4 + IPv6"]
+    proxy["proxy addresses\n127.0.0.254\nfd6b:696e:6869:6e00::1\nport 45999"]
+    netgate["root launchd daemon\nkinhin-netgate\npcblist_n + DIOCNATLOOK\nlistener/sender owner check"]
   end
 
   guest -- before runners --> lock
-  lock -- admin password locked --> perUser
+  lock --> agent
+  agent -- admin password locked, agent off --> perUser
   guest -- finished runner --> reap
   reap -- removes its user only --> perUser
 
@@ -70,6 +72,22 @@ user's password with a random value that nothing keeps and verifies the result:
   so `sshd` can still log in with a key.
 - If the lock cannot be verified, the script exits non-zero and the instance is refused.
 
+### Guest agent
+
+Tart's guest agent runs inside the guest and does what the host asks (`tart exec`). It runs commands as the `admin`
+user, who has passwordless `sudo`, and asks for no password. macOS lets any user of the guest connect to the guest's own
+vsock address, so a runner user could reach the agent and go round the password lock. pf does not see vsock, and the
+agent cannot tell who is calling.
+
+`stopGuestAgentScript` runs right after the password lock, before any runner user exists, in every isolation mode. It
+disables the agent's `launchd` job, boots it out and kills what is left. If the agent still runs or still listens, the
+script fails and the VM is deleted. From then on kinhin works in the guest over SSH only.
+
+Running `tart exec` by hand does not work in these VMs while the fleet runs them.
+
+A VM with one runner keeps the agent: its jobs already run as `admin`. Linux guests keep it too, because they
+[refuse the connection](linux-tart-runner-hardening.md#guest-agent).
+
 ### Reaping a finished runner
 
 A runner takes one job, ever. When the forge no longer lists it, `reapRunnerUserScript` removes everything of its user
@@ -78,12 +96,13 @@ while siblings keep running:
 - It boots out the user's `launchd` domain first, so a `KeepAlive` job cannot respawn, then kills every process as
   the user (`kill -9 -1`) in a loop for up to 30 seconds, with `pkill -9 -U` and `pkill -9 -u` for stragglers; if any
   process is still alive it fails.
-- It clears the user's crontab and deletes every file it owns in the shared
+- It clears the user's crontab and its System V shared memory, semaphores and queues (`ipcs`/`ipcrm`).
+- It unlocks (`chflags nouchg,nouappnd`) and deletes every file it owns in the shared
   directories and the system directories a live attack found writable (`/private/tmp`, `/private/var/tmp`,
   `/private/var/folders`, `/Users/Shared`, `/Library`, `/private/var/at`, `/private/var/db`,
   `/private/var/protected`, `/private/var/OOPJit`, `/System/Library/AssetsV2`, `/opt`, `/usr/local`).
-- It deletes the user and group and removes the home directory, then checks again that the user, its processes and
-  its files are gone. A user that is already gone is success.
+- It deletes the user and group and removes the home directory, then checks again that the user, its processes, its
+  IPC and its files are gone. A user that is already gone is success.
 
 The fleet watcher confirms a runner is finished on a fresh forge read before removing its user, and after repeated
 failures deletes the whole VM rather than leave a finished job's user beside a running one.
@@ -115,7 +134,17 @@ the probe fails, the script refuses to share the guest (fail closed).
 sibling files, processes, keychain, signals, `su`/`sudo` and cleanup of a finished runner held. The pf `rdr` gatekeeper
 was installed and probed, then attacked live (`RunnerUsersNetworkHostileLiveTests`): sibling TCP and UDP connections
 failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source
-spoofing, while own-user loopback and admin controls worked.
+spoofing, while own-user loopback and admin controls worked. These suites ran as part of the full
+`scripts/hostile.sh`, which passed end to end with nothing skipped on
+December 16 and runs again on the final code before the tag.
+
+Later live tests added attacks:
+
+- **Found and fixed before release:** a runner user connected to Tart's guest agent over the VM's own vsock address and
+  the agent answered. Running a command through it was not attempted. Clean-up also left System V IPC, and files inside
+  locked folders in shared places.
+- **Held:** debugger access (`task_for_pid`) to a sibling's process, and reading or removing a sibling's shared memory.
+- **After clean-up:** the guest's data volume was searched for files with the finished user's id, and none were left.
 
 ## What is still open
 
@@ -124,8 +153,8 @@ spoofing, while own-user loopback and admin controls worked.
 - Port squatting and connection-table exhaustion (denial of service) and traffic to remote hosts remain shared; the
   gatekeeper separates local sockets only.
 - Shared temporary directories, disk, memory and the kernel are shared between runner users.
-- The full `scripts/hostile.sh` run on the release commit is still outstanding.
 
 This is per-guest isolation between runner users and the admin user. It is not a guarantee against a job that already
-runs as root. For untrusted code, use `runners_per_vm: 1`. See [Isolation](../isolation.md#what-is-verified) and
+runs as root. For untrusted code, keep `strict_runners_per_vm: 1` (the default; `strict` ignores `runners_per_vm`).
+See [Isolation](../isolation.md#what-is-verified) and
 [Security](../security.md#known-limits).
