@@ -4,6 +4,8 @@ import Foundation
 /// must have. It reuses `ProjectToolchainDetector` for a folder, and reads a script's shebang, extension and commands
 /// for a file.
 ///
+/// On a Linux host, which has no VMs, the runner is a Docker container.
+///
 /// Two facts shape every proposal. A runner VM sees no folder of this Mac, so a script's text is inlined into `run:`,
 /// and a folder without a git remote becomes an unisolated task on this Mac. And an image only has the tools baked
 /// into it, so tools it does not bake are installed at the start of the run with `kinhin-toolchain`.
@@ -13,22 +15,30 @@ public struct TaskAnalyzer: Sendable {
         /// The Apple-container image, nil when the config has no container pool.
         public var container: TaskImageFacts?
         public var tart: TaskImageFacts
+        /// The Docker image, on a host that runs tasks in Docker and nothing else (Linux). Nil on a Mac, where Docker is
+        /// never suggested because `strict` refuses it.
+        public var docker: TaskImageFacts?
         /// The folder's `origin` URL, nil when it is not a checkout or has no remote.
         public var gitRemote: @Sendable (URL) async -> String?
 
         public init(
-            container: TaskImageFacts?, tart: TaskImageFacts,
+            container: TaskImageFacts?, tart: TaskImageFacts, docker: TaskImageFacts? = nil,
             gitRemote: @escaping @Sendable (URL) async -> String? = Context.defaultGitRemote
         ) {
             self.container = container
             self.tart = tart
+            self.docker = docker
             self.gitRemote = gitRemote
         }
 
         /// A context with no facts: unknown images, no remote reads. Config errors land here.
-        public static let unknown = Context(
-            container: nil, tart: TaskImageFacts(runtime: .tart, image: nil, bakedTools: nil),
-            gitRemote: { _ in nil })
+        public static func unknown(on host: HostOS = .current) -> Context {
+            Context(
+                container: nil, tart: TaskImageFacts(runtime: .tart, image: nil, bakedTools: nil),
+                docker: host == .macOS
+                    ? nil : TaskImageFacts(runtime: .docker, image: nil, bakedTools: nil),
+                gitRemote: { _ in nil })
+        }
 
         /// Reads `origin` from the folder's git config. Read-only, and a folder without one is the normal case.
         public static func defaultGitRemote(_ url: URL) async -> String? {
@@ -44,12 +54,15 @@ public struct TaskAnalyzer: Sendable {
         }
 
         public static func from(
-            config: KinhinConfig, gitRemote: @escaping @Sendable (URL) async -> String? = Context.defaultGitRemote
+            config: KinhinConfig, on host: HostOS = .current,
+            gitRemote: @escaping @Sendable (URL) async -> String? = Context.defaultGitRemote
         )
             -> Context
         {
             let facts = TaskImageFacts.from(config: config)
-            return Context(container: facts.container, tart: facts.tart, gitRemote: gitRemote)
+            return Context(
+                container: facts.container, tart: facts.tart,
+                docker: host == .macOS ? nil : .docker(config: config), gitRemote: gitRemote)
         }
     }
 
@@ -71,7 +84,7 @@ public struct TaskAnalyzer: Sendable {
             return TaskAnalyzer(context: .from(config: try ConfigLoader.load(from: configURL)))
         } catch {
             Log.warn("tasks", "analyzing without the config: \(error.localizedDescription)")
-            return TaskAnalyzer(context: .unknown)
+            return TaskAnalyzer(context: .unknown())
         }
     }
 
@@ -153,9 +166,16 @@ public struct TaskAnalyzer: Sendable {
         let network: [String] = []
         var image: String?
         if isolation != .none {
-            let facts = runtime == .container ? context.container : context.tart
-            image = runtime == .container ? facts?.image : nil
-            profile = xcode ? .xcode : (tools.contains { Self.nodeCommands.contains($0.command) } ? .node : .generic)
+            let facts =
+                switch runtime {
+                case .docker: context.docker
+                case .container: context.container
+                case .tart, .sandboxed: context.tart
+                }
+            image = runtime == .container || runtime == .docker ? facts?.image : nil
+            profile =
+                xcode && runtime != .docker
+                ? .xcode : (tools.contains { Self.nodeCommands.contains($0.command) } ? .node : .generic)
             // A VM cannot enforce a host list, so a proposed VM task states none. A sandboxed task's hosts are the
             // user's to add: the analysis only fills `network:` where the run needs a host it can name.
             if let baked = facts?.bakedTools {
@@ -166,7 +186,9 @@ public struct TaskAnalyzer: Sendable {
             } else {
                 warnings.append(.configUnreadable)
             }
-            if xcode {
+            let alreadySaid = warnings.contains { if case .fullXcodeNeeded = $0 { true } else { false } }
+            // On Linux both warnings say the same: there is no Xcode.
+            if xcode, !(runtime == .docker && alreadySaid) {
                 warnings.append(.needsFullXcode(image: XcodeDetector.recommendedImage))
             }
         }
@@ -187,9 +209,10 @@ public struct TaskAnalyzer: Sendable {
             languages: languages, tools: tools, warningReasons: warnings)
     }
 
-    /// Which runtime the task runs on: Xcode and Swift need macOS, other languages take the container when the
-    /// config has one, and anything unknown stays on macOS.
+    /// Which runtime the task runs on: Docker where there is nothing else. On a Mac, Xcode and Swift need macOS, other
+    /// languages take the container when the config has one, and anything unknown stays on macOS.
     func runtime(xcode: Bool, isolation: TaskIsolation) -> TaskRuntimeKind {
+        if context.docker != nil { return .docker }
         guard isolation != .none else { return .tart }
         guard !xcode else { return .tart }
         guard let container = context.container else { return .tart }

@@ -10,6 +10,11 @@ exactly; do not duplicate its rules here.
   skills lint, all CI-parity and failing fast (tests run with `--parallel`; `--fast` skips the ~5 min test run while
   iterating; `--serial` runs them one at a time). Run
   `scripts/tsan.sh` when touching shared state, actors, locks or anything `nonisolated(unsafe)`.
+- Check which host you are on (`uname -s`) before running a script or command made for one system. Never run a
+  Linux-only one, such as `scripts/linux-test.sh`, directly on a Mac: use the `docker run` command under "Linux"
+  in CONTRIBUTING.md. Never run a macOS-only one, such as `scripts/dev-run.sh` or anything that needs Tart, Apple
+  `container` or `codesign`, on Linux: say that it needs a Mac.
+- Clean up files after use before saying a change is done; see "Clean up after use" in CONTRIBUTING.md.
 - After editing `docs/` or `website/`, also run `scripts/website-check.sh` (content pipeline, typecheck, tests and a Next.js build; fails on dead links). Don't
   hand-edit between `docs-sync` markers: `scripts/docs-sync.sh` regenerates those blocks from Swift source.
 - The test suite takes about 5 minutes with `--parallel` and needs no VMs or network. Never run `swift test --parallel` under TSan.

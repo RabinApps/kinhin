@@ -5,9 +5,14 @@ import XCTest
 
 /// A `strict` Buildkite instance registers with one job's token, and waits, idle, while there is no job to take.
 final class JobAcquisitionEngineTests: XCTestCase {
-    override func tearDown() {
+    private var engines: [FleetEngine] = []
+
+    /// An instance left behind keeps asking for jobs, and the stub handler is shared with the tests that follow.
+    override func tearDown() async throws {
+        for engine in engines { await engine.stop() }
+        engines = []
         StubProtocol.handler = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private let id = BuildkiteStacksStub.id
@@ -23,6 +28,7 @@ final class JobAcquisitionEngineTests: XCTestCase {
                 tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20), runnerCacheTTL: .zero))
         let forge = api.forge(session: api.session())
         engine.forgeState.withLock { $0.byPlatform["buildkite"] = forge }
+        engines.append(engine)
         return engine
     }
 
@@ -79,8 +85,6 @@ final class JobAcquisitionEngineTests: XCTestCase {
 
         api.failing = false
         try await waitUntil(timeout: 20) { await !alerted() }
-        // Its instance keeps asking for jobs, and the stub handler is shared with the tests that follow.
-        await engine.stop()
     }
 
     /// The job was taken elsewhere or cancelled while the instance booted: the idle instance is surplus.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 /// `kinhin config import`: --yes gates replacing a config, stdin works, and
@@ -22,7 +23,7 @@ final class ConfigTransferCommandTests: XCTestCase {
 
     private func importConfig(_ args: [String], stdin: String = "") throws {
         try ConfigCommands.importConfig(
-            args, configURL: configURL, readStdin: { Data(stdin.utf8) }, daemonRunning: { false })
+            args, configURL: configURL, host: .macOS(), readStdin: { Data(stdin.utf8) }, daemonRunning: { false })
     }
 
     private var current: String? { try? String(contentsOf: configURL, encoding: .utf8) }
@@ -51,7 +52,8 @@ final class ConfigTransferCommandTests: XCTestCase {
 
     func testTheReportListsTokensToStoreAndNextSteps() throws {
         let plan = try ConfigTransfer.plan(
-            incoming: yaml, configURL: configURL, tokenStored: { _, _ in false }, fileExists: { _ in true })
+            incoming: yaml, configURL: configURL, host: .macOS(), tokenStored: { _, _ in false },
+            fileExists: { _ in true })
         let lines = ConfigCommands.importReport(plan, applied: true, daemonRunning: true)
         XCTAssertEqual(lines.first, "imported into \(configURL.path)")
         XCTAssertTrue(lines.contains("  kinhin auth set --account work   (gitlab)"), lines.joined(separator: "\n"))
@@ -62,7 +64,8 @@ final class ConfigTransferCommandTests: XCTestCase {
     func testADryRunSaysHowToApply() throws {
         try "labels: [old]\n".write(to: configURL, atomically: true, encoding: .utf8)
         let plan = try ConfigTransfer.plan(
-            incoming: yaml, configURL: configURL, tokenStored: { _, _ in true }, fileExists: { _ in true })
+            incoming: yaml, configURL: configURL, host: .macOS(), tokenStored: { _, _ in true },
+            fileExists: { _ in true })
         let lines = ConfigCommands.importReport(plan, applied: false, daemonRunning: false)
         XCTAssertTrue(lines[1].contains("--yes"))
         XCTAssertFalse(lines.contains { $0.contains("auth set") }, "every token is already here")
@@ -80,7 +83,8 @@ final class ConfigTransferCommandTests: XCTestCase {
     func testAnOversizedStdinIsRefusedNotImported() {
         let big = Data(repeating: 0x23, count: ConfigTransfer.maxImportBytes + 1)  // '#'
         XCTAssertThrowsError(
-            try ConfigCommands.importConfig(["-"], configURL: configURL, readStdin: { big }, daemonRunning: { false }))
+            try ConfigCommands.importConfig(
+                ["-"], configURL: configURL, readStdin: { big }, daemonRunning: { false }))
         XCTAssertNil(current)
     }
 
@@ -88,7 +92,7 @@ final class ConfigTransferCommandTests: XCTestCase {
         try "labels: [old]\n".write(to: configURL, atomically: true, encoding: .utf8)
         let plan = try ConfigTransfer.plan(
             incoming: yaml + "provision_script: /Users/me/bake.sh\n", configURL: configURL,
-            tokenStored: { _, _ in true }, fileExists: { _ in true })
+            host: .macOS(), tokenStored: { _, _ in true }, fileExists: { _ in true })
         let lines = ConfigCommands.importReport(plan, applied: false, daemonRunning: false)
         XCTAssertTrue(lines.contains { $0.hasPrefix("review:") }, lines.joined(separator: "\n"))
         XCTAssertTrue(lines.contains("  provision_script = /Users/me/bake.sh"), lines.joined(separator: "\n"))

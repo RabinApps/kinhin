@@ -24,8 +24,8 @@ public enum ConfigMigrator {
     public static let hint = "`kinhin config migrate` translates the old keys"
 
     /// Translates `yaml`. Throws `ConfigError` only when the text is not YAML.
-    public static func migrate(_ yaml: String) throws -> ConfigMigration {
-        var migration = Migration(original: yaml)
+    public static func migrate(_ yaml: String, host: HostFacts = .current()) throws -> ConfigMigration {
+        var migration = Migration(original: yaml, host: host)
         try migration.run()
         return migration.result
     }
@@ -47,6 +47,7 @@ public enum ConfigMigrator {
 
 private struct Migration {
     let original: String
+    let host: HostFacts
     private var lines: [String]
     private var changes: [String] = []
     private var warnings: [String] = []
@@ -54,8 +55,9 @@ private struct Migration {
     /// Top-level keys of the legacy schema.
     private static let legacyKeys = ["repo", "gitea", "forgejo", "toolchains"]
 
-    init(original: String) {
+    init(original: String, host: HostFacts) {
         self.original = original
+        self.host = host
         self.lines = original.components(separatedBy: "\n")
     }
 
@@ -65,16 +67,16 @@ private struct Migration {
         }
         var text = lines.joined(separator: "\n")
         var out = warnings
-        if let problem = Self.validationProblem(text) {
+        if let problem = Self.validationProblem(text, host: host) {
             out.append("the migrated config does not validate yet: \(problem)")
         }
         if !text.hasSuffix("\n") { text += "\n" }
         return ConfigMigration(yaml: text, changes: changes, warnings: out)
     }
 
-    private static func validationProblem(_ text: String) -> String? {
+    private static func validationProblem(_ text: String, host: HostFacts) -> String? {
         do {
-            _ = try ConfigLoader.parse(text)
+            _ = try ConfigLoader.parse(text, host: host)
             return nil
         } catch {
             return error.localizedDescription

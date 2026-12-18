@@ -43,6 +43,38 @@ final class FakeSSH: SSHExecuting, Sendable {
 
     private let streams = Mutex<[String]>([])
 
+    /// One `execPinned` that had a pin. Kept apart from `scripts`, like `streamedScripts`.
+    struct PinnedExec: Equatable, Sendable {
+        var vm: String
+        var user: String
+        var ip: String
+        var script: String
+        var shell: GuestShell
+        var timeout: TimeInterval
+    }
+
+    private let pins = Mutex((vms: Set<String>(), execs: [PinnedExec](), result: ShellResult?.none))
+    var pinnedExecs: [PinnedExec] { pins.withLock { $0.execs } }
+    /// What `execPinned` answers once the VM is pinned (default: success, no output).
+    var pinnedResult: ShellResult? {
+        get { pins.withLock { $0.result } }
+        set { pins.withLock { $0.result = newValue } }
+    }
+
+    func pinHostKey(vm: String, publicKey: String) async throws { pins.withLock { _ = $0.vms.insert(vm) } }
+    func isHostKeyPinned(vm: String) async -> Bool { pins.withLock { $0.vms.contains(vm) } }
+    func forgetHostKey(vm: String) async { pins.withLock { _ = $0.vms.remove(vm) } }
+
+    func execPinned(
+        vm: String, user: String, ip: String, script: String, shell: GuestShell, timeout: TimeInterval
+    ) async throws -> ShellResult {
+        try pins.withLock { pins in
+            guard pins.vms.contains(vm) else { throw TartError.hostKeyNotPinned(vm: vm) }
+            pins.execs.append(.init(vm: vm, user: user, ip: ip, script: script, shell: shell, timeout: timeout))
+            return pins.result ?? ShellResult(exitCode: 0, stdout: "", stderr: "")
+        }
+    }
+
     /// Scripts run through `stream` (the live step-output tail). Kept apart from `scripts`, which tests read as
     /// the sequence of registration/provisioning execs.
     var streamedScripts: [String] { streams.withLock { $0 } }

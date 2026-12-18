@@ -113,20 +113,24 @@ public struct AzureDevOpsClient: Sendable {
     /// The build's timeline (stages, jobs, tasks) and its summary. `project`
     /// is the project id the job request reports.
     func timeline(project: String, buildID: Int) async throws -> AzureDevOpsTimeline {
-        let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)/timeline")
+        let (data, _) = try await send("GET", "\(try projectPath(project))/_apis/build/builds/\(buildID)/timeline")
         return try decode(data, "build timeline")
     }
 
     /// One log of a build (a job's or a task's), as text.
     func buildLog(project: String, buildID: Int, logID: Int) async throws -> String {
         let (data, _) = try await send(
-            "GET", "/\(project)/_apis/build/builds/\(buildID)/logs/\(logID)", accept: "text/plain")
+            "GET", "\(try projectPath(project))/_apis/build/builds/\(buildID)/logs/\(logID)", accept: "text/plain")
         return String(decoding: data, as: UTF8.self)
     }
 
     func build(project: String, buildID: Int) async throws -> AzureDevOpsBuildInfo {
-        let (data, _) = try await send("GET", "/\(project)/_apis/build/builds/\(buildID)")
+        let (data, _) = try await send("GET", "\(try projectPath(project))/_apis/build/builds/\(buildID)")
         return try decode(data, "build")
+    }
+
+    private func projectPath(_ project: String) throws -> String {
+        "/\(try ForgePathID.checked(project, "project", forge: .azuredevops))"
     }
 
     // MARK: - Plumbing

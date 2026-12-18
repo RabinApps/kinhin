@@ -60,6 +60,10 @@ enum GuestHostKeyPinning {
     /// when `tart` cannot do it, throws if the pin is `required` (`isolation: strict`: nothing is sent to a VM that
     /// cannot be told from another), else tells `ssh` the VM stays unverified. `softnet` says whether the VM booted
     /// behind Softnet; it only shapes that warning.
+    ///
+    /// A VM that is pinned already keeps its pin when the agent does not answer. A daemon that restarts while a shared
+    /// guest is registering finds the agent stopped (`RunnerBootstrap.stopGuestAgentScript`), and ssh still refuses the
+    /// VM unless it shows that very key.
     static func pin(
         vm: String, tart: TartControlling, ssh: SSHExecuting, softnet: Bool, window: TimeInterval,
         interval: Duration, required: Bool = false
@@ -88,6 +92,10 @@ enum GuestHostKeyPinning {
             } catch {
                 reason = error.localizedDescription
             }
+            if await ssh.isHostKeyPinned(vm: vm) {
+                Log.info(vm, "could not renew the guest's SSH host key (\(reason)); keeping the pinned one")
+                return
+            }
             if Date() >= deadline { break }
             try await Task.sleep(for: interval)
         }
@@ -107,11 +115,17 @@ enum GuestHostKeyPinning {
 }
 
 /// The known-hosts files `SSHExecutor` writes, one per instance, in a private
-/// directory below kinhin's state, removed entry by entry at teardown.
+/// directory below kinhin's state, removed entry by entry at teardown. A pin
+/// another process wrote (the daemon, before a restart or for the CLI) counts too.
 final class GuestHostKeyPins: Sendable {
     private struct State {
         var files: [String: URL] = [:]
         var directory: URL?
+        /// VMs whose stored pin was refused and logged: usage sampling asks again every few seconds.
+        var refused: Set<String> = []
+        /// VMs that are never connected to without a pin. Kept after `forget`: a log stream that reconnects while its
+        /// VM is being torn down must not fall back to an unverified connection. Ids are not used twice.
+        var required: Set<String> = []
     }
     private let state = Mutex(State())
     private let marker: URL
@@ -124,17 +138,83 @@ final class GuestHostKeyPins: Sendable {
     /// ssh options for `vm`: strict checking against its pinned key when there
     /// is one, otherwise the previous unverified behaviour.
     func hostKeyOptions(vm: String) -> [String] {
-        if let file = state.withLock({ $0.files[vm] }) {
-            return [
-                "-o", "StrictHostKeyChecking=yes",
-                "-o", "HostKeyAlias=\(vm)",
-                "-o", "UserKnownHostsFile=\(Self.optionValue(file.path))",
-                "-o", "GlobalKnownHostsFile=/dev/null",
-                "-o", "HostKeyAlgorithms=ssh-ed25519",
-                "-o", "UpdateHostKeys=no",
-            ]
+        pinnedOptions(vm: vm) ?? ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+    }
+
+    /// `hostKeyOptions`, except that a VM whose pin is required and missing throws instead of going unverified.
+    func connectionOptions(vm: String) throws -> [String] {
+        if let pinned = pinnedOptions(vm: vm) { return pinned }
+        guard !state.withLock({ $0.required.contains(vm) }) else { throw TartError.hostKeyNotPinned(vm: vm) }
+        return hostKeyOptions(vm: vm)
+    }
+
+    func require(vm: String) { state.withLock { _ = $0.required.insert(vm) } }
+
+    /// ssh options that check `vm` strictly against its pinned key; nil when it has no usable pin.
+    func pinnedOptions(vm: String) -> [String]? {
+        guard let file = state.withLock({ $0.files[vm] }) ?? pinOnDisk(vm: vm) else { return nil }
+        return [
+            "-o", "StrictHostKeyChecking=yes",
+            "-o", "HostKeyAlias=\(vm)",
+            "-o", "UserKnownHostsFile=\(Self.optionValue(file.path))",
+            "-o", "GlobalKnownHostsFile=/dev/null",
+            "-o", "HostKeyAlgorithms=ssh-ed25519",
+            "-o", "UpdateHostKeys=no",
+        ]
+    }
+
+    // MARK: - Pins on disk
+
+    /// Longer than any line `pin` writes.
+    private static let maxPinBytes = 4096
+
+    static func isSafeInstanceID(_ vm: String) -> Bool {
+        vm.range(of: #"^[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil
+    }
+
+    /// Where `vm`'s pin is or would be; nil for an id that must not become a file name. Creates nothing.
+    private func pinLocation(vm: String) -> URL? {
+        guard Self.isSafeInstanceID(vm) else { return nil }
+        let directory = state.withLock { $0.directory } ?? Self.defaultDirectory
+        return directory.appendingPathComponent("\(vm).known_hosts")
+    }
+
+    /// The pin another process left for `vm`. Looked up every time: that process may replace or remove it.
+    private func pinOnDisk(vm: String) -> URL? {
+        guard let file = pinLocation(vm: vm) else { return nil }
+        do {
+            return try Self.holdsPin(file, vm: vm) ? file : nil
+        } catch {
+            if state.withLock({ $0.refused.insert(vm).inserted }) {
+                Log.warn(vm, "ignoring the stored SSH host key pin: \(error.localizedDescription)")
+            }
+            return nil
         }
-        return ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+    }
+
+    /// Whether `file` is there. Throws when it is, but is not exactly what `pin` writes: this user's own private
+    /// regular file (a symlink is not followed) with one line naming `vm` and an ed25519 key.
+    private static func holdsPin(_ file: URL, vm: String) throws -> Bool {
+        // O_NONBLOCK: opening a planted FIFO must not wait for a writer.
+        let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else {
+            if errno == ENOENT { return false }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }  // read-only descriptor: nothing can act on a failed close
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard (info.st_mode & S_IFMT) == S_IFREG, info.st_uid == geteuid(), info.st_mode & 0o077 == 0 else {
+            throw StateFile.Unreadable(reason: "not a private file of this user")
+        }
+        try Paths.requireTrustedOwner(of: file.deletingLastPathComponent())
+        let data = try handle.read(upToCount: maxPinBytes + 1) ?? Data()
+        let text = String(decoding: data, as: UTF8.self)
+        guard data.count <= maxPinBytes, text.hasPrefix("\(vm) "),
+            let key = GuestHostKeyPinning.parseHostKey(String(text.dropFirst(vm.count + 1))), text == "\(vm) \(key)\n"
+        else { throw StateFile.Unreadable(reason: "not a known-hosts line kinhin wrote") }
+        return true
     }
 
     /// ssh splits this option's value on spaces, and the support directory has one.
@@ -146,7 +226,7 @@ final class GuestHostKeyPins: Sendable {
         guard let key = GuestHostKeyPinning.parseHostKey(publicKey) else {
             throw TartError.commandFailed(what: "pin host key of \(vm)", stderr: "not an ssh-ed25519 public key")
         }
-        guard vm.range(of: #"^[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil else {
+        guard Self.isSafeInstanceID(vm) else {
             throw TartError.commandFailed(what: "pin host key of \(vm)", stderr: "unsafe instance id")
         }
         let directory = try knownHostsDirectory()
@@ -161,7 +241,14 @@ final class GuestHostKeyPins: Sendable {
     }
 
     func forget(vm: String) {
-        guard let file = state.withLock({ $0.files.removeValue(forKey: vm) }) else { return }
+        let pinned = state.withLock { state in
+            state.refused.remove(vm)
+            return state.files.removeValue(forKey: vm)
+        }
+        guard let file = pinned ?? pinLocation(vm: vm) else { return }
+        // `lstat`: a planted symlink is removed itself, never what it points at.
+        var entry = stat()
+        guard lstat(file.path, &entry) == 0 else { return }
         bestEffort(vm, "removing the pinned host key") { try FileManager.default.removeItem(at: file) }
     }
 
@@ -175,10 +262,14 @@ final class GuestHostKeyPins: Sendable {
         }
     }
 
+    private static var defaultDirectory: URL {
+        Paths.stateDirectory.appendingPathComponent("known-hosts", isDirectory: true)
+    }
+
     private func knownHostsDirectory() throws -> URL {
         try state.withLock { state -> URL in
             // Not the temporary directory: sandboxed tasks of some profiles can write it.
-            let made = state.directory ?? Paths.stateDirectory.appendingPathComponent("known-hosts", isDirectory: true)
+            let made = state.directory ?? Self.defaultDirectory
             try Paths.createPrivateDirectory(made)
             state.directory = made
             return made

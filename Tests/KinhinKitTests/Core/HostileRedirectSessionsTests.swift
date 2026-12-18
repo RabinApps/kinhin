@@ -99,12 +99,35 @@ final class HostileRedirectSessionsTests: XCTestCase {
     }
 
     func testTelemetryExportsDoNotFollowARedirect() async throws {
+        try await assertTelemetryRefusesARedirect(caFile: nil)
+    }
+
+    #if canImport(Security)
+        /// `ca_file` puts another delegate on the session, which has to refuse the redirect itself.
+        func testTelemetryExportsWithACustomCADoNotFollowARedirect() async throws {
+            let caFile = FileManager.default.temporaryDirectory.appendingPathComponent("ca-\(UUID().uuidString).pem")
+            defer { try? FileManager.default.removeItem(at: caFile) }  // temp file cleanup
+            try Data(TelemetryTLSFixtures.caOne.utf8).write(to: caFile)
+            try await assertTelemetryRefusesARedirect(caFile: caFile.path)
+
+            // The control: the same 307 is followed, with its header, by a session that has no such delegate.
+            redirectEverythingTo("https://evil.test/v1/traces")
+            var request = URLRequest(url: URL(string: "https://collector.test:4318/v1/traces")!)
+            request.setValue("secret", forHTTPHeaderField: "api-key")
+            _ = try? await HostileProtocol.session().data(for: request)  // endless redirects end in an error
+            XCTAssertEqual(HostileProtocol.requests.dropFirst().first?.url?.host, "evil.test")
+            XCTAssertEqual(HostileProtocol.requests.dropFirst().first?.sentHeader("api-key"), "secret")
+        }
+    #endif
+
+    private func assertTelemetryRefusesARedirect(caFile: String?) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tel-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }  // temp directory cleanup
         let host = TelemetryHostInfo(hostName: "h", architecture: "arm64", osVersion: "26.0.0")
-        let settings = TelemetryResolver.resolve(
+        var settings = TelemetryResolver.resolve(
             KinhinConfig.TelemetryConfig(enabled: true), environment: [:], host: host)
+        settings.caFile = caFile
         redirectEverythingTo("https://evil.test/v1/traces")
         let transport = try TelemetryTransport(
             settings: settings, queueRoot: directory, protocolClasses: [HostileProtocol.self])

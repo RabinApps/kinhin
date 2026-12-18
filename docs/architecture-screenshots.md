@@ -28,12 +28,11 @@ You still add the UI test target to the Xcode project, and the instrumented test
 
 ```mermaid
 flowchart LR
-    lane["fastlane screenshots"] --> ios["iOS: snapshot"]
-    lane --> android["Android: screengrab"]
-    ios --> sim["Simulator runs UI tests<br>one run per device and language"]
-    android --> emu["Emulator or device runs instrumented tests<br>one run per locale"]
-    sim --> png["PNGs per locale<br>fastlane/screenshots or metadata/android"]
-    emu --> png
+    %% kinhin: view=flat title="How a screenshot run works"
+    lane["fastlane screenshots"] --> ios["iOS: snapshot<br>Simulator runs UI tests, one run per device and language"]
+    lane --> android["Android: screengrab<br>Emulator or device runs instrumented tests, one run per locale"]
+    ios --> png["PNGs per locale<br>fastlane/screenshots or metadata/android"]
+    android --> png
     png --> frame{"FRAME_SCREENSHOTS = 1?"}
     frame -- yes --> frameit["frameit adds device frames"]
     frame -- no --> out["Screenshot folders"]
@@ -41,6 +40,16 @@ flowchart LR
     out --> up{"UPLOAD_SCREENSHOTS = 1?"}
     up -- yes --> store["Upload to App Store Connect or Google Play"]
     up -- no --> keep["Kept on disk"]
+    %% kinhin: lane role=kinhin icon=play
+    %% kinhin: ios role=host icon=phone
+    %% kinhin: android role=host icon=phone
+    %% kinhin: png role=host icon=image
+    %% kinhin: frame role=neutral
+    %% kinhin: frameit role=host icon=phone
+    %% kinhin: out role=host icon=folder
+    %% kinhin: up role=neutral
+    %% kinhin: store role=forge icon=upload
+    %% kinhin: keep role=host icon=folder
 ```
 
 The lane exits 0 only when at least one PNG exists, so an empty run fails loudly rather than passing silently. Upload is
@@ -56,10 +65,16 @@ the job ends, so the artifact is the only copy that survives.
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="Screenshots from a CI job"
     job["mobile job on a macOS runner"] --> run["Run lane<br>iOS and Android"]
     run --> artifact["Upload artifact<br>ios-screenshots or android-screenshots, kept 14 days"]
     artifact --> reader["Anyone who can read the run"]
     run -. "upload toggle" .-> stores["App Store Connect or Google Play"]
+    %% kinhin: job role=macos icon=chip
+    %% kinhin: run role=macos icon=play
+    %% kinhin: artifact role=forge icon=box
+    %% kinhin: reader role=forge icon=user
+    %% kinhin: stores role=forge icon=upload
 ```
 
 Upload the artifact even when the lane fails, so the partial screenshots are available for debugging. Because anyone who
@@ -76,9 +91,14 @@ them as a cross-fading slideshow. The `mobile-capture` job in the video workflow
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="Screenshots in the launch video"
     shots["Screenshot PNGs"] --> scene["device scene<br>props.screens"]
     scene --> build["kinhin video build"]
     build --> video["Launch video"]
+    %% kinhin: shots role=host icon=image
+    %% kinhin: scene role=host icon=phone
+    %% kinhin: build role=kinhin icon=terminal
+    %% kinhin: video role=host icon=film
 ```
 
 See [making a video](making-a-video.md#screenshots-as-a-scene) and [CI video](ci-video.md#store-screenshots-in-the-mobile-cut)

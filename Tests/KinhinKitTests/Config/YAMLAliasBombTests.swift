@@ -2,6 +2,7 @@ import XCTest
 import Yams
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// A "billion laughs" document: nested anchors that each reference the one before nine times. It is a few hundred
 /// bytes, and expands to 9^depth scalars if anything walks or serializes it fully.
@@ -60,7 +61,7 @@ final class YAMLAliasBombTests: XCTestCase {
     func testAnAliasBombInConfigYamlIsRefusedQuickly() {
         let items = Self.bombItems(depth: 8)
         let start = Date()
-        XCTAssertThrowsError(try ConfigLoader.parse("labels: [self-hosted, \(items)]\n"))
+        XCTAssertThrowsError(try ConfigLoader.parse("labels: [self-hosted, \(items)]\n", host: .macOS()))
         XCTAssertLessThan(Date().timeIntervalSince(start), 2)
     }
 }

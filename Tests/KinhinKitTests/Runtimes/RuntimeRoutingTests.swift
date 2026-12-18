@@ -177,6 +177,18 @@ final class RuntimeRoutingTests: XCTestCase {
         XCTAssertEqual(decision.via, "repo:acme/api")
     }
 
+    /// Forges treat repository names case-insensitively and report them as their owner spells them.
+    func testRoutesMatchARepositoryWhateverItsCase() {
+        let (model, defaultPool, pools) = router()
+        func via(_ repository: String, _ name: String) -> String {
+            let job = ForgeJob(name: name, runnerName: nil, repository: repository, labels: nil)
+            return RuntimeRouter.assign(job: job, config: model, defaultPool: defaultPool, pools: pools).via
+        }
+        XCTAssertEqual(via("Acme/API", "build"), "repo:acme/api")
+        XCTAssertTrue(via("Acme/Web", "Linux-only checks / lint").hasPrefix("workflow:"))
+        XCTAssertEqual(via("acme/api-2", "build"), "default")
+    }
+
     func testWorkflowRouteOverridesRepoRoute() {
         let (model, defaultPool, pools) = router()
         // acme/web has no repo route, but its "Linux-only checks" workflow does.
@@ -349,7 +361,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   runtime: appleContainer
                 - pattern: "acme/web@Nightly"
                   runtime: appleContainer
-            """)
+            """, host: .macOS())
         let runtimes = try XCTUnwrap(cfg.runtimes)
         XCTAssertEqual(runtimes.defaultRuntime, .tart)
         XCTAssertEqual(runtimes.routes.count, 2)
@@ -370,7 +382,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: kubernetes
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("unknown runtime"), "got: \(error)")
         }
@@ -389,7 +401,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: docker
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("no docker: section"), "got: \(error)")
         }
@@ -408,7 +420,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: appleContainer
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("no container: section"))
         }
@@ -427,7 +439,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   image: "img"
                 runtimes:
                   budget: {tart: 0.8, appleContainer: 0.8}
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("must be <= 1.0"))
         }
@@ -448,7 +460,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "just-a-name"
                       runtime: tart
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("owner/name"))
         }
@@ -471,7 +483,7 @@ final class RuntimeRoutingTests: XCTestCase {
                       runtime: appleContainer
                     - pattern: "acme/api"
                       runtime: tart
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("duplicate"))
         }

@@ -19,17 +19,19 @@ enum LogRedactor {
     static let registrationSecretLimit = 256
 
     /// Shortest value worth masking: anything shorter would mangle ordinary text.
-    private static let minimumSecretLength = 8
+    static let minimumSecretLength = 8
 
+    /// Masks `secret` and the forms a server echoes it in (see `SecretForms`).
     static func registerSecret(_ secret: String) {
         let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= minimumSecretLength else { return }
-        _ = knownSecrets.withLock { $0.insert(trimmed) }
+        let forms = SecretForms.derived(from: trimmed).filter { $0.count >= minimumSecretLength }
+        knownSecrets.withLock { $0.formUnion([trimmed] + forms) }
     }
 
     /// Masks short-lived registration material, keeping only the newest
     /// `registrationSecretLimit` values so a long-running fleet does not grow
-    /// the per-line scan without bound.
+    /// the per-line scan without bound. Only the value as it is: there are many, and forges mint them URL-safe.
     static func registerRegistrationSecret(_ secret: String) {
         let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= minimumSecretLength else { return }
@@ -95,11 +97,11 @@ enum LogRedactor {
             // GitLab's header-style credential.
             (#"(?i)(private-token:?\s*)[^\s'"]+"#, "$1" + mask),
             // Authorization headers (token/Bearer/Basic schemes).
-            (#"(?i)(authorization:?\s*(?:token|bearer|basic)\s+)[^\s'"]+"#, "$1" + mask),
+            (#"(?i)(authorization["']?[:=]?\s*["']?(?:token|bearer|basic)(?:\s|%20|\+)+)[^\s'"]+"#, "$1" + mask),
             // Runner registration / CLI flags: --token abc, --token 'abc', --token=abc.
             (#"(?i)(--(?:token|pat|password)[\s=]+)(?:'[^']*'|"[^"]*"|[^\s'"]+)"#, "$1" + mask),
             // Bearer credentials outside an Authorization header.
-            (#"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{16,}"#, "$1" + mask),
+            (#"(?i)\b(bearer(?:\s|%20|\+)+)[A-Za-z0-9._~+/=%-]{16,}"#, "$1" + mask),
             // Bitbucket app passwords and GitLab legacy runner registration tokens.
             (#"\bATBB[A-Za-z0-9]{20,}"#, mask),
             (#"\bGR1[0-9a-f]{20,}"#, mask),
@@ -112,7 +114,7 @@ enum LogRedactor {
             // The name may end a longer one (GITHUB_TOKEN), but the words before it are only looked behind at:
             // matching them backtracks super-linearly on a long "a-a-a-…" line.
             (
-                #"(?i)((?:\b|(?<=[A-Za-z0-9][_-]))(?:access_?token|api_?key|password|secret_?(?:access_?)?key|secret|token|pat)["']?\s*[=:]\s*)(?:'[^']*'|"[^"]*"|[^\s,;'"}]+)"#,
+                #"(?i)((?:\b|(?<=[A-Za-z0-9][_-]))(?:access_?token|api[_-]?key|password|secret_?(?:access_?)?key|secret|token|pat)["']?\s*[=:]\s*)(?:'[^']*'|"[^"]*"|[^\s,;'"}]+)"#,
                 "$1" + mask
             ),
         ]
@@ -143,7 +145,7 @@ enum LogRedactor {
             (["ATBB"], false),
             (["GR1"], false),
             (["://"], false),
-            (["token", "pat", "password", "secret", "apikey", "api_key"], true),
+            (["token", "pat", "password", "secret", "apikey", "api_key", "api-key"], true),
         ]
         precondition(triggers.count == specs.count, "every redaction rule needs its trigger literals")
         // The patterns are constants; a failure to compile is a programmer error.
@@ -157,14 +159,64 @@ enum LogRedactor {
         }
     }()
 
+    /// Known secrets first: a rule stops at characters a secret may hold (`;`, `@`, a quote), and would mask its
+    /// start and leave its tail, which then no longer matches. They become a marker the rules still read as part of a
+    /// value, so a longer credential around one is masked whole too.
     static func redact(_ text: String) -> String {
-        let result = applyRules(to: text, gated: true)
-        let bytes = Array(result.utf8)
+        let bytes = Array(text.utf8)
         // Overlapping occurrences, of one secret or of several, are masked as one so no piece of either is left.
         let found = SecretMatcher.occurrences(of: allSecrets(), in: bytes)
-        guard !found.ranges.isEmpty else { return result }
-        return String(decoding: SecretMatcher.masking(found.ranges, in: bytes[...]), as: UTF8.self)
+        let marked =
+            found.ranges.isEmpty
+            ? text : String(decoding: SecretMatcher.marking(found.ranges, in: bytes[...]), as: UTF8.self)
+        return applyRules(to: marked, gated: true).replacingOccurrences(of: SecretMatcher.marker, with: mask)
     }
+
+    /// The start of a server's answer for an error message, at most `limit` bytes, masked before it is cut: a cut
+    /// through a token leaves a piece that nothing recognizes.
+    static func excerpt(_ body: Data, limit: Int) -> String {
+        String(decoding: maskedStart(body).utf8.prefix(limit), as: UTF8.self)
+    }
+
+    /// The first `limit` characters of a tool's output for an error message, masked before they are cut.
+    static func head(_ text: String, limit: Int) -> String {
+        String(maskedStart(text.utf8).prefix(limit))
+    }
+
+    /// The last `limit` characters of a tool's output, masked before they are cut.
+    static func tail(_ text: String, limit: Int) -> String {
+        String(maskedEnd(text).suffix(limit))
+    }
+
+    /// The masked end of `text`, at most about `excerptWindow` bytes. A window that starts inside a line leaves that
+    /// line out, unless it is the only one: the line can start in the middle of a secret.
+    static func maskedEnd(_ text: String) -> String {
+        let bytes = text.utf8
+        guard bytes.count > excerptWindow else { return redact(text) }
+        var window = Array(bytes.suffix(excerptWindow))
+        let newline = UInt8(ascii: "\n")
+        let startsALine = bytes[bytes.index(bytes.endIndex, offsetBy: -(excerptWindow + 1))] == newline
+        if !startsALine {
+            guard let end = window.firstIndex(of: newline), end + 1 < window.count else {
+                // One endless line: nothing says where a secret starts, so mask all of it, whatever its length.
+                return redact(text)
+            }
+            window.removeFirst(end + 1)
+        }
+        return redact(String(decoding: window, as: UTF8.self))
+    }
+
+    private static func maskedStart(_ bytes: some Collection<UInt8>) -> String {
+        var window = Array(bytes.prefix(excerptWindow))
+        if window.count < bytes.count {
+            // Masking shortens the text, so the window's own end can show: leave out a secret it cuts.
+            window.removeLast(window.count - SecretMatcher.occurrences(of: allSecrets(), in: window).partial)
+        }
+        return redact(String(decoding: window, as: UTF8.self))
+    }
+
+    /// How much of a text an excerpt reads; far more than any message shows.
+    private static let excerptWindow = 16 * 1024
 
     private static func allSecrets() -> [[UInt8]] {
         (knownSecrets.withLock { Array($0) } + registrationSecrets.withLock { $0 }).map { Array($0.utf8) }
@@ -249,7 +301,7 @@ extension LogRedactor {
                 }
                 covered = max(covered, range.upperBound - cut)
             }
-            let shown = SecretMatcher.masking(
+            let shown = SecretMatcher.marking(
                 inside.map { $0.lowerBound - start..<$0.upperBound - start },
                 in: pending[start..<max(start, cut)])
             pending.removeFirst(cut)

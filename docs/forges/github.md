@@ -13,11 +13,11 @@ How kinhin talks to GitHub Actions, and how that compares with GitHub's current 
 | Scope       | `owner/name` (one repository) or an org name. `actionsBase` is `/repos/{scope}/actions` or `/orgs/{scope}/actions`.                                                                                                                                                                                   |
 | `instance`  | Optional. github.com when absent (the default); a GHES base URL (`https://github.example.com`) or a GHEC data-residency host (`https://acme.ghe.com`) otherwise.                                                                                                                                      |
 | Source      | `Sources/KinhinKit/Forges/GitHubClient.swift`, `GitHubClient+Runs.swift`, `GitHubForge.swift`, `GitHubModels.swift`                                                                                                                                                                                   |
-| Live-tested | Yes. This is the only forge exercised against the real service.                                                                                                                                                                                                                                       |
+| Live-tested | By hand, against github.com. Its [end-to-end](../e2e-testing.md) lane is not run yet.                                                                                                                                                                                                                 |
 
 ## Auth
 
-`Authorization: Bearer <PAT>` (`GitHubClient.swift:183`). Both fine-grained and classic personal access tokens work. Permission lists live in `TokenRequirements.github(scope:instance:)`.
+`Authorization: Bearer <PAT>` (`GitHubClient.swift:187`). Both fine-grained and classic personal access tokens work. Permission lists live in `TokenRequirements.github(scope:instance:)`.
 
 | Token        | Repository scope                                                        | Organization scope                                                                                    |
 | ------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -42,14 +42,14 @@ GitHub supports each version for 24 months after the next one ships, signals ret
 
 | Method | Path                                                                                           | Purpose                                                        | Code                              |
 | ------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------- |
-| POST   | `{actionsBase}/runners/registration-token`                                                     | Mint a runner registration token (1 h lifetime)                | `GitHubClient.swift:183`          |
-| GET    | `{actionsBase}/runners?per_page=100&page=N`                                                    | List runners                                                   | `GitHubClient.swift:340`          |
-| DELETE | `{actionsBase}/runners/{id}`                                                                   | Remove a runner                                                | `GitHubClient.swift:280`          |
+| POST   | `{actionsBase}/runners/registration-token`                                                     | Mint a runner registration token (1 h lifetime)                | `GitHubClient.swift:187`          |
+| GET    | `{actionsBase}/runners?per_page=100&page=N`                                                    | List runners                                                   | `GitHubClient.swift:344`          |
+| DELETE | `{actionsBase}/runners/{id}`                                                                   | Remove a runner                                                | `GitHubClient.swift:284`          |
 | GET    | `/repos/{repo}/actions/runs?status=queued\|in_progress&per_page=100&page=N`                    | Demand and running jobs (repo scope; org scope per repository) | `GitHubClient+Runs.swift`         |
 | GET    | `/orgs/{org}/actions/runs`                                                                     | Not used (undocumented)                                        | none                              |
 | GET    | `/repos/{repo}/actions/runs/{id}/jobs?per_page=100` (org mode: `{actionsBase}/runs/{id}/jobs`) | Job labels for matching                                        | `GitHubClient+Runs.swift:166,168` |
-| GET    | `/user/repos?affiliation=owner,collaborator,organization_member`                               | Repository picker                                              | `GitHubClient.swift:296`          |
-| GET    | `/orgs/{org}/repos`, `/users/{owner}/repos`                                                    | Repository picker, org and user                                | `GitHubClient.swift:301,269`      |
+| GET    | `/user/repos?affiliation=owner,collaborator,organization_member`                               | Repository picker                                              | `GitHubClient.swift:300`          |
+| GET    | `/orgs/{org}/repos`, `/users/{owner}/repos`                                                    | Repository picker, org and user                                | `GitHubClient.swift:305,273`      |
 
 ## Enterprise instance
 
@@ -133,22 +133,12 @@ it in GitHub before attaching`, repeated every few seconds as `statistics poll f
   locally against the full group list, so `default` never matches `Default`, no scale set is
   ever created, and the listener keeps retrying with the same message.
 
-Name the group yourself, spelled byte-for-byte as GitHub spells it:
-
-```yaml
-accounts:
-  - name: github
-    forge: github
-    scope: your-org
-    scale_set:
-      name: kinhin
-      runner_group: "Default" # case-sensitive; GitHub's built-in group is "Default"
-```
+Name the group yourself, spelled byte-for-byte as GitHub spells it (see the `runner_group` example above).
 
 Read the spelling off your org's runner-groups page
 (<https://github.com/organizations/OWNER/settings/actions/runner-groups>) — `default`, `Default`
 and `DEFAULT` are three different answers to kinhin. Creating an _additional_ runner group needs
-the GitHub Team plan; on Free, the built-in `Default` is the only group there is, and it isthe right target for a first scale set.
+the GitHub Team plan; on Free, the built-in `Default` is the only group there is, and it is the right target for a first scale set.
 
 `scale_set:` is account-level config, so a fleet that is already running picks the change up only
 when the engine is rebuilt — restart the app (or the daemon) after editing it. (Routing, budget

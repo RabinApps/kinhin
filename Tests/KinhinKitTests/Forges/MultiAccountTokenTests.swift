@@ -2,6 +2,7 @@ import Synchronization
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Two accounts of one forge must each be checked and reported with their own
 /// token: tokens are keyed by account name, never by forge alone.
@@ -15,7 +16,7 @@ final class MultiAccountTokenTests: XCTestCase {
           - {name: gitea, forge: gitea, scope: org/main, instance: "https://git.example"}
           - {name: side, forge: gitea, scope: org/side, instance: "https://git.example"}
 
-        """)
+        """, host: .macOS())
 
     private let tokens: [String: String] = [
         "gitlab/gl-a": "glpat-AAAA", "gitlab/gl-b": "glpat-BBBB",
@@ -116,7 +117,7 @@ final class MultiAccountTokenTests: XCTestCase {
             accounts:
               - {name: side, forge: gitea, scope: org/side, instance: "https://git.example"}
 
-            """)
+            """, host: .macOS())
         let report = AuthStatusReporter.report(
             config: cfg, load: { _ in "gitea-FORGE-KEYED" },
             loadAccount: { _, name in name == "side" ? "gitea-SIDE" : nil })

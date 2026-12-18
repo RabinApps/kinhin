@@ -2,8 +2,8 @@ import openNext from './.open-next/worker.js'
 import versions from './versions.json'
 import { accessToken, fetchAccessKeys, verifyAccessJwt } from './src/lib/access'
 import { prefersMarkdown } from './src/lib/accept'
-import { securityHeaders } from './src/lib/headers'
-import { isSnapshotPath, markdownRewrite, removedSnapshotRedirect } from './src/lib/route'
+import { withSecurityHeaders } from './src/lib/headers'
+import { isPlatformPath, isSnapshotPath, markdownRewrite, removedSnapshotRedirect } from './src/lib/route'
 
 /**
  * The Worker's entry point: OpenNext's handler, with one addition. Release snapshots (`/<tag>/…`) are static files, and the
@@ -41,19 +41,13 @@ async function guard(request: Request, env: Env): Promise<Response | null> {
   }
 }
 
-function withHsts(res: Response): Response {
-  res.headers.set('strict-transport-security', securityHeaders['strict-transport-security'])
-  return res
-}
-
 export default {
   async fetch(request: Request, env: Env, ctx: unknown): Promise<Response> {
     const denied = await guard(request, env)
-    if (denied) return withHsts(denied)
-    const res = await route(request, env, ctx)
-    // The middleware and public/_headers skip responses the Worker builds itself (markdown, llms.txt, the feed, redirects).
-    const out = new Response(res.body, res)
-    out.headers.set('strict-transport-security', securityHeaders['strict-transport-security'])
+    if (denied) return withSecurityHeaders(denied)
+    // The middleware and public/_headers skip responses the Worker builds itself (markdown, llms.txt, the feed, redirects,
+    // a 404 for a file name).
+    const out = withSecurityHeaders(await route(request, env, ctx))
     if (env.SITE_ENV === 'dev' || env.SITE_ENV === 'preview') out.headers.set('x-robots-tag', 'noindex, nofollow')
     return out
   },
@@ -62,6 +56,7 @@ export default {
 async function route(request: Request, env: Env, ctx: unknown): Promise<Response> {
   {
     const url = new URL(request.url)
+    if (isPlatformPath(url.pathname)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
     // A snapshot that is no longer in versions.json (old betas after 0.1.0) lands on the same page of the latest site.
     const moved = removedSnapshotRedirect(url.pathname, versions)
     if (moved) return new Response(null, { status: 301, headers: { location: moved + url.search, 'cache-control': 'public, max-age=3600' } })

@@ -101,8 +101,8 @@ Built from Buildkite's docs and the agent's source (`v4.0.9`), and tested with f
 
 ## Pagination, rate limits, retries
 
-- `per_page=100` and the RFC 8288 `Link: rel="next"` header, up to 20 pages (`BuildkiteClient.swift:17,174,203`).
-- A `next` link is followed only over https to the API host; anything else throws `untrustedPageLink` (`BuildkiteClient.swift:185`).
+- `per_page=100` and the RFC 8288 `Link: rel="next"` header, up to 20 pages (`BuildkiteClient.swift:17,174,211`).
+- A `next` link is followed only over https to the API host; anything else throws `untrustedPageLink` (`BuildkiteClient.swift:193`).
 - `withTransientRetry` on network errors, 429 and 5xx. No rate-limit header handling.
 
 ## Self-hosted notes and minimum versions

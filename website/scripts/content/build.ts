@@ -12,9 +12,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MiniSearch from 'minisearch'
 import { sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
+import { platforms, type Platform } from '../../platforms.ts'
 import { outsideFences, stripVue } from './fences.ts'
+import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
+import { drawDiagram } from './diagrams/index.ts'
+import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
 import { extractHeadings, firstParagraph, parseFrontmatter, plainText, type Heading2 } from './text.ts'
 
@@ -33,6 +37,8 @@ export interface PageMeta {
   title: string
   description: string
   headings: Heading2[]
+  /** The machine kinhin must run on for this page to apply (platforms.ts). */
+  platform?: Platform
   /** ISO date of a blog post, read from the blog index's list ("October 24, 2026: [Title](/blog/beta-3)"). */
   date?: string
 }
@@ -160,9 +166,10 @@ const fileName = (route: string) => (route === '' ? 'index' : route.replace(/\//
 let home: Record<string, unknown> | undefined
 for (const { src, route } of sources) {
   const raw = readFileSync(path.join(root, src), 'utf8')
-  const { data, content } = parseFrontmatter(raw)
+  const { data, content: written } = parseFrontmatter(raw)
+  const content = includeDiagrams(written, src, path.join(root, 'website', 'diagrams'), errors)
   if (route === '') {
-    home = { ...data, ...parseHome(content) }
+    home = { ...data, ...parseHome(content, data) }
     // The home page is composed in React; its markdown copy is built from the same data below.
   }
   let body = htmlBody(src, content, errors)
@@ -171,14 +178,17 @@ for (const { src, route } of sources) {
   const description = (data.description as string | undefined) ?? firstParagraph(body)
   // The page header shows the title, so a leading H1 is dropped from the body.
   if (h1) body = body.replace(/^#[ \t]+.+\n+/m, '')
-  const meta: PageMeta = { route, src, title, description, headings }
+  // A release snapshot shows no platform badges: the facts are about the current kinhin, and older ones had no Linux build.
+  const platform = platformsFor(route, snapshot ? {} : platforms)
+  const meta: PageMeta = { route, src, title, description, headings, platform: platform.page }
   pages.push(meta)
-  const tree = await toHast(body.trim() + '\n')
+  const tree = await toHast(body.trim() + '\n', { where: src, onDiagramError: (m) => errors.push(m) })
   idsByRoute.set(route, collectIds(tree))
+  markSections(tree, platform)
   writeFileSync(path.join(out, 'pages', fileName(route) + '.json'), hastJSON(tree))
   let md = agentBody(src, content).trim()
   if (!/^#\s/m.test(md)) md = `# ${route === '' ? 'kinhin' : title}\n\n${route === '' ? `> ${siteDescription}\n\n` : ''}${md}`
-  agentPages.set(route, { meta, md })
+  agentPages.set(route, { meta, md: markMarkdown(md, platform) })
   const text = plainText(body)
   if (route !== '') searchDocs.push({ id: '/' + route, title, description, headings: headings.map((h) => h.text).join(' · '), text: text.slice(0, 8000) })
 }
@@ -190,7 +200,7 @@ function collectIds(node: any, ids = new Set<string>()): Set<string> {
   return ids
 }
 
-function parseHome(content: string): Record<string, unknown> {
+function parseHome(content: string, data: Record<string, unknown>): Record<string, unknown> {
   const section = (name: string): string => {
     const m = new RegExp(`^## ${name}[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(content)
     return m ? m[1] : ''
@@ -203,7 +213,9 @@ function parseHome(content: string): Record<string, unknown> {
     if (g) questions.push({ group: g[1], links: [] })
     else if (l && questions.length) questions[questions.length - 1].links.push({ text: l[1], href: cleanSitePath(l[2]) })
   }
-  return { install, questions }
+  // Releases from before the tabs have one set of commands in the page's text.
+  const setups = data.setups ?? (install.length ? [{ name: 'macOS', lines: [...install.map((l) => `$ ${l}`), '✓ fleet online'], note: data.setupNote }] : [])
+  return { setups, questions }
 }
 
 if (!home) errors.push('website/index.md not found')
@@ -213,6 +225,9 @@ for (const a of anchorLinks) {
   const ids = idsByRoute.get(a.route)
   if (ids && !ids.has(a.id)) errors.push(`${a.from}: dead anchor /${a.route}#${a.id}`)
 }
+
+// Every platform fact must name a page, or a heading on it, that exists.
+errors.push(...unknownPlatformKeys(platforms, new Map(pages.map((p) => [p.route, new Set(p.headings.map((h) => h.id).filter((id) => idsByRoute.get(p.route)?.has(id)))]))))
 
 // Blog post dates live in the hand-written blog index; the manifest carries them for structured data.
 const blogIndex = sources.find((x) => x.route === 'blog')
@@ -239,9 +254,12 @@ for (const l of flat) if (!routeSet.has(l.link) && !snapshot) errors.push(`sideb
 const mdName = (route: string) => (route === '' ? 'index' : route)
 function homeMarkdown(): string {
   const h = home as Record<string, any>
+  const note = (n?: { text?: string; link: string; linkText: string }) => (n ? [`${n.text ? n.text + ' ' : ''}[${n.linkText}](${origin}${n.link.replace(/#|$/, '.md$&')})`, ''] : [])
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
-  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', '## Common questions', '')
+  lines.push('', '## Up and running', '')
+  for (const s of h.setups) lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '', ...note(s.note))
+  lines.push(...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
 }
@@ -287,6 +305,13 @@ for (const p of ordered) full.push('---', '', `Source: ${abs(p.meta.route)}`, ''
 writeFileSync(path.join(out, 'llms-full.txt'), full.join('\n').trimEnd() + '\n')
 
 writeFileSync(path.join(out, 'shiki.css'), shikiCss())
+
+// The homepage's diagrams: the same fences and drawings as the docs. They belong to the site,
+// so a release snapshot gets the current ones.
+for (const name of ['isolation', 'fleet']) {
+  const file = `diagrams/${name}.mmd`
+  writeFileSync(path.join(out, `${name}-diagram.json`), JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, file), 'utf8'), `website/${file}`)))
+}
 
 // --- search index --------------------------------------------------------------------------------
 const mini = new MiniSearch({ fields: ['title', 'headings', 'description', 'text'], storeFields: ['title', 'description'], searchOptions: { boost: { title: 4, headings: 2 }, prefix: true, fuzzy: 0.15 } })

@@ -83,6 +83,19 @@ final class TaskCheckTests: XCTestCase {
         XCTAssertTrue(script.contains("command -v 'docker'"), script)
     }
 
+    func testToolsTheRunInstallsFirstAreProbedAfterTheInstall() throws {
+        let run = "kinhin-toolchain install node@22 || exit 1\n# copied\nnode --version"
+        let script = TaskCheck.script(for: task { $0.run = run })
+        let install = try XCTUnwrap(script.range(of: "kinhin-toolchain install node@22 || exit 1\n"))
+        let probe = try XCTUnwrap(script.range(of: "command -v 'node'"))
+        XCTAssertLessThan(install.upperBound, probe.lowerBound, script)
+        XCTAssertEqual(script.components(separatedBy: "toolchain install").count, 2, "installed once:\n\(script)")
+        XCTAssertTrue(script.contains("run=started\\n'\n# copied\nnode --version\n"), script)
+
+        XCTAssertNil(TaskCheck.leadingInstall(in: "echo a\nkinhin-toolchain install node").install)
+        XCTAssertNil(TaskCheck.leadingInstall(in: "kinhin-toolchain install \\\n  node").install)
+    }
+
     func testAShellKeywordIsNotProbed() {
         let script = TaskCheck.script(for: task { $0.run = "if true; then\n  jq .\nfi" })
         XCTAssertTrue(script.contains("command -v 'jq'"), script)

@@ -24,13 +24,15 @@ final class DockerRegistryCacheTTLTests: XCTestCase {
     }
 
     /// `container inspect` as Apple container 1.6.1 prints it, trimmed, with the TTL the cache was created with.
-    private static func inspected(_ state: String, ttl: String, address: String? = nil) -> ShellResult {
+    private static func inspected(
+        _ state: String, ttl: String, address: String? = nil, debug: String = DockerRegistryCache.debugSetting
+    ) -> ShellResult {
         let networks = address.map { #"[{"ipv4Address":"\#($0)/24","network":"default"}]"# } ?? "[]"
         let json = """
             [{"configuration":{"id":"registry-cache-kinhin","initProcess":{"executable":"/entrypoint.sh",
               "environment":["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io","REGISTRY_PROXY_TTL=\(ttl)",
-                "OTEL_TRACES_EXPORTER=none"]}},
+                "\(debug)","OTEL_TRACES_EXPORTER=none"]}},
               "id":"registry-cache-kinhin","status":{"state":"\(state)","networks":\(networks)}}]
             """
         return ShellResult(exitCode: 0, stdout: json, stderr: "")
@@ -101,6 +103,23 @@ final class DockerRegistryCacheTTLTests: XCTestCase {
         ]
         _ = try await cache(shell, ttlHours: 336).address()
         XCTAssertEqual(verbs(shell), ["inspect", "start", "inspect"])
+    }
+
+    /// `registry:3` serves pprof on every interface unless told otherwise, and an older kinhin did not tell it.
+    func testAStoppedCacheWithAnOpenDebugPortIsRecreatedAndARunningOneKept() async throws {
+        let stopped = FakeShell()
+        stopped.responses = [
+            Self.inspected("stopped", ttl: "336h", debug: "A=b"), Self.ok, Self.ok,
+            Self.inspected("running", ttl: "336h", address: "192.168.64.9"),
+        ]
+        _ = try await cache(stopped, ttlHours: 336).address()
+        XCTAssertEqual(verbs(stopped), ["inspect", "delete", "run", "inspect"])
+        XCTAssertTrue(stopped.calls[2].contains("REGISTRY_HTTP_DEBUG_ADDR=127.0.0.1:5001"), "\(stopped.calls[2])")
+
+        let running = FakeShell()
+        running.responses = [Self.inspected("running", ttl: "336h", address: "192.168.64.7", debug: "A=b")]
+        _ = try await cache(running, ttlHours: 336).address()
+        XCTAssertEqual(verbs(running), ["inspect"], "other runners may be pulling through it")
     }
 
     func testACacheThatShowsNoEnvironmentIsAdoptedAsItIs() async throws {

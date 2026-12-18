@@ -6,7 +6,7 @@ import Foundation
 public actor LocalWorkflowRunner {
     /// Reported once per run: nothing here is sandboxed.
     public static let isolationNotice =
-        "steps run directly on this Mac with your privileges (not isolated like a runner VM or container)"
+        "steps run directly on this \(HostPlatform.noun) with your privileges (not isolated like a runner VM or container)"
 
     private let shell: ShellRunning
     private let onEvent: @Sendable (LocalRunEvent) -> Void

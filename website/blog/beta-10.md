@@ -1,0 +1,220 @@
+---
+title: "Beta 10: strict isolation by default, Linux support, and sandbox users for tasks"
+description: The tenth public beta of kinhin, the mindful CI for your Mac and Linux. What is new in beta 10, the breaking changes to check before you upgrade, what has been run, what has not, and where I need your help.
+sidebar: false
+aside: false
+---
+
+# Beta 10: strict isolation by default, Linux support, and sandbox users for tasks
+
+_Friday, December 18, 2026 · Alex Rabin_
+
+**kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
+registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the
+exceptions are runners you keep with `min_idle` and the Docker caches. It is free, open source (Apache-2.0), and sends
+no telemetry unless you point it at your own OpenTelemetry server.
+
+Beta 10 is about what a job can reach. A runner is a VM or container that runs someone's code, and until now the default
+let that code reach more than it needed to. **This release has breaking changes**, and they are in
+[Upgrading](#upgrading), which I would read first. This post covers what is new, what has been run, and what has not.
+
+## What is new
+
+### `isolation:` is on, and `strict` is the default
+
+`isolation:` is new, and unset it means `strict` for every runner VM and container. Under `strict`:
+
+- Each VM runs one job unless you raise `runners_per_vm`, with no shared toolchain cache and no `runner_user_sudo`.
+- Tart VMs go through Softnet and cannot reach ports on your Mac other than DNS and DHCP.
+- Apple containers (and Docker containers on a Linux host) each get their own network and a firewall that allows public
+  IPv4 addresses only, with public DNS. They cannot reach your Mac, your LAN, VPN or Tailscale addresses, or each other.
+- Gitea and Forgejo runners register as ephemeral, a GitLab runner's token is revoked before the job's first stage, and a
+  Buildkite agent takes one job with a job token. Under `strict`, Azure DevOps and Bitbucket cannot offer one job per
+  credential, so kinhin starts no runner for those accounts; set `isolation: shared` for them to keep running.
+
+`isolation: shared` keeps the old behaviour, and `none` removes the checks. Read
+[Isolation](/guide/isolation) for what each tier does and does not stop, including a table of what has been attacked
+live and what has not.
+
+### More than one runner in a strict VM
+
+`runners_per_vm` (1 to 8, default 1) works under `strict` too: a macOS Tart VM hosts that many runners, each its own guest user, so
+`strict` no longer halves the macOS jobs Apple's two-VM limit allows. It is weaker than one job per VM: the jobs share
+the VM's kernel, disk, temporary directories and remote-host network, and [Isolation](/guide/isolation#several-strict-runners-in-one-vm)
+says what that leaves open. `kinhin doctor` warns while it is on. GitHub (not scale sets), Gitea and Forgejo only. A pf `rdr` gatekeeper refuses a runner user's local TCP and UDP connections (IPv4 and IPv6, loopback and the VM address) to a socket another runner user owns, after a startup probe; own-user loopback and admin or system traffic still work. Linux VMs and containers keep one runner each under `strict`.
+
+**Coming from beta 9 with `runners_per_vm` above 1?** Those jobs used to run as one `admin` user with `sudo`. They still
+share a macOS VM, but each is now its own user without `sudo` or Homebrew installs. If a job needs those, set
+`runners_per_vm: 1`.
+
+### A separate macOS user for sandboxed tasks
+
+A [task](/guide/tasks) with `runtime: sandboxed` and `isolation: strict` now runs as its own hidden macOS user, so it
+cannot read your processes' environment or your home folder. One command makes the users, and copies Node, ripgrep
+and `srt` where they can be read:
+
+```bash
+sudo "$(command -v kinhin)" sandbox setup
+```
+
+`kinhin sandbox status` says whether it worked, the app's Isolation page and New Task sheet show the same, and nothing in
+the app ever runs `sudo`. Without the users, a strict sandboxed task is refused; `isolation: shared` runs it as you.
+
+### Tasks in Docker, and tasks on Linux
+
+A task can now run in Docker. Say `runtime: docker`, or choose **Docker** under **Isolation** in the New Task sheet:
+
+```yaml
+tasks:
+  - name: link-check
+    runtime: docker
+    isolation: shared        # needed on a Mac; leave it out on a Linux host
+    image: "ubuntu:24.04"
+    run: ./check-links.sh
+```
+
+Each run gets a fresh container that is deleted afterwards, with no folder of yours, no Docker socket and a firewall that
+allows public IPv4 addresses only. It is weaker than a VM, because it shares a kernel: with your other Docker containers
+on a Mac, and with the host itself on Linux.
+
+Docker is one more choice. VMs, Apple containers and the sandbox work as before, and a VM is still the default. Sandboxed
+tasks now run on a Linux host too, with `isolation: shared`. [Sandbox or Docker](/guide/tasks#sandbox-or-docker) compares
+the two.
+
+| | Mac | Linux host |
+| --- | --- | --- |
+| Default | a fresh VM | none: there are no VMs, so a task names Docker or the sandbox |
+| Docker | with `isolation: shared` | with `strict` or `shared` |
+| Sandbox | under `strict` as its own macOS user, or under `shared` as you | only under `shared`, as you |
+
+[Mac and Linux](/guide/tasks#mac-and-linux) has the full list.
+
+### Tasks: start from a folder, check, and keep secrets
+
+- `kinhin task analyze PATH` (and **New Task → Choose a File or Folder…**) reads a folder or script and fills in the
+  name, `run`, runtime, image, isolation, profile, timeout and network.
+- `kinhin task check NAME|PATH` runs the task once and says which of its tools were found or missing.
+- `kinhin task secrets list|check|rotate|delete` and `kinhin task set-secret ITEM --from-file PATH` manage the Keychain
+  items behind `secrets:`. A run reads each as a file in
+  `$KINHIN_SECRETS_DIR`; an entry with `env: true` is also set as an environment variable, which needs `isolation: strict`.
+- The **New task** sheet is one smooth scrolling column: environment variables and secrets are separate rows with masked
+  values and a reveal button while you type, and secrets go to the Keychain. The Tasks flow and sheet are translated
+  into all seven app languages.
+
+### Linux
+
+- `kinhin setup repair docker` installs Docker on Ubuntu 22.04, 24.04 and 26.04 from Ubuntu's packages. It shows the
+  `sudo` commands and runs them only after a yes. The `docker` group is like root, so the command says when a new login
+  or a restart is needed. On other distributions it gives a link to Docker's install page.
+- On Linux, storing a token or secret at a terminal asks whether to encrypt the file. Enter means yes. kinhin seals the
+  key with `systemd-creds` where that works. A sealed key cannot be read on another machine or after a reinstall, and the
+  command says so. Scripts are not asked.
+- On Linux, `kinhin task analyze` suggests `runtime: docker`, not a macOS VM.
+- `kinhin doctor` warns about Docker Desktop and runc versions with container escapes that are fixed upstream, and shows
+  the age of the kernel Apple containers boot.
+- A task that runs `kinhin-toolchain install` can use the tools it installed in the rest of its run.
+
+### Install and update
+
+`kinhin update` updates kinhin, `kinhin daemon restart` waits for running jobs and tasks, and there are new ways to
+install: `install.sh --cli-only`, `npx kinhin`, `npm i -g @kinhin/cli` and the Homebrew cask and formula. There is a
+Linux CLI too. See [Ways to install](/guide/install#ways-to-install).
+
+### Smaller changes and fixes
+
+- The app window can be as narrow as 650 points, and its sidebar folds to icons below 860.
+- A hostile-input review of the host side: bounded and validated forge replies, redirects, daemon socket, state files,
+  imports and logs, and more secrets masked in the support bundle. The changelog lists each.
+- GitHub **Skip** and **Requeue** work, and a job in progress inside a run GitHub reports as queued is shown.
+- `kinhin daemon restart` fails, naming the last daemon error, when the new daemon never answers.
+- `kinhin mcp` answers each request as it arrives.
+
+The [changelog](https://github.com/RabinApps/kinhin/blob/develop/CHANGELOG.md) has every item.
+
+## Upgrading
+
+Check these before you update. Each has a one-line way back.
+
+- **`isolation: strict` is the default.** Jobs on Tart VMs need `softnet` installed or the VM does not boot. To keep the old
+  behaviour, set `isolation: shared`, fleet-wide or per account.
+- **Containers lose private-network access.** A self-hosted forge, registry or mirror on a private address is out of reach
+  from an Apple container under `strict`, and `kinhin doctor` names the account. Use `isolation: shared` for it.
+- **Some runners are no longer started.** Azure DevOps and Bitbucket accounts, Gitea servers older than 1.24 and Forgejo
+  older than 15 get no runner under `strict`. Their jobs wait and nothing fails; `kinhin doctor` names them.
+- **`container.flags` that widen access, Docker-in-container pools and the Docker runtime on macOS** are refused under
+  `strict`.
+- **Sandboxed tasks need the sandbox users.** Run `sudo "$(command -v kinhin)" sandbox setup` once, or set
+  `isolation: shared` on the task.
+- Update from beta 9 in the app, or install over it when no jobs are running. **The first update from beta 9 does not wait
+  for running jobs**, because the app doing the update is the old one. Update when the fleet is idle.
+
+## What has been run
+
+**Run** means it was executed for this release. **Not yet** means it has not been, and I am not claiming it.
+
+- **Run:** the unit suite and the repository's release checks (`scripts/check.sh`), and the website checks, on the release
+  commit.
+- **Run:** ThreadSanitizer on the release commit (`scripts/tsan.sh`).
+- **Run:** every live hostile suite (`scripts/hostile.sh`): 55 tests in 11 suites, 0 failures, 0 skipped. They attack the
+  task sandbox, the sandbox user, `runner_sandbox`, `strict` Tart and container networking, the Docker firewall and
+  several runners in one VM, listed in [what is verified](/guide/isolation#what-is-verified).
+- **Run, but not on the release commit:** hostile Docker tasks on a Mac and in an Ubuntu 24.04 VM, and hostile sandboxed
+  tasks in that VM. None of the attacks worked in the final runs. A physical Linux machine was not attacked.
+- **Run:** several runners in one VM, on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
+- **Not yet:** a Docker install from `kinhin setup repair docker` on a real Ubuntu machine.
+- **Not yet:** the sealed-key path with systemd 257, in a container. I have no record that it ran.
+- **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
+- **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
+- **Not yet:** the full end-to-end suite on this release. It runs only in CI.
+- **Not yet:** a long-running soak test.
+
+Multi-account fleets and the nightly end-to-end run, which the roadmap had under beta 10, move to a later beta.
+
+## Try it
+
+The release is published on [GitHub](https://github.com/RabinApps/kinhin/releases/tag/v0.0.1-beta-10). Install it with:
+
+```bash
+curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
+```
+
+You need an Apple Silicon Mac on macOS 15 or newer with about 60 GB of free disk and an access token for your forge. The
+[Quick start](/guide/quick-start) goes from install to a running fleet.
+
+## Where I need help
+
+1. **`strict` on your projects.** Run a real job under the new default and tell me what it could not reach that it needed.
+2. **Private forges and mirrors.** If a container could not reach your forge, tell me where it lives and what `kinhin doctor` said.
+3. **Sandboxed tasks.** Run `sandbox setup` on a clean Mac and tell me whether the tools and users were found.
+4. **Several strict runners.** Try `runners_per_vm: 2` with macOS VMs on a project you trust and tell me what broke.
+5. **Upgrades.** Going from beta 9, tell me whether anything was lost or the daemon failed to start.
+
+One real report is valuable, including when it fails. Open a
+[forge or runtime report](https://github.com/RabinApps/kinhin/issues/new/choose) and attach the output of
+`kinhin doctor --bundle` after a glance through it, since it is redacted but not perfect.
+
+## Hostile test verification
+
+The attack suite was built with Claude agents, which I directed. The first hostile-job suite landed on 9 December (`372af7c8`, Claude Sonnet 5.5). Attacks were added and fixed through 11 December. On 16 and 17 December, Claude Fable 5.2 and Claude Opus 4.8 agents wrote the guest-agent, VM-network, kernel and hypervisor probes (`7466f0cb`, `560dd8af`, `07a67f3c`, `db32c326`, `0eba94d6`). The commit trailers name the model that co-wrote each change; they do not show who ran which attack.
+
+I ran `scripts/hostile.sh` on December 16 with the fleet stopped. It fails if any attack skips. All 11 suites ran: 55 tests,
+0 failures, 0 skipped, in about 20 minutes on one Mac. That run was on the 16 December tip. Commits after it, such as `95f96125`, `0ce29418` and `db32c326`, are not covered by it, and a final run is pending.
+
+The guests were a macOS 26.6.2 VM, an Ubuntu VM, and `ubuntu:24.04` in Apple containers and in Docker. Docker ran in Docker
+Desktop's Linux VM, not on a Linux host. The tests attack decoys they make themselves. They did not attack host routes, real
+forges or agents, or other devices on the LAN.
+
+An earlier run, with 48 tests, passed too. I then added more attacks, and they found a hole: in a macOS VM with several
+runners, a job's user could connect to Tart's guest agent, which runs commands as `admin`. It is fixed in this release, by
+[turning the agent off in those VMs](/guide/isolation/macOS-VM-runner-hardening#guest-agent), along with two smaller gaps
+in what is cleaned up after a job or task. The run above includes those attacks and fixes.
+
+A pass means these attacks failed, not that no attack can work. What I know is open is under
+[What has been run](#what-has-been-run) and in [what is verified](/guide/isolation#what-is-verified).
+
+## Thank you
+
+Thank you for installing the betas and reporting what you find, and to the contributors whose pull requests are in this release.
+kinhin is free and Apache-2.0. If it saves you CI minutes, you can [support it](/guide/support).
+
+_Alex_

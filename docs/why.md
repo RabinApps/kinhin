@@ -1,6 +1,6 @@
 # Why kinhin
 
-Self-hosted CI runners do one job at a time. kinhin exists to give your Mac real concurrency.
+Self-hosted CI runners do one job at a time. kinhin gives your machine real concurrency and isolation.
 
 [← Back to README](../README.md)
 
@@ -30,6 +30,11 @@ register, clean up, and retire them.
   platform needs its own bespoke setup.
 - **Hand-rolled autoscalers.** Each forge has its own queue API and registration flow, so the glue is
   rewritten per platform.
+- **Self-hosted runners don't isolate jobs for you.** GitHub's hosted runners "execute code within ephemeral and
+  clean isolated virtual machines". A self-hosted runner gives no such guarantee: GitHub says self-hosted runners
+  "should almost never be used for public repositories", and GitLab's shell executor runs jobs "with the permissions
+  of the GitLab Runner's user" ([GitHub](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#hardening-for-self-hosted-runners),
+  [GitLab](https://docs.gitlab.com/runner/security/)).
 - **macOS adds a hard ceiling.** Apple's license and Virtualization framework allow only two macOS guest
   VMs at once on a Mac, so "one VM per runner" tops out at two. Linux guests are not subject to that limit
   ([Eclectic Light](https://eclecticlight.co/2022/08/04/virtualisation-on-apple-silicon-macs-8-how-apple-limits-vms/),
@@ -59,16 +64,18 @@ linked-clone VM or container that is deleted afterwards, so one job cannot see a
 ([Security](security.md)).
 
 There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and hides your
-home folder but not the whole Mac, and no isolation at all. [Isolation](isolation.md) says what each does not protect. The
-honest status: the choice between tiers is not in a release yet, and it is only partly tested against hostile jobs
-([what is verified](isolation.md#what-is-verified)).
+home folder but not the whole Mac, and no isolation at all. A task can also run in a [Docker
+container](tasks.md#docker-runs), which is weaker than a VM because it shares a kernel. [Isolation](isolation.md) says what each does not protect. The
+choice between tiers is new in v0.0.1-beta-10. The tiers were attacked live with hostile jobs: some attacks succeed, and
+the results and what was not attacked are written down ([what is verified](isolation.md#what-is-verified)).
 
 ## Scheduled tasks
 
 Jobs are not only CI. The nightly backup, the report script and the agent you let loose on a repository all want a clean,
 disposable machine too. A `tasks:` section in the config gives each task a cron schedule or an interval, a timeout,
-retries, a policy for runs missed while the Mac slept, and an isolation tier. kinhin's daemon runs the scheduler, and by
-default each run gets a fresh VM ([Tasks](tasks.md)).
+retries, a policy for runs missed while the machine slept, and an isolation tier. kinhin's daemon runs the scheduler, and by
+default each run on a Mac gets a fresh VM; the sandbox and Docker are there when you ask for them, and are the choices on
+Linux ([Tasks](tasks.md)).
 
 macOS already has launchd for scheduling, but launchd starts a command as your user with no isolation of its own
-([compare](compare.md#launchd)). Tasks are not in a release yet.
+([compare](compare.md#launchd)). Tasks are new in v0.0.1-beta-10.

@@ -263,6 +263,9 @@ A plain Swift package (macOS-only or no Apple-platform targets, built with `swif
 instead and no recommendation. Its version comes from `.swift-version`, else the `// swift-tools-version:` line in
 `Package.swift`, else a workflow's `swift-version`, else `latest`.
 
+An Xcode project can also be compiled in a Linux container, without Xcode, by a pool you bake yourself: see
+[Build iOS apps in a Linux container](ios-on-linux-builds.md) (experimental).
+
 **Limits.** It scans a local directory only (no remote repos), reads GitHub Actions workflows only (no GitLab or Gitea
 CI files), and doesn't edit `projects:` entries in `config.yaml`. The result is a starting point: review it, and remember
 the file is only honored when the `projects:` entry sets `repo_file: true`.
@@ -354,7 +357,7 @@ kinhin image prepare --container --pool linux-large-android
 
 ### Derived images
 
-- **Naming.** Derived images are named `<base image>-p<8 hex>`. Two repos that resolve to the same set share one image.
+- **Naming.** Derived images are named `<base image>-p<16 hex>`. Two repos that resolve to the same set share one image, unless they share the download cache: then each repository on each server has its own. Images named with 8 hex digits are from beta 9 or older; kinhin no longer uses them and deletes them in its daily sweep, once no VM runs from them.
   Rebuilding the base image changes the digest, so derived images are rebaked.
 - **Baking.** `kinhin image prepare --project owner/name [--ref X]` bakes one ahead of time. Otherwise the first job
   that needs a set starts the bake, and that job (and any queued behind it) runs on the base image until it's ready.
@@ -445,20 +448,6 @@ Whether `mise` tools baked this way are visible to a non-root runner user was no
 itself was not run here). Check it with a `kinhin image prepare` and a job that runs `node --version` as the runner
 user before relying on it.
 
-### What we tried on a host (Apple container, `ubuntu:24.04`)
-
-Run on the Mac host with `container` 1.7.1, from this worktree, to confirm the table above:
-
-- As root: `apt-get update` works, and `sudo` and `unzip` are absent from the base image.
-- As uid 1001 with no sudo: `E: List directory /var/lib/apt/lists/partial is missing. - Acquire (13: Permission denied)`.
-  This is the failure in the runner-image regression, and it comes from `apt-get` being run by the job.
-- `kinhin toolchains helper --linux` run as uid 1001 in `kinhin-ci-linux`: `kinhin-toolchain install jq` fails with
-  `mv: cannot move 'mise/bin/mise' to '/usr/local/bin/mise': Permission denied`.
-- The same with `mise` already installed into the user's `$HOME/bin`: it fails at `tee: /etc/profile.d/kinhin-mise.sh:
-  Permission denied`. So a no-sudo runner can't use per-job mise installs even when mise is present.
-- `kinhin-ci-linux`, baked by an older build, had `curl`, `git` and `xz`, but not `unzip`. Current bakes install
-  `unzip`.
-
 The per-job helper does not fall back when it lacks root or `sudo`. It checks first, and a no-sudo Linux runner gets
 its toolchains from the bake. A job that runs `kinhin-toolchain install` there exits at once with a message that says
 the runner has neither root nor passwordless sudo and names the bake as the fix. A `sudo` that asks for a password
@@ -517,7 +506,9 @@ Without it, the tools go into the default `image:`. Pools that share an image ge
 
 If the image cannot be updated, the command says why and exits with status 1; run it again. macOS runs at most two
 VMs, so updating a Tart image needs one of them free. [Per-project images](#per-project-toolchains) are not changed.
-Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated.
+Tart VMs are reached through the guest agent (`tart exec`), so an instance without it is reported as not updated. A VM
+that several runners share is reached over SSH instead, and only if kinhin verified its host key at boot; otherwise it
+is reported as not updated and gets the tools when it is replaced from the updated image.
 
 ## The shared download cache
 
@@ -531,15 +522,17 @@ projects:
     share_cache: true
 ```
 
-The cache is mounted into that project's bakes and runners, in a subdirectory scoped to the project. Runners get it only
+The cache is mounted into that project's bakes and runners, in a subdirectory of its own for each repository (with a
+pattern like `acme/*`, each matching one), and each repository gets its own image too. Those images count towards `max_project_images`. Runners get it only
 under [`isolation: shared`](isolation.md#the-isolation-setting-for-ci-jobs) (a private copy per instance, whose writes
 are discarded) or `none` (the cache itself): under `strict`, the default when `isolation:` is unset, they do not. It is off by
 default and always off for fork PRs and jobs of unknown origin (GitHub scale-set, Gitea and Forgejo jobs). On Linux container runtimes it is bind-mounted at `/var/kinhin-cache` in runners. The Apple container bake is a `container build`, which cannot mount host folders, so it does not use the cache.
 
 > **Don't enable it for untrusted code.** Under `isolation: none` the cache is writable by jobs and holds things later jobs _execute_ (Cargo's `bin/`,
-> Flutter SDKs, Playwright browsers, Gradle init scripts). A fork PR could plant a binary there that a later job runs,
-> and the next bake could carry it into an image. Per-project subdirectories keep repos from poisoning each other, but
-> leave `share_cache` off on a fleet that runs outside contributors' PRs.
+> Flutter SDKs, Playwright browsers, Gradle init scripts). A hostile job could plant a binary there that a later job runs.
+> Jobs under `none` write a directory that bakes and `shared` runners never read, and per-repository subdirectories keep
+> repos from poisoning each other. But a forge may hand a runner started for one repository to a job of another in the
+> same account, and that job then uses the first one's cache. Leave `share_cache` off on a fleet that runs outside contributors' PRs.
 
 ### Expiry and pruning
 

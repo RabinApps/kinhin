@@ -30,6 +30,8 @@ public struct HostTaskExecutor: TaskExecutor {
         let secrets = scratch.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true)
         var request = request
         let owner: FileLock
+        // What an earlier attempt of this run left is not handed to this one; one that cannot be removed stops it.
+        try RunDirectory.remove(scratch)
         do {
             try Paths.createPrivateDirectory(workDirectory)
             owner = try TaskSecretFiles.own(scratch)
@@ -115,13 +117,6 @@ struct HostTaskExecution: TaskExecution {
         process.cancel()
         // Before the run's directory goes: the markers that identify its processes are in it.
         reaper?.reap()
-        let directory = scratch
-        // First and on its own: whatever else cannot be removed, the secrets go.
-        TaskSecretFiles.remove(directory.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true))
-        bestEffort("tasks", "removing \(directory.lastPathComponent)") {
-            if FileManager.default.fileExists(atPath: directory.path) {
-                try FileManager.default.removeItem(at: directory)
-            }
-        }
+        SandboxTaskDirectory(root: scratch).remove()
     }
 }

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 /** The full-screen diagram viewer: zoom buttons, wheel, pinch and drag. Loaded only when a diagram is expanded. */
-export function Viewer({ svg, onClose }: { svg: string; onClose: () => void }) {
+export function Viewer({ svg, title, onClose }: { svg: string; title: string; onClose: () => void }) {
   const [t, setT] = useState({ x: 0, y: 0, k: 1 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef<number | null>(null)
@@ -26,15 +26,15 @@ export function Viewer({ svg, onClose }: { svg: string; onClose: () => void }) {
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
   return (
-    <div className="mermaid-view" role="dialog" aria-modal="true" aria-label="Diagram, enlarged" onWheel={(e) => zoom(e.deltaY < 0 ? 1.1 : 0.9)}>
-      <div className="mermaid-bar">
+    <div className="dg-view" role="dialog" aria-modal="true" aria-label={`Diagram, enlarged: ${title}`} onWheel={(e) => zoom(e.deltaY < 0 ? 1.1 : 0.9)}>
+      <div className="dg-view-bar">
         <button type="button" onClick={() => zoom(1.2)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => zoom(1 / 1.2)} aria-label="Zoom out">−</button>
         <button type="button" onClick={() => setT({ x: 0, y: 0, k: 1 })} aria-label="Reset zoom">1:1</button>
         <button type="button" ref={closeBtn} onClick={onClose}>Close</button>
       </div>
       <div
-        className="mermaid-stage"
+        className="dg-view-stage"
         onPointerDown={(e) => {
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
           e.currentTarget.setPointerCapture(e.pointerId)

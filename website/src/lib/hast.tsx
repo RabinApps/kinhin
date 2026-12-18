@@ -6,13 +6,14 @@ import type { Root } from 'hast'
 import { searchNextSteps } from '../../site.config.ts'
 import { AudienceTabs } from '../components/AudienceTabs'
 import { CodeBlock } from '../components/CodeBlock'
-import { MermaidLazy } from '../components/MermaidLazy'
-import { withBase } from './base'
+import { Diagram, DiagramSource } from '../components/Diagram'
+import { PlatformBadge } from '../components/PlatformBadge'
+import { isSitePath, withBase } from './base'
 
 /** The stored hast tree (built by scripts/content/render.ts) → React, with the site's components. */
 const components = {
   a: ({ href = '', children, ...rest }: any) =>
-    href.startsWith('/') && !href.startsWith('//') ? (
+    isSitePath(href) ? (
       <Link href={href} {...rest}>
         {children}
       </Link>
@@ -45,7 +46,8 @@ const components = {
       {children}
     </div>
   ),
-  'mermaid-chart': ({ chart }: any) => <MermaidLazy chart={chart} />,
+  'kinhin-diagram': ({ drawn, source }: any) => (drawn ? <Diagram {...JSON.parse(drawn)} /> : <DiagramSource source={source} />),
+  'kinhin-platform': ({ on, note }: any) => <PlatformBadge platform={{ on, note }} />,
   'search-next-steps': () => (
     <section className="next-steps">
       <h2>Next steps</h2>

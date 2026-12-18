@@ -5,7 +5,7 @@ import Foundation
 extension ConfigLoader {
     static func parseRuntimes(
         _ runtimes: PartialConfig.PartialRuntimes, container: KinhinConfig.ContainerConfig?,
-        docker: KinhinConfig.DockerForgeConfig?
+        docker: KinhinConfig.DockerForgeConfig?, host: HostFacts = .current()
     ) throws -> KinhinConfig.RuntimeConfig {
         var budget: [String: Double] = [:]
         if let entries = runtimes.budget {
@@ -25,7 +25,7 @@ extension ConfigLoader {
         for route in rawRoutes where !seenPatterns.insert(route.pattern).inserted {
             throw ConfigError.invalid("duplicate runtimes.routes pattern '\(route.pattern)'")
         }
-        let defaultName = runtimes.default ?? RuntimeID.platformDefault.rawValue
+        let defaultName = runtimes.default ?? RuntimeID.platformDefault(on: host).rawValue
         let referencedNames = Set(budget.keys).union(rawRoutes.map(\.runtime)).union([defaultName])
         let known = RuntimeID.allCases.map(\.rawValue)
         for name in referencedNames.sorted() where !known.contains(name) {
@@ -59,7 +59,7 @@ extension ConfigLoader {
             throw ConfigError.invalid(
                 "runtimes routes reference 'docker' but no docker: section is configured (it needs an image)")
         }
-        let tartEnabled = runtimes.tart?.enabled ?? RuntimeID.tart.runsOnThisHost
+        let tartEnabled = runtimes.tart?.enabled ?? RuntimeID.tart.isAvailable(on: host)
         let containerEnabled = !(container?.enabledPools.isEmpty ?? true)
         let dockerEnabled = docker?.enabled ?? false
         guard tartEnabled || containerEnabled || dockerEnabled else {

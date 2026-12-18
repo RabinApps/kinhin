@@ -3,8 +3,8 @@ import Foundation
 /// Daemon — the systemd user service that keeps `kinhin daemon` running on Linux, the LaunchAgent's counterpart.
 extension Daemon {
     static let systemdUnitName = "kinhin.service"
-    /// Found through PATH by `/usr/bin/env`: its location differs between distributions.
-    static let systemctl = ["/usr/bin/env", "systemctl", "--user"]
+    /// The system folders come before PATH, so a `systemctl` planted in a PATH folder is not the one that runs.
+    static var systemctl: [String] { [Paths.findExecutable(named: "systemctl") ?? "/usr/bin/systemctl", "--user"] }
 
     /// `$XDG_CONFIG_HOME/systemd/user`, else `~/.config/systemd/user`.
     static func systemdUnitPath(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
@@ -33,13 +33,17 @@ extension Daemon {
         """
     }
 
-    /// Escapes a path for a double-quoted `ExecStart=` word: `\` and `"` end the quoting, `%` starts a specifier
-    /// and `$` a variable.
-    static func systemdEscaped(_ path: String) -> String {
-        path.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "%", with: "%%")
-            .replacingOccurrences(of: "$", with: "$$")
+    /// Escapes a path for the program word of `ExecStart=`: `%` starts a specifier. A `$` stays single, because systemd
+    /// expands variables in the arguments only and would look for a program with `$$` in its name.
+    static func systemdEscaped(_ path: String) -> String { path.replacingOccurrences(of: "%", with: "%%") }
+
+    /// Throws for a path `ExecStart=` cannot name. A line break would end the line and make the rest of the path unit
+    /// settings; systemd itself refuses a program path with any other control character, a quote or a backslash.
+    static func requireSystemdPath(_ path: String) throws {
+        let refused = path.unicodeScalars.contains {
+            $0.properties.generalCategory == .control || ["\"", "'", "\\"].contains($0)
+        }
+        if refused { throw DaemonError.unusableServicePath(path) }
     }
 
     /// The binary an installed unit runs: the reverse of `systemdUnit`'s `ExecStart=` line.
@@ -48,14 +52,12 @@ extension Daemon {
             let end = line.range(of: "\" daemon", options: .backwards)
         else { return nil }
         return String(line[line.index(line.startIndex, offsetBy: "ExecStart=\"".count)..<end.lowerBound])
-            .replacingOccurrences(of: "$$", with: "$")
             .replacingOccurrences(of: "%%", with: "%")
-            .replacingOccurrences(of: "\\\"", with: "\"")
-            .replacingOccurrences(of: "\\\\", with: "\\")
     }
 
     /// Writes the unit, enables it and (re)starts it, so a reinstall picks up a new binary.
     public static func installSystemdService(binaryPath: String, shell: ShellRunning = Shell()) async throws {
+        try requireSystemdPath(binaryPath)
         let url = systemdUnitPath()
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try systemdUnit(binaryPath: binaryPath).write(to: url, atomically: true, encoding: .utf8)

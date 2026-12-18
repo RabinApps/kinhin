@@ -13,7 +13,7 @@ final class TartCachePruneTests: XCTestCase {
         """
 
     private func parse(_ section: String) throws -> KinhinConfig {
-        try ConfigLoader.parse("\(Self.account)\n\(section)\n")
+        try ConfigLoader.parse("\(Self.account)\n\(section)\n", host: .macOS())
     }
 
     func testNoSectionMeansNoBound() throws {

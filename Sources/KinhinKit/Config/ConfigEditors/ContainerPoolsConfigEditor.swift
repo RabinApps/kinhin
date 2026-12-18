@@ -14,28 +14,35 @@ public enum ContainerPoolsConfigEditor {
     /// Writes `pool`: a new entry when `original` is nil, else in place of the pool named `original` (a rename
     /// when the names differ). Returns the written text.
     @discardableResult
-    public static func save(_ pool: Pool, replacing original: String?, at url: URL = Paths.config) throws -> String {
-        let container = try currentContainer(at: url)
-        return try GeneralConfigEditor.apply(.container(saving(pool, replacing: original, in: container)), to: url)
+    public static func save(
+        _ pool: Pool, replacing original: String?, at url: URL = Paths.config, host: HostFacts = .current()
+    ) throws -> String {
+        let container = try currentContainer(at: url, host: host)
+        return try GeneralConfigEditor.apply(
+            .container(saving(pool, replacing: original, in: container)), to: url, host: host)
     }
 
     /// Marks (`true`) or clears (`false`) the `default:` mark on the pool named `name`, which takes it off any other
     /// pool. Returns the written text.
     @discardableResult
-    public static func setDefault(named name: String, on: Bool, at url: URL = Paths.config) throws -> String {
-        let container = try currentContainer(at: url)
+    public static func setDefault(
+        named name: String, on: Bool, at url: URL = Paths.config, host: HostFacts = .current()
+    ) throws -> String {
+        let container = try currentContainer(at: url, host: host)
         guard var pool = container.pools.first(where: { $0.name == name }) else {
             throw ConfigEditError.unsupported("no container pool named '\(name)' in config.yaml")
         }
         pool.isDefault = on ? true : nil
-        return try save(pool, replacing: name, at: url)
+        return try save(pool, replacing: name, at: url, host: host)
     }
 
     /// Removes the pool named `name`. Returns the written text.
     @discardableResult
-    public static func remove(named name: String, at url: URL = Paths.config) throws -> String {
-        let container = try currentContainer(at: url)
-        return try GeneralConfigEditor.apply(.container(removing(name, from: container)), to: url)
+    public static func remove(named name: String, at url: URL = Paths.config, host: HostFacts = .current()) throws
+        -> String
+    {
+        let container = try currentContainer(at: url, host: host)
+        return try GeneralConfigEditor.apply(.container(removing(name, from: container)), to: url, host: host)
     }
 
     // MARK: - The edit itself (pure, for tests)
@@ -88,8 +95,10 @@ public enum ContainerPoolsConfigEditor {
 
     // MARK: - Reading
 
-    private static func currentContainer(at url: URL) throws -> Container {
-        guard let snapshot = try ConfigStore.snapshot(at: url) else { throw ConfigEditError.notFound(url.path) }
+    private static func currentContainer(at url: URL, host: HostFacts) throws -> Container {
+        guard let snapshot = try ConfigStore.snapshot(at: url) else {
+            throw ConfigEditError.notFound(url.path)
+        }
         guard let container = snapshot.container else {
             throw ConfigEditError.unsupported("Apple container isn't enabled in config.yaml")
         }

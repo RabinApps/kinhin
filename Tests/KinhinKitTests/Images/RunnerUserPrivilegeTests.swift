@@ -151,13 +151,13 @@ final class RunnerUserPrivilegeTests: XCTestCase {
     }
 
     func testRunnerUserSudoParsesAndReachesTheRoute() throws {
-        let on = try ConfigLoader.parse("runner_user_sudo: true\n")
+        let on = try ConfigLoader.parse("runner_user_sudo: true\n", host: .macOS())
         XCTAssertEqual(on.runnerUserSudo, true)
         XCTAssertTrue(RepoRoute.from(config: on).runnerUserSudo)
-        let off = try ConfigLoader.parse("runner_user_sudo: false\n")
+        let off = try ConfigLoader.parse("runner_user_sudo: false\n", host: .macOS())
         XCTAssertEqual(off.runnerUserSudo, false)
         XCTAssertFalse(RepoRoute.from(config: off).runnerUserSudo)
-        let unset = try ConfigLoader.parse("labels: [macos]\n")
+        let unset = try ConfigLoader.parse("labels: [macos]\n", host: .macOS())
         XCTAssertNil(unset.runnerUserSudo, "off unless asked for")
         XCTAssertFalse(RepoRoute.from(config: unset).runnerUserSudo)
     }

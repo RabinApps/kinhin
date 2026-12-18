@@ -198,7 +198,8 @@ final class TokenReplacementTests: XCTestCase {
         let engine = makeEngine(pat: "ghp_old", github: SwapProbeClient(token: "ghp_old"), factory: recording.asFactory)
 
         let payload = try JSONEncoder().encode(TokenReplaceRequest(pat: "ghp_via_rpc"))
-        let response = await Daemon.handle(RPCRequest(id: 11, method: .replaceToken, payload: payload), engine: engine)
+        let response = await Daemon.handle(
+            RPCRequest(id: 11, method: .replaceToken, payload: payload), engine: engine, host: .macOS())
 
         XCTAssertTrue(response.ok)
         XCTAssertEqual(client(engine)?.token, "ghp_via_rpc")
@@ -210,7 +211,7 @@ final class TokenReplacementTests: XCTestCase {
             factory: GitHubClientFactory { _ in SwapProbeClient(token: "ghp_old") })
         let badPayload = try JSONEncoder().encode(["nope": true])
         let response = await Daemon.handle(
-            RPCRequest(id: 12, method: .replaceToken, payload: badPayload), engine: engine)
+            RPCRequest(id: 12, method: .replaceToken, payload: badPayload), engine: engine, host: .macOS())
         XCTAssertFalse(response.ok)
         XCTAssertTrue(response.error?.contains("pat") ?? false)
     }

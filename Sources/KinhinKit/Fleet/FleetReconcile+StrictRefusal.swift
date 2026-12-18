@@ -37,6 +37,7 @@ extension FleetEngine {
         let accounts = config.accounts.map(\.name)
         excludeRefusedForges(from: &input)
         for account in Set(accounts).union(input.demand.keys) {
+            if refusesHost(account: account) { input.demand[account]?[.host] = nil }
             if strictRefusal(runtime: .docker, pool: nil, account: account) != nil {
                 input.demand[account]?[.docker] = nil
             }
@@ -76,7 +77,7 @@ extension FleetEngine {
     /// Says once, in the log and the status, which config entries start nothing.
     func publishStrictRefusals() async {
         recordOneJobSupport()
-        var keys = config.strictRefusedEntries(isMacOSHost: HostPlatform.hasMacRuntimes).map(\.key)
+        var keys = config.strictRefusedEntries(isMacOSHost: HostOS.current == .macOS).map(\.key)
         for account in config.accounts.map(\.name)
         where strictForgeRefusal(account: account) != nil && !keys.contains("accounts.\(account)") {
             keys.append("accounts.\(account)")

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 /// `kinhin workflow route` end to end: argument parsing carries the CLI's
@@ -91,11 +92,11 @@ final class WorkflowRouteCommandTests: XCTestCase {
     }
 
     private func run(_ args: [String]) async throws {
-        try await WorkflowRouteCommand.run(args, configURL: configURL, notifyDaemon: false)
+        try await WorkflowRouteCommand.run(args, configURL: configURL, host: .macOS(), notifyDaemon: false)
     }
 
     private func routes() throws -> [KinhinConfig.RuntimeConfig.Route] {
-        try ConfigLoader.load(from: configURL).runtimes?.routes ?? []
+        try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.routes ?? []
     }
 
     private func assertUsage(
@@ -236,7 +237,31 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertTrue(edited.contains("runs-on: [self-hosted, macos]\n"), "already correct, untouched")
 
         // The default didn't move as a side effect.
-        XCTAssertEqual(try ConfigLoader.load(from: configURL).runtimes?.defaultRuntime, .appleContainer)
+        XCTAssertEqual(try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.defaultRuntime, .appleContainer)
+    }
+
+    /// The workflow's name comes from the repository, and the error tells the user (or an agent) to run a command
+    /// with it.
+    func testTheSuggestedRouteCommandQuotesAHostileWorkflowName() async throws {
+        try install(
+            config: containerDefaultYAML.replacingOccurrences(of: "scope: \"acme/widgets\"", with: "scope: \"acme\""))
+        try install(workflow: workflow.replacingOccurrences(of: "name: CI", with: "name: CI$(touch x) it's"))
+        do {
+            try await run([workflowURL.path, "tart"])
+            XCTFail("an org-wide scope cannot name the repository")
+        } catch {
+            assertUsage(
+                error, containing: #"kinhin runtimes route add '<owner/repo>@CI$(touch x) it'\''s' tart, then"#)
+        }
+    }
+
+    func testTheReviewHintQuotesAHostileFileName() throws {
+        try install(workflow: workflow)
+        let options = try WorkflowRouteCommand.parse([workflowURL.path, "tart"])
+        let summary = WorkflowRouteCommand.humanSummary(
+            options, document: try WorkflowRouteCommand.loadWorkflow(at: workflowURL), planned: [], uneditableJobs: [],
+            routeAction: .unchanged, file: URL(fileURLWithPath: "/r/.github/workflows/$(x).yml"))
+        XCTAssertTrue(summary.contains("`git diff -- '/r/.github/workflows/$(x).yml'`"), summary)
     }
 
     /// A repo route outranks the marker — a workflow route must override it
@@ -324,7 +349,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertEqual(configRoutes[0].pattern, "acme/widgets@CI")
         XCTAssertEqual(configRoutes[0].runtime, .host)
         XCTAssertEqual(configRoutes[0].consent, true)
-        XCTAssertEqual(try ConfigLoader.load(from: configURL).runtimes?.defaultRuntime, .tart)
+        XCTAssertEqual(try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.defaultRuntime, .tart)
 
         XCTAssertTrue(
             try workflowText().contains("runs-on: [self-hosted, macos, arm64, kinhin-host]"),

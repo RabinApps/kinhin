@@ -190,7 +190,7 @@ doctor never offers a sweep the command would refuse).
 
 By default Tart puts every VM on one shared network, so a job can reach other runner VMs and your LAN. If jobs can
 include code you don't fully trust (fork PRs, outside contributors), turn on Softnet. `isolation: strict`, the default
-when `isolation:` is unset (unreleased, see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
+when `isolation:` is unset (see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
 `none`, you choose:
 
 ```yaml
@@ -206,6 +206,9 @@ VM, and `kinhin doctor` says to upgrade it. Softnet needs a one-time setup:
 brew install openai/tools/softnet
 sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 ```
+
+The second line makes Softnet run as root when Tart starts it, because Softnet needs root to filter each VM's network
+traffic. It asks for your password once. [Installing Softnet](install.md#installing-softnet) explains the step in full.
 
 Repeat the `chown`/`chmod` after `brew upgrade softnet`. (A passwordless-sudo rule for the resolved binary path also
 works.) kinhin refuses to start with `tart_softnet: true` if `softnet` isn't installed, rather than silently using the
@@ -248,7 +251,7 @@ Linux jobs can run three ways:
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
 | Disk per instance     | 8 GB (`disk_gb` on `container:` or a pool) | 8 GB                                | 50 GB planning default (`disk_gb`); `vm.disk_gb` grows the real disk |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
-| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
+| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Tart, and Softnet under `strict`                   |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
 | Best for              | The default for Linux CI            | Teams already running Docker             | Full control: your distro, system services, `sudo` |
 
@@ -336,7 +339,7 @@ limit. So with `docker: true`, kinhin runs a pull-through cache of Docker Hub an
 
 It can be on by default, unlike the shared toolchain cache (`share_cache`), because jobs cannot write to it: a
 pull-through cache only stores what Docker Hub serves, and Docker checks every layer against the digest it asked for,
-so one job cannot plant an image for the next. Only Docker Hub images go through it; other registries (`ghcr.io`,
+so one job cannot plant an image for the next. The registry's debug port answers only inside its own container. Only Docker Hub images go through it; other registries (`ghcr.io`,
 `quay.io`, …) are pulled directly. amd64 pools use it too (the cache stores every architecture an image has).
 
 To keep Docker but skip the cache, give `docker:` a mapping: `docker: { cache: false }`, on `container:` or on one
@@ -537,6 +540,9 @@ docker:
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
 ```
 
+On a Mac this runtime needs `isolation: shared` (or `none`): `strict`, the default, refuses it there, because every container
+shares your Docker provider's one Linux VM. On a Linux host `strict` accepts it.
+
 Install a provider with `kinhin setup repair docker` (Docker Desktop by default; `--method orbstack` or `--method colima`
 for the others), see [Installing a Linux runtime](install.md#installing-a-linux-runtime). kinhin never starts or configures
 your Docker provider; it only runs containers in it. Run `kinhin image prepare --docker` to bake the agents. Docker slots register with `kinhin-docker`, so jobs opt in with
@@ -700,16 +706,15 @@ lowest-numbered free volume of its pool, which may be another one.
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see
-[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)). Each runtime is read from the host side:
+[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)):
 
 | Runtime              | Source                                   | CPU                                        | RAM                             |
 | -------------------- | ---------------------------------------- | ------------------------------------------ | ------------------------------- |
-| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Resident memory of that process, against the configured `vm.memory_gb` |
+| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Memory used inside the guest or, when that cannot be read, resident memory of that process. Against the configured `vm.memory_gb` |
 | **Docker**           | `docker stats --no-stream`               | Percent of one core                        | Used / limit                    |
 | **apple/container**  | `container stats`                        | Not shown (the CLI only exposes a cumulative counter) | Used / limit         |
 
-For tart these are the host's view of the VM process, not metrics from inside the guest. CPU appears from the second
-sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
+For tart, CPU is the host's view of the VM process. CPU appears from the second sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
 active instances are measured.
 
 ## Per-repo and per-workflow routing
@@ -728,6 +733,28 @@ runtimes:
     - pattern: "acme/web@Nightly" # one workflow → containers
       runtime: appleContainer
 ```
+
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="How kinhin picks the pool for a job"
+    job["Queued job"] --> workflow{"Workflow route?"}
+    workflow -- no --> repo{"Repo route?"}
+    repo -- no --> label{"Pool label in runs-on?"}
+    label -- no --> fallback["The default pool"]
+    workflow -- yes --> match["The pool it names"]
+    repo -- yes --> match
+    label -- yes --> match
+    %% kinhin: job role=forge icon=queue
+    %% kinhin: workflow role=neutral
+    %% kinhin: repo role=neutral
+    %% kinhin: label role=neutral
+    %% kinhin: match role=kinhin icon=check
+    %% kinhin: fallback role=host icon=box
+```
+
+Two kinds of job differ. A GitHub scale-set job goes to the pool its scale set belongs to, whatever the routes say. A job
+that asks for `x64` and reaches the end goes to a pool with x64 runners if the default pool has none. With `placement:` on,
+[general names](scaling.md#general-names-run-a-job-wherever-there-is-room) such as `kinhin` are turned into one pool first.
 
 Precedence: **workflow route → repo route → `runs-on:` label → default**. Capacity is split by the `budget` weights —
 each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow — and
@@ -818,7 +845,7 @@ It:
 Windows CI jobs cannot run locally on a Mac through kinhin's container runtimes, and **Windows containers are not an option on macOS at all**.
 
 - **`microsoft/windows` / `mcr.microsoft.com/windows` are Windows Server containers.** They share the Windows NT kernel with the host and need a Windows host kernel (and, for process isolation, a matching host build). Docker Desktop on macOS runs a Linux VM and has no Windows container mode, so it cannot pull or run these images. There is no way to switch Docker Desktop on a Mac into Windows-container mode.
-- **"Windows in a container" projects (e.g. `dockur/windows`) are not Windows containers.** They are full VMs (QEMU/KVM) packaged to run inside a Linux Docker container, using `/dev/kvm` from the Linux host. Docker Desktop on macOS does not expose `/dev/kvm` to containers, and Apple's `container` CLI is a microVM runtime — not a KVM host — so neither can run these. Macs also have no Linux KVM to pass down in the first place. Even where KVM is available, the result is a full Windows VM, not a lightweight Windows container.
+- **"Windows in a container" projects (e.g. `dockur/windows`) are not Windows containers.** They are full VMs (QEMU/KVM) packaged to run inside a Linux Docker container, using `/dev/kvm` from the Linux host. Docker Desktop on macOS does not expose `/dev/kvm` to containers. Apple's `container` CLI has no KVM with its stock kernel; `container run --virtualization --kernel <Image>` with a KVM-enabled arm64 kernel does expose `/dev/kvm`, but only for arm64 guests, strict isolation refuses both flags, and kinhin has not run a Windows guest that way (see [iOS on Linux](https://github.com/RabinApps/kinhin/blob/main/docs/plans/ios-on-linux.md) for the probe). An x86 Windows guest would still be fully emulated. Even where KVM is available, the result is a full Windows VM, not a lightweight Windows container.
 
 **If you need Windows CI on a Mac fleet, the realistic local path is a Windows VM on Apple Silicon**, driven by kinhin as a fleet runtime — see [Windows VMs on Apple Silicon](https://github.com/RabinApps/kinhin/blob/main/docs/plans/windows-vms-apple-silicon.md). That plan is substrate-probed and not yet implemented; the gating question is a bootable Windows ARM guest source (Parallels template/ISO, or a scripted hypervisor backend) and the per-forge Windows runner install/registration story.
 

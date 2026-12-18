@@ -314,18 +314,18 @@ def tier_c(name,sel,badge,line,yes,no):
     return f'<Frame flex="col" w="fill" p={{16}} gap={{8}} rounded={{12}} bg="{SURF}" stroke="{ACC if sel else BOR}">{hrow(ring,T(name,13,700,fill=True),badge,gap=8)}{T(line,12,400,TX2,fill=True)}{ys}{ns}</Frame>'
 def isolation():
     tiers=cardc("Isolation level","What a job or task can see and touch. Set in config.yaml.",vcol(
-      tier_c("Virtual machine",True,chip("Default",OK),"A fresh Tart VM or Apple container. The default, isolation: strict.",["Own kernel, disk and processes","One runner per VM under strict","Tart VMs boot behind Softnet"],["Apple containers can reach your LAN","Only two macOS VMs run at once"]),
+      tier_c("Virtual machine",True,chip("Default",OK),"A fresh Tart VM or Apple container. The default, isolation: strict.",["Own kernel, disk and processes","One runner per VM by default","Tart VMs boot behind Softnet"],["Apple containers can reach your LAN","Only two macOS VMs run at once"]),
       tier_c("Sandboxed",False,chip("Tasks",ACC),"A task runs on this Mac in a sandbox with its own home and temp folders.",["Writes are limited to listed folders","Cannot read ~/.ssh or the Keychains folder","No network unless hosts are listed"],["Shares the Mac's kernel: not a VM boundary","No iOS Simulator or login-Keychain signing"]),
       tier_c("None",False,chip("Unisolated",ERR),"Runs as your user with full access.",["Xcode, simulators and Keychain work as for you"],["Anything it runs can read your files"]),gap=10))
     jobs=cardc("CI jobs","",vcol(arow(T("Fleet-wide isolation:",13,500),[chip("not set (strict)",OK)]),arow(T("Project acme/web",13,500),[chip("shared",TX2)]),
       arow(vcol(T("runner_sandbox",13,500),T("Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.",11,400,TX2,fill=True),gap=2),[chip("Off",TX2)]),gap=6)
-      +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
+      +T("Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only the top-level isolation: can loosen it.",12,400,TX2,fill=True)
       +T("Gitea, Forgejo and Bitbucket runners don’t deregister, so one can take a second job before it is deleted.",12,400,TX2,fill=True))
     prof=cardc("Sandbox profile","A task picks one with profile: and adds hosts with network:.",seg(["generic","node","xcode"],"generic")
       +vcol(vcol(T("Can write",12,600,TX2),T("‹run›/work · ‹run›/home · ‹run›/tmp",12,400,fill=True),gap=4),vcol(T("Cannot read",12,600,TX2),T("~/.ssh · ~/Library/Keychains",12,400,fill=True),T("Other tasks' folders",12),gap=4),gap=10)
       +T("Everything else your user can read, including your documents, stays readable.",12,400,TX2,fill=True)+sec("Network allow-list")+T("No network.",12,400,TX2)+status("The iOS Simulator and code signing with the login Keychain are not available.","warn"))
     eng=cardc("Sandbox engine","kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.",vcol(arow(T("srt",13,500),[T("0.0.83 ✓",13,400,TX2)]),arow(vcol(T("Node.js",13,500),T("Needs 22.12 or newer",11,400,TX2,fill=True),gap=2),[T("22.14 ✓",13,400,TX2)]),arow(T("ripgrep",13,500),[T("14.1 ✓",13,400,TX2)]),gap=6)+T("Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships.",12,400,TX2,fill=True))
-    return (hdr("Isolation","How jobs and tasks are kept apart from your Mac and from each other.")+bannerc("warn","Only partly tested against hostile jobs. Tart VMs and Softnet are not, and some attacks on the sandbox succeed.")
+    return (hdr("Isolation","How jobs and tasks are kept apart from your Mac and from each other.")+bannerc("warn","Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed.")
       +tiers+jobs+prof+cardc("Shared toolchain cache","",T("Only for projects that turn share_cache on. Strict instances don't mount it; shared ones get a private copy, seeded read-only.",12,400,TX2,fill=True))+eng
       +cardc("Host (this Mac)","Tasks and routes that run directly on your Mac.",arow(T("legacy-script",13,500),[chip("Unisolated",ERR)])))
 def draw_isolation():

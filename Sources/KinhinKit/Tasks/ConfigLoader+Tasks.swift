@@ -137,7 +137,8 @@ extension ConfigLoader {
                 throw ConfigError.invalid("\(key): profile applies to the sandbox; remove it with isolation none")
             }
             if task.runtime != nil || task.image != nil {
-                throw ConfigError.invalid("\(key): isolation none runs on this Mac; remove runtime and image")
+                throw ConfigError.invalid(
+                    "\(key): isolation none runs on this \(HostPlatform.noun); remove runtime and image")
             }
             if !task.network.isEmpty {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")

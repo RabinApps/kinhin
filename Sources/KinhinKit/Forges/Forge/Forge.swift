@@ -128,6 +128,10 @@ public protocol Forge: Sendable {
     /// Whether queued jobs carry a useful per-repo breakdown (org/group
     /// scopes; a single-repo scope's breakdown would carry no information).
     var attributesByRepo: Bool { get }
+    /// Whether a runner registered here can be handed the jobs of more than one repository, as the server resolved the
+    /// scope. Such an account gets no host runner (`FleetEngine.refusesHost`). The default asks the scope's grammar; a
+    /// forge whose grammar cannot tell (GitLab) overrides it.
+    var coversManyRepositories: Bool { get }
 
     /// The URL the in-VM bootstrap uses to register (GitHub: configure URL;
     /// Gitea: instance URL).
@@ -247,6 +251,8 @@ extension Forge {
 
     /// Org scopes have no slash; "owner/name" is one repository.
     public var attributesByRepo: Bool { !scope.contains("/") }
+
+    public var coversManyRepositories: Bool { !id.descriptor.isSingleRepositoryScope(scope) }
 
     public var rateLimit: ForgeRateLimit? { nil }
 

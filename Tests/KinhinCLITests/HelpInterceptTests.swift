@@ -6,7 +6,7 @@ import XCTest
 /// running it (`kinhin stop --help` used to stop the fleet).
 final class HelpInterceptTests: XCTestCase {
     func testHelpFlagAfterEveryCommandPrintsHelpInsteadOfRunning() throws {
-        for spec in CommandCatalog.all where !spec.hidden && spec.name != "help" && spec.name != "version" {
+        for spec in CommandCatalog.all() where !spec.hidden && spec.name != "help" && spec.name != "version" {
             for flag in ["--help", "-h"] {
                 let invocation = try CommandResolver.resolve([spec.name, flag])
                 XCTAssertTrue(invocation.wantsHelp, "\(spec.name) \(flag)")

@@ -131,7 +131,7 @@ public enum GitHubError: LocalizedError, CategorizedError, Equatable, Sendable {
     /// is a rate limit (`resetAt` says when it lifts); any other 403 is a
     /// permissions refusal.
     static func from(_ http: HTTPURLResponse, body: Data, path: String, now: Date = Date()) -> GitHubError {
-        let text = String(decoding: body.prefix(500), as: UTF8.self)
+        let text = LogRedactor.excerpt(body, limit: 500)
         switch http.statusCode {
         case 401:
             return .unauthorized

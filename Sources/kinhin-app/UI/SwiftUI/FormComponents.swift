@@ -46,7 +46,7 @@ struct TokenRequirementsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(verbatim: option.kind).typeStyle(.caption).fontWeight(.semibold)
-                                if let url = URL(string: option.url), option.url.hasPrefix("http") {
+                                if let url = WebLink.openable(option.url) {
                                     Link("Create…", destination: url).typeStyle(.caption)
                                 }
                             }

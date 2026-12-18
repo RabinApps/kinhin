@@ -17,7 +17,7 @@ final class ForgeRetryTests: XCTestCase {
                 scope: "team/repo"
                 instance: "https://git.example.com"
             labels: [a]
-            """)
+            """, host: .macOS())
     }
 
     private func makeDual(github: FakeGitHub) throws -> FleetEngine {

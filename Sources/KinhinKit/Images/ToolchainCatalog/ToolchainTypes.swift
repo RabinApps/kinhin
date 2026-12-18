@@ -21,8 +21,8 @@ public enum ToolchainCacheMount {
     /// where `guestPath` points, and under the virtiofs automount tag in Linux guests.
     public static var tartDirectorySpec: String { tartDirectorySpec(scope: nil) }
 
-    /// The `--dir` spec sharing the host cache, or, with a `scope` (a
-    /// project image key), only that project's own subdirectory, so repos
+    /// The `--dir` spec sharing the host cache, or, with a `scope`
+    /// (`ProjectImageRecord.cacheScope`), only that repository's own subdirectory, so repos
     /// that opt into the cache never see each other's downloads. The
     /// directory is created on demand.
     public static func tartDirectorySpec(scope: String?) -> String {
@@ -36,9 +36,9 @@ public enum ToolchainCacheMount {
     }
 
     /// The host cache directory a runner gets: the whole cache, or with a
-    /// `scope` (a project image key) only that project's subdirectory. Every
-    /// runtime mounts through this, so a scoped project never sees another
-    /// project's downloads whichever runtime it runs on. Best-effort: the
+    /// `scope` (`ProjectImageRecord.cacheScope`) only that repository's subdirectory. Every
+    /// runtime mounts through this, so a scoped repository never sees another
+    /// one's downloads whichever runtime it runs on. Best-effort: the
     /// directory is created on demand so a fresh install cannot fail the run.
     static func hostDirectory(scope: String?) -> URL {
         hostDirectory(scope: scope, in: Paths.toolchainCache)

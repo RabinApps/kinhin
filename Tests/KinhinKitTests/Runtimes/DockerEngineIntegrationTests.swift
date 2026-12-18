@@ -20,7 +20,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
               cpus: 2
               memory_gb: 4
               max_slots: 6
-            """)
+            """, host: .macOS())
         let docker = try XCTUnwrap(cfg.docker)
         XCTAssertEqual(docker.image, "ghcr.io/acme/kinhin-ci-linux")
         XCTAssertEqual(docker.cpus, 2)
@@ -37,7 +37,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
                 labels: ["kinhin"]
                 docker:
                   image: ""
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("docker.image must not be empty"), "\(error)")
         }
@@ -51,7 +51,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
                 labels: ["kinhin"]
                 docker:
                   cpus: 0
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("docker.image must not be empty"), "\(error)")
         }
@@ -66,7 +66,7 @@ final class DockerEngineIntegrationTests: XCTestCase {
                 docker:
                   image: "img"
                   max_slots: 0
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("docker.max_slots must be >= 1"), "\(error)")
         }

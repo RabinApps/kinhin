@@ -1,4 +1,5 @@
 import Foundation
+import KinhinKit
 
 /// Renders the help screens from `CommandCatalog`: the top-level overview and
 /// the per-command `kinhin <cmd> --help` page. Every line stays within
@@ -29,14 +30,14 @@ enum HelpRenderer {
         return result
     }
 
-    static func overview() -> String {
+    static func overview(on host: HostOS = .current) -> String {
         var lines = [
-            "kinhin — autoscaling CI runners on your Mac.",
+            "kinhin — autoscaling CI runners on your \(HostPlatform.noun(isMacOSHost: host == .macOS)).",
             "Tart VMs run macOS jobs; apple/container, Docker or Tart Linux VMs run Linux jobs.",
             "Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo (Buildkite, Azure, Bitbucket experimental).",
             "",
         ]
-        let visible = CommandCatalog.all.filter { !$0.hidden }
+        let visible = CommandCatalog.all(on: host).filter { !$0.hidden }
         let allRows = HelpGroup.allCases.map { group in
             (group, visible.filter { $0.group == group }.flatMap { rows(for: $0, path: []) })
         }

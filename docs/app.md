@@ -159,7 +159,8 @@ rather than failing the status. CPU needs two samples, so it appears on the seco
 disk. An older daemon simply reports none, and the app shows no usage. How each runtime is measured is in
 [Runtimes](runtimes.md#how-usage-is-measured).
 
-Not included: history or graphs, alerts, metrics from inside the guest, and per-job attribution.
+Not included: history or graphs, alerts, metrics from inside the guest other than a Tart VM's memory, and per-job
+attribution.
 
 ## Healing
 
@@ -223,7 +224,8 @@ The first dialog picks the scope:
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | **Config & credentials** | `config.yaml` (+ backup), every Keychain token (all accounts, including pre-rename items), logs, local state, the app's preferences and login item | The daemon install, VMs, baked images, the toolchain cache                   |
 | **Daemon**               | The LaunchAgent (the running fleet is stopped first)                                                                                              | Everything else — `kinhin daemon install` reinstalls it                      |
-| **Everything**           | Both of the above **plus** all runner and scratch VMs, every baked image, the toolchain cache, and the whole `Application Support/Kinhin` folder   | Nothing — a factory reset                                                    |
+| **Sandbox users**        | The kinhin sandbox users, their home directories and their sudoers rule (asks for your administrator password)                                    | Everything else — `kinhin sandbox setup` recreates them                      |
+| **Everything**           | All of the above **plus** all runner and scratch VMs, every baked image, the toolchain cache, and the whole `Application Support/Kinhin` folder  | Nothing — a factory reset                                                    |
 
 Then it confirms twice: once with the exact plan (the same list the CLI prints — files, VM names,
 image names, cache size, token count), and once by typing `reset`. The button stays disabled until
@@ -232,7 +234,7 @@ runner registrations are not removed (they show as offline runners in the forge'
 you delete them there).
 
 The CLI does the same thing: `kinhin reset` (interactive, scope menu, two confirmations) or
-`kinhin reset --scope config|daemon|all --yes` for scripts.
+`kinhin reset --scope config|daemon|sandbox|all --yes` for scripts.
 
 ## Siri, Shortcuts & Spotlight
 

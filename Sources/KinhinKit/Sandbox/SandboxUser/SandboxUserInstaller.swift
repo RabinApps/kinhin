@@ -254,8 +254,10 @@ public struct SandboxUserInstaller: Sendable {
     // MARK: - Uninstall
 
     /// Removes what the manifest lists, and nothing that is no longer as `install` made it. The rule goes first and
-    /// the manifest last, so a cut-off uninstall can be run again.
-    public func uninstallPlan() throws -> Plan {
+    /// the manifest last, so a cut-off uninstall can be run again. `trustUnreadableSudoers` is for a non-root
+    /// `--dry-run`, where root-only files cannot be read and the step is shown anyway; a real run leaves a rule it
+    /// cannot read in place rather than delete a file it cannot confirm kinhin wrote.
+    public func uninstallPlan(trustUnreadableSudoers: Bool = false) throws -> Plan {
         guard let manifest = try SandboxUserManifest.load(layout, system: system) else {
             return Plan(steps: [], notes: ["no sandbox users are installed"])
         }
@@ -269,10 +271,12 @@ public struct SandboxUserInstaller: Sendable {
         var steps: [SandboxInstallStep] = []
         var notes: [String] = []
         if system.item(at: layout.sudoersFile) != nil {
-            // Readable by root alone, which `uninstall` is; a dry run without sudo takes it to be kinhin's.
+            // Readable by root alone, which `uninstall` is; the failure is handled below for a dry run without sudo.
             let text = (try? system.read(layout.sudoersFile)).map { String(decoding: $0, as: UTF8.self) }
-            if text?.hasPrefix(SandboxSudoers.marker) ?? true {
+            if text?.hasPrefix(SandboxSudoers.marker) ?? trustUnreadableSudoers {
                 steps.append(.removeFile(path: layout.sudoersFile))
+            } else if text == nil {
+                notes.append("\(layout.sudoersFile) could not be read to confirm kinhin wrote it and is left in place")
             } else {
                 notes.append("\(layout.sudoersFile) was not written by kinhin and is left in place")
             }
@@ -280,7 +284,8 @@ public struct SandboxUserInstaller: Sendable {
         for account in manifest.accounts(in: layout) {
             let record = try system.userRecord(account.name)
             let ours = record.map {
-                ($0.uid ?? account.uid) == account.uid && ($0.home ?? account.home) == account.home
+                ($0.uid ?? account.uid) == account.uid && ($0.gid ?? account.gid) == account.gid
+                    && ($0.home ?? account.home) == account.home
             }
             if ours != false {
                 steps.append(.killProcesses(uid: account.uid))

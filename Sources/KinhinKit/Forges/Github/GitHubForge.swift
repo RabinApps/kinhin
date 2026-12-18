@@ -129,6 +129,12 @@ struct GitHubForge: Forge {
         try await client.pipelineDetail(runnerName: runnerName)
     }
 
+    /// Runners that completed a job on GitHub. A lookup failure reports none, which keeps the old behaviour.
+    func runnersReportedFinished(_ names: [String]) async -> Set<String> {
+        // A failed lookup reports no finished runner, which is the behaviour before this check existed.
+        (try? await client.runnersFinished(among: names)) ?? []
+    }
+
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? {
         guard let jobID = correlation.jobID.flatMap(Int.init) else { return nil }
         return try await client.jobOutcome(repository: correlation.repository, jobID: jobID)
