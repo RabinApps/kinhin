@@ -23,6 +23,14 @@ bounded by its RAM share too (see [Runtimes](runtimes.md#per-repo-and-per-workfl
 whatever share the others leave. With
 [`runtimes.borrow_idle`](runtimes.md#borrow-idle-share), container runtimes may also use the share others leave idle.
 
+The cap above is the single-runtime formula, counted at one instance shape. With `runtimes:` configured, the fleet cap
+is instead the sum of each runtime's own count: its `budget` share of cores and RAM divided by *its own* slot shape
+(`vm.cpu`/`vm.memory_gb` for Tart, `container:` and `docker:` `cpus`/`memory_gb` for the others, Docker also within
+`max_slots`), then `min`'d with `max_runners` and free disk. A 1 vCPU / 2 GB Docker slot is therefore admitted against
+the Docker share, not counted as a 5 vCPU / 16 GB Tart VM, and adds capacity beside the big jobs. With
+`borrow_idle` Apple container and Docker are counted against the whole usable host (Tart never borrows), and borrowing keeps the running total inside the
+reserve. `kinhin status` shows this sum as `capacity cap`.
+
 With [named container pools](runtimes.md#several-container-pools) of different sizes, the Apple container cap above is
 counted with the smallest pool's CPU and memory, an upper bound, and each runner is admitted by its own pool's
 `cpus` and `memory_gb` against what the running containers leave of Apple container's CPU and RAM, and by its pool's
