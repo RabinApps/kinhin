@@ -130,6 +130,57 @@ final class NewTaskForm: Identifiable {
         analysisError = nil
     }
 
+    // MARK: - Gallery template
+
+    /// The gallery template this form was started from, and the values of its inputs. Editing an input rebuilds the
+    /// fields from the template; the fields stay editable in between.
+    var template: TaskTemplate?
+    var templateValues: [String: String] = [:]
+
+    /// Starts the form from a gallery template with its defaults, or with `values` where given.
+    func applyTemplate(_ template: TaskTemplate, values: [String: String] = [:], name: String? = nil) {
+        self.template = template
+        templateValues = template.values(overriding: values)
+        fillFromTemplate()
+        self.name = name ?? template.draft(templateValues).name
+    }
+
+    /// Rebuilds the fields from the template and its current values. The name is kept: the user may have changed it.
+    func fillFromTemplate() {
+        guard let template else { return }
+        let draft = template.draft(templateValues)
+        command = draft.run
+        if let cron = draft.cron {
+            repeats = .cron
+            self.cron = cron
+        } else if let every = draft.every {
+            repeats = .every
+            self.every = every
+        } else {
+            repeats = .manual
+        }
+        if draft.runtime == TaskRuntimeKind.sandboxed.rawValue {
+            mode = .sandboxed
+            profile = SandboxProfile(rawValue: draft.profile ?? "") ?? .generic
+        } else {
+            mode = .virtualMachine
+            runtime = TaskRuntimeKind(rawValue: draft.runtime ?? "") ?? .tart
+        }
+        network = draft.network.joined(separator: ", ")
+        envRows = draft.env.sorted { $0.key < $1.key }.map { EnvRow(name: $0.key, value: $0.value) }
+        if envRows.isEmpty { envRows = [EnvRow()] }
+        secretRows = draft.secrets.sorted { $0.key < $1.key }.map {
+            SecretRow(name: $0.key, item: $0.value.keychain, env: $0.value.env)
+        }
+        if secretRows.isEmpty { secretRows = [SecretRow()] }
+        if let minutes = draft.timeout.flatMap({ Int($0.dropLast()) }), draft.timeout?.hasSuffix("m") == true {
+            timeoutMinutes = minutes
+        }
+        checkedDraft = nil
+        result = nil
+        checkError = nil
+    }
+
     func analysisStarted(_ url: URL) {
         sourceURL = url
         isAnalyzing = true
@@ -259,6 +310,7 @@ final class NewTaskForm: Identifiable {
 
     var canAdd: Bool {
         !name.isEmpty && !command.isEmpty && problem == nil && (mode != .unisolated || consent)
+            && template?.problem(templateValues) == nil
     }
 
     // MARK: - Schedule preview

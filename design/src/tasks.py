@@ -19,11 +19,11 @@ lst=card("All tasks","CI jobs stay on Fleet. These are runs kinhin starts itself
  +status("docker-lint can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml.","warn"),
  sbtn("Refresh"))
 missed=banner("info","1 run was missed while your Mac slept. weekly-release-notes ran once when it woke (missed: run once).",sbtn("See run"))
-tasks=head("Tasks","Cron jobs and one-off tasks, each run isolated.",hrow(btn("Run a Command…"),btn("New Task…","p"),fill=False))+missed+stats+lst
+tasks=head("Tasks","Cron jobs and one-off tasks, each run isolated.",hrow(btn("Gallery…"),btn("Run a Command…"),btn("New Task…","p"),fill=False))+missed+stats+lst
 page("Tasks");clear("Tasks")
 render(window("Tasks","Tasks · list",tasks,h=760),0,0,"tasks list")
 # empty
-empty=head("Tasks","Cron jobs and one-off tasks, each run isolated.",btn("New Task…","p"))+card("","",
+empty=head("Tasks","Cron jobs and one-off tasks, each run isolated.",hrow(btn("Gallery…"),btn("New Task…","p"),fill=False))+card("","",
   vcol(T("No tasks yet",15,700),T("Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.",13,400,TX2,fill=True),
   hrow(btn("New Task…","p"),btn("Run a Command…"),fill=False,gap=8),gap=10))
 render(window("Tasks","Tasks · empty",empty,h=340),1100,0,"tasks empty")

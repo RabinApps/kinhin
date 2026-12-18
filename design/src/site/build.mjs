@@ -42,6 +42,8 @@ const PAGES = [
   ["more.js", 'notFoundMobile("dark")', "dark", "404 / Mobile / dark", 390],
   ["more.js", 'versionMobile("dark")', "dark", "Version banner / Mobile / dark", 390],
   ["tasks.js", 'mobile("dark")', "dark", "Tasks / Mobile / dark", 390],
+  ["gallery.js", 'galleryDesktop("dark")', "dark", "Task gallery / Desktop / dark", 1440],
+  ["gallery.js", 'galleryDesktop("light")', "light", "Task gallery / Desktop / light", 1440],
 ];
 
 const filter = process.argv.slice(2);

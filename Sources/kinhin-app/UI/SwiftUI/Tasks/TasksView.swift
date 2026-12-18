@@ -11,6 +11,8 @@ struct TasksView: View {
         Group {
             if let row = model.selectedRow {
                 TaskDetailView(model: model, row: row)
+            } else if model.galleryOpen {
+                TaskGalleryPage(customize: { model.customize($0) }, back: { model.galleryOpen = false })
             } else {
                 list
             }
@@ -38,9 +40,13 @@ struct TasksView: View {
                 }
                 Spacer(minLength: Spacing.md)
                 if model.daemonRunning {
-                    Button("New Task…") { model.newTask() }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("tasks-new")
+                    HStack(spacing: Spacing.sm) {
+                        Button("Gallery…") { model.galleryOpen = true }
+                            .accessibilityIdentifier("tasks-gallery")
+                        Button("New Task…") { model.newTask() }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("tasks-new")
+                    }
                 }
             }
             ScrollView {
@@ -81,7 +87,10 @@ struct TasksView: View {
             HintText(
                 "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
             )
-            Button("New Task…") { model.newTask() }.buttonStyle(.borderedProminent)
+            HStack(spacing: Spacing.sm) {
+                Button("Gallery…") { model.galleryOpen = true }
+                Button("New Task…") { model.newTask() }.buttonStyle(.borderedProminent)
+            }
         }
     }
 

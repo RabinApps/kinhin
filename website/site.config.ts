@@ -77,6 +77,7 @@ export const sidebar: SidebarItem[] = [
       { text: 'Security', link: '/guide/security' },
       { text: 'Isolation', link: '/guide/isolation' },
       { text: 'Tasks', link: '/guide/tasks' },
+      { text: 'Task gallery', link: '/guide/task-gallery' },
       { text: 'Open-source projects', link: '/guide/open-source' },
     ],
   },

@@ -293,6 +293,29 @@ final class TasksModel {
         self.form = form
     }
 
+    // MARK: - Gallery
+
+    /// Whether the gallery page is shown in place of the task list.
+    var galleryOpen = false
+
+    /// Opens the New Task sheet started from the template. A name that a task already has gets a number after it, so
+    /// the same template can be added again; the name stays editable in the sheet.
+    func customize(_ template: TaskTemplate) {
+        galleryOpen = false
+        let form = NewTaskForm()
+        form.sandboxUserProbe = sandboxUserProbe
+        form.applyTemplate(template, name: uniqueName(template.draft().name))
+        self.form = form
+    }
+
+    private func uniqueName(_ base: String) -> String {
+        let taken = Set(rows.map { $0.task.name })
+        guard taken.contains(base) else { return base }
+        var number = 2
+        while taken.contains("\(base)-\(number)") { number += 1 }
+        return "\(base)-\(number)"
+    }
+
     /// Writes the sheet's task to the config; the sheet stays up with the reason when it is refused. The config is
     /// validated before typed secret values go to the Keychain.
     func addTask() async {

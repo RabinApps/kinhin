@@ -89,6 +89,33 @@ shape the result:
   with `kinhin-toolchain install <specs> || exit 1`, so the run fails on the install instead of in the middle of the
   work.
 
+## Start from the gallery
+
+The gallery has ready-made tasks. Pick one, fill in its inputs, and add it. In the app it is a page, opened with **Tasks → Gallery…**. Each
+card opens the New Task sheet with the template's inputs at the top and every other field already filled in, and
+nothing is added until you press **Add Task**.
+
+| Template | What it does | Runs in | Default schedule |
+| -------- | ------------ | ------- | ---------------- |
+| Nightly dependency audit | Clones an https repository and runs `npm audit`; saves `audit.json`. Fails at the level you choose. | sandbox | `0 3 * * *` |
+| Stale branches | Clones a repository's refs and lists the branches with no commit in the days you set, as `stale-branches.txt`. Reports only. | sandbox | `0 8 * * 1` |
+| Outdated dependencies | Installs with `npm ci` and saves `npm outdated` as `outdated.json`. Outdated packages do not fail the run. | sandbox | `0 7 * * 2` |
+| Endpoint uptime | Requests a URL and writes its status to `uptime.txt`; fails when the status is not the expected one or the request times out. | sandbox | `*/15 * * * *` |
+| Certificate expiry | Fails when a host's TLS certificate expires within the number of days you set. | sandbox | `0 9 * * *` |
+| API report | Fetches an HTTPS report with a token from the Keychain, saved as `report.json`. | sandbox | `0 6 * * *` |
+| Repository mirror | Makes a `git clone --mirror` and saves it as `repo.bundle`. | sandbox | `0 4 * * 0` |
+
+The inputs are checked before anything is written. A repository must be an `https://` URL with no shell syntax in it.
+The inputs that become environment variables (the stale-branch cutoff, the expected status) never go into the command.
+The API token is a secret file (`$KINHIN_SECRETS_DIR/API_TOKEN`), never part of the command.
+
+Two limits apply:
+
+- **Sandbox templates need the sandbox users**: `sudo kinhin sandbox install` once, and a network host list, which a VM
+  cannot enforce. Repositories must be public: the clone has no credentials.
+- **Task names are unique.** A template's default name gets a number when a task already has it
+  (`nightly-dependency-audit-2`), and you can type any other name in the sheet.
+
 ## Secrets
 
 A secret reaches a run as an owner-only file. It can also be an environment variable, for programs that read their

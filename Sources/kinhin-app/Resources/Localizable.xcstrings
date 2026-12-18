@@ -15444,6 +15444,9 @@
         }
       }
     },
+    "Customize…" : {
+      "comment" : "Button in TaskGallerySheet"
+    },
     "Cut" : {
       "comment" : "Edit menu item",
       "localizations" : {
@@ -21055,6 +21058,9 @@
           }
         }
       }
+    },
+    "Gallery…" : {
+      "comment" : "Button in TasksView"
     },
     "Generic" : {
       "comment" : "Text in NewTaskSheet",
@@ -39621,6 +39627,9 @@
         }
       }
     },
+    "Ready-made tasks. Customize one, then add it to your setup. Add the same one again with a new name." : {
+      "comment" : "HintText in TaskGalleryPage"
+    },
     "ready, waiting for a job" : {
       "comment" : "VoiceOver phase description",
       "localizations" : {
@@ -50124,6 +50133,9 @@
           }
         }
       }
+    },
+    "Task gallery" : {
+      "comment" : "SheetScaffold in TaskGallerySheet"
     },
     "task store: %@" : {
       "comment" : "Task error: %@ is the task store failure reason",

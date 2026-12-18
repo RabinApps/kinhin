@@ -102,7 +102,7 @@ def nt_analysis(german=False, error=False):
         + status(warn, "warn"))
 
 
-def nt_task_card(german=False, error=False, empty=False):
+def nt_task_card(german=False, error=False, empty=False, name=None, command=None, cron=None):
     title = "Aufgabe" if german else "Task"
     name_label = "Name"
     command_label = "Befehl oder Skript" if german else "Command or script"
@@ -121,9 +121,12 @@ def nt_task_card(german=False, error=False, empty=False):
     timeout_label = "Zeitlimit (Min.)" if german else "Timeout (min)"
     retries_label = "Wiederholungen" if german else "Retries"
 
-    name = "" if empty else ("nächtliche-datenbanksicherung-produktion" if german else "nightly-backup")
-    command = "" if empty else ("npm ci && npm test" if german else "./scripts/backup.sh --target s3")
-    cron = "" if empty else ("0 2 * *" if error else "0 2 * * *")
+    if name is None:
+        name = "" if empty else ("nächtliche-datenbanksicherung-produktion" if german else "nightly-backup")
+    if command is None:
+        command = "" if empty else ("npm ci && npm test" if german else "./scripts/backup.sh --target s3")
+    if cron is None:
+        cron = "" if empty else ("0 2 * *" if error else "0 2 * * *")
     name_block = nt_text_field(name_label, name, ph=not name, err=error and not name)
     if error and not name:
         name_block += status("Gib der Aufgabe einen Namen." if german else "Give the task a name.", "error")
@@ -169,17 +172,15 @@ def nt_task_card(german=False, error=False, empty=False):
     return nt_card(title, "", vcol(fields, gap=12, fill=True))
 
 
-def nt_env_card(revealed=False, german=False, empty=False):
+def nt_env_card(revealed=False, german=False, empty=False, rows=None):
     title = "Umgebung" if german else "Environment"
     hint = ("Klartextvariablen. Werte stehen als Text in config.yaml." if german
             else "Plain variables. Values are stored as text in config.yaml.")
     name_label = "Name"
     value_label = "Wert" if german else "Value"
     add_label = "Variable hinzufügen" if german else "Add variable"
-    if empty:
-        rows = [("", "")]
-    else:
-        rows = [("REGION", "eu-west-1"), ("LOG_LEVEL", "info")]
+    if rows is None:
+        rows = [("", "")] if empty else [("REGION", "eu-west-1"), ("LOG_LEVEL", "info")]
     body = W(hint, 11, 400, TX2)
     if rows:
         body += hrow(
@@ -204,7 +205,7 @@ def nt_checkbox(on, disabled=False):
             f'opacity={{{0.4 if disabled else 1}}}>{check}</Frame>')
 
 
-def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=False):
+def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=False, rows=None):
     title = "Geheimnisse" if german else "Secrets"
     hint = ("Werte liegen im Schlüsselbund. Mit Env wird der Wert zusätzlich als $NAME exportiert, für Programme, die die Umgebung lesen."
             if german else
@@ -219,13 +220,14 @@ def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=Fals
     add_label = "Geheimnis hinzufügen" if german else "Add secret"
     stored_label = "gespeichert" if german else "stored"
     missing_label = "fehlt" if german else "missing"
-    if empty:
-        rows = [("", "", "", "", False)]
-    else:
-        rows = [
-            ("API_TOKEN", "report-token", "••••••••••", "", True),
-            ("DB_PASSWORD", "db-password", "", missing_label, False),
-        ]
+    if rows is None:
+        if empty:
+            rows = [("", "", "", "", False)]
+        else:
+            rows = [
+                ("API_TOKEN", "report-token", "••••••••••", "", True),
+                ("DB_PASSWORD", "db-password", "", missing_label, False),
+            ]
     body = W(hint, 11, 400, TX2)
     if env_disabled:
         body += W(env_hint, 11, 400, TX2)

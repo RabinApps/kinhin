@@ -27,6 +27,7 @@ struct NewTaskSheet: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
+            if let template = form.template { templateCard(template) }
             source
             if form.isAnalyzing || form.analysisError != nil || form.analysis != nil { analysisCard }
             taskCard
@@ -38,6 +39,33 @@ struct NewTaskSheet: View {
             checkCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Gallery template
+
+    /// The inputs of the gallery template this sheet was started from. Each edit rebuilds the fields below it.
+    private func templateCard(_ template: TaskTemplate) -> some View {
+        Card(title: Text(verbatim: "From the gallery · \(template.name)"), layout: .fill) {
+            HintText(Text(verbatim: template.purpose))
+            ForEach(template.inputs) { input in
+                field(Text(verbatim: input.label)) {
+                    TextField(input.label, text: templateBinding(input.key))
+                        .accessibilityIdentifier("task-template-\(input.key)")
+                }
+            }
+            if let problem = template.problem(form.templateValues) {
+                StatusText(verbatim: problem, style: .error).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func templateBinding(_ key: String) -> Binding<String> {
+        Binding(
+            get: { form.templateValues[key] ?? "" },
+            set: {
+                form.templateValues[key] = $0
+                form.fillFromTemplate()
+            })
     }
 
     // MARK: - Source
