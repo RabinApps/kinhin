@@ -221,6 +221,17 @@ final class HostRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains("gitea-2"))
     }
 
+    /// A daemon runs job code as this Mac user, and `register` takes the token in its argv: every runner must
+    /// register before the first daemon starts, or runner 1's jobs could `ps` the token while runner 3 registers.
+    func testGiteaHostRunnersRegisterBeforeAnyDaemonStarts() async throws {
+        let (runtime, _, _) = makeRuntime()
+        let script = try await runtime.registrationScript(
+            forge: giteaForge(), token: "", name: "kinhin-g3", runnerCount: 3, route: route, labels: nil)
+        let lastRegister = try XCTUnwrap(script.range(of: "--name 'kinhin-g3-r3'"), script)
+        let firstDaemon = try XCTUnwrap(script.range(of: "daemon > daemon.log"), script)
+        XCTAssertLessThan(lastRegister.lowerBound, firstDaemon.lowerBound, script)
+    }
+
     /// GitLab on the host keeps each runner's builds, cache, log and pid
     /// inside the instance's scrubbed work dir (like the Gitea daemons).
     func testGitLabRegistrationScriptStaysInTheScrubbedInstanceDir() async throws {

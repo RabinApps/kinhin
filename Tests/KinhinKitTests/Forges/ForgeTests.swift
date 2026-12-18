@@ -527,7 +527,9 @@ final class ForgeTests: XCTestCase {
             instance: "https://gitea.example.com", token: "T", labels: ["macos:host"], name: "kinhin-1"
         )
         XCTAssertTrue(script.contains("--instance 'https://gitea.example.com'"))
-        XCTAssertTrue(script.contains("--token 'T'"))
+        XCTAssertTrue(script.contains("--token-file .kinhin-token"), "the token reaches register by file, not argv")
+        XCTAssertTrue(script.contains("(umask 077; printf '%s' 'T' > .kinhin-token)"))
+        XCTAssertFalse(script.contains("--token 'T'"))
         XCTAssertTrue(script.contains("--name 'kinhin-1'"))
         XCTAssertTrue(script.contains("--labels 'macos:host'"))
         XCTAssertTrue(script.contains("\"$HOME/gitea-runner/gitea-runner\" register --no-interactive"))
