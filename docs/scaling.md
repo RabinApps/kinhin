@@ -42,6 +42,8 @@ Every `poll_interval` seconds the engine:
 
 1. Cleans up any failed instances from the previous pass.
 2. Asks each forge for queued jobs on its scope and filters them by `labels`.
+   A job two accounts both report (an org account and a repo account over the same repository) is counted once, for
+   the narrower account, so it is not double-counted in the queue, the demand or a [run-next pin](queue.md).
 3. **Routes** each job to a runtime — workflow route → repo route → `runs-on:` label → default —
    and buckets the demand per pool.
 4. Computes the desired instance count **for the whole fleet**:

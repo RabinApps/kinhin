@@ -103,6 +103,30 @@ extension FleetEngine {
         }
     }
 
+    /// The order in which accounts claim a job several of them report: accounts `strict` does not refuse first (a
+    /// refused account's jobs are no demand), then repo-scoped before org-scoped (the narrower account), then by name.
+    static func repeatPrecedence(_ accounts: [(account: String, refused: Bool, orgScope: Bool)]) -> [Int] {
+        accounts.indices.sorted { lhs, rhs in
+            let (a, b) = (accounts[lhs], accounts[rhs])
+            if a.refused != b.refused { return !a.refused }
+            if a.orgScope != b.orgScope { return !a.orgScope }
+            return a.account < b.account
+        }
+    }
+
+    /// `jobs` without a waiting job an earlier account (in `seen`) already reported: the same repository and job id.
+    /// Jobs with no job id, and jobs a scale-set runner already took, stay: nothing tells them apart.
+    static func droppingRepeats(_ jobs: [ForgeJob], seen: inout Set<String>) -> [ForgeJob] {
+        var mine: Set<String> = []
+        let kept = jobs.filter { job in
+            guard !job.isAssigned, let id = job.correlation?.jobID, let repo = job.repository else { return true }
+            mine.insert("\(repo)\u{1F}\(id)")
+            return !seen.contains("\(repo)\u{1F}\(id)")
+        }
+        seen.formUnion(mine)
+        return kept
+    }
+
     /// Marks the pinned jobs and lists them first, in pin order (each keeps its first-in, first-out `position`). A
     /// pin whose job left the queue is dropped; a pass with an unreadable queue keeps every pin, so an outage never
     /// reads as "the job started". Returns the runtimes holding a pinned job, in priority order, for the scale plan.
