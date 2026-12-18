@@ -7,7 +7,7 @@ aside: false
 
 # Beta 10: strict isolation by default, Linux support, and sandbox users for tasks
 
-_Thursday, December 17, 2026 · Alex Rabin_
+_Friday, December 18, 2026 · Alex Rabin_
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the

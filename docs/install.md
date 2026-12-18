@@ -20,9 +20,92 @@ Every way to install kinhin, how each one updates, and how to remove it.
 | Homebrew cask | `brew install --cask rabinapps/tap/kinhin` | app and CLI | macOS arm64 | the app, or `kinhin update`, which runs brew |
 | Homebrew formula | `brew install rabinapps/tap/kinhin-cli` | CLI | macOS arm64, Linux | `kinhin update`, which runs brew |
 
-The macOS app and CLI need macOS 15 or newer on Apple Silicon. Tart VMs need **macOS 26 or newer** — their Homebrew install pulls in [Softnet](#installing-softnet), which requires it — so running macOS jobs, and the default `isolation: strict`, need macOS 26. Apple container, the recommended Linux runtime, needs macOS 26 too, so on macOS 15 the only runtime for Linux jobs is Docker Desktop, used with `isolation: shared` (the default `strict` refuses Docker). Every route serves the same files from GitHub
-Releases. Use one route per machine.
+Every route serves the same files from GitHub Releases. Use one route per machine.
 `kinhin doctor` warns when more than one `kinhin` is on your `PATH`.
+
+## macOS requirements
+
+Every route needs an Apple Silicon (arm64) Mac. This table gives the macOS version each feature needs; other pages link here
+rather than repeating it.
+
+| Feature | Needs | Notes |
+| --- | --- | --- |
+| Install the app and CLI (script, DMG, Homebrew cask, npx) | macOS 15 | |
+| CLI only (`--cli-only`, npm, Homebrew formula) | macOS 15 | |
+| Tart macOS and Linux VMs (`runtime: tart`) | macOS 26 | Tart's formula depends on Softnet, which needs macOS 26 |
+| Softnet (required by the default `isolation: strict` and by `tart_softnet: true`) | macOS 26 | Installed with Tart |
+| Linux jobs in apple/container | macOS 26 | On macOS 15, use Docker Desktop instead |
+| Linux jobs in Docker Desktop (`isolation: shared`) | macOS 15, 4 GB RAM | The default `strict` refuses Docker |
+| On-device healing advisor (Apple Intelligence on) | macOS 26 | On macOS 15 the healing agent runs its rules only |
+| Rented-Mac bootstrap script | macOS 15 for kinhin; macOS 26 for Tart | The script skips Tart on older macOS |
+
+## Check the install
+
+Run each command and compare. A non-zero exit status means it failed, and the message says why.
+
+```bash
+kinhin
+```
+
+```text
+kinhin 0.0.1-beta-10 — autoscaling CI runners on your Mac
+
+  setup    ready (N of N checks)
+  daemon   not running
+```
+
+```bash
+kinhin config init
+```
+
+```text
+wrote ~/Library/Application Support/Kinhin/config.yaml
+```
+
+On Linux the file is written under `~/.local/share/Kinhin/`.
+
+```bash
+kinhin setup repair tart
+```
+
+When Tart is already on your `PATH`, the command skips it. If Softnet is installed but not yet given root, it prints the
+one-time line from [Installing Softnet](#installing-softnet); run that line yourself.
+
+```bash
+kinhin image prepare
+echo $?
+```
+
+```text
+0
+```
+
+`image prepare` takes a while and prints its progress; `0` means the runner image is ready.
+
+```bash
+kinhin start
+```
+
+`start` stays in the foreground, so use a second terminal for the rest. Ctrl-C stops it.
+
+### First job ran
+
+Add a workflow to one of your repositories, with the labels from your config in `runs-on`:
+
+```yaml
+# .github/workflows/kinhin-check.yml
+name: kinhin check
+on: workflow_dispatch
+jobs:
+  hello:
+    runs-on: [self-hosted, macos, arm64] # must include the labels in your config
+    steps:
+      - run: uname -a
+```
+
+Then open the repository's **Actions** tab, choose **kinhin check**, and click **Run workflow**. The run shows a green
+check when it passes. Open the `hello` job: its log should print a line starting with `Darwin` (macOS) or `Linux`. A run that stays queued means no runner has picked it up yet;
+check `kinhin start` is still running and that the labels match.
 
 ## Install script
 
@@ -275,8 +358,13 @@ brew install openai/tools/softnet
 sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 ```
 
-The second line lets Softnet run as root, which it needs to filter traffic. Repeat it after `brew upgrade softnet`. The
-Homebrew formula needs macOS 26 or newer (checked with 0.26.0), and Tart's formula depends on Softnet, so `brew install openai/tools/tart` needs macOS 26 too.
+**What the second line does.** It makes the Softnet binary owned by root with the set-user-ID bit set, so Tart can start
+Softnet as root without a password prompt. Softnet needs root to filter the network traffic of each VM. The `sudo` prompt
+asks for your password once, and kinhin never runs this step for you. The `brew install` line is needed only when Softnet
+is missing, for example when Tart was installed some other way: Tart's formula normally brings Softnet in. Repeat the
+second line after `brew upgrade softnet`, which replaces the binary and so the setting. The Homebrew formula needs macOS 26
+or newer (checked with 0.26.0), and so does Tart's, since it depends on Softnet; see the
+[macOS requirements](#macos-requirements).
 `kinhin doctor` says whether Softnet is missing, too old or not set up. More in
 [Isolating runner VMs from each other](runtimes.md#isolating-runner-vms-from-each-other).
 

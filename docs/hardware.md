@@ -12,7 +12,7 @@ want". The scaler never spawns more than the host can hold, and `kinhin doctor` 
 | Component  | Minimum                       | Notes                                                                     |
 | ---------- | ----------------------------- | ------------------------------------------------------------------------- |
 | Chip       | Apple Silicon (any M-series)  | arm64 only; Intel Macs are not supported                                  |
-| macOS      | 15; 26 for Tart, `strict` & container | Tart (macOS jobs + default `strict`) and Apple container both need macOS 26; on macOS 15, Linux jobs run only in Docker Desktop with `isolation: shared` ([install requirements](install.md)) |
+| macOS      | 15 or newer                   | Some features need macOS 26, including Tart VMs, the default `strict` isolation and apple/container. See the [macOS requirements table](install.md#macos-requirements) |
 | Memory     | 16 GB                         | 8 GB Macs: Linux containers or a single small [Tart Linux VM](runtimes.md#tart-linux-vms) |
 | Free disk  | ~60 GB                        | The prepared base image plus one VM's scratch                             |
 | CPU        | Any Apple Silicon (≥ 8 cores) | The default 4-vCPU VM fits beside the `reserve.cpu: 2` headroom           |

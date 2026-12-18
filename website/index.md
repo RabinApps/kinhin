@@ -12,6 +12,9 @@ hero:
     - theme: alt
       text: Why kinhin?
       link: /guide/why-kinhin
+    - theme: alt
+      text: What is CI?
+      link: /guide/what-is-ci
 
 isolationNote:
   link: /guide/isolation/overview#sandbox-users-on-the-host-tasks
@@ -71,7 +74,7 @@ features:
     linkText: Why kinhin
   - icon: { src: /icons/clean.svg }
     title: Clean every time
-    details: By default, every job gets a fresh VM or container, deleted when the job ends.
+    details: By default, each job gets a fresh VM or container that is deleted when the job ends. Host mode has no isolation, and setting `vm.ephemeral` to false keeps a VM between jobs.
     link: /guide/security
     linkText: Security
   - icon: { src: /icons/clock.svg }
@@ -80,8 +83,8 @@ features:
     link: /guide/tasks
     linkText: Tasks
   - icon: { src: /icons/shield.svg }
-    title: Isolation you can choose (unreleased)
-    details: A VM per job by default, a sandbox or Docker for tasks, or none, with the limits of each written down. Only partly tested against hostile jobs.
+    title: Isolation you can choose (new in beta-10)
+    details: A VM per job by default, a sandbox or Docker for tasks, or none, with the limits of each written down. Hostile test jobs were run live on a Mac and an Ubuntu VM; real forges and physical Linux machines were not tested.
     link: /guide/isolation
     linkText: Isolation
   - icon: { src: /icons/forge.svg }

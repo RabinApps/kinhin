@@ -5,15 +5,14 @@ runners. This page gets you from zero to a working fleet. New here? Read [why ki
 
 ## Requirements
 
-- Apple Silicon Mac (arm64) on macOS 26 or newer. Tart VMs, which run macOS jobs, and Apple containers both need it.
-  kinhin itself runs on macOS 15, where you can run Linux jobs in Docker with `isolation: shared`
+- Apple Silicon Mac (arm64). Which macOS version each feature needs is in the [macOS requirements table](/guide/install#macos-requirements); the default settings, with Tart VMs, need macOS 26 or newer.
 - [Tart](https://tart.run) — macOS runner VMs. `kinhin setup repair tart` installs it (or the setup
   window does); manual commands are in [Installing Tart](/guide/install#installing-tart)
 - [Softnet](/guide/install#installing-softnet) — keeps jobs away from your network. The default settings need it: without it
   no Tart VM starts. It comes with Tart from Homebrew but needs a one-time setup
 - An access token for at least one CI platform: GitHub, Gitea, Forgejo or GitLab CE (see [Pick your forge](#pick-your-forge) and [Forge support](/guide/forges))
 - Optional — Linux jobs. Three options: [apple/container](https://github.com/apple/container)
-  microVMs (recommended, macOS 26 or newer; `kinhin setup repair container`), Docker containers (on a Mac these need `isolation: shared`), or
+  microVMs (recommended; `kinhin setup repair container`, see the [requirements table](/guide/install#macos-requirements) for the macOS version), Docker containers (on a Mac these need `isolation: shared`), or
   [Tart Linux VMs](/guide/runtimes#tart-linux-vms), which need only Tart and Softnet.
   See [installing a Linux runtime](/guide/install#installing-a-linux-runtime) and the
   [comparison](/guide/runtimes#choosing-a-linux-runtime) (macOS jobs always need Tart)
@@ -178,7 +177,7 @@ Install kinhin on this Mac and set up a CI fleet for:
   <GitHub org "acme"  |  GitHub repo acme/app  |  Gitea https://git.example.com, repo acme/app  |  GitLab group acme>
 
 Use the kinhin skills (kinhin-install, kinhin-configure, kinhin-add-forge-account).
-- First check the Mac qualifies (arm64, macOS 26+, about 60 GB free disk). Stop and tell me if it does not. On macOS 15, Linux jobs can run in Docker instead; ask me first.
+- First check the Mac qualifies (arm64, the macOS version the default settings need per the macOS requirements table in the install guide, about 60 GB free disk). Stop and tell me if it does not. If it is on an older macOS, Linux jobs can run in Docker instead; ask me first.
 - Install kinhin, Tart and Softnet (I will run the sudo step for Softnet myself), write the config, and run `kinhin config validate`.
 - Never ask me to paste a token into this chat. When a token is needed, tell me which permissions it needs,
   ask me to run `kinhin auth set --account <name>` in my own terminal, and wait until I say it is done.

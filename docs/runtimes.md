@@ -207,6 +207,9 @@ brew install openai/tools/softnet
 sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 ```
 
+The second line makes Softnet run as root when Tart starts it, because Softnet needs root to filter each VM's network
+traffic. It asks for your password once. [Installing Softnet](install.md#installing-softnet) explains the step in full.
+
 Repeat the `chown`/`chmod` after `brew upgrade softnet`. (A passwordless-sudo rule for the resolved binary path also
 works.) kinhin refuses to start with `tart_softnet: true` if `softnet` isn't installed, rather than silently using the
 shared network. A `strict` VM likewise does not boot without it. Baked images also disable SSH password login; re-run `kinhin image prepare` to apply that to an existing

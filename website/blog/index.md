@@ -11,7 +11,7 @@ News and notes from kinhin, the mindful CI.
 
 ## Posts
 
-- **December 16, 2026: [Beta 10: strict isolation by default, sandbox users for tasks, and several strict runners in one VM](/blog/beta-10)**
+- **December 18, 2026: [Beta 10: strict isolation by default, sandbox users for tasks, and several strict runners in one VM](/blog/beta-10)**
   The tenth public beta. What is new in beta 10, the breaking changes to check before you upgrade, what has been run, what has not, and where I need your help.
 
 - **December 4, 2026: [Beta 9: size your runners, run a job wherever there is room, and bake tools into images](/blog/beta-9)**
