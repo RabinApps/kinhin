@@ -368,6 +368,39 @@ public struct GiteaClient: Sendable {
         return nil
     }
 
+    /// The subset of `names` whose runner has finished a job on the scope: a one-job runner that ran its job and
+    /// deregistered between two polls. Reads the scope's completed jobs (`…/actions/jobs?status=completed`) for at
+    /// most `maxTaskPages` pages, which carry `runner_name` on finished entries (probed live on Gitea 1.25.5 only;
+    /// the task list does not, so it is not used here). Forgejo is not probed, so this path is unverified there.
+    /// Where the field is absent the walk finds nothing and the caller keeps its existing behaviour.
+    func finishedRunnerNames(among names: [String]) async throws -> Set<String> {
+        struct CompletedJob: Decodable {
+            let status: String?
+            let runner_name: String?
+        }
+        struct CompletedJobs: Decodable { let jobs: [CompletedJob]? }
+        let wanted = Set(names)
+        var found = Set<String>()
+        for page in 1...Self.maxTaskPages {
+            let (data, _) = try await send(
+                path: "\(credentials.actionsBase)/jobs?status=completed&page=\(page)&limit=\(Self.pageSize)")
+            let batch: [CompletedJob]
+            do {
+                batch = try JSONDecoder().decode(CompletedJobs.self, from: data).jobs ?? []
+            } catch {
+                throw ForgeAPIError.decoding(forge: .gitea, what: "completed jobs: \(error.localizedDescription)")
+            }
+            for job in batch {
+                guard let runner = job.runner_name, wanted.contains(runner), job.status == "completed" else {
+                    continue
+                }
+                found.insert(runner)
+            }
+            if batch.count < Self.pageSize { break }
+        }
+        return found
+    }
+
     private func taskPage(status: String?, page: Int) async throws -> (tasks: [GiteaTask], rawCount: Int) {
         let filter = status.map { "status=\($0)&" } ?? ""
         let (data, _) = try await send(
