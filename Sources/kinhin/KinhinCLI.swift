@@ -244,6 +244,9 @@ struct KinhinCLI {
         case .skip:
             try await RunCommands.skipQueuedJobs(args)
 
+        case .eta:
+            try await EtaCommand.run(args)
+
         case .heal:
             try await HealCommand.run(args, subcommand: invocation.subcommand)
 

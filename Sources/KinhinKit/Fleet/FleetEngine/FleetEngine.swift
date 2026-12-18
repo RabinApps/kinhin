@@ -103,6 +103,10 @@ public final class FleetEngine: Sendable {
     let isMacOSGuest: @Sendable (String) async -> Bool
     /// The daemon process's own CPU and memory.
     let processUsage = ProcessUsage()
+    /// The shared ETA datastore.
+    let etaStore: TimingStore
+    /// Finished-job timings captured this run, used by `etaRebuild`.
+    let finishedTimings = Mutex<[TimingRecord]>([])
     /// When this engine was built, and when its last reconcile pass completed (for `kinhin.reconcile.last_success`).
     let startedAt = Date()
     let lastReconcileSuccess = Mutex<Date?>(nil)
@@ -302,6 +306,11 @@ public final class FleetEngine: Sendable {
             policy: config.healing, timings: dependencies.healingTimings,
             advisor: dependencies.healingAdvisor ?? NoHealingAdvisor(),
             journalURL: HealingJournal.fileURL(in: store.directory))
+        // The ETA store is created once for the engine's lifetime; the daemon
+        // swaps it on a reload that changes `eta:` by rebuilding the engine.
+        self.etaStore = TimingStore(
+            storeURL: Paths.appSupport.appendingPathComponent("eta.sqlite"),
+            config: config.eta)
         warnAboutUnfittableContainerPools(router.snapshot)
     }
 

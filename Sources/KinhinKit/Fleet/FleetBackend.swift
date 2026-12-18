@@ -42,6 +42,13 @@ public protocol FleetServing: Sendable {
     func dismissHealing(id: String) async throws
     /// A short name for log lines.
     var logName: String { get }
+
+    /// The shared ETA store status.
+    func etaStatus() async throws -> ETAStatus
+    /// Clear the ETA store's history.
+    func etaClear() async throws
+    /// Rebuild the ETA store's history from finished-job timings.
+    func etaRebuild() async throws
 }
 
 extension FleetServing {
@@ -78,6 +85,19 @@ extension FleetServing {
 
     public func dismissHealing(id: String) async throws {
         throw EngineError.healingFailed("\(logName) cannot dismiss healing events")
+    }
+
+    /// Conformers that predate ETA cannot answer ETA calls.
+    public func etaStatus() async throws -> ETAStatus {
+        throw EngineError.unsupportedETA(logName)
+    }
+
+    public func etaClear() async throws {
+        throw EngineError.unsupportedETA(logName)
+    }
+
+    public func etaRebuild() async throws {
+        throw EngineError.unsupportedETA(logName)
     }
 }
 
@@ -239,6 +259,27 @@ public enum FleetBackend: Sendable {
         switch self {
         case .inProcess(let engine): try await engine.dismissHealing(id: id)
         case .daemon(let client): try await client.perform { try $0.healingDecide(id: id, approve: false) }
+        }
+    }
+
+    public func etaStatus() async throws -> ETAStatus {
+        switch self {
+        case .inProcess(let engine): return try await engine.etaStatus()
+        case .daemon(let client): return try await client.perform { try $0.etaStatus() }
+        }
+    }
+
+    public func etaClear() async throws {
+        switch self {
+        case .inProcess(let engine): engine.etaClear()
+        case .daemon(let client): try await client.perform { try $0.etaClear() }
+        }
+    }
+
+    public func etaRebuild() async throws {
+        switch self {
+        case .inProcess(let engine): engine.etaRebuild()
+        case .daemon(let client): try await client.perform { try $0.etaRebuild() }
         }
     }
 
