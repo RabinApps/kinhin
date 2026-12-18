@@ -565,6 +565,14 @@ The logo (a black ring on white) lives in `assets/brand/`. The iconset, `AppIcon
 touch icon and social image are generated: edit the geometry in `scripts/make-icons.swift`, run
 `swift scripts/make-icons.swift`, and commit the output. Don't hand-edit generated files.
 
+## Quality gates
+
+Never commit or push a fix without verifying it first. Run the gate that covers the change (`scripts/check.sh` for code
+and docs, `scripts/website-check.sh` for `docs/` or `website/`, `scripts/tsan.sh` for shared state), on the exact tree you
+are about to commit, and see it pass. Verify the fix itself too, not only the suite: a regression test, a rebuilt page or a
+reproduced failure now passing. If a gate was skipped or could not run, say so in the commit message or your report; do
+not present it as verified. Only then commit, and push only when the user asks.
+
 ## Commits
 
 Keep mechanical changes (moves, renames, formatting) in separate commits from behavior changes. `swift build` and `swift test` must pass on every commit.
