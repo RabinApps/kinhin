@@ -23,6 +23,17 @@
       "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*", "/cdn-cgi/*"] },
       "observability": { "enabled": true },
       "vars": { "SITE_ENV": "dev", "REQUIRE_ACCESS": "true" }
+    },
+    // Per-pull-request previews (the `preview` job in .github/workflows/docs.yml): the Worker name is passed on the command
+    // line (`--name kinhin-site-pr-<number>`). No routes, so a preview never takes over kinhin.dev or dev.kinhin.dev; it is
+    // served only at its workers.dev URL.
+    "preview": {
+      "name": "kinhin-site-preview",
+      "workers_dev": true,
+      "preview_urls": false,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*", "/cdn-cgi/*"] },
+      "observability": { "enabled": true },
+      "vars": { "SITE_ENV": "preview", "REQUIRE_ACCESS": "true" }
     }
   }
 }

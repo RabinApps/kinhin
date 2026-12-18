@@ -13,7 +13,7 @@ import { isPlatformPath, isSnapshotPath, markdownRewrite, removedSnapshotRedirec
  */
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> }
-  /** `dev` on dev.kinhin.dev: every response the Worker serves is `noindex, nofollow`. */
+  /** `dev` on dev.kinhin.dev and `preview` on a pull request's Worker: every response the Worker serves is `noindex, nofollow`. */
   SITE_ENV?: string
   /** `true` on dev: requests must carry a valid Cloudflare Access token (checked again here, whatever Access at the edge did). */
   REQUIRE_ACCESS?: string
@@ -48,7 +48,7 @@ export default {
     // The middleware and public/_headers skip responses the Worker builds itself (markdown, llms.txt, the feed, redirects,
     // a 404 for a file name).
     const out = withSecurityHeaders(await route(request, env, ctx))
-    if (env.SITE_ENV === 'dev') out.headers.set('x-robots-tag', 'noindex, nofollow')
+    if (env.SITE_ENV === 'dev' || env.SITE_ENV === 'preview') out.headers.set('x-robots-tag', 'noindex, nofollow')
     return out
   },
 }

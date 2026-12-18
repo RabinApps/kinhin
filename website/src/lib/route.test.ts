@@ -70,6 +70,6 @@ test('every spelling of a Cloudflare platform path is refused', () => {
 
 test('the assets layer leaves platform paths to the Worker in every environment', () => {
   const lists = [...readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8').matchAll(/"run_worker_first": (\[[^\]]*\])/g)].map((m) => JSON.parse(m[1]))
-  assert.equal(lists.length, 2)
+  assert.equal(lists.length, 3)
   for (const list of lists) assert.ok(list.includes('/cdn-cgi/*'), JSON.stringify(list))
 })
