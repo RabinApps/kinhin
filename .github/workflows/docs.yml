@@ -30,8 +30,11 @@ on:
 #     the variables DEV_ACCESS_TEAM_DOMAIN and DEV_ACCESS_AUD and the secrets CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET
 #     (a service token, used only for the post-deploy check). See "Dev environment" in CONTRIBUTING.md.
 #   * Previews (`preview` and `preview-cleanup` below): a GitHub environment named `preview` with alexrabin as a required
-#     reviewer, holding the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Every preview deploy and every removal
-#     waits for that approval. Each pull request gets the Worker kinhin-site-pr-<number> on workers.dev (no custom domain).
+#     reviewer, holding the secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET
+#     (a service token), and the variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD. Every preview deploy and every
+#     removal waits for that approval. Each pull request gets the Worker kinhin-site-pr-<number> on workers.dev (no custom
+#     domain), behind Cloudflare Access: create an Access application for the preview hostnames (kinhin-site-pr-*.<subdomain>.workers.dev)
+#     with a policy for the team and the same service token, and store its AUD tag as PREVIEW_ACCESS_AUD.
 permissions:
   contents: read
 
@@ -302,10 +305,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACCESS_TEAM_DOMAIN: ${{ vars.PREVIEW_ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.PREVIEW_ACCESS_AUD }}
         run: |
+          [ -n "$ACCESS_TEAM_DOMAIN" ] && [ -n "$ACCESS_AUD" ] || { echo "::error::set the environment variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD in the preview environment"; exit 1; }
           set -o pipefail
           log="$RUNNER_TEMP/preview-deploy.log"
-          npx opennextjs-cloudflare deploy --env preview -- --name "kinhin-site-pr-$PR_NUMBER" 2>&1 | tee "$log"
+          npx opennextjs-cloudflare deploy --env preview -- --name "kinhin-site-pr-$PR_NUMBER" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
           url=$(grep -o 'https://[^[:space:]]*workers\.dev' "$log" | tail -n 1)
           [ -n "$url" ] || { echo "::error::the deploy printed no workers.dev URL"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -313,14 +319,20 @@ jobs:
 
       # SITE_ENV=preview makes the Worker send noindex on every page it serves (as on dev). A preview without the header
       # would be indexed, so fail the job. Retried: a new Worker can take a moment to answer.
-      - name: Check the preview tells search engines to stay away
+      # Behind Access an anonymous request must be turned away, and the service token must get the page with the header.
+      - name: Check the preview is closed to the public and tells search engines to stay away
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           # /guide/quick-start is a page the Worker serves, the same one the dev check reads (e2e/access.spec.ts).
-          headers=$(curl -s -o /dev/null -D - --retry 5 --retry-delay 5 --retry-all-errors "$PREVIEW_URL/guide/quick-start")
+          anon=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 5 --retry-all-errors "$PREVIEW_URL/guide/quick-start")
+          case "$anon" in 302|401|403) echo "anonymous request: $anon (closed)";; *) echo "::error::the preview answered an anonymous request with $anon"; exit 1;; esac
+          [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ] || { echo "::error::set the environment secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET in the preview environment"; exit 1; }
+          headers=$(curl -s -o /dev/null -D - --retry 5 --retry-delay 5 --retry-all-errors -H "CF-Access-Client-Id: $CLIENT_ID" -H "CF-Access-Client-Secret: $CLIENT_SECRET" "$PREVIEW_URL/guide/quick-start")
           if printf '%s\n' "$headers" | tr -d '\r' | grep -qi '^x-robots-tag: .*noindex'; then
-            echo "x-robots-tag: noindex present on $PREVIEW_URL"
+            echo "service token: x-robots-tag noindex present"
           else
             printf '%s\n' "$headers"
             echo "::error::$PREVIEW_URL/guide/quick-start has no noindex x-robots-tag"; exit 1
