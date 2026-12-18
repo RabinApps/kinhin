@@ -14,9 +14,9 @@ function rbtn(k, s, w, y) { const b = button(k, s, 0, y, { h: 28 }); b.x = w - 1
 function item(k, y, w, label, o = {}) { // grey row: label (+sub) left, value / badge / button right
   const h = o.h || (o.sub ? 52 : 38), r = frame(k, "Row", 16, y, w - 32, h, { r: 8, fill: P(K.surf2) });
   text(r, label, 12, o.sub ? 8 : 10, { size: 13, weight: 500, color: o.dim ? K.dim : K.tx, w: o.lw || w - 140 }); if (o.sub) text(r, o.sub, 12, 28, { size: 12, color: o.subColor || K.mut, w: o.lw || w - 140 });
-  const rw = w - 32; if (o.value) text(r, o.value, rw - 12 - 280, (h - 16) / 2, { size: 13, color: K.mut, w: 280, align: "RIGHT", mono: o.mono });
+  const rw = w - 32; let rx = rw - 12; if (o.btn) { const b = button(r, o.btn, 0, (h - 28) / 2, { h: 28, primary: o.primary }); b.x = rw - 8 - b.width; rx = b.x - 12; }
+  if (o.value) text(r, o.value, rx - 280, (h - 16) / 2, { size: 13, color: K.mut, w: 280, align: "RIGHT", mono: o.mono });
   if (o.badge) { const b = badge(r, o.badge[0], 0, (h - 22) / 2, o.badge[1]); b.x = rw - 12 - b.width; }
-  if (o.btn) { const b = button(r, o.btn, 0, (h - 28) / 2, { h: 28, primary: o.primary }); b.x = rw - 8 - b.width; }
   if (o.toggle !== undefined) toggle(r, rw - 48, (h - 20) / 2, o.toggle);
   return y + h + 8;
 }

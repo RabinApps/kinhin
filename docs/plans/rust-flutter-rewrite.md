@@ -54,11 +54,13 @@ Apple Silicon. The product direction is now a universal CI machine: Mac, Linux a
 Built at the user's request, then reworked to mirror only pages that exist in the app today (compared against `design/kinhin-app.fig` and
 `Sources/kinhin-app`): Fleet (running, paused, needs setup, not responding, compact 650), Tasks (list, empty, daemon stopped, detail, running),
 Runtimes, Accounts, Toolchains, Isolation, Diagnostics (Health, Logs, Benchmarks, Containers, Tools, Isolation), Settings, the 3-step setup
-wizard, New Task sheet and alerts, and the menu bar/tray in five states on macOS, Windows and Linux, plus a tokens and components sheet. Light and
-dark, 92 PNGs in `design/exports/flutter/`, `openpencil lint` 0 errors. No new pages (no Hosts, Capacity or standalone Logs): per-OS runtime
-providers and host management are product work that gets designed when it is scoped. Copy follows the existing pages; platform-neutral wording
-(Keychain, Tart, Apple container) is a follow-up once the Linux and Windows providers exist. Not yet built: RTL mirroring, the Sheets page's
-other sheets, the video/benchmark detail states, and 390/768 remote variants.
+wizard, every sheet and dialog (Add Route, Container pool, Edit config, Add webhook, Install tart, Homebrew missing, Choose a Linux runtime, six
+confirmations, job detail and steps, Test a workflow, Make a video, Run a Command, New Task empty/filled/error), config-problem, idle, pinned-queue
+and isolation states, German and right-to-left variants (layout mirrored; the CLI bundles only Inter, so Arabic copy is not drawn), the menu
+bar/tray in five states on macOS, Windows and Linux, and a tokens and components sheet. Light and dark, `openpencil lint` 0 errors. No new pages
+(no Hosts, Capacity or standalone Logs): per-OS runtime providers and host management get designed when scoped. Copy follows the existing pages;
+platform-neutral wording (Keychain, Tart, Apple container) is a follow-up once the Linux and Windows providers exist. Not built: compact 650 for
+pages other than Fleet, and 390/768 remote variants (not existing pages).
 
 ### Risks and mitigations
 - Long dual maintenance: contract tests are the gate; no slice is cut over without them; feature work lands on the Swift side only until its slice moves.

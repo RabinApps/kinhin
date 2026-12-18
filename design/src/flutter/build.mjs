@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -27,6 +27,20 @@ for (const theme of ["light", "dark"]) {
   add("Settings", 'settings("macOS")', 1000, 2300, 5);
   [1, 2, 3].forEach((s) => add(`Setup wizard / Step ${s}`, `wizard("macOS", ${s})`, 720, s === 2 ? 780 : 660, 6));
   add("Sheet / New Task", 'newTask("macOS")', 1000, 700, 7); add("Alert / Stop serving", 'alertWin("macOS", 0)', 1000, 520, 7); add("Alert / Cannot start", 'alertWin("macOS", 1)', 1000, 520, 7);
+  // missing designs: sheets, dialogs, edge states, German and right-to-left variants of existing pages
+  const sh2 = [["Sheet / Add Route", "addRoute()", 460, 360], ["Sheet / Container pool", "containerPool()", 520, 520], ["Sheet / Edit config", "editConfig()", 520, 380], ["Sheet / Add webhook", "addWebhook()", 520, 560],
+    ["Sheet / Install tart", "installTart()", 460, 320], ["Sheet / Homebrew missing", "brewMissing()", 440, 200], ["Sheet / Choose Linux runtime", "linuxPicker()", 720, 300],
+    ["Confirm / Delete VM", 'confirm("Delete vm-b2?", "This VM is running a job. The job will fail.", "Delete", true)', 360, 220], ["Confirm / Remove container pool", 'confirm("Remove container pool \u201csmall\u201d?", "Its runners drain and its image stays on disk.", "Remove", true)', 360, 220], ["Confirm / Rebuild Linux image", 'confirm("Rebuild the Linux image?", "This takes a while and pauses new Linux jobs.", "Rebuild Linux image", false)', 360, 220],
+    ["Confirm / Reset kinhin", 'confirm("Reset kinhin?", "What should be erased?", "Credentials only", false)', 360, 220], ["Confirm / Reset everything", 'confirm("Reset kinhin — everything?", "Credentials, the daemon, files and VMs. This can\u2019t be undone.", "Continue", true)', 360, 220], ["Confirm / Type reset", 'confirm("Type reset to confirm", null, "Erase", true, true)', 360, 240],
+    ["Sheet / Job detail", "jobDetail(false)", 620, 420], ["Sheet / Job steps", "jobDetail(true)", 620, 420], ["Sheet / Test a workflow", "testWorkflow()", 560, 420], ["Sheet / Make a video", "makeVideo()", 560, 420], ["Sheet / Run a Command", "runCommand()", 520, 300],
+    ["Sheet / New Task empty", 'newTaskFull("empty")', 640, 760], ["Sheet / New Task filled", 'newTaskFull("filled")', 640, 980], ["Sheet / New Task error", 'newTaskFull("error")', 640, 1020]];
+  sh2.forEach(([n, call, w, h], i) => add(n, call, w, h, 12 + Math.floor(i / 6)));
+  add("Runtimes / Config problem", 'configProblem("Runtimes", "config.yaml has a problem — runtimes: unknown key \u2018docker.max_slot\u2019. Fix it with Edit YAML…", "Edit YAML…", "Capacity and routing are read-only until config.yaml loads.")', 1000, 360, 15);
+  add("Accounts / Config problem", 'configProblem("Accounts", "config.yaml has a problem — accounts: duplicate name \u2018github\u2019. Fix it in Runtimes → Edit YAML.", "Open config", "More accounts… The add form is hidden until config.yaml loads.")', 1000, 360, 15);
+  add("Isolation / Engine missing", "isolationEngine()", 1000, 360, 15); add("Isolation / Runners shared", "isolationRunners(0)", 1000, 380, 15); add("Isolation / Runners held", "isolationRunners(1)", 1000, 380, 15);
+  add("Fleet / Idle", "fleetIdle()", 1000, 480, 16); add("Fleet / Pinned queue", "fleetPinned()", 1000, 520, 16);
+  add("Fleet / German", 'de(fleet("macOS", 1000, 1250))', 1000, 1250, 17); add("Tasks / German", 'de(tasks("macOS"))', 1000, 780, 17);
+  add("Fleet / RTL", 'rtl(fleet("macOS", 1000, 1250))', 1000, 1250, 18); add("Tasks / RTL", 'rtl(tasks("macOS"))', 1000, 780, 18); add("Settings / RTL", 'rtl(settings("macOS"))', 1000, 2300, 18);
   for (const os of ["macOS", "Windows", "Linux"]) add(`Shell / ${os}`, `fleet("${os}", 1000, 520, "paused")`, 1000, 520, 8);
   for (const os of ["macOS", "Windows", "Linux"]) [0, 1, 2, 3, 4].forEach((st) => add(`Menu / ${os} / ${["Running", "Needs setup", "Paused", "Tasks", "Update"][st]}`, `menu("${os}", ${st})`, 340, 380, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
 }

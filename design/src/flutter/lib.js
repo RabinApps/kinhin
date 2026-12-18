@@ -182,3 +182,20 @@ function sheet(content, cw, ch, title, w, h) { // modal over a dimmed window
   rect(content, 0, 0, cw, ch, { fill: P("#000000", K.scrim), name: "scrim" });
   const s = frame(content, "Sheet", (cw - w) / 2, (ch - h) / 2, w, h, { r: 14, fill: P(K.surf), stroke: LINE() }); text(s, title, 20, 18, { size: 17, weight: 600 }); return s;
 }
+
+// ---- variants: right-to-left mirroring and German copy (long-string test) ----------------------------------------
+function mirrorKids(f) {
+  for (const c of f.children) {
+    c.x = f.width - c.x - c.width;
+    if (c.type === "TEXT") { const a = c.textAlignHorizontal; c.textAlignHorizontal = a === "LEFT" ? "RIGHT" : a === "RIGHT" ? "LEFT" : a; }
+    else if (c.children && c.children.length) mirrorKids(c);
+  }
+}
+function rtl(win) { const W = win.width; for (const ch of win.children) { if (ch.name === "Sidebar") { ch.x = W - ch.width; mirrorKids(ch); } else if (ch.name === "Content") { ch.x = 0; mirrorKids(ch); } } return win; }
+const DE = { "Tasks": "Aufgaben", "Fleet": "Flotte", "Runtimes": "Laufzeiten", "Accounts": "Konten", "Toolchains": "Werkzeugketten", "Isolation": "Isolierung", "Diagnostics": "Diagnose", "Settings": "Einstellungen", "Support kinhin": "kinhin unterstützen",
+  "Cron jobs and one-off tasks, each run isolated.": "Cron-Jobs und einmalige Aufgaben, jeweils isoliert ausgeführt.", "New Task…": "Neue Aufgabe…", "Run a Command…": "Befehl ausführen…", "All tasks": "Alle Aufgaben", "NEXT RUN": "NÄCHSTER LAUF", "LAST 24 HOURS": "LETZTE 24 STUNDEN", "RUNNING NOW": "LÄUFT GERADE",
+  "TASK": "AUFGABE", "ISOLATION": "ISOLIERUNG", "LAST RUN": "ZULETZT", "ON": "AN", "Run now": "Starten", "succeeded": "erfolgreich", "failed": "fehlerhaft", "never run": "nie gelaufen", "Sandbox user": "Sandbox", "in 12 min": "in 12 Min.", "in 2 days": "in 2 Tagen", "Refresh": "Aktualisieren",
+  "nightly-backup": "nächtliche-sicherung", "weekly-release-notes": "wöchentliche-hinweise", "Every day at 02:00 · Europe/Berlin": "Jeden Tag um 02:00 Uhr · Europe/Berlin", "Mondays at 09:00 · America/New_York": "Montags um 09:00 Uhr · America/New_York",
+  "Pause": "Pausieren", "Stop": "Stoppen", "Running": "Läuft", "Dismiss": "Ausblenden", "Disk is almost full — new VMs are held until space frees up.": "Der Datenträger ist fast voll — neue VMs werden gehalten, bis Speicher frei wird.", "Current jobs": "Aktuelle Jobs", "Queued work": "Wartende Jobs", "View job": "Job ansehen", "Delete": "Löschen", "Run next": "Als Nächstes" };
+function de(win) { const walk = (n) => { if (n.type === "TEXT") { const t = DE[n.characters]; if (t) { n.characters = t; const p = n.parent;
+      if (p && (p.name === "Button" || p.name === "Badge")) { const w0 = n.width; n.textAutoResize = "WIDTH_AND_HEIGHT"; const nw = Math.ceil(n.width) + (p.name === "Badge" ? 16 : 28); const oldW = p.width; n.resize(nw, n.height); n.x = 0; n.textAlignHorizontal = "CENTER"; const right = p.x + oldW, oldX = p.x, d = nw - oldW; p.resize(nw, p.height); if (p.parent && right > p.parent.width - 30) { p.x = right - nw; if (p.name === "Button") p.parent.children.forEach((c) => { if (c !== p && c.name === "Button" && c.y === p.y && c.x < oldX) c.x -= d; }); } } } } if (n.children) n.children.forEach(walk); }; walk(win); return win; }
