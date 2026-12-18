@@ -120,6 +120,7 @@ test('every workflow_run trigger runs jobs only for a push to this repository', 
       if (/^    needs:/m.test(job)) return false; // runs only after a job checked here
       const condition = (job.match(/^    if:([\s\S]*?)^    [\w-]+:/m)?.[1] ?? '').replace(/\s+/g, ' ');
       if (/^ ?github\.event_name == 'push' &&[^|]*$/.test(condition)) return false; // never for a workflow_run
+      if (/^ ?(>- )?github\.event_name == 'pull_request' &&[^|]*$/.test(condition)) return false; // only ever for a pull_request
       return !(/github\.event\.workflow_run\.conclusion == 'success'/.test(condition)
         && /github\.event\.workflow_run\.event == 'push'/.test(condition)
         && /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/.test(condition));
