@@ -8,6 +8,111 @@ import { ICONS, LOGOS, ROLES, SHAPES, SIDES, type DiagramEdge, type DiagramNode,
  * `-->`, `---`, `-.->`, `==>`, `<-->` with `-- text -->` or `-->|text|` labels, chains, comments, frontmatter, and the site's own
  * `%% kinhin:` lines (see types.ts).
  */
+/** One link token read from the start of a line: its `<` (both ends), dashed form, label text and length consumed. */
+interface LinkRead {
+  both: boolean
+  dashed: boolean
+  label: string
+  end: number
+}
+
+const skipSpace = (s: string, i: number): number => {
+  let j = i
+  while (j < s.length && /\s/.test(s[j])) j++
+  return j
+}
+
+const runEnd = (s: string, i: number, ch: string): number => {
+  let j = i
+  while (s[j] === ch) j++
+  return j
+}
+
+/**
+ * End of the arrow token starting at `i`, or -1. The shapes are a run of two or more dashes ending in `>`, a run of three or
+ * more dashes, a run of two or more equals signs ending in `>`, the dotted `-.->` (links only) and `.->` (the closing arrow of
+ * a `-- text -->` link).
+ */
+function arrowEnd(s: string, i: number, form: 'link' | 'closer'): number {
+  if (s[i] === '-') {
+    const j = runEnd(s, i, '-')
+    if (j - i >= 2 && s[j] === '>') return j + 1
+    if (j - i >= 3) return j
+    if (form === 'link' && s[i + 1] === '.') {
+      const k = runEnd(s, i + 1, '.')
+      if (s.startsWith('->', k)) return k + 2
+    }
+    return -1
+  }
+  if (s[i] === '=') {
+    const j = runEnd(s, i, '=')
+    return j - i >= 2 && s[j] === '>' ? j + 1 : -1
+  }
+  if (form === 'closer' && s.startsWith('.->', i)) return i + 3
+  return -1
+}
+
+/** The `-- text -->`, `== text ==>` and `-. text .->` forms, with an optional leading `<`. */
+function readTextLink(rest: string): LinkRead | undefined {
+  const lead = rest[0] === '<'
+  const p = lead ? 1 : 0
+  const opener = rest.slice(p, p + 2)
+  if (opener !== '--' && opener !== '==' && opener !== '-.') return undefined
+  if (!/\s/.test(rest[p + 2] ?? '')) return undefined
+  const start = skipSpace(rest, p + 2)
+  let label: string | undefined
+  let closerEnd = -1
+  if (rest[start] === '"') {
+    // A quoted label runs to the next quote, and only then may the closer follow.
+    const close = rest.indexOf('"', start + 1)
+    if (close < 0) return undefined
+    const after = skipSpace(rest, close + 1)
+    const end = after > close + 1 ? arrowEnd(rest, after, 'closer') : -1
+    if (end < 0) return undefined
+    label = rest.slice(start, close + 1)
+    closerEnd = end
+  } else {
+    // An unquoted label is as short as it can be: the first whitespace run that the closer follows.
+    for (let e = p + 3; e < rest.length; e++) {
+      const ch = rest[e]
+      if (ch === '"' || ch === '|') return undefined
+      if (!/\s/.test(ch)) continue
+      const end = arrowEnd(rest, skipSpace(rest, e), 'closer')
+      if (end >= 0) {
+        label = rest.slice(p + 3, e)
+        closerEnd = end
+        break
+      }
+    }
+    if (label === undefined) return undefined
+  }
+  return { both: lead, dashed: opener.includes('.'), label, end: skipSpace(rest, closerEnd) }
+}
+
+/** The `-->`, `---`, `-.->` and `==>` forms, with an optional `|label|` after the arrow. */
+function readBarLink(rest: string): LinkRead | undefined {
+  const lead = rest[0] === '<'
+  const p = lead ? 1 : 0
+  const arrow = arrowEnd(rest, p, 'link')
+  if (arrow < 0) return undefined
+  let end = arrow
+  let label = ''
+  if (rest[arrow] === '|') {
+    const close = rest[arrow + 1] === '"' ? rest.indexOf('"', arrow + 2) : -1
+    if (close >= 0 && rest[close + 1] === '|') {
+      label = rest.slice(arrow + 1, close + 1)
+      end = close + 2
+    } else {
+      const bar = rest.indexOf('|', arrow + 1)
+      if (bar >= 0) {
+        label = rest.slice(arrow + 1, bar)
+        end = bar + 1
+      }
+    }
+  }
+  return { both: lead, dashed: rest.slice(p, arrow).includes('.'), label, end: skipSpace(rest, end) }
+}
+
 export function parseDiagram(source: string, where: string): DiagramSpec {
   const nodes = new Map<string, DiagramNode>()
   const zones = new Map<string, DiagramZone>()
@@ -67,12 +172,10 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
 
   const readLink = (line: string, at: number): [Omit<DiagramEdge, 'from' | 'to'>, number] => {
     const rest = line.slice(at)
-    const m =
-      /^(<)?(--|==|-\.)\s+("[^"]*"|[^"|]*?)\s+(--+>|---+|==+>|\.->)\s*/.exec(rest) ?? // -- text -->
-      /^(<)?(--+>|---+|-\.+->|==+>)(?:\|("[^"]*"|[^|]*)\|)?\s*/.exec(rest) // -->|text|
+    const m = readTextLink(rest) ?? readBarLink(rest)
     if (!m) return fail(`not a link this site can draw: "${rest}"`)
-    const label = (m[3] ?? '').replace(/^"|"$/g, '').trim()
-    return [{ ...(label && { label }), ...(m[1] && { both: true }), ...(m[2].includes('.') && { dashed: true }) }, at + m[0].length]
+    const label = m.label.replace(/^"|"$/g, '').trim()
+    return [{ ...(label && { label }), ...(m.both && { both: true }), ...(m.dashed && { dashed: true }) }, at + m.end]
   }
 
   let frontmatter = false
