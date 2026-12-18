@@ -36127,53 +36127,6 @@
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
     },
-    "Only partly tested against hostile jobs, and some attacks on the sandbox succeed." : {
-      "comment" : "Banner in IsolationView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية، وتنجح بعض الهجمات على البيئة المعزولة."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur teilweise gegen feindliche Jobs getestet, und einige Angriffe auf die Sandbox gelingen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probado solo en parte contra trabajos hostiles, y algunos ataques al sandbox tienen éxito."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testé en partie seulement contre des jobs hostiles, et certaines attaques contre le bac à sable réussissent."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "נבדק רק בחלקו מול עבודות עוינות, וחלק מההתקפות על ארגז החול מצליחות."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testato solo in parte contro job ostili, e alcuni attacchi alla sandbox riescono."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "悪意のあるジョブに対する検証は一部のみで、サンドボックスへの攻撃の一部は成功します。"
-          }
-        }
-      }
-    },
     "Only two macOS VMs run at once" : {
       "comment" : "Text in IsolationView",
       "localizations" : {
@@ -37081,53 +37034,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一部 — %lld 件を未対応のためスキップ"
-          }
-        }
-      }
-    },
-    "partly run — some attacks on the sandbox succeed (docs/isolation.md)" : {
-      "comment" : "Diagnostics isolation row detail",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نُفِّذ جزئيًا — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "teilweise ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ejecutada en parte: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "exécutée en partie — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הורצה חלקית — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "eseguita in parte — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一部のみ実行 — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
           }
         }
       }
@@ -43110,6 +43016,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行"
+          }
+        }
+      }
+    },
+    "run — some attacks on the sandbox succeed (docs/isolation.md)" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُفِّذ — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ejecutada: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "exécutée — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הורצה — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eseguita — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行済み — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
           }
         }
       }
@@ -50894,6 +50847,53 @@
     },
     "Test to %@ failed — %@" : {
       "comment" : "Settings → App → Alerts status; the webhook's name, then the reason"
+    },
+    "Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed." : {
+      "comment" : "Banner in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختُبر فعليًا أمام المهام العدائية. تنجح بعض الهجمات على البيئة المعزولة؛ والقيود المعروفة مُدرجة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live gegen feindliche Jobs getestet. Einige Angriffe auf die Sandbox gelingen; die bekannten Grenzen sind aufgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probado en vivo contra trabajos hostiles. Algunos ataques al sandbox tienen éxito; los límites conocidos están enumerados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testé en conditions réelles contre des jobs hostiles. Certaines attaques contre le bac à sable réussissent ; les limites connues sont répertoriées."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נבדק בפועל מול עבודות עוינות. חלק מההתקפות על ארגז החול מצליחות; המגבלות הידועות מפורטות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testato dal vivo contro job ostili. Alcuni attacchi alla sandbox riescono; i limiti noti sono elencati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悪意のあるジョブに対して実際に検証済みです。サンドボックスへの攻撃の一部は成功します。既知の制限は記載されています。"
+          }
+        }
+      }
     },
     "That token didn't work — %@\nIt needs — %@" : {
       "comment" : "Forge card status; first is the forge's error, second what the token needs",

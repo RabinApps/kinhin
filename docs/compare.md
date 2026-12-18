@@ -237,9 +237,9 @@ An honest summary, with the roadmap for what is planned:
 - **Apple Silicon Mac hosts first.** [Linux hosts](install.md#linux) are command line only, with jobs in
   Docker. No Intel Macs, and no Windows hosts except, untested, [through WSL](install.md#windows-through-wsl).
 - **No Windows runners.** A possibility after v0.1.0, not a promise.
-- **Tasks and isolation tiers are new in v0.0.1-beta-10** ([Tasks](tasks.md), [Isolation](isolation.md)). See
-  [what is verified](isolation.md#what-is-verified) for the attacks they were tested with, and the
-  [known limits](security.md#known-limits).
+- **Tasks and isolation tiers are new in v0.0.1-beta-10** ([Tasks](tasks.md), [Isolation](isolation.md)). The tiers
+  were attacked live with hostile jobs: some attacks succeed, and some setups were not attacked
+  ([what is verified](isolation.md#what-is-verified), [known limits](security.md#known-limits)).
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).

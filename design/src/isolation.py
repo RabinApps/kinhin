@@ -87,7 +87,7 @@ def users_card(state):
     about=T("Tasks with isolation: strict and runtime: sandboxed run as one of these macOS users, not as you, so they can't read your processes.",12,400,TX2,fill=True)
     return card("Sandbox users","",about+body)
 BLOCKS=[head("Isolation","How jobs and tasks are kept apart from your Mac and from each other."),
-  banner("warn","Only partly tested against hostile jobs, and some attacks on the sandbox succeed."),
+  banner("warn","Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed."),
   tiers,jobs,accounts_card(),prof,cache,eng,users_card("ready"),host]
 if __name__=="__main__":
     page("Isolation");clear("Isolation")

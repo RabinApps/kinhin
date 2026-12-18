@@ -30,7 +30,7 @@ diag=head("Diagnostics","")+seg(["Health","Logs","Benchmarks","Containers","Tool
  +drow("Unisolated routes","legacy-script (task) and acme/legacy (host route)",False,"Move them to Sandboxed in Isolation, or keep consent.")
  +drow("Shared toolchain cache","read-only seed · 3.4 GB · updated by trusted tasks only")
  +drow("Runner sandbox","off")
- +drow("Hostile-job test suite","partly run — some attacks on the sandbox succeed (docs/isolation.md)",False)
+ +drow("Hostile-job test suite","run — some attacks on the sandbox succeed (docs/isolation.md)",False)
  +hrow(sbtn("Re-check"),fill=False))
 render(window(4,"Diagnostics · Isolation",diag,h=700),2200,0,"diag iso")
 dedupe("Diagnostics")

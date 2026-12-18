@@ -18,7 +18,7 @@ struct IsolationView: View {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
                     Banner(
-                        "Only partly tested against hostile jobs, and some attacks on the sandbox succeed.",
+                        "Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed.",
                         kind: .warn)
                     levels
                     jobs

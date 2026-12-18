@@ -66,8 +66,8 @@ linked-clone VM or container that is deleted afterwards, so one job cannot see a
 There are three tiers: a VM per job (the default), a sandbox for [tasks](tasks.md) that shares the kernel and hides your
 home folder but not the whole Mac, and no isolation at all. A task can also run in a [Docker
 container](tasks.md#docker-runs), which is weaker than a VM because it shares a kernel. [Isolation](isolation.md) says what each does not protect. The
-choice between tiers is new in v0.0.1-beta-10; [what is verified](isolation.md#what-is-verified) lists the attacks it was
-tested with.
+choice between tiers is new in v0.0.1-beta-10. The tiers were attacked live with hostile jobs: some attacks succeed, and
+the results and what was not attacked are written down ([what is verified](isolation.md#what-is-verified)).
 
 ## Scheduled tasks
 

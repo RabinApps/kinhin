@@ -84,7 +84,7 @@ features:
     linkText: Tasks
   - icon: { src: /icons/shield.svg }
     title: Isolation you can choose (new in beta-10)
-    details: A VM per job by default, a sandbox or Docker for tasks, or none, with the limits of each written down. Hostile test jobs were run live on a Mac and an Ubuntu VM; real forges and physical Linux machines were not tested.
+    details: A VM per job by default, a sandbox or Docker for tasks, or none, with the limits of each written down. Hostile test jobs were run live on a Mac and an Ubuntu VM, and some attacks succeed; real forges and physical Linux machines were not tested.
     link: /guide/isolation
     linkText: Isolation
   - icon: { src: /icons/forge.svg }
