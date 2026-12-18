@@ -45,6 +45,7 @@ export const sidebar: SidebarItem[] = [
       { text: 'How scaling works', link: '/guide/scaling' },
       { text: 'Toolchains & shared cache', link: '/guide/toolchains' },
       { text: 'Runner image recipes', link: '/guide/runner-images' },
+      { text: 'iOS builds on Linux (experimental)', link: '/guide/ios-on-linux-builds' },
       { text: 'Upgrading Xcode or macOS images', link: '/guide/upgrading-xcode-macos-images' },
       { text: 'Requeue and skip queued jobs', link: '/guide/requeue-skip' },
       { text: 'The healing agent', link: '/guide/healing' },

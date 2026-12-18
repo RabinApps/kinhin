@@ -263,6 +263,9 @@ A plain Swift package (macOS-only or no Apple-platform targets, built with `swif
 instead and no recommendation. Its version comes from `.swift-version`, else the `// swift-tools-version:` line in
 `Package.swift`, else a workflow's `swift-version`, else `latest`.
 
+An Xcode project can also be compiled in a Linux container, without Xcode, by a pool you bake yourself: see
+[Build iOS apps in a Linux container](ios-on-linux-builds.md) (experimental).
+
 **Limits.** It scans a local directory only (no remote repos), reads GitHub Actions workflows only (no GitLab or Gitea
 CI files), and doesn't edit `projects:` entries in `config.yaml`. The result is a starting point: review it, and remember
 the file is only honored when the `projects:` entry sets `repo_file: true`.
