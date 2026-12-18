@@ -14,19 +14,21 @@ const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
 const src = ["lib.js", "screens.js", "tokens.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
-// [frame name, call expression, theme]. Positions are laid out in rows by area below.
-const SCREENS = [["Fleet", "fleet", "macOS"], ["Hosts", "hosts", "macOS"], ["Runners", "runners", "macOS"], ["Tasks", "tasks", "macOS"], ["New task sheet", "newTask", "macOS"],
-  ["Isolation", "isolation", "macOS"], ["Toolchains", "toolchains", "macOS"], ["Accounts", "accounts", "macOS"], ["Capacity", "capacity", "macOS"], ["Logs", "logs", "macOS"],
-  ["Diagnostics", "diagnostics", "macOS"], ["Settings", "settings", "macOS"], ["Setup wizard", "wizard", "macOS"]];
+// [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
+// Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
 const PAGES = [];
 for (const theme of ["light", "dark"]) {
-  PAGES.push([`Tokens and components / ${theme}`, "tokensSheet()", theme, 1240, 1180, 0]);
-  SCREENS.forEach(([n, fn, os], i) => PAGES.push([`${n} / ${theme}`, `${fn}("${os}")`, theme, 1000, 720, 1 + i]));
-  for (const os of ["macOS", "Windows", "Linux"]) PAGES.push([`Shell / ${os} / ${theme}`, `fleet("${os}")`, theme, 1000, 700, 20]);
-  PAGES.push([`Shell / compact 650 / ${theme}`, 'fleet("macOS", 650, 700)', theme, 650, 700, 20]);
-  for (const [m, l] of [["paused", "Paused"], ["setup", "Needs setup"], ["error", "Not responding"]]) PAGES.push([`Fleet / ${l} / ${theme}`, `fleet("macOS", 1000, 700, "${m}")`, theme, 1000, 700, 21]);
-  for (const os of ["macOS", "Windows", "Linux"]) PAGES.push([`Tray / ${os} / ${theme}`, `tray("${os}")`, theme, 320, 340, 22]);
-  PAGES.push([`States / ${theme}`, "sheetStates()", theme, 1000, 520, 23]);
+  const add = (name, call, w, h, row) => PAGES.push([`${name} / ${theme}`, call, theme, w, h, row]);
+  add("Tokens and components", "tokensSheet()", 1240, 1180, 0);
+  add("Fleet", 'fleet("macOS", 1000, 1250)', 1000, 1250, 1); add("Fleet / Paused", 'fleet("macOS", 1000, 520, "paused")', 1000, 520, 1); add("Fleet / Needs setup", 'fleet("macOS", 1000, 520, "setup")', 1000, 520, 1); add("Fleet / Not responding", 'fleet("macOS", 1000, 520, "error")', 1000, 520, 1); add("Fleet / compact 650", 'fleet("macOS", 650, 1250)', 650, 1250, 1);
+  add("Tasks", 'tasks("macOS")', 1000, 780, 2); add("Tasks / Empty", 'tasks("macOS", "empty")', 1000, 720, 2); add("Tasks / Daemon stopped", 'tasks("macOS", "daemon")', 1000, 720, 2); add("Tasks / Detail", 'tasks("macOS", "detail")', 1000, 1500, 2); add("Tasks / Running", 'tasks("macOS", "running")', 1000, 520, 2);
+  add("Runtimes", 'runtimes("macOS")', 1000, 1900, 3); add("Accounts", 'accounts("macOS")', 1000, 1500, 3); add("Toolchains", 'toolchains("macOS")', 1000, 1500, 3); add("Isolation", 'isolation("macOS")', 1000, 1900, 3);
+  ["Health", "Logs", "Benchmarks", "Containers", "Tools", "Isolation tab"].forEach((t, i) => add(`Diagnostics / ${t}`, `diagnostics("macOS", ${i})`, 1000, i === 0 ? 1500 : 640, 4));
+  add("Settings", 'settings("macOS")', 1000, 2300, 5);
+  [1, 2, 3].forEach((s) => add(`Setup wizard / Step ${s}`, `wizard("macOS", ${s})`, 720, s === 2 ? 780 : 660, 6));
+  add("Sheet / New Task", 'newTask("macOS")', 1000, 700, 7); add("Alert / Stop serving", 'alertWin("macOS", 0)', 1000, 520, 7); add("Alert / Cannot start", 'alertWin("macOS", 1)', 1000, 520, 7);
+  for (const os of ["macOS", "Windows", "Linux"]) add(`Shell / ${os}`, `fleet("${os}", 1000, 520, "paused")`, 1000, 520, 8);
+  for (const os of ["macOS", "Windows", "Linux"]) [0, 1, 2, 3, 4].forEach((st) => add(`Menu / ${os} / ${["Running", "Needs setup", "Paused", "Tasks", "Update"][st]}`, `menu("${os}", ${st})`, 340, 380, 9 + ["macOS", "Windows", "Linux"].indexOf(os)));
 }
 const filter = process.argv.slice(2);
 const only = (n) => !filter.length || filter.some((f) => n.toLowerCase().startsWith(f.toLowerCase()));

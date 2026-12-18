@@ -2,7 +2,7 @@
 // and run with `openpencil eval` (Figma plugin API). Absolute positioning; text reports its height. Inter only, solid fills only.
 const THEMES = {
   light: { bg: "#F4F5F8", surf: "#FFFFFF", surf2: "#EEF0F4", line: "#0F172A", la: 0.1, tx: "#0F172A", mut: "#475569", dim: "#556070",
-           acc: "#2455E6", onAcc: "#FFFFFF", accT: "#1D4ED8", ok: "#166534", warn: "#8A4506", err: "#B91C1C", dim2: "#0F172A", scrim: 0.35 },
+           acc: "#2455E6", onAcc: "#FFFFFF", accT: "#1D4ED8", ok: "#166534", warn: "#8A4506", err: "#A61B1B", dim2: "#0F172A", scrim: 0.35 },
   dark:  { bg: "#0D0F14", surf: "#161922", surf2: "#1E222D", line: "#FFFFFF", la: 0.1, tx: "#E8EBF2", mut: "#A3ACBD", dim: "#8E98AB",
            acc: "#3B66EE", onAcc: "#FFFFFF", accT: "#8BA9FF", ok: "#4ADE80", warn: "#FBBF24", err: "#F87171", dim2: "#FFFFFF", scrim: 0.6 },
 };
@@ -51,7 +51,7 @@ function text(parent, s, x, y, o = {}) {
   if (o.w) { t.resize(o.w, Math.max(t.height, 10)); t.textAutoResize = "HEIGHT"; }
   t.name = o.name || s.slice(0, 40); parent.appendChild(t); return t;
 }
-const tw = (s, size = 13, mono = false) => Math.ceil(s.length * size * (mono ? 0.6 : 0.56));
+const tw = (s, size = 13, mono = false) => Math.ceil(s.length * size * 0.6);
 
 // Icons: 20px box, line style, one set on every OS. Drawn from primitives so they render the same everywhere.
 function icon(parent, name, x, y, color) {
@@ -84,11 +84,11 @@ function icon(parent, name, x, y, color) {
   else if (name === "box") { L("M10 2 L17 6 L17 14 L10 18 L3 14 L3 6 Z M3 6 L10 10 L17 6 M10 10 L10 18"); }
   else if (name === "gauge") { L("M3 14 C3 8 6 4 10 4 C14 4 17 8 17 14 M10 14 L13.5 8"); }
   else if (name === "flow") { R(2, 3, 5, 5, 1); R(13, 12, 5, 5, 1); L("M7 5.5 L14 5.5 L14 12"); }
+  else if (name === "cpu") { R(4, 4, 12, 12, 3); R(8, 8, 4, 4, 1); L("M8 1 L8 4 M12 1 L12 4 M8 16 L8 19 M12 16 L12 19 M1 8 L4 8 M1 12 L4 12 M16 8 L19 8 M16 12 L19 12"); }
   else if (name === "apple") { R(4, 3, 12, 14, 6); }
   return g;
 }
-const SECTIONS = [["Fleet", "fleet"], ["Hosts", "hosts"], ["Runners", "runners"], ["Tasks", "tasks"], ["Isolation", "isolation"], ["Toolchains", "toolchains"],
-  ["Accounts", "accounts"], ["Capacity", "capacity"], ["Logs", "logs"], ["Diagnostics", "diagnostics"], ["Settings", "settings"]];
+const SECTIONS = [["Fleet", "fleet"], ["Tasks", "tasks"], ["Runtimes", "cpu"], ["Accounts", "accounts"], ["Toolchains", "toolchains"], ["Isolation", "isolation"], ["Diagnostics", "diagnostics"], ["Settings", "settings"]];
 
 // ---- components -------------------------------------------------------------------------------------------------
 function statusDot(p, x, y, kind) { const c = { ok: K.ok, warn: K.warn, err: K.err, off: K.dim, acc: K.accT }[kind] || K.dim; return oval(p, x, y, 8, 8, { fill: P(c), name: "dot/" + kind }); }
@@ -129,8 +129,8 @@ function bar(p, x, y, w, pct, kind = "acc", h = 6) { rect(p, x, y, w, h, { fill:
 function banner(p, kind, msg, x, y, w, action) {
   const col = { warn: K.warn, err: K.err, ok: K.ok, acc: K.accT }[kind];
   const f = frame(p, "Banner/" + kind, x, y, w, 44, { r: 10, fill: P(col, 0.12), stroke: P(col, 0.35) });
-  icon(f, kind === "ok" ? "check" : "alert", 12, 12, col); text(f, msg, 40, 14, { size: 13, color: K.tx, w: w - 40 - (action ? tw(action) + 50 : 16) });
-  if (action) button(f, action, w - tw(action) - 40, 6, { h: 32 }); return f;
+  icon(f, kind === "ok" ? "check" : "alert", 12, 12, col); const t = text(f, msg, 40, 13, { size: 13, color: K.tx, w: w - 40 - (action ? tw(action) + 60 : 16) });
+  const h = Math.max(44, Math.ceil(t.height) + 24); f.resize(w, h); t.y = (h - t.height) / 2; if (action) button(f, action, w - tw(action) - 40, (h - 32) / 2, { h: 32 }); return f;
 }
 function pageHead(p, title, sub, x, y, w, actions = []) {
   text(p, title, x, y, { size: 22, weight: 600 }); if (sub) text(p, sub, x, y + 30, { size: 13, color: K.mut, w: w - 260 });
@@ -170,10 +170,11 @@ function shell(name, w, h, o = {}) {
   figma.currentPage.appendChild(win);
   const th = chrome(win, os, w, "kinhin"), sw = compact ? 56 : (o.sbw || 208);
   const sb = frame(win, "Sidebar", 0, th, sw, h - th, { fill: P(K.surf2) }); rect(sb, sw - 1, 0, 1, h - th, { fill: LINE(), name: "edge" });
-  oval(sb, 14, 14, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); if (!compact) { text(sb, "kinhin", 40, 13, { size: 16, weight: 600 }); badge(sb, os === "macOS" ? "Mac host" : os === "Windows" ? "Win host" : "Linux host", sw - 86, 14, "neutral").x = sw - tw(os === "macOS" ? "Mac host" : os === "Windows" ? "Win host" : "Linux host", 12) - 24; }
-  SECTIONS.forEach(([lab, ic], i) => { const y = 50 + i * 36 + (i === 10 ? 12 : 0), on = lab === o.section;
+  oval(sb, 14, 14, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); if (!compact) { text(sb, "kinhin", 40, 13, { size: 16, weight: 600 }); }
+  SECTIONS.forEach(([lab, ic], i) => { const y = 52 + i * 36, on = lab === o.section;
     if (on) frame(sb, "nav selected", 8, y, sw - 16, 32, { r: 8, fill: P(K.acc, 0.14) });
     icon(sb, ic, compact ? 18 : 18, y + 6, on ? K.accT : K.mut); if (!compact) text(sb, lab, 46, y + 8, { size: 13, weight: on ? 600 : 500, color: on ? K.accT : K.tx }); });
+  icon(sb, "star", 18, h - th - 36, "#B7791F"); if (!compact) text(sb, "Support kinhin", 46, h - th - 34, { size: 13, color: K.mut });
   const cx = sw, cw = w - sw, content = frame(win, "Content", cx, th, cw, h - th, {});
   return { win, content, cw, ch: h - th, th, compact };
 }

@@ -1,7 +1,7 @@
 # Shared Flutter UI design
 
-Source for `design/kinhin-flutter.fig`: the one design system and every screen of the planned Flutter app for macOS, Linux and
-Windows. `design/kinhin-app.fig` stays the macOS (HIG) design of the current SwiftUI app and is not touched.
+Source for `design/kinhin-flutter.fig`: the one design system and every existing page of the planned Flutter app for macOS, Linux and
+Windows (no new pages: each frame mirrors a page in `design/kinhin-app.fig`). `design/kinhin-app.fig` stays the macOS (HIG) design of the current SwiftUI app and is not touched.
 
 ```bash
 node design/src/flutter/build.mjs                 # every frame, light and dark; writes design/exports/flutter/*.png

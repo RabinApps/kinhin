@@ -50,33 +50,15 @@ Apple Silicon. The product direction is now a universal CI machine: Mac, Linux a
 - Design work, once approved: add a "Cross-platform" page to `design/kinhin-app.fig` via the `openpencil` CLI (design-first rule in
   CONTRIBUTING.md): shared token set, component library, Fleet/Runners/Tasks screens, then macOS, Windows and Linux shell variants and a tray/menu popover for each.
 
-### DONE (built at the user's request before this plan): `design/kinhin-flutter.fig`
-Built: tokens sheet, shell on macOS/Windows/Linux, compact 650, 13 screens, Fleet states, trays, empty/loading/error/disabled/validation/German states,
-all in light and dark (50 PNGs in `design/exports/flutter/`, lint 0 errors). Not yet built: RTL mirroring, Pipeline/Benchmarks/Videos/Containers/Mac tools pages,
-390/768 remote variants. Original scope below.
-A new OpenPencil document for the shared Flutter UI, separate from `design/kinhin-app.fig` (that file stays the macOS/HIG design of the
-current SwiftUI app and is not edited). Built headlessly with the `openpencil` CLI only (never the MCP tools), by scripts under
-`design/src/flutter/` (mirrors `design/src/site/`), PNG exports in `design/exports/flutter/`, then `openpencil lint` clean (text contrast >= 4.5:1, min text size).
-
-Why separate rules: CONTRIBUTING.md ties the current design to Apple HIG (SF Pro, system colors, SF Symbols). The shared UI must be
-platform-neutral, so it gets its own token set; it still follows "solid fills, no gradients, one accent" like the site design.
-
-Pages:
-1. Tokens and components: color (light and dark, one accent, semantic success/warning/danger), type scale (Inter, Geist Mono for logs), spacing 2/4/8/12/16/20/24,
-   radii 2/4/6/8/12, icon set (Tabler/Lucide, one set on every OS). Components: button, segmented control, switch, checkbox, text field,
-   select, badge, status dot, list row, card, table, toast, banner, dialog/sheet, tooltip, command palette, empty state.
-2. Shell: sidebar + content, responsive at 1000 and 650 wide (existing app rule), plus tray/menu popover.
-3. Screens, one per area of the current app (`Sources/kinhin-app/UI/SwiftUI/*`): Fleet, Runners/Runtimes (now with per-OS provider), Tasks
-   (list, New Task sheet, env vars and secrets), Isolation, Toolchains, Accounts/Connect (forges), Capacity, Logs, Diagnostics (healing,
-   alerts), Pipeline, Benchmarks, Videos, Workflow test, Containers, Mac tools (shown only on macOS hosts), Setup wizard, Settings, Sponsor.
-   New for universal CI: Hosts (Mac/Linux/Windows agents, OS and arch badges, connect/pair a host), per-host capacity, OS-aware runtime picker.
-4. States for every screen: empty, loading, busy, disabled, error/validation, long German text, right-to-left (Arabic, Hebrew).
-5. Platform shells (proposal C): macOS, Windows 11, Linux (GNOME/KDE) window chrome, control side, tray vs menu bar item, shortcut hints
-   (Cmd vs Ctrl), light and dark, applied to Fleet and Tasks.
-6. Remote/web variant: same components at 390/768/1440 for a browser or mobile client over the RPC.
-
-Verification: `openpencil lint design/kinhin-flutter.fig` has no errors; `openpencil info`/`tree` show every page above; PNG exports reviewed
-page by page; tokens exported with `openpencil tokens` to seed the Flutter `ThemeData` later.
+### DONE: `design/kinhin-flutter.fig` (existing pages only)
+Built at the user's request, then reworked to mirror only pages that exist in the app today (compared against `design/kinhin-app.fig` and
+`Sources/kinhin-app`): Fleet (running, paused, needs setup, not responding, compact 650), Tasks (list, empty, daemon stopped, detail, running),
+Runtimes, Accounts, Toolchains, Isolation, Diagnostics (Health, Logs, Benchmarks, Containers, Tools, Isolation), Settings, the 3-step setup
+wizard, New Task sheet and alerts, and the menu bar/tray in five states on macOS, Windows and Linux, plus a tokens and components sheet. Light and
+dark, 92 PNGs in `design/exports/flutter/`, `openpencil lint` 0 errors. No new pages (no Hosts, Capacity or standalone Logs): per-OS runtime
+providers and host management are product work that gets designed when it is scoped. Copy follows the existing pages; platform-neutral wording
+(Keychain, Tart, Apple container) is a follow-up once the Linux and Windows providers exist. Not yet built: RTL mirroring, the Sheets page's
+other sheets, the video/benchmark detail states, and 390/768 remote variants.
 
 ### Risks and mitigations
 - Long dual maintenance: contract tests are the gate; no slice is cut over without them; feature work lands on the Swift side only until its slice moves.
