@@ -11,6 +11,9 @@ enum CommandCatalog {
 
     static let jsonFlag = FlagSpec.bool("--json", "Machine-readable output on stdout")
     static let quietFlag = FlagSpec.bool("--quiet", aliases: ["-q"], "Print nothing; the exit code is the answer")
+    /// `sandbox install` and `setup`: the full check of the srt package and its libraries.
+    static let verifyHelp =
+        "Re-copy Node, ripgrep and the srt package and its libraries from where they are, and check them"
     static let yesFlag = FlagSpec.bool("--yes", "Carry it out (without it, only report what would happen)")
 
     /// `--github`, `--gitlab`, …: which forge's token a command targets.
@@ -703,10 +706,11 @@ enum CommandCatalog {
                     CommandSpec(
                         name: "setup",
                         command: .sandbox,
-                        summary: "Install the sandbox users and their tools (run with sudo)",
+                        summary: "Install or update the sandbox users and tools (run with sudo)",
                         flags: [
                             .value("--users", "N", "How many tasks can run at once (default 2, at most 8)"),
                             .bool("--dry-run", "Print what it would do as root, and change nothing"),
+                            .bool("--verify", verifyHelp),
                         ],
                         details: [
                             "Provisions Node, ripgrep and srt into a system-wide location the sandbox users can read, "
@@ -715,10 +719,11 @@ enum CommandCatalog {
                     CommandSpec(
                         name: "install",
                         command: .sandbox,
-                        summary: "Create the sandbox users (run with sudo)",
+                        summary: "Create or update the sandbox users (run with sudo)",
                         flags: [
                             .value("--users", "N", "How many tasks can run at once (default 2, at most 8)"),
                             .bool("--dry-run", "Print what it would do as root, and change nothing"),
+                            .bool("--verify", verifyHelp),
                         ],
                         details: [
                             "Creates hidden users with no password, their own group, and a sudoers rule that lets you "

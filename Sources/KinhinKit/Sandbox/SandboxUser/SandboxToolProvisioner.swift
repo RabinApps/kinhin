@@ -103,22 +103,44 @@ public struct SandboxToolProvisioner {
     }
 
     /// What `provision` would do. Changes nothing.
-    public func plan() throws -> [Step] {
-        let node = try program("node")
-        let ripgrep = try program("rg")
-        let srt = try require("srt")
-        guard !isUsable(srt) else { return [node, ripgrep, .keep(name: "srt", path: srt)] }
+    ///
+    /// Without `verify` a tool the sandbox users can already run is kept. With `verify` every tool is copied again from
+    /// a source outside `systemBin`, so the installed copies are checked against their sources; a tool with no such
+    /// source is an error, never a silent keep.
+    public func plan(verify: Bool = false) throws -> [Step] {
+        let node = try program("node", verify: verify)
+        let ripgrep = try program("rg", verify: verify)
+        let srt = try require("srt", verify: verify)
+        guard verify || !isUsable(srt) else { return [node, ripgrep, .keep(name: "srt", path: srt)] }
+        let package = try package(containing: srt)
+        // Asked of a package that is the installed one itself, there is no other copy to check it against.
+        guard package != paths.srtPackage else { return [node, ripgrep, .keep(name: "srt", path: srt)] }
         return [
             node, ripgrep,
-            .copyPackage(
-                from: try package(containing: srt), to: paths.srtPackage, link: "\(paths.systemBin)/srt"),
+            .copyPackage(from: package, to: paths.srtPackage, link: "\(paths.systemBin)/srt"),
         ]
+    }
+
+    /// What `provision` did.
+    public struct Result: Equatable, Sendable {
+        public var tools: SandboxRequirements.Tools
+        /// Whether anything was copied, not only kept.
+        public var copied: Bool
+        /// True when `srt`'s package was kept without its full check (a copy of it, read back against its source).
+        /// `verify` runs that check.
+        public var fullCheckSkipped: Bool
     }
 
     /// Provision all three tools. Returns the system-wide paths.
     public func provision() throws -> SandboxRequirements.Tools {
+        try provision(verify: false).tools
+    }
+
+    /// Provision all three tools, with what was done. See `plan(verify:)`.
+    public func provision(verify: Bool) throws -> Result {
+        let steps = try plan(verify: verify)
         var placed: [String] = []
-        for step in try plan() {
+        for step in steps {
             switch step {
             case .keep(_, let path): placed.append(path)
             case .copyProgram(let name, let from, let to):
@@ -137,14 +159,27 @@ public struct SandboxToolProvisioner {
                 placed.append(link)
             }
         }
-        return SandboxRequirements.Tools(node: placed[0], ripgrep: placed[1], srt: placed[2])
+        let tools = SandboxRequirements.Tools(node: placed[0], ripgrep: placed[1], srt: placed[2])
+        let copied = steps.contains { step in
+            if case .keep = step { return false }
+            return true
+        }
+        let srtKept = steps.contains { step in
+            if case .keep(name: "srt", _) = step { return true }
+            return false
+        }
+        return Result(tools: tools, copied: copied, fullCheckSkipped: !verify && srtKept)
     }
 
-    private func program(_ name: String) throws -> Step {
-        let path = try require(name)
-        guard !isUsable(path) else { return .keep(name: name, path: path) }
+    private func program(_ name: String, verify: Bool) throws -> Step {
+        let path = try require(name, verify: verify)
+        let to = "\(paths.systemBin)/\(name)"
+        guard verify || !isUsable(path) else { return .keep(name: name, path: path) }
+        let from = try SandboxToolFiles.resolved(path)
+        // Asked of the installed program itself, there is no other copy to check it against.
+        guard from != to else { return .keep(name: name, path: path) }
         _ = try checkedProgram(name, at: path)
-        return .copyProgram(name: name, from: try SandboxToolFiles.resolved(path), to: "\(paths.systemBin)/\(name)")
+        return .copyProgram(name: name, from: from, to: to)
     }
 
     private func checkedProgram(_ name: String, at path: String) throws -> SandboxToolFiles.Handle {
@@ -158,8 +193,12 @@ public struct SandboxToolProvisioner {
         return file
     }
 
-    private func require(_ name: String) throws -> String {
-        guard let path = locate(name) else {
+    /// The tool's path. With `verify` the folder of the installed copies is not searched: a copy is only ever checked
+    /// against a source elsewhere.
+    private func require(_ name: String, verify: Bool = false) throws -> String {
+        let folders = verify ? searchDirectories.filter { $0 != paths.systemBin } : searchDirectories
+        let found = folders.map { "\($0)/\(name)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
+        guard let path = found else {
             let hint =
                 "brew install node ripgrep && npm install -g "
                 + "\(Self.srtPackage)@\(SandboxRequirements.srtVersion)"

@@ -92,6 +92,21 @@ final class SandboxUserInstallerTests: XCTestCase {
         refusal({ try fixture.installer.installPlan(owner: fixture.owner, users: 9) }, containing: "1 to 8")
     }
 
+    /// A fresh Mac is a fresh install; a Mac with kinhin's setup for the same owner is updated in place: its
+    /// group and users are kept, and only what is missing or changed is written.
+    func testAnExistingSetupIsUpdatedInPlaceAndAFreshOneIsNot() throws {
+        XCTAssertFalse(try fixture.installer.installPlan(owner: fixture.owner, users: 1).update)
+        try fixture.install(users: 1)
+        let plan = try fixture.installer.installPlan(owner: fixture.owner, users: 1)
+        XCTAssertTrue(plan.update)
+        XCTAssertFalse(plan.steps.contains { if case .createGroup = $0 { true } else { false } })
+        XCTAssertFalse(plan.steps.contains { if case .createUser = $0 { true } else { false } })
+        XCTAssertTrue(
+            plan.steps.contains {
+                if case .file(let path, _, _, _, _) = $0 { path == fixture.layout.manifest } else { false }
+            })
+    }
+
     func testInstallAgainWithoutANumberKeepsThePool() throws {
         try fixture.install(users: 4)
         XCTAssertEqual(try fixture.installer.installPlan(owner: fixture.owner).users, 4)

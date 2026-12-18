@@ -67,6 +67,14 @@ flowchart TB
 rule and the tools, and says whether tasks can run. The app shows the same state on its Isolation page and never runs
 `sudo` itself.
 
+## Running it again
+
+Run `sandbox setup` again on a Mac that already has the setup and it updates it in place: the group and users are kept,
+and only what is missing or changed is written. The tools are kept as they are when they are intact (not links, not
+writable by other users, and `srt` at the pinned version), and the output says so. That skips the full check of the
+`srt` package and its libraries, which copies them again from a source outside the install folder. Add `--verify` to
+run that check. Every run still refuses a link where a program goes and never writes through one.
+
 ## How a task runs as a sandbox user
 
 With `isolation: strict` and `runtime: sandboxed`, a task runs as one of the pool users, under the task sandbox

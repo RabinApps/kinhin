@@ -77,9 +77,9 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
-    sandbox setup                           Install the sandbox users and their tools (run with
+    sandbox setup                           Install or update the sandbox users and tools (run with
                                             sudo)
-    sandbox install                         Create the sandbox users (run with sudo)
+    sandbox install                         Create or update the sandbox users (run with sudo)
     sandbox uninstall                       Remove what install created (run with sudo)
     sandbox status                          Whether the sandbox users are usable
     task add NAME                           Add a task to the config

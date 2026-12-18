@@ -48,30 +48,47 @@ enum SandboxCommand {
             lookup: host.lookup)
         let installer = SandboxUserInstaller(system: host.system)
         let plan = try installer.installPlan(owner: owner, users: count)
-        provision(host.tools(owner.uid), dryRun: hasFlag("--dry-run", in: rest), host: host)
+        let dryRun = hasFlag("--dry-run", in: rest)
+        if plan.update, !dryRun {
+            host.say("updating the existing sandbox setup for \(owner.name) in place")
+        }
+        provision(
+            host.tools(owner.uid), dryRun: dryRun, verify: hasFlag("--verify", in: rest), host: host)
         try carryOut(plan, with: installer, rest, host: host, command: "install")
         for problem in host.toolProblems() { host.say("warning: \(problem)") }
-        if !hasFlag("--dry-run", in: rest) {
-            host.say("installed \(plan.users) sandbox users for \(owner.name); check with `kinhin sandbox status`")
+        if !dryRun {
+            let verb = plan.update ? "updated" : "installed"
+            host.say("\(verb) \(plan.users) sandbox users for \(owner.name); check with `kinhin sandbox status`")
         }
     }
 
     /// Puts Node, ripgrep and `srt` into a system-wide location the sandbox users can read, so the installing user does
     /// not have to run the Homebrew/npm commands by hand. Failing is a warning: the users are still worth having.
-    private static func provision(_ tools: SandboxToolProvisioner, dryRun: Bool, host: Host) {
+    private static func provision(
+        _ tools: SandboxToolProvisioner, dryRun: Bool, verify: Bool, host: Host
+    ) {
         do {
             if dryRun {
-                let steps = try tools.plan()
+                let steps = try tools.plan(verify: verify)
                 host.say("`sudo kinhin sandbox install` would first provide the tools, as root:")
                 for step in steps { host.say(step.description) }
+                if !verify, steps.contains(where: { if case .keep(name: "srt", _) = $0 { true } else { false } }) {
+                    host.say(skipNotice)
+                }
             } else if host.effectiveUID == 0 {
-                let placed = try tools.provision()
-                host.say("provisioned sandbox tools: \(placed.node), \(placed.ripgrep), \(placed.srt)")
+                let result = try tools.provision(verify: verify)
+                let placed = result.tools
+                let verb = result.copied ? "provisioned" : "kept the installed"
+                host.say("\(verb) sandbox tools: \(placed.node), \(placed.ripgrep), \(placed.srt)")
+                if result.fullCheckSkipped { host.say(skipNotice) }
             }
         } catch {
             host.say("warning: could not provision sandbox tools: \(error.localizedDescription)")
         }
     }
+
+    private static let skipNotice =
+        "skipped the full check of the srt package and its libraries; `--verify` re-copies and checks them"
 
     static func uninstall(_ rest: [String], host: Host = Host()) throws {
         try requireMac()

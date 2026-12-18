@@ -35,6 +35,9 @@ public struct SandboxUserInstaller: Sendable {
         public var notes: [String]
         /// How many users an install leaves behind.
         public var users = 0
+        /// True when a setup of kinhin's already exists for this owner, so the plan updates it in place rather than
+        /// creating one.
+        public var update = false
     }
 
     let system: any SandboxUserSystem
@@ -71,6 +74,7 @@ public struct SandboxUserInstaller: Sendable {
         let manifest =
             try existing.map { try extended($0, owner: owner, users: count) }
             ?? fresh(owner: owner, users: count)
+        let update = existing != nil
         let accounts = manifest.accounts(in: layout)
 
         var steps: [SandboxInstallStep] = [.directory(path: layout.root, owner: 0, group: 0, mode: 0o755)]
@@ -110,7 +114,7 @@ public struct SandboxUserInstaller: Sendable {
             .sudoers(
                 path: layout.sudoersFile,
                 contents: try SandboxSudoers.rule(owner: owner.name, accounts: accounts)))
-        return Plan(steps: steps, notes: [], users: accounts.count)
+        return Plan(steps: steps, notes: [], users: accounts.count, update: update)
     }
 
     private func fresh(owner: SandboxInstallOwner, users count: Int) throws -> SandboxUserManifest {

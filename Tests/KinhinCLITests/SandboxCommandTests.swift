@@ -82,6 +82,77 @@ final class SandboxCommandTests: XCTestCase {
         }
     #endif
 
+    /// Does what `install` does as root: nothing is changed, but the sandbox setup may already be on the Mac.
+    private struct PoolMac: SandboxUserSystem {
+        var manifest: SandboxUserManifest?
+        private let layout = SandboxUserLayout.standard
+
+        func userRecord(_ name: String) throws -> SandboxAccountRecord? { nil }
+        func groupID(_ name: String) throws -> UInt32? { nil }
+        func isIDTaken(_ id: UInt32) -> Bool { false }
+        func groupMembers(_ name: String) throws -> [String] { [] }
+        func item(at path: String) -> SandboxFileItem? {
+            if path == layout.passwdFile { return SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o644) }
+            guard manifest != nil else { return nil }
+            if path == layout.root { return SandboxFileItem(kind: .directory, owner: 0, group: 0, mode: 0o755) }
+            if path == layout.manifest { return SandboxFileItem(kind: .file, owner: 0, group: 0, mode: 0o644) }
+            return nil
+        }
+        func entries(of directory: String) -> [String] { [] }
+        func read(_ path: String) throws -> Data {
+            if path == layout.passwdFile {
+                return Data("root:*:0:0:System Administrator:/var/root:/bin/sh\n".utf8)
+            }
+            if path == layout.manifest, let manifest {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                return try encoder.encode(manifest)
+            }
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        func perform(_ step: SandboxInstallStep) throws {}
+    }
+
+    /// Runs `sudo kinhin sandbox install` (as root, for `alex`) against `mac`, and returns what it said. The tool
+    /// provisioner looks in no folder here, so nothing on this Mac is copied or changed.
+    private func installAsRoot(_ args: [String], on mac: PoolMac) throws -> String {
+        let lines = Locked<[String]>([])
+        var host = SandboxCommand.Host()
+        host.system = mac
+        host.effectiveUID = 0
+        host.environment = ["SUDO_USER": "alex", "SUDO_UID": "501"]
+        host.lookup = { $0 == "alex" ? 501 : nil }
+        host.toolProblems = { [] }
+        host.tools = { _ in SandboxToolProvisioner(installer: 501, paths: .init(), searchDirectories: []) }
+        host.say = { line in lines.withLock { $0.append(line) } }
+        try SandboxCommand.install(args, host: host)
+        return lines.withLock { $0.joined(separator: "\n") }
+    }
+
+    private var existingSetup: SandboxUserManifest {
+        SandboxUserManifest(owner: "alex", ownerUID: 501, gid: 451, users: [.init(index: 1, uid: 452)])
+    }
+
+    #if canImport(Darwin)
+        func testInstallOverAnExistingSetupSaysItUpdatesItInPlace() throws {
+            let text = try installAsRoot([], on: PoolMac(manifest: existingSetup))
+            XCTAssertTrue(text.contains("updating the existing sandbox setup for alex in place"), text)
+            XCTAssertTrue(text.contains("updated 1 sandbox users for alex"), text)
+        }
+
+        func testAFreshInstallIsNotCalledAnUpdate() throws {
+            let text = try installAsRoot([], on: PoolMac(manifest: nil))
+            XCTAssertFalse(text.contains("in place"), text)
+            XCTAssertTrue(text.contains("installed 2 sandbox users for alex"), text)
+        }
+
+        func testDryRunOverAnExistingSetupDoesNotSayItUpdated() throws {
+            let text = try installAsRoot(["--dry-run", "--verify"], on: PoolMac(manifest: existingSetup))
+            XCTAssertFalse(text.contains("in place"), text)
+            XCTAssertFalse(text.contains("updated 1"), text)
+        }
+    #endif
+
     func testStatusTextNamesTheFix() {
         let text = SandboxCommand.text(
             for: SandboxUserStatus(installed: false, ok: false, fix: SandboxUserStatus.installCommand))

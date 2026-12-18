@@ -145,4 +145,44 @@ final class SandboxToolProvisionerTests: XCTestCase {
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: "\(bin)/srt"))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: bin).sorted(), ["node", "rg", "srt"])
     }
+
+    /// The default run keeps an intact install and says the srt check was skipped; `verify` copies the package again
+    /// from a source outside the install folder, so the copy on disk is replaced.
+    func testVerifyCopiesFromAnotherSourceAndTheDefaultRunSaysWhatWasSkipped() throws {
+        try plantExecutable("\(bin)/node", contents: "#!/bin/sh\n# node\n")
+        try plantExecutable("\(bin)/rg", contents: "#!/bin/sh\n# rg\n")
+        try plantPackage(at: package, marker: "installed")
+        try plantExecutable("\(package)/dist/cli.js", contents: "installed")
+        try FileManager.default.createSymbolicLink(atPath: "\(bin)/srt", withDestinationPath: "\(package)/dist/cli.js")
+
+        let source = root.appendingPathComponent("src").path
+        let sourcePackage = "\(source)/lib/node_modules/@anthropic-ai/sandbox-runtime"
+        try plantExecutable("\(source)/bin/node")
+        try plantExecutable("\(source)/bin/rg")
+        try plantPackage(at: sourcePackage, marker: "source")
+        try plantExecutable("\(sourcePackage)/dist/cli.js", contents: "source")
+        try FileManager.default.createSymbolicLink(
+            atPath: "\(source)/bin/srt", withDestinationPath: "\(sourcePackage)/dist/cli.js")
+
+        let kept = try provisioner(searching: ["\(source)/bin"]).provision(verify: false)
+        XCTAssertFalse(kept.copied)
+        XCTAssertTrue(kept.fullCheckSkipped)
+        XCTAssertEqual(try String(contentsOfFile: "\(package)/dist/cli.js", encoding: .utf8), "installed")
+
+        let checked = try provisioner(searching: ["\(source)/bin"]).provision(verify: true)
+        XCTAssertTrue(checked.copied)
+        XCTAssertFalse(checked.fullCheckSkipped)
+        XCTAssertEqual(try String(contentsOfFile: "\(package)/dist/cli.js", encoding: .utf8), "source")
+    }
+
+    /// `verify` never settles for the installed copy: with no source elsewhere it is an error, not a silent keep.
+    func testVerifyWithNoSourceElsewhereIsAnErrorNotAKeep() throws {
+        try plantExecutable("\(bin)/node")
+        try plantExecutable("\(bin)/rg")
+        try plantPackage(at: package, marker: "installed")
+        try plantExecutable("\(package)/dist/cli.js", contents: "installed")
+        try FileManager.default.createSymbolicLink(atPath: "\(bin)/srt", withDestinationPath: "\(package)/dist/cli.js")
+
+        XCTAssertThrowsError(try provisioner().provision(verify: true))
+    }
 }
