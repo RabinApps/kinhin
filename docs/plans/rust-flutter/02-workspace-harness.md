@@ -1,0 +1,49 @@
+# 02 Workspace and harness
+
+> **Phase:** P1 · **Status:** Not started · **Blocked by:** 01 · **Blocks:** 03 to 11 · **Gate:** G1
+> **Primary sources:** `Package.swift`, `scripts/check.sh`, `scripts/build-linux.sh`, `.github/` workflows, `Sources/KinhinKit/Core/Log.swift`
+> **Destination:** `Cargo.toml` workspace, `crates/*`, `app/` (Flutter skeleton), `.github/` CI, `kinhin-schema`, `kinhin-testkit`
+
+## Goal
+Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (contract runner, trace recorder) every later slice depends on.
+
+**Non-goals:** porting any engine logic.
+
+## Keep / replace
+| Item | Fate |
+|---|---|
+| `scripts/check.sh` | Kept; gains cargo and flutter stages, Swift stages stay until cutover |
+| Swift CI jobs | Kept until [12](12-cutover-removal.md) |
+| `Package.swift` | Kept |
+
+## Interfaces and contracts
+`kinhin-schema` is the single source for config and RPC types, emitting Rust (serde) and Dart. It is validated against the JSON Schema from [01](01-contracts.md).
+
+## Work breakdown
+1. Create the workspace and empty crates from the README table. Exit: `cargo build` on macOS, Linux and Windows CI. Test: CI matrix.
+2. Add `kinhin-schema` and codegen for Rust and Dart. Exit: generated types compile; a config fixture round-trips. Test: schema round-trip test.
+3. Add the contract runner as a crate that targets a daemon by socket path. Exit: passes against the Swift daemon. Test: the suite from 01 step 4.
+4. Add the trace recorder to the Swift engine (opt-in `KINHIN_TRACE_DIR`), recording inputs (forge demand, runtime states, config) and decisions per reconcile tick. Exit: a live fleet writes replayable traces. Test: replay on the Swift side reproduces decisions.
+5. Add `kinhin-testkit` fakes mirroring `Tests/KinhinTestSupport/`. Exit: fakes cover the `Runtime` and forge transports. Test: unit tests.
+6. Wire `scripts/check.sh --rust` and `--flutter`; add `cargo clippy -D warnings`, `cargo fmt --check`, `flutter analyze`. Exit: CI green. Test: CI.
+7. Confirm the core language (Rust or Go) with a one-week spike: a fake `Runtime` provider and a Windows named-pipe RPC server. Exit: decision recorded in the README. Test: spike demo.
+
+## Test migration
+Nothing ports yet. `KinhinTestSupport` fakes are catalogued in the testkit README.
+
+## Shadow, cutover and rollback
+CI only. Rollback is deleting the workspace.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| Windows CI flakiness | Pin toolchain versions; start with build-only on Windows and add tests per slice |
+| Codegen friction between serde and Dart | Prove a round trip in step 2 before more types are added |
+
+## Definition of done
+- [ ] Workspace builds and tests on all three OSes.
+- [ ] Codegen, contract runner, trace recorder and testkit exist.
+- [ ] Language decision recorded.
+- [ ] G1 criteria shown in CI.
+
+**Open questions:** Cargo workspace at repo root or in a subfolder; monorepo versus separate Flutter repo (default: monorepo).

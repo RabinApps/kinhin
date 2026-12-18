@@ -1,0 +1,54 @@
+# 06 Fleet engine and daemon
+
+> **Phase:** P3 · **Status:** Not started · **Blocked by:** 03, 04, 05 · **Blocks:** 07, 08, 12 · **Gate:** G2
+> **Primary sources:** `Sources/KinhinKit/Fleet/` (15.3k: `ScalePlan*`, `FleetReconcile*`, `FleetLifecycle*`, `Autoscaler`, `Placement/`, `Healing/`, `FleetAdoption`, `FleetStore`), `Fleet/RPC/`, `Fleet/Daemon/`
+> **Destination:** `kinhin-fleet`, `kinhin-daemon`
+
+## Goal
+Port the scaling, reconcile and lifecycle engine plus the RPC server and daemon, run it in shadow against Swift, then let it act.
+
+**Non-goals:** CLI ([08](08-cli.md)), the long tail of features ([07](07-features.md)).
+
+## Keep / replace
+| Swift | Fate | Destination |
+|---|---|---|
+| `ScalePlan*`, `PollCadence`, `SpawnBackoff`, `SpawnPacer`, `LabelMatch`, `ImageRouting` (pure logic) | Replace first | `kinhin-fleet::plan` |
+| `FleetReconcile*`, `FleetLifecycle*`, `FleetIdleness`, `OneJobEnforcement` | Replace | `::reconcile`, `::lifecycle` |
+| `Autoscaler`, `Placement/`, `UsageSampler` | Replace | `::autoscale`, `::placement` |
+| `FleetStore`, `FleetAdoption`, `VMRecord*`, `VMPhase`, `RunnerDirectory` | Replace; formats unchanged | `::store`, `::adopt` |
+| `Fleet/Healing/` core (agent, budget, journal, playbook, signals) | Replace here; advisors in [07](07-features.md) | `::healing` |
+| `Fleet/RPC/`, `Daemon.swift`, `Daemon+Handler`, `+Drain`, `+Restart`, `DaemonLock` | Replace; wire format kept | `kinhin-daemon` |
+| `Daemon+LaunchAgent` | Helper | [09](09-macos-helper.md) |
+| `Daemon+Systemd` | Replace | [13](13-linux-host.md) |
+
+## Interfaces and contracts
+Every RPC method in [01](01-contracts.md) behaves identically. State files are shared with Swift; `FleetAdoption` lets either engine adopt the other's instances. Engine selection: `KINHIN_ENGINE=swift|rust`.
+
+## Work breakdown
+1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay.
+2. Port reconcile and lifecycle against the fake runtime and forge. Exit: scripted scenarios equal Swift. Test: ported reconcile tests.
+3. Port `FleetStore` and adoption. Exit: Swift-started fleet adopted by Rust and the reverse. Test: round-trip test.
+4. Implement the RPC server and daemon (socket, lock, drain, restart). Exit: contract suite green against the Rust daemon. Test: the suite from [01](01-contracts.md).
+5. **Shadow mode:** Rust computes decisions from the same inputs while Swift acts. Exit: zero diffs over 7 days of traces. Test: diff report in CI nightly.
+6. **Acting mode** per runtime and account behind the flag. Exit: 7 days of a real fleet with no e2e regressions. Test: `scripts/e2e.sh`, `scripts/hostile.sh`, soak run.
+7. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
+
+## Test migration
+`KinhinKitTests/Fleet*`, `ScalePlan*`, `Reconcile*`, `Daemon*`, `RPC*`, `Healing*`; trace corpus becomes a permanent regression suite.
+
+## Shadow, cutover and rollback
+Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unless it is listed as a deviation here. Rollback: flip `KINHIN_ENGINE=swift` and restart; state is untouched.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| Concurrency differences (actors vs tokio) change timing | Deterministic core with injected clock; shadow compares decisions, not timings |
+| Trace corpus misses rare states | Record continuously from beta users with opt-in; add adversarial scenarios from `hostile.sh` |
+
+## Definition of done
+- [ ] Contract suite and e2e green with the Rust daemon.
+- [ ] Shadow diff zero for 7 days; acting soak 7 days.
+- [ ] State round-trip proven both ways.
+- [ ] G2 criteria shown in CI or a recorded run.
+
+**Open questions:** Whether remote (TCP) RPC ships with the first Rust daemon or in [13](13-linux-host.md) and [14](14-windows-host.md).
