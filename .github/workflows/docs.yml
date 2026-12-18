@@ -311,6 +311,21 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview: $url"
 
+      # SITE_ENV=preview makes the Worker send noindex on every page it serves (as on dev). A preview without the header
+      # would be indexed, so fail the job. Retried: a new Worker can take a moment to answer.
+      - name: Check the preview tells search engines to stay away
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          # /guide/quick-start is a page the Worker serves, the same one the dev check reads (e2e/access.spec.ts).
+          headers=$(curl -s -o /dev/null -D - --retry 5 --retry-delay 5 --retry-all-errors "$PREVIEW_URL/guide/quick-start")
+          if printf '%s\n' "$headers" | tr -d '\r' | grep -qi '^x-robots-tag: .*noindex'; then
+            echo "x-robots-tag: noindex present on $PREVIEW_URL"
+          else
+            printf '%s\n' "$headers"
+            echo "::error::$PREVIEW_URL/guide/quick-start has no noindex x-robots-tag"; exit 1
+          fi
+
       # One comment per pull request, updated in place on every push (found by its marker line).
       - name: Post the preview link
         env:
