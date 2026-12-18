@@ -1,0 +1,167 @@
+# Daemon RPC protocol (version 1)
+
+> **Status:** documents the protocol as implemented today. It is the contract a second implementation (the Rust daemon, the Flutter app's client) must
+> match byte for byte on the wire. Source of truth is the code: `Sources/KinhinKit/Fleet/RPC/` (`RPC.swift`, `RPCServer.swift`, `RPCServer+Socket.swift`,
+> `RPCClient.swift`) and `Sources/KinhinKit/Fleet/Daemon/` (`Daemon+Handler.swift`, `Daemon+Requests.swift`). Part of the
+> [Rust + Flutter plan](plans/rust-flutter/01-contracts.md). Where this page says **Proposed**, nothing is implemented.
+
+## 1. Transport
+
+| Property | Value |
+|---|---|
+| Socket | Unix domain stream socket `daemon.sock` inside the support directory (`RPCPaths.socket`) |
+| Support directory | `~/Library/Application Support/Kinhin` on macOS; `KINHIN_SUPPORT_DIR` relocates it. On Linux Foundation resolves the platform's application-support directory |
+| Path limit | The full socket path must be under 104 bytes (`sockaddr_un`); the daemon and client refuse longer paths |
+| One request per connection | A client connects, writes one request line, reads one response line, and closes. No pipelining, no streaming, no push |
+| Framing | One JSON object followed by a single `\n` (0x0A) per message |
+| Peer check | The daemon accepts only peers whose uid equals its own effective uid (`getpeereid` on macOS, `SO_PEERCRED` on Linux) |
+| Windows | Not implemented. Proposed: named pipe with an ACL granting only the current user, same framing |
+
+### Socket and lock lifecycle
+- The support directory must be a real directory (not a symlink) owned by the current user; the daemon sets it to mode `0700`.
+- A stale socket is removed only if it is a socket owned by the current user that refuses connections. A live socket (`connect` succeeds or is busy),
+  a symlink, a directory or any other file is never replaced.
+- The socket is created, then `chmod 0600`, then `listen` (backlog 8), so it is never reachable with a looser mode.
+- The daemon holds an exclusive non-blocking `flock` on `daemon.lock` (same directory, mode `0600`, opened with `O_NOFOLLOW`) for its lifetime. The file
+  contains the pid for diagnostics only; the lock is the source of truth. A second daemon fails with "already running".
+
+### Limits and timeouts
+| Limit | Value | Behavior when exceeded |
+|---|---|---|
+| Concurrent connections | 32 | The extra connection is closed without an answer |
+| Request line | 1,000,000 bytes | The connection is closed without an answer |
+| Time to deliver the whole request line | 10 s from accept | The connection is closed without an answer |
+| Handler time | 120 s | Answered `{ok:false, error:"daemon timed out handling <method>"}`; the operation still runs to completion and its late reply is dropped |
+| Client response size | 16 MiB | The client fails with "more data than a response may hold" |
+| Client default deadline | 60 s per call; 2 s for `ping` and liveness checks | Client reports a timeout |
+
+## 2. Message envelope
+
+Request:
+```json
+{"id": 123456, "method": "status", "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="}
+```
+Response:
+```json
+{"id": 123456, "ok": true, "payload": "<base64>", "error": null}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | Chosen by the client (the Swift client uses a random value in 1...1,000,000); echoed in the response. A response to an undecodable request uses `-1` |
+| `method` | string | One of the method names in section 4. An unknown name fails to decode (see "undecodable request" in section 6) |
+| `payload` | string or absent | **Base64 text of a JSON document**, not a nested JSON object. Swift's `Data` encodes as base64 with the default encoder. Absent when the method takes or returns nothing |
+| `ok` | boolean | Response only. `false` means `error` is set |
+| `error` | string or absent | Response only, human-readable |
+
+Encoding quirks every implementation must reproduce when it writes, and tolerate when it reads:
+- Optional fields that are nil are **omitted**, not written as `null`.
+- The server writes response objects with sorted keys; clients must not depend on order.
+- JSON strings may contain escaped slashes (`\/`); parsers must accept them.
+- **Dates in payloads use Swift's default encoding**: a JSON number of seconds since 2001-01-01T00:00:00Z (the Foundation reference date), as a floating
+  point value. The exception is `bench_status`, which encodes dates as ISO 8601 strings. A new implementation reads and writes these exactly until the
+  protocol version is bumped.
+- Inner payload JSON is encoded with the default encoder (camelCase Swift property names such as `includeUsage`, `jobID`, `runID`), except where a
+  `CodingKeys` rename applies (`protocol` in `ping`).
+
+## 3. Versioning and compatibility
+
+- `ping` answers `{"pong": true, "protocol": 1, "version": "<kinhin version>"}`. `PingReply.currentProtocol` is `1`.
+- A daemon that predates `protocol` and `version` answers a bare `pong`; clients treat those fields as optional.
+- Compatibility rule: **additive only within a protocol number**. New optional payload fields, new methods and new response fields are allowed; clients and
+  daemons must ignore unknown fields. A removed or retyped field, or changed meaning, bumps `protocol`.
+- Some clients detect old daemons by the exact error text, so these strings are part of the contract: `"undecodable request"` (unknown method or bad
+  envelope) and an error containing `"no benchmark run"` (see section 6).
+- **Proposed (protocol 2):** a `capabilities` list in `ping`, standard ISO 8601 dates, native JSON for `payload`, structured error codes. Not implemented.
+
+## 4. Methods
+
+"Gate" means the daemon runs the method through its FIFO serial gate, one at a time, so a mutation never overlaps an engine rebuild. Reads run concurrently.
+Payload and response types are Swift `Codable` structs; their full field lists are exported as JSON Schema in the contracts sub-plan (step 2). Types
+marked * are defined in the sources named in section 5.
+
+| Method | Gate | Request payload | Response payload | Effect |
+|---|---|---|---|---|
+| `ping` | no | none | `PingReply` | Liveness and version |
+| `status` | no | optional `{"includeUsage": bool}` (absent = true) | `FleetStatus`* | Current fleet snapshot; `includeUsage:false` skips CPU and RAM sampling; adds `runningTasks` |
+| `start` | yes | none | none | Start the fleet |
+| `stop` | yes | none | none | Stop the fleet |
+| `pause` | yes | none | none | Pause provisioning |
+| `resume` | yes | none | none | Clear drain, resume tasks and fleet |
+| `drain` | yes | none | none | Start no new instances or task runs until `undrain`; ahead of a restart |
+| `undrain` | yes | none | none | Leave drain |
+| `cancel_tasks` | no | none | none | Cancel task runs in flight |
+| `delete_vm` | yes | `{"id": "<instance id>"}` | none | Delete one instance |
+| `pipeline_detail` | no | `{"id": "<vm id>"}` | `PipelineDetail`* or none | Live jobs and steps on one VM; no payload when none runs |
+| `pipeline_log` | no | `{"id", "jobID", "stepIndex"?}` | `PipelineLog`* or none | Output of a step, or the whole job when `stepIndex` is absent |
+| `requeue_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Requeue queued jobs for a forge |
+| `skip_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Mark queued jobs skipped |
+| `pin_queued_job` | yes | `{"id", "index"?}` | none | "Run next": pin a queued job (id or unambiguous prefix); `index` is its 0-based place among pinned jobs, last when absent |
+| `unpin_queued_job` | yes | `{"id"}` | none | Clear a pin |
+| `replace_token` | yes | `{"pat": "..."}` | none | Swap the GitHub PAT in memory; the caller already stored it in the Keychain |
+| `replace_gitea_token` | yes | `{"token": "..."}` | none | Legacy alias; routes to account `gitea` |
+| `replace_forgejo_token` | yes | `{"token": "..."}` | none | Legacy alias; routes to account `forgejo` |
+| `replace_account_token` | yes | `{"account", "token"}` | none | Swap one account's token |
+| `reload_config` | yes | none | none | Reload `config.yaml`: routing-only edits apply live; scope, bounds, VM shape, images or accounts rebuild the engine. On failure the running engine keeps its config |
+| `logs` | no | none | array of log entries | The last 300 log entries |
+| `bench_start` | yes | `BenchmarkOptions`* | `{"runID": "..."}` | Start a benchmark in the background; answers at once |
+| `bench_status` | no | optional `{"runID"?}` (absent = most recent) | `BenchmarkRunStatus`* (ISO 8601 dates) | Progress, partial results, final report |
+| `bench_cancel` | no | optional `{"runID"?}` | none | Cancel a run; it still removes what it created |
+| `healing_status` | no | none | `HealingSnapshot`* | Healing policy and journal |
+| `healing_approve` | yes | `{"id": "<event id>"}` | none | Carry out a fix waiting for approval |
+| `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event |
+| `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
+
+Special cases:
+- **No engine** (a rebuild failed): `cancel_tasks`, `drain`, `undrain` and `resume` still succeed when the task scheduler exists. `status` succeeds only
+  while a task is running, answering `running:false` with a `startup` alert. Every other method answers
+  `error: "no engine (rebuild failed) — fix the config and edit again"`.
+- **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
+  `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
+  `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
+  `host`, `capacityByRuntime`, `healing`.
+
+## 5. Where each payload type is defined
+| Type | Source |
+|---|---|
+| `RPCRequest`, `RPCResponse`, `PingReply`, `TokenReplaceRequest` and the token variants | `Fleet/RPC/RPC.swift` |
+| `StatusRequest`, `VMDeleteRequest`, `PipelineLogRequest`, `QueuedJobRequest`, `ForgeJobsRequest`, `HealingEventRequest`, `BenchStartReply`, `BenchStatusRequest` | `Fleet/Daemon/Daemon+Requests.swift` |
+| `FleetStatus`, `FleetStatusAlert` | `Fleet/FleetStatus.swift` |
+| `VMRecord` | `Fleet/VMRecord.swift` |
+| `PipelineDetail`, `PipelineLog` | `Forges/Pipeline/` |
+| `BenchmarkOptions`, `BenchmarkRunStatus` | `Benchmarks/` |
+| `HealingSnapshot` | `Fleet/Healing/HealingSnapshot.swift` |
+| `TelemetryStatus` | `Telemetry/` |
+
+## 6. Errors
+| Situation | Response |
+|---|---|
+| Unknown method, bad JSON, bad envelope | `{id:-1, ok:false, error:"undecodable request"}` |
+| Known method, malformed payload | `ok:false` with a hint such as `expected {"id": "..."}` (payload decode failure is logged server-side) |
+| Operation failed | `ok:false`, `error` is the error's localized description (for example `reload failed: ...`, `restart failed: ...`) |
+| Benchmark run unknown or none running | `ok:false`, error contains `no benchmark run` (clients treat `bench_cancel` with this text as "nothing to cancel") |
+| Handler exceeded 120 s | `ok:false`, `daemon timed out handling <method>` |
+| Server cannot answer (limits in section 1) | Connection closed with no bytes; clients report a timeout or connection failure |
+
+Client-side errors (not on the wire): socket missing ("is `kinhin daemon` running?"), path too long, timeout, response too large.
+
+## 7. Behavior notes a port must keep
+- Mutating methods are serialized in arrival order through one gate; `reload_config` holds the gate while it swaps the engine, so an overlapping mutation can
+  never act on a detached engine.
+- A timed-out request is **not cancelled**: stop, token swaps and deletes run to completion; only the late reply is discarded.
+- `status` with no payload samples usage exactly as the first protocol version did; clients that omit the payload must keep working.
+- `resume` also clears a drain, even one whose waiter has gone.
+- `pipeline_detail` and `pipeline_log` answer `ok:true` with no payload when there is nothing to show; that is not an error.
+- Token methods carry secrets in the payload. They are never logged; the socket's `0600` mode and the uid check are the only protection, which is why the
+  transport must not be widened without an authentication scheme ([plan R6](plans/rust-flutter/research/README.md)).
+
+## 8. Conformance checklist for another implementation
+A new daemon or client passes when, against a temporary support directory:
+1. `ping` returns `pong`, `protocol` 1 and a version, and a client with a 2 s deadline treats it as alive.
+2. Every method in section 4 gives the documented payload shape and `ok` value, including the no-payload cases and the no-engine cases.
+3. Unknown methods and malformed envelopes return `id:-1` and `undecodable request`; malformed payloads return the documented hint.
+4. The 32-connection, 10 s request, 1 MB request and 120 s handler limits behave as in section 1.
+5. A stale socket is replaced; a live socket, symlink or foreign file is refused; the directory and socket modes are `0700` and `0600`; a foreign uid is dropped.
+6. A second daemon on the same directory fails on the lock.
+7. Dates, base64 payloads, omitted optionals and `protocol` key naming round-trip with the Swift client and daemon in both directions.
+8. Mutations are serialized; `reload_config` failure leaves the running engine and its config unchanged.

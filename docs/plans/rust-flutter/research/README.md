@@ -1,0 +1,22 @@
+# Research index
+
+> Time-boxed research that can change the [plan](../README.md). Each item produces one decision record in this folder (question, options, method,
+> evidence, decision, consequences). No production code; spikes are throwaway and their measurements are committed.
+
+| # | Question | Resolves | Status |
+|---|---|---|---|
+| R1 | Rust or Go for the core (fake `Runtime`, Windows named pipe, Hyper-V/WSL2 call in each) | [README open question](../README.md#9-risks-and-open-questions), gate G1 | Not started |
+| R2 | Is Flutter desktop good enough: tray on three OSes, Wayland, multi-window, login item, a11y, RTL, memory and startup versus SwiftUI | [10](../10-flutter-app.md) step 1 | Not started |
+| R3 | Helper transport (stdio versus XPC) and Keychain "Always Allow" behavior with a Rust daemon plus helper | [09](../09-macos-helper.md) | Not started |
+| R4 | Rust YAML crate that preserves comments and order like Yams, against the 40 YAML fixtures in `Tests/`, `examples/`, `templates/` | [03](../03-core-config-state.md) step 5 | Not started |
+| R5 | Can Swift record deterministic traces for shadow diffs | [02](../02-workspace-harness.md) step 4, [06](../06-fleet-engine.md) | **Partial, see below** |
+| R6 | Remote and Windows RPC security model | [14](../14-windows-host.md), [06](../06-fleet-engine.md) | Not started |
+| R7 | Linux and Windows provider matrix | [13](../13-linux-host.md), [14](../14-windows-host.md) | Not started |
+| R8 | Packaging and signing logistics and lead times | [11](../11-packaging-release.md) | Not started |
+| R9 | Which forges, runtimes and OS versions users actually run (opt-in telemetry, beta feedback) | porting order in [04](../04-forges.md), [05](../05-runtimes-images.md) | Not started |
+
+## R5 partial finding (from reading the code, 2026-12-18)
+`Sources/KinhinKit/Fleet` has about 132 direct uses of `Date()`, `ContinuousClock`, `Task.sleep`, random or `UUID()`, and only about 5 injected clock
+parameters. `ScalePlan.swift` calls `Date()` directly. Consequence: a trace must record the "now" value (and any random or UUID) with every decision, and
+the Rust port must take time as an explicit input, not read the clock. Shadow diffs compare decisions given recorded time, never wall-clock behavior.
+Remaining work for R5: list every nondeterministic input per reconcile tick and prototype the recorder.

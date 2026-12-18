@@ -26,7 +26,7 @@ Make every interface a second implementation must match explicit, versioned and 
 - **CLI:** every command and its `--json` output captured under `scripts/golden`.
 
 ## Work breakdown
-1. Inventory RPC methods and payload types into `docs/rpc-protocol.md`. Exit: a reviewer can implement a client from the doc. Test: contract suite step 4.
+1. Inventory RPC methods and payload types into [docs/rpc-protocol.md](../../rpc-protocol.md) (first draft written; remaining work is the payload JSON Schemas). Exit: a reviewer can implement a client from the doc. Test: contract suite step 4.
 2. Export JSON Schema for `config.yaml` from Swift (`ConfigSchema`), check it in. Exit: schema validates every fixture config in `Tests/` and `examples/`. Test: schema-vs-loader parity test.
 3. Document on-disk state formats in `docs/state-format.md`, with sample files. Exit: samples round-trip through the Swift loader. Test: round-trip test.
 4. Build the contract suite: a runner that exercises every RPC method against a daemon started from a temp state directory. Exit: green on the Swift daemon. Test: the suite itself, in `scripts/check.sh`.
