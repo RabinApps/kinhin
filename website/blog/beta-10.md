@@ -1,4 +1,5 @@
 ---
+date: "2026-12-18"
 title: "Beta 10: strict isolation by default, Linux support, and sandbox users for tasks"
 description: The tenth public beta of kinhin, the mindful CI for your Mac and Linux. What is new in beta 10, the breaking changes to check before you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false

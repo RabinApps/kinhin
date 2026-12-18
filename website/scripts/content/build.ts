@@ -17,6 +17,7 @@ import { outsideFences, stripVue } from './fences.ts'
 import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
+import { BLOG_LIST_MARKER, blogList, type BlogPost } from './blog.ts'
 import { drawDiagram } from './diagrams/index.ts'
 import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
@@ -43,7 +44,10 @@ export interface PageMeta {
   date?: string
 }
 
-const sources = collect(root)
+// A blog post with `draft: true` is neither built nor listed on the blog index, so it is dropped before any route is made.
+const sources = collect(root).filter(
+  ({ src, route }) => !(route.startsWith('blog/') && parseFrontmatter(readFileSync(path.join(root, src), 'utf8')).data.draft === true),
+)
 const routes = new Map(sources.map((s) => [s.src, s.route]))
 const routeSet = new Set(sources.map((s) => '/' + s.route))
 const ctx: LinkContext = { root, routes, ref, origin: siteURL }
@@ -155,6 +159,25 @@ mkdirSync(path.join(out, 'md'), { recursive: true })
 rmSync(path.join(publicDir, '_docs'), { recursive: true, force: true })
 
 const errors: string[] = []
+
+// The blog index lists its posts from their own frontmatter (title, description and date), newest first.
+const blogPosts: BlogPost[] = []
+const postDate = new Map<string, string>()
+for (const { src, route } of sources) {
+  if (!route.startsWith('blog/')) continue
+  const { data } = parseFrontmatter(readFileSync(path.join(root, src), 'utf8'))
+  const post: BlogPost = {
+    slug: route.slice('blog/'.length),
+    title: String(data.title ?? ''),
+    description: String(data.description ?? ''),
+    date: String(data.date ?? ''),
+  }
+  if (!post.title || !post.description || !/^\d{4}-\d{2}-\d{2}$/.test(post.date)) {
+    errors.push(`${src}: a blog post needs a title, a description and a date written as "YYYY-MM-DD" in quotes`)
+  }
+  blogPosts.push(post)
+  postDate.set(route, post.date)
+}
 /** `[text](/page#anchor)` links, checked against the rendered headings once every page is built. */
 const anchorLinks: { from: string; route: string; id: string }[] = []
 const idsByRoute = new Map<string, Set<string>>()
@@ -167,7 +190,11 @@ let home: Record<string, unknown> | undefined
 for (const { src, route } of sources) {
   const raw = readFileSync(path.join(root, src), 'utf8')
   const { data, content: written } = parseFrontmatter(raw)
-  const content = includeDiagrams(written, src, path.join(root, 'website', 'diagrams'), errors)
+  let content = includeDiagrams(written, src, path.join(root, 'website', 'diagrams'), errors)
+  if (route === 'blog') {
+    if (!content.includes(BLOG_LIST_MARKER)) errors.push(`${src}: no ${BLOG_LIST_MARKER} marker where the list of posts goes`)
+    content = content.replace(BLOG_LIST_MARKER, blogList(blogPosts))
+  }
   if (route === '') {
     home = { ...data, ...parseHome(content, data) }
     // The home page is composed in React; its markdown copy is built from the same data below.
@@ -180,7 +207,7 @@ for (const { src, route } of sources) {
   if (h1) body = body.replace(/^#[ \t]+.+\n+/m, '')
   // A release snapshot shows no platform badges: the facts are about the current kinhin, and older ones had no Linux build.
   const platform = platformsFor(route, snapshot ? {} : platforms)
-  const meta: PageMeta = { route, src, title, description, headings, platform: platform.page }
+  const meta: PageMeta = { route, src, title, description, headings, platform: platform.page, ...(postDate.has(route) ? { date: postDate.get(route) } : {}) }
   pages.push(meta)
   const tree = await toHast(body.trim() + '\n', { where: src, onDiagramError: (m) => errors.push(m) })
   idsByRoute.set(route, collectIds(tree))
@@ -228,17 +255,6 @@ for (const a of anchorLinks) {
 
 // Every platform fact must name a page, or a heading on it, that exists.
 errors.push(...unknownPlatformKeys(platforms, new Map(pages.map((p) => [p.route, new Set(p.headings.map((h) => h.id).filter((id) => idsByRoute.get(p.route)?.has(id)))]))))
-
-// Blog post dates live in the hand-written blog index; the manifest carries them for structured data.
-const blogIndex = sources.find((x) => x.route === 'blog')
-if (blogIndex) {
-  const text = readFileSync(path.join(root, blogIndex.src), 'utf8')
-  for (const [, when, route] of text.matchAll(/^- \*\*([A-Z][a-z]+ \d{1,2}, \d{4}):\s*\[[^\]]*\]\(\/(blog\/[^)#]+)\)/gm)) {
-    const d = new Date(`${when} 12:00:00 UTC`)
-    const page = pages.find((x) => x.route === route)
-    if (page && !Number.isNaN(d.getTime())) page.date = d.toISOString().slice(0, 10)
-  }
-}
 
 const flat: { text: string; link: string }[] = []
 const walk = (items: SidebarItem[]): void => {

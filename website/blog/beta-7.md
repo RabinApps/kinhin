@@ -1,4 +1,5 @@
 ---
+date: "2026-11-18"
 title: "Beta 7: a redesigned app, storage on any volume, and several alert webhooks"
 description: The seventh public beta of kinhin, the mindful CI for your Mac. What is new in beta 7, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false
