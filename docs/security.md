@@ -109,9 +109,11 @@ A runtime install you approve in
   them ([Isolation](isolation.md#forges-strict-refuses)). Under `shared` or `none`, use them only for code you trust.
 - **The task sandbox hides your home folder, other volumes and shared temp folders, not the whole Mac**, and its denial of git hooks can be bypassed by renaming `.git` inside the task's `work/` directory, so never run git from outside on anything a task touched ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **A sandboxed task that runs as your user can read other processes' environment variables and arguments**, for your other programs such as `node`, Python and Homebrew tools (system binaries hide their variables). A concurrent task's `env`, tokens your programs inherited (the shell you start `kinhin task run` from without a daemon included), and the registration token a [host-route runner](isolation.md#ci-jobs-on-host-routes) takes as an argument while it registers are readable this way, and `network:` hosts give it somewhere to send them. `srt` offers no setting that closes this. `kinhin` and the app hide their own environment; the programs they start do not. A task's `secrets` are not exposed like this: each is an owner-only [file](tasks.md#secrets) in the run's own directory, removed after the run, and kinhin puts no value in a variable or an argument. A task whose script does is exposed again. `isolation: strict` with `runtime: sandboxed` runs the task as a [separate macOS user](isolation.md#a-separate-macos-user), which closes this.
-- **A sandboxed task that runs as your user can ask your launchd session** for its services and `launchctl setenv`
-  variables, start an agent that is already loaded, and disable your agents, which outlasts the run
-  ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **A sandboxed task that runs as your user with the `xcode` profile can ask your launchd session** for its services
+  and `launchctl setenv` variables, start an agent that is already loaded, disable your agents and remove a loaded one that is not
+  running. kinhin [puts back](isolation.md#what-kinhin-puts-back-after-an-xcode-run) what it can of what was disabled or
+  removed when the run ends, not what was read or started. `xcodebuild` needs that connection. `generic` and `node` runs start
+  [without it](isolation.md#a-run-without-launchd) ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **`network:` hosts are checked by name, not by what is sent to them.** Inside a tunnel (every `https:` address) the sandbox's
   proxy sees no request, so a server you allow that also serves other names, such as a shared CDN, can be asked for those.
 - **Sandboxed tasks can leave each other a message in POSIX shared memory.** `srt` allows it, and macOS gives kinhin no way
@@ -133,11 +135,11 @@ A runtime install you approve in
 - **Softnet alone leaves this Mac's ports reachable.** With `tart_softnet: true` under `shared` or `none`, a job can
   connect to any port on the Mac through the VM's gateway, and send it multicast. `strict` VMs are cut off from multicast
   and from every port but DNS and DHCP.
-- **Isolation is only partly verified against hostile jobs.** The task sandbox (also as a sandbox user),
+- **Some attacks on isolation succeed, and not everything was attacked.** The task sandbox (also as a sandbox user),
   `runner_sandbox`, strict Apple containers, the Docker firewall (in Docker Desktop's Linux VM and an Ubuntu VM, not on a physical Linux host), Docker tasks,
   a strict Tart VM's reach to this Mac and to a second VM, and several runners in one macOS 26.6.2 or Ubuntu VM were
-  attacked live for this release, on one Mac and in guests on it. Host routes, real forges or agents, and other devices
-  on the LAN were not ([Isolation](isolation.md#what-is-verified)).
+  attacked live for this release, on one Mac and in guests on it; the attacks that succeed are listed. Host routes, real forges or agents, and other
+  devices on the LAN were not attacked ([Isolation](isolation.md#what-is-verified)).
 - **The mise installer is not checksum-verified** in Linux image bakes (`mise.run` publishes no digest to pin).
 - **The host-kernel and hypervisor boundary is only partly verifiable from inside a guest.** The hostile suite checks, as
   a root job, that a `strict` container cannot load a kernel module, open or `mknod` a host-memory or host-disk device

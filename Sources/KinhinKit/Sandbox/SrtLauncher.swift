@@ -14,14 +14,65 @@ public struct SrtLauncher: Sendable {
     let host: SandboxHost
     /// The caller's environment, filtered by the policy's allow-list.
     let callerEnvironment: [String: String]
+    /// A program that answers `sandbox detach` (`SandboxDetach`), through which a `generic` or `node` run starts
+    /// without a connection to `launchd`. Nil starts every run attached.
+    let detachHelper: String?
+    /// The person a detached run belongs to: without `launchd` no program can look the account up. Nil asks the
+    /// system, and only for a run that detaches.
+    let identity: Identity?
+
+    /// What a detached run is told about its user, in place of the lookups that need `launchd`.
+    public struct Identity: Sendable, Equatable {
+        public var user: String
+        public var fullName: String
+        public var host: String
+
+        public init(user: String, fullName: String, host: String) {
+            self.user = user
+            self.fullName = fullName
+            self.host = host
+        }
+
+        public static func current() -> Identity {
+            var buffer = [CChar](repeating: 0, count: 256)
+            // Not `ProcessInfo.hostName`, which asks the network and can take seconds.
+            let named = gethostname(&buffer, buffer.count - 1) == 0
+            let host = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            return Identity(
+                user: NSUserName(), fullName: NSFullUserName(), host: named && !host.isEmpty ? host : "localhost")
+        }
+
+        /// A global git config naming the committer git would otherwise read from the account.
+        var gitConfig: Data {
+            func value(_ text: String) -> String {
+                let kept = text.filter { !$0.isNewline }
+                return "\""
+                    + kept.replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "\"", with: "\\\"") + "\""
+            }
+            // git refuses a name with no letter or digit in it.
+            let named = fullName.contains { $0.isLetter || $0.isNumber }
+            let name = named ? fullName : user
+            return Data("[user]\n\tname = \(value(name))\n\temail = \(value("\(user)@\(host)"))\n".utf8)
+        }
+    }
 
     public init(
         requirements: SandboxRequirements = SandboxRequirements(), host: SandboxHost = .current(),
-        callerEnvironment: [String: String] = ProcessInfo.processInfo.environment
+        callerEnvironment: [String: String] = ProcessInfo.processInfo.environment, detachHelper: String? = nil,
+        identity: Identity? = nil
     ) {
         self.requirements = requirements
         self.host = host
         self.callerEnvironment = callerEnvironment
+        self.detachHelper = detachHelper
+        self.identity = identity
+    }
+
+    /// Whether a run of `profile` starts through `detachHelper`. Not `xcode`: `xcodebuild` opens no project without
+    /// `launchd`. Not a sandbox user's run (`host.detached`), whose own script has already given `launchd` up.
+    func detaches(_ profile: SandboxProfile) -> Bool {
+        detachHelper != nil && profile != .xcode && !host.detached
     }
 
     /// A run's files and command line, not yet written anywhere.
@@ -33,6 +84,8 @@ public struct SrtLauncher: Sendable {
         /// Wrappers to put in `directory.shims`, executable.
         var shims: [Shim]
         var argv: [String]
+        /// The run's `~/.gitconfig`, for a run this launcher detaches.
+        var gitConfig: Data?
     }
 
     struct Shim: Sendable, Equatable {
@@ -66,6 +119,9 @@ public struct SrtLauncher: Sendable {
         if !secrets.isEmpty { try TaskSecretFiles.write(secrets, to: directory.secrets) }
         try Paths.writePrivateFile(plan.script, to: directory.script)
         try Paths.writePrivateFile(plan.supervisor, to: directory.supervisor)
+        if let gitConfig = plan.gitConfig {
+            try Paths.writePrivateFile(gitConfig, to: directory.home.appendingPathComponent(".gitconfig"))
+        }
         return Launch(argv: plan.argv, policy: plan.policy)
     }
 
@@ -94,6 +150,12 @@ public struct SrtLauncher: Sendable {
                 "export SWIFTPM_MODULECACHE_OVERRIDE=\(modules)",
             ]
         }
+        let detaches = detaches(profile)
+        let identity = detaches ? identity ?? .current() : nil
+        if let identity {
+            // `getpwuid` answers nothing without `launchd`; programs that fall back to these still get a name.
+            lines += ["export USER=\(Self.quoted(identity.user))", "export LOGNAME=\(Self.quoted(identity.user))"]
+        }
         for (name, value) in environment.sorted(by: { $0.key < $1.key }) {
             lines.append("export \(name)=\(Self.quoted(value))")
         }
@@ -109,7 +171,8 @@ public struct SrtLauncher: Sendable {
             policy: policy, settings: try SrtSettings(policy: policy, bwrapPath: bwrapPath).encoded(),
             script: Data((lines.joined(separator: "\n") + "\n").utf8), supervisor: Data(Self.supervisorScript.utf8),
             shims: shims,
-            argv: argv(tools: tools, policy: policy, directory: directory))
+            argv: argv(tools: tools, policy: policy, directory: directory),
+            gitConfig: identity?.gitConfig)
     }
 
     /// `env -i` with the run's HOME and a PATH that has Node's directory (launchd's PATH does not, and `srt` starts
@@ -136,8 +199,17 @@ public struct SrtLauncher: Sendable {
         let command =
             "export TMPDIR=\(Self.quoted(directory.temporary.path)); cd \(Self.quoted(directory.work.path)) && "
             + "exec \(program) \(Self.quoted(directory.script.path))"
-        return argv + [tools.srt, "--settings", directory.settingsFile.path, "-c", command]
+        let run = argv + [tools.srt, "--settings", directory.settingsFile.path, "-c", command]
+        guard let detachHelper, detaches(policy.profile) else { return run }
+        // Before `env`, so `srt`, its proxy and the run all start without a bootstrap port. The shell in between
+        // checks that, outside the sandbox, where `launchctl` is known to answer a process that has one.
+        return [detachHelper] + SandboxDetach.arguments + ["/bin/sh", "-c", Self.launchdGuard, "sh"] + run
     }
+
+    /// Nothing of a detached run goes on if `launchd` still answers it; otherwise the shell becomes its arguments.
+    static let launchdGuard =
+        "if /bin/launchctl managername >/dev/null 2>&1; then "
+        + "echo 'kinhin: the run can still reach launchd; nothing was run' >&2; exit 98; fi; exec \"$@\""
 
     /// Runs the script in its own process group and ends the whole group when told to stop or when the script ends.
     /// `srt` passes SIGTERM only to its direct child, so without this a script's own children would outlive a

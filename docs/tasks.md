@@ -52,7 +52,7 @@ tasks:
 | `schedule` | `cron:` (five fields) with an optional IANA `timezone:`, or `every: 6h` (at least `1m`). Leave it out for a task you start by hand. | none |
 | `isolation` | `strict`, `shared` or `none`; see [where a task runs](#where-a-task-runs). | `strict` |
 | `runtime` | `tart`, `container`, `sandboxed` (under `strict` it needs the [sandbox users](isolation.md#a-separate-macos-user)) or [`docker`](#docker-runs) (on a Mac only with `isolation: shared`). | see below |
-| `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. | `generic` |
+| `profile` | Sandbox permissions: `generic`, `node` or `xcode`. Only used in the sandbox. On a Mac, under `generic` and `node`, [user lookups and `ssh` do not work](#sandboxed-runs). | `generic` |
 | `image` | Image for the VM or container. Needs `runtime` set to `tart`, `container` or `docker`. | `tart`: the top-level `image:` |
 | `timeout` | Stop the run after this long (`1s` to `7d`). | `1h` |
 | `retries` | Extra attempts after a failed one (0 to 10). | `0` |
@@ -333,8 +333,20 @@ It first copies Node, ripgrep and `srt` into `/usr/local` where the sandbox user
 commands above are then optional), creates hidden users and a sudoers rule, copies the `kinhin` you ran to
 `/private/var/kinhin-sandbox/bin` and adds a line per user to `/etc/passwd`. If `kinhin sandbox status` says the users
 were installed by an older build, run `setup` again. These runs have no connection to `launchd`, so `launchctl` and `open` do not work in them. With
-`profile: xcode`, `xcodebuild` runs with device lookup switched off. See
+`profile: xcode`, SwiftPM builds work but `xcodebuild` opens no project (seen on macOS 27.2 with Xcode 27.2). See
 [A separate macOS user](isolation.md#a-separate-macos-user).
+
+A `shared` sandboxed task with the `generic` or `node` profile also runs without a connection to `launchd`, so the
+task cannot ask your login session anything. Nothing in such a run can look your account up:
+
+- `whoami` and `id -un` print a number, and Node's `os.userInfo()` throws. `USER` and `LOGNAME` are set; read those.
+- `ssh` refuses to start (`No user exists for uid …`), so clone and push over HTTPS, with the host in `network:`.
+- `git commit` works without setting an identity: the run's own `~/.gitconfig` names you and `user@hostname`. A
+  repository's own config still wins.
+
+A run that ends with exit 98 and `kinhin: the run can still reach launchd; nothing was run` was stopped before your
+command started, because `launchd` still answered. The `xcode` profile keeps the connection, which `xcodebuild` needs,
+so use it only for code you trust. See [A run without launchd](isolation.md#a-run-without-launchd).
 
 ### Sandboxed runs on Linux
 

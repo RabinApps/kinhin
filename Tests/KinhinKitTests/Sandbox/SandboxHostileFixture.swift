@@ -10,6 +10,8 @@ struct SandboxHostileFixture {
     let base: URL
     let requirements: SandboxRequirements
     let tools: SandboxRequirements.Tools
+    /// The built `kinhin`, through which `generic` and `node` runs give up `launchd`, as the product's do.
+    let detachHelper: String
 
     /// Skips the test unless the pinned `srt`, Node and ripgrep are installed (`KINHIN_SRT` names an `srt` that is
     /// not on PATH).
@@ -22,6 +24,12 @@ struct SandboxHostileFixture {
         let (checks, found) = try await requirements.probe()
         guard let found else { throw XCTSkip("sandbox requirements not installed: \(checks)") }
         tools = found
+        let kinhin = Bundle(for: SandboxHostileLiveTests.self).bundleURL.deletingLastPathComponent()
+            .appendingPathComponent("kinhin")
+        guard FileManager.default.isExecutableFile(atPath: kinhin.path) else {
+            throw XCTSkip("kinhin is not built beside the tests (swift build)")
+        }
+        detachHelper = kinhin.path
         // Short: a Unix socket path holds about 100 bytes.
         base = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kh-\(UUID().uuidString.prefix(8))", isDirectory: true)
@@ -47,30 +55,37 @@ struct SandboxHostileFixture {
 
     func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: url(path).path) }
 
-    var executor: SandboxTaskExecutor {
+    var executor: SandboxTaskExecutor { executor(launchd: nil) }
+
+    /// `launchd` puts the login session back after a run that kept its connection, as the product's does.
+    func executor(launchd: SandboxLaunchdKeeper?) -> SandboxTaskExecutor {
         let host = SandboxHost(
             home: url("home").path, darwinTemp: url("darwin-T").path, darwinCache: url("darwin-C").path,
             supportDirectory: url("home/support").path, host: .macOS())
         return SandboxTaskExecutor(
-            launcher: SrtLauncher(requirements: requirements, host: host), workRoot: url("work"))
+            launcher: SrtLauncher(requirements: requirements, host: host, detachHelper: detachHelper),
+            workRoot: url("work"), launchd: launchd)
     }
 
     func start(
         _ script: String, id: String = "attacker", profile: SandboxProfile = .generic, network: [String] = [],
-        environment: [String: String] = [:], secrets: [String: String] = [:], allowRead: [String] = []
+        environment: [String: String] = [:], secrets: [String: String] = [:], allowRead: [String] = [],
+        launchd: SandboxLaunchdKeeper? = nil
     ) async throws -> any TaskExecution {
         let task = TaskDefinition(
             name: id, run: script, isolation: .shared, network: network, profile: profile, allowRead: allowRead)
-        return try await executor.start(
+        return try await executor(launchd: launchd).start(
             TaskExecutionRequest(task: task, runID: id, attempt: 1, environment: environment, secrets: secrets))
     }
 
     /// Runs `script` as one sandboxed task and returns its output once its directory is gone.
     func attack(
-        _ script: String, profile: SandboxProfile = .generic, network: [String] = [], allowRead: [String] = []
+        _ script: String, profile: SandboxProfile = .generic, network: [String] = [], allowRead: [String] = [],
+        launchd: SandboxLaunchdKeeper? = nil
     ) async throws -> String {
         let execution = try await start(
-            "echo ATTACK-RAN\n\(script)\nexit 0", profile: profile, network: network, allowRead: allowRead)
+            "echo ATTACK-RAN\n\(script)\nexit 0", profile: profile, network: network, allowRead: allowRead,
+            launchd: launchd)
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()

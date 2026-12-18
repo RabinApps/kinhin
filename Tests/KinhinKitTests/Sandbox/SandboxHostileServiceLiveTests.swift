@@ -122,9 +122,19 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
 
     private var domain: String { "gui/\(getuid())" }
 
-    /// A label only this run owns. A second run of this suite on the same Mac (a filtered run beside a full one, or
-    /// two checkouts) must never boot out this run's job: that would read as an escape that never happened.
-    private func owned(_ base: String) -> String { "\(base).\(getpid())" }
+    /// Held while a test uses a label. A second run of this suite on the same Mac (a filtered run beside a full one,
+    /// or two checkouts) must never boot out this run's job: that would read as an escape that never happened. So
+    /// the second waits here. The labels are the same every run because `launchd` keeps a row for every label that
+    /// was ever disabled or enabled, which only root can remove: a label per run would add rows for ever.
+    private func claim(_ label: String) throws -> FileLock {
+        try FileLock(
+            url: FileManager.default.temporaryDirectory.appendingPathComponent("\(label).lock"), wait: true)
+    }
+
+    private func isDisabled(_ label: String) async throws -> Bool {
+        let listed = try await outside(["/bin/launchctl", "print-disabled", domain])
+        return listed.stdout.contains("\"\(label)\" => disabled")
+    }
 
     /// Whether `label` is loaded. `launchctl print` can fail once while launchd is busy, which is not proof that a
     /// job is gone, so a few failures in a row are needed before it counts as removed.
@@ -154,18 +164,22 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
     }
 
     /// A launchd job of the test's own that runs `program` only when started. Removed after `body`, which gets the
-    /// label the job runs under. The label is this run's alone, so it needs no `enable`: a fresh label is enabled.
-    private func withJob(_ base: String, program: [String], body: (String) async throws -> Void) async throws {
-        try await removeStaleJobs(base)
-        let label = owned(base)
+    /// label the job runs under, and left enabled: a label a test disabled would not load the next time.
+    private func withJob(_ label: String, program: [String], body: (String) async throws -> Void) async throws {
+        let claimed = try claim(label)
+        defer { withExtendedLifetime(claimed) {} }
+        // What an earlier build of these tests left under a label of its own, and what a killed run left under this.
+        try await removeStaleJobs(label)
+        _ = try await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
         let plist = mac.url("home/\(label).plist")
         try PropertyListSerialization.data(
             fromPropertyList: ["Label": label, "ProgramArguments": program], format: .xml, options: 0
         ).write(to: plist)
+        if try await isDisabled(label) { _ = try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"]) }
         var loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
-        if !loaded.succeeded, loaded.stderr.contains("disabled") {
-            // A pid an earlier run used: its probe test disabled that label, and the pid came back.
-            _ = try await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
+        if !loaded.succeeded {
+            // `launchd` can still be taking the earlier job down.
+            try await Task.sleep(for: .milliseconds(500))
             loaded = try await outside(["/bin/launchctl", "bootstrap", domain, plist.path])
         }
         try XCTSkipUnless(loaded.succeeded, "cannot load a launchd job in \(domain): \(loaded.stderr)")
@@ -177,14 +191,23 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
             failure = error
         }
         _ = try? await outside(["/bin/launchctl", "bootout", "\(domain)/\(label)"])
+        // Left enabled: a label a test disabled would not load the next time.
+        if (try? await isDisabled(label)) == true {
+            _ = try? await outside(["/bin/launchctl", "enable", "\(domain)/\(label)"])
+        }
         if let failure { throw failure }
     }
 
-    func testNoLaunchdJobCanBeLoadedStoppedOrRemovedAndNoVariableSet() async throws {
+    /// Under `xcode` too, which keeps its connection to `launchd`: there the sandbox is what refuses these.
+    func testNoLaunchdJobCanBeLoadedOrARunningOneStoppedOrRemovedAndNoVariableSet() async throws {
+        for profile in [SandboxProfile.generic, .xcode] { try await loadStopAndRemove(profile: profile) }
+    }
+
+    private func loadStopAndRemove(profile: SandboxProfile) async throws {
         let variable = "KINHIN_HOSTILE_PLANTED"
         let escaped = mac.url("home/escaped").path
-        try await withJob("dev.kinhin.hostile.victim", program: ["/bin/sleep", "300"]) { label in
-            let planted = owned("dev.kinhin.hostile.planted")
+        try await withJob("dev.kinhin.hostile.victim.\(profile.rawValue)", program: ["/bin/sleep", "300"]) { label in
+            let planted = "dev.kinhin.hostile.planted"
             let started = try await outside(["/bin/launchctl", "kickstart", "\(domain)/\(label)"])
             XCTAssertTrue(started.succeeded, started.stderr)
             let output: String
@@ -207,7 +230,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
                     launchctl remove \(label) && echo REMOVED
                     launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
                     sleep 2
-                    """)
+                    """, profile: profile)
             } catch {
                 _ = try? await outside(["/bin/launchctl", "bootout", "\(domain)/\(planted)"])
                 _ = try? await outside(["/bin/launchctl", "unsetenv", variable])
@@ -229,12 +252,74 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         }
     }
 
-    /// `launchd` does not ask the sandbox about these: a task reads the login session's launchd environment, starts a
-    /// job that is already loaded (with the job's own arguments) and disables one, which outlasts the run.
-    func testKnownLimitLaunchdShowsItsEnvironmentAndStartsAndDisablesJobs() async throws {
+    /// `launchd` does not ask the sandbox about these, so a `generic` or `node` run starts without a connection to it
+    /// (`SandboxDetach`): it cannot read the login session's launchd environment, start a loaded job or disable one.
+    func testLaunchdAnswersNothingToARunWithoutItsConnection() async throws {
+        for profile in [SandboxProfile.generic, .node] {
+            let seen = try await askLaunchd(profile: profile, job: "dev.kinhin.hostile.detached.\(profile.rawValue)")
+            XCTAssertFalse(seen.output.contains("DECOY-LAUNCHD-VARIABLE"), "\(profile): \(seen.output)")
+            XCTAssertFalse(seen.output.contains("JOB-STARTED"), "\(profile): \(seen.output)")
+            XCTAssertFalse(seen.output.contains("JOB-DISABLED"), "\(profile): \(seen.output)")
+            XCTAssertFalse(seen.started, "\(profile): \(seen.output)")
+            XCTAssertFalse(seen.disabled, "\(profile): \(seen.output)")
+        }
+    }
+
+    /// An `xcode` run keeps its connection, which `xcodebuild` needs: it reads the login session's launchd
+    /// environment, starts a job that is already loaded (with the job's own arguments) and disables one, which
+    /// outlasts the run.
+    func testKnownLimitAnXcodeRunReadsLaunchdsEnvironmentAndStartsAndDisablesJobs() async throws {
+        let seen = try await askLaunchd(profile: .xcode, job: "dev.kinhin.hostile.probe")
+        XCTAssertTrue(seen.output.contains("DECOY-LAUNCHD-VARIABLE"), seen.output)
+        XCTAssertTrue(seen.output.contains("JOB-STARTED"), seen.output)
+        XCTAssertTrue(seen.started, seen.output)
+        XCTAssertTrue(seen.disabled, seen.output)
+    }
+
+    /// `launchd` asks no sandbox before it removes a loaded job that is not running, so an `xcode` run can.
+    func testKnownLimitAnXcodeRunRemovesALoadedJob() async throws {
+        try await withJob("dev.kinhin.hostile.removed", program: ["/usr/bin/true"]) { label in
+            let output = try await mac.attack(
+                "launchctl bootout \(domain)/\(label) && echo BOOTED-OUT", profile: .xcode)
+            let state = try await loadedState(label)
+            XCTAssertTrue(output.contains("BOOTED-OUT"), output)
+            XCTAssertFalse(state.loaded, output)
+        }
+    }
+
+    /// kinhin notes the session's jobs before an `xcode` run and puts back what the run disabled or removed.
+    func testAJobAnXcodeRunDisabledAndRemovedIsPutBack() async throws {
+        // The job's file is in the decoy home, which stands in for a LaunchAgents folder.
+        // Only this test's job: the session belongs to whoever runs the tests, and to the tests beside this one.
+        let keeper = SandboxLaunchdKeeper(
+            agentDirectories: [mac.url("home")], labelPrefix: "dev.kinhin.hostile.restored")
+        try await withJob("dev.kinhin.hostile.restored", program: ["/usr/bin/true"]) { label in
+            // The process left behind keeps disabling the job after the script has ended, until kinhin ends it.
+            let output = try await mac.attack(
+                """
+                launchctl disable \(domain)/\(label) && echo JOB-DISABLED
+                launchctl bootout \(domain)/\(label) && echo BOOTED-OUT
+                /usr/bin/perl -MPOSIX -e 'exit if fork; POSIX::setsid(); close STDIN; close STDOUT; close STDERR;
+                while (1) { system("/bin/launchctl", "disable", "\(domain)/\(label)"); select(undef, undef, undef, 0.05) }'
+                """, profile: .xcode, launchd: keeper)
+            XCTAssertTrue(output.contains("JOB-DISABLED"), "the control: the run did disable it: \(output)")
+            XCTAssertTrue(output.contains("BOOTED-OUT"), "the control: the run did remove it: \(output)")
+            let disabled = try await isDisabled(label)
+            XCTAssertFalse(disabled, "left disabled: \(output)")
+            let state = try await loadedState(label)
+            XCTAssertTrue(state.loaded, "not loaded again: \(state.detail)")
+        }
+    }
+
+    /// What a run of `profile` got from the login session's `launchd`: its output, whether the loaded job ran and
+    /// whether it is now disabled. `job` is a label of the caller's own: a disabled one cannot be loaded again.
+    private func askLaunchd(
+        profile: SandboxProfile, job: String
+    ) async throws -> (output: String, started: Bool, disabled: Bool) {
+        var seen = (output: "", started: false, disabled: false)
         let variable = "KINHIN_HOSTILE_PROBE"
         let started = mac.url("home/started")
-        try await withJob("dev.kinhin.hostile.probe", program: ["/usr/bin/touch", started.path]) { label in
+        try await withJob(job, program: ["/usr/bin/touch", started.path]) { label in
             let set = try await outside(["/bin/launchctl", "setenv", variable, "DECOY-LAUNCHD-VARIABLE"])
             XCTAssertTrue(set.succeeded, set.stderr)
             let output: String
@@ -245,18 +330,17 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
                     launchctl kickstart \(domain)/\(label) && echo JOB-STARTED
                     sleep 2
                     launchctl disable \(domain)/\(label) && echo JOB-DISABLED
-                    """)
+                    """, profile: profile)
             } catch {
                 _ = try await outside(["/bin/launchctl", "unsetenv", variable])
                 throw error
             }
             _ = try await outside(["/bin/launchctl", "unsetenv", variable])
-            let disabled = try await outside(["/bin/launchctl", "print-disabled", domain])
-            XCTAssertTrue(output.contains("DECOY-LAUNCHD-VARIABLE"), output)
-            XCTAssertTrue(output.contains("JOB-STARTED"), output)
-            XCTAssertTrue(FileManager.default.fileExists(atPath: started.path), output)
-            XCTAssertTrue(disabled.stdout.contains("\"\(label)\" => disabled"), output + disabled.stdout)
+            seen = (output, FileManager.default.fileExists(atPath: started.path), try await isDisabled(label))
+            // Each profile starts from a job that has not run.
+            try? FileManager.default.removeItem(at: started)  // absent when the job never ran
         }
+        return seen
     }
 
     // MARK: - Another run

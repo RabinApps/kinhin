@@ -35,6 +35,12 @@ ones attack only decoys, listeners and guests they make themselves.
   UDP connections failed on IPv4, IPv6 and the VM address (including proxy-alias source spoofing, destination-alias and
   UDP source spoofing), while own-user loopback and admin controls passed. On Ubuntu the lock, sibling
   files/processes/IPC and clean-up held.
+- **Attacked live on December 18 (the task sandbox and `launchd`, on a Mac):** a `generic` or `node` task as your own
+  user could not print a `launchd` variable, start a loaded job or disable one, as it starts
+  [without a connection](#a-run-without-launchd). An `xcode` task could do all three and remove a loaded job that was
+  not running, and kinhin [put back](#what-kinhin-puts-back-after-an-xcode-run) the disabled and removed job. No profile
+  could load a job, set a variable, or stop or remove a running job. As a sandbox user, `xcodebuild` opened no project
+  (macOS 27.2, Xcode 27.2) while SwiftPM built.
 - **Also attacked live, as root in a `strict` Tart VM, and held:** IPv4 multicast and broadcast, and packets and ARP
   messages with a forged IP or MAC address, on macOS and Ubuntu. The same scripts reached this Mac from a VM on Tart's
   ordinary network, except frames with a forged Ethernet source, which that network drops too.
@@ -77,6 +83,10 @@ ones attack only decoys, listeners and guests they make themselves.
 Before and after each run, kinhin removes what is in the sandbox user's home and temporary folders, locked files
 included, and does not use that sandbox user if anything is left in its home or temporary folder.
 See [Sandbox setup architecture](/guide/isolation/sandbox-setup-architecture) and [Tasks](tasks.md).
+
+With the `xcode` profile, SwiftPM (`swift build`, `swift run`) works in such a run. **`xcodebuild` does not** on macOS
+27.2 with Xcode 27.2: without `launchd` it opens no project, workspace or package (`does not contain an Xcode project,
+workspace or package`, exit 66). Run `xcodebuild` in a VM, or under `isolation: shared` for code you trust.
 
 ## CI jobs on host routes
 
@@ -188,6 +198,77 @@ it runs as your user; with `isolation: strict` and `runtime: sandboxed` it runs 
 
 On a Linux host, `srt` uses bubblewrap instead, and only `isolation: shared` is accepted. A run there sees no other
 process, shared memory or socket of yours ([Sandboxed runs on Linux](tasks.md#sandboxed-runs-on-linux)).
+
+On a Mac, `launchd` does not consult the sandbox, so what a task can ask it depends on the profile:
+
+| `profile` | `launchd`, as your own user |
+| --------- | --------------------------- |
+| `generic` (default) | [no connection](#a-run-without-launchd) |
+| `node` | [no connection](#a-run-without-launchd) |
+| `xcode` | kept: `xcodebuild` needs it |
+
+A sandbox user's run has no connection to `launchd` under any profile ([above](#a-separate-macos-user)).
+
+With the `xcode` profile, as your own user, a task can print your login session's services and the variables set with
+`launchctl setenv`, start a LaunchAgent that is already loaded (with the agent's own program and arguments), disable or
+enable your agents, kinhin's own daemon included, and remove a loaded agent that is not running. It cannot load one, set
+a `launchd` variable, or stop or remove one that is running. `srt` offers no setting that closes this. Use the `xcode`
+profile only for code you trust.
+
+### What kinhin puts back after an xcode run
+
+An `xcode` run under your own user keeps its connection to `launchd`, so kinhin undoes what it can afterwards. Before
+the run it notes which jobs of your login session are disabled and which are loaded. When the run ends, cancelled or
+not, it enables what was disabled since, disables what was enabled since, and loads again a job that is gone and has a
+file in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/System/Library/LaunchAgents`. Each step is a warning in
+`kinhin logs`.
+
+This undoes; it does not prevent:
+
+- What the task read with `launchctl print`, your `launchctl setenv` variables included, it has read.
+- An agent the task started has run, and one it removed was gone until the run ended.
+- A removed job without a file in those folders, such as one an app registered, is not loaded again.
+- If kinhin itself dies before the run ends, or `launchd` does not answer when the run starts, nothing is put back.
+- Only your login session (`gui/<uid>`) is looked at. A job removed from your background session (`user/<uid>`) is
+  not loaded again; whether a task can remove one there was not tested.
+- A job that is loaded again and has `RunAtLoad` runs again.
+- Runs that overlap share one note of the session, taken before the first, when the same kinhin process started them.
+  Two kinhin processes each take their own, so a run started by one while another's task is changing a job can put
+  that change back in the wrong direction.
+- A job that you, or another program, disabled, enabled or removed while the run was going is put back as well: kinhin
+  cannot tell the two apart.
+- A task that disables an agent and enables it again before it ends leaves nothing to see.
+
+The live tests show an `xcode` run disabling and removing a loaded job, and kinhin enabling and loading it again.
+
+### A run without launchd
+
+`launchd` does not consult the sandbox, so a `generic` or `node` run under your own user starts without a connection to
+it. kinhin starts the run through its own binary (`kinhin sandbox detach`), which gives up the bootstrap port, the one
+way to ask `launchd` anything, before `srt` starts. It is the step a [sandbox user's run](#a-separate-macos-user) takes.
+If `launchd` still answers, the run ends with exit 98 and `kinhin: the run can still reach launchd; nothing was run`.
+The step is taken only when the running program is named `kinhin` or `kinhin-app`. Under another name, such as a
+renamed binary or kinhin's own test runner, the run keeps its connection and is not refused; kinhin logs a warning.
+
+Without `launchd` no program can look your account up. In such a run:
+
+- `whoami` and `id -un` print the numeric user id, and `ls -l` shows numeric owners.
+- `ssh` refuses to start (`No user exists for uid …`), so git over SSH does not work. Git over HTTPS to an allowed host
+  does.
+- Node's `os.userInfo()` throws, and `getpwuid` in Perl and Python finds nothing.
+- `launchctl` answers nothing.
+
+kinhin exports `USER` and `LOGNAME` for programs that fall back to them (the task's own `env:` values win). It also
+writes a `~/.gitconfig` in the run's private home with your account's full name and `user@hostname` as the email, so
+`git commit` works without setting an identity; a repository's own config still wins. `git init`, `clone` and `commit`,
+and HTTPS through the proxy (`curl`, `npm install`, Node's `fetch`) were seen to work.
+
+A task that needs those lookups can use a VM, or `profile: xcode` if you trust its code.
+
+The live tests show that such a run cannot print a `launchd` variable, start a loaded job or disable one. A single
+probe, not part of the tests, also found no way back to `launchd` through `launchctl` in every form, setuid programs
+(`login`, `su`, `sudo`, `at`, `crontab`), `osascript`, `open`, launchd sockets or other processes' task ports. Attaching a
+debugger was not tried.
 
 ## Docker tasks
 

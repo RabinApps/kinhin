@@ -57,6 +57,23 @@ final class SandboxLiveTests: XCTestCase {
             "destroy removes the run's directory")
     }
 
+    /// A `generic` run has no connection to `launchd`, so nothing can look its user up: it is told who it is.
+    func testARunWithoutLaunchdStillCommitsAndKnowsItsUser() async throws {
+        let mac = try await SandboxHostileFixture()
+        defer { mac.remove() }
+        let output = try await mac.attack(
+            """
+            /bin/launchctl managername >/dev/null 2>&1 && echo LAUNCHD-ANSWERS
+            echo "user=$USER logname=$LOGNAME"
+            git init -q repo && cd repo && git commit -q --allow-empty -m first && echo COMMITTED
+            git log -1 --format='author=%an <%ae>'
+            """)
+        XCTAssertFalse(output.contains("LAUNCHD-ANSWERS"), output)
+        XCTAssertTrue(output.contains("user=\(NSUserName()) logname=\(NSUserName())"), output)
+        XCTAssertTrue(output.contains("COMMITTED"), output)
+        XCTAssertTrue(output.contains("<\(NSUserName())@"), output)
+    }
+
     func testASandboxedTaskCanCloneAndCommitButNotInstallHooks() async throws {
         let override = ProcessInfo.processInfo.environment["KINHIN_SRT"]
         let requirements = SandboxRequirements(

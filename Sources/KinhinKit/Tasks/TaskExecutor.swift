@@ -91,9 +91,18 @@ public struct DefaultTaskExecutor: TaskExecutor {
     ) {
         self.init(
             host: HostTaskExecutor(shell: processShell, workRoot: workRoot),
-            sandbox: SandboxTaskExecutor(shell: processShell, workRoot: workRoot),
+            sandbox: SandboxTaskExecutor(shell: processShell, workRoot: workRoot, launchd: Self.launchdKeeper),
             sandboxUser: SandboxUserTaskExecutor(shell: processShell),
             virtualMachine: VMTaskExecutor(shell: shell), workRoot: workRoot)
+    }
+
+    /// Only macOS has a login session to put back.
+    private static var launchdKeeper: SandboxLaunchdKeeper? {
+        #if canImport(Darwin)
+            SandboxLaunchdKeeper()
+        #else
+            nil
+        #endif
     }
 
     init(
