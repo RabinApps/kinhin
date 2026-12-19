@@ -17,15 +17,16 @@ its job finishes.
 | Gitea Actions       | ✅ supported | gitea-runner   | `owner/name` repo or org, any instance                 |
 | Forgejo Actions     | ✅ supported | gitea-runner   | `owner/name` repo or org, any instance                 |
 | GitLab CE           | ✅ supported | gitlab-runner  | project or group path (`group/sub/proj`)               |
+| Azure Pipelines     | ✅ supported | azure agent    | agent pool name, `instance` is the organization URL; scaling from zero needs a [placeholder agent](forges/azuredevops.md#empty-pools) |
 | Buildkite           | 🧪 experimental | buildkite-agent | `org/cluster`                                       |
-| Azure Pipelines     | 🧪 experimental | azure agent  | agent pool name, `instance` is the organization URL    |
 | Bitbucket Pipelines | 🧪 experimental | bitbucket runner | workspace or `workspace/repo`                      |
 
 ## What has been tested
 
 Gitea, Forgejo and GitLab CE run real jobs on every runtime in kinhin's [end-to-end suite](e2e-testing.md): a real
 server in a container, a real runner, and a job whose result the forge itself reports. GitHub Actions has been run by
-hand against github.com; its e2e lane needs a throwaway repository and is not run yet.
+hand against github.com; its e2e lane needs a throwaway repository and is not run yet. Azure Pipelines has run one
+end-to-end test, not the whole suite ([what it covered](#azure-pipelines)).
 
 | Forge                 | Versions run                     | Runtimes                                                           |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------ |
@@ -33,10 +34,12 @@ hand against github.com; its e2e lane needs a throwaway repository and is not ru
 | Gitea Actions         | 1.24, 1.26                       | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | Forgejo Actions       | 11                               | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
+| Azure Pipelines       | Azure DevOps Services            | apple/container                                                    |
 
 Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
-cannot limit a runner to one job: set `isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)). The
-runs above are from before `strict` existed, so they do not cover the default. Under `strict`, Gitea, Forgejo 15 and
+cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
+runs above, except Azure Pipelines, are from before `strict` existed, so they do not cover the default. Azure Pipelines
+has run under `strict` on apple/container. Under `strict`, Gitea, Forgejo 15 and
 GitLab CE have run real jobs on Docker on a Linux host, before the last fixes to `strict`. On apple/container they
 have run only in a test build without the guest firewall ([status](e2e-testing.md#status)).
 
@@ -112,20 +115,43 @@ runs one job, and deletes it. A pending job counts as demand when every tag it a
 deletes itself after one job. Only the tagged jobs of projects the token can read count; a single project the token
 cannot read is an error, not an empty queue.
 
+### Azure Pipelines
+
+Azure DevOps Services. Under `isolation: strict`, each job waits until its agent is closed to other jobs; use a pool of its
+own for code you do not trust ([how it works](forges/azuredevops.md#how-strict-serves-azure-devops)).
+
+```yaml
+accounts:
+  - name: azure
+    forge: azuredevops
+    instance: "https://dev.azure.com/your-org"
+    scope: "kinhin" # the agent pool's name
+    labels: ["kinhin"] # what a pipeline's demands must name
+```
+
+Token: a personal access token with Agent Pools (read and manage).
+
+**To scale from zero, the pool needs an offline placeholder agent.** Without an agent that could run the job, Azure fails
+it at once instead of queueing it, and kinhin starts nothing. Set it up as described in
+[Empty pools](forges/azuredevops.md#empty-pools) before your first pipeline run.
+
+- **Tested** (2026-12-18, Azure DevOps Services, apple/container): with a placeholder in the pool and `min_runners: 0`, a
+  runner took a pipeline job in under 30 seconds, the job ran for over 4 minutes and succeeded, and the instance was
+  deleted when the engine stopped. In beta 2, one user ran smoke jobs with two concurrent VMs.
+- **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, the Docker runtime in that
+  test, and the rest of the [end-to-end suite](e2e-testing.md).
+
 ### Experimental forges
 
-Azure Pipelines, Buildkite and Bitbucket Pipelines are **experimental until further notice**. They are implemented and
-unit-tested, but the project does not test them against the real services, they have no release date and they may not
-work. You can still set them up: the app badges them and `kinhin auth add` warns you.
+Buildkite and Bitbucket Pipelines are **experimental until further notice**. They are implemented and
+unit-tested, but the project does not regularly test them against the real services, they have no release date and they
+may not work. You can still set them up: the app badges them and `kinhin auth add` warns you.
 
-- **Azure Pipelines:** one user has run smoke jobs against Azure DevOps Services: two concurrent VMs, scale from zero
-  and automatic cleanup. Real application builds, several Macs and Azure DevOps Server are unverified. A pool with no
-  agents makes Azure reject labelled jobs instead of queueing them, so scale-to-zero needs a permanently offline
-  placeholder agent; see [Azure DevOps](forges/azuredevops.md#empty-pools).
-- **Buildkite and Bitbucket Pipelines:** never run against the real service.
+Buildkite has run jobs against the real service on Apple container under `isolation: strict`, and nothing else
+([what has been tested](forges/buildkite.md#what-has-been-tested)). Bitbucket Pipelines has never run against the real service.
 
-`isolation: strict`, the default, starts no runner for Azure Pipelines or Bitbucket Pipelines: set
-`isolation: shared` for them ([Isolation](isolation.md#forges-strict-refuses)).
+`isolation: strict`, the default, starts no runner for Bitbucket Pipelines: set
+`isolation: shared` for it ([Isolation](isolation.md#forges-strict-refuses)).
 
 Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
 or add a 👍 to an existing one. With enough interest, a forge becomes supported once its

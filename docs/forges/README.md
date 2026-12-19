@@ -17,10 +17,10 @@ Forge IDs recognized by the config and the CLI (`ForgeID`): `github`, `gitlab`, 
 | Forgejo | [gitea.md](gitea.md) | By server release | Yes (`instance`) | Supported |
 | GitLab CE | [gitlab.md](gitlab.md) | `/api/v4`, features by server release | Yes (`instance`) | Supported |
 | Buildkite | [buildkite.md](buildkite.md) | `/v2` | n/a (SaaS control plane) | Experimental |
-| Azure DevOps | [azuredevops.md](azuredevops.md) | `api-version` query parameter (kinhin sends `7.0`) | Yes (Server) | Experimental |
+| Azure DevOps | [azuredevops.md](azuredevops.md) | `api-version` query parameter (kinhin sends `7.0`) | Yes (Server, untested) | Supported on Azure DevOps Services |
 | Bitbucket Cloud | [bitbucket.md](bitbucket.md) | `/2.0` | Cloud only | Experimental |
 
-Buildkite, Azure DevOps and Bitbucket are [experimental](../forges.md#experimental-forges): not tested by the project.
+Buildkite and Bitbucket are [experimental](../forges.md#experimental-forges): not tested by the project.
 
 ## How each forge is used
 

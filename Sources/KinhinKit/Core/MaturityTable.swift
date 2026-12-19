@@ -22,9 +22,9 @@ public enum Maturity: String, Sendable, Equatable {
 /// Keep each list on a single line: the docs generator parses them.
 public enum MaturityTable {
     /// Forges run against the real service.
-    public static let liveTestedForges: [ForgeID] = [.github, .gitea, .forgejo, .gitlab]
+    public static let liveTestedForges: [ForgeID] = [.github, .gitea, .forgejo, .gitlab, .azuredevops]
     /// Forges on hold until there is more interest (docs/forges.md, Experimental forges).
-    public static let experimentalForges: [ForgeID] = [.azuredevops, .buildkite, .bitbucket]
+    public static let experimentalForges: [ForgeID] = [.buildkite, .bitbucket]
     /// Runtimes run for real. `tart` here means macOS VMs; Tart serving Linux VMs is `tartLinux`.
     public static let liveTestedRuntimes: [RuntimeID] = [.tart, .appleContainer, .docker, .host]
     /// Tart serving Linux VMs (a Linux base image), run for real by the end-to-end suite.

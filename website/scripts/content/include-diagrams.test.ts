@@ -60,5 +60,5 @@ test("the site's own diagrams draw at the docs widths, and the fleet keeps its m
     assert.equal(svg.match(/class="dg-logo"/g)?.length, 7)
     assert.match(svg, />EXPERIMENTAL</)
   }
-  assert.ok(fleet.text.includes('Experimental contains: Buildkite; Azure Pipelines; Bitbucket.'))
+  assert.ok(fleet.text.includes('Experimental contains: Buildkite; Bitbucket.'))
 })

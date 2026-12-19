@@ -1,13 +1,15 @@
 ---
 name: kinhin-add-forge-account
-description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo or GitLab CE. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
+description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo, GitLab CE or Azure DevOps. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
 ---
 
 # Add a forge account
 
 One fleet can serve several forges at once. Run `kinhin help` for the current flags.
 
-**Beta status:** GitHub, Gitea, Forgejo and GitLab CE are supported. Buildkite, Azure DevOps and Bitbucket are
+**Beta status:** GitHub, Gitea, Forgejo, GitLab CE and Azure DevOps Services are supported. Azure DevOps needs
+an offline placeholder agent in its pool to scale from zero
+(<https://kinhin.dev/guide/forges/azuredevops#empty-pools>); Azure DevOps Server is untested. Buildkite and Bitbucket are
 experimental, not tested by the project: set one up only if the user asks, and warn them it may not work.
 
 ## Steps
@@ -17,10 +19,10 @@ experimental, not tested by the project: set one up only if the user asks, and w
 2. Add the account:
 
 ```bash
-kinhin auth add NAME --<github|gitlab|gitea|forgejo> --scope SCOPE [--instance URL]
+kinhin auth add NAME --<github|gitlab|gitea|forgejo|azuredevops> --scope SCOPE [--instance URL]
 ```
 
-   `--instance` is required for Gitea, Forgejo and GitLab CE, and optional for GitHub (GHES or GHEC hosts). The command
+   `--instance` is required for Gitea, Forgejo, GitLab CE and Azure DevOps (`https://dev.azure.com/ORG`), and optional for GitHub (GHES or GHEC hosts). The command
    prints the token permissions that forge needs.
 3. Store the token: `kinhin auth set --account NAME`. Do not paste tokens into chat, and avoid `--token X` (pipe it with `--token-stdin` if a script must).
 4. `kinhin config validate`, then `kinhin auth status --account NAME`. A good check means the token reaches the forge and

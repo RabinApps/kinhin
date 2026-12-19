@@ -10,7 +10,7 @@ runners. This page gets you from zero to a working fleet. New here? Read [why ki
   window does); manual commands are in [Installing Tart](/guide/install#installing-tart)
 - [Softnet](/guide/install#installing-softnet) — keeps jobs away from your network. The default settings need it: without it
   no Tart VM starts. It comes with Tart from Homebrew but needs a one-time setup
-- An access token for at least one CI platform: GitHub, Gitea, Forgejo or GitLab CE (see [Pick your forge](#pick-your-forge) and [Forge support](/guide/forges))
+- An access token for at least one CI platform: GitHub, Gitea, Forgejo, GitLab CE or Azure DevOps (see [Pick your forge](#pick-your-forge) and [Forge support](/guide/forges))
 - Optional — Linux jobs. Three options: [apple/container](https://github.com/apple/container)
   microVMs (recommended; `kinhin setup repair container`, see the [requirements table](/guide/install#macos-requirements) for the macOS version), Docker containers (on a Mac these need `isolation: shared`), or
   [Tart Linux VMs](/guide/runtimes#tart-linux-vms), which need only Tart and Softnet.
@@ -54,6 +54,7 @@ One fleet can serve several forges at once. Start with one; you can add more lat
 | Gitea | `owner/name` or org, plus `instance` URL | Access token with runner rights | `kinhin auth set --gitea` |
 | Forgejo | `owner/name` or org, plus `instance` URL | Access token with runner rights | `kinhin auth set --forgejo` |
 | GitLab CE | `group/project` or group path, plus `instance` URL | Access token with `create_runner`, `manage_runner`, `read_api` | `kinhin auth set --gitlab` |
+| Azure Pipelines | agent pool name, plus `instance` (organization URL) | Personal access token with Agent Pools (read and manage) | `kinhin auth set --azuredevops` |
 
 GitHub is the default account. Every other forge is an entry under `accounts:` in `config.yaml`, or
 you can create it from the CLI:
@@ -72,7 +73,9 @@ accounts:
 
 ::: warning Beta
 Gitea, Forgejo and GitLab CE have run real jobs on every runtime; GitHub Actions on Tart macOS VMs and
-apple/container. Azure Pipelines, Buildkite and Bitbucket Pipelines are experimental: not tested by the project. See
+apple/container. Azure Pipelines has run on Azure DevOps Services with apple/container; to scale from
+zero it needs an [offline placeholder agent](/guide/forges#azure-pipelines) in the pool. Buildkite and Bitbucket
+Pipelines are experimental: not tested by the project. See
 [what has been tested](/guide/forges#what-has-been-tested), and please report how it goes.
 :::
 

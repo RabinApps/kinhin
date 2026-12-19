@@ -103,10 +103,15 @@ A runtime install you approve in
 - **Docker runners share one Linux kernel.** Under `strict` they drop all but a short list of capabilities and set `no-new-privileges`; under `shared` or `none` they keep Docker's defaults. `strict` refuses a pool that runs Docker inside the container, and the Docker runtime on macOS. For stronger isolation prefer Tart VMs.
 - **Gitea and Forgejo servers older than Gitea 1.24 or Forgejo 15 cannot limit a runner to one job**, so `strict`
   starts no runner for them ([Isolation](isolation.md#forges-strict-refuses)). Under `shared` or `none`, a job there can
-  read its runner's credential and take other jobs with it, also after its instance is deleted: use them only for code
-  you trust.
-- **Azure DevOps and Bitbucket jobs can read a credential that takes further work**, so `strict` starts no runner for
-  them ([Isolation](isolation.md#forges-strict-refuses)). Under `shared` or `none`, use them only for code you trust.
+  read its runner's credential and take other jobs with it, also after its instance is deleted: upgrade the server, or
+  use it only for code you trust.
+- **Bitbucket jobs can read a credential that takes further work**, so `strict` starts no runner for them
+  ([Isolation](isolation.md#forges-strict-refuses)). Under `shared` or `none`, use Bitbucket only for code you trust.
+- **An Azure DevOps job can take other jobs away from its agent pool**, also under `strict`. It can read its agent's
+  credential and listen as an agent that is offline, such as the placeholder agent. Under `strict` it cannot read or run those
+  jobs, but they do not run either, and its access token may work for up to 24 hours. Give code you do not trust a pool of its own
+  ([details](forges/azuredevops.md#how-strict-serves-azure-devops)). Under `shared` or `none` the job can also be given
+  other jobs to run: use those modes only for code you trust.
 - **The task sandbox hides your home folder, other volumes and shared temp folders, not the whole Mac**, and its denial of git hooks can be bypassed by renaming `.git` inside the task's `work/` directory, so never run git from outside on anything a task touched ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **A sandboxed task that runs as your user can read other processes' environment variables and arguments**, for your other programs such as `node`, Python and Homebrew tools (system binaries hide their variables). A concurrent task's `env`, tokens your programs inherited (the shell you start `kinhin task run` from without a daemon included), and the registration token a [host-route runner](isolation.md#ci-jobs-on-host-routes) takes as an argument while it registers are readable this way, and `network:` hosts give it somewhere to send them. `srt` offers no setting that closes this. `kinhin` and the app hide their own environment; the programs they start do not. A task's `secrets` are not exposed like this: each is an owner-only [file](tasks.md#secrets) in the run's own directory, removed after the run, and kinhin puts no value in a variable or an argument. A task whose script does is exposed again. `isolation: strict` with `runtime: sandboxed` runs the task as a [separate macOS user](isolation.md#a-separate-macos-user), which closes this.
 - **A sandboxed task that runs as your user with the `xcode` profile can ask your launchd session** for its services

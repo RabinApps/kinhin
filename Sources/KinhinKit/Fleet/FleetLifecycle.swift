@@ -402,6 +402,8 @@ extension FleetEngine {
         var lastLivenessCheck = ContinuousClock.now
         var deadChecks = 0
         var reportedOnline = false
+        // Its job waits in the guest until this watch has closed the runner.
+        var holding = heldJobForge(id, on: forge)
         // The watch reads the shared (up to a few seconds old) runner list, but
         // never deletes on it: each decision below is confirmed against the
         // forge itself, so a stale "gone" or "idle" cannot kill a busy instance.
@@ -538,6 +540,17 @@ extension FleetEngine {
             if !live.isEmpty {
                 if live.contains(where: \.busy) {
                     idleSince = nil
+                    if let held = holding {
+                        switch try await releaseHeldJob(id: id, forge: held) {
+                        case .released: holding = nil
+                        case .waiting: break
+                        case .unsafe(let reason):
+                            Log.error(id, "\(reason); deleting the instance")
+                            countError(.instanceLost, component: .lifecycle)
+                            await deleteVMRecord(id: id, reason: reason)
+                            return
+                        }
+                    }
                     updateRecord(id) { $0.phase = .busy }
                     noteJobPickedUp(id: id)
                 } else {

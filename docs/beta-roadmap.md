@@ -8,7 +8,7 @@ What is supported today, and the milestones between the current beta and the **v
 kinhin is in beta (`v0.0.1-beta-10`).
 <!-- docs-sync:end release-line -->
 
-The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pipelines and Bitbucket Pipelines are
+The beta supports **GitHub, Gitea, Forgejo, GitLab CE and Azure DevOps Services**. Buildkite and Bitbucket Pipelines are
 [experimental](forges.md#experimental-forges) with no release date. Milestones are ordered by what has to be true, not by date.
 
 ## Where we are
@@ -17,8 +17,9 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 | ---- | ----- |
 | GitHub Actions | Supported; live-tested on Tart macOS VMs and apple/container |
 | Gitea, Forgejo, GitLab CE | Supported; live-tested on every runtime by the [end-to-end suite](e2e-testing.md) |
+| Azure Pipelines | Supported on Azure DevOps Services, also under `isolation: strict`. End-to-end tests on apple/container, not the whole suite ([what was tested](forges.md#azure-pipelines)) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
-| Buildkite, Azure Pipelines, Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
+| Buildkite, Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
 | Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); several runners in one VM (`runners_per_vm`) were attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` passed end to end with nothing skipped on December 16 |
 | ThreadSanitizer | Clean on beta 4 and re-run for beta 10 (`scripts/tsan.sh`, 0 failures, 0 ThreadSanitizer reports) |
 | Long-running soak test | Not done |
@@ -106,17 +107,19 @@ The beta supports **GitHub, Gitea, Forgejo and GitLab CE**. Buildkite, Azure Pip
 - Tasks start from a file or folder (`kinhin task analyze`), run once to check their tools (`kinhin task check`), and
   take environment variables and secrets.
 - `kinhin update`, new install channels (npm, Homebrew, `--cli-only`) and a Linux CLI.
+- Azure Pipelines is supported on Azure DevOps Services, no longer experimental.
 - The app works down to a 650 point window.
 
 ### beta-11: mixed fleets and nightly tests
 
 - Multi-account and mixed-forge fleets on one shared pool.
 - Register the dedicated `kinhin-e2e` Mac, run the GitHub lane, and turn on the nightly end-to-end run.
+- The rest of the Azure DevOps lane of the end-to-end suite.
 - Verify Buildkite's job acquisition tokens against Buildkite.
 
 **Exit:** every forge the docs call supported is live-tested; the rest are clearly labeled experimental.
 
-### On hold: Azure Pipelines, Buildkite, Bitbucket Pipelines
+### On hold: Buildkite, Bitbucket Pipelines
 
 Not part of any milestone, and v0.1.0 does not depend on them. They stay
 [experimental](forges.md#experimental-forges) until further notice and more people show interest.
