@@ -68,6 +68,9 @@ public enum E2E {
     /// keep the default `isolation: strict` (a Mac refuses Docker under it). See docs/e2e-testing.md.
     public static let linuxHost = flag("KINHIN_E2E_LINUX_HOST") != nil
 
+    /// `KINHIN_E2E_ISOLATION=shared`: lanes that do not set `isolation:` themselves run under `shared`, not the default.
+    public static let sharedIsolation = flag("KINHIN_E2E_ISOLATION") == "shared"
+
     /// Where the sandboxes go (`KINHIN_E2E_SUPPORT_ROOT`, default `/tmp`).
     public static let supportRoot = flag("KINHIN_E2E_SUPPORT_ROOT") ?? "/tmp"
 

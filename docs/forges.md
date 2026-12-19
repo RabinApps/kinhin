@@ -166,8 +166,9 @@ with `agents: { queue: kinhin }`.
   `isolation: strict`): scaled from zero, a job ran in a fresh container that was gone afterwards. A failing job was
   reported failed and the next one still ran. Result and run time reached [telemetry](telemetry.md), also for a job
   shorter than the poll interval.
-- **Not tested:** Docker, Tart (macOS or Linux VMs), the host runtime and `isolation: shared`. A hostile job that tries to
+- **Not tested:** Docker, Tart (macOS or Linux VMs) and `isolation: shared`. A hostile job that tries to
   take another job with its agent's token has not been run either.
+- **Not available:** the host runtime, since an account covers a whole cluster ([why](security.md)).
 
 ### Experimental forges
 

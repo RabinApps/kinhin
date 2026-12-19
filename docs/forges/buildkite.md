@@ -4,7 +4,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported.** Tested live on apple/container under `isolation: strict` (the default) only. Docker, Tart, the host runtime and `isolation: shared` have not been run live, nor has a hostile job that tries to take another job with its agent's token ([what has been tested](#what-has-been-tested)).
+> **Supported.** Tested live on apple/container under `isolation: strict` (the default) only. Docker, Tart and `isolation: shared` have not been run live, nor has a hostile job that tries to take another job with its agent's token ([what has been tested](#what-has-been-tested)).
 
 ## Overview
 
@@ -128,9 +128,12 @@ None for the server. The REST API is a single v2. The `buildkite-agent` binary v
 
 **Not tested:**
 
-- Docker, Tart (macOS or Linux VMs) and the host runtime.
+- Docker and Tart (macOS or Linux VMs).
 - `isolation: shared`, where the agent registers with the cluster token and its `--tags`.
 - A hostile job that tries to take another job with its agent's token. There is no live test for this yet.
+
+**Not available:** the host runtime. An account covers a whole cluster, so any pipeline in it could run directly on your
+Mac, and kinhin refuses the config ([why](../security.md)).
 
 ## Still to verify against a live service
 

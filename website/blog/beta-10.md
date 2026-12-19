@@ -191,7 +191,7 @@ Check these before you update. Each has a one-line way back.
 - **Run:** jobs on Buildkite (December 18, free plan, one cluster with a self-hosted queue), under `strict` on Apple
   container, scaled from zero. A job ran in a fresh container that was gone afterwards, a failing job was reported failed
   and the next still ran, and result and run time reached telemetry, also for a job shorter than the poll interval.
-- **Not yet:** Buildkite on Docker, Tart or the host runtime, Buildkite with `isolation: shared`, and a hostile Buildkite job
+- **Not yet:** Buildkite on Docker or Tart, Buildkite with `isolation: shared`, and a hostile Buildkite job
   that tries to take another job with its agent's token.
 - **Not yet:** a Docker install from `kinhin setup repair docker` on a real Ubuntu machine.
 - **Not yet:** the sealed-key path with systemd 257, in a container. I have no record that it ran.

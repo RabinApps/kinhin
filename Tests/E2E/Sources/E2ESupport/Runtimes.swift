@@ -179,7 +179,8 @@ public struct FleetConfig: Sendable {
         }
         // `strict` (the default) refuses Docker on a Mac, and Bitbucket on every runtime: its jobs would only wait.
         let refused = (runtime == .docker && !E2E.linuxHost) || accounts.contains { $0.forge == "bitbucket" }
-        if refused, !extra.split(separator: "\n").contains(where: { $0.hasPrefix("isolation:") }) {
+        if refused || E2E.sharedIsolation, !extra.split(separator: "\n").contains(where: { $0.hasPrefix("isolation:") })
+        {
             lines.append("isolation: shared")
         }
         if !extra.isEmpty { lines.append(extra) }
