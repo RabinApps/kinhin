@@ -55,9 +55,11 @@ are already set. Narrow the matrix with environment variables:
 | `KINHIN_E2E_GITEA_IMAGE`, `_FORGEJO_IMAGE`, `_GITLAB_IMAGE` | Override the pinned forge images                                       |
 | `KINHIN_E2E_AI=1`                                   | Turn on the live healing-advisor lane (macOS 26+ with Apple Intelligence turned on) |
 
-A run that is killed (a closed terminal, a `pkill` from another session, a sleeping Mac) can leave a daemon, forge
-containers and `/tmp/ke2e-*` sandboxes behind. `scripts/e2e.sh` sweeps those before it starts and again when it exits,
-and `scripts/e2e-sweep.sh` does the same on its own. It only touches things the suite created (sandboxes named `ke2e-*`,
+A run that is stopped (Ctrl-C, a closed terminal, a `pkill` from another session, a sleeping Mac) can leave a daemon,
+containers, baked images and `/tmp/ke2e-*` sandboxes behind, and pipelines, files and runners on a hosted forge.
+`scripts/e2e.sh` sweeps those before it starts and again when it exits, and `scripts/e2e-sweep.sh` does the same on its
+own. Each run records what it makes on a hosted forge in `~/Library/Caches/kinhin-e2e`, so even a killed run is cleaned up by the
+next one ([hosted forges](e2e-hosted-forges.md#if-a-run-leaves-things-behind)). On the Mac, the sweep only touches things the suite created (sandboxes named `ke2e-*`,
 containers named `ke2e-*` or `ke2ed-*`, or built from a `ke2e-*` image, and daemons recorded in a sandbox's `daemon.pid`), and does
 nothing while another run is active.
 
@@ -255,6 +257,19 @@ reset answers 201 and the runner delete 204; and the runner tokens a job can fin
 runner's memory take no job under `strict`, during it or after (under `shared`, the control, they do). Run on Apple
 container (2026-12-12) with the guest firewall removed, for the reason above.
 
+**`AzureAgentCredentialTests`** (gated on the `KINHIN_E2E_AZURE_*` variables): signs in with the credential of throwaway
+agent records and checks that it cannot enable, add, change or delete agents or listen as another one, that a disabled
+agent is given no job, and that a running job outlives disabling its agent. It also checks that the credential cannot
+take over an agent that is already listening, read a job it takes as another agent, or outlive its own agent. Two known
+issues are recorded there: it can listen as an agent that is offline, and an access token outlives its agent. The last
+test attacks a real `strict` runner on Apple container (and Tart, where configured): a job starts a second listener while another
+job waits. They are what [`strict` on Azure DevOps](forges/azuredevops.md#how-strict-serves-azure-devops) relies on.
+
+**`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
+`strict` could serve Bitbucket. It prints whether a runner can be disabled and whether its own credential can undo that,
+add or delete runners, and, from a real step on Docker, whether the step can reach its runner's secret and survives the
+runner being disabled.
+
 **`ToolchainTests`**: `kinhin bench toolchains --thorough` cold-installs, verifies and runs a workload for tools in a
 real guest on Docker, Apple container and Tart Linux (a smoke set by default, every one of which must actually run;
 the whole catalog with `KINHIN_E2E_TOOLCHAINS=full`), failing on any failed row or any skip without a reason; and a
@@ -321,9 +336,9 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: bench `--thorough` smoke set                  | Run, passing on Docker, Apple container, Tart Linux; full catalog **not run** |
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
-| Buildkite                                                 | Fixture written, **not run**: needs a throwaway organization, a cluster with a `kinhin` queue and a token. The forge stays experimental until it passes |
+| Buildkite                                                 | Lifecycle and telemetry on Apple container under `strict`: run, passing (2026-12-18). Other runtimes, `isolation: shared` and a hostile job using its agent's token: **not run** |
 | Bitbucket                                                 | Fixture written, **not run**: needs a throwaway repository and an access token. The forge stays experimental until it passes |
-| Azure DevOps                                              | Fixture written, **not run**: needs a throwaway project, a pool and a PAT. The forge stays experimental until it passes |
+| Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). The rest of the lane, Docker and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |
 | Telemetry (quick tier: `TelemetryTests`)                  | Written, **not run** in CI yet (#64)                                       |
@@ -335,6 +350,8 @@ What has actually been run, so the table does not claim more than it checked (20
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
 | One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`, `OneJobReplayTests`) | Run, passing (2026-12-12, Apple container; guest firewall removed for the tests that run jobs) |
 | One job per runner, GitLab CE 18.4 (`OneJobGitLabTests`)                      | Run, passing (2026-12-12, Apple container, guest firewall removed)         |
+| What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
+| What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
 
 The website has its own browser suite, `website/e2e` (Playwright): see "Website tests" in [CONTRIBUTING.md](../CONTRIBUTING.md). It is separate from the forge tiers above and needs no credentials.

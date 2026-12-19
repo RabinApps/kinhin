@@ -788,7 +788,7 @@ extension FleetEngine {
             return
         }
         for id in plan.scaleDown {
-            guard await confirmIdleForScaleDown(id) else { continue }
+            guard await closeIdleForScaleDown(id) else { continue }
             Log.info("engine", "scaling down: deleting idle \(id)")
             scheduleDelete(id: id, reason: "scale down") { [weak self] id in
                 await self?.scaleDownReason(for: id) ?? "scale down"

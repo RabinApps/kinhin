@@ -10,6 +10,8 @@ final class FakeSSH: SSHExecuting, Sendable {
         var timeouts: [TimeInterval] = []
         /// When set, every exec fails with this text as stderr.
         var failWith: String?
+        /// The exit code of a failing exec.
+        var failureExitCode: Int32 = 1
         /// When set (and `failWith` is not), only the exec at this zero-based
         /// call index fails — lets tests fail a later step (e.g. the user
         /// provision script) while earlier steps succeed.
@@ -92,6 +94,12 @@ final class FakeSSH: SSHExecuting, Sendable {
     var failWith: String? {
         get { state.withLock { $0.failWith } }
         set { state.withLock { $0.failWith = newValue } }
+    }
+
+    /// The exit code of a failing exec (default 1).
+    var failureExitCode: Int32 {
+        get { state.withLock { $0.failureExitCode } }
+        set { state.withLock { $0.failureExitCode = newValue } }
     }
 
     /// When set (and `failWith` is not), only the exec at this zero-based
@@ -190,7 +198,7 @@ final class FakeSSH: SSHExecuting, Sendable {
             return state.stdoutByCall[callIndex] ?? "runner started"
         }
         if let failing {
-            return ShellResult(exitCode: 1, stdout: "", stderr: failing)
+            return ShellResult(exitCode: failureExitCode, stdout: "", stderr: failing)
         }
         return ShellResult(exitCode: 0, stdout: stdout, stderr: "")
     }

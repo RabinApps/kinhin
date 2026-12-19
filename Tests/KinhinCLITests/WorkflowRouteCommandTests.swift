@@ -95,6 +95,14 @@ final class WorkflowRouteCommandTests: XCTestCase {
         try await WorkflowRouteCommand.run(args, configURL: configURL, host: .macOS(), notifyDaemon: false)
     }
 
+    /// The `runs-on:` list a runtime's pool registers with under the config on disk now, as `workflow route` writes it.
+    /// Derived from the config rather than spelled out: an amd64 host moves `arm64` to the end as `x64`.
+    private func poolRunsOn(_ runtime: RuntimeID) throws -> String {
+        let config = try ConfigLoader.load(from: configURL, host: .macOS())
+        let labels = try XCTUnwrap(RuntimeConfigModel.poolLabels(for: runtime, config: config))
+        return "runs-on: [\(labels.joined(separator: ", "))]"
+    }
+
     private func routes() throws -> [KinhinConfig.RuntimeConfig.Route] {
         try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.routes ?? []
     }
@@ -200,7 +208,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         let edited = try workflowText()
         // ubuntu-latest can never match kinhin's runners: replaced wholesale with the
         // pool's exact labels (the appleContainer pool carries no `macos`).
-        XCTAssertTrue(edited.contains("runs-on: [self-hosted, arm64, kinhin-container]"), edited)
+        XCTAssertTrue(edited.contains(try poolRunsOn(.appleContainer)), edited)
         // A subset of the pool's labels keeps its labels and gains the marker.
         XCTAssertTrue(edited.contains("runs-on: [self-hosted, kinhin-container]"), edited)
         XCTAssertTrue(edited.contains("name: CI"), "the rest of the file is untouched")
@@ -216,7 +224,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         try await run([workflowURL.path, "appleContainer", "--job", "build"])
 
         let edited = try workflowText()
-        XCTAssertTrue(edited.contains("runs-on: [self-hosted, arm64, kinhin-container]"), edited)
+        XCTAssertTrue(edited.contains(try poolRunsOn(.appleContainer)), edited)
         XCTAssertTrue(edited.contains("runs-on: [self-hosted, macos]\n"), "the untargeted job is untouched")
     }
 
@@ -233,7 +241,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertEqual(configRoutes[0].runtime, .tart)
 
         let edited = try workflowText()
-        XCTAssertTrue(edited.contains("runs-on: [self-hosted, macos, arm64]\n"), edited)
+        XCTAssertTrue(edited.contains(try poolRunsOn(.tart) + "\n"), edited)
         XCTAssertTrue(edited.contains("runs-on: [self-hosted, macos]\n"), "already correct, untouched")
 
         // The default didn't move as a side effect.
@@ -352,7 +360,7 @@ final class WorkflowRouteCommandTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.load(from: configURL, host: .macOS()).runtimes?.defaultRuntime, .tart)
 
         XCTAssertTrue(
-            try workflowText().contains("runs-on: [self-hosted, macos, arm64, kinhin-host]"),
+            try workflowText().contains(try poolRunsOn(.host)),
             "the host pool registers with the fleet labels plus its marker")
     }
 }

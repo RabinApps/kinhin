@@ -10,6 +10,10 @@ import XCTest
 final class RouterReloadTests: XCTestCase {
     let host = HostResources(logicalCores: 12, memoryGB: 32, freeDiskGB: 200, arm64: true)
 
+    /// The architecture label a Linux pool registers with on this host: `arm64` on Apple Silicon, `x64` on amd64.
+    /// `RuntimePool.labelsFor` swaps `arm64` for it on any pool whose platform is the native one.
+    private static var hostArch: String { LinuxPlatform.native.runnerLabel }
+
     private static func mixedConfig(
         labels: [String] = ["self-hosted", "arm64"], budget: [String: Double] = ["tart": 0.5, "appleContainer": 0.5],
         images: [KinhinConfig.ImageConfig] = []
@@ -53,7 +57,9 @@ final class RouterReloadTests: XCTestCase {
                 for _ in 0..<400 {
                     let snap = router.snapshot
                     if snap.labels.first != snap.images.first?.name { torn.withLock { $0 += 1 } }
-                    if snap.model.pools[.tart]?.labels != snap.labels { torn.withLock { $0 += 1 } }
+                    // The tart pool's labels are derived from the same snapshot's labels, so they swap together.
+                    let tartLabels = RuntimePool.labelsFor(.tart, fleetLabels: snap.labels)
+                    if snap.model.pools[.tart]?.labels != tartLabels { torn.withLock { $0 += 1 } }
                 }
             }
         }
@@ -67,8 +73,10 @@ final class RouterReloadTests: XCTestCase {
         let cfg = Self.mixedConfig(
             labels: ["self-hosted", "arm64"], images: [.init(name: "xcode-img", labels: ["xcode", "ARM64"])])
         let served = Router.Snapshot.make(config: cfg, host: host).servedLabels
-        XCTAssertEqual(Set(served.map { $0.lowercased() }), ["self-hosted", "arm64", "kinhin-container", "xcode"])
-        XCTAssertEqual(served.count, 4, "case-insensitive duplicates collapse")
+        // The container pool on an amd64 host also advertises `x64`, so the expected union is host-derived.
+        let expected: Set<String> = ["self-hosted", "arm64", "kinhin-container", "xcode", Self.hostArch]
+        XCTAssertEqual(Set(served.map { $0.lowercased() }), expected)
+        XCTAssertEqual(served.count, expected.count, "case-insensitive duplicates collapse")
     }
 
     // MARK: - Reload reaches the next consumer
@@ -107,9 +115,10 @@ final class RouterReloadTests: XCTestCase {
         let engine = makeEngine(Self.mixedConfig(labels: ["self-hosted", "arm64"]))
         var record = VMRecord(id: "kinhin-1", phase: .cloning)
         record.runtimeID = .tart
-        XCTAssertEqual(engine.poolLabels(for: record), ["self-hosted", "arm64"])
+        // The tart pool swaps `arm64` for the host's native label on an amd64 host, so compare as sets.
+        XCTAssertEqual(Set(engine.poolLabels(for: record) ?? []), ["self-hosted", Self.hostArch])
         engine.applyReloaded(config: Self.mixedConfig(labels: ["self-hosted", "arm64", "gpu"]), host: host)
-        XCTAssertEqual(engine.poolLabels(for: record), ["self-hosted", "arm64", "gpu"])
+        XCTAssertEqual(Set(engine.poolLabels(for: record) ?? []), ["self-hosted", Self.hostArch, "gpu"])
     }
 
     /// `fleet_labels: false` on `container:` and `docker:` (replace-not-add) reaches the engine's table, so its
@@ -123,8 +132,10 @@ final class RouterReloadTests: XCTestCase {
         container.runtimeID = .appleContainer
         var docker = VMRecord(id: "kinhin-2", phase: .cloning)
         docker.runtimeID = .docker
-        XCTAssertEqual(engine.poolLabels(for: container), ["linux", "kinhin-container"])
-        XCTAssertEqual(engine.poolLabels(for: docker), ["arm64", "kinhin-docker"])
+        // An amd64 container pool appends `x64`; the Docker pool's platform label is its base label on either host.
+        let containerArch = LinuxPlatform.native == .amd64 ? [LinuxPlatform.amd64.runnerLabel] : []
+        XCTAssertEqual(engine.poolLabels(for: container), ["linux", "kinhin-container"] + containerArch)
+        XCTAssertEqual(engine.poolLabels(for: docker), [Self.hostArch, "kinhin-docker"])
         for runtime in [RuntimeID.appleContainer, .docker] {
             XCTAssertEqual(
                 Router.Snapshot.make(config: cfg, host: host).model.pools[runtime]?.labels,
@@ -132,7 +143,7 @@ final class RouterReloadTests: XCTestCase {
         }
 
         engine.applyReloaded(config: cfg, host: host)
-        XCTAssertEqual(engine.poolLabels(for: container), ["linux", "kinhin-container"], "a reload keeps it")
+        XCTAssertEqual(engine.poolLabels(for: container), ["linux", "kinhin-container"] + containerArch, "a reload keeps it")
     }
 
     func testReloadedCapsReachTheNextScalePlan() async throws {

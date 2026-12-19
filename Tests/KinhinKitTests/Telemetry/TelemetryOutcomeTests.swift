@@ -67,6 +67,43 @@ final class TelemetryOutcomeTests: XCTestCase {
         XCTAssertTrue(recorder.spans(named: "step").isEmpty)
     }
 
+    /// A one-job runner's job can finish before any read shows it running; the job it registered for is asked about.
+    func testAnAssignedJobNeverSeenRunningStillGetsItsVerdict() async throws {
+        let recorder = RecordingTelemetryBackend()
+        let github = FakeGitHub()
+        let engine = makeEngine(recorder, github: github)
+        let vm = try await readyVM(engine, github: github)
+        let api = BuildkiteStacksStub()
+        defer { StubProtocol.handler = nil }
+        let jobID = BuildkiteStacksStub.id(44)
+        api.jobs = [.init(id: jobID)]
+        let forge = api.forge(session: api.session())
+        await engine.noteJobAssigned(id: vm, jobID: jobID, forge: forge)?.value
+        XCTAssertEqual(recorder.counterTotal(.jobsPickedUp) { _ in true }, 0, "assigned is not picked up")
+
+        let trace = try XCTUnwrap(engine.jobTrace(for: vm))
+        XCTAssertNil(trace.correlation)
+        trace.assign(JobCorrelation(runID: "1", jobID: "44", repository: "app"))
+        github.jobOutcomes[44] = JobOutcome(result: .success, startedAt: t0, completedAt: t0 + 3)
+        await engine.noteJobFinished(id: vm)
+
+        XCTAssertEqual(recorder.counterTotal(.jobsCompleted) { $0[Metric.Attr.result] == "success" }, 1)
+        XCTAssertEqual(try XCTUnwrap(recorder.histograms(.runDuration).first).seconds, 3, accuracy: 0.001)
+    }
+
+    func testAJobSeenRunningWinsOverTheAssignedOne() async throws {
+        let recorder = RecordingTelemetryBackend()
+        let github = FakeGitHub()
+        let engine = makeEngine(recorder, github: github)
+        let vm = try await readyVM(engine, github: github)
+        try XCTUnwrap(engine.jobTrace(for: vm)).assign(JobCorrelation(runID: "1", jobID: "44"))
+        engine.noteJobCorrelation(vm: vm, JobCorrelation(runID: "2", jobID: "45"))
+        github.jobOutcomes[44] = JobOutcome(result: .failure, completedAt: t0)
+        github.jobOutcomes[45] = JobOutcome(result: .success, completedAt: t0)
+        await engine.noteJobFinished(id: vm)
+        XCTAssertEqual(recorder.counterTotal(.jobsCompleted) { $0[Metric.Attr.result] == "success" }, 1)
+    }
+
     func testNoCorrelationMeansNoForgeCall() async throws {
         let recorder = RecordingTelemetryBackend()
         let github = FakeGitHub()

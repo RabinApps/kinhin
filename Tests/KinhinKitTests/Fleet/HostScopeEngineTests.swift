@@ -102,7 +102,7 @@ final class HostScopeEngineTests: XCTestCase {
         try await engine.reconcileOnce()
 
         try await waitUntil { !gitlab.createdTags.isEmpty }
-        XCTAssertEqual(gitlab.createdTags.first, ["macos", "kinhin-host"])
+        XCTAssertEqual(gitlab.createdTags.first, ["macos", "kinhin-host"] + NativeArchLabels.extra)
         let message = await alert("host-scope", engine)
         XCTAssertNil(message)
     }
@@ -137,7 +137,7 @@ final class HostScopeEngineTests: XCTestCase {
 
         try await waitUntil { !gitlab.createdTags.isEmpty }
         try await settle(engine)
-        XCTAssertEqual(gitlab.createdTags, [["macos"]])
+        XCTAssertEqual(gitlab.createdTags, [["macos"] + NativeArchLabels.extra])
         let runtimes = await engine.status().records.map(\.runtimeID)
         XCTAssertEqual(runtimes, [.tart])
     }

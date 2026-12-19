@@ -242,7 +242,7 @@ extension FleetEngine {
             }
             guard !satisfiesIsolation(record, account: record.platform) else { continue }
             if record.phase == .ready {
-                guard await confirmIdleForScaleDown(record.id) else { continue }
+                guard await closeIdleForScaleDown(record.id) else { continue }
             }
             scheduleDelete(id: record.id, reason: "isolation: built with less than its jobs need")
         }

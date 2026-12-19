@@ -1,7 +1,7 @@
 // Home page: desktop 1440, tablet 768 and mobile 390. build.mjs appends the calls.
 
-const PILL = "macOS · Linux · 4 forges";
-const INTRO = "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
+const PILL = "macOS · Linux · 6 forges";
+const INTRO = "Run **GitHub Actions, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
 
 // Card grid; each row is as tall as its tallest card. Returns the bottom edge.
 function features(parent, x, y, cols, w, gap, rowGap, minH, feats) {
@@ -76,9 +76,10 @@ function sponsoredBy(f, x, y, w, small) {
 }
 
 // ---- fleet diagram: forges, kinhin and one clean room per job -----------------------------------
-const FORGES = ["GitHub", "GitLab", "Gitea", "Forgejo"];
-// Implemented but not tested against the real services (docs/forges.md): grey blocks on a tile of the forges' slab. [name, its mark]
-const EXPERIMENTAL = [["Buildkite", "buildkite"], ["Azure Pipelines", "azuredevops"], ["Bitbucket", "bitbucket"]];
+// The supported forges (docs/forges.md), [name, its mark, step along the road, side of it]: three behind the road and three in front of it, half a step back.
+const FORGES = [["GitHub", "github", 0, 37], ["GitLab", "gitlab", 1, 37], ["Gitea", "gitea", 2, 37], ["Azure Pipelines", "azuredevops", 0.5, 103], ["Forgejo", "forgejo", 1.5, 103], ["Buildkite", "buildkite", -0.5, 103]];
+// Implemented but not tested against the real services (docs/forges.md): a grey block on a tile at the far end of the road.
+const EXPERIMENTAL = [["Bitbucket", "bitbucket", 37]];
 const ROOMS = [["macOS VM", "Tart", "macos"], ["Linux container", "apple/container", "linux"], ["Docker", "needs shared mode", "docker"]];
 const zone = (parent, s, x, y, role, align = "LEFT") => mono(parent, s, align === "RIGHT" ? x - 200 : x, y, { size: 12.5, color: role === "host" ? (K === THEMES.dark ? "#AAB6CF" : "#535C74") : ["#C4B5FD", "#3D8BFF", "#5B3FB8", "#1850C8"][(K === THEMES.dark ? 0 : 2) + (role === "forge" ? 0 : 1)], weight: 500, ls: 8, w: 200, align });
 
@@ -95,46 +96,49 @@ function fleetNotes(p, x, y, w, size) {
 // Jobs on their way along the tracks; the site moves them.
 const jobs = (d, at) => at.forEach(([x, y]) => d.box("Job", x - 7.5, y - 7.5, 0, 15, 15, 11, R.forge));
 
-// One slab for every forge: the 2 x 2 square in front, and the experimental three behind it like a crown, on their own tile.
-// Every row has a track to the trunk along the slab's edge. The Mac is in front.
-// big: room for wider labels.
+// One slab for every forge, with a road along its middle that every block has a short track to. The road leaves the slab as a
+// bridge to the Mac in front. The experimental one is at the road's far end, on its own tile.
+// big: room for wider labels. Without it (phones) the forges stand further apart, so their labels do not touch. Returns how far down the front
+// corner is. The places are those of website/diagrams/fleet.mmd, two thirds the size.
 function fleet(p, ox, oy, s, big) {
-  const lit = litFace(), d = iso(p, ox, oy, s), W = 210, M = 184, c0 = 45, c1 = 139, st = 92, rw = 66;
-  const mx = 262, my = 266, fm = 98, F = 197, kx = mx + c0, ky = my + c0;
-  const ex = [[32, 32], [100, 32], [32, 100]];
-  d.slab("Forges slab", 0, 0, W, W, 14); d.roomFloor("Experimental", 8, 8, 116);
+  const lit = litFace(), d = iso(p, ox, oy, s), step = big ? 50 : 57, x0 = big ? 113 : 116, W = x0 + 2 * step + 27, D = 140, M = 184, c0 = 45, c1 = 139, st = 92, rw = 66;
+  const [mx, my] = big ? [238, 258] : [288, 278], fm = 70, kx = mx + c0, ky = my + c0;
+  const all = [...EXPERIMENTAL.map(([n, m, y]) => [n, m, 37, y, R.host]), ...FORGES.map(([n, m, i, y]) => [n, m, x0 + i * step, y, R.forge])];
+  d.slab("Forges slab", 0, 0, W, D, 14); d.roomFloor("Experimental", 11, 11, 53);
   d.slab("Link a", W, fm - 11, kx + 11 - W, 22, 8); d.slab("Link b", kx - 11, fm + 11, 22, my - fm - 11, 8);
   d.slab("Your Mac slab", mx, my, M, M, 14);
   const cells = [[c1, c0, "x"], [c0, c1, "y"], [c1, c1, "x"]];
   cells.forEach(([x, y], i) => d.roomFloor(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw));
-  const fp = [[111, 111], [111, 163], [163, 111], [163, 163]];
-  const inn = [...[32, 100, 111, 163].map((y) => [[y === 111 ? 111 : y === 163 ? 111 : 32, y], [F, y]]), [[F, 32], [F, 163]], [[F, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
+  const inn = [...all.map(([, , x, y]) => [[x, y], [x, fm]]), [[37, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
   const out = [[[kx + 23, ky], [mx + c1 - 10, ky]], [[mx + st, ky], [mx + st, my + c1]], [[mx + st, my + c1], [mx + c1 - 10, my + c1]], [[kx, ky + 23], [kx, my + c1 - 10]]];
   d.tracks("Queue", inn); d.tracks("Jobs", out);
   d.flow("Queue", inn, R.forge[lit]); d.flow("Jobs", out, R.kinhin[lit]);
-  jobs(d, [[W + 30, fm], [kx, fm + 12], [kx, my - 10], [mx + st, ky + 20]]);
-  fp.forEach(([x, y], i) => { d.box(FORGES[i], x - 16, y - 16, 0, 32, 32, 22, R.forge); d.mark(FORGES[i], x - 16, y - 16, 22, 32); });
-  ex.forEach(([x, y], i) => { d.box(EXPERIMENTAL[i][0], x - 16, y - 16, 0, 32, 32, 22, R.host); d.mark(EXPERIMENTAL[i][1], x - 16, y - 16, 22, 32); });
+  jobs(d, [[W + 10, fm], [kx, fm + 60], [kx, my - 10], [mx + st, ky + 20]]);
+  all.forEach(([name, mark, x, y, role]) => { d.box(name, x - 16, y - 16, 0, 32, 32, 22, role); d.mark(mark, x - 16, y - 16, 22, 32); });
   d.tower(kx - 23, ky - 23, 46, 64);
   cells.forEach(([x, y, door], i) => d.room(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw, ROOMS[i][2], door));
   const at = (x, y, z, dx, dy, t, sub, al, size = 14) => { const [a, b] = d.pt(x, y, z); d.label(a + dx, b + dy, t, sub, al, size); };
-  at(95, 95, 22, 0, big ? -26 : -22, "GitHub", "", "CENTER"); at(95, 163, 22, -6, -18, "GitLab", "", "RIGHT"); at(163, 95, 22, 6, -18, "Gitea", "", "LEFT");
-  at(W - (big ? 60 : 96), W, -14, -4, 4, "Forgejo", "", "RIGHT");
-  at(16, 16, 22, 0, -26, "Buildkite", "", "CENTER"); at(82, 0, 0, 8, big ? -22 : -30, "Azure Pipelines", "", "LEFT"); at(0, 82, 0, -8, big ? -22 : -30, "Bitbucket", "", "RIGHT");
+  all.forEach(([name, , x, y]) => {
+    if (name === "Bitbucket") at(x - 16, y - 16, 22, 0, -26, name, "", "CENTER");
+    else if (y < fm) at(x, y - 16, 22, 9, -16, name, "", "LEFT");
+    else if (!big && name === "Forgejo") at(W, D, -14, 0, 7, name, "", "CENTER"); // under the slab's front corner
+    else at(x, D, -14, -7, 3, name, "", "RIGHT");
+  });
   const ly = c0 + (big ? 45 : 84); // the side labels are tucked inwards so they fit the panel
   at(mx + M, my + ly, -14, 4, 4, ROOMS[0][0], ROOMS[0][1], "LEFT"); at(mx + ly + 20, my + M, -14, -4, 4, ROOMS[1][0], ROOMS[1][1], "RIGHT");
   at(mx + M, my + M, -14, 0, big ? 10 : 36, ROOMS[2][0], ROOMS[2][1], "CENTER");
   at(kx - 23, ky + 23, 64, -10, big ? -24 : -14, "kinhin", big ? "autoscales" : "", "RIGHT", 16);
+  return (mx + my) / 2 + M;
 }
 
 // The kicker and the panel with the drawing and its notes. Returns the panel.
 function fleetPanel(f, x, y, w) {
-  const big = w > 500, s = big ? 1.2 : 0.62, pad = big ? 24 : 18, oy = big ? 60 : 56;
+  const big = w > 500, s = big ? 1.2 : 0.75, pad = big ? 24 : 18, oy = big ? 60 : 72;
   mono(f, "// PARALLEL JOBS, NOT A QUEUE", x, y, { size: big ? 12.5 : 12, color: K.a1, weight: 500, ls: 8 });
   const p = panel(f, "Fleet diagram", x, y + 28, w, 900, { r: big ? 20 : 18 });
-  fleet(p, pad + (big ? 270 : 158), oy, s, big);
-  zone(p, "FORGES", pad, pad, "forge"); zone(p, "EXPERIMENTAL", w - pad, pad, "host", "RIGHT"); // names the grey tile, as the site does zone(p, "YOUR MAC", pad, oy + 278 * s + 2, "kinhin");
-  p.resize(w, fleetNotes(p, pad, Math.round(oy + 500 * s + (big ? 68 : 94)), w - 2 * pad, 14) + pad);
+  const front = fleet(p, pad + (big ? 278 : 127), oy, s, big);
+  zone(p, "EXPERIMENTAL", pad, pad, "host"); zone(p, "FORGES", w - pad, pad, "forge", "RIGHT"); // each above its own end of the slab, as the site does
+  p.resize(w, fleetNotes(p, pad, Math.round(oy + front * s + (big ? 100 : 116)), w - 2 * pad, 14) + pad);
   return p;
 }
 
@@ -208,7 +212,7 @@ function desktop(themeName) {
   chip(f, PILL, x, top, { dot: K.a1 });
   text(f, "Every job in its\nown clean room,", x, top + 54, { size: 52, weight: 700, ls: -4.5, w: 550, lh: 57, name: "H1 a" });
   text(f, "on your own machine.", x, top + 168, { size: 52, weight: 700, ls: -4.5, w: 550, lh: 57, color: K.a1, name: "H1 b" });
-  rich(f, INTRO, x, top + 249, { size: 18, color: K.mut, lh: 29, w: 540 });
+  rich(f, INTRO, x, top + 249, { size: 18, color: K.mut, lh: 29, w: 580 });
   button(f, "Get started", x, top + 375, { primary: true, w: 140, h: 52 });
   button(f, "Why kinhin?", x + 154, top + 375, { w: 140, h: 52 });
 
@@ -237,7 +241,7 @@ function desktop(themeName) {
     ["clean", "Clean every time", "By default, every job gets a fresh VM or container, deleted when the job ends.", "Security"],
     ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
     ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
-    ["forge", "Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one fleet, on Tart, apple/container, Docker or host mode.", "Runtimes & routing"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet, on Tart, apple/container, Docker or host mode.", "Runtimes & routing"],
     ["screenshot", "Store screenshots", "One fastlane lane captures localized App Store and Play screenshots in CI.", "Store screenshots"],
     ["video", "Launch videos from a config", "Write the story in YAML. Get narration, captions, music and a vertical cut on every release.", "Add videos"],
     ["menubar", "Menu bar or headless", "The same engine as a macOS app or a LaunchAgent daemon, with one config and one fleet.", "Install"],
@@ -286,7 +290,7 @@ function mobile(themeName) {
     ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin"], ["clean", "Clean every time", "Fresh VM or container per job, deleted when it ends.", "Security"],
     ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
     ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
-    ["forge", "Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one fleet.", "Runtimes"], ["screenshot", "Store screenshots", "Localized App Store and Play screenshots in CI.", "Screenshots"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet.", "Runtimes"], ["screenshot", "Store screenshots", "Localized App Store and Play screenshots in CI.", "Screenshots"],
     ["video", "Launch videos from a config", "Narration, captions, music and a vertical cut.", "Add videos"], ["menubar", "Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install"],
   ]);
   const sp = panel(f, "For agents", 20, end + 80, 350, 220, { r: 18 }); glow(sp, 300, 40, 300, K.a2, 0.22, "g");
@@ -326,7 +330,7 @@ function tablet(themeName) {
     ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin"], ["clean", "Clean every time", "Every job gets a fresh VM or container, deleted when it ends.", "Security"],
     ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
     ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
-    ["forge", "Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one fleet.", "Runtimes & routing"], ["screenshot", "Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet.", "Runtimes & routing"], ["screenshot", "Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots"],
     ["video", "Launch videos from a config", "Narration, captions, music and a vertical cut on every release.", "Add videos"], ["menubar", "Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install"],
   ]);
   const sp = panel(f, "For agents", M, end + 80, IW, 220, { r: 20 }); glow(sp, 540, 60, 400, K.a2, 0.22, "g");

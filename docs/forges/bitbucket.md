@@ -64,6 +64,10 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
 
 - `isolation: strict` starts no Bitbucket runner: the OAuth secret is in the runner's arguments, the runner takes further
   steps, and the runner API has no ephemeral or one-step option ([Isolation](../isolation.md#forges-strict-refuses)); set `isolation: shared` on the account to run it anyway.
+  Holding a step until its runner is disabled, as considered for Azure DevOps, does not work here today. The only known way
+  to disable a runner is the undocumented call Atlassian's autoscaler makes, which
+  [BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
+  same `state`, so a job might undo it.
 
 ## Demand and label matching
 

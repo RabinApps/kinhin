@@ -4,15 +4,15 @@
 
 **Every job on your Mac, in its own clean room.**
 
-A runner manager for your Mac: ephemeral, autoscaling CI runners for GitHub Actions, Gitea and Forgejo Actions and GitLab
-CI/CD, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your repo.
+A runner manager for your Mac: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps and
+Buildkite, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your repo.
 No cloud bill, no watermark.
 
 **[kinhin.dev](https://kinhin.dev)** · [Quick start](https://kinhin.dev/guide/quick-start) ·
 [Beta 10](https://kinhin.dev/blog/beta-10)
 
 <!-- docs-sync:begin release-banner -->
-> **Beta (`v0.0.1-beta-10`).** Supported: GitHub, Gitea, Forgejo and GitLab CE. See
+> **Beta (`v0.0.1-beta-10`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps and Buildkite. See
 > [what has been tested](docs/forges.md#what-has-been-tested) and the [roadmap](docs/beta-roadmap.md), and
 > [report what you find](https://github.com/RabinApps/kinhin/issues/new/choose). Telemetry is off unless you turn it on.
 <!-- docs-sync:end release-banner -->

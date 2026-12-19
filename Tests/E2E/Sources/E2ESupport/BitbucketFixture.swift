@@ -12,7 +12,7 @@ import Foundation
 ///
 /// Not verified live in the session that wrote it (no throwaway repository was available); the first run on a
 /// machine with credentials is its acceptance test. `docs/forges/bitbucket.md` lists what that run must confirm.
-public actor BitbucketFixture: ForgeFixture {
+public actor BitbucketFixture: RemoteFixture {
     public nonisolated let kind = ForgeKind.bitbucket
     public nonisolated let needsRunnerFloor = false
 
@@ -20,15 +20,16 @@ public actor BitbucketFixture: ForgeFixture {
         E2E.flag("KINHIN_E2E_BITBUCKET_TOKEN") != nil && E2E.flag("KINHIN_E2E_BITBUCKET_SCOPE") != nil
     }
 
-    private static let apiBase = "https://api.bitbucket.org/2.0"
+    static let apiBase = "https://api.bitbucket.org/2.0"
     private static let pipelineFile = "bitbucket-pipelines.yml"
 
-    private let scope: String
+    let scope: String
     private let pat: String
     private var branch = "main"
     /// The custom pipelines committed so far, by name; the file holds all of them.
     private var customPipelines: [(name: String, yaml: String)] = []
     private var started: [String] = []
+    private var runners: Set<String> = []
 
     public init() throws {
         guard let token = E2E.flag("KINHIN_E2E_BITBUCKET_TOKEN"), let scope = E2E.flag("KINHIN_E2E_BITBUCKET_SCOPE")
@@ -63,6 +64,38 @@ public actor BitbucketFixture: ForgeFixture {
         }
     }
 
+    public nonisolated var remoteForge: ForgeKind { .bitbucket }
+    public nonisolated var remoteScope: String { scope }
+
+    public func adopt(_ entry: RemoteLedger.Entry) {
+        switch entry.kind {
+        case "run": started.append(entry.value)
+        case "file": customPipelines.append((entry.value, ""))
+        case "runner":
+            runners.insert(entry.value)
+            remember("runner", entry.value)
+        default: break
+        }
+    }
+
+    private func removeRunners() async throws {
+        guard !runners.isEmpty else { return }
+        let response = try await call("GET", "/pipelines-config/runners?pagelen=100")
+        guard response.ok, let values = (response.json as? [String: Any])?["values"] as? [[String: Any]] else {
+            throw E2EError.failed("listing the runners: \(response.status)")
+        }
+        for runner in values {
+            guard let name = runner["name"] as? String, runners.contains(name), let uuid = runner["uuid"] as? String
+            else { continue }
+            let removed = try await call("DELETE", "/pipelines-config/runners/\(Self.encode(uuid))")
+            guard removed.ok || removed.status == 404 else {
+                throw E2EError.failed("runner \(name): \(removed.status)")
+            }
+        }
+        for name in runners { forget("runner", name) }
+        runners.removeAll()
+    }
+
     public func stop() async throws {
         var failures: [String] = []
         var running: [String] = []
@@ -71,9 +104,11 @@ public actor BitbucketFixture: ForgeFixture {
                 let pipeline = try await call("GET", "/pipelines/\(Self.encode(uuid))")
                 let state = (pipeline.json as? [String: Any])?["state"] as? [String: Any]
                 // A finished pipeline cannot be stopped and needs no stopping.
-                if pipeline.ok, state?["name"] as? String == "COMPLETED" { continue }
-                let response = try await call("POST", "/pipelines/\(Self.encode(uuid))/stopPipeline")
-                guard response.ok else { throw E2EError.failed("\(response.status) \(response.text)") }
+                if pipeline.status != 404, state?["name"] as? String != "COMPLETED" {
+                    let response = try await call("POST", "/pipelines/\(Self.encode(uuid))/stopPipeline")
+                    guard response.ok else { throw E2EError.failed("\(response.status) \(response.text)") }
+                }
+                forget("run", uuid)
             } catch {
                 running.append(uuid)
                 failures.append("stopping pipeline \(uuid): \(error)")
@@ -83,10 +118,15 @@ public actor BitbucketFixture: ForgeFixture {
         if !customPipelines.isEmpty {
             do {
                 // A form field named `files` deletes that path in the commit.
-                let removed = try await commit(
-                    form: ["files": Self.pipelineFile, "message": "e2e cleanup", "branch": branch])
-                if removed.ok {
+                let existing = try await call("GET", "/src/\(branch)/\(Self.pipelineFile)")
+                let removed =
+                    existing.status == 404
+                    ? existing
+                    : try await commit(
+                        form: ["files": Self.pipelineFile, "message": "e2e cleanup", "branch": branch])
+                if removed.ok || removed.status == 404 {
                     customPipelines.removeAll()
+                    forget("file", Self.pipelineFile)
                 } else {
                     failures.append("removing \(Self.pipelineFile): \(removed.status) \(removed.text)")
                 }
@@ -94,6 +134,7 @@ public actor BitbucketFixture: ForgeFixture {
                 failures.append("removing \(Self.pipelineFile): \(error)")
             }
         }
+        do { try await removeRunners() } catch { failures.append("\(error)") }
         guard failures.isEmpty else {
             throw E2EError.failed("cleanup left Bitbucket state behind:\n" + failures.joined(separator: "\n"))
         }
@@ -133,6 +174,7 @@ public actor BitbucketFixture: ForgeFixture {
             \(indented)
             """
         customPipelines.append((pipeline, yaml))
+        remember("file", Self.pipelineFile)
         let file = "pipelines:\n  custom:\n" + customPipelines.map(\.yaml).joined(separator: "\n") + "\n"
         let pushed = try await commit(
             form: [Self.pipelineFile: file, "message": "e2e \(name)", "branch": branch])
@@ -151,6 +193,7 @@ public actor BitbucketFixture: ForgeFixture {
             throw E2EError.failed("starting the pipeline failed: \(run.status) \(run.text)")
         }
         started.append(uuid)
+        remember("run", uuid)
     }
 
     public func proof(nonce: String) async throws -> String? {
@@ -169,6 +212,21 @@ public actor BitbucketFixture: ForgeFixture {
             }
         }
         return nil
+    }
+
+    /// Every line of the steps' logs that starts with `prefix`.
+    public func logLines(prefix: String) async throws -> [String] {
+        var lines: [String] = []
+        for uuid in started {
+            let steps = try await call("GET", "/pipelines/\(Self.encode(uuid))/steps/")
+            for step in (steps.json as? [String: Any])?["values"] as? [[String: Any]] ?? [] {
+                guard let id = step["uuid"] as? String else { continue }
+                let log = try await call("GET", "/pipelines/\(Self.encode(uuid))/steps/\(Self.encode(id))/log")
+                guard log.ok else { continue }
+                lines += log.text.split(whereSeparator: \.isNewline).map(String.init).filter { $0.hasPrefix(prefix) }
+            }
+        }
+        return lines
     }
 
     /// One status per pipeline this fixture started, in Bitbucket's vocabulary mapped to the protocol's.
@@ -222,7 +280,7 @@ public actor BitbucketFixture: ForgeFixture {
             body: Data(body.utf8), timeout: 60)
     }
 
-    private func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Http.Response {
+    func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Http.Response {
         try await Http.request(
             method, "\(Self.apiBase)/repositories/\(scope)\(path)",
             headers: ["Authorization": "Bearer \(pat)"], body: body, timeout: 60)

@@ -145,6 +145,8 @@ final class JobTrace: Sendable {
         var root: any TelemetrySpan
         var open: [String: any TelemetrySpan] = [:]
         var correlation: JobCorrelation?
+        /// The job the runner registered for, which may finish before the forge is seen running it.
+        var assigned: JobCorrelation?
         /// Jobs already attached (a multi-runner instance carries several; the first owns the root span).
         var seenJobs: Set<String> = []
         var ended = false
@@ -340,4 +342,12 @@ final class JobTrace: Sendable {
     }
 
     var correlation: JobCorrelation? { state.withLock { $0.correlation } }
+
+    func assign(_ correlation: JobCorrelation) { state.withLock { $0.assigned = correlation } }
+
+    /// The assigned job becomes the trace's job when the forge was never seen running one.
+    func attachAssignedIfUnseen() {
+        guard let assigned = state.withLock({ $0.correlation == nil ? $0.assigned : nil }) else { return }
+        attach(assigned)
+    }
 }

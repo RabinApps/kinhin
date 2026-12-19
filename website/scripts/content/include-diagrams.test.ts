@@ -54,11 +54,11 @@ test("the site's own diagrams draw at the docs widths, and the fleet keeps its m
   assert.deepEqual(drawn.map((d) => d.drawings.map((x: { width: number }) => x.width)), [[551, 293], [551, 293]])
   // Diagram.tsx shows Pause when a drawing has this class.
   assert.deepEqual(drawn.map((d) => d.drawings.every((x: { svg: string }) => x.svg.includes('dg-jobs'))), [true, false])
-  // The fleet shows every forge with its mark, and says which ones are experimental (docs/forges.md).
+  // The fleet shows every forge with its mark, and says which one is experimental (docs/forges.md).
   const fleet = drawn[0]
   for (const { svg } of fleet.drawings) {
     assert.equal(svg.match(/class="dg-logo"/g)?.length, 7)
     assert.match(svg, />EXPERIMENTAL</)
   }
-  assert.ok(fleet.text.includes('Experimental contains: Buildkite; Azure Pipelines; Bitbucket.'))
+  assert.ok(fleet.text.includes('Experimental contains: Bitbucket.'))
 })

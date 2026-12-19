@@ -30,8 +30,9 @@ let that code reach more than it needed to. **This release has breaking changes*
 - Apple containers (and Docker containers on a Linux host) each get their own network and a firewall that allows public
   IPv4 addresses only, with public DNS. They cannot reach your Mac, your LAN, VPN or Tailscale addresses, or each other.
 - Gitea and Forgejo runners register as ephemeral, a GitLab runner's token is revoked before the job's first stage, and a
-  Buildkite agent takes one job with a job token. Under `strict`, Azure DevOps and Bitbucket cannot offer one job per
-  credential, so kinhin starts no runner for those accounts; set `isolation: shared` for them to keep running.
+  Buildkite agent takes one job with a job token. An Azure DevOps job waits in its guest until
+  its agent is closed to other jobs. Bitbucket cannot offer one job per credential, so kinhin starts no runner for a
+  Bitbucket account under `strict`; set `isolation: shared` for it to keep running.
 
 `isolation: shared` keeps the old behaviour, and `none` removes the checks. Read
 [Isolation](/guide/isolation) for what each tier does and does not stop, including a table of what has been attacked
@@ -115,6 +116,24 @@ the two.
   the age of the kernel Apple containers boot.
 - A task that runs `kinhin-toolchain install` can use the tools it installed in the rest of its run.
 
+### Azure DevOps is supported
+
+Azure Pipelines is no longer experimental on Azure DevOps Services, and it runs under `strict`. A job can read its
+agent's credential, so kinhin holds each job until Azure confirms that its agent is disabled. I ran a hostile job against this on
+real Azure, on apple/container, and it could not take the next job. It can still stop other jobs in its pool from running, so give
+code you do not trust a [pool of its own](/guide/forges/azuredevops#how-strict-serves-azure-devops).
+
+To scale from zero the agent pool needs an [offline placeholder agent](/guide/forges/azuredevops#empty-pools): without one, Azure
+fails the job at once and kinhin starts nothing. What I have and have not tested is under
+[What has been run](#what-has-been-run).
+
+### Buildkite is supported
+
+Buildkite is no longer experimental. Under `strict`, kinhin reserves one job through Buildkite's Stacks API and gives the
+agent a token for that job, never the cluster's agent token. It has run on real Buildkite, on apple/container under `strict`
+only. The other runtimes and `isolation: shared` have not been run, and neither has a hostile job that tries to take another
+job with its agent's token. [Set it up](/guide/forges#buildkite).
+
 ### Install and update
 
 `kinhin update` updates kinhin, `kinhin daemon restart` waits for running jobs and tasks, and there are new ways to
@@ -140,8 +159,10 @@ Check these before you update. Each has a one-line way back.
   behaviour, set `isolation: shared`, fleet-wide or per account.
 - **Containers lose private-network access.** A self-hosted forge, registry or mirror on a private address is out of reach
   from an Apple container under `strict`, and `kinhin doctor` names the account. Use `isolation: shared` for it.
-- **Some runners are no longer started.** Azure DevOps and Bitbucket accounts, Gitea servers older than 1.24 and Forgejo
-  older than 15 get no runner under `strict`. Their jobs wait and nothing fails; `kinhin doctor` names them.
+- **Some runners are no longer started.** Bitbucket accounts, Gitea servers older than 1.24 and Forgejo older than 15 get
+  no runner under `strict`, because a job there could use its runner's credential to take another job. Their jobs wait and
+  nothing fails; `kinhin doctor` names them. Upgrade the Gitea or Forgejo server; for Bitbucket set `isolation: shared` if
+  you trust the code ([why](/guide/isolation#forges-strict-refuses)).
 - **`container.flags` that widen access, Docker-in-container pools and the Docker runtime on macOS** are refused under
   `strict`.
 - **Sandboxed tasks need the sandbox users.** Run `sudo "$(command -v kinhin)" sandbox setup` once, or set
@@ -162,9 +183,18 @@ Check these before you update. Each has a one-line way back.
 - **Run, but not on the release commit:** hostile Docker tasks on a Mac and in an Ubuntu 24.04 VM, and hostile sandboxed
   tasks in that VM. None of the attacks worked in the final runs. A physical Linux machine was not attacked.
 - **Run:** several runners in one VM, on a real macOS 26.6.2 VM and an Ubuntu VM (`ghcr.io/cirruslabs/ubuntu:latest`). The admin password lock, a sibling's files and processes, and cleanup of a finished runner held. The macOS pf `rdr` gatekeeper was installed and probed, then attacked live: sibling TCP and UDP connections failed on IPv4, IPv6 and the VM address, including proxy-alias source spoofing, destination-alias and UDP source spoofing, while own-user loopback and admin controls passed. Found and left open: a runner user can see the other's command-line arguments, and on macOS can restart the other's and the admin user's `launchd` jobs; port squatting, connection-table exhaustion and remote-host traffic remain shared. The first live run also found a real bug (the lock failed on a macOS user with a SecureToken), fixed in this release.
+- **Run:** one pipeline job on Azure DevOps Services (December 18), with `isolation: shared`, Apple container and a placeholder
+  agent in the pool. kinhin scaled from zero, the runner took the job in under 30 seconds, the job ran for over 4 minutes and
+  succeeded, and the instance was deleted when the engine stopped.
+- **Not yet:** Azure DevOps Server, several Macs on one Azure pool, real application builds there, the Docker runtime in that
+  test, and the rest of the Azure end-to-end lane.
+- **Run:** jobs on Buildkite (December 18, free plan, one cluster with a self-hosted queue), under `strict` on Apple
+  container, scaled from zero. A job ran in a fresh container that was gone afterwards, a failing job was reported failed
+  and the next still ran, and result and run time reached telemetry, also for a job shorter than the poll interval.
+- **Not yet:** Buildkite on Docker, Tart or the host runtime, Buildkite with `isolation: shared`, and a hostile Buildkite job
+  that tries to take another job with its agent's token.
 - **Not yet:** a Docker install from `kinhin setup repair docker` on a real Ubuntu machine.
 - **Not yet:** the sealed-key path with systemd 257, in a container. I have no record that it ran.
-- **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
 - **Not yet:** the full end-to-end suite on this release. It runs only in CI.
 - **Not yet:** a long-running soak test.

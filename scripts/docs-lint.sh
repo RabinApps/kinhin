@@ -33,10 +33,10 @@ patterns=(
     "^repo:|the top-level repo: key is gone — declare the forge as an accounts: entry"
     "^gitea:|the top-level gitea: key is gone — declare the forge as an accounts: entry"
     "^forgejo:|the top-level forgejo: key is gone — declare the forge as an accounts: entry"
-    "[Oo]nly GitHub Actions with Tart|the beta supports GitHub, Gitea, Forgejo and GitLab CE; see docs/forges.md (What has been tested)"
-    "[Oo]nly GitHub Actions has been tested|the beta supports GitHub, Gitea, Forgejo and GitLab CE; see docs/forges.md (What has been tested)"
-    "[Oo]nly GitHub Actions has run|the beta supports GitHub, Gitea, Forgejo and GitLab CE; see docs/forges.md (What has been tested)"
-    "all seven forges|three forges are experimental; the beta supports four"
+    "[Oo]nly GitHub Actions with Tart|the beta supports GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps and Buildkite; see docs/forges.md (What has been tested)"
+    "[Oo]nly GitHub Actions has been tested|the beta supports GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps and Buildkite; see docs/forges.md (What has been tested)"
+    "[Oo]nly GitHub Actions has run|the beta supports GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps and Buildkite; see docs/forges.md (What has been tested)"
+    "all seven forges|one forge is experimental; the beta supports six"
 )
 
 # macOS ships bash 3.2: no mapfile. A plain loop also survives spaces

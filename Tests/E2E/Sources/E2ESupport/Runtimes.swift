@@ -155,9 +155,8 @@ public struct FleetConfig: Sendable {
         ]
         switch runtime {
         case .docker:
-            // A Mac refuses the Docker runtime under `isolation: strict` (the default); a Linux host keeps it.
-            // There the host is a Docker VM, whose memory the default reserve would eat.
-            lines += E2E.linuxHost ? ["reserve:", "  cpu: 1", "  memory_gb: 1"] : ["isolation: shared"]
+            // On a Linux host the host is a Docker VM, whose memory the default reserve would eat.
+            if E2E.linuxHost { lines += ["reserve:", "  cpu: 1", "  memory_gb: 1"] }
             lines += [
                 "runtimes:", "  default: docker", "docker:", "  image: \"\(image)\"", "  base_image: \"ubuntu:24.04\"",
                 "  cpus: 2", "  memory_gb: 2", "  max_slots: \(max(1, maxRunners))",
@@ -177,6 +176,11 @@ public struct FleetConfig: Sendable {
             for account in accounts {
                 lines += ["    - pattern: \"\(account.scope)\"", "      runtime: host", "      consent: true"]
             }
+        }
+        // `strict` (the default) refuses Docker on a Mac, and Bitbucket on every runtime: its jobs would only wait.
+        let refused = (runtime == .docker && !E2E.linuxHost) || accounts.contains { $0.forge == "bitbucket" }
+        if refused, !extra.split(separator: "\n").contains(where: { $0.hasPrefix("isolation:") }) {
+            lines.append("isolation: shared")
         }
         if !extra.isEmpty { lines.append(extra) }
         return lines.joined(separator: "\n") + "\n"
@@ -325,6 +329,11 @@ public enum Instances {
     }
 
     /// Force-removes every instance of `image`. The teardown guard for crashed or failed runs.
+    /// Every instance a daemon's log mentions, which are its runners' names too.
+    public static func named(in log: String) -> Set<String> {
+        Set(log.matches(of: /\[(ke2ed-[0-9]+-[0-9a-f]+)\]/).map { String($0.1) })
+    }
+
     public static func removeAll(_ runtime: RuntimeKind, image: String) async {
         let names = await running(runtime, image: image)
         switch runtime {

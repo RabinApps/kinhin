@@ -60,7 +60,17 @@ final class TelemetrySamplingTests: XCTestCase {
         settings.signals = [.traces]
         // Nothing listens here; the spans are dropped or fail to export, and the test only looks at the handles.
         settings.endpoints = [.traces: URL(string: "http://127.0.0.1:9/v1/traces")!]
-        return try OTelBackend(settings: settings)
+        return try withoutLaunchParent { try OTelBackend(settings: settings) }
+    }
+
+    /// The SDK reads `TRACEPARENT` when a tracer provider is built and parents every root span on it. A launching
+    /// system's unsampled trace (as in this sandbox) would then drop every root here, whatever the ratio, so the
+    /// backend under test is built without it.
+    private func withoutLaunchParent<T>(_ body: () throws -> T) rethrows -> T {
+        let saved = getenv("TRACEPARENT").map { String(cString: $0) }
+        unsetenv("TRACEPARENT")
+        defer { if let saved { setenv("TRACEPARENT", saved, 1) } }
+        return try body()
     }
 
     func testRecordedRootGivesRealChildren() async throws {

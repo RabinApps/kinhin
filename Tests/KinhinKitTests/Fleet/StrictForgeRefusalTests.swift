@@ -3,7 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// Azure DevOps and Bitbucket cannot keep a job's credential from taking another job: `strict` starts no runner.
+/// Bitbucket cannot keep a job's credential from taking another job: `strict` starts no runner.
 final class StrictForgeRefusalTests: XCTestCase {
     private func config(_ accounts: [AccountConfig], isolation: IsolationMode? = nil) -> KinhinConfig {
         var config = makeTestConfig()
@@ -20,10 +20,9 @@ final class StrictForgeRefusalTests: XCTestCase {
         config.strictRefusedEntries(isMacOSHost: true).map(\.key)
     }
 
-    func testOnlyAzureDevOpsAndBitbucketAreRefused() {
-        XCTAssertEqual(
-            ForgeID.allCases.filter { StrictRefusal.forge($0) != nil }, [.azuredevops, .bitbucket])
-        XCTAssertEqual(refused(config([bitbucket, azure])), ["accounts.gitea", "accounts.ado"])
+    func testOnlyBitbucketIsRefused() {
+        XCTAssertEqual(ForgeID.allCases.filter { StrictRefusal.forge($0) != nil }, [.bitbucket])
+        XCTAssertEqual(refused(config([bitbucket, azure])), ["accounts.gitea"], "Azure DevOps holds its jobs")
         XCTAssertTrue(refused(config([bitbucket, azure], isolation: .shared)).isEmpty)
         XCTAssertTrue(refused(config([bitbucket, azure], isolation: .off)).isEmpty)
     }
@@ -33,9 +32,9 @@ final class StrictForgeRefusalTests: XCTestCase {
         loosened.projects = [.init(pattern: "acme/web", isolation: .shared)]
         XCTAssertTrue(refused(loosened).isEmpty, "the one repository this account serves is shared")
 
-        var tightened = config([azure], isolation: .shared)
-        tightened.projects = [.init(pattern: "acme/secret", isolation: .strict)]
-        XCTAssertEqual(refused(tightened), ["accounts.ado"], "a pool covers many repositories")
+        var tightened = config([bitbucket], isolation: .shared)
+        tightened.projects = [.init(pattern: "acme/web", isolation: .strict)]
+        XCTAssertEqual(refused(tightened), ["accounts.gitea"])
     }
 
     func testAnAccountCanBeSharedWhileTheFleetStaysStrict() {
@@ -49,17 +48,9 @@ final class StrictForgeRefusalTests: XCTestCase {
     }
 
     func testAnAccountOptInBeatsTheFleetAndAStricterProjectStillWins() {
-        var sharedAzure = azure
-        sharedAzure.isolation = .shared
-        XCTAssertTrue(refused(config([sharedAzure], isolation: .strict)).isEmpty)
-
-        var tightened = config([sharedAzure])
-        tightened.projects = [.init(pattern: "acme/secret", isolation: .strict)]
-        XCTAssertEqual(refused(tightened), ["accounts.ado"])
-
         var sharedBitbucket = bitbucket
         sharedBitbucket.isolation = .shared
-        XCTAssertTrue(refused(config([sharedBitbucket])).isEmpty)
+        XCTAssertTrue(refused(config([sharedBitbucket], isolation: .strict)).isEmpty)
         var routed = config([sharedBitbucket])
         routed.projects = [.init(pattern: "acme/web", isolation: .strict)]
         XCTAssertEqual(refused(routed), ["accounts.gitea"], "a project for the one repository wins")

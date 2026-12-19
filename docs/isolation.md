@@ -285,8 +285,22 @@ job-acquisition tokens described in [Security](security.md#known-limits).
 
 ## Forges strict refuses
 
-Under `strict`, Azure DevOps and Bitbucket accounts and Gitea older than 1.24 or Forgejo older than 15 get no runners.
-See [forges](forges.md).
+`strict` promises that a runner takes one job. Job code can read its runner's credential, so that promise holds only when
+the credential cannot take a second job. Where nothing guarantees that, `strict` starts no runner and the jobs wait:
+
+| Forge | Why | What to do |
+| --- | --- | --- |
+| Gitea older than 1.24, Forgejo older than 15 | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted | Upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
+| Bitbucket | The runner has no one-step mode and its secret is in its arguments. The public API documents no way to disable a runner | `isolation: shared`, for code you trust |
+
+Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
+that the agent is disabled. A hostile job can then not read or run another job, but it can still **take jobs away from its
+pool**, for up to 24 hours: give code you do not trust a pool of its own. This was tested live on apple/container only
+([how it works](forges/azuredevops.md#how-strict-serves-azure-devops)).
+
+For Buildkite, kinhin reserves one named job through Buildkite's Stacks API and gives the agent a token for that job, never
+the cluster's agent token. This ran live on apple/container only, and a hostile job that tries to take another job with
+that token has not been run ([how it works](forges/buildkite.md#one-job-per-agent-under-strict)). See also [forges](forges.md).
 
 ## The isolation setting for CI jobs
 

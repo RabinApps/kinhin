@@ -3,18 +3,18 @@ import XCTest
 @testable import KinhinKit
 
 final class MaturityTableTests: XCTestCase {
-    /// The launch forges ran real jobs in the end-to-end suite (docs/e2e-testing.md); Buildkite, Azure DevOps and
-    /// Bitbucket are experimental until there is more interest.
-    func testTheLaunchForgesAreLiveTestedAndTheRestAreExperimental() {
-        let launch: [ForgeID] = [.github, .gitea, .forgejo, .gitlab]
-        XCTAssertEqual(Set(ForgeID.allCases.filter { MaturityTable.maturity(of: $0) == .liveTested }), Set(launch))
-        for forge in ForgeID.allCases where !launch.contains(forge) {
+    /// The supported forges ran real jobs (docs/forges.md, What has been tested); Bitbucket is
+    /// experimental until there is more interest.
+    func testTheSupportedForgesAreLiveTestedAndBitbucketIsExperimental() {
+        let supported: [ForgeID] = [.github, .gitea, .forgejo, .gitlab, .azuredevops, .buildkite]
+        XCTAssertEqual(Set(ForgeID.allCases.filter { MaturityTable.maturity(of: $0) == .liveTested }), Set(supported))
+        for forge in ForgeID.allCases where !supported.contains(forge) {
             XCTAssertEqual(MaturityTable.maturity(of: forge), .experimental, forge.rawValue)
         }
     }
 
     func testExperimentalForgesAreNotAlsoLiveTested() {
-        XCTAssertEqual(MaturityTable.experimentalForges, [.azuredevops, .buildkite, .bitbucket])
+        XCTAssertEqual(MaturityTable.experimentalForges, [.bitbucket])
         XCTAssertTrue(Set(MaturityTable.experimentalForges).isDisjoint(with: MaturityTable.liveTestedForges))
     }
 

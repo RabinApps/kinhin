@@ -189,7 +189,9 @@ a cask, so use the current one.
 ## Linux
 
 kinhin publishes the CLI for Linux on arm64 and x86_64. There is no app, and jobs run in Docker. CI runs the tests on
-arm64; the x86_64 build is compiled but not tested.
+arm64. The unit tests also pass on x86_64: a full run on Ubuntu 24.04 with Swift 6.3 passed every suite except the three
+`RPCHostile*` suites, which that run did not include. Two timing-sensitive cases failed once under load and passed when
+rerun on their own.
 
 It needs glibc 2.35 or newer (Ubuntu 22.04 or later, Debian 12 or later), libstdc++, libcurl and zlib. The install
 script also needs curl, tar and OpenSSL 3, and jobs need Docker. On Debian or Ubuntu:
@@ -281,7 +283,7 @@ asks whether to encrypt it when you store one ([Security](security.md#known-limi
 
 There is no kinhin for Windows itself, but the Linux CLI should run inside
 [WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install), which is Linux in a virtual machine. **Nobody has tested
-this yet**, and on most PCs it uses the x86_64 build, which is not tested either. Jobs are Linux jobs in Docker: this does
+this yet**, and on most PCs it uses the x86_64 build, whose unit tests pass on x86_64 Linux but which has not been run under WSL. Jobs are Linux jobs in Docker: this does
 not give you Windows or macOS runners.
 
 1. In PowerShell, opened as administrator, install WSL and then restart Windows. This needs Windows 11, or Windows 10

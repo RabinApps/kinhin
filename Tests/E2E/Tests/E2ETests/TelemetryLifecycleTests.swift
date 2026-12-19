@@ -26,6 +26,13 @@ extension Infra {
             (try? await Http.request("GET", "http://127.0.0.1:\(port)/metrics", timeout: 5))?.text ?? ""
         }
 
+        /// The finished jobs of every result together: each result is a series of its own.
+        private static func completed(_ body: String) -> Double {
+            ["success", "failure", "cancellation", "timeout", "skip", "unknown"].reduce(0) { total, result in
+                total + (sample(body, "kinhin_jobs_completed", labels: ["cicd_pipeline_result=\"\(result)\""]) ?? 0)
+            }
+        }
+
         /// The value of the first sample of `name` whose line also contains every fragment in `labels`.
         private static func sample(_ body: String, _ name: String, labels: [String] = []) -> Double? {
             for line in body.split(separator: "\n") where line.hasPrefix(name) {
@@ -35,19 +42,6 @@ extension Infra {
                 if fields.count >= 2, let value = Double(fields[1]) { return value }
             }
             return nil
-        }
-
-        /// The sum over every series of `name`, for a counter split by a label (such as `result`): `sample` alone
-        /// reads only the first series, which is one result's count and not the job total.
-        private static func total(_ body: String, _ name: String) -> Double? {
-            var values: [Double] = []
-            for line in body.split(separator: "\n") where line.hasPrefix(name + "{") || line.hasPrefix(name + " ") {
-                // `name{labels} value [timestamp]`: the value follows the labels (or the name, when there are none).
-                let afterLabels = line.range(of: "} ", options: .backwards).map { line[$0.upperBound...] }
-                let tail = afterLabels ?? line.drop(while: { $0 != " " }).dropFirst()
-                if let value = tail.split(separator: " ").first.flatMap({ Double($0) }) { values.append(value) }
-            }
-            return values.isEmpty ? nil : values.reduce(0, +)
         }
 
         @Test(
@@ -66,7 +60,7 @@ extension Infra {
                 // Metrics: the job was picked up and finished, and each kinhin-controlled phase was timed.
                 let body = try await eventually("job metrics on /metrics", timeout: 300, interval: 3) {
                     let text = await Self.scrape(port)
-                    let done = Self.total(text, "kinhin_jobs_completed") ?? 0
+                    let done = Self.completed(text)
                     let teardown = Self.sample(text, "kinhin_runner_teardown_duration_count")
                     return done >= 1 && teardown != nil ? text : nil
                 }
@@ -141,7 +135,7 @@ extension Infra {
                 }
                 let body = try await eventually("the job to be counted", timeout: 300, interval: 3) {
                     let text = await Self.scrape(port)
-                    return (Self.total(text, "kinhin_jobs_completed") ?? 0) >= 1 ? text : nil
+                    return (Self.completed(text)) >= 1 ? text : nil
                 }
                 #expect((Self.sample(body, "kinhin_jobs_picked_up") ?? 0) >= 1)
                 // `result` says the job ended, not that it passed: kinhin cannot see the workflow's verdict.
@@ -158,7 +152,7 @@ extension Infra {
                 // The fleet recovers, and the next job is counted too.
                 _ = try await lane.runJob(name: "after-failure")
                 try await eventually("the second job to be counted", timeout: 300, interval: 3) {
-                    (Self.total(await Self.scrape(port), "kinhin_jobs_completed") ?? 0) >= 2 ? true : nil as Bool?
+                    Self.completed(await Self.scrape(port)) >= 2 ? true : nil as Bool?
                 }
             }
         }

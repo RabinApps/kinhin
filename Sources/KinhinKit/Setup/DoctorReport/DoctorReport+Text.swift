@@ -58,7 +58,10 @@ extension DoctorReport {
         var shape = "\(pool.cpus) CPU, \(pool.memoryGB) GB"
         if let max = pool.max { shape += ", max \(max)" }
         if pool.docker { shape += pool.dockerCache == false ? ", docker (no cache)" : ", docker" }
-        if let platform = pool.platform, platform != LinuxPlatform.arm64.rawValue { shape += ", \(platform) (Rosetta)" }
+        // Only an emulated pool says so: on an amd64 host the native platform is amd64, which runs without Rosetta.
+        if let platform = pool.platform, platform != LinuxPlatform.native.rawValue {
+            shape += ", \(platform) (Rosetta)"
+        }
         var line = "\(pool.name) (\(shape)): \(pool.image)"
         if runtimeReady {
             line +=

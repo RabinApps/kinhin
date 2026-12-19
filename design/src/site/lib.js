@@ -221,7 +221,7 @@ function iso(parent, ox, oy, s) {
   const flow = (name, paths, color) => faces(name + " flow", paths.flatMap((pts) => segs(pts).flatMap(([a, b]) => along(a, b, (u, v, L) => {
     const n = Math.max(1, Math.round(L / 15)), step = L / n; return Array.from({ length: n }, (_, i) => strip(a, u, v, (i + 0.2) * step, (i + 0.8) * step, 1.7));
   }))), color);
-  const roomFloor = (name, x, y, w) => faces(name + " floor", [[[x, y], [x + w, y], [x + w, y + w], [x, y + w]]], R.floor[2]);
+  const roomFloor = (name, x, y, w, d = w) => faces(name + " floor", [[[x, y], [x + w, y], [x + w, y + d], [x, y + d]]], R.floor[2]);
   // open-topped room: tall back walls, low front walls, a doorway (in the x or y back wall) and the job inside it
   function room(name, x, y, w, role, door) {
     const c = R[role], X = x + w, Y = y + w, H = w * 0.42, lo = w * 0.14, g = 12, m = w / 2, j = w * 0.3;

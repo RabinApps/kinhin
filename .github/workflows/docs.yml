@@ -324,26 +324,29 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview: $url"
 
-      # SITE_ENV=preview makes the Worker send noindex on every page it serves (as on dev). A preview without the header
-      # would be indexed, so fail the job. Retried: a new Worker can take a moment to answer.
-      # Behind Access an anonymous request must be turned away, and the service token must get the page with the header.
-      - name: Check the preview is closed to the public and tells search engines to stay away
+      # Being turned away is the pass: the public must not be able to open a preview. Only a page that opens (or no answer at
+      # all) fails. Where the service token is let in, the page must also carry the noindex header that SITE_ENV=preview sends.
+      # Retried: a new Worker can take a moment to answer.
+      - name: Check the preview is closed to the public
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.url }}
           CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           # /guide/quick-start is a page the Worker serves, the same one the dev check reads (e2e/access.spec.ts).
-          anon=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 5 --retry-all-errors "$PREVIEW_URL/guide/quick-start")
-          case "$anon" in 302|401|403) echo "anonymous request: $anon (closed)";; *) echo "::error::the preview answered an anonymous request with $anon"; exit 1;; esac
-          [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ] || { echo "::error::set the environment secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET in the preview environment"; exit 1; }
-          headers=$(curl -s -o /dev/null -D - --retry 5 --retry-delay 5 --retry-all-errors -H "CF-Access-Client-Id: $CLIENT_ID" -H "CF-Access-Client-Secret: $CLIENT_SECRET" "$PREVIEW_URL/guide/quick-start")
-          if printf '%s\n' "$headers" | tr -d '\r' | grep -qi '^x-robots-tag: .*noindex'; then
-            echo "service token: x-robots-tag noindex present"
-          else
-            printf '%s\n' "$headers"
-            echo "::error::$PREVIEW_URL/guide/quick-start has no noindex x-robots-tag"; exit 1
-          fi
+          page="$PREVIEW_URL/guide/quick-start"
+          closed() { case "$1" in 401*|403*|"302 https://"*".cloudflareaccess.com/"*) return 0;; *) return 1;; esac; }
+          ask() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --retry 5 --retry-delay 5 --retry-all-errors "$@" "$page" || true; }
+          anon=$(ask)
+          closed "$anon" || { echo "::error::the preview is not closed: an anonymous request got ${anon%% *}"; exit 1; }
+          echo "anonymous request: ${anon%% *} (closed)"
+          if [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ]; then echo "no service token; done"; exit 0; fi
+          token=(-H "CF-Access-Client-Id: $CLIENT_ID" -H "CF-Access-Client-Secret: $CLIENT_SECRET")
+          authed=$(ask "${token[@]}")
+          if closed "$authed"; then echo "service token: ${authed%% *} (closed to it too)"; exit 0; fi
+          headers=$(curl -s -o /dev/null -D - --retry 5 --retry-delay 5 --retry-all-errors "${token[@]}" "$page" | tr -d '\r')
+          grep -qi '^x-robots-tag: .*noindex' <<< "$headers" || { echo "::error::$page has no noindex x-robots-tag"; exit 1; }
+          echo "service token: ${authed%% *}, x-robots-tag noindex present"
 
       # One comment per pull request, updated in place on every push (found by its marker line).
       - name: Post the preview link

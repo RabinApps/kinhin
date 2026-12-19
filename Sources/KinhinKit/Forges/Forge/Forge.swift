@@ -166,6 +166,9 @@ public protocol Forge: Sendable {
     /// further jobs and removes the ones whose job is done, returning the removed ids. For forges whose runner stays
     /// registered after its job when the job can read its credential. Empty by default.
     func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String>
+    /// Whether the server refuses to remove a runner that has a job, including one its runner list does not show as
+    /// busy yet. Removing the runner is then the only sure sign that it is idle. False by default.
+    var refusesToRemoveBusyRunners: Bool { get }
     func deleteRunner(id: String) async throws
     /// Jobs waiting for a runner (per-repo attribution when the API gives it).
     func queuedJobs() async throws -> [ForgeJob]
@@ -227,6 +230,8 @@ extension Forge {
     func runnersReportedFinished(_ names: [String]) async -> Set<String> { [] }
 
     func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> { [] }
+
+    var refusesToRemoveBusyRunners: Bool { false }
 
     func freshRunners() async throws -> [ForgeRunner] { try await runners() }
 

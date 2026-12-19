@@ -4,7 +4,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Experimental.** Buildkite support has never run against the real service and has no release date. See [Experimental forges](../forges.md#experimental-forges).
+> **Supported.** Tested live on apple/container under `isolation: strict` (the default) only. Docker, Tart, the host runtime and `isolation: shared` have not been run live, nor has a hostile job that tries to take another job with its agent's token ([what has been tested](#what-has-been-tested)).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 | Hosting | Buildkite SaaS only. The base is fixed at `https://api.buildkite.com`; `instance` is unused. |
 | Scope | `org/cluster` (organization slug and cluster name or UUID). |
 | Source | `Sources/KinhinKit/Forges/Buildkit/BuildkiteClient.swift`, `BuildkiteForge.swift`, `BuildkiteModels.swift`; agent start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Buildkite.swift` |
-| Status | **Experimental.** Implemented and unit-tested; not yet run against the real service. |
+| Status | **Supported**; see [what has been tested](#what-has-been-tested). |
 
 ## Auth
 
@@ -87,7 +87,9 @@ no agent in Buildkite until a job arrives. Reserved jobs show as `reserved` ther
 returns to the queue after 300 s, since the Stacks API has no way to release it. The cluster agent token kinhin creates
 has every permission, which includes `operate_stacks`.
 
-Built from Buildkite's docs and the agent's source (`v4.0.9`), and tested with fakes only.
+Built from Buildkite's docs and the agent's source (`v4.0.9`), and run against Buildkite on Apple container
+([what has been tested](#what-has-been-tested)). A hostile job that tries to take another job with its agent's token has
+not been run.
 
 ## Demand and label matching
 
@@ -113,16 +115,29 @@ Buildkite has no self-hosted API. The agents run on your machines but the contro
 
 None for the server. The REST API is a single v2. The `buildkite-agent` binary version is separate (see `Images/RunnerVersions.swift`).
 
-## Before support: to verify against a live service
+## What has been tested
 
-- That the agent accepts `kinhin-runtime=docker` in `--tags` and that a job's `agent_query_rules` entry arrives as `kinhin-runtime=docker`.
-- That the queues endpoint lists the `default` queue under the key `default` and works with the token's scopes.
-- That a real release archive extracts to `./buildkite-agent` and that `SHA256SUMS` entries match the lookup for every asset name.
+2026-12-18, against Buildkite (free plan, one cluster with a self-hosted `kinhin` queue), Apple container,
+`isolation: strict`, scaled from zero (`LifecycleTests`, [end-to-end testing](../e2e-testing.md)):
+
+- A waiting job is reserved, gets its one-job token, runs in a fresh container, and the container and its agent are gone
+  afterwards. A failing job is reported failed and the next job still runs.
+- The job's result and run time reach telemetry, also for a job shorter than the poll interval.
+- So the Stacks API accepts kinhin's stack key and `custom` type, the cluster token may reserve jobs and issue their
+  tokens, and the queues endpoint lists the queue by its key with the documented scopes.
+
+**Not tested:**
+
+- Docker, Tart (macOS or Linux VMs) and the host runtime.
+- `isolation: shared`, where the agent registers with the cluster token and its `--tags`.
+- A hostile job that tries to take another job with its agent's token. There is no live test for this yet.
+
+## Still to verify against a live service
+
 - That host name and pid in a token description round-trip through the API, and that the one-time manual revoke of legacy `kinhin: <account>` tokens is enough.
 - That an agent that fails to register exits non-zero within the 5 s settle window.
-- Under `strict`: that the Stacks API accepts the stack key and `custom` type, that the token kinhin creates may reserve
-  and issue, that a job-token agent shows in the REST agent list under its `--name`, and that the builds list reports a
-  reserved job as `reserved`.
+- That a job-token agent shows in the REST agent list under its `--name`, and that the builds list reports a reserved job
+  as `reserved`.
 
 ## Verified
 

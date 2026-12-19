@@ -27,12 +27,15 @@ final class GiteaOneJobSupport: Sendable {
 
     func record(_ supported: Bool?) { state.withLock { $0 = State(supported: supported) } }
 
-    /// Reads `GET /api/v1/version`: Gitea answers `1.24.0`, Forgejo `15.0.0+gitea-1.22.0`. nil when unreadable.
+    /// Reads `GET /api/v1/version`: Gitea answers `1.24.0` (and since 1.27, `28.5.0`), Forgejo
+    /// `15.0.0+gitea-1.22.0`. nil when unreadable.
     static func limitsRunnersToOneJob(version: String, forge: ForgeID) -> Bool? {
         let parts = version.split(whereSeparator: { !$0.isNumber }).prefix(2).compactMap { Int($0) }
         guard parts.count == 2 else { return nil }
         if version.contains("+gitea-") { return parts[0] >= 15 }
         if parts[0] == 1 { return parts[1] >= 24 }
-        return forge == .forgejo ? parts[0] >= 15 : nil
+        if forge == .forgejo { return parts[0] >= 15 }
+        // Gitea went from 1.27 to 28.0: no Gitea has a major in between.
+        return parts[0] >= 28 ? true : nil
     }
 }

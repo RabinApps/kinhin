@@ -52,6 +52,27 @@ extension FleetEngine {
         }
     }
 
+    /// `confirmIdleForScaleDown`, for a caller that deletes the instance next: where the forge refuses to remove a
+    /// runner that has a job, its runners are removed first, so none can be given one before the teardown. A refusal
+    /// keeps the instance, and so does any other failure; a later pass tries again.
+    func closeIdleForScaleDown(_ id: String) async -> Bool {
+        guard await confirmIdleForScaleDown(id) else { return false }
+        let account = store.all.first { $0.id == id }?.platform ?? ForgeID.github.rawValue
+        guard let forge = forgeState.withLock({ $0.byPlatform[account] }), forge.refusesToRemoveBusyRunners else {
+            return true
+        }
+        do {
+            let names = Self.runnerNames(for: id, count: runnerCount(of: id))
+            for runner in try await observedRunners(of: forge, expected: names, fresh: true) {
+                try await forge.deleteRunner(id: runner.id)
+            }
+            return true
+        } catch {
+            Log.info(id, "keeping: \(forge.name) did not remove its runner (\(error.localizedDescription))")
+            return false
+        }
+    }
+
     /// Puts `.busy` records that nothing watches back in the pool once their runners are idle.
     ///
     /// The scale-down check above and the idle reclaim set `.busy` on a runner they found working. An ephemeral or
