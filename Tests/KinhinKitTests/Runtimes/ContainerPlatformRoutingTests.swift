@@ -151,7 +151,10 @@ final class ContainerPlatformRoutingTests: XCTestCase {
         let served = Router.Snapshot.make(config: Self.config(), host: testHost).servedLabels
         XCTAssertEqual(
             GitHubForge.demandLabelSets(fleetLabels: ["self-hosted", "arm64"], servedLabels: served),
-            [["self-hosted", "arm64"], ["self-hosted", "x64"]])
+            [
+                ["self-hosted", "arm64"], ["self-hosted", "x64"], ["kinhin-container"], ["kinhin-container-big"],
+                ["kinhin-container-linux"], ["kinhin-container-linux-x64"],
+            ])
         XCTAssertEqual(
             GitHubForge.demandLabelSets(
                 fleetLabels: ["self-hosted", "arm64"], servedLabels: ["self-hosted", "arm64"]),
@@ -164,7 +167,7 @@ final class ContainerPlatformRoutingTests: XCTestCase {
             labels: ["self-hosted", "arm64"], client: github
         ).relabeled(fleetLabels: ["self-hosted", "arm64"], servedLabels: served)
         let counted = try XCTUnwrap(relabeled as? GitHubForge)
-        XCTAssertEqual(counted.demandLabelSets.count, 2, "a reload hands the served labels over")
+        XCTAssertEqual(counted.demandLabelSets.count, 6, "a reload hands the served labels over")
         for (labels, counts) in [
             (["self-hosted", "X64", "linux"], true),
             (["self-hosted", "arm64", "linux"], true),
@@ -175,6 +178,34 @@ final class ContainerPlatformRoutingTests: XCTestCase {
             let jobs = try await counted.queuedJobs()
             XCTAssertEqual(jobs.count, counts ? 1 : 0, "\(labels)")
         }
+    }
+
+    func testAJobNamingOnlyAPoolsMarkerCountsAsDemand() async throws {
+        var cfg = makeTestConfig()
+        cfg.labels = ["self-hosted", "arm64", "kinhin-large"]
+        cfg.docker = .init(image: "kinhin-ci-linux", platform: .arm64, fleetLabels: false)
+        cfg.runtimes = .init(defaultRuntime: .tart)
+        let served = Router.Snapshot.make(config: cfg, host: testHost).servedLabels
+        let github = FakeGitHub()
+        github.queueDepth = 1
+        let forge = GitHubForge(
+            credentials: .github(token: "t", scope: "acme/widgets", instance: nil, allowInsecureHTTP: false),
+            labels: cfg.labels, client: github, servedLabels: served)
+        for (labels, counts) in [
+            (["kinhin-docker"], true), (["Kinhin-Docker"], true), (["kinhin-container"], false),
+            (["kinhin-dockerish"], false), (["kinhin-host"], false), (["ubuntu-latest"], false),
+        ] {
+            github.queueExtraLabels = labels
+            let jobs = try await forge.queuedJobs()
+            XCTAssertEqual(jobs.count, counts ? 1 : 0, "\(labels)")
+        }
+        XCTAssertEqual(RuntimeConfigModel(config: cfg).runtime(for: Self.job(["kinhin-docker"])), .docker)
+    }
+
+    func testTheHostMarkerAloneIsNoDemand() {
+        XCTAssertEqual(
+            RuntimePool.optInMarkers(in: ["kinhin-host", "kinhin-docker", "kinhin", "kinhin-container-big"]),
+            ["kinhin-docker", "kinhin-container-big"])
     }
 
     // MARK: - Doctor

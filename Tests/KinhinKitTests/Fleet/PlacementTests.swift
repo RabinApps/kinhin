@@ -243,9 +243,16 @@ final class PlacementTests: XCTestCase {
             fleetLabels: ["self-hosted", "macos"], servedLabels: try snapshot().servedLabels)
         XCTAssertTrue(sets.contains(["kinhin"]))
         XCTAssertTrue(sets.contains(["kinhin-linux-large"]))
-        XCTAssertFalse(sets.contains(["kinhin-container-big"]), "a marker is not a general name")
+        XCTAssertTrue(sets.contains(["kinhin-container-big"]), "a pool's marker alone is a job of this fleet's")
+        XCTAssertFalse(
+            Placement.generalNames(in: ["kinhin", "kinhin-linux", "kinhin-container-big"])
+                .contains("kinhin-container-big"), "but it is not a general name")
         let off = GitHubForge.demandLabelSets(
             fleetLabels: ["self-hosted", "macos"], servedLabels: try snapshot("").servedLabels)
-        XCTAssertEqual(off, [["self-hosted", "macos"]])
+        XCTAssertEqual(
+            off,
+            [
+                ["self-hosted", "macos"], ["kinhin-container"], ["kinhin-container-big"], ["kinhin-container-small"],
+            ], "no general name while placement is off")
     }
 }

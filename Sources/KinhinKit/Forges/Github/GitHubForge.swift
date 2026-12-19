@@ -36,12 +36,14 @@ struct GitHubForge: Forge {
         let fleet = fleetLabels.map { $0.lowercased() }
         // A job asking for a general name (`placement:`) is the fleet's whatever else it carries.
         let general = Placement.generalNames(in: servedLabels).map { Set([$0]) }
+        // So is one that names a pool by its marker alone (`runs-on: [kinhin-docker]`).
+        let markers = RuntimePool.optInMarkers(in: servedLabels).map { Set([$0]) }
         let arm64 = LinuxPlatform.arm64.runnerLabel
         let x64 = LinuxPlatform.amd64.runnerLabel
         guard fleet.contains(arm64), servedLabels.contains(where: { $0.lowercased() == x64 }) else {
-            return [Set(fleet)] + general
+            return [Set(fleet)] + general + markers
         }
-        return [Set(fleet), Set(fleet.filter { $0 != arm64 } + [x64])] + general
+        return [Set(fleet), Set(fleet.filter { $0 != arm64 } + [x64])] + general + markers
     }
 
     /// Whether a job with `labels` carries every label of one of `demandLabelSets`. With one set the client's own
