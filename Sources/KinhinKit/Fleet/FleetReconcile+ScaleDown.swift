@@ -13,9 +13,13 @@ extension FleetEngine {
         // The job's state flips to completed a moment after its runner goes idle, so the read is retried briefly.
         for attempt in 0..<4 {
             if Task.isCancelled { break }
-            if let outcome = try? await forge.jobOutcome(forVM: id), outcome.result != nil || outcome.completedAt != nil {
+            // An unreadable verdict only names the delete "scale down".
+            if let outcome = try? await forge.jobOutcome(forVM: id),
+                outcome.result != nil || outcome.completedAt != nil
+            {
                 return "jobs finished"
             }
+            // A cancelled sleep: the loop's own check ends it.
             if attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
         }
         return "scale down"

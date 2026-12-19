@@ -8,5 +8,7 @@ enum NativeArchLabels {
     static var extra: [String] { LinuxPlatform.native == .amd64 ? [LinuxPlatform.amd64.runnerLabel] : [] }
 
     /// The architecture a job can ask for that no native-platform pool serves.
-    static var foreignArch: String { LinuxPlatform.native == .amd64 ? LinuxPlatform.arm64.runnerLabel : LinuxPlatform.amd64.runnerLabel }
+    static var foreignArch: String {
+        LinuxPlatform.native == .amd64 ? LinuxPlatform.arm64.runnerLabel : LinuxPlatform.amd64.runnerLabel
+    }
 }

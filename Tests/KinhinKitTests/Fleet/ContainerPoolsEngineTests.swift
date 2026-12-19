@@ -56,7 +56,8 @@ final class ContainerPoolsEngineTests: XCTestCase {
         // The native platform's `--platform` flag (amd64 hosts only) sits between the shape and the pool's flags.
         let platform = AppleContainerRuntime.platformRunFlags(.native)
         XCTAssertEqual(
-            Array(run[(cpus + 4)...].prefix(platform.count + 4)), platform + ["--shm-size", "2g", "--rm", "kinhin-ci-big"],
+            Array(run[(cpus + 4)...].prefix(platform.count + 4)),
+            platform + ["--shm-size", "2g", "--rm", "kinhin-ci-big"],
             "\(run)")
         XCTAssertFalse(run.contains("--cap-add"), "docker is linux's, not big's")
         let records = await engine.status().records

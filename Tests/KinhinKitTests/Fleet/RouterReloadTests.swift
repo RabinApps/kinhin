@@ -143,7 +143,8 @@ final class RouterReloadTests: XCTestCase {
         }
 
         engine.applyReloaded(config: cfg, host: host)
-        XCTAssertEqual(engine.poolLabels(for: container), ["linux", "kinhin-container"] + containerArch, "a reload keeps it")
+        XCTAssertEqual(
+            engine.poolLabels(for: container), ["linux", "kinhin-container"] + containerArch, "a reload keeps it")
     }
 
     func testReloadedCapsReachTheNextScalePlan() async throws {
