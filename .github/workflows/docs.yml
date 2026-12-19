@@ -55,6 +55,9 @@ jobs:
     # alike. Pull requests are limited to branches of this repository (the `if` above), and the
     # Cloudflare secrets are only passed to the deploy steps, which never run for a pull request.
     runs-on: kinhin-large
+    outputs:
+      e2e: ${{ steps.e2e_select.outputs.e2e }}
+      specs: ${{ steps.e2e_select.outputs.specs }}
     steps:
       - name: Check toolchain
         # The per-tag worktrees need git (Node comes from setup-node below). Fail with the fix instead of
@@ -162,69 +165,25 @@ jobs:
         working-directory: website
         run: scripts/smoke.sh
 
-      # The browser suite (website/e2e): runs on pull requests, installing Chromium when the
-      # runner does not carry one. It serves the same build the smoke test just checked, with a server of its own.
-      # Blacksmith's colocated cache backs actions/cache automatically: this keeps the ~170 MB Chromium build
-      # out of the PR path after the first run. Keyed on the lockfile, so a Playwright bump downloads it again.
+      # The browser suite runs in the `e2e` jobs below, on this build: they download it instead of rebuilding the site
+      # (about 2 minutes on kinhin-large, and the build is 82 MB). One day of retention is enough for a run's own shards.
+      - name: Upload the built site for the browser suite
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-build
+          path: website/.open-next
+          include-hidden-files: true
+          retention-days: 1
+
       # A pull request runs only the specs it changes when nothing but specs changed; any other docs/ or website/ change
-      # runs the whole suite (scripts/e2e-select.sh). Pushes to `develop` always run everything (job `e2e` below).
+      # runs the whole suite (scripts/e2e-select.sh). The choice reaches the `e2e` job as an output. Pushes to `develop`
+      # always run everything.
       - name: Select the end-to-end specs
         id: e2e_select
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash scripts/e2e-select.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Playwright's browser folder differs: the first is Linux's, the second macOS's.
-          path: |
-            ~/.cache/ms-playwright
-            ~/Library/Caches/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/package-lock.json') }}
-
-      - name: Install Chromium for the end-to-end tests
-        if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
-        working-directory: website
-        # The fleet's Linux runners are a non-root user with no password for
-        # switching user, so Playwright's `--with-deps` — which switches to root
-        # to install the browser's system libraries — dies before installing
-        # anything ("Password: authentication failure"). The kinhin-large image
-        # already carries those libraries, so only root installs deps; everyone
-        # else installs the browser alone.
-        run: |
-          if [ "$(id -u)" = 0 ]; then
-            npx playwright install --with-deps chromium
-          else
-            npx playwright install chromium
-          fi
-
-      - name: End-to-end tests (Playwright)
-        if: github.event_name == 'pull_request' && steps.e2e_select.outputs.e2e != 'none'
-        working-directory: website
-        env:
-          E2E: ${{ steps.e2e_select.outputs.e2e }}
-          SPECS: ${{ steps.e2e_select.outputs.specs }}
-        run: |
-          if [ "$E2E" = specs ]; then
-            echo "running only: $SPECS"
-            # shellcheck disable=SC2086 # the spec paths are space-separated and contain no spaces
-            npx playwright test $SPECS
-          else
-            npm run e2e
-          fi
-
-      - name: Upload the Playwright report
-        if: failure() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report
-          path: |
-            website/playwright-report
-            website/.e2e-results
-          retention-days: 7
 
       - name: Deploy to production (kinhin.dev)
         if: steps.target.outputs.target == 'production'
@@ -270,10 +229,12 @@ jobs:
   # Cloudflare secrets and a required reviewer, so the job waits for approval before it starts any step. Forks get no preview
   # (the `if`). The approval is the only gate: there is no exception for admins or labels.
   preview:
+    # Waits for the browser shards too (a failed shard leaves no preview). Skipped shards (`e2e` = none) do not block it.
     if: >-
-      github.event_name == 'pull_request' && github.event.action != 'closed'
+      always() && needs.site.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
+      && github.event_name == 'pull_request' && github.event.action != 'closed'
       && github.event.pull_request.head.repo.full_name == github.repository
-    needs: site
+    needs: [site, e2e]
     runs-on: kinhin-large
     environment: preview
     permissions:
@@ -371,16 +332,22 @@ jobs:
           fi
           { echo "### Preview"; echo; echo "$PREVIEW_URL"; } >> "$GITHUB_STEP_SUMMARY"
 
-  # The browser suite (website/e2e) also runs on every `develop` push, as its own job (it installs Chromium
-  # itself):  a link only a component generates should fail here rather than be found on dev.kinhin.dev. Pull
-  # requests run it inside the `site` job above, against the Worker that job already built.
+  # The browser suite (website/e2e), split across two shards: each runs its share of the specs against the build the `site` job
+  # uploaded and smoke-tested, so the shards do not rebuild the site. Pull requests run it when the `site` job did not
+  # select none; pushes to `develop` always run everything. The shards are not gates of the deploys: a `develop` push
+  # deploys to dev.kinhin.dev in `site`, as before. A failed shard fails the run, and blocks `preview`.
   e2e:
-    if: github.event_name == 'push' && github.ref_name == 'develop'
+    needs: site
+    if: >-
+      needs.site.result == 'success'
+      && ((github.event_name == 'push' && github.ref_name == 'develop') || (github.event_name == 'pull_request' && needs.site.outputs.e2e != 'none'))
     runs-on: kinhin-large
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # release snapshots are built from tags
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -392,8 +359,14 @@ jobs:
         working-directory: website
         run: npm ci
 
+      - name: Download the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-build
+          path: website/.open-next
+
       # Blacksmith's colocated cache backs actions/cache automatically: this keeps the ~170 MB Chromium build
-      # out of the `develop` path after the first run, keyed on the lockfile so a Playwright bump refreshes it.
+      # out of the run after the first time, keyed on the lockfile so a Playwright bump refreshes it.
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -403,7 +376,7 @@ jobs:
             ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('website/package-lock.json') }}
 
-      - name: Install Chromium
+      - name: Install Chromium for the end-to-end tests
         working-directory: website
         # The fleet's Linux runners are a non-root user with no password for
         # switching user, so Playwright's `--with-deps` — which switches to root
@@ -418,23 +391,79 @@ jobs:
             npx playwright install chromium
           fi
 
-      - name: Build the site
+      # Runners on one machine can share its ports, and two shards may run on one: ask the OS for a free one.
+      - name: Choose a port for the local Worker
+        run: |
+          port=$(node -e 'const s = require("net").createServer(); s.listen(0, () => { console.log(s.address().port); s.close() })')
+          echo "PORT=$port" >> "$GITHUB_ENV"
+          echo "serving on port $port"
+
+      - name: End-to-end tests (Playwright, shard ${{ matrix.shard }} of 2)
         working-directory: website
         env:
-          SNAPSHOT_STRICT: "1"
-          GITHUB_TOKEN: ${{ github.token }} # the star count is read at build time; the anonymous API limit is easy to hit on a shared runner
-        run: scripts/build-site.sh
+          E2E: ${{ needs.site.outputs.e2e }}
+          SPECS: ${{ needs.site.outputs.specs }}
+          E2E_BLOB: "1" # write this shard's report as a blob; e2e-report merges them
+        run: |
+          shard="--shard=${{ matrix.shard }}/2"
+          if [ "$E2E" = specs ]; then
+            echo "running only: $SPECS, shard ${{ matrix.shard }} of 2"
+            # shellcheck disable=SC2086 # the spec paths are space-separated and contain no spaces
+            npx playwright test $SPECS "$shard"
+          else
+            npx playwright test "$shard"
+          fi
 
-      - name: End-to-end tests (Playwright)
-        working-directory: website
-        run: npm run e2e
+      - name: Upload this shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: website/blob-report
+          if-no-files-found: ignore
+          retention-days: 7
 
-      - name: Upload the Playwright report
+      - name: Upload the traces of this shard
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-develop
-          path: |
-            website/playwright-report
-            website/.e2e-results
+          name: e2e-results-${{ matrix.shard }}
+          path: website/.e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Merges the shards' blob reports into one HTML report when the browser suite fails, so it reads as one run.
+  e2e-report:
+    needs: e2e
+    if: always() && needs.e2e.result == 'failure'
+    runs-on: kinhin-large
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: website/.nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Download the shards' reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: blob-report-*
+          path: website/all-blob
+          merge-multiple: true
+
+      - name: Merge the reports
+        working-directory: website
+        run: npx playwright merge-reports --reporter html ./all-blob
+
+      - name: Upload the Playwright report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: website/playwright-report
           retention-days: 7
