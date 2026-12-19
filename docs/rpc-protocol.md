@@ -1,6 +1,6 @@
 # Daemon RPC protocol (version 1)
 
-> **Status:** documents the protocol as implemented today. It is the contract a second implementation (the Rust daemon, the Flutter app's client) must
+> **Status:** documents the protocol as implemented today, partly checked against a running 0.0.1-beta-9 daemon (see [Verification](#9-verification)). It is the contract a second implementation (the Rust daemon, the Flutter app's client) must
 > match byte for byte on the wire. Source of truth is the code: `Sources/KinhinKit/Fleet/RPC/` (`RPC.swift`, `RPCServer.swift`, `RPCServer+Socket.swift`,
 > `RPCClient.swift`) and `Sources/KinhinKit/Fleet/Daemon/` (`Daemon+Handler.swift`, `Daemon+Requests.swift`). Part of the
 > [Rust + Flutter plan](plans/rust-flutter/01-contracts.md). Where this page says **Proposed**, nothing is implemented.
@@ -22,6 +22,7 @@
 - A stale socket is removed only if it is a socket owned by the current user that refuses connections. A live socket (`connect` succeeds or is busy),
   a symlink, a directory or any other file is never replaced.
 - The socket is created, then `chmod 0600`, then `listen` (backlog 8), so it is never reachable with a looser mode.
+- A daemon stopped with `SIGTERM` leaves `daemon.sock` behind; the next start removes it as stale.
 - The daemon holds an exclusive non-blocking `flock` on `daemon.lock` (same directory, mode `0600`, opened with `O_NOFOLLOW`) for its lifetime. The file
   contains the pid for diagnostics only; the lock is the source of truth. A second daemon fails with "already running".
 
@@ -29,6 +30,7 @@
 | Limit | Value | Behavior when exceeded |
 |---|---|---|
 | Concurrent connections | 32 | The extra connection is closed without an answer |
+| Listen backlog | 8 | A burst of connects can be refused (`ECONNREFUSED`): of 32 opened back to back, 7 were. A client must not read one refusal as "no daemon" without a retry |
 | Request line | 1,000,000 bytes | The connection is closed without an answer |
 | Time to deliver the whole request line | 10 s from accept | The connection is closed without an answer |
 | Handler time | 120 s | Answered `{ok:false, error:"daemon timed out handling <method>"}`; the operation still runs to completion and its late reply is dropped |
@@ -56,7 +58,7 @@ Response:
 
 Encoding quirks every implementation must reproduce when it writes, and tolerate when it reads:
 - Optional fields that are nil are **omitted**, not written as `null`.
-- The server writes response objects with sorted keys; clients must not depend on order.
+- The server writes the response envelope with sorted keys. Key order inside a payload is not stable. Clients must not depend on either.
 - JSON strings may contain escaped slashes (`\/`); parsers must accept them.
 - **Dates in payloads use Swift's default encoding**: a JSON number of seconds since 2001-01-01T00:00:00Z (the Foundation reference date), as a floating
   point value. The exception is `bench_status`, which encodes dates as ISO 8601 strings. A new implementation reads and writes these exactly until the
@@ -77,7 +79,7 @@ Encoding quirks every implementation must reproduce when it writes, and tolerate
 ## 4. Methods
 
 "Gate" means the daemon runs the method through its FIFO serial gate, one at a time, so a mutation never overlaps an engine rebuild. Reads run concurrently.
-Payload and response types are Swift `Codable` structs; their full field lists are exported as JSON Schema in the contracts sub-plan (step 2). Types
+A request whose `payload` is a nested JSON object, or that has no `id`, is undecodable. Payload and response types are Swift `Codable` structs; their full field lists are exported as JSON Schema in the contracts sub-plan (step 2). Types
 marked * are defined in the sources named in section 5.
 
 | Method | Gate | Request payload | Response payload | Effect |
@@ -92,24 +94,24 @@ marked * are defined in the sources named in section 5.
 | `undrain` | yes | none | none | Leave drain |
 | `cancel_tasks` | no | none | none | Cancel task runs in flight |
 | `delete_vm` | yes | `{"id": "<instance id>"}` | none | Delete one instance |
-| `pipeline_detail` | no | `{"id": "<vm id>"}` | `PipelineDetail`* or none | Live jobs and steps on one VM; no payload when none runs |
+| `pipeline_detail` | no | `{"id": "<vm id>"}` | `PipelineDetail`* or none | Live jobs and steps on one VM; no payload when none runs. An unknown VM id is an error (`'<id>' is not a VM managed by kinhin`) |
 | `pipeline_log` | no | `{"id", "jobID", "stepIndex"?}` | `PipelineLog`* or none | Output of a step, or the whole job when `stepIndex` is absent |
 | `requeue_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Requeue queued jobs for a forge |
 | `skip_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Mark queued jobs skipped |
 | `pin_queued_job` | yes | `{"id", "index"?}` | none | "Run next": pin a queued job (id or unambiguous prefix); `index` is its 0-based place among pinned jobs, last when absent |
-| `unpin_queued_job` | yes | `{"id"}` | none | Clear a pin |
+| `unpin_queued_job` | yes | `{"id"}` | none | Clear a pin; an unknown id still answers `ok` |
 | `replace_token` | yes | `{"pat": "..."}` | none | Swap the GitHub PAT in memory; the caller already stored it in the Keychain |
 | `replace_gitea_token` | yes | `{"token": "..."}` | none | Legacy alias; routes to account `gitea` |
 | `replace_forgejo_token` | yes | `{"token": "..."}` | none | Legacy alias; routes to account `forgejo` |
 | `replace_account_token` | yes | `{"account", "token"}` | none | Swap one account's token |
 | `reload_config` | yes | none | none | Reload `config.yaml`: routing-only edits apply live; scope, bounds, VM shape, images or accounts rebuild the engine. On failure the running engine keeps its config |
-| `logs` | no | none | array of log entries | The last 300 log entries |
+| `logs` | no | none | array of `{seq, timestamp, level, component, message}` | The last 300 log entries |
 | `bench_start` | yes | `BenchmarkOptions`* | `{"runID": "..."}` | Start a benchmark in the background; answers at once |
 | `bench_status` | no | optional `{"runID"?}` (absent = most recent) | `BenchmarkRunStatus`* (ISO 8601 dates) | Progress, partial results, final report |
 | `bench_cancel` | no | optional `{"runID"?}` | none | Cancel a run; it still removes what it created |
 | `healing_status` | no | none | `HealingSnapshot`* | Healing policy and journal |
 | `healing_approve` | yes | `{"id": "<event id>"}` | none | Carry out a fix waiting for approval |
-| `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event |
+| `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; an unknown id is an error |
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Special cases:
@@ -119,7 +121,7 @@ Special cases:
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
   `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
   `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
-  `host`, `capacityByRuntime`, `healing`.
+  `host`, `capacityByRuntime`, `healing`. `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.
 
 ## 5. Where each payload type is defined
 | Type | Source |
@@ -165,3 +167,12 @@ A new daemon or client passes when, against a temporary support directory:
 6. A second daemon on the same directory fails on the lock.
 7. Dates, base64 payloads, omitted optionals and `protocol` key naming round-trip with the Swift client and daemon in both directions.
 8. Mutations are serialized; `reload_config` failure leaves the running engine and its config unchanged.
+
+## 9. Verification
+
+Checked on 2026-12-18 against a debug build with a temporary support directory and the fleet left stopped: `ping`, `status` (both forms), `logs`,
+`healing_status`, `telemetry_status`, `bench_status` and `bench_cancel` with no run, the malformed-payload hints, `drain` and `undrain`, `cancel_tasks`,
+unknown methods and bad envelopes, base64 payloads, reference-date timestamps, the 32-connection, backlog, 10 s and 1 MB limits.
+
+Not checked: the 120 s handler timeout, the peer-uid check, stale-socket refusal cases, mutation ordering, anything that needs a running fleet (`start`,
+`stop`, `delete_vm` of a real instance, queue pins, pipelines, benchmarks, `reload_config`, token replacement).

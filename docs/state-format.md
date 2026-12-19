@@ -1,6 +1,7 @@
 # On-disk state format
 
-> **Status:** describes what the Swift implementation writes today, read from the code and not yet checked against a live install. It is a contract: during the
+> **Status:** describes what the Swift implementation writes today, read from the code and partly checked against a running daemon (see
+> [Verification](#11-verification)). It is a contract: during the
 > [Rust + Flutter migration](plans/rust-flutter/01-contracts.md) either engine must be able to read and write the other's state. The wire protocol is in
 > [rpc-protocol.md](rpc-protocol.md).
 
@@ -17,6 +18,7 @@ The support directory is `~/Library/Application Support/Kinhin` on macOS (the pl
   tokens-<service>.json (.lock)         token file backend
   token-key.cred (.lock)                sealed token key (systemd-creds)
   logs/kinhin.log[.1..]                 rotating log
+  toolchain-cache/                      download cache, default permissions (mounted into guests)
   state/
     fleet.json                          VM records
     instances/                          instance ledger (leases, waiting tickets, ledger.lock)
@@ -64,8 +66,9 @@ The support, `logs/` and `state/` directories are mode `0700`. `config.yaml`, it
 A port must use `flock` semantics (not `fcntl` record locks) on the same paths, or Swift and Rust processes will not see each other's locks. Windows has no
 `flock`: that host needs its own primitive and never shares a state directory with Swift.
 
-`fleet.json` is guarded by an in-process lock only; I found no file lock around it. Two writers on one state directory would overwrite each other, so
-`daemon.lock` is what keeps the file single-writer. Confirm that no CLI path writes it before two engines coexist.
+`fleet.json` has only an in-process lock of its own. What keeps it single-writer is `daemon.lock`: every host of an engine (the daemon, the app and
+`kinhin start`) claims it before the engine starts, so a Rust engine **must take the same lock on the same file**. CLI commands that read `fleet.json`
+(image and toolchain commands, doctor) do not write records, though loading an undecodable file moves it aside.
 
 ## 4. `state/fleet.json`
 
@@ -96,7 +99,8 @@ Used to count instances across processes (the daemon, tasks and the CLI).
 
 ## 6. Task state: `state/tasks/`
 
-All JSON is pretty-printed with sorted keys, ISO 8601 dates, written privately.
+All JSON is pretty-printed with sorted keys (`"key" : value`, escaped slashes, empty arrays over several lines), ISO 8601 dates without fractions, written
+privately (`0600`).
 
 | Path | Content |
 |---|---|
@@ -105,12 +109,13 @@ All JSON is pretty-printed with sorted keys, ISO 8601 dates, written privately.
 | `disabled.json` | sorted array of task names |
 | `history/<task>.json` | array of run records, oldest first, capped at 50; dropping one also removes its log and artifacts |
 | `logs/<run id>.log` | plain text |
+| `locks/<task>.lock`, `running/<run id>.lock`, `store.lock` | lock files; `locks/` and `store.lock` stay, the running marker is removed |
 | `artifacts/<task>/<run id>/` | files |
 | `triggers/<uuid>.json` | `{id, task, requestedAt}`; consumed and deleted by the scheduler |
 
 Run record: `{id, task, trigger, scheduledFor?, startedAt, endedAt?, status, attempts, exitCode?, reason?, artifacts}`. `id` is 8 hex characters.
 `trigger` is `schedule`, `manual`, `catch-up` or the check-run case; `status` includes `running`, `succeeded`, `failed`, `timedOut`, `cancelled`,
-`skipped`, `missed`. `reason` is a tagged enum (`TaskRunReason`) whose encoding is Swift's synthesized enum form; a legacy `message` string is read. At
+`skipped`, `missed`. A run in progress has `attempts: 0` and no `endedAt`. `reason` is a tagged enum (`TaskRunReason`) whose encoding is Swift's synthesized enum form; a legacy `message` string is read. At
 startup, `running` records whose marker lock is free become `failed` with an interrupted reason.
 
 ## 7. Other state files
@@ -162,3 +167,11 @@ Generic password items, service `com.kinhin.runner` (deliberately not the bundle
 3. A lease held by one implementation reads as live to the other, and as dead after the owner is killed.
 4. Private files are `0600` and their directories `0700` at every instant.
 5. A token file written by one implementation decrypts in the other with each key source.
+
+## 11. Verification
+
+Checked on 2026-12-18 with a debug daemon on a temporary support directory: directory layout and modes, `restart-handoff.json` being consumed, the task
+files (`schedule.json`, `disabled.json`, `history/`, `logs/`, locks) around one sandboxed run, and the empty instance-ledger directories.
+
+Not checked, because no VM was started and no such file was written: `fleet.json`, ledger leases and tickets, token files, `healing.json`, the image
+records, scale-set sessions and the marker files.
