@@ -17,6 +17,7 @@
 - A retried task never starts in an earlier attempt's directory, artifacts are not collected through a link put in place of the work folder, and `allow_read:` refuses other spellings of protected folders.
 - `kinhin config import` also lists settings that change trust (servers, host routes, weaker isolation, shared caches, sudo) and warns when an account's stored token would go to another server.
 - The Docker Hub cache no longer serves its debug port to job containers. One that is already running changes the next time it starts.
+- **Breaking:** on a Mac, a task sandboxed as your own user (`isolation: shared` with the sandbox) is refused until an administrator allows it, because such a task can read the variables of your other programs. Allow it with `sudo "$(command -v kinhin)" sandbox allow-own-user` or the new switch on the app's Isolation page, which asks for an administrator's name and password; `refuse-own-user` turns it off again. The answer is a file only root can write, so nothing running as you can turn it on. `isolation: strict` sandboxed tasks, which run as a sandbox user, and Linux hosts are not affected. While it is off, the Isolation page's banner is no longer a warning.
 - Sandboxed tasks on a Mac can no longer use POSIX shared memory, so one run cannot leave a message there for another. This holds under every profile and for sandbox users. kinhin now starts `srt` through a small launcher that adds the rule; a run it cannot protect ends with exit 97 before your command starts.
 
 **Added**

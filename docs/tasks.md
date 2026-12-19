@@ -266,7 +266,7 @@ This table is for a Mac unless it says otherwise.
 | `strict` (default) | unset or `tart` | in a fresh Tart VM (macOS or Linux, by the image), deleted afterwards. Softnet is required. |
 | `strict` | `container` | in a fresh Apple `container`, deleted afterwards |
 | `strict` | `sandboxed` | in the task sandbox as a [sandbox user](isolation.md#a-separate-macos-user), once `sudo kinhin sandbox setup` has made one. Refused on a Linux host. |
-| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on a Mac or [Linux host](#sandboxed-runs-on-linux), as your user |
+| `shared` | unset or `sandboxed` | in the [task sandbox](isolation.md#tier-b-the-task-sandbox) on a Mac or [Linux host](#sandboxed-runs-on-linux), as your user. On a Mac an administrator must [allow this](isolation.md#tier-b-the-task-sandbox) first; until then the task is refused. |
 | `shared` | `tart` or `container` | in a fresh VM or container; Softnet follows `tart_softnet` |
 | `shared` | `docker` | in a fresh, hardened [Docker container](#docker-runs), deleted afterwards |
 | `strict` | `docker` | the same on a Linux host; refused on a Mac |

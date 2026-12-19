@@ -202,6 +202,17 @@ A task runs in a macOS Seatbelt sandbox (`srt`) with a private home, temp and wo
 it runs as your user; with `isolation: strict` and `runtime: sandboxed` it runs as a separate sandbox user. See
 [Security](security.md#known-limits) for what the sandbox hides and what it does not.
 
+On a Mac, a run as your own user is off until an administrator allows it, because such a run can read the variables of
+your other programs:
+
+```bash
+sudo "$(command -v kinhin)" sandbox allow-own-user    # refuse-own-user turns it off again
+```
+
+The app has the same switch on its Isolation page; macOS asks for an administrator's name and password. Until then a
+task with `isolation: shared` and the sandbox is refused, and nothing is run. kinhin keeps the answer in a file only root
+can write, not in `config.yaml`, so nothing running as you can turn it on. `kinhin sandbox status` shows it.
+
 On a Linux host, `srt` uses bubblewrap instead, and only `isolation: shared` is accepted. A run there sees no other
 process, shared memory or socket of yours ([Sandboxed runs on Linux](tasks.md#sandboxed-runs-on-linux)).
 
