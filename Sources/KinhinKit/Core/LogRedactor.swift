@@ -19,13 +19,13 @@ enum LogRedactor {
     static let registrationSecretLimit = 256
 
     /// Shortest value worth masking: anything shorter would mangle ordinary text.
-    static let minimumSecretLength = 8
+    static let minimumMaskedLength = 8
 
     /// Masks `secret` and the forms a server echoes it in (see `SecretForms`).
     static func registerSecret(_ secret: String) {
         let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= minimumSecretLength else { return }
-        let forms = SecretForms.derived(from: trimmed).filter { $0.count >= minimumSecretLength }
+        guard trimmed.count >= minimumMaskedLength else { return }
+        let forms = SecretForms.derived(from: trimmed).filter { $0.count >= minimumMaskedLength }
         knownSecrets.withLock { $0.formUnion([trimmed] + forms) }
     }
 
@@ -34,7 +34,7 @@ enum LogRedactor {
     /// the per-line scan without bound. Only the value as it is: there are many, and forges mint them URL-safe.
     static func registerRegistrationSecret(_ secret: String) {
         let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= minimumSecretLength else { return }
+        guard trimmed.count >= minimumMaskedLength else { return }
         registrationSecrets.withLock { secrets in
             secrets.removeAll { $0 == trimmed }
             secrets.append(trimmed)

@@ -43,11 +43,10 @@ async function guard(request: Request, env: Env): Promise<Response | null> {
 
 export default {
   async fetch(request: Request, env: Env, ctx: unknown): Promise<Response> {
-    const denied = await guard(request, env)
-    if (denied) return withSecurityHeaders(denied)
     // The middleware and public/_headers skip responses the Worker builds itself (markdown, llms.txt, the feed, redirects,
-    // a 404 for a file name).
-    const out = withSecurityHeaders(await route(request, env, ctx))
+    // a 404 for a file name). A refused request (the Access check) is built here too, so it gets the same headers as a page:
+    // the noindex on dev and preview holds for every response, not only the ones that reach the site.
+    const out = withSecurityHeaders((await guard(request, env)) ?? (await route(request, env, ctx)))
     if (env.SITE_ENV === 'dev' || env.SITE_ENV === 'preview') out.headers.set('x-robots-tag', 'noindex, nofollow')
     return out
   },

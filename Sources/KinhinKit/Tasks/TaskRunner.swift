@@ -284,10 +284,10 @@ public struct TaskRunner: Sendable {
         let lines = value.split(whereSeparator: \.isNewline).map(String.init)
         if lines.count > 1 { lines.forEach(LogRedactor.registerSecret) }
         let length = value.trimmingCharacters(in: .whitespacesAndNewlines).count
-        guard length < LogRedactor.minimumSecretLength else { return }
+        guard length < LogRedactor.minimumMaskedLength else { return }
         Log.warn(
             "tasks",
-            "the secret \(name) is shorter than \(LogRedactor.minimumSecretLength) characters, so it is not masked in "
+            "the secret \(name) is shorter than \(LogRedactor.minimumMaskedLength) characters, so it is not masked in "
                 + "logs; use a longer value, or keep it out of the output")
     }
 
