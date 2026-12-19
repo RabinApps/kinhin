@@ -24,9 +24,9 @@ On an Apple M5 Pro, in an arm64 `ubuntu:24.04` container with [strict isolation]
 
 - **No project changes.** Each `.xcodeproj` was built as cloned.
 - **The output is real.** The small app, built on Linux, was copied to a Mac: it was universal and ad-hoc signed, it installed and launched on Apple's Simulator (iOS 27.2), and `xcodebuild test-without-building` passed its 4 unit tests and 1 UI test.
-- **It runs under strict isolation.** No extra privileges, no user namespaces, public internet only.
-- **It runs as one kinhin task.** `kinhin task run` on the baked image cloned CountriesSwiftUI and built it (44 s) with `isolation: strict`.
-- **The provision script was run both ways:** as the script step of an Apple `container build` (145 s, about 5 minutes with the image export) and in a Docker container with the toolchain cache mounted. `kinhin image prepare` itself was not run for this page.
+- **It runs under strict isolation.** No extra privileges and no user namespaces. Network reach under strict was not checked separately for this page.
+- **It runs as one kinhin task.** `kinhin task run` on the baked image cloned CountriesSwiftUI and built it (44 s) with `isolation: strict`. The time is from the original run; the repository keeps no record of it.
+- **The provision script was run both ways:** as the script step of an Apple `container build` (145 s, about 5 minutes with the image export; the time is from the original run) and in a Docker container with the toolchain cache mounted. `kinhin image prepare` itself was not run for this page.
 
 ## What was not tested
 
@@ -162,7 +162,9 @@ jobs:
             -destination "platform=iOS Simulator,name=iPhone 17"
 ```
 
-The second half was run by hand, by copying the products to a Mac; the two-job workflow above was not run as CI.
+The second half was run by hand, by copying the products to a Mac and running `xcodebuild test-without-building`; the two-job workflow above was not run as CI, and its artifact paths and `Products/*.xctestrun` glob were not checked in a run.
+
+SweetPad documents a different way to run the products on a Mac: copy the whole `Products` folder as a tar archive, then run `sweetpad test run --xctestrun` with the manifest named by `data.xctestrunPath` in the build report. Use that path to rewrite the test's environment paths for the Mac. This was not run here; see [SweetPad's Linux testing guide](https://sweetpad.hyzyla.dev/docs/cli/linux/signing-and-testing).
 
 ## Troubleshooting
 
@@ -170,7 +172,7 @@ The second half was run by hand, by copying the products to a Mac; the two-job w
 | --- | --- | --- |
 | `bwrap: Creating new namespace failed` | `/bin/sh` is not bash, so SweetPad tries its sandbox helper, which a container cannot start | `ln -sf bash /bin/sh` in the image (the script does this) |
 | `no SDK archive at /var/kinhin-cache/…` during the bake | The archive is not in the toolchain cache and `SDK_URL` is empty | See [step 2](#2-bake-the-image) |
-| `Could not determine path to developer directory` | The job does not run as the user that ran `sweetpad setup` | Run the job as root (`runners_per_vm: 1`) |
+| `Could not determine path to developer directory` | sweetpad could not find the pinned Swift toolchain | Run `sweetpad setup`, then `sweetpad doctor --target ios` (SweetPad's [troubleshooting](https://sweetpad.hyzyla.dev/docs/cli/troubleshooting)) |
 | `no free instance slot` from `kinhin task run` | Every instance slot is taken; on Apple `container`, containers kinhin did not start count too, including the image builder a bake leaves running | `container builder stop`, stop another container, or raise [`max_runners`](scaling.md) |
 
 The research behind this page, including the Hackintosh and simulator-on-Linux routes that are not part of it, is in [docs/plans/ios-on-linux.md](https://github.com/RabinApps/kinhin/blob/main/docs/plans/ios-on-linux.md).
