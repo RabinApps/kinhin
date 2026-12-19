@@ -170,7 +170,8 @@ The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Dock
 `container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
 Release binaries (arm64 and x86_64) start with v0.0.1-beta-10; the user guide is
 [Install](docs/install.md#linux). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
-on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64 and only compiles on x86_64.
+on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64. The unit tests also pass on x86_64
+(Ubuntu 24.04, Swift 6.3), except the three `RPCHostile*` suites, which were not part of that run.
 
 Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart
 from your Mac's `.build`):
