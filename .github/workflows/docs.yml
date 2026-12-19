@@ -4,8 +4,8 @@ on:
   push:
     branches: [main, develop]
     paths: ["website/**", "docs/**"]
-  # Pull requests build and smoke-test the site. A pull request from this repository also gets a preview Worker, once a
-  # reviewer approves it (the `preview` job); closing it removes the Worker (`preview-cleanup`).
+  # Pull requests build and smoke-test the site. A pull request from this repository also gets a preview, once a
+  # reviewer approves it (the `preview` job): a version of kinhin-site under the alias pr-<number>.
   pull_request:
     types: [opened, synchronize, reopened, closed]
     paths: ["website/**", "docs/**", ".github/workflows/docs.yml", "scripts/website-check.sh", "scripts/e2e-select.sh"]
@@ -29,11 +29,11 @@ on:
 #   * Dev (dev.kinhin.dev, deployed from `develop`) is behind Cloudflare Access: run website/scripts/cloudflare-access.mjs once, then store
 #     the variables DEV_ACCESS_TEAM_DOMAIN and DEV_ACCESS_AUD and the secrets CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET
 #     (a service token, used only for the post-deploy check). See "Dev environment" in CONTRIBUTING.md.
-#   * Previews (`preview` and `preview-cleanup` below): a GitHub environment named `preview` with alexrabin as a required
+#   * Previews (`preview` below): a GitHub environment named `preview` with alexrabin as a required
 #     reviewer, holding the secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET
 #     (a service token), and the variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD. Every preview deploy and every
-#     removal waits for that approval. Each pull request gets the Worker kinhin-site-pr-<number> on workers.dev (no custom
-#     domain), behind Cloudflare Access: create an Access application for the preview hostnames (kinhin-site-pr-*.<subdomain>.workers.dev)
+#     waits for that approval. Each pull request gets a version alias pr-<number>-kinhin-site.<subdomain>.workers.dev (no custom
+#     domain), behind Cloudflare Access: create one Access application for *-kinhin-site.<subdomain>.workers.dev
 #     with a policy for the team and the same service token, and store its AUD tag as PREVIEW_ACCESS_AUD.
 permissions:
   contents: read
@@ -262,7 +262,7 @@ jobs:
             echo "service token: 200"
           fi
 
-  # A pull request from this repository gets its own copy of the site on workers.dev, as the Worker kinhin-site-pr-<number>
+  # A pull request from this repository gets a preview of the kinhin-site Worker: a version uploaded under the alias pr-<number>
   # (the `preview` environment in website/wrangler.jsonc: no route, no custom domain). The `preview` environment holds the
   # Cloudflare secrets and a required reviewer, so the job waits for approval before it starts any step. Forks get no preview
   # (the `if`). The approval is the only gate: there is no exception for admins or labels.
@@ -298,7 +298,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: scripts/build-site.sh
 
-      - name: Deploy the preview Worker
+      - name: Upload the preview version
         id: deploy
         working-directory: website
         env:
@@ -309,11 +309,15 @@ jobs:
           ACCESS_AUD: ${{ vars.PREVIEW_ACCESS_AUD }}
         run: |
           [ -n "$ACCESS_TEAM_DOMAIN" ] && [ -n "$ACCESS_AUD" ] || { echo "::error::set the environment variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD in the preview environment"; exit 1; }
+          # The preview is a version of the kinhin-site Worker, uploaded with a preview alias. It does not change what
+          # kinhin.dev serves. The alias is <alias>-kinhin-site.<account subdomain>.workers.dev, so the build can name it
+          # before it starts (the account subdomain is rabinapps). The Access application covers *-kinhin-site.rabinapps.workers.dev.
+          alias="pr-$PR_NUMBER"
+          url="https://$alias-kinhin-site.rabinapps.workers.dev"
+          export KINHIN_SITE_URL="$url"
           set -o pipefail
-          log="$RUNNER_TEMP/preview-deploy.log"
-          npx opennextjs-cloudflare deploy --env preview -- --name "kinhin-site-pr-$PR_NUMBER" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
-          url=$(grep -o 'https://[^[:space:]]*workers\.dev' "$log" | tail -n 1)
-          [ -n "$url" ] || { echo "::error::the deploy printed no workers.dev URL"; exit 1; }
+          log="$RUNNER_TEMP/preview-upload.log"
+          npx opennextjs-cloudflare upload --env preview -- --name kinhin-site --preview-alias "$alias" --message "pr-$PR_NUMBER-${GITHUB_SHA::7}" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview: $url"
 
@@ -348,7 +352,7 @@ jobs:
           body=$(printf '%s\n' \
             "<!-- kinhin-preview -->" \
             "Preview of this pull request (commit ${GITHUB_SHA::7}): $PREVIEW_URL" \
-            "It is removed when the pull request closes.")
+            "Each push uploads a new version under the same address.")
           api="https://api.github.com/repos/$GITHUB_REPOSITORY"
           auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json")
           id=$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/issues/$PR_NUMBER/comments?per_page=100" \
@@ -360,49 +364,6 @@ jobs:
             curl -fsSL --retry 3 -X POST "${auth[@]}" -d "$payload" "$api/issues/$PR_NUMBER/comments" >/dev/null
           fi
           { echo "### Preview"; echo; echo "$PREVIEW_URL"; } >> "$GITHUB_STEP_SUMMARY"
-
-  # Closing a pull request removes its preview Worker. It runs even when no preview was ever deployed, and then it does nothing
-  # (a missing Worker is a 404, not an error). It uses the `preview` environment as well, so the Cloudflare token exists only
-  # behind the same approval as the deploy.
-  preview-cleanup:
-    if: >-
-      github.event_name == 'pull_request' && github.event.action == 'closed'
-      && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: kinhin-large
-    environment: preview
-    permissions:
-      contents: read
-      pull-requests: write # an existing preview comment is updated to say the Worker is gone
-    steps:
-      - name: Remove the preview Worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          name="kinhin-site-pr-$PR_NUMBER"
-          code=$(curl -s --retry 3 --retry-all-errors -o "$RUNNER_TEMP/delete.json" -w '%{http_code}' -X DELETE \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$name")
-          case "$code" in
-            200) echo "removed $name" ;;
-            404) echo "$name does not exist (never deployed, or already removed); nothing to do" ;;
-            *) cat "$RUNNER_TEMP/delete.json"; echo; echo "::error::could not remove $name (HTTP $code)"; exit 1 ;;
-          esac
-
-      - name: Mark the preview comment as removed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
-          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json")
-          id=$(curl -fsSL --retry 3 "${auth[@]}" "$api/issues/$PR_NUMBER/comments?per_page=100" \
-            | node -e 'let s = ""; process.stdin.on("data", d => s += d).on("end", () => { const c = JSON.parse(s).filter(c => c.body.includes("<!-- kinhin-preview -->")).pop(); if (c) console.log(c.id) })')
-          if [ -n "$id" ]; then
-            payload=$(node -e 'console.log(JSON.stringify({ body: "<!-- kinhin-preview -->\nThe preview of this pull request was removed when it closed." }))')
-            curl -fsSL --retry 3 -X PATCH "${auth[@]}" -d "$payload" "$api/issues/comments/$id" >/dev/null
-          fi
 
   # The browser suite (website/e2e) also runs on every `develop` push, as its own job (it installs Chromium
   # itself):  a link only a component generates should fail here rather than be found on dev.kinhin.dev. Pull
