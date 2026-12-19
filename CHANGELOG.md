@@ -112,6 +112,10 @@
 
 **Fixed**
 
+- Bitbucket accepts the runners kinhin creates. It refused every one: a runner may carry one platform label (kinhin sent both `linux` and `linux.shell`), and other labels may hold only lowercase letters, digits and dots. kinhin now sends `kinhin-docker` as `kinhin.docker`, and reads it back when it routes a step: in `runs-on`, write `linux.shell` rather than `linux`, and dots for hyphens.
+- A Bitbucket runner that has finished a job is deleted only once its replacement is online, when there is room for one more instance, so `min_runners: 1` no longer leaves a gap after each job in which Bitbucket fails new steps. Set `max_runners` at least one above `min_runners`.
+- An unused Bitbucket runner stays online while `min_runners` or `min_idle` needs it. kinhin replaced it every 30 seconds, and Bitbucket fails a step at once when no matching runner is online. Telemetry now has a Bitbucket job's run time and result, read from the runner's log.
+- Bitbucket runners start again: kinhin ran the runner's `start.sh` from outside its `bin/` folder, where it exits with "Unable to access jarfile ./runner.jar", so registration failed on every runtime. Rebuild a Bitbucket runner image to get the fix.
 - A GitHub job that asks only for a pool's own label (`runs-on: [kinhin-docker]`, `[kinhin-container]` or `[kinhin-container-<name>]`), as the docs describe, now gets a runner. Such a job was not counted as waiting, so nothing started for it.
 - `kinhin start` starts a running daemon's fleet, for example after `kinhin stop`, and returns. It used to try to run a
   second fleet, which was refused, and then wait forever saying the fleet was running. When a fleet cannot start, with or

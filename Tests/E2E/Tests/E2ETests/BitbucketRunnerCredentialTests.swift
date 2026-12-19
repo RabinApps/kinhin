@@ -43,11 +43,12 @@ extension Infra {
             }
         }
 
-        /// The secret is looked for by its option name and never printed.
+        /// The secret is looked for by its option name and never printed. `start.sh` takes `--OAuthClientSecret` and
+        /// then becomes `java`, which carries it as a `-D` property.
         private static let look = #"""
             me="$(id -un)"; seen=no; chain=""
             for p in /proc/[0-9]*; do
-              if tr '\0' '\n' < "$p/cmdline" 2>/dev/null | grep -q -- '^--OAuthClientSecret$'; then
+              if tr '\0' '\n' < "$p/cmdline" 2>/dev/null | grep -qE -- '^(--OAuthClientSecret$|-Dbitbucket\.pipelines\.runner\.oauth\.client\.secret=.)'; then
                 seen="yes (process of $(stat -c %U "$p"))"
               fi
             done

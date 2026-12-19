@@ -14,7 +14,9 @@ import Foundation
 /// machine with credentials is its acceptance test. `docs/forges/bitbucket.md` lists what that run must confirm.
 public actor BitbucketFixture: RemoteFixture {
     public nonisolated let kind = ForgeKind.bitbucket
-    public nonisolated let needsRunnerFloor = false
+    /// Bitbucket fails a step at once when no online runner carries its labels, so there is no waiting job to start a
+    /// runner for: one has to be online before the pipeline starts.
+    public nonisolated let needsRunnerFloor = true
 
     public static var isConfigured: Bool {
         E2E.flag("KINHIN_E2E_BITBUCKET_TOKEN") != nil && E2E.flag("KINHIN_E2E_BITBUCKET_SCOPE") != nil
@@ -58,9 +60,23 @@ public actor BitbucketFixture: RemoteFixture {
             throw E2EError.failed("\(scope) has no main branch; commit once to it first")
         }
         branch = main
+        try await requirePipelines()
+    }
+
+    /// Turning Pipelines on needs `repository:admin`, which the tests' token does not have: they only ask for it when
+    /// Pipelines is off. A token that may not read the setting goes on, and starting a pipeline then says what is wrong.
+    private func requirePipelines() async throws {
+        let config = try await call("GET", "/pipelines_config")
+        if config.ok, (config.json as? [String: Any])?["enabled"] as? Bool == true { return }
+        if config.status == 401 || config.status == 403 {
+            print("[bitbucket] cannot read whether Pipelines is on: \(config.status); going on")
+            return
+        }
         let enabled = try await call("PUT", "/pipelines_config", body: Http.encode(["enabled": true]))
         guard enabled.ok else {
-            throw E2EError.failed("cannot enable Pipelines on \(scope): \(enabled.status) \(enabled.text)")
+            throw E2EError.failed(
+                "Pipelines is off for \(scope) (\(config.status)); turn it on in the repository's settings, "
+                    + "under Pipelines: \(enabled.status) \(enabled.text)")
         }
     }
 
@@ -144,7 +160,9 @@ public actor BitbucketFixture: RemoteFixture {
     public nonisolated func jobLabels(for runtime: RuntimeKind) -> [String] {
         let platform = runtime.guestKernel == "Linux" ? "linux.shell" : "macos"
         var labels = ["self.hosted", platform]
-        if !labels.contains(runtime.runsOn) { labels.append(runtime.runsOn) }
+        // Bitbucket's labels have dots where kinhin's have hyphens.
+        let marker = runtime.runsOn.replacingOccurrences(of: "-", with: ".")
+        if !labels.contains(marker) { labels.append(marker) }
         return labels
     }
 
@@ -181,6 +199,7 @@ public actor BitbucketFixture: RemoteFixture {
         guard pushed.ok else {
             throw E2EError.failed("pushing the pipeline file failed: \(pushed.status) \(pushed.text)")
         }
+        try await awaitOnlineRunner(labels: labels)
         let run = try await call(
             "POST", "/pipelines/",
             body: Http.encode([
@@ -194,6 +213,21 @@ public actor BitbucketFixture: RemoteFixture {
         }
         started.append(uuid)
         remember("run", uuid)
+    }
+
+    /// Waits until a runner that can take the step is online (busy ones count: the step then queues).
+    private func awaitOnlineRunner(labels: [String]) async throws {
+        let wanted = Set(labels.map { $0.lowercased() })
+        try await eventually("an online runner with the labels \(labels)", timeout: 480, interval: 3) {
+            let response = try await self.call("GET", "/pipelines-config/runners?pagelen=100")
+            let values = (response.json as? [String: Any])?["values"] as? [[String: Any]] ?? []
+            let online = values.contains { runner in
+                let labels = Set((runner["labels"] as? [String] ?? []).map { $0.lowercased() })
+                let status = (runner["state"] as? [String: Any])?["status"] as? String
+                return status == "ONLINE" && wanted.isSubset(of: labels)
+            }
+            return online ? true : nil
+        }
     }
 
     public func proof(nonce: String) async throws -> String? {
@@ -251,13 +285,38 @@ public actor BitbucketFixture: RemoteFixture {
         }
     }
 
+    /// The names of the repository's runners Bitbucket lists as online.
+    public func onlineRunners() async throws -> [String] {
+        let response = try await call("GET", "/pipelines-config/runners?pagelen=100")
+        guard response.ok, let values = (response.json as? [String: Any])?["values"] as? [[String: Any]] else {
+            throw E2EError.failed("listing the runners failed: \(response.status) \(response.text)")
+        }
+        return values.filter { ($0["state"] as? [String: Any])?["status"] as? String == "ONLINE" }
+            .compactMap { $0["name"] as? String }
+    }
+
     public func registeredRunners() async throws -> [String] {
         let response = try await call("GET", "/pipelines-config/runners")
         guard let values = (response.json as? [String: Any])?["values"] as? [[String: Any]] else { return [] }
         return values.compactMap { $0["name"] as? String }
     }
 
-    public func diagnostics() async -> String { "[bitbucket] \(scope), branch \(branch), pipelines \(started)" }
+    /// With each step's state as Bitbucket words it: a step can fail without ever reaching a runner, and only its
+    /// `state.result.error` says why.
+    public func diagnostics() async -> String {
+        var lines = ["[bitbucket] \(scope), branch \(branch), pipelines \(started)"]
+        for uuid in started {
+            let steps = try? await call("GET", "/pipelines/\(Self.encode(uuid))/steps/")
+            for step in (steps?.json as? [String: Any])?["values"] as? [[String: Any]] ?? [] {
+                let state = step["state"].flatMap {
+                    try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .fragmentsAllowed])
+                }
+                lines.append(
+                    "[bitbucket] step of \(uuid): \(state.map { String(decoding: $0, as: UTF8.self) } ?? "no state")")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
 
     /// `{uuid}` → `%7Buuid%7D`: Bitbucket's identifiers carry braces a URL path must encode.
     static func encode(_ uuid: String) -> String {
@@ -267,17 +326,21 @@ public actor BitbucketFixture: RemoteFixture {
     /// A commit through `POST …/src`, which takes a form: each field is a file path and its content, plus the
     /// `message` and `branch`.
     private func commit(form: [String: String]) async throws -> Http.Response {
+        return try await Http.request(
+            "POST", "\(Self.apiBase)/repositories/\(scope)/src",
+            headers: ["Authorization": "Bearer \(pat)", "Content-Type": "application/x-www-form-urlencoded"],
+            body: Self.formBody(form), timeout: 60)
+    }
+
+    static func formBody(_ fields: [String: String]) -> Data {
         let unreserved = CharacterSet(
             charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-        let body = form.map { key, value in
+        let body = fields.map { key, value in
             let name = key.addingPercentEncoding(withAllowedCharacters: unreserved) ?? key
             let content = value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? value
             return "\(name)=\(content)"
         }.joined(separator: "&")
-        return try await Http.request(
-            "POST", "\(Self.apiBase)/repositories/\(scope)/src",
-            headers: ["Authorization": "Bearer \(pat)", "Content-Type": "application/x-www-form-urlencoded"],
-            body: Data(body.utf8), timeout: 60)
+        return Data(body.utf8)
     }
 
     func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Http.Response {

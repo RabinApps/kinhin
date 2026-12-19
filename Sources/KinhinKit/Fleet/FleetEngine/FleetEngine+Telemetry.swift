@@ -187,16 +187,19 @@ extension FleetEngine {
     /// A job that was never seen running (it started and finished between polls) still counts; with the
     /// forge's own times it still gets a duration, without them it gets none.
     /// `trace` is the instance's trace as the delete began: the lifecycle may end and drop it while the verdict is read.
-    func noteJobFinished(id: String, trace given: JobTrace? = nil) async {
+    /// `outcome` is what the guest said about the job; the forge is then not asked.
+    func noteJobFinished(id: String, trace given: JobTrace? = nil, outcome known: JobOutcome? = nil) async {
         guard telemetry.isEnabled, let trace = given ?? jobTrace(for: id) else { return }
         noteJobPickedUp(id: id, observed: false, trace: trace)
         trace.attachAssignedIfUnseen()
-        let outcome = await fetchJobOutcome(id: id, trace: trace)
+        let outcome: JobOutcome?
+        if let known { outcome = known } else { outcome = await fetchJobOutcome(id: id, trace: trace) }
         let result = outcome?.result?.rawValue ?? "unknown"
         let observed = trace.markRunFinished(at: outcome?.completedAt)
         var seconds = observed
         if let start = outcome?.startedAt, let end = outcome?.completedAt, end >= start {
             seconds = end.timeIntervalSince(start)
+            if known != nil, !trace.hasRunStarted { trace.addRun(from: start, to: end) }
         }
         var attributes = metricAttributes(of: id).merging(jobDimensions(trace.correlation)) { $1 }
         attributes[Metric.Attr.result] = result

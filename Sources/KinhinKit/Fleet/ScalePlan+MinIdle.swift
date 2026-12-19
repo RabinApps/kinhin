@@ -177,7 +177,7 @@ extension ScalePlan {
         let warm = all.filter { $0.phase == .warm }.sorted { $0.createdAt < $1.createdAt }
         // Counted like `make` counts them: pooled clones still in flight belong to the warm pool, not the fleet.
         let active = all.filter { $0.phase != .warm && $0.pooled != true }
-        let desired = desiredCount(input)
+        let desired = desiredCount(input) + active.count { $0.retiring == true }
         let ready =
             active.count > desired ? scaleDown(active: active, surplus: active.count - desired, input: input) : []
         return warm.map(\.id) + ready

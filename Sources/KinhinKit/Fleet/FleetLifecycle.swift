@@ -400,6 +400,8 @@ extension FleetEngine {
         var reaped: Set<String> = []
         var reapFailures: [String: Int] = [:]
         var idleSince: Date?
+        // When this watch first held a finished instance for its replacement.
+        var retiringSince: Date?
         // The runtime is asked less often than the forge: a dead instance
         // otherwise waits out the deadline below (hours) with its record.
         var lastLivenessCheck = ContinuousClock.now
@@ -577,8 +579,24 @@ extension FleetEngine {
                                 try await Task.sleep(for: exitWatchInterval)
                                 continue
                             }
-                            Log.info(id, "\(forgeName) runners idle \(Int(idleGrace))s; job complete; deleting VM")
-                            await deleteVMRecord(id: id, reason: "jobs finished")
+                            switch try await idleVerdict(of: id, forge: forge) {
+                            case .keep:
+                                idleSince = nil
+                                try await Task.sleep(for: exitWatchInterval)
+                                continue
+                            case .surplus:
+                                await deleteVMRecord(id: id, reason: "scale down: idle and never used")
+                            case .finished(let outcome):
+                                let since = retiringSince ?? Date()
+                                retiringSince = since
+                                if try await awaitsReplacement(id, forge: forge, since: since) {
+                                    try await Task.sleep(for: exitWatchInterval)
+                                    continue
+                                }
+                                Log.info(
+                                    id, "\(forgeName) runners idle \(Int(idleGrace))s; job complete; deleting VM")
+                                await deleteVMRecord(id: id, reason: "jobs finished", outcome: outcome)
+                            }
                             return
                         }
                     }
@@ -721,7 +739,8 @@ extension FleetEngine {
         return count == 1 ? [id] : (1...count).map { "\(id)-r\($0)" }
     }
 
-    func deleteVMRecord(id: String, reason: String) async {
+    /// `outcome` is what the guest said about its job, for a forge that cannot say.
+    func deleteVMRecord(id: String, reason: String, outcome: JobOutcome? = nil) async {
         guard deletes.withLock({ $0.inFlight.insert(id).inserted }) else { return }
         defer { deletes.withLock { _ = $0.inFlight.remove(id) } }
         // Taken before the first await: the instance's lifecycle ends (and drops its trace) once it sees the delete.
@@ -754,7 +773,8 @@ extension FleetEngine {
         // The forge is asked for the job's verdict while the instance is torn down (not before): the read can need
         // a few retries, and it must not hold the instance's resources.
         let finalize: Task<Void, Never>? =
-            reason == "jobs finished" ? Task { await noteJobFinished(id: id, trace: deletedTrace) } : nil
+            reason == "jobs finished"
+            ? Task { await noteJobFinished(id: id, trace: deletedTrace, outcome: outcome) } : nil
         // Runtime teardown (per-record: stop+delete the VM, or container rm).
         var probe = VMRecord(id: id, phase: .deleting)
         probe.runtime = store.all.first { $0.id == id }?.runtime

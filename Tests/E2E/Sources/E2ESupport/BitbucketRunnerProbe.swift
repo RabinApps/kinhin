@@ -5,7 +5,7 @@ extension BitbucketFixture {
     public struct ProbeRunner: Sendable {
         public let uuid: String
         public let name: String
-        /// Yielded by the runner's own OAuth client, as the runner signs in.
+        /// Yielded by the runner's own OAuth client, as the runner signs in (a form, not JSON).
         public let accessToken: String
         public let tokenLifetime: Int?
     }
@@ -28,18 +28,31 @@ extension BitbucketFixture {
         guard let host = URL(string: endpoint)?.host, endpoint.hasPrefix("https://"),
             host == "atlassian.com" || host.hasSuffix(".atlassian.com") || host == "bitbucket.org"
         else { throw E2EError.failed("unexpected token endpoint \(endpoint)") }
-        let answer = try await Http.request(
-            "POST", endpoint,
-            body: try Http.encode([
-                "grant_type": "client_credentials", "client_id": id, "client_secret": secret,
-                "audience": client["audience"] as? String ?? "api.atlassian.com",
-            ]))
-        let object = answer.json as? [String: Any]
-        guard answer.ok, let token = object?["access_token"] as? String else {
-            throw E2EError.failed("signing in as the probe runner failed: \(answer.status)")
+        let form = Self.formBody([
+            "grant_type": "client_credentials", "client_id": id, "client_secret": secret,
+            "audience": client["audience"] as? String ?? "api.atlassian.com",
+        ])
+        // Right after the runner is made, the sign-in service may not know its client yet ("invalid_client").
+        let start = ContinuousClock.now
+        var refusals = 0
+        while true {
+            let answer = try await Http.request(
+                "POST", endpoint, headers: ["Content-Type": "application/x-www-form-urlencoded"], body: form)
+            let object = answer.json as? [String: Any]
+            if answer.ok, let token = object?["access_token"] as? String {
+                print("[bitbucket] signed in after \(refusals) refusals, \(ContinuousClock.now - start)")
+                return ProbeRunner(
+                    uuid: uuid, name: name, accessToken: token, tokenLifetime: object?["expires_in"] as? Int)
+            }
+            let reason = [object?["error"], object?["error_description"]].compactMap { $0 as? String }
+            guard reason.first == "invalid_client", ContinuousClock.now - start < .seconds(90) else {
+                throw E2EError.failed(
+                    "signing in as the probe runner failed: \(answer.status) \(reason.joined(separator: ": "))"
+                        + " (endpoint \(endpoint), after \(refusals) earlier refusals)")
+            }
+            refusals += 1
+            try await Task.sleep(for: .seconds(3))
         }
-        return ProbeRunner(
-            uuid: uuid, name: name, accessToken: token, tokenLifetime: object?["expires_in"] as? Int)
     }
 
     public func addRunner(as caller: ProbeCaller, name: String) async throws -> Int {

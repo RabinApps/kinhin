@@ -21,9 +21,9 @@ docs/forges/bitbucket.mdBitbucketClient.swift58switch scope {
 docs/forges/bitbucket.mdBitbucketClient.swift61what = "workspace \(name)"
 docs/forges/bitbucket.mdBitbucketClient.swift83let body = try JSONSerialization.data(
 docs/forges/bitbucket.mdBitbucketClient.swift95return runner
-docs/forges/bitbucket.mdBitbucketForge.swift133/// repository UUID (`--repositoryUuid`, empty on workspace scopes),
-docs/forges/bitbucket.mdBitbucketForge.swift44let registration: ForgeRegistration = .perRunner
-docs/forges/bitbucket.mdBitbucketForge.swift45let exitSemantics: ForgeExitSemantics = .idleGrace
+docs/forges/bitbucket.mdBitbucketForge.swift172/// repository UUID (`--repositoryUuid`, empty on workspace scopes),
+docs/forges/bitbucket.mdBitbucketForge.swift47let registration: ForgeRegistration = .perRunner
+docs/forges/bitbucket.mdBitbucketForge.swift48let exitSemantics: ForgeExitSemantics = .idleGrace
 docs/forges/buildkite.mdBuildkiteClient.swift103func createAgentToken(cluster: BuildkiteCluster, description: String) async throws -> BuildkiteAgentToken {
 docs/forges/buildkite.mdBuildkiteClient.swift112
 docs/forges/buildkite.mdBuildkiteClient.swift119/// The organization's connected and stopping agents.

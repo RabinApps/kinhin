@@ -81,6 +81,9 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// A booted instance whose runner waits for a job to register for (`ForgeWithJobAcquisition`): it is `ready` and
     /// idle but not registered, so a restart registers it rather than watching for its runner.
     public var awaitingJob: Bool?
+    /// Its job is done and it stays online only until its replacement is (`FleetEngine.awaitsReplacement`). The scale
+    /// plan counts the room it takes, but not as a runner. Nil on every other record.
+    public var retiring: Bool?
     /// The derived per-project image this instance was cloned from (nil =
     /// the fleet's base image). Recovery re-derives the route from it.
     public var image: String?

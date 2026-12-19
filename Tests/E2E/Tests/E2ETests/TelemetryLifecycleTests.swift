@@ -72,9 +72,8 @@ extension Infra {
                 }
                 #expect((Self.sample(body, "kinhin_runner_teardown_duration_count") ?? 0) >= 1)
                 #expect(body.contains("cicd_pipeline_run_duration"), "the job's run time is a histogram")
-                // The verdict is the forge's: every forge but Bitbucket says success; a forge that cannot say reads `unknown`, never a guess.
-                let verdict = cell.forge != .bitbucket ? "success" : "unknown"
-                #expect(body.contains("cicd_pipeline_result=\"\(verdict)\""), "\(body.prefix(2000))")
+                // The verdict is the forge's, or on Bitbucket its runner's.
+                #expect(body.contains("cicd_pipeline_result=\"success\""), "\(body.prefix(2000))")
 
                 // Cardinality: instance names, runner names and job identifiers never become labels.
                 let prefix = Instances.ownPrefix
@@ -85,7 +84,9 @@ extension Infra {
                 // Traces: one job trace with kinhin's measured phases; ids live on the spans.
                 let traces = try await eventually("the job trace", timeout: 120, interval: 2) {
                     let posts = await collector.requests(to: "/v1/traces")
-                    return posts.contains { $0.has("kinhin.job") && $0.has("teardown") } ? posts : nil
+                    // The root span can end one export after its children.
+                    return posts.contains { $0.has("kinhin.job") } && posts.contains { $0.has("teardown") }
+                        ? posts : nil
                 }
                 let names = Set(traces.flatMap(\.strings))
                 for span in ["kinhin.job", "provision", "boot_ready", "registration", "run", "teardown"] {
@@ -141,9 +142,7 @@ extension Infra {
                 // `result` says the job ended, not that it passed: kinhin cannot see the workflow's verdict.
                 #expect(
                     !body.contains("cicd_pipeline_result=\"success\""), "kinhin must not claim a failed job succeeded")
-                if cell.forge != .bitbucket {
-                    #expect(body.contains("cicd_pipeline_result=\"failure\""), "the forge's verdict is the result")
-                }
+                #expect(body.contains("cicd_pipeline_result=\"failure\""), "the job's verdict is the result")
                 // A workflow that fails is the user's failure, not a kinhin error.
                 #expect(
                     Self.sample(body, "cicd_system_errors") == nil,

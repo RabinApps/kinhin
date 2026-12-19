@@ -114,6 +114,19 @@ final class TelemetryOutcomeTests: XCTestCase {
         XCTAssertEqual(recorder.counterTotal(.jobsCompleted) { $0[Metric.Attr.result] == "unknown" }, 1)
     }
 
+    /// A job no poll saw, known only from its runner's log (Bitbucket): its time and result are recorded.
+    func testAnOutcomeFromTheGuestNeedsNoForgeCall() async throws {
+        let recorder = RecordingTelemetryBackend()
+        let github = FakeGitHub()
+        let engine = makeEngine(recorder, github: github)
+        let vm = try await readyVM(engine, github: github)
+        await engine.noteJobFinished(
+            id: vm, outcome: JobOutcome(result: .success, startedAt: t0, completedAt: t0 + 5))
+        XCTAssertEqual(github.jobOutcomeCalls, 0)
+        XCTAssertEqual(recorder.counterTotal(.jobsCompleted) { $0[Metric.Attr.result] == "success" }, 1)
+        XCTAssertTrue(recorder.histograms.contains { $0.name == Metric.Histogram.runDuration.rawValue })
+    }
+
     /// Job counters and durations split by the runner's labels as well as pool and image, so they line up with
     /// `cicd.worker.count`.
     func testJobMetricsCarryTheRunnerLabels() async throws {

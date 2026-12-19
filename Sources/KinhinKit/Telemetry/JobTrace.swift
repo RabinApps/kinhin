@@ -341,6 +341,13 @@ final class JobTrace: Sendable {
         return (ContinuousClock.now - start) / .seconds(1)
     }
 
+    /// The run span of a job no poll saw running, from the times its runner logged.
+    func addRun(from start: Date, to end: Date) {
+        let root = state.withLock { $0.ended ? nil : $0.root }
+        root?.startChild(Metric.Phase.run.rawValue, start: start, attributes: ["kinhin.source": "guest"])
+            .end(at: end, error: nil)
+    }
+
     var correlation: JobCorrelation? { state.withLock { $0.correlation } }
 
     func assign(_ correlation: JobCorrelation) { state.withLock { $0.assigned = correlation } }

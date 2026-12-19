@@ -141,7 +141,9 @@ struct ScalePlan: Equatable {
             spawnable += min(count, headroom(pool, records: active, input: input, reserved: reservedByPool[pool] ?? 0))
         }
         let reserved = reservedByPool.values.reduce(0, +)
-        let target = min(cap - reserved, max(desired, active.count + spawnable))
+        // A retiring instance fills none of `min_runners`: its replacement starts beside it.
+        let retiring = active.count { $0.retiring == true }
+        let target = min(cap - reserved, max(desired + retiring, active.count + spawnable))
 
         var plan = ScalePlan(
             desired: desired, target: target, active: active.count, unmetByPool: unmet, slots: [], scaleDown: [],
@@ -155,9 +157,9 @@ struct ScalePlan: Equatable {
         plan.target += idle.count
         applyWarm(warm, to: &plan, live: active.count, inFlight: pooledInFlight, cap: cap, input: input)
 
-        if active.count > desired {
+        if active.count > desired + retiring {
             if input.failedForges.isEmpty {
-                plan.scaleDown = scaleDown(active: active, surplus: active.count - desired, input: input)
+                plan.scaleDown = scaleDown(active: active, surplus: active.count - desired - retiring, input: input)
             } else {
                 plan.scaleDownHeld = true
             }
@@ -237,9 +239,9 @@ struct ScalePlan: Equatable {
     // MARK: - Coverage
 
     /// Whether `record` covers queued demand of its account. Busy instances
-    /// cover only demand that counts running jobs.
+    /// cover only demand that counts running jobs, and retiring ones none.
     static func covers(_ record: VMRecord, includesRunning: Set<String>) -> Bool {
-        record.phase != .busy || includesRunning.contains(record.platform ?? "")
+        record.retiring != true && (record.phase != .busy || includesRunning.contains(record.platform ?? ""))
     }
 
     static func pool(of record: VMRecord, input: Input) -> RuntimeID {
@@ -327,6 +329,12 @@ struct ScalePlan: Equatable {
             if exhausted.contains(chosen) { break }  // the fallback runtime is out of room
             // A `min_runners` top-up ignores the count caps, but must not overfill the host.
             if topUpOverfills(chosen, records: sim, input: input, reserved: reserved[chosen] ?? 0) { break }
+            // Beside a retiring instance it keeps to them too: `min_runners` may already fill the runtime's share.
+            if unmet.isEmpty, sim.contains(where: { $0.retiring == true }),
+                headroom(chosen, records: sim, input: input, reserved: reserved[chosen] ?? 0) == 0
+            {
+                break
+            }
 
             // The image for a Tart slot.
             let image = chosen == .tart ? slotImage(records: sim, queuedTart: queuedTart, input: input) : nil
@@ -397,12 +405,12 @@ struct ScalePlan: Equatable {
 
     /// Idle (ready) instances beyond `desired`, oldest first, never one whose
     /// removal would leave its pool short of its queued jobs or its pool or
-    /// image short of its `min_idle` floor. The idle reclaim uses it too (`idleReclaimable`).
+    /// image short of its `min_idle` floor, nor a retiring one (its own watch deletes it). The idle reclaim uses it too (`idleReclaimable`).
     static func scaleDown(active: [VMRecord], surplus: Int, input: Input) -> [String] {
         var remaining = active
         var surplus = surplus
         var doomed: [String] = []
-        let idle = active.filter { $0.phase == .ready }.sorted { $0.createdAt < $1.createdAt }
+        let idle = active.filter { $0.phase == .ready && $0.retiring != true }.sorted { $0.createdAt < $1.createdAt }
         for record in idle where surplus > 0 {
             let without = remaining.filter { $0.id != record.id }
             let poolID = pool(of: record, input: input)

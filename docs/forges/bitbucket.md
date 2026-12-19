@@ -56,11 +56,13 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
 
 ## Registration flow
 
-- Registration mode `perRunner`, exit semantics `idleGrace` (`BitbucketForge.swift:44-45`): the Bitbucket runner has no single-job mode, so it idles out.
-- Each runner is created with labels `["self.hosted", "linux.shell" | "macos"] + account labels + pool labels`, de-duplicated case-insensitively; a label naming the other platform is dropped, so a runner never advertises both `macos` and `linux.shell` (`BitbucketForge.runnerLabels`).
+- Registration mode `perRunner`, exit semantics `idleGrace` (`BitbucketForge.swift:47-48`): the Bitbucket runner has no single-job mode, so its instance is replaced once it has been idle for 30 s after a job.
+- Bitbucket never says which runner ran a step, so before replacing an idle instance kinhin reads the runner's own log in the guest (`BitbucketForge+GuestJobs.swift`). A runner that never had a step stays online while `min_runners` or `min_idle` needs it; the log also gives the step's times and result for telemetry. A log that cannot be read counts as a finished job.
+- Each runner is created with labels `["self.hosted", "linux.shell" | "macos"] + account labels + pool labels`, de-duplicated case-insensitively; every other platform label is dropped, the default `linux` included, because Bitbucket refuses a runner with two ("Only one platform label must be provided", seen 2026-12-19) (`BitbucketForge.runnerLabels`). A step therefore asks for `linux.shell`, not `linux`.
+- Every other label is spelled with lowercase letters, digits and dots only, which Bitbucket requires: `kinhin-docker` becomes `kinhin.docker` and `xcode=16` becomes `xcode.16` (`BitbucketForge.labelName`). Use that spelling in `runs-on`; kinhin turns it back into the pool's own label to route the step (`routingLabels`).
 - The platform label is `linux.shell` when the pool's or account's labels carry `kinhin-container`, `kinhin-docker`, `linux` or `linux.shell`, otherwise `macos`. The guest OS is not known when the runners are created, so a **Tart Linux VM needs a `linux` label on its pool or image**: the registration script compares the guest with the label the runners were created with and, on a mismatch, fails with a message naming that label instead of idling under labels no step matches.
 - If a create call returns no OAuth secret, or a later runner of the same call fails, the half-created runner records are deleted again; records left under the same name by an earlier crashed run are deleted first.
-- The credential bundle `workspaceUUID|repoUUID|runnerUUID|clientId|secret` is stored as the runner token (`BitbucketForge.swift:133`). The agent starts with `--accountUuid --runnerUuid ...` (`RunnerBootstrap+Bitbucket.swift`), plus `--repositoryUuid` when the bundle carries one. The registration script waits 5 s and fails, with each dead runner's log tail, when a runner process has already exited.
+- The credential bundle `workspaceUUID|repoUUID|runnerUUID|clientId|secret` is stored as the runner token (`BitbucketForge.swift:172`). The agent starts with `--accountUuid --runnerUuid ...` (`RunnerBootstrap+Bitbucket.swift`), plus `--repositoryUuid` when the bundle carries one. The registration script waits 5 s and fails, with each dead runner's log tail, when a runner process has already exited.
 
 - `isolation: strict` starts no Bitbucket runner: the OAuth secret is in the runner's arguments, the runner takes further
   steps, and the runner API has no ephemeral or one-step option ([Isolation](../isolation.md#forges-strict-refuses)); set `isolation: shared` on the account to run it anyway.
@@ -68,6 +70,21 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
   to disable a runner is the undocumented call Atlassian's autoscaler makes, which
   [BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
   same `state`, so a job might undo it.
+
+## Keep a runner online
+
+Bitbucket fails a step at once when no online runner has all its labels; it only waits when a matching runner is online
+but busy ([Atlassian's guide](https://support.atlassian.com/bitbucket-cloud/docs/configure-your-runner-in-bitbucket-pipelines-yml/)).
+So kinhin cannot start from zero here: set `min_runners: 1` or more.
+
+A runner that has worked stays online until its replacement is, then goes (`FleetEngine.awaitsReplacement`). That needs
+room for one more instance for a moment: `max_runners` at least one above `min_runners`, and free capacity. Without room
+the old one goes first and the gap returns (about 7 s with Docker on 2026-12-19, longer for a VM); Apple allows two macOS
+VMs per Mac, so two busy ones leave none. If no replacement comes online within `vm_boot_timeout` plus two minutes, the
+old runner goes anyway. Until it goes it can take another step, which `isolation: shared` allows.
+
+Prefer `min_runners` over `min_idle`: a running step marks every runner busy, so a `min_idle` floor would keep starting
+more.
 
 ## Demand and label matching
 

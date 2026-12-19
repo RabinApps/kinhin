@@ -266,6 +266,10 @@ issues are recorded there: it can listen as an agent that is offline, and an acc
 test attacks a real `strict` runner on Apple container (and Tart, where configured): a job starts a second listener while another
 job waits. They are what [`strict` on Azure DevOps](forges/azuredevops.md#how-strict-serves-azure-devops) relies on.
 
+**`BitbucketReplacementTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): with `min_runners: 1` and
+`max_runners: 2`, runs a job and samples Bitbucket's runner list until that runner has been replaced. Some runner must be
+online in every sample.
+
 **`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
 `strict` could serve Bitbucket. It prints whether a runner can be disabled and whether its own credential can undo that,
 add or delete runners, and, from a real step on Docker, whether the step can reach its runner's secret and survives the
@@ -351,6 +355,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
 | One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`, `OneJobReplayTests`) | Run, passing (2026-12-12, Apple container; guest firewall removed for the tests that run jobs) |
 | One job per runner, GitLab CE 18.4 (`OneJobGitLabTests`)                      | Run, passing (2026-12-12, Apple container, guest firewall removed)         |
+| A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Written, **not run** |
 | What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
 | What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
