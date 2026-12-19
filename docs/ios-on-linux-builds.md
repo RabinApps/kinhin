@@ -28,22 +28,78 @@ On an Apple M5 Pro, in an arm64 `ubuntu:24.04` container with [strict isolation]
 - **It runs as one kinhin task.** `kinhin task run` on the baked image cloned CountriesSwiftUI and built it (44 s) with `isolation: strict`. The time is from the original run; the repository keeps no record of it.
 - **The provision script was run both ways:** as the script step of an Apple `container build` (145 s, about 5 minutes with the image export; the time is from the original run) and in a Docker container with the toolchain cache mounted. `kinhin image prepare` itself was not run for this page.
 
+On x86-64 Linux (a plain Ubuntu 24.04 container, not kinhin's strict runtime), with SweetPad CLI 0.1.36 and Swift 6.4.2:
+
+| Step | Result | Time |
+| --- | --- | --- |
+| `sweetpad setup --sdk` on a 1.0 GB SDK exported from a Mac | Imported; setup's sample iPhone build: 0 errors, 0 warnings | about 60 s |
+| `sweetpad doctor --target ios` after the import | 0 problems, 4 warnings | - |
+| `sweetpad test build` for `SweetpadCIApp` (SweetPad's fixture: an iOS app with a unit-test bundle), `generic/platform=iOS Simulator` | 0 errors, 9 warnings; `.xctestrun` written | 60 s |
+| `sweetpad test run --xctestrun` on the same products, on Linux | Refused: exit 5, `running Apple test products needs a Mac with Xcode` | - |
+
+- **Test build on Linux works; running the tests does not.** The build step passed. SweetPad's [Linux reference](https://sweetpad.hyzyla.dev/docs/cli/linux/reference) lists "Build unit and UI test products" as supported and "Run Apple tests, use the iOS Simulator" as needing a Mac with Xcode. The refusal above matches that.
+- **The `.xctestrun` only appears for an iOS test target.** A macOS fixture built on Linux gave `xctestrunPath: null`, so check the report's `xctestrunNote` when the path is null.
+
 ## What was not tested
 
 - **Signing and IPA export.** Device builds were unsigned, so there is no TestFlight or App Store path from Linux here. Keep [mobile releases](mobile-fastlane.md) on a macOS VM.
-- **x86-64 Linux.** SweetPad ships an x64 build and the script picks it, but only arm64 was run.
+- **x86-64 Linux, for the table above.** The arm64 table is the only one with the CountriesSwiftUI and IceCubesApp builds. The x86-64 checks cover only the SDK import and the fixture test build.
 - **Other project shapes.** CocoaPods, Core Data models, Metal shaders, bridging headers and very large projects.
-- **Running the tests.** Tests are built on Linux and run on macOS ([below](#build-on-linux-test-on-macos)).
+- **Running the tests.** Tests are built on Linux and run on macOS ([below](#build-on-linux-test-on-macos)). On Linux, SweetPad refuses to run them.
+
+## 0. Install the SweetPad CLI
+
+On the Mac, where the SDK is exported:
+
+```bash
+brew install sweetpad-dev/tap/sweetpad
+```
+
+On Ubuntu or Debian, through APT (SweetPad's recommended route; from its [install guide](https://sweetpad.hyzyla.dev/docs/cli/linux/install)):
+
+```bash
+sudo apt-get install ca-certificates curl gnupg
+curl -fsSLo /tmp/sweetpad-archive-keyring.asc \
+  https://sweetpad-dev.github.io/sweetpad/apt/sweetpad-archive-keyring.asc
+gpg --show-keys --with-fingerprint /tmp/sweetpad-archive-keyring.asc
+# the fingerprint must be: BD4A 4E59 600E EECC 7D9A  9DA7 BA44 850D FB32 ACC9
+sudo install -Dm644 /tmp/sweetpad-archive-keyring.asc \
+  /etc/apt/keyrings/sweetpad-archive-keyring.asc
+sudo tee /etc/apt/sources.list.d/sweetpad.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://sweetpad-dev.github.io/sweetpad/apt
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/sweetpad-archive-keyring.asc
+EOF
+sudo apt-get update
+sudo apt-get install sweetpad
+```
+
+Without root, or on another distribution, use the release tarball. This is the x86-64 package; on arm64, use `linux-arm64` and its checksum `baae1c7ed6e4dac908d85993bc6f3688ef4bb60b5e6f7387b40e1183b9f5bc80`:
+
+```bash
+curl -fsSL -o sweetpad.tgz \
+  https://github.com/sweetpad-dev/sweetpad/releases/download/cli-v0.1.36/sweetpad-cli-0.1.36-linux-x64.tar.gz
+echo "92e2caf0bd25923124f13232809c9193d3310bd2727ef6febfec3dc8d6ae63eb  sweetpad.tgz" | sha256sum -c -
+mkdir pkg && tar -xzf sweetpad.tgz -C pkg
+sudo install -D -m 0755 pkg/sweetpad /usr/local/bin/sweetpad
+sudo rm -rf /usr/local/libexec/sweetpad && sudo mkdir -p /usr/local/libexec
+sudo cp -R pkg/libexec/sweetpad /usr/local/libexec/sweetpad
+sweetpad --version
+```
+
+The CLI looks for its helpers in `libexec/sweetpad` beside its binary, so keep that copy.
 
 ## 1. Export the SDK from your Xcode
 
-On the Mac, install the SweetPad CLI (the `macos-universal` archive from its [releases](https://github.com/sweetpad-dev/sweetpad/releases)), then:
+On the Mac, with the CLI from step 0:
 
 ```bash
 sweetpad sdk export --xcode /Applications/Xcode.app --output-file "$HOME/apple-sdk.tar.gz"
 ```
 
-The archive is about 1 GB for Xcode 27.2, and a `.sha256` file is written beside it. Export again after you upgrade Xcode, then rebuild the image.
+The archive is about 1 GB for Xcode 27.2 (1,006,024,740 bytes in the export tested here), and a `.sha256` file is written beside it. Move both files together. The import checks the archive against a file named `<archive name>.sha256`, and the hash line can name any file. If the transfer is too big for one upload, split the archive and join the parts in order on the Linux host before the import. Export again after you upgrade Xcode, then rebuild the image.
 
 ## 2. Bake the image
 
@@ -91,6 +147,21 @@ kinhin image prepare --container --pool ios-build
 ```
 
 Keep `runners_per_vm` at 1 for this pool: the SDK and the Swift toolchain are installed in root's home, and jobs in a shared container do not run as root.
+
+### Import the SDK on a plain Linux host
+
+The script does this inside the image. To do it on a host of your own, with the same CLI from step 0:
+
+```bash
+sweetpad setup --no-sdk --install-system-packages --non-interactive   # host packages and Swift only
+# only if you split the archive for transfer: join the parts in order
+cat part-aa part-ab part-ac part-ad > apple-sdk.tar.gz
+# the checksum file must be named <archive>.sha256
+sweetpad setup --sdk ./apple-sdk.tar.gz --install-system-packages --non-interactive --json
+sweetpad doctor --target ios
+```
+
+Setup builds a sample iPhone app to check the import. `setup --no-sdk` expects Swift 6.4.2, on `PATH` or at `~/swift/swift-6.4.2-RELEASE`, and fetches it from `download.swift.org`. Where that host can't be reached, install that release yourself first, then run setup again. This is what happened in the container tested here: setup's downloader could not resolve the host, so the release was installed by hand, and setup then configured the toolchain.
 
 ## 3. Build
 
@@ -164,7 +235,9 @@ jobs:
 
 The second half was run by hand, by copying the products to a Mac and running `xcodebuild test-without-building`; the two-job workflow above was not run as CI, and its artifact paths and `Products/*.xctestrun` glob were not checked in a run.
 
-SweetPad documents a different way to run the products on a Mac: copy the whole `Products` folder as a tar archive, then run `sweetpad test run --xctestrun` with the manifest named by `data.xctestrunPath` in the build report. Use that path to rewrite the test's environment paths for the Mac. This was not run here; see [SweetPad's Linux testing guide](https://sweetpad.hyzyla.dev/docs/cli/linux/signing-and-testing).
+SweetPad documents a different way to run the products on a Mac: tar the whole `Products` folder, copy it over, then run `sweetpad test run --xctestrun` with the manifest named by `data.xctestrunPath` in the build report. That path rewrites the test's environment paths for the Mac. This was not run on a Mac here; see [SweetPad's Linux testing guide](https://sweetpad.hyzyla.dev/docs/cli/linux/signing-and-testing).
+
+On Linux the run itself is refused. `sweetpad test run --xctestrun` on the products from `sweetpad test build` exits with code 5 and says `running Apple test products needs a Mac with Xcode`. The build runs on Linux; the tests run on a Mac.
 
 ## Troubleshooting
 
@@ -173,6 +246,9 @@ SweetPad documents a different way to run the products on a Mac: copy the whole 
 | `bwrap: Creating new namespace failed` | `/bin/sh` is not bash, so SweetPad tries its sandbox helper, which a container cannot start | `ln -sf bash /bin/sh` in the image (the script does this) |
 | `no SDK archive at /var/kinhin-cache/…` during the bake | The archive is not in the toolchain cache and `SDK_URL` is empty | See [step 2](#2-bake-the-image) |
 | `Could not determine path to developer directory` | sweetpad could not find the pinned Swift toolchain | Run `sweetpad setup`, then `sweetpad doctor --target ios` (SweetPad's [troubleshooting](https://sweetpad.hyzyla.dev/docs/cli/troubleshooting)) |
+| `running Apple test products needs a Mac with Xcode` (exit 5) | `sweetpad test run` on Linux. Linux builds the test products but does not run them | Copy the products and the `.xctestrun` to a Mac and run them there ([above](#build-on-linux-test-on-macos)) |
+| `xctestrunPath` is `null` in the build report | The scheme's tests are a macOS target, so no iOS manifest is written (seen with a macOS fixture) | Build a scheme with an iOS unit-test bundle; `xctestrunNote` in the report says what was missing |
+| `can't reach download.swift.org` from `sweetpad setup` | Setup's downloader could not resolve the host from this network | Install Swift 6.4.2 yourself at `~/swift/swift-6.4.2-RELEASE` (or on `PATH`), then run setup again |
 | `no free instance slot` from `kinhin task run` | Every instance slot is taken; on Apple `container`, containers kinhin did not start count too, including the image builder a bake leaves running | `container builder stop`, stop another container, or raise [`max_runners`](scaling.md) |
 
 The research behind this page, including the Hackintosh and simulator-on-Linux routes that are not part of it, is in [docs/plans/ios-on-linux.md](https://github.com/RabinApps/kinhin/blob/main/docs/plans/ios-on-linux.md).
