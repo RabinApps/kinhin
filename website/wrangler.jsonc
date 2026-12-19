@@ -25,10 +25,12 @@
       "vars": { "SITE_ENV": "dev", "REQUIRE_ACCESS": "true" }
     },
     // Per-pull-request previews (the `preview` job in .github/workflows/docs.yml): the Worker name is passed on the command
-    // line (`--name kinhin-site-pr-<number>`). No routes, so a preview never takes over kinhin.dev or dev.kinhin.dev; it is
-    // served only at its workers.dev URL.
+    // line (`--name kinhin-site-pr-<number>`). `routes: []` is required: wrangler inherits the top-level `kinhin.dev` route
+    // into an environment that does not set its own, and deploying that environment moves kinhin.dev to the preview Worker.
+    // With it empty, a preview is served only at its workers.dev URL.
     "preview": {
       "name": "kinhin-site-preview",
+      "routes": [],
       "workers_dev": true,
       "preview_urls": false,
       "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*"] },

@@ -309,6 +309,9 @@ jobs:
           ACCESS_AUD: ${{ vars.PREVIEW_ACCESS_AUD }}
         run: |
           [ -n "$ACCESS_TEAM_DOMAIN" ] && [ -n "$ACCESS_AUD" ] || { echo "::error::set the environment variables PREVIEW_ACCESS_TEAM_DOMAIN and PREVIEW_ACCESS_AUD in the preview environment"; exit 1; }
+          # The build links to this preview's own workers.dev address, so it must be known before the build starts.
+          # Workers.dev hosts are <name>.<account subdomain>.workers.dev; the account subdomain is rabinapps.
+          export KINHIN_SITE_URL="https://kinhin-site-pr-$PR_NUMBER.rabinapps.workers.dev"
           set -o pipefail
           log="$RUNNER_TEMP/preview-deploy.log"
           npx opennextjs-cloudflare deploy --env preview -- --name "kinhin-site-pr-$PR_NUMBER" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
