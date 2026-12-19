@@ -1,0 +1,164 @@
+# On-disk state format
+
+> **Status:** describes what the Swift implementation writes today, read from the code and not yet checked against a live install. It is a contract: during the
+> [Rust + Flutter migration](plans/rust-flutter/01-contracts.md) either engine must be able to read and write the other's state. The wire protocol is in
+> [rpc-protocol.md](rpc-protocol.md).
+
+## 1. Where things live
+
+The support directory is `~/Library/Application Support/Kinhin` on macOS (the platform's application-support directory on Linux), or
+`KINHIN_SUPPORT_DIR`. A pre-rename `Application Support/Orchard` directory is moved to the new name once, only when the new one does not exist.
+
+```
+<support>/
+  config.yaml (and config.yaml.bak)     configuration (schema: not covered here)
+  daemon.sock, daemon.lock              see rpc-protocol.md
+  restart-handoff.json                  daemon restart hand-off
+  tokens-<service>.json (.lock)         token file backend
+  token-key.cred (.lock)                sealed token key (systemd-creds)
+  logs/kinhin.log[.1..]                 rotating log
+  state/
+    fleet.json                          VM records
+    instances/                          instance ledger (leases, waiting tickets, ledger.lock)
+    tasks/                              task scheduler state
+    baked-images.json, project-images.json
+    healing.json
+    scaleset-session-<account>-<set>.json
+    one-job-unenforced/<account>        marker files
+    known-hosts/, ssh-hostkey-unpinned, tart-last-pull, image-update-check
+  host-runner/, host-instances/, registry-cache/, bench/, telemetry-queue/
+```
+
+The support, `logs/` and `state/` directories are mode `0700`. `config.yaml`, its `.bak` and the log files are tightened to `0600` at startup.
+
+## 2. Rules that apply to every file
+
+**Dates differ per file.** Getting this wrong silently corrupts scheduling and expiry:
+
+| Encoding | Files |
+|---|---|
+| Seconds since 2001-01-01T00:00:00Z as a JSON float (Swift default) | `fleet.json`, `restart-handoff.json` |
+| Milliseconds since 1970 | `state/instances/**` |
+| ISO 8601 string | `state/tasks/**`, `baked-images.json`, `project-images.json`, `healing.json`, `scaleset-session-*.json` |
+| Plain text, seconds since 1970 | `state/tart-last-pull` |
+| File modification time | `state/image-update-check` |
+
+- Nil optional fields are omitted from JSON.
+- **Reading** (`StateFile`): regular files only, at most 64 MiB, opened non-blocking. An unreadable or undecodable file is renamed to
+  `<name>.corrupt-<yyyyMMdd'T'HHmmss'Z'>` (with `-2`, `-3` on collision) and the component starts empty. Never overwrite a corrupt file in place.
+- **Private writes** (`Paths.writePrivateFile`): the parent directory must be owned by a trusted user; write to `.<name>.<uuid>.tmp` created `O_EXCL` with
+  mode `0600`, then rename over the target.
+
+## 3. Locking
+
+| Lock | Mechanism | Protects |
+|---|---|---|
+| `daemon.lock` | `flock` exclusive, held for the daemon's life | one daemon per support directory |
+| `state/instances/ledger.lock` | `flock` exclusive, blocking, around each ledger operation | leases and tickets |
+| each lease or ticket file | `flock` exclusive, held while its owner is alive | **liveness: a file whose lock is free is dead** |
+| `state/tasks/store.lock` | `flock` exclusive, blocking | history and disabled-list updates |
+| `state/tasks/locks/<task>.lock` | non-blocking | one run of a task at a time |
+| `state/tasks/running/<run id>.lock` | non-blocking, held during a run | tells an abandoned run from a live one |
+| `tokens-<service>.json.lock`, `token-key.cred.lock` | `flock` exclusive | token updates and key sealing |
+
+A port must use `flock` semantics (not `fcntl` record locks) on the same paths, or Swift and Rust processes will not see each other's locks. Windows has no
+`flock`: that host needs its own primitive and never shares a state directory with Swift.
+
+`fleet.json` is guarded by an in-process lock only; I found no file lock around it. Two writers on one state directory would overwrite each other, so
+`daemon.lock` is what keeps the file single-writer. Confirm that no CLI path writes it before two engines coexist.
+
+## 4. `state/fleet.json`
+
+A JSON array of VM records, rewritten whole on every change (atomic write, then `0600`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | instance name, `kinhin-<unix seconds>-<8 hex>`; `orchard-` names are still ours. Valid IDs match `^kinhin-[A-Za-z0-9._-]+$` and contain no `..` |
+| `phase` | string | `cloning`, `booting`, `registering`, `warm`, `ready`, `busy`, `deleting`, `failed` |
+| `createdAt`, `updatedAt` | date | `updatedAt` changes only when a field changes |
+| `runnerName`, `ip`, `platform`, `runtime`, `job`, `image`, `pool`, `isolation`, `unattributedReason` | string? | |
+| `pooled`, `awaitingJob`, `softnet`, `sandbox`, `runnerSudo` | bool? | |
+| `cpus`, `memoryGB`, `runners` | int? | |
+| `repos` | string array? | |
+| `runningJobs` | array? | `{runner, job, repo?, enqueuedAt?, startedAt?}` |
+| `usage` | object? | `ResourceUsage` |
+| `error` | string? | redacted before storing |
+
+## 5. Instance ledger: `state/instances/`
+
+Used to count instances across processes (the daemon, tasks and the CLI).
+
+- `leases/<name>.json`: `{name, runtime, isMacOS, since}`.
+- `waiting/<name>.json`: `{name, isMacOS, total, since}`; the fleet's tickets are prefixed `fleet-`.
+- The owner keeps the file open with its `flock`. It is rewritten **in place** (`pwrite` then `ftruncate`), not renamed, so the lock stays on the same inode.
+  A port must not use write-and-rename here.
+- A reader treats a locked file as live and an unlocked one as dead. An unreadable dead file is removed; a dead lease can be taken over.
+
+## 6. Task state: `state/tasks/`
+
+All JSON is pretty-printed with sorted keys, ISO 8601 dates, written privately.
+
+| Path | Content |
+|---|---|
+| `schedule.json` | map of task name to schedule state: `{fingerprint, nextRun?, lastRunID?, lastStatus?, lastRunAt?, lastSuccessAt?, lastReason?}` (a legacy `lastMessage` string is read) |
+| `queue.json` | map of task name to pending runs `{trigger, scheduledFor?}` |
+| `disabled.json` | sorted array of task names |
+| `history/<task>.json` | array of run records, oldest first, capped at 50; dropping one also removes its log and artifacts |
+| `logs/<run id>.log` | plain text |
+| `artifacts/<task>/<run id>/` | files |
+| `triggers/<uuid>.json` | `{id, task, requestedAt}`; consumed and deleted by the scheduler |
+
+Run record: `{id, task, trigger, scheduledFor?, startedAt, endedAt?, status, attempts, exitCode?, reason?, artifacts}`. `id` is 8 hex characters.
+`trigger` is `schedule`, `manual`, `catch-up` or the check-run case; `status` includes `running`, `succeeded`, `failed`, `timedOut`, `cancelled`,
+`skipped`, `missed`. `reason` is a tagged enum (`TaskRunReason`) whose encoding is Swift's synthesized enum form; a legacy `message` string is read. At
+startup, `running` records whose marker lock is free become `failed` with an interrupted reason.
+
+## 7. Other state files
+
+| File | Content and rules |
+|---|---|
+| `baked-images.json` | array of `{image, source, digests (newest first, at most 3), bakedAt, toolchains?}`; atomic write |
+| `project-images.json` | array of `{name, key, base, summary, createdAt, lastUsedAt, toolchains: {specs, brew, stacks, releases?}, shareCache}`; atomic write |
+| `healing.json` | array of healing events, capacity 100 (closed events are dropped first); open events from a previous run are closed as expired on load; private write |
+| `scaleset-session-<account>-<set>.json` | `{scaleSetId, sessionId, ownerName, createdAt}`; characters outside letters, digits, `-`, `_`, `.` become `_`; removed when the session ends |
+| `restart-handoff.json` | `{paused, stopped, writtenAt}`; read once then deleted; ignored after 300 seconds |
+| `one-job-unenforced/<account>` | empty marker (account name percent-encoded); presence means one job per runner is not enforced |
+| `ssh-hostkey-unpinned` | text: why the last guest connection was unverified |
+| `logs/kinhin.log` | rotates at 5 MiB into `.1`, `.2`, `.3`; lines carry levels such as ` [error] ` which the restart code parses |
+
+## 8. Secrets
+
+### Keychain (macOS)
+Generic password items, service `com.kinhin.runner` (deliberately not the bundle id; `com.orchard.runner` is the legacy service).
+
+| Account | Secret |
+|---|---|
+| `<forge>-pat` (for example `github-pat`) | the single or default account of a forge |
+| `<forge>-pat:<name>` | a named account |
+| `alerts:<name>`, `telemetry:<name>` | webhook and collector tokens |
+| `task:<item>` | task secrets |
+
+### Token file (where there is no Keychain)
+`tokens-<service>.json` is a JSON object of account to token, using the account names above, written privately. When a key is available it is wrapped:
+
+```json
+{"v": 1, "alg": "AES-256-GCM", "data": "<base64 of nonce (12 bytes) + ciphertext + tag (16 bytes)>"}
+```
+
+- The AES key is HKDF-SHA256 over the key material, empty salt, info `kinhin token file v1`, 32 bytes.
+- Key material, first match wins: `KINHIN_TOKEN_KEY` (its bytes), the file named by `KINHIN_TOKEN_KEY_FILE`, `$CREDENTIALS_DIRECTORY/kinhin-token-key`
+  (trailing newlines stripped from files), then `token-key.cred`, unsealed with `systemd-creds` when `KINHIN_TOKEN_SEAL=systemd-creds` was used to create it.
+- An encrypted file without a key is an error; it is never replaced by a plaintext one.
+
+## 9. Not covered yet
+- `config.yaml` keys, validation and how it is written: the JSON Schema step of sub-plan 01.
+- Sandbox-user state outside the support directory, which stays with the macOS helper.
+- Internal layouts of `known-hosts/`, `host-runner/`, `host-instances/`, `registry-cache/`, `bench/` and `telemetry-queue/`.
+- Music and video caches.
+
+## 10. Conformance checklist
+1. Each file in sections 4 to 8 written by Swift loads in the new implementation and the reverse, with equal values (dates to the millisecond).
+2. A corrupt file is moved aside with the naming above and nothing is lost.
+3. A lease held by one implementation reads as live to the other, and as dead after the owner is killed.
+4. Private files are `0600` and their directories `0700` at every instant.
+5. A token file written by one implementation decrypts in the other with each key source.

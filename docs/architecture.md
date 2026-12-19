@@ -8,7 +8,7 @@ Contributor conventions (layout, style, error handling, formatting) are in [CONT
 
 ## High-level overview
 
-A fleet runs on a Mac. The app or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket (wire format: [RPC protocol](rpc-protocol.md)). The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
+A fleet runs on a Mac. The app or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket (wire format: [RPC protocol](rpc-protocol.md); files on disk: [state format](state-format.md)). The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
 
 ```mermaid
 ---

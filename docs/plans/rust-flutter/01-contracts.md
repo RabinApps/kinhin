@@ -28,7 +28,7 @@ Make every interface a second implementation must match explicit, versioned and 
 ## Work breakdown
 1. Inventory RPC methods and payload types into [docs/rpc-protocol.md](../../rpc-protocol.md) (first draft written; remaining work is the payload JSON Schemas). Exit: a reviewer can implement a client from the doc. Test: contract suite step 4.
 2. Export JSON Schema for `config.yaml` from Swift (`ConfigSchema`), check it in. Exit: schema validates every fixture config in `Tests/` and `examples/`. Test: schema-vs-loader parity test.
-3. Document on-disk state formats in `docs/state-format.md`, with sample files. Exit: samples round-trip through the Swift loader. Test: round-trip test.
+3. Document on-disk state formats in [docs/state-format.md](../../state-format.md) (first draft written), with sample files. Exit: samples round-trip through the Swift loader. Test: round-trip test.
 4. Build the contract suite: a runner that exercises every RPC method against a daemon started from a temp state directory. Exit: green on the Swift daemon. Test: the suite itself, in `scripts/check.sh`.
 5. Extend `scripts/golden` to every CLI command and every `--json` shape. Exit: `golden` check lists no uncovered command. Test: golden diff in CI.
 6. Replace the in-process `FleetEngine` uses in `Sources/kinhin-app` with `FleetBackend`/RPC calls. Exit: `grep FleetEngine Sources/kinhin-app` is empty. Test: existing `KinhinAppTests` plus a launch smoke test.
