@@ -1,0 +1,6 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+tart_home: /Volumes/ssd
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+tart_home: /data/a
+registry_cache_path: /data/a/b

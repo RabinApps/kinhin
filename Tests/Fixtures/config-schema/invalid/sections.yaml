@@ -1,0 +1,25 @@
+accounts: [{name: GitHub, forge: github, scope: acme/widgets}]
+---
+accounts: [{name: gitea, forge: gitea, scope: acme}]
+---
+accounts: [{name: github, forge: github, scope: acme/widgets, labels: [x]}]
+---
+accounts: [{name: bk, forge: buildkite, scope: acme/default, instance: "https://bk.example.com"}]
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+container: {cpus: 4}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+docker: {}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+runtimes: {default: host}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+runtimes: {routes: [{pattern: acme/widgets, runtime: host}]}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+tasks: [{name: t, run: x, schedule: {}}]
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+tasks: [{name: t, run: x, isolation: none, runtime: tart}]

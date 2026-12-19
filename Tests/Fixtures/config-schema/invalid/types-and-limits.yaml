@@ -1,0 +1,29 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+max_runners: 0
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+runners_per_vm: 9
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+poll_interval: "30"
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+auto_resume: "true"
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+vm: {cpu: 4, memory_gb: 1}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+max_runner: 4
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+repo: acme/widgets
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+labels: []
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+healing: {ai: ollama}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+alerts: {enabled: yes}

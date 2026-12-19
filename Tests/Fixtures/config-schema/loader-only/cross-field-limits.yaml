@@ -1,0 +1,7 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+min_runners: 3
+max_runners: 2
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+runtimes: {budget: {tart: 0.9, docker: 0.9}}
+docker: {image: d}

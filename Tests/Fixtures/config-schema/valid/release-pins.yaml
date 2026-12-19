@@ -1,0 +1,20 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+toolchains:
+  specs: [trimtest@v1.2.3]
+  releases:
+    trimtest: {checksum: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", repository: acme/trimtest, base_url: https://mirror.example.com/x}
+images:
+  - name: tools
+    labels: [tools]
+    toolchains: {specs: [trimtest@latest], brew: [], stacks: [], releases: {trimtest: {repository: acme/trimtest, base_url: https://mirror.example.com, checksum: }}, cache: }
+container:
+  image: kinhin-ci-linux
+  toolchains: {specs: [trimtest@latest], releases: {trimtest: {repository: acme/trimtest, base_url: https://mirror.example.com, checksum: }}, brew: [], stacks: [], cache: }
+  pools:
+    a: {labels: [a], image: kinhin-a, toolchains: {specs: [trimtest@latest], releases: {trimtest: {repository: acme/trimtest, base_url: https://mirror.example.com, checksum: }}, brew: [], stacks: [], cache: }}
+docker:
+  image: kinhin-docker
+  toolchains: {specs: [trimtest@latest], releases: {trimtest: {repository: acme/trimtest, base_url: https://mirror.example.com, checksum: }}, brew: [], stacks: [], cache: }
+projects:
+  - pattern: acme/widgets
+    toolchains: {specs: [trimtest@latest], releases: {trimtest: {repository: acme/trimtest, base_url: https://mirror.example.com, checksum: }}, brew: [], stacks: [], cache: }

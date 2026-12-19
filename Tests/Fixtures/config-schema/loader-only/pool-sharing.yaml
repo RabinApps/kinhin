@@ -1,0 +1,2 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+container: {image: i, pools: {a: {labels: [x]}, b: {labels: [x]}}}

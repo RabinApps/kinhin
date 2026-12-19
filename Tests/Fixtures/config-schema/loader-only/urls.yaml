@@ -1,0 +1,1 @@
+accounts: [{name: gitea, forge: gitea, scope: acme, instance: "http://gitea.internal"}]

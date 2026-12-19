@@ -1,0 +1,2 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+base_image: ghcr.io/acme/base@sha256:abc

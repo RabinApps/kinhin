@@ -1,0 +1,1 @@
+accounts: [{name: a, forge: github, scope: acme/widgets}, {name: a, forge: github, scope: acme/other}]

@@ -17,7 +17,7 @@
 #
 # The test targets are independent (Package.swift): KinhinCLITests depends on `kinhin`, KinhinAppTests on `kinhin-app`,\n# KinhinKitTests on KinhinKit, and all three on KinhinTestSupport. So the suite narrows only when every Swift change is\n# confined to the CLI or the app. Anything shared, unrecognized or build-affecting (Package.swift, scripts, workflows,\n# KinhinKit, KinhinTestSupport, templates, fixtures) runs everything: an unknown path must never skip tests.
 #
-# Some tests read files outside Sources/ and Tests/ through #filePath (video/themes, video/music, the demo example,\n# docs/telemetry; scripts/ and templates/ already run everything). Those paths are listed explicitly below and run the\n# whole suite. When a test starts reading another directory, add it here and to scripts/ci-changes-test.sh.
+# Some tests read files outside Sources/ and Tests/ through #filePath (video/themes, video/music, the demo example,\n# docs/telemetry, docs/schema; scripts/ and templates/ already run everything). Those paths are listed explicitly below and run the\n# whole suite. When a test starts reading another directory, add it here and to scripts/ci-changes-test.sh.
 #
 # This is the PR-only fast path. Pushes to main/develop, the nightly run and manual dispatches always run everything\n# (see ci.yml). Bash 3.2 compatible.
 set -euo pipefail
@@ -56,7 +56,7 @@ while IFS= read -r path; do
             full=true
             video=true
             ;;
-        docs/telemetry/*)
+        docs/telemetry/* | docs/schema/*)
             swift=true
             full=true
             website=true

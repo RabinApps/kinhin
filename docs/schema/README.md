@@ -1,0 +1,61 @@
+# `config.yaml` JSON Schema
+
+[config.schema.json](config.schema.json) is the contract for `config.yaml` (JSON Schema 2020-12). It is generated from the
+Swift loader's key tree, constants and enums by `Tests/KinhinKitTests/Config/ConfigSchemaExport.swift`; don't edit it by
+hand. After changing the config code, regenerate it:
+
+```bash
+KINHIN_UPDATE_CONFIG_SCHEMA=1 swift test --filter ConfigSchemaParityTests
+```
+
+`ConfigSchemaParityTests` fails when the file is stale or when the schema and `ConfigLoader.parse` disagree.
+
+## From YAML to JSON
+
+The schema validates the JSON form of the file. A second loader must convert it the way the Swift loader reads it:
+
+- A quoted scalar is a string. A plain one is null (`~`, `null`, empty), a Boolean (`true`, `false` in any of the three
+  usual capitalisations), an integer, a float, or else a string.
+- `yes`, `no`, `on`, `off` stay strings; Boolean keys accept them, and `off` also stays usable as an enum value.
+- Any scalar is accepted where text is expected: `name: 123` is the name `123`.
+- A null list entry under a text list is the text `null`, not a missing entry.
+- An integer key rejects `4.0` and `"4"`. Integers follow YAML 1.1: `012` is 10 (octal), `1_000` is 1000, `0x1f` is 31.
+- `<<` merge keys are expanded, and aliases resolved.
+- Top-level `x-` keys are free for notes and anchors.
+
+The patterns are ECMA-262 regular expressions with the Unicode flag (`\p{L}`) and use lookahead.
+
+## Where the schema and the loader differ
+
+A `version:` above 1 makes the loader ignore unknown keys with a warning. The schema describes version 1: for a newer
+file, ignore its "additional property" errors.
+
+On Linux the loader also requires an enabled `docker:` section and rejects `container:` and Tart runtimes. The schema
+describes the file, not the host.
+
+## Rules the schema cannot express
+
+The schema accepts a file that breaks one of these; a loader must check them itself. The names match
+`LoaderOnlyRules.swift`, which lists the Swift messages for each, and `Tests/Fixtures/config-schema/loader-only/`.
+
+| Rule | What the loader checks |
+|------|------------------------|
+| `unique-names` | No two accounts, `images:`, webhooks, tasks, route or project patterns share a name (projects ignore case). An image name differs from `image:`, and images advertise distinct labels. |
+| `cross-field-limits` | `min_runners`, `warm_pool`, every `min_idle` and their sums fit `max_runners`; pool and Docker floors fit `max` and `max_slots`; at most 2 idle macOS VMs; `runtimes.budget` sums to at most 1; `fast_model` differs from `model`. |
+| `runtime-references` | A runtime named by `default`, a route or a budget has its `container:` or `docker:` section; `default` and routes name an enabled pool; one pool stays enabled. |
+| `host-scope` | With a `host` route, every account's scope is a single repository. |
+| `forge-and-vm` | GitLab needs `vm.ephemeral: true`; `runners_per_vm` above 1 needs `isolation:` set for a forge without per-runner users. |
+| `pool-sharing` | Container pools differ in labels or platform, share an image only with one base, platform, script and toolchain set, and at most one is `default: true`. |
+| `derived-labels` | `labels` don't repeat what `toolchains:` derives; image labels reach beyond the fleet's `labels:`. |
+| `linux-base` | No `macos` label on a Linux base image. |
+| `urls` | Instance, webhook, Ollama, OTLP and Prometheus addresses parse; plain `http` only for loopback or with `allow_insecure_http: true`. |
+| `toolchain-selection` | No duplicate entry after trimming; runtimes a tool or stack needs are listed; version pins the installer honours; `releases:` matches `specs`, with a checksum for a pinned version and none for `latest`. |
+| `storage-paths` | No `.` or `..`, not `/` or a volume root, no two storage keys equal or nested; no `:` in `toolchain_cache_path`. |
+| `host-files` | `telemetry.ca_file` exists and holds certificates. |
+| `task-values` | Cron expressions, time zones, durations within bounds, task hosts, `allow_read` paths, and which settings combine (`env` secrets need `strict`, `image` needs a runtime). |
+| `image-digest` | An `@sha256:` suffix on a Tart base image has 64 hex digits. |
+| `run-flags` | `container.flags` sets none of the `container run` options kinhin passes itself. |
+| `quoted-boolean` | A quoted `"yes"`, `"no"`, `"on"` or `"off"` is text, so a Boolean key rejects it. |
+
+The loader also normalises values (trimming, lowercasing `isolation:`, defaults); those are behaviour, not validation,
+and are not described here.

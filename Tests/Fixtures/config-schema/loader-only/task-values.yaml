@@ -1,0 +1,2 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+tasks: [{name: t, run: x, schedule: {cron: "not cron"}}]

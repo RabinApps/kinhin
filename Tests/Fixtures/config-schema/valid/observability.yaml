@@ -1,0 +1,72 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+healing:
+  enabled: true
+  auto: safe
+  ai: ollama
+  max_attempts: 3
+  idle_reclaim: off
+  idle_grace: 600
+  ollama: {host: "http://localhost:11434", model: "llama3.3", fast_model: "qwen3", keep_alive: 30m}
+telemetry:
+  enabled: on
+  endpoint: http://localhost:4318
+  protocol: http/protobuf
+  export_interval_seconds: 60
+  export_interval: 60
+  job_attributes: [repository, workflow]
+  signals: [metrics, traces, logs]
+  resource_attributes: {deployment.environment: ci}
+  prometheus_listen: 127.0.0.1:9464
+  log_format: json
+  sampling_ratio: 0.5
+  log_level: info
+  headers_keychain: otel-headers
+  ca_file: /etc/ssl/cert.pem
+  persist: true
+alerts:
+  enabled: true
+  min_severity: warning
+  cooldown_seconds: 3600
+  notify_on_resolve: true
+  webhooks:
+    - name: ops
+      url: https://hooks.example.com/x
+      format: slack
+      headers_keychain: ops-headers
+      min_severity: critical
+      events: [disk, spawn-backoff]
+      notify_on_resolve: false
+image_updates: {mode: off, check_interval_hours: 24, quiet_minutes: 15}
+placement:
+  enabled: true
+  sizes:
+    large: {cpus: 8, memory_gb: 16, disk_gb: 100}
+  exclude: [acme/widgets]
+tasks:
+  - name: nightly
+    run: ./nightly.sh
+    schedule: {cron: "0 3 * * *", timezone: Europe/London}
+    runtime: tart
+    image: macos-ci
+    isolation: strict
+    profile: generic
+    timeout: 1h
+    retries: 2
+    concurrency: forbid
+    missed: run-once
+    env: {CI: "1"}
+    secrets:
+      TOKEN: ci-token
+      KEY: {keychain: ci-key, env: true}
+    network: [example.com, "*.example.com:443", "localhost:3000"]
+    artifacts: [out/**]
+    notify: false
+  - name: sweep
+    run: echo hi
+    schedule: {every: 6h}
+    isolation: shared
+    allow_read: [~/Documents/notes]
+  - name: local
+    run: echo hi
+    isolation: none
+    timeout: 90

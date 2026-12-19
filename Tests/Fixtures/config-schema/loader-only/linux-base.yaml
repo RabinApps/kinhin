@@ -1,0 +1,3 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+base_image: ghcr.io/cirruslabs/ubuntu:latest
+image_labels: [macos]

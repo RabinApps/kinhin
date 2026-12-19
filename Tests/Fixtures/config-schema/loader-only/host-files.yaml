@@ -1,0 +1,2 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+telemetry: {ca_file: /nonexistent/ca.pem}

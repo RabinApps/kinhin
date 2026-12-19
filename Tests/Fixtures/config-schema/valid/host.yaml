@@ -1,0 +1,9 @@
+accounts:
+  - {name: github, forge: github, scope: acme/widgets}
+runtimes:
+  routes:
+    - {pattern: acme/widgets, runtime: host, consent: true, isolation: none}
+tart_home: /Volumes/ssd/tart
+container_app_root: /Volumes/ssd/container
+registry_cache_path: /Volumes/ssd/registry
+toolchain_cache_path: /Volumes/ssd/toolchains

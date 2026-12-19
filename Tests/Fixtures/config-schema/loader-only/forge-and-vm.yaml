@@ -1,0 +1,5 @@
+accounts: [{name: gl, forge: gitlab, scope: group/project}]
+vm: {ephemeral: false}
+---
+accounts: [{name: bb, forge: bitbucket, scope: acme/widgets}]
+runners_per_vm: 2

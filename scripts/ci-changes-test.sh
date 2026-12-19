@@ -65,6 +65,7 @@ expect true "" false video/themes/dark.json
 expect true "" false video/music/catalog.json
 expect true "" false video/adapters/kinhin/demos/example.json
 expect true "" true docs/telemetry/metrics.md
+expect true "" true docs/schema/config.schema.json
 expect true "" true docs/telemetry/metrics.md docs/guide.md
 expect false "" false video/adapters/kinhin/launch.json
 expect false "" true docs/forges/azuredevops.md

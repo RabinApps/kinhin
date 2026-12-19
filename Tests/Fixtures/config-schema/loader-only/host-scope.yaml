@@ -1,0 +1,2 @@
+accounts: [{name: github, forge: github, scope: acme}]
+runtimes: {routes: [{pattern: acme/widgets, runtime: host, consent: true}]}

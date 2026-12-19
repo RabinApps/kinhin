@@ -1,0 +1,93 @@
+version: 1
+x-notes: &gb 8
+repo:
+gitea:
+forgejo:
+labels: [self-hosted, kinhin]
+min_runners: 0
+max_runners: 8
+warm_pool: 1
+warm_max_age_minutes: 60
+runners_per_vm: 1
+isolation: shared
+strict_runners_per_vm: 1
+poll_interval: 30
+auto_resume: yes
+token_ttl: 600
+vm:
+  cpu: 4
+  memory_gb: *gb
+  ephemeral: true
+  disk_gb: 80
+image: macos-ci
+base_image: ghcr.io/acme/macos-base:latest
+images:
+  - name: xcode-16
+    base_image: ghcr.io/acme/macos-base:latest
+    labels: [xcode-16]
+    warm_pool: 1
+    min_idle: 0
+    update: notify
+    toolchains:
+      specs: [node@22]
+image_labels: [macos-default]
+image_min_idle: 0
+vm_boot_timeout: 300
+disk_gb: 80
+tart_path: /opt/homebrew/bin/tart
+tart_softnet: false
+runner_user_sudo: false
+runner_sandbox: true
+reserve: {cpu: 2, memory_gb: 4, disk_gb: 10}
+provision_script: /Users/me/provision.sh
+toolchains:
+  specs: [node@22, pnpm, "swiftlint"]
+  brew: [xcbeautify]
+  stacks: [vercel]
+  cache:
+toolchain_cache: {auto_prune: false, max_age_days: 30, max_gb: 50}
+tart_cache: {max_gb: 50, max_age_days: 30}
+max_project_images: 3
+projects:
+  - pattern: acme/widgets
+    repo_file: true
+    share_cache: true
+    isolation: strict
+    toolchains:
+      specs: [node@22]
+  - pattern: acme/*
+accounts:
+  - name: github
+    forge: github
+    scope: acme/widgets
+    instance: https://github.example.com
+    isolation: none
+    scale_set: {name: kinhin-set, runner_group: default}
+  - name: gitea
+    forge: gitea
+    scope: acme
+    instance: http://gitea.internal:3000
+    allow_insecure_http: true
+    labels: [kinhin]
+  - name: forgejo
+    forge: forgejo
+    scope: acme/widgets
+    instance: https://codeberg.org
+  - name: gitlab
+    forge: gitlab
+    scope: group/sub/project
+    instance: https://gitlab.example.com
+    labels: [kinhin]
+  - name: buildkite
+    forge: buildkite
+    scope: acme/default
+    labels: [queue=kinhin]
+  - name: azure
+    forge: azuredevops
+    scope: Default Pool
+    instance: https://dev.azure.com/acme
+    labels: [kinhin, xcode=16]
+  - name: bitbucket
+    forge: bitbucket
+    scope: acme/widgets
+    labels: [mac]

@@ -1,6 +1,6 @@
 # Rust core + Flutter UI: master plan
 
-> **Status:** planned, not started. Nothing in this folder is implemented.
+> **Status:** started: [01](01-contracts.md) is in progress; no Rust or Flutter code yet.
 > **Scope decision:** move kinhin from a Swift engine, CLI and SwiftUI app to a Rust core and daemon, a Rust CLI, and one Flutter app for macOS,
 > Linux and Windows. A thin Swift helper stays on macOS for Apple-only APIs. Strangler migration: Swift remains the default until cutover.
 > **This README is the only document that sets order and gates.** The numbered sub-plans carry the detail and must follow the template in
@@ -86,7 +86,7 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md).
 
 | # | Sub-plan | Phase | Blocked by | Blocks | Gate | Status |
 |---|---|---|---|---|---|---|
-| 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | Not started |
+| 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | In progress |
 | 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | Not started |
 | 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | Not started |
 | 04 | [Forges](04-forges.md) | P2 | 03 | 06 | feeds G2 | Not started |

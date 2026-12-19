@@ -1,0 +1,10 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+alerts:
+  webhook:
+    name: ignored
+    url: https://hooks.example.com/x
+    format: ntfy
+    headers_keychain: h
+    min_severity: warning
+    events: [queue]
+    notify_on_resolve: true

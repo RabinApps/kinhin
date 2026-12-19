@@ -1,0 +1,2 @@
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+images: [{name: e2e, labels: [go], toolchains: {specs: ["go@1.23.4"]}}]

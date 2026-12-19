@@ -1,0 +1,65 @@
+accounts:
+  - {name: github, forge: github, scope: acme/widgets}
+container:
+  enabled: true
+  image: kinhin-ci-linux
+  cpus: 4
+  memory_gb: 8
+  labels: [linux]
+  base_image: ubuntu:24.04
+  fleet_labels: true
+  min_idle: 0
+  disk_gb: 20
+  docker: {cache: true, build_cache: true, build_cache_gb: 20}
+  flags: [--shm-size, 2g]
+  platform: linux/arm64
+  registry_cache_ttl_hours: 24
+  provision_script: /Users/me/linux.sh
+  toolchains:
+    specs: [node@22]
+    brew: []
+    stacks: []
+    cache:
+  pools:
+    small:
+      default: true
+      enabled: true
+      image: kinhin-ci-small
+      cpus: 2
+      memory_gb: 4
+      labels: [small]
+      base_image: ubuntu:24.04
+      fleet_labels: false
+      min_idle: 1
+      disk_gb: 10
+      docker: false
+      flags: [--shm-size, 1g]
+      max: 2
+      platform: linux/arm64
+      provision_script: /Users/me/small.sh
+      toolchains: {specs: [node@22]}
+    big:
+      image: kinhin-ci-big
+      labels: [big]
+      docker: {cache: false, build_cache: false, build_cache_gb: 10}
+docker:
+  enabled: true
+  image: kinhin-docker
+  cpus: 4
+  memory_gb: 8
+  max_slots: 4
+  base_image: ubuntu:24.04
+  platform: linux/amd64
+  fleet_labels: true
+  min_idle: 1
+  provision_script: /Users/me/docker.sh
+  toolchains:
+    specs: [node@22]
+runtimes:
+  default: tart
+  budget: {tart: 0.5, appleContainer: 0.25, docker: 0.25}
+  borrow_idle: true
+  tart: {enabled: true}
+  routes:
+    - {pattern: acme/widgets, runtime: docker, isolation: strict}
+    - {pattern: "acme/widgets@CI Linux", runtime: appleContainer}
