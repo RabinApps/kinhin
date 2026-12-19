@@ -41,7 +41,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
             launch = try await launcher.prepare(
                 script: request.task.run, environment: environment, profile: request.task.profile,
                 directory: directory, allowedDomains: request.task.network, isolatedFrom: [workRoot.path],
-                secrets: request.secrets, allowRead: request.task.allowRead)
+                secrets: request.secrets, allowRead: request.task.allowRead, inspectTLS: request.task.inspectTLS)
         } catch let error as SandboxError {
             // A refusal: retrying cannot change it.
             directory.remove()

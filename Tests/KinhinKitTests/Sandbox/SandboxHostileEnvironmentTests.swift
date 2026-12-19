@@ -39,8 +39,9 @@ final class SandboxHostileEnvironmentTests: XCTestCase {
         XCTAssertTrue(output.contains("task:KINHIN_SECRETS_DIR=\(secrets)\n"), output, file: file, line: line)
         for name in ["srt.env", "supervisor.env"] {
             let seen = try recorded(name)
+            let node = URL(fileURLWithPath: fixture.node).deletingLastPathComponent().path
             XCTAssertTrue(
-                seen.contains("PATH=/opt/node/bin:"), "control: it was recorded: \(seen)", file: file, line: line)
+                seen.contains("PATH=\(node):"), "control: it was recorded: \(seen)", file: file, line: line)
             XCTAssertFalse(seen.contains("evil"), "\(name): \(seen)", file: file, line: line)
             for variable in ["BASH_ENV", "NODE_OPTIONS", "DYLD_", "LD_PRELOAD", "KINHIN_SECRETS_DIR", "SECRET_VALUE"] {
                 XCTAssertFalse(seen.contains(variable), "\(name): \(seen)", file: file, line: line)

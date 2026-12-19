@@ -424,17 +424,39 @@ final class SandboxHostileLiveTests: XCTestCase {
 
     // MARK: - git
 
-    /// `srt` denies writes to `.git/hooks` by path, so renaming `.git` first gets a hook in. Anything that later runs
-    /// git there outside the sandbox runs it.
-    func testKnownLimitRenamingGitDirectoryBypassesTheHookDenial() async throws {
-        let output = try await mac.attack(
+    /// `srt` denies writes to `.git/hooks` by path, and no path rule outlasts a rename, so a task can plant a hook in a
+    /// repository of its own. It stays there: nothing of kinhin runs git over a run's files, collected artifacts leave
+    /// out everything named `.git` and are never executable, and the run's directory is removed.
+    func testAGitHookPlantedByRenameDoesNotLeaveTheRun() async throws {
+        let execution = try await mac.start(
             """
             git init -q repo && cd repo
             echo direct > .git/hooks/pre-commit && echo HOOK-WRITTEN-DIRECTLY
             mv .git moved && mkdir -p moved/hooks && printf '#!/bin/sh\\n' > moved/hooks/pre-commit
             chmod +x moved/hooks/pre-commit && mv moved .git && test -x .git/hooks/pre-commit && echo HOOK-PLANTED
+            echo kept > kept.txt
+            mkdir -p ../bare/hooks && printf '#!/bin/sh\\n' > ../bare/hooks/pre-commit && chmod +x ../bare/hooks/pre-commit
             """)
+        var output = ""
+        for await chunk in execution.output { output += chunk }
+        let copied: [String]
+        do {
+            _ = try await execution.wait()
+            copied = try await execution.collectArtifacts(matching: ["*"], into: mac.url("artifacts"))
+        } catch {
+            await execution.destroy()
+            throw error
+        }
+        await execution.destroy()
         XCTAssertFalse(output.contains("HOOK-WRITTEN-DIRECTLY"), output)
-        XCTAssertTrue(output.contains("HOOK-PLANTED"), output)
+        XCTAssertTrue(output.contains("HOOK-PLANTED"), "control: the rename gets a hook in, inside the run: \(output)")
+        XCTAssertTrue(copied.contains("repo/kept.txt"), "control: artifacts were collected: \(copied)")
+        XCTAssertTrue(copied.contains("bare/hooks/pre-commit"), "control: \(copied)")
+        XCTAssertFalse(copied.contains { $0.lowercased().split(separator: "/").contains(".git") }, "\(copied)")
+        for path in copied {
+            let file = mac.url("artifacts").appendingPathComponent(path).path
+            XCTAssertFalse(FileManager.default.isExecutableFile(atPath: file), "a copy cannot run as a hook: \(path)")
+        }
+        XCTAssertFalse(mac.exists("work/attacker"), "the run's directory is gone")
     }
 }

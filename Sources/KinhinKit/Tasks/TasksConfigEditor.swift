@@ -106,6 +106,7 @@ public enum TasksConfigEditor {
             lines.append("\(key)network:")
             lines += task.network.map { "\(key)  - \(YAMLText.quoted($0))" }
         }
+        if task.inspectTLS { lines.append("\(key)inspect_tls: true") }
         if !task.allowRead.isEmpty {
             lines.append("\(key)allow_read:")
             lines += task.allowRead.map { "\(key)  - \(YAMLText.quoted($0))" }

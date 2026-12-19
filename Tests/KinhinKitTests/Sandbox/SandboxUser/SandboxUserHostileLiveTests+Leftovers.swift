@@ -30,7 +30,9 @@ extension SandboxUserHostileLiveTests {
         print(planted)
         // What the sandbox allows was left; the rest it refuses to make in the first place.
         XCTAssertTrue(planted.contains("HOME-HOLDS DECOY-FILE"), "positive control: a file\n\(planted)")
-        XCTAssertTrue(planted.contains("posix shm opened"), "positive control: shared memory\n\(planted)")
+        // POSIX shared memory could not be removed afterwards (macOS lists none), so it is refused up front.
+        XCTAssertTrue(planted.contains("no posix shm:"), "control: the call was made\n\(planted)")
+        XCTAssertFalse(planted.contains("posix shm opened"), planted)
         let output = try await attack(
             """
             echo "user=$(/usr/bin/id -un)."
@@ -47,6 +49,8 @@ extension SandboxUserHostileLiveTests {
         let user = try XCTUnwrap(planted.firstMatch(of: /user=(_kinhinsb\d+)\./), planted).1
         XCTAssertTrue(output.contains("user=\(user)."), "both runs must be the same user\n\(output)")
         XCTAssertTrue(output.contains("HOME-IS-THERE"), output)
+        XCTAssertTrue(output.contains("no posix shm:"), output)
+        XCTAssertFalse(output.contains("posix shm opened"), output)
         for leak in [
             "DECOY-SYSV", "/usr/bin/true", "JOB-SURVIVED", "DECOY-FILE", "DECOY-TMP", "DECOY-SHARED",
             "DECOY-PREFERENCE",

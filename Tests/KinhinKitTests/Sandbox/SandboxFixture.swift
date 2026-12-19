@@ -20,6 +20,8 @@ extension SandboxHost {
 struct SandboxFixture {
     let root: URL
     let shell = FakeShell()
+    /// Not a real program until `runCommandsInFakeSrt` makes one.
+    private(set) var node = "/opt/node/bin/node"
 
     init(srtVersion: String? = SandboxRequirements.srtVersion, node: String = "v24.1.0\n") throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -40,7 +42,7 @@ struct SandboxFixture {
 
     /// A Mac with everything installed.
     func requirements(missing: Set<String> = []) -> SandboxRequirements {
-        let paths = ["node": "/opt/node/bin/node", "rg": "/opt/rg/bin/rg", "srt": srt, "sandbox-exec": "/usr/bin/x"]
+        let paths = ["node": node, "rg": "/opt/rg/bin/rg", "srt": srt, "sandbox-exec": "/usr/bin/x"]
         return SandboxRequirements(
             shell: shell, locate: { missing.contains($0) ? nil : paths[$0] }, host: .macOS())
     }
@@ -57,7 +59,7 @@ struct SandboxFixture {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
         }
         let paths = [
-            "node": "/opt/node/bin/node", "rg": "/usr/bin/rg", "srt": srt, "bwrap": "/usr/bin/bwrap",
+            "node": node, "rg": "/usr/bin/rg", "srt": srt, "bwrap": "/usr/bin/bwrap",
             "socat": "/usr/bin/socat",
         ]
         var requirements = SandboxRequirements(
@@ -76,7 +78,15 @@ struct SandboxFixture {
 
     /// Makes the fake `srt` run the command it is given, without any sandbox, and write down its arguments, its own
     /// environment and the one the supervisor starts with (`srt.args`, `srt.env`, `supervisor.env` in `root`).
-    func runCommandsInFakeSrt() throws {
+    ///
+    /// A run starts `srt` through Node and kinhin's launcher, so Node becomes a stand-in that runs what follows the
+    /// launcher's path.
+    mutating func runCommandsInFakeSrt() throws {
+        let bin = root.appendingPathComponent("node/bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        node = bin.appendingPathComponent("node").path
+        try Data("#!/bin/sh\nshift\nexec \"$@\"\n".utf8).write(to: URL(fileURLWithPath: node))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: node)
         let folder = SrtLauncher.quoted(root.path)
         let script = """
             #!/bin/sh

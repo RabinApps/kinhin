@@ -32,6 +32,8 @@ public struct SandboxTaskDirectory: Sendable, Equatable {
     public var settingsFile: URL { root.appendingPathComponent("srt.json") }
     public var script: URL { root.appendingPathComponent("run.sh") }
     public var supervisor: URL { root.appendingPathComponent("supervise.sh") }
+    /// macOS: starts `srt` with kinhin's own Seatbelt rules added.
+    public var launcher: URL { root.appendingPathComponent("launch.mjs") }
     /// The two files `SandboxReaper` tells this run's processes by. The second sits beside the run directory, which
     /// the run may not read.
     var insideMarker: URL { root.appendingPathComponent("marker") }

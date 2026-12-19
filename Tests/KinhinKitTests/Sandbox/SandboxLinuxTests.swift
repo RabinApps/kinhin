@@ -92,6 +92,8 @@ final class SandboxLinuxTests: XCTestCase {
         _ = try await launcher.prepare(
             script: "true", environment: [:], profile: .generic, directory: fixture.directory)
         let shim = fixture.directory.shims.appendingPathComponent("bwrap")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: fixture.directory.launcher.path), "Seatbelt rules are for a Mac")
         let settings = try JSONDecoder().decode(
             SrtSettings.self, from: Data(contentsOf: fixture.directory.settingsFile))
         XCTAssertEqual(settings.bwrapPath, shim.path)

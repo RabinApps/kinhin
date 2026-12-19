@@ -25,10 +25,33 @@ final class SrtLauncherTests: XCTestCase {
         let flag = try XCTUnwrap(launch.argv.firstIndex(of: "--settings"))
         XCTAssertEqual(launch.argv[flag + 1], fixture.directory.settingsFile.path)
         XCTAssertEqual(launch.argv[flag - 1], fixture.srt)
+        XCTAssertEqual(
+            Array(launch.argv[(flag - 3)..<(flag - 1)]), ["/opt/node/bin/node", fixture.directory.launcher.path],
+            "srt starts through kinhin's launcher")
         let command = try XCTUnwrap(launch.argv.last)
         XCTAssertTrue(command.hasPrefix("export TMPDIR='\(fixture.directory.temporary.path)'; cd "), command)
         XCTAssertTrue(try text(fixture.directory.script).contains(#"export API_KEY='s3cret'\''quoted'"#))
         let mode = try FileManager.default.attributesOfItem(atPath: fixture.directory.script.path)[.posixPermissions]
+        XCTAssertEqual(mode as? Int, 0o600)
+    }
+
+    /// `srt` has no setting for shared memory, so the launcher adds the rule to the profile `srt` hands `sandbox-exec`,
+    /// and runs nothing when it cannot.
+    func testTheLauncherAddsKinhinsSeatbeltRulesOrRunsNothing() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        for profile in SandboxProfile.allCases {
+            XCTAssertEqual(SrtLauncher.seatbeltRules(for: profile), ["(deny ipc-posix-shm*)"], "\(profile)")
+        }
+        _ = try await fixture.launcher().prepare(
+            script: "true", environment: ["API_KEY": "s3cret"], profile: .generic, directory: fixture.directory)
+        let launcher = try text(fixture.directory.launcher)
+        XCTAssertTrue(launcher.contains(#"const rules = "(deny ipc-posix-shm*)""#), launcher)
+        XCTAssertTrue(launcher.contains(#"wrapped.indexOf(start + "'(version 1)")"#), launcher)
+        XCTAssertTrue(launcher.contains("process.exit(\(SrtLauncher.seatbeltRefusal))"), launcher)
+        XCTAssertTrue(launcher.contains(#"exec /usr/bin/sandbox-exec -p "$profile\n$rules" "$@""#), launcher)
+        XCTAssertFalse(launcher.contains("s3cret"))
+        let mode = try FileManager.default.attributesOfItem(atPath: fixture.directory.launcher.path)[.posixPermissions]
         XCTAssertEqual(mode as? Int, 0o600)
     }
 
@@ -64,6 +87,30 @@ final class SrtLauncherTests: XCTestCase {
         let ours = try XCTUnwrap(script.range(of: "export GIT_TEMPLATE_DIR='\(template.path)'"))
         let theirs = try XCTUnwrap(script.range(of: "export GIT_TEMPLATE_DIR='/mine'"))
         XCTAssertLessThan(ours.lowerBound, theirs.lowerBound)
+    }
+
+    /// `srt` refuses a settings file with a key it does not expect to be null, so the three are absent unless asked for.
+    func testTLSInspectionIsWrittenOnlyWhenTheTaskAsksForIt() async throws {
+        let fixture = try SandboxFixture()
+        defer { fixture.remove() }
+        _ = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory,
+            allowedDomains: ["example.com"])
+        let plain = try text(fixture.directory.settingsFile)
+        for key in ["tlsTerminate", "requireHostMatch", "refuseOpaqueTunnels"] {
+            XCTAssertFalse(plain.contains(key), plain)
+        }
+        fixture.directory.remove()
+        let launch = try await fixture.launcher().prepare(
+            script: "true", environment: [:], profile: .generic, directory: fixture.directory,
+            allowedDomains: ["example.com"], inspectTLS: true)
+        XCTAssertTrue(launch.policy.inspectsTLS)
+        let inspected = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: fixture.directory.settingsFile)) as? [String: Any])
+        let network = try XCTUnwrap(inspected["network"] as? [String: Any])
+        XCTAssertEqual(network["requireHostMatch"] as? Bool, true)
+        XCTAssertEqual(network["refuseOpaqueTunnels"] as? Bool, true)
+        XCTAssertEqual((network["tlsTerminate"] as? [String: Any])?.count, 0)
     }
 
     func testSettingsMatchThePolicy() async throws {

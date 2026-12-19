@@ -173,6 +173,7 @@ enum SandboxUserScripts {
         lines.append("/bin/mkdir -p \(folders.map { quoted($0.path) }.joined(separator: " ")) || exit 125")
         var files = [(directory.settingsFile, plan.settings), (directory.script, plan.script)]
         files.append((directory.supervisor, plan.supervisor))
+        if let launcher = plan.launcher { files.append((directory.launcher, launcher)) }
         files += plan.shims.map { (directory.shims.appendingPathComponent($0.name), $0.contents) }
         files += secrets.sorted { $0.key < $1.key }.map {
             (directory.secrets.appendingPathComponent($0.key), Data($0.value.utf8))

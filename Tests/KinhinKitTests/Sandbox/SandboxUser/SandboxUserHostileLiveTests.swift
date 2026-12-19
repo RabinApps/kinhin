@@ -368,3 +368,18 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         XCTAssertFalse(output.contains(secret), "the env secret is out of reach of another job: \(output)")
     }
 }
+
+extension SandboxUserHostileLiveTests {
+    /// A sandbox user is used again by a later run, and macOS lists no POSIX shared memory for kinhin to remove, so a
+    /// segment would be a message from one run to the next. kinhin's own Seatbelt rule refuses them.
+    func testPosixSharedMemoryIsRefused() async throws {
+        let name = "/kh-\(UUID().uuidString.prefix(8))"
+        // Darwin's `shm_open` is system call 266; `O_CREAT | O_RDWR` is 0x202.
+        let output = try await attack(
+            """
+            /usr/bin/perl -e '$n = "\(name)"; print syscall(266, $n, 0x202, 0600) >= 0 ? "OPENED\\n" : "no: $!\\n"'
+            """)
+        XCTAssertFalse(output.contains("OPENED"), output)
+        XCTAssertTrue(output.contains("no:"), "control: the call was made: \(output)")
+    }
+}

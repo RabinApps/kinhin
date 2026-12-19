@@ -81,6 +81,8 @@ public struct SrtLauncher: Sendable {
         var settings: Data
         var script: Data
         var supervisor: Data
+        /// macOS: the program that starts `srt` with kinhin's own Seatbelt rules added (`seatbeltLauncher`).
+        var launcher: Data?
         /// Wrappers to put in `directory.shims`, executable.
         var shims: [Shim]
         var argv: [String]
@@ -98,7 +100,7 @@ public struct SrtLauncher: Sendable {
     public func prepare(
         script: String, environment: [String: String], profile: SandboxProfile, directory: SandboxTaskDirectory,
         allowedDomains: [String] = [], isolatedFrom: [String] = [], secrets: [String: String] = [:],
-        allowRead: [String] = []
+        allowRead: [String] = [], inspectTLS: Bool = false
     ) async throws -> Launch {
         if let limit = SandboxLimit.required(by: script) { throw SandboxError.unavailable(limit) }
         if profile == .xcode, !host.isMacOS { throw SandboxError.unavailable(.xcode) }
@@ -109,7 +111,7 @@ public struct SrtLauncher: Sendable {
         let plan = try plan(
             script: script, environment: environment, profile: profile, directory: directory, tools: tools,
             allowedDomains: allowedDomains, isolatedFrom: isolatedFrom, hasSecrets: !secrets.isEmpty,
-            allowRead: allowRead)
+            allowRead: allowRead, inspectTLS: inspectTLS)
         try Paths.writePrivateFile(plan.settings, to: directory.settingsFile)
         for shim in plan.shims {
             let url = directory.shims.appendingPathComponent(shim.name)
@@ -119,6 +121,7 @@ public struct SrtLauncher: Sendable {
         if !secrets.isEmpty { try TaskSecretFiles.write(secrets, to: directory.secrets) }
         try Paths.writePrivateFile(plan.script, to: directory.script)
         try Paths.writePrivateFile(plan.supervisor, to: directory.supervisor)
+        if let launcher = plan.launcher { try Paths.writePrivateFile(launcher, to: directory.launcher) }
         if let gitConfig = plan.gitConfig {
             try Paths.writePrivateFile(gitConfig, to: directory.home.appendingPathComponent(".gitconfig"))
         }
@@ -129,11 +132,11 @@ public struct SrtLauncher: Sendable {
     func plan(
         script: String, environment: [String: String], profile: SandboxProfile, directory: SandboxTaskDirectory,
         tools: SandboxRequirements.Tools, allowedDomains: [String], isolatedFrom: [String], hasSecrets: Bool,
-        allowRead: [String]
+        allowRead: [String], inspectTLS: Bool = false
     ) throws -> Plan {
         let policy = SandboxPolicy.make(
             profile, directory: directory, host: host, allowedDomains: allowedDomains, isolatedFrom: isolatedFrom,
-            tools: [tools.node, tools.ripgrep, tools.srt], allowRead: allowRead)
+            tools: [tools.node, tools.ripgrep, tools.srt], allowRead: allowRead, inspectTLS: inspectTLS)
 
         var environment = environment
         if hasSecrets { environment[TaskSecretFiles.variable] = directory.secrets.path }
@@ -170,6 +173,8 @@ public struct SrtLauncher: Sendable {
         return Plan(
             policy: policy, settings: try SrtSettings(policy: policy, bwrapPath: bwrapPath).encoded(),
             script: Data((lines.joined(separator: "\n") + "\n").utf8), supervisor: Data(Self.supervisorScript.utf8),
+            launcher: tools.bubblewrap == nil && host.isMacOS
+                ? Data(Self.seatbeltLauncher(rules: Self.seatbeltRules(for: profile)).utf8) : nil,
             shims: shims,
             argv: argv(tools: tools, policy: policy, directory: directory),
             gitConfig: identity?.gitConfig)
@@ -199,7 +204,9 @@ public struct SrtLauncher: Sendable {
         let command =
             "export TMPDIR=\(Self.quoted(directory.temporary.path)); cd \(Self.quoted(directory.work.path)) && "
             + "exec \(program) \(Self.quoted(directory.script.path))"
-        let run = argv + [tools.srt, "--settings", directory.settingsFile.path, "-c", command]
+        // On a Mac `srt` starts through kinhin's launcher, which takes the same arguments and adds Seatbelt rules.
+        let srt = tools.bubblewrap == nil && host.isMacOS ? [tools.node, directory.launcher.path] : []
+        let run = argv + srt + [tools.srt, "--settings", directory.settingsFile.path, "-c", command]
         guard let detachHelper, detaches(policy.profile) else { return run }
         // Before `env`, so `srt`, its proxy and the run all start without a bootstrap port. The shell in between
         // checks that, outside the sandbox, where `launchctl` is known to answer a process that has one.

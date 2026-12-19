@@ -82,6 +82,37 @@ final class TasksConfigEditorTests: XCTestCase {
         XCTAssertEqual(TasksConfigEditor.render(minimal, indent: 2), ["  - name: m", "    run: \"x\""])
     }
 
+    func testTLSInspectionRoundTripsAndIsRefusedWhereItCannotApply() throws {
+        var draft = TaskDraft()
+        draft.name = "fetch"
+        draft.run = "curl https://example.com"
+        draft.isolation = "shared"
+        draft.network = ["example.com"]
+        draft.inspectTLS = true
+        let task = try draft.definition()
+        XCTAssertTrue(task.inspectTLS)
+        let lines = TasksConfigEditor.render(task, indent: 2)
+        XCTAssertTrue(lines.contains("    inspect_tls: true"), "\(lines)")
+        let yaml = "tasks:\n" + lines.joined(separator: "\n") + "\n"
+        XCTAssertEqual(try ConfigLoader.parse(yaml, host: .macOS()).tasks, [task])
+        let plain = TasksConfigEditor.render(TaskDefinition(name: "m", run: "x"), indent: 2)
+        XCTAssertFalse(plain.contains { $0.contains("tls") })
+
+        draft.network = []
+        XCTAssertThrowsError(try draft.definition()) { error in
+            XCTAssertTrue("\(error)".contains("inspect_tls needs network hosts"), "\(error)")
+        }
+        draft.network = ["example.com"]
+        for (isolation, runtime) in [("strict", nil), ("strict", "docker"), ("shared", "tart")] as [(String, String?)] {
+            draft.isolation = isolation
+            draft.runtime = runtime
+            draft.image = runtime == "docker" ? "ubuntu:24.04" : nil
+            XCTAssertThrowsError(try draft.definition(), "\(isolation) \(runtime ?? "-")") { error in
+                XCTAssertTrue("\(error)".contains("inspect_tls applies to the sandbox"), "\(error)")
+            }
+        }
+    }
+
     func testAnEnvSecretRoundTripsAsAMapping() throws {
         var draft = TaskDraft()
         draft.name = "deploy"

@@ -39,7 +39,7 @@ final class TaskRunLeftoversTests: XCTestCase {
     }
 
     private func executors() throws -> [(SandboxFixture?, any TaskExecutor)] {
-        let fixture = try SandboxFixture()
+        var fixture = try SandboxFixture()
         try fixture.runCommandsInFakeSrt()
         return [
             (nil, HostTaskExecutor(shell: Shell(), workRoot: root)),

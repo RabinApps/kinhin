@@ -6,6 +6,15 @@ public struct SrtSettings: Codable, Sendable, Equatable {
     public struct Network: Codable, Sendable, Equatable {
         public var allowedDomains: [String]
         public var deniedDomains: [String]
+        /// Set together or not at all (`SandboxPolicy.inspectsTLS`): `srt` decrypts HTTPS with a certificate authority
+        /// it makes for the run, answers 421 to a request whose Host header or TLS server name is not the host it is
+        /// sent to, and refuses a tunnel it cannot see into. Left out of the file when unset; the schema is strict.
+        public var tlsTerminate: TLSTerminate?
+        public var requireHostMatch: Bool?
+        public var refuseOpaqueTunnels: Bool?
+
+        /// No options: the certificate authority is `srt`'s own, new for each run.
+        public struct TLSTerminate: Codable, Sendable, Equatable {}
     }
 
     public struct Filesystem: Codable, Sendable, Equatable {
@@ -26,7 +35,10 @@ public struct SrtSettings: Codable, Sendable, Equatable {
         self.bwrapPath = bwrapPath
         let paths = policy.unreadable + policy.readable + policy.writable + policy.unwritable
         if let relative = paths.first(where: { !$0.hasPrefix("/") }) { throw SandboxError.relativePath(relative) }
-        network = Network(allowedDomains: policy.allowedDomains, deniedDomains: [])
+        network = Network(
+            allowedDomains: policy.allowedDomains, deniedDomains: [],
+            tlsTerminate: policy.inspectsTLS ? Network.TLSTerminate() : nil,
+            requireHostMatch: policy.inspectsTLS ? true : nil, refuseOpaqueTunnels: policy.inspectsTLS ? true : nil)
         filesystem = Filesystem(
             denyRead: policy.unreadable, allowRead: policy.readable, allowWrite: policy.writable,
             denyWrite: policy.unwritable, allowGitConfig: policy.allowsGitConfig)

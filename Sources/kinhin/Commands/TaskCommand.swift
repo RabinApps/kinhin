@@ -96,6 +96,7 @@ enum TaskCommand {
         draft.env = pairs(values(of: "--env", in: rest), flag: "--env")
         draft.network = values(of: "--network", in: rest)
         draft.artifacts = values(of: "--artifact", in: rest)
+        if hasFlag("--inspect-tls", in: rest) { draft.inspectTLS = true }
         if hasFlag("--no-notify", in: rest) { draft.notify = false }
         do {
             draft.secrets = try secretEntries(

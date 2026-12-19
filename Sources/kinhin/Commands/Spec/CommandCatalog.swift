@@ -780,6 +780,10 @@ enum CommandCatalog {
                                 "A secret file NAME, also exported as $NAME (repeatable); needs isolation strict"
                             ),
                             .value("--network", "HOST", "A host the task may reach (repeatable)"),
+                            .bool(
+                                "--inspect-tls",
+                                "Sandboxed tasks: decrypt HTTPS in the sandbox's proxy and refuse requests for another host"
+                            ),
                             .value("--artifact", "PATH", "A file or glob to keep after the run (repeatable)"),
                             .bool("--no-notify", "Do not alert when a run fails or is missed"),
                             jsonFlag,

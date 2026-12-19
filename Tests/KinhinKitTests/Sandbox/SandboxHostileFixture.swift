@@ -70,10 +70,11 @@ struct SandboxHostileFixture {
     func start(
         _ script: String, id: String = "attacker", profile: SandboxProfile = .generic, network: [String] = [],
         environment: [String: String] = [:], secrets: [String: String] = [:], allowRead: [String] = [],
-        launchd: SandboxLaunchdKeeper? = nil
+        launchd: SandboxLaunchdKeeper? = nil, inspectTLS: Bool = false
     ) async throws -> any TaskExecution {
         let task = TaskDefinition(
-            name: id, run: script, isolation: .shared, network: network, profile: profile, allowRead: allowRead)
+            name: id, run: script, isolation: .shared, network: network, profile: profile, allowRead: allowRead,
+            inspectTLS: inspectTLS)
         return try await executor(launchd: launchd).start(
             TaskExecutionRequest(task: task, runID: id, attempt: 1, environment: environment, secrets: secrets))
     }
@@ -81,11 +82,11 @@ struct SandboxHostileFixture {
     /// Runs `script` as one sandboxed task and returns its output once its directory is gone.
     func attack(
         _ script: String, profile: SandboxProfile = .generic, network: [String] = [], allowRead: [String] = [],
-        launchd: SandboxLaunchdKeeper? = nil
+        launchd: SandboxLaunchdKeeper? = nil, inspectTLS: Bool = false
     ) async throws -> String {
         let execution = try await start(
             "echo ATTACK-RAN\n\(script)\nexit 0", profile: profile, network: network, allowRead: allowRead,
-            launchd: launchd)
+            launchd: launchd, inspectTLS: inspectTLS)
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
