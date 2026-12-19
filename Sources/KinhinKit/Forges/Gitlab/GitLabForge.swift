@@ -174,6 +174,10 @@ struct GitLabForge: Forge {
     }
 
     /// The finished job's verdict and times; GitLab has no step list below the job.
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        try await client.finishedJobs(in: gitlabScope, since: since, limit: limit)
+    }
+
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? {
         guard let jobID = correlation.jobID.flatMap(Int.init), let project = correlation.repository else { return nil }
         let detail = try await client.jobDetail(project: project, jobID: jobID)

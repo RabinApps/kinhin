@@ -51,6 +51,7 @@ export const sidebar: SidebarItem[] = [
       { text: 'Runner image recipes', link: '/guide/runner-images' },
       { text: 'Upgrading Xcode or macOS images', link: '/guide/upgrading-xcode-macos-images' },
       { text: 'Requeue and skip queued jobs', link: '/guide/requeue-skip' },
+      { text: 'Queue ETA', link: '/guide/eta' },
       { text: 'The healing agent', link: '/guide/healing' },
       { text: 'Telemetry (OpenTelemetry)', link: '/guide/telemetry' },
       { text: 'Monitoring the fleet', link: '/guide/monitoring' },

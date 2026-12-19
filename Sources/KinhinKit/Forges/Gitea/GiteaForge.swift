@@ -344,6 +344,10 @@ struct GiteaForge: Forge {
             completedAt: PipelineParsing.date(task.updatedAt))
     }
 
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        try await client.finishedJobs(since: since, limit: limit)
+    }
+
     func runningJobs() async throws -> [ForgeJob] {
         // Preferred: running tasks keyed by runner_name (repo attribution
         // when the instance exposes it) — mirrors GitHub's running jobs.

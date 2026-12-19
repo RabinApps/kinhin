@@ -51,6 +51,9 @@ final class RPCWireTests: XCTestCase {
         case .telemetryStatus: return "telemetry_status"
         case .healingApprove: return "healing_approve"
         case .healingDismiss: return "healing_dismiss"
+        case .etaStatus: return "eta_status"
+        case .etaClear: return "eta_clear"
+        case .etaRebuild: return "eta_rebuild"
         }
     }
 

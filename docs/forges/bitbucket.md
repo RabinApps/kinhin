@@ -39,6 +39,7 @@ The published spec marks runner reads with the OAuth scope `runner`, runner writ
 | POST | same path | Create a runner (`{name, labels}`); returns OAuth `client_id` and `secret` | `BitbucketClient.swift:83` |
 | DELETE | same path + `/{uuid}` | Remove a runner (a 404 is treated as already gone) | `BitbucketClient.swift:95` |
 | GET | `/2.0/repositories/{repo}/pipelines/?sort=-created_on` | Recent pipelines (one page per repository) | `BitbucketClient.swift:112,114` |
+| GET | `/2.0/repositories/{repo}/pipelines/?status=PASSED&sort=-created_on&pagelen=100` | Finished-job history for `kinhin eta rebuild` (successful pipelines, one page per repository) | `BitbucketClient+History.swift` |
 | GET | `/2.0/repositories/{repo}/pipelines/{uuid}/steps` | Steps of a pipeline | `BitbucketClient.swift:122` |
 | GET | `/2.0/repositories/{repo}/src/{commit}/bitbucket-pipelines.yml` | The pipeline file at the pipeline's commit, to learn each step's `runs-on` (a 404 means no file) | `BitbucketClient.sourceFile` |
 | GET | `/2.0/repositories/{w}?sort=-updated_on` | Active repositories for a workspace scope | `BitbucketClient.swift` |
@@ -71,6 +72,7 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
 - The step payload carries no `runs_on`, so kinhin reads `bitbucket-pipelines.yml` at the pipeline's commit (cached per commit) and takes each step's `runs-on` from it. Only steps whose `runs-on` includes `self.hosted` (and not `windows`) count; cloud steps do not. When the file cannot be read, the step is counted as self-hosted, which errs towards one idle runner.
 - A `PENDING` step counts as queued only when no earlier step of its pipeline has started and its stage is not `PAUSED` or `HALTED` (a future step behind a running one needs no runner yet).
 - A workspace scope polls at most 20 recently active repositories; that list is cached for 30 s.
+- Finished-job history for `kinhin eta rebuild` lists successful pipelines (`status=PASSED&sort=-created_on`, one page per repository), reads each pipeline's steps, and maps completed steps with start and finish times. A workspace reads up to 20 recently active repositories and up to 5 pipelines per repository; repositories returning 403 or 404 are skipped. Bitbucket steps are the smallest unit, so each step is a job record.
 - A running self-hosted step marks every runner busy, because steps do not name their runner. A failed read counts as busy.
 - A token that cannot list runners (403 or 404) is remembered; the engine then watches running steps instead.
 

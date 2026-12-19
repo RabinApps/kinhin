@@ -269,6 +269,10 @@ struct BitbucketForge: Forge {
         }
     }
 
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        try await client.finishedSteps(scope: scope, since: since, limit: limit)
+    }
+
     /// The in-progress pipeline (preferring `repository`) with its steps as
     /// jobs. Which runner took a step is not public, so every running step is
     /// marked as this VM's; the API has no list of commands within a step.

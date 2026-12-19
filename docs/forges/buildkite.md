@@ -45,6 +45,7 @@ Buildkite's docs agree for each call kinhin makes: list agents `read_agents`, st
 | GET | `/v2/organizations/{org}/agents` | List connected agents | `BuildkiteClient.swift:119` |
 | PUT | `/v2/organizations/{org}/agents/{id}/stop` | Stop an agent (`{force: true}`) | `BuildkiteClient.swift:127` |
 | GET | `/v2/organizations/{org}/builds?state[]=scheduled&state[]=running&state[]=failing` | Demand and running jobs | `BuildkiteClient.swift:139` |
+| GET | `/v2/organizations/{org}/builds?state=passed&finished_from={ISO8601}` | Finished-job history for `kinhin eta rebuild` (successful script jobs in this cluster) | `BuildkiteClient.finishedBuilds(since:)` |
 
 ## Pipeline view
 
@@ -53,6 +54,8 @@ whose running script job has this agent's name is shown, with every script job (
 out) and the build's `web_url`. Buildkite exposes jobs, not steps within a job, so the view is job-level.
 
 Output is `GET /organizations/{org}/pipelines/{slug}/builds/{n}/jobs/{id}/log`, which needs the token's `read_build_logs` scope.
+
+Finished-job history for `kinhin eta rebuild` reads passed builds finished since the lookback cutoff (`state=passed&finished_from=…`), keeps successful script jobs in this cluster with start and finish times, and maps each job to a finished-job record. Buildkite exposes jobs, not steps within a job, so these records carry no steps.
 
 ## Registration flow
 
@@ -92,7 +95,7 @@ Built from Buildkite's docs and the agent's source (`v4.0.9`), and tested with f
 ## Demand and label matching
 
 - Labels are agent tags in `key=value` form. Default: `["queue=kinhin"]`.
-- `tags(_:satisfy:)` (`BuildkiteForge.swift:225`) requires every `agent_query_rule` to match a same-key tag, with `*` as a glob. A job with no `queue` rule, and an account whose labels name no `queue`, use the cluster's default queue (`default_queue_id`; `default` when the cluster names none).
+- `tags(_:satisfy:)` (`BuildkiteForge.swift:259`) requires every `agent_query_rule` to match a same-key tag, with `*` as a glob. A job with no `queue` rule, and an account whose labels name no `queue`, use the cluster's default queue (`default_queue_id`; `default` when the cluster names none).
 - A `kinhin-runtime` rule is the pool's to satisfy (the router picks the pool), so it is ignored when matching the account's labels.
 - Jobs from another cluster (`cluster_id`) are excluded. Only `script` jobs count.
 - Queued and running jobs and the pipeline view share one cached builds read per interval.
@@ -101,8 +104,8 @@ Built from Buildkite's docs and the agent's source (`v4.0.9`), and tested with f
 
 ## Pagination, rate limits, retries
 
-- `per_page=100` and the RFC 8288 `Link: rel="next"` header, up to 20 pages (`BuildkiteClient.swift:17,174,203`).
-- A `next` link is followed only over https to the API host; anything else throws `untrustedPageLink` (`BuildkiteClient.swift:185`).
+- `per_page=100` and the RFC 8288 `Link: rel="next"` header, up to 20 pages (`BuildkiteClient.swift:17,188,217`).
+- A `next` link is followed only over https to the API host; anything else throws `untrustedPageLink` (`BuildkiteClient.swift:199`).
 - `withTransientRetry` on network errors, 429 and 5xx. No rate-limit header handling.
 
 ## Self-hosted notes and minimum versions

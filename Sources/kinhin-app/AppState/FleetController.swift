@@ -14,6 +14,10 @@ final class FleetController {
     /// unfinished, or when the daemon is unreachable.
     var status: FleetStatus?
 
+    /// Latest ETA store status from the poll, when the backend reports it. Nil while
+    /// stopped, unavailable, or before the first poll.
+    var etaStatus: ETAStatus?
+
     /// A fleet start/stop command in flight (menu item, Fleet tab, or App
     /// Intent). The status item shows "Starting…"/"Stopping…" and the fleet
     /// controls disable until the command and its status refresh complete.
@@ -175,8 +179,22 @@ final class FleetController {
         let generation = poller.generation
         do {
             let fresh = try await polled.status(includeUsage: isUIActive)
+            let eta: ETAStatus?
+            if fresh.running {
+                do {
+                    eta = try await polled.etaStatus()
+                } catch is CancellationError {
+                    return
+                } catch {
+                    // Older daemons and backends without an ETA store do not answer `eta_status`.
+                    eta = nil
+                }
+            } else {
+                eta = nil
+            }
             guard poller.isCurrent(generation) else { return }  // the backend was swapped mid-poll
             publish(status: fresh, unreachableReason: nil)
+            if etaStatus != eta { etaStatus = eta }
             if case .daemon(let client) = polled as? FleetBackend {
                 await checkDaemonVersion(client)
             } else {
@@ -201,6 +219,7 @@ final class FleetController {
     private func publish(status newStatus: FleetStatus?, unreachableReason newReason: String?, sideEffects: Bool = true)
     {
         let polled = suppressingDismissedDiskPressure(newStatus)
+        if newStatus == nil, etaStatus != nil { etaStatus = nil }
         if status != polled { status = polled }
         if unreachableReason != newReason { unreachableReason = newReason }
         if sideEffects { publishSideEffects() }

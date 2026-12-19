@@ -346,7 +346,7 @@ public struct GitLabClient: Sendable {
         return number
     }
 
-    private func decode<T: Decodable>(_ data: Data, _ what: String) throws -> T {
+    func decode<T: Decodable>(_ data: Data, _ what: String) throws -> T {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {

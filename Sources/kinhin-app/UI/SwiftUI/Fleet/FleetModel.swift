@@ -77,6 +77,9 @@ final class FleetModel {
     /// Nil until the first poll (or when setup isn't finished).
     var status: FleetStatus? { controller.status }
 
+    /// The Fleet tab's Queue ETA card, when the backend reports an ETA store.
+    var etaCard: FleetETACardInfo? { FleetETACardInfo(status: controller.etaStatus) }
+
     /// A start/stop command in flight (from a button, the menu, or an App
     /// Intent): its button shows a progress indicator and the fleet controls
     /// disable until the command and its status refresh complete.
@@ -279,12 +282,18 @@ final class FleetModel {
         let repo: String?
         let phase: VMPhase
         let showsRunner: Bool
+        /// "≈ 48s left" from the ETA store; nil when no estimate is ready.
+        var eta: String? = nil
         var id: String { "\(vmID)#\(runner)" }
     }
 
     /// The jobs currently running, one row per busy runner.
     var working: [JobRow] {
-        records.flatMap { record in
+        let estimates = Dictionary(
+            (controller.etaStatus?.runningJobEstimates ?? []).map {
+                ("\($0.vm)\u{1F}\($0.runner)", $0)
+            }, uniquingKeysWith: { first, _ in first })
+        return records.flatMap { record in
             let stamps = FleetStatusFormatter.runningJobs(of: record)
             // The Runtimes card already shows this VM as busy; keep this card consistent with it even when the
             // forge has not attributed a job yet.
@@ -299,9 +308,11 @@ final class FleetModel {
                 ]
             }
             return stamps.map {
-                JobRow(
+                let remaining = estimates["\(record.id)\u{1F}\($0.runner)"]?.estimatedRemainingSeconds
+                let eta = remaining.flatMap { $0 > 0 ? ETAFormat.remaining($0) : nil }
+                return JobRow(
                     vmID: record.id, runner: $0.runner, job: $0.job, repo: $0.repo, phase: record.phase,
-                    showsRunner: $0.runner != record.id)
+                    showsRunner: $0.runner != record.id, eta: eta)
             }
         }
     }

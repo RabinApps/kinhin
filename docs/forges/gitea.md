@@ -35,6 +35,7 @@ Because the request carries no version, the **server release decides what exists
 | GET | `{actionsBase}/runners?page=N&limit=50` | List runners, every page | `GiteaClient.swift:179` |
 | DELETE | `{actionsBase}/runners/{id}` | Remove a runner | `GiteaClient.swift:194` |
 | GET | `{actionsBase}/jobs?status=queued&page=1&limit=50` | Queued demand (Gitea 1.25+); the status of an unclaimed job is `queued` | `GiteaClient.jobs(runnerLabels:)` |
+| GET | `{actionsBase}/jobs?status=success&page=N&limit=50` | Finished-job history for `kinhin eta rebuild` (Gitea 1.25+; Forgejo is skipped) | `GiteaClient.finishedJobs(since:limit:)` |
 | GET | `{actionsBase}/runners/jobs?labels=a,b` | Queued demand (Forgejo 11+); `labels` is the runner's label set, returns a bare array or `null` | `GiteaClient.jobs(runnerLabels:)` |
 | GET | `{actionsBase}/tasks?status=waiting&page=1&limit=50` | Queued demand fallback for older servers | `GiteaClient.swift:190` |
 | GET | `{actionsBase}/tasks?status=running&page=1&limit=50` | Running tasks, attributed by `runner_name` | `GiteaClient.swift:275` |
@@ -99,6 +100,7 @@ Built by diffing the swagger specs shipped in each release (`templates/swagger/v
 | One job per runner | Gitea ≥ 1.24, Forgejo ≥ 15 | Older servers ignore `--ephemeral` and keep the runner's credential valid, so `strict` starts no runner for them. The release is read from `GET /api/v1/version`. |
 | Demand source | Gitea ≥ 1.25, Forgejo ≥ 11 | Better endpoints are used: Gitea `/actions/jobs?status=queued`, Forgejo `/actions/runners/jobs?labels=` (the account's labels plus every label the fleet's pools register, and kinhin's pool markers). They report real queued jobs before any runner exists, so `min_runners: 0` works. Verified live on Gitea 1.26.4 and Forgejo 11; Gitea 1.24 and older still need `min_runners: 1`. |
 | Job repository, branch, commit | Gitea ≥ 1.25, Forgejo ≥ 11 | Neither queue names the repository: Gitea 1.26 puts it only in the job's `url` (read from there), Forgejo not at all (a repo-scoped account's jobs are its repository; an org-scoped Forgejo account's are unattributed, so repo routes do not apply to them). Branch and commit are `head_branch`/`head_sha`. |
+| Finished-job history (ETA rebuild) | Gitea ≥ 1.25 | `/actions/jobs?status=success` filters by status and returns job-level start and finish times. Gitea 1.25 and 1.26 list oldest first and ignore `order=desc`, so kinhin walks from the last page; newer Gitea honours `sort=id&order=desc`. Forgejo is skipped: it has no job-list endpoint, and its `/actions/tasks` entries do not carry reliable per-job durations. |
 | Workflow routes | Gitea, Forgejo | **Not supported.** Neither the job nor the run names the workflow (`name:`), only the workflow file, so `owner/repo@Workflow` routes never match; repo routes and labels do. |
 | Runner binary | all | `act_runner` and `gitea-runner` naming. kinhin installs `gitea-runner`; confirm Forgejo's own runner (`forgejo-runner`) is acceptable before relying on the gitea.com download for Forgejo. |
 

@@ -187,6 +187,9 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 | `healing_approve` | Carry out a healing fix that waits for approval. |
 | `healing_dismiss` | Close a pending or surfaced healing event. |
 | `telemetry_status` | What the daemon's telemetry pipeline is doing (never any credentials). |
+| `eta_status` | The shared ETA store status (enabled, built, queue-clear estimate). |
+| `eta_clear` | Clear the ETA store's history (mutating). |
+| `eta_rebuild` | Rebuild the ETA store's history from finished-job timings (mutating). |
 <!-- docs-sync:end rpc-methods -->
 
 ## Tests

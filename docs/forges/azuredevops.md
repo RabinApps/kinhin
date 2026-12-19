@@ -26,7 +26,7 @@ Microsoft's OAuth scopes line up: `vso.agentpools` for reading pools, agents and
 
 | | We send | Documented (verified 2026-10-01) |
 |---|---|---|
-| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,128`) | The version **must** be sent on every request. |
+| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,138`) | The version **must** be sent on every request. |
 | Current | n/a | 7.1 is the stable reference version in the docs; 7.2 reference pages also exist. |
 
 Which products accept which version (Microsoft's REST API versioning page):
@@ -49,6 +49,7 @@ Per-operation reference pages for Azure DevOps Server exist for 6.0, 7.0 and 7.1
 | GET | `/_apis/distributedtask/pools/{id}/agents?includeAssignedRequest=true` | List agents | `AzureDevOpsClient.swift:62` |
 | DELETE | `/_apis/distributedtask/pools/{id}/agents/{aid}` | Remove an agent (a 404 is treated as already gone) | `AzureDevOpsClient.swift:73` |
 | GET | `/_apis/distributedtask/pools/{id}/jobrequests?completedRequestCount=0` | Demand and running jobs | `AzureDevOpsClient.swift:85` |
+| GET | `/_apis/distributedtask/pools/{id}/jobrequests?completedRequestCount=100..200` | Finished-job history for `kinhin eta rebuild` (bounded recent window; undocumented) | `AzureDevOpsClient.recentCompletedJobRequests(pool:limit:)` |
 
 ## Pipeline view
 
@@ -58,6 +59,8 @@ The running job request names its build (`owner.id`), project (`scopeId`) and ti
 endpoint itself); a request without it shows no detail.
 
 Output is `GET /{project}/_apis/build/builds/{id}/logs/{logId}`, with the log id taken from the timeline record of the task (or job).
+
+Finished-job history for `kinhin eta rebuild` reads the same job-requests endpoint with `completedRequestCount` between 100 and 200, keeps finished requests that match the fleet's labels and have a result and assign/finish times, and filters by finish time. The endpoint has no finish-time filter, so history is limited to that recent window; build timelines are not read, so these records carry no steps.
 
 ## Registration flow
 

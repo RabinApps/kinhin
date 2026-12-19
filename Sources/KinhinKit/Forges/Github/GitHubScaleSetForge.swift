@@ -221,6 +221,10 @@ struct GitHubScaleSetForge: ForgeWithQueuedJobs, ForgeWithJITConfig, ForgeWithLi
         try await client.pipelineDetail(runnerName: runnerName)
     }
 
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        try await client.finishedJobs(since: since, limit: limit)
+    }
+
     func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? {
         guard
             let ref = job.logRef,

@@ -195,6 +195,21 @@ extension Daemon {
             case .telemetryStatus:
                 return RPCResponse(
                     id: request.id, ok: true, payload: try encoder.encode(await TelemetryService.shared.status()))
+            case .etaStatus:
+                let store = try await engine.etaStatus()
+                return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(store))
+            case .etaClear:
+                guard decodePayload(ETAStoreRequest.self) != nil else {
+                    return RPCResponse(id: request.id, ok: false, error: "expected {}")
+                }
+                engine.etaClear()
+                return RPCResponse(id: request.id, ok: true)
+            case .etaRebuild:
+                guard decodePayload(ETAStoreRequest.self) != nil else {
+                    return RPCResponse(id: request.id, ok: false, error: "expected {}")
+                }
+                let reply = ETARebuildReply(enabled: engine.etaStore.enabled, rebuilt: await engine.etaRebuild())
+                return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(reply))
             case .logs:
                 let entries = Log.snapshot(limit: 300)
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(entries))

@@ -11,7 +11,13 @@ extension FleetEngine {
     /// VM with several runners (`runners_per_vm`) answers with the first
     /// runner that has a job.
     public func pipelineDetail(vmID: String) async throws -> PipelineDetail? {
-        if let detail = try await forgePipelineDetail(vmID: vmID) { return detail }
+        try await rawPipelineDetail(vmID: vmID).map { estimatedPipelineDetail($0, vmID: vmID) }
+    }
+
+    /// The forge or streamed pipeline without ETA enrichment, for callers
+    /// that only need job and step identity (such as log lookup).
+    private func rawPipelineDetail(vmID: String) async throws -> PipelineDetail? {
+        if let forge = try await forgePipelineDetail(vmID: vmID) { return forge }
         return streamedOnlyDetail(vmID: vmID)
     }
 
@@ -56,7 +62,7 @@ extension FleetEngine {
     /// Throws `EngineError.unknownVM` for an id not in the store and
     /// `unknownPipelineJob` for a job (or step position) the pipeline lacks.
     public func pipelineLog(vmID: String, jobID: String, stepIndex: Int?) async throws -> PipelineLog? {
-        guard let detail = try await pipelineDetail(vmID: vmID) else { return nil }
+        guard let detail = try await rawPipelineDetail(vmID: vmID) else { return nil }
         guard let job = detail.jobs.first(where: { $0.id == jobID }) else {
             throw EngineError.unknownPipelineJob(jobID)
         }

@@ -130,9 +130,10 @@ extension FleetEngine {
     /// A runner took a job (or, for a short job that finished between polls, is known to have).
     /// Counts the pickup once per instance and opens the run span.
     func noteJobPickedUp(id: String, observed: Bool = true) {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id), trace.markRunStarted(observed: observed) else {
-            return
-        }
+        guard telemetry.isEnabled || etaStore.enabled, let trace = jobTrace(for: id),
+            trace.markRunStarted(observed: observed)
+        else { return }
+        guard telemetry.isEnabled else { return }
         telemetry.add(.jobsPickedUp, 1, metricAttributes(of: id))
         // The forge names the job (id, workflow, queue time) only on the next running-jobs read, which a short job can
         // outrun: ask for that read now, once per job, so the verdict and the trace carry the job's identity.
@@ -177,11 +178,13 @@ extension FleetEngine {
     /// A job that was never seen running (it started and finished between polls) still counts; with the
     /// forge's own times it still gets a duration, without them it gets none.
     func noteJobFinished(id: String) async {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return }
+        guard telemetry.isEnabled || etaStore.enabled, let trace = jobTrace(for: id) else { return }
         noteJobPickedUp(id: id, observed: false)
         let outcome = await fetchJobOutcome(id: id, trace: trace)
         let result = outcome?.result?.rawValue ?? "unknown"
         let observed = trace.markRunFinished(at: outcome?.completedAt)
+        recordFinishedJobTiming(id: id, trace: trace, outcome: outcome, observedSeconds: observed)
+        guard telemetry.isEnabled else { return }
         var seconds = observed
         if let start = outcome?.startedAt, let end = outcome?.completedAt, end >= start {
             seconds = end.timeIntervalSince(start)
@@ -197,9 +200,10 @@ extension FleetEngine {
     /// The forge's view of the job running on `id` (identifiers and provider timestamps), attached to
     /// the instance's trace; queue wait is recorded only when the forge gave both queue and start times.
     func noteJobCorrelation(vm id: String, _ correlation: JobCorrelation) {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return }
+        guard telemetry.isEnabled || etaStore.enabled, let trace = jobTrace(for: id) else { return }
         noteJobPickedUp(id: id)
         if let wait = trace.attach(correlation) {
+            guard telemetry.isEnabled else { return }
             let attributes = metricAttributes(of: id).merging(jobDimensions(correlation)) { $1 }
             telemetry.record(.queueWait, seconds: wait, attributes)
         }
