@@ -179,6 +179,7 @@ extension FleetEngine {
     func noteJobFinished(id: String) async {
         guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return }
         noteJobPickedUp(id: id, observed: false)
+        trace.attachAssignedIfUnseen()
         let outcome = await fetchJobOutcome(id: id, trace: trace)
         let result = outcome?.result?.rawValue ?? "unknown"
         let observed = trace.markRunFinished(at: outcome?.completedAt)
@@ -192,6 +193,20 @@ extension FleetEngine {
         telemetry.add(.jobsCompleted, 1, attributes)
         trace.setResult(result)
         if let outcome { trace.addProviderSteps(outcome.steps) }
+    }
+
+    /// `id`'s runner registers for `jobID` alone: its identity is read now, while the job is still listed, since a
+    /// short job can finish between two running-jobs reads. In the background, so it never delays the runner.
+    @discardableResult
+    func noteJobAssigned(id: String, jobID: String, forge: any ForgeWithJobAcquisition) -> Task<Void, Never>? {
+        guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return nil }
+        return Task {
+            do {
+                if let correlation = try await forge.correlation(ofJob: jobID) { trace.assign(correlation) }
+            } catch {
+                Log.debug(id, "job details unavailable: \(error.localizedDescription)")
+            }
+        }
     }
 
     /// The forge's view of the job running on `id` (identifiers and provider timestamps), attached to
