@@ -16,11 +16,12 @@ every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure De
 - **Never put tokens in the config.** Tokens live in the Keychain: `kinhin auth set [--account NAME]`.
 - Every forge goes under `accounts:`. The old top-level `repo:`, `gitea:` and `forgejo:` keys are rejected.
 - After every edit run `kinhin config validate`. It exits 3 when the config is invalid.
-- `isolation:` (builds newer than `v0.0.1-beta-9`): unset means `strict` (one runner per VM, Tart Softnet required, no
-  shared cache). `runners_per_vm` above 1 and `share_cache` in runners need `isolation: shared`; ask the user first.
+- `isolation:` (`v0.0.1-beta-10` and later): unset means `strict` (one runner per VM by default, Tart Softnet required,
+  no shared cache). `runners_per_vm` above 1 then shares only macOS Tart VMs, with no VM boundary between those jobs and no
+  `sudo` in them; ask the user first. `share_cache` in runners needs `isolation: shared`; ask for that too.
   `strict` also starts no runner for an Azure DevOps or Bitbucket account, or a Gitea older than 1.24 or Forgejo older
   than 15, and a `strict` Linux container reaches only public addresses, so a forge or mirror on a private network is out
-  of reach. All of these need `isolation: shared`.
+  of reach. Those need `isolation: shared`.
 - Prefer `kinhin help` and `kinhin config init` output over this page if they disagree.
 - **Public repository?** Fork pull requests must not reach the fleet: follow `docs/open-source.md` (runner group
   without public repos, fork PRs routed to hosted runners, approval for external contributors). For such a fleet set
@@ -76,7 +77,7 @@ only honored on GitHub, Gitea/Forgejo and GitLab.
 | `container.platform` | `linux/arm64`. `linux/amd64` runs x86_64 runners under Rosetta, registered with `x64` instead of `arm64`; also per pool. Re-bake with `kinhin image prepare --container` after changing it. With `docker: true`, builds go through the `kinhin` buildx builder (`BUILDX_BUILDER`), since dockerd's built-in builder fails under Rosetta |
 | `container.pools` | none. Named Linux pools (`NAME: {image, labels, cpus, memory_gb, min_idle, docker, flags, max, platform, default}`; top-level `container:` keys are the defaults; `default: true` on one pool makes it the one that takes the jobs no pool's labels claim, else the fewest-labels pool does). A job goes to the pool whose labels it carries, `kinhin-container-NAME` targets one; pools share Apple container's CPU and RAM. Bake with `kinhin image prepare --container --pool NAME` or `--all` |
 | `enabled` | true. On `container:`, a `container.pools` entry, `docker:` and `runtimes.tart.enabled`: false keeps the pool's settings but takes it out of routing and scheduling (running instances drain). The default runtime and runtimes a route names cannot be disabled (a pool marked `default: true` can) |
-| `runners_per_vm` | 1 to 8. Packs several jobs into one VM. |
+| `runners_per_vm` | 1 to 8, default 1. Packs several jobs into one VM; under `strict`, only into macOS Tart VMs. |
 | `poll_interval` | 20 seconds, minimum 5 |
 | `vm` | `cpu: 4`, `memory_gb: 8`, `ephemeral: true` |
 | `reserve` | `cpu: 2`, `memory_gb: 4`, `disk_gb: 10` left for the host |

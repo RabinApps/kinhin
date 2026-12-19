@@ -9,7 +9,7 @@ def tier(name,sel,badge,line,yes,no,w=232):
             f'{hrow(ring,T(name,13,700),sp(),badge)}{T(line,12,400,TX2,fill=True)}{ys}{ns}</Frame>')
 tiers=card("Isolation level","What a job or task can see and touch. Set in config.yaml.",
   hrow(tier("Virtual machine",True,chip("Default",OK),"A fresh Tart VM or Apple container. The default, isolation: strict.",
-        ["Own kernel, disk and processes","One runner per VM under strict","Tart VMs boot behind Softnet"],
+        ["Own kernel, disk and processes","One runner per VM by default","Tart VMs boot behind Softnet"],
         ["Apple containers can reach your LAN","Only two macOS VMs run at once"]),
        tier("Sandboxed",False,chip("Tasks",ACC),"A task runs on this Mac in a sandbox with its own home and temp folders.",
         ["Writes are limited to listed folders","Cannot read your home folder or other volumes","No network unless hosts are listed"],
@@ -20,7 +20,7 @@ jobs=card("CI jobs","",
   row("Fleet-wide isolation:",chip("not set (strict)",OK))
  +row("Project acme/web",chip("shared",TX2))
  +row("runner_sandbox",chip("Off",TX2),"Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
- +T("Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level isolation: can loosen it.",12,400,TX2,fill=True)
+ +T("Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level isolation: can loosen it.",12,400,TX2,fill=True)
  +T("Gitea or Forgejo runners on older servers can take a second job before they are deleted.",12,400,TX2,fill=True))
 REFUSED="Strict starts no runner for this account, so its jobs wait."
 def account(name,forge,value,refused=None):
@@ -87,7 +87,7 @@ def users_card(state):
     about=T("Tasks with isolation: strict and runtime: sandboxed run as one of these macOS users, not as you, so they can't read your processes.",12,400,TX2,fill=True)
     return card("Sandbox users","",about+body)
 BLOCKS=[head("Isolation","How jobs and tasks are kept apart from your Mac and from each other."),
-  banner("warn","Only partly tested against hostile jobs, and some attacks on the sandbox succeed."),
+  banner("warn","Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed."),
   tiers,jobs,accounts_card(),prof,cache,eng,users_card("ready"),host]
 if __name__=="__main__":
     page("Isolation");clear("Isolation")

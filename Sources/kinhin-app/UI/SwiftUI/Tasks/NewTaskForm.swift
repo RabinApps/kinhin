@@ -39,18 +39,26 @@ final class NewTaskForm: Identifiable {
     var every = "6h"
     var concurrency = TaskConcurrency.forbid
     var missed = TaskMissedPolicy.skip
-    /// The three modes an executor exists for. Defaults to what a task that names no runtime gets in config.yaml.
+    /// The modes the sheet offers. Defaults to what a task that names no runtime gets in config.yaml.
     var mode = TaskRunMode.virtualMachine {
         didSet {
-            // None runs as your user, where another job can read the environment, so env secrets are not allowed.
+            // A row ticked under another mode would make the task invalid.
             guard !allowsEnvSecrets else { return }
             for index in secretRows.indices { secretRows[index].env = false }
         }
     }
-    /// Whether the chosen mode permits a secret as an environment variable. Only VM and Sandboxed produce
-    /// `isolation: strict`; None produces `isolation: none`.
-    var allowsEnvSecrets: Bool { (mode == .unisolated ? TaskIsolation.none : .strict).allowsEnvSecrets }
-    /// The runtime a VM task uses. The sandbox and unisolated modes decide their own.
+    /// Whether the chosen mode permits a secret as an environment variable.
+    var allowsEnvSecrets: Bool { isolation.allowsEnvSecrets }
+    /// What the chosen mode is saved as. A Mac runs Docker tasks only under `shared`, because all its containers share
+    /// one kernel.
+    private var isolation: TaskIsolation {
+        switch mode {
+        case .virtualMachine, .sandboxed, .unavailable: return .strict
+        case .dockerContainer: return .shared
+        case .unisolated: return .none
+        }
+    }
+    /// The runtime a VM task uses, `.tart` or `.container`. The other modes decide their own.
     var runtime = TaskRuntimeKind.tart
     var image = ""
     var profile = SandboxProfile.generic
@@ -117,9 +125,14 @@ final class NewTaskForm: Identifiable {
         switch analysis.isolation {
         case .none: mode = .unisolated
         case .strict, .shared:
-            mode = analysis.runtime == .sandboxed ? .sandboxed : .virtualMachine
+            switch analysis.runtime {
+            case .sandboxed: mode = .sandboxed
+            case .docker: mode = .dockerContainer
+            case .tart, .container:
+                mode = .virtualMachine
+                runtime = analysis.runtime
+            }
         }
-        if analysis.runtime != .sandboxed { runtime = analysis.runtime }
         image = analysis.image ?? ""
         profile = analysis.profile
         network = analysis.network.joined(separator: ", ")
@@ -128,6 +141,57 @@ final class NewTaskForm: Identifiable {
         result = nil
         checkError = nil
         analysisError = nil
+    }
+
+    // MARK: - Gallery template
+
+    /// The gallery template this form was started from, and the values of its inputs. Editing an input rebuilds the
+    /// fields from the template; the fields stay editable in between.
+    var template: TaskTemplate?
+    var templateValues: [String: String] = [:]
+
+    /// Starts the form from a gallery template with its defaults, or with `values` where given.
+    func applyTemplate(_ template: TaskTemplate, values: [String: String] = [:], name: String? = nil) {
+        self.template = template
+        templateValues = template.values(overriding: values)
+        fillFromTemplate()
+        self.name = name ?? template.draft(templateValues).name
+    }
+
+    /// Rebuilds the fields from the template and its current values. The name is kept: the user may have changed it.
+    func fillFromTemplate() {
+        guard let template else { return }
+        let draft = template.draft(templateValues)
+        command = draft.run
+        if let cron = draft.cron {
+            repeats = .cron
+            self.cron = cron
+        } else if let every = draft.every {
+            repeats = .every
+            self.every = every
+        } else {
+            repeats = .manual
+        }
+        if draft.runtime == TaskRuntimeKind.sandboxed.rawValue {
+            mode = .sandboxed
+            profile = SandboxProfile(rawValue: draft.profile ?? "") ?? .generic
+        } else {
+            mode = .virtualMachine
+            runtime = TaskRuntimeKind(rawValue: draft.runtime ?? "") ?? .tart
+        }
+        network = draft.network.joined(separator: ", ")
+        envRows = draft.env.sorted { $0.key < $1.key }.map { EnvRow(name: $0.key, value: $0.value) }
+        if envRows.isEmpty { envRows = [EnvRow()] }
+        secretRows = draft.secrets.sorted { $0.key < $1.key }.map {
+            SecretRow(name: $0.key, item: $0.value.keychain, env: $0.value.env)
+        }
+        if secretRows.isEmpty { secretRows = [SecretRow()] }
+        if let minutes = draft.timeout.flatMap({ Int($0.dropLast()) }), draft.timeout?.hasSuffix("m") == true {
+            timeoutMinutes = minutes
+        }
+        checkedDraft = nil
+        result = nil
+        checkError = nil
     }
 
     func analysisStarted(_ url: URL) {
@@ -166,7 +230,7 @@ final class NewTaskForm: Identifiable {
         case .manual: break
         }
         switch mode {
-        case .unisolated: draft.isolation = TaskIsolation.none.rawValue
+        case .unisolated: draft.isolation = isolation.rawValue
         // `strict` runs sandboxed only when the runtime says so; without a runtime it gets a fresh VM.
         case .sandboxed:
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
@@ -174,10 +238,13 @@ final class NewTaskForm: Identifiable {
             draft.network = Self.hosts(network)
         case .virtualMachine:
             draft.runtime = runtime.rawValue
-            let trimmed = image.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { draft.image = trimmed }
+            draft.image = trimmedImage
+        case .dockerContainer:
+            draft.runtime = TaskRuntimeKind.docker.rawValue
+            draft.isolation = isolation.rawValue
+            draft.image = trimmedImage
         case .unavailable:
-            break
+            break  // not offered by the sheet
         }
         draft.env = Self.env(envRows)
         draft.secrets = Self.secrets(secretRows)
@@ -186,6 +253,11 @@ final class NewTaskForm: Identifiable {
         draft.concurrency = concurrency.rawValue
         draft.missed = missed.rawValue
         return draft
+    }
+
+    private var trimmedImage: String? {
+        let trimmed = image.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// Host names typed as `a, b` or `a b`.
@@ -259,6 +331,7 @@ final class NewTaskForm: Identifiable {
 
     var canAdd: Bool {
         !name.isEmpty && !command.isEmpty && problem == nil && (mode != .unisolated || consent)
+            && template?.problem(templateValues) == nil
     }
 
     // MARK: - Schedule preview

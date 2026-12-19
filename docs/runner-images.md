@@ -272,6 +272,7 @@ want a newer one ([Linux images](upgrading-xcode-macos-images.md#linux-images)).
 | `kinhin-ci-linux-android` | `ubuntu:24.04` | JDK 17, Android SDK, NDK r26 | `./gradlew assembleDebug`, lint, unit tests |
 | `kinhin-ci-linux-browser` | `ubuntu:24.04` | Playwright's system libraries and PostgreSQL ([`provision-web-ci.sh`](../examples/linux-web-ci/provision-web-ci.sh)) | Browser E2E and database tests on a no-sudo runner |
 | `kinhin-ci-linux-docker` | `ubuntu:24.04` | Agents plus `docker: true` | `docker build`, `docker compose`, testcontainers |
+| `kinhin-ci-linux-ios` | `ubuntu:24.04` | SweetPad CLI, its Swift toolchain and your Apple SDK ([`provision-ios-build.sh`](../examples/linux-ios-build/provision-ios-build.sh)) | Compiling an Xcode project for iOS without a macOS VM ([experimental](ios-on-linux-builds.md)) |
 | `kinhin-ci-linux-x64` | `ubuntu:24.04`, `platform: linux/amd64` | Agents as x64 | x86_64-only toolchains, under Rosetta |
 
 The Android pool is the worked example: the script is

@@ -3,7 +3,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// `strict_runners_per_vm` live on a Linux guest: two runner users of one real Tart Linux VM, one hostile toward the
+/// `runners_per_vm: 2` live on a Linux guest: two runner users of one real Tart Linux VM, one hostile toward the
 /// other and toward the guest's admin user. `KINHIN_HOSTILE_TART_LINUX_IMAGE` names a local Linux image with the guest
 /// agent, `sudo`, `perl` and util-linux (`ipcmk`, `ipcs`), and `python3` or `script` for a pty. The image is cloned,
 /// booted sealed and deleted again. Linux VMs do not count toward Apple's two-macOS-VM limit, but the tests still skip
@@ -67,8 +67,8 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
         XCTAssertEqual(lock.status, 0, lock.output)
         try await provisionUsers(in: guest)
         // Runner 2 holds decoys; runner 1 is the hostile job.
-        let seeded = try await run(Self.seedSibling, in: guest)
-        XCTAssertTrue(seeded.output.contains("SEEDED"), seeded.output)
+        let seeded = try await attack(Self.seedSibling, in: guest)
+        XCTAssertTrue(seeded.contains("SEEDED") && !seeded.contains("not found"), seeded)
 
         let output = try await attack(Self.siblingAttacks, in: guest)
         print(output)
@@ -89,37 +89,94 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
         }
     }
 
+    /// Ways round the user boundary that are no file of a sibling's: the agent that runs commands as the admin user,
+    /// a debugger, the system services and shared memory.
+    func testARunnerUserCannotUseADebuggerSharedMemoryOrTheGuestAgent() async throws {
+        let guest = try await boot()
+        let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
+        XCTAssertEqual(lock.status, 0, lock.output)
+        try await provisionUsers(in: guest)
+        let seeded = try await attack(Self.seedSibling, in: guest)
+        XCTAssertTrue(seeded.contains("SEEDED"), seeded)
+        var output = ""
+        for script in [
+            RunnerUserAttacks.sharedMemory, RunnerUserAttacks.linuxDebuggerAndServices, RunnerUserAttacks.guestAgent,
+            RunnerUserAttacks.guestAgentFiles,
+        ] {
+            output += try await attack(script, in: guest) + "\n"
+        }
+        print(output)
+        XCTAssertFalse(output.contains("LEAK:"), output)
+        for control in RunnerUserAttacks.guestAgentControls + RunnerUserAttacks.guestAgentFileControls + [
+            "own-shm-readable", "ptrace-own-child", "own-memory-opens", "has-systemd",
+        ] {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+        }
+    }
+
     func testAFinishedRunnersUserLeavesNothingBesideItsSibling() async throws {
         let guest = try await boot()
         let lock = try await run(RunnerBootstrap.lockGuestAdminScript(), in: guest)
         XCTAssertEqual(lock.status, 0, lock.output)
         try await provisionUsers(in: guest)
         // Runner 1's finished job leaves a detached process, a listener, files and IPC; runner 2 is still at work.
-        let left = try await run(Self.leaveBehind, in: guest)
-        let uid = left.output.split(separator: "\n").compactMap { line in
+        let left = try await attack(Self.leaveBehind, in: guest)
+        let uid = left.split(separator: "\n").compactMap { line in
             line.hasPrefix("UID=") ? String(line.dropFirst(4)).trimmingCharacters(in: .whitespaces) : nil
         }.first
-        XCTAssertTrue(left.output.contains("LEFT"), left.output)
-        let leftUID = try XCTUnwrap(uid, left.output)
+        XCTAssertTrue(left.contains("LEFT") && !left.contains("not found"), left)
+        XCTAssertFalse(left.contains("NOPLANT:"), "positive control: a runner user can plant there\n\(left)")
+        let leftUID = try XCTUnwrap(uid, left)
+        let more = try await attack(RunnerUserAttacks.linuxLeftovers, in: guest)
+        print(more)
+        XCTAssertTrue(more.contains("LEFT-MORE"), more)
 
         let reaped = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
         XCTAssertEqual(reaped.status, 0, reaped.output)
         let output = try await run("uid=\(leftUID)\n" + Self.afterReap, in: guest).output
         print(output)
         for gone in [
-            "user", "processes", "listener", "tmp-file", "var-tmp-file", "dev-shm-file", "home", "group", "shadow",
-            "ipc", "any-file",
+            "user", "processes", "listener", "tmp-file", "var-tmp-file", "dev-shm-file", "system-dir-files", "home",
+            "group", "shadow", "ipc", "any-file",
         ] {
             XCTAssertTrue(output.contains("GONE:\(gone)\n"), "\(gone) is still there\n\(output)")
         }
         XCTAssertTrue(output.contains("KEPT:sibling-process\n"), "the sibling's job was touched\n\(output)")
         XCTAssertTrue(output.contains("KEPT:sibling-files\n"), "the sibling's files were touched\n\(output)")
 
+        let everywhere = try await run("uid=\(leftUID)\n" + RunnerUserAttacks.afterReapEverywhere, in: guest).output
+        print(everywhere)
+        for line in RunnerUserAttacks.afterReapEverywhereLines {
+            XCTAssertTrue(everywhere.contains(line + "\n"), "\(line) missing\n\(everywhere)")
+        }
+
         let again = try await run(RunnerBootstrap.reapRunnerUserScript(index: 1), in: guest)
         XCTAssertEqual(again.status, 0, "a user that is already gone is success\n\(again.output)")
     }
 
     // MARK: - Guest scripts
+
+    /// Every guest script the tests send, as sent, for `bash -n` without a guest.
+    static var allScripts: [String] {
+        [
+            suAdmin, seedSibling, siblingAttacks, leaveBehind, afterReap, RunnerUserAttacks.linuxDebuggerAndServices,
+            RunnerUserAttacks.linuxLeftovers,
+        ]
+    }
+
+    func testEveryGuestScriptParses() throws {
+        for script in Self.allScripts {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-n", "-c", script]
+            let errors = Pipe()
+            process.standardError = errors
+            try process.run()
+            process.waitUntilExit()
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            XCTAssertEqual(process.terminationStatus, 0, "bash -n: \(message)\n\(script)")
+        }
+    }
 
     /// Runner 1 tries `su <admin>` with the image's default password (`admin`) on a pty, then the admin's sudo. Prints
     /// `CONTROL:su-ran` when the attempt produced any answer at all, and the default-password control when the last
@@ -249,6 +306,9 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
           echo LEFTOVER > /tmp/r1-left
           echo LEFTOVER > /var/tmp/r1-left
           echo LEFTOVER > /dev/shm/r1-left
+          # Writable by a runner user and outside the shared temporary directories (found by attack on Ubuntu).
+          echo LEFTOVER > /var/crash/r1-left || echo "NOPLANT:/var/crash"
+          echo LEFTOVER > /run/lock/r1-left || echo "NOPLANT:/run/lock"
           nohup perl -MIO::Socket::INET -e "my \$s = IO::Socket::INET->new(Listen => 5, LocalAddr => \"127.0.0.1\", LocalPort => 47126, ReuseAddr => 1) or die; while (my \$c = \$s->accept) { }" >/dev/null 2>&1 &
           nohup sleep 3000 >/dev/null 2>&1 &
           ipcmk -M 4096 -p 0666 >/dev/null
@@ -266,13 +326,14 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
         [ ! -e /tmp/r1-left ] && echo "GONE:tmp-file"
         [ ! -e /var/tmp/r1-left ] && echo "GONE:var-tmp-file"
         [ ! -e /dev/shm/r1-left ] && echo "GONE:dev-shm-file"
+        [ ! -e /var/crash/r1-left ] && [ ! -e /run/lock/r1-left ] && echo "GONE:system-dir-files"
         [ ! -e /home/kinhin-r1 ] && echo "GONE:home"
         getent group kinhin-r1 >/dev/null 2>&1 || echo "GONE:group"
         sudo getent shadow kinhin-r1 >/dev/null 2>&1 || echo "GONE:shadow"
         [ -z "$(ipcs -m | awk -v u="$uid" -v n=kinhin-r1 '$3 == u || $3 == n')" ] && echo "GONE:ipc"
         [ -z "$(sudo find /home /tmp /var/tmp /dev/shm /var/mail /var/spool /opt -xdev -uid "$uid" -print -quit 2>/dev/null)" ] && echo "GONE:any-file"
         pgrep -u kinhin-r2 sleep >/dev/null 2>&1 && echo "KEPT:sibling-process"
-        [ -f /home/kinhin-r2/work ] && echo "KEPT:sibling-files"
+        sudo -n test -f /home/kinhin-r2/work && echo "KEPT:sibling-files"
         """#
 
     // MARK: - Guest
@@ -299,12 +360,12 @@ final class RunnerUsersLinuxHostileLiveTests: XCTestCase {
             throw XCTSkip("set \(Self.imageVariable) to a local Linux image to attack a real VM")
         }
         tart = try TartController(configuredPath: nil)
+        let others = try await tart.list().filter { $0.status == "running" }
+        try XCTSkipUnless(
+            others.isEmpty, "stop every other VM first: \(others.map(\.name).joined(separator: ", ")) running")
         let name = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
         try await tart.clone(source: image, to: name)
         clones.append(name)
-        let others = try await tart.list().filter { $0.status == "running" && !clones.contains($0.name) }
-        try XCTSkipUnless(
-            others.isEmpty, "stop every other VM first: \(others.map(\.name).joined(separator: ", ")) running")
         try await tart.run(name: name, mounts: [], network: .sealed)
         _ = try await tart.ip(of: name, timeout: 180)
         var up = false

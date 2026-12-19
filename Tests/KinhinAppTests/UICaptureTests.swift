@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin_app
 
 /// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane and the setup
@@ -145,6 +146,16 @@ final class UICaptureTests: MainWindowTestCase {
         await model.reload()
     }
 
+    /// The New Task sheet started from the API report template, as the gallery's Customize opens it.
+    private static func sampleTemplateForm() -> NewTaskForm {
+        let form = NewTaskForm()
+        form.sandboxUserProbe = { sandboxUsers(installed: true) }
+        if let template = TaskTemplateCatalog.all.first(where: { $0.id == "api-report" }) {
+            form.applyTemplate(template, name: "api-report")
+        }
+        return form
+    }
+
     private static let taskYAML = """
 
         tasks:
@@ -255,6 +266,10 @@ final class UICaptureTests: MainWindowTestCase {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select(nil)
             },
+            Page(name: "tasks-gallery", height: 1100, allVariants: true) {
+                tabs.select(.tasks)
+                self.window.models.tasksModel?.galleryOpen = true
+            },
             Page(name: "tasks-detail", height: 1500, allVariants: false) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select("nightly-backup")
@@ -318,7 +333,7 @@ final class UICaptureTests: MainWindowTestCase {
         await waitForLoads()
         guard let runtimes = models.runtimesModel else { return }
         let tool = InstallableTool.docker
-        let options = RuntimeInstaller.options(for: tool)
+        let options = RuntimeInstaller.options(for: tool, host: .macOS())
         var sheets: [(String, AnyView)] = [
             ("sponsor", AnyView(SponsorSheet(close: {}))),
             ("workflow-test", AnyView(WorkflowTestView(model: WorkflowTestModel(), onClose: {}))),
@@ -365,6 +380,15 @@ final class UICaptureTests: MainWindowTestCase {
                     NewTaskSheet(
                         form: unisolated, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
+        let docker = Self.sampleForm()
+        docker.mode = .dockerContainer
+        sheets.append(
+            (
+                "new-task-docker",
+                AnyView(
+                    NewTaskSheet(
+                        form: docker, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
         let sandboxed = Self.sampleForm()
         sandboxed.mode = .sandboxed
         sandboxed.sandboxUserProbe = { Self.sandboxUsers(installed: false) }
@@ -374,6 +398,14 @@ final class UICaptureTests: MainWindowTestCase {
                 AnyView(
                     NewTaskSheet(
                         form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
+        let template = Self.sampleTemplateForm()
+        sheets.append(
+            (
+                "new-task-template",
+                AnyView(
+                    NewTaskSheet(
+                        form: template, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
         sheets.append(
             (

@@ -1,4 +1,5 @@
 ---
+date: "2026-12-01"
 title: "Beta 8: images that follow their registry, a live queue, and live job output"
 description: The eighth public beta of kinhin, the mindful CI for your Mac. What is new in beta 8, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false

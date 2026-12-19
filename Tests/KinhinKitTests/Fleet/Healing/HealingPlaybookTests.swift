@@ -92,6 +92,30 @@ final class HealingPlaybookTests: XCTestCase {
         XCTAssertEqual(kinds(.docker, .runtimeBroken), [])
     }
 
+    func testTartIsNotRepairedWhereItCannotBeInstalled() {
+        let old = HealingPlaybook.Context(cacheAutoPrune: false, tartInstallable: false)
+        let spawn = HealingSignal(kind: .spawnFailures, subject: "tart", detail: "x", evidence: .tartBroken)
+        XCTAssertEqual(fixes(spawn, old), [])
+        XCTAssertFalse(HealingPlaybook.candidates(for: spawn, context: old).contains(Remediation(.repairTart)))
+        let setup = HealingSignal(kind: .setupCheck, subject: "tart", detail: "x", setupAction: "reinstall_tart")
+        XCTAssertEqual(fixes(setup, old), [])
+    }
+
+    /// On Linux installing Docker needs sudo, so neither an approval nor the advisor can start it.
+    func testDockerIsTheUsersToInstallWhereItNeedsSudo() {
+        let linux = HealingPlaybook.Context(cacheAutoPrune: false, dockerInstallable: false)
+        let theirs = Remediation(.reviewSetup, subject: "install_docker")
+        let setup = HealingSignal(kind: .setupCheck, subject: "docker-cli", detail: "x", setupAction: "install_docker")
+        XCTAssertEqual(fixes(setup, linux), [theirs])
+        let spawn = HealingSignal(kind: .spawnFailures, subject: "docker", detail: "x", evidence: .runtimeMissing)
+        XCTAssertEqual(fixes(spawn, linux), [theirs])
+        XCTAssertEqual(theirs.tier, .manual)
+        XCTAssertEqual(HealingPlaybook.candidates(for: spawn, context: linux).map(\.kind), [.pruneImages])
+        let text = HealingAgent.instructions(for: theirs, signal: setup)
+        XCTAssertTrue(text.contains("kinhin setup repair docker"), text)
+        XCTAssertTrue(text.contains("terminal"), text)
+    }
+
     func testADetachedAccountIsRetriedUnlessItsTokenWasRejected() {
         let transient = HealingSignal(kind: .accountDetached, subject: "gitea", detail: "timed out")
         XCTAssertEqual(fixes(transient), [Remediation(.retryForgeAttach, subject: "gitea")])

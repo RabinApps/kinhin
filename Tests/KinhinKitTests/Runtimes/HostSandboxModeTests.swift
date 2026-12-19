@@ -20,7 +20,7 @@ final class HostSandboxModeTests: XCTestCase {
         if let route { yaml += "\n      isolation: \(route)" }
         if let fleet { yaml += "\nisolation: \(fleet)" }
         if let project { yaml += "\nprojects:\n  - pattern: \"acme/scripts\"\n    isolation: \(project)" }
-        return try ConfigLoader.parse(yaml)
+        return try ConfigLoader.parse(yaml, host: .macOS())
     }
 
     func testUnconfiguredRoutesOnlyWarn() throws {

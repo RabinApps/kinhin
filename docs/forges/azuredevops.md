@@ -26,7 +26,7 @@ Microsoft's OAuth scopes line up: `vso.agentpools` for reading pools, agents and
 
 | | We send | Documented (verified 2026-10-01) |
 |---|---|---|
-| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,128`) | The version **must** be sent on every request. |
+| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,161`) | The version **must** be sent on every request. |
 | Current | n/a | 7.1 is the stable reference version in the docs; 7.2 reference pages also exist. |
 
 Which products accept which version (Microsoft's REST API versioning page):

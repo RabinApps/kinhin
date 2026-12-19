@@ -132,19 +132,21 @@ final class TartHealthTests: XCTestCase {
         XCTAssertTrue(repairs[0].commands.contains(["brew", "install", "openai/tools/tart"]))
     }
 
-    func testKilledOnLaunchOffersCirrusRollbackFirst() {
+    func testKilledOnLaunchReinstallsToPickUpAFixedBottle() {
         let repairs = TartHealthProbe.repairs(for: .killedOnLaunch)
-        XCTAssertEqual(repairs.count, 2)
-        XCTAssertTrue(repairs[0].title.lowercased().contains("cirrus"))
-        XCTAssertTrue(repairs[0].commands.contains(["brew", "install", "openai/cli/tart"]))
-        XCTAssertTrue(repairs[0].commands.contains(["brew", "uninstall", "openai/tools/tart", "openai/tools/softnet"]))
+        XCTAssertEqual(repairs.count, 1)
+        XCTAssertTrue(repairs[0].title.lowercased().contains("reinstall"))
+        XCTAssertTrue(repairs[0].commands.contains(["brew", "uninstall", "openai/tools/tart"]))
+        XCTAssertTrue(repairs[0].commands.contains(["brew", "install", "openai/tools/tart"]))
+        XCTAssertFalse(
+            repairs.contains { $0.commandLine.contains("openai/cli") }, "no dead openai/cli rollback tap")
     }
 
-    func testBrokenOffersReinstallBeforeRollback() {
+    func testBrokenOffersReinstall() {
         let repairs = TartHealthProbe.repairs(for: .broken("boom"))
-        XCTAssertEqual(repairs.count, 2)
+        XCTAssertEqual(repairs.count, 1)
         XCTAssertTrue(repairs[0].commands.contains(["brew", "install", "openai/tools/tart"]))
-        XCTAssertTrue(repairs[1].title.lowercased().contains("cirrus"))
+        XCTAssertFalse(repairs.contains { $0.commandLine.contains("openai/cli") })
     }
 
     func testCommandLineRendering() {

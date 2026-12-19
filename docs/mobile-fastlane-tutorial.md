@@ -102,13 +102,15 @@ For iOS you need `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`,
 
 ## 5. Set up Android (optional, same steps)
 
-1. Create an upload keystore once, and keep the file and its passwords somewhere safe:
+1. Create an upload keystore once, and keep the file and its passwords somewhere safe. Keep it outside the
+   repository, or add `*.keystore` and `*.jks` to `.gitignore`:
 
 ```bash
-keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
+mkdir -p ~/keys
+keytool -genkeypair -v -keystore ~/keys/upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-2. Store it base64-encoded, as `ANDROID_KEYSTORE_BASE64`. On macOS: `base64 -i upload.keystore | pbcopy`.
+2. Store it base64-encoded, as `ANDROID_KEYSTORE_BASE64`. On macOS: `base64 -i ~/keys/upload.keystore | pbcopy`.
 3. Create a Google Cloud service account, enable the Google Play Developer API for it, and invite it in Play Console with
    **Release apps to testing tracks** permission for your app. Store its JSON key as `PLAY_SERVICE_ACCOUNT_JSON`.
 

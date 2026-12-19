@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Covers the Docker rows of the setup checklist: config-gated appearance
 /// (rows only when `docker:` is set), the daemon health states with their fix
@@ -23,7 +24,8 @@ final class DockerSetupStatusTests: XCTestCase {
         dockerHealth: RuntimeHealth?,
         dockerImages: [String]? = nil,
         dockerImageArchitecture: String? = nil,
-        docker: KinhinConfig.DockerForgeConfig? = KinhinConfig.DockerForgeConfig(image: "ghcr.io/acme/kinhin-ci-linux")
+        docker: KinhinConfig.DockerForgeConfig? = KinhinConfig.DockerForgeConfig(image: "ghcr.io/acme/kinhin-ci-linux"),
+        hostOS: HostOS = .macOS
     ) -> SetupStatusComputer {
         SetupStatusComputer(
             host: host(),
@@ -38,7 +40,7 @@ final class DockerSetupStatusTests: XCTestCase {
             accountTokensStored: ["github": true],
             dockerHealth: dockerHealth,
             dockerImages: dockerImages,
-            dockerImageArchitecture: dockerImageArchitecture
+            dockerImageArchitecture: dockerImageArchitecture, hostOS: hostOS
         )
     }
 
@@ -73,6 +75,13 @@ final class DockerSetupStatusTests: XCTestCase {
         let imageRow = status.checks.first { $0.id == "docker-image" }
         XCTAssertEqual(imageRow?.action, "prepare_docker_image")
         XCTAssertTrue(imageRow?.detail.contains("after the Docker daemon is reachable") ?? false)
+    }
+
+    func testOnLinuxAMissingDockerDoesNotNameMacApps() async throws {
+        let status = await computer(dockerHealth: .missing(tool: "docker", fix: "x"), hostOS: .linux).compute()
+        let row = try XCTUnwrap(status.checks.first { $0.id == "docker-cli" })
+        XCTAssertEqual(row.action, "install_docker")
+        for app in ["Docker Desktop", "OrbStack", "colima"] { XCTAssertFalse(row.detail.contains(app), row.detail) }
     }
 
     func testBrokenDaemonShowsReasonWithNoAction() async {

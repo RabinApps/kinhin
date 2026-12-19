@@ -96,6 +96,28 @@ def build_maui_aab
   aab
 end
 
+# Gradle reads ORG_GRADLE_PROJECT_<name> as the project property <name>, which keeps the signing passwords out of the process
+# argument list that other users on the runner can read. The names have dots, and some shells (dash on Debian and Ubuntu)
+# drop such variables before gradlew sees them; the passwords then go as arguments, as Gradle's own -P does.
+def with_signing_passwords
+  passwords = {
+    "android.injected.signing.store.password" => ENV["ANDROID_KEYSTORE_PASSWORD"],
+    "android.injected.signing.key.password" => ENV["ANDROID_KEY_PASSWORD"]
+  }
+  unless system({ "KINHIN.PROBE" => "1" }, "/bin/sh", "-c", "/usr/bin/env | grep -q '^KINHIN.PROBE=1'")
+    UI.important("This runner's /bin/sh drops variables with dots, so the signing passwords are passed as Gradle arguments.")
+    return yield(passwords)
+  end
+
+  names = passwords.to_h { |key, value| ["ORG_GRADLE_PROJECT_#{key}", value] }
+  names.each { |name, value| ENV[name] = value }
+  begin
+    yield({})
+  ensure
+    names.each_key { |name| ENV.delete(name) }
+  end
+end
+
 # Returns the path of a signed release bundle, building it with Gradle unless AAB_PATH is set.
 def build_signed_aab
   return build_maui_aab if ENV["AAB_PATH"].to_s.strip.empty? && presence(ENV["MAUI_PROJECT"])
@@ -111,13 +133,14 @@ def build_signed_aab
       print_command: false,
       properties: {
         "android.injected.signing.store.file" => ENV["ANDROID_KEYSTORE_PATH"],
-        "android.injected.signing.store.password" => ENV["ANDROID_KEYSTORE_PASSWORD"],
-        "android.injected.signing.key.alias" => ENV["ANDROID_KEY_ALIAS"],
-        "android.injected.signing.key.password" => ENV["ANDROID_KEY_PASSWORD"]
+        "android.injected.signing.key.alias" => ENV["ANDROID_KEY_ALIAS"]
       }
     }
     gradle_options[:project_dir] = gradle_dir if presence(ENV["ANDROID_GRADLE_DIR"])
-    gradle(gradle_options)
+    with_signing_passwords do |arguments|
+      gradle_options[:properties].merge!(arguments)
+      gradle(gradle_options)
+    end
   end
   UI.user_error!("No release AAB at #{aab}. Check AAB_PATH or the Gradle output.") unless File.exist?(aab)
   aab

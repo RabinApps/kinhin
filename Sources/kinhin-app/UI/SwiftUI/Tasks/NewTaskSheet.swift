@@ -27,6 +27,7 @@ struct NewTaskSheet: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
+            if let template = form.template { templateCard(template) }
             source
             if form.isAnalyzing || form.analysisError != nil || form.analysis != nil { analysisCard }
             taskCard
@@ -38,6 +39,33 @@ struct NewTaskSheet: View {
             checkCard
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Gallery template
+
+    /// The inputs of the gallery template this sheet was started from. Each edit rebuilds the fields below it.
+    private func templateCard(_ template: TaskTemplate) -> some View {
+        Card(title: Text(verbatim: "From the gallery · \(template.name)"), layout: .fill) {
+            HintText(Text(verbatim: template.purpose))
+            ForEach(template.inputs) { input in
+                field(Text(verbatim: input.label)) {
+                    TextField(input.label, text: templateBinding(input.key))
+                        .accessibilityIdentifier("task-template-\(input.key)")
+                }
+            }
+            if let problem = template.problem(form.templateValues) {
+                StatusText(verbatim: problem, style: .error).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func templateBinding(_ key: String) -> Binding<String> {
+        Binding(
+            get: { form.templateValues[key] ?? "" },
+            set: {
+                form.templateValues[key] = $0
+                form.fillFromTemplate()
+            })
     }
 
     // MARK: - Source
@@ -213,6 +241,7 @@ struct NewTaskSheet: View {
         field(Text("Isolation")) {
             Picker("Isolation", selection: $form.mode) {
                 Text("VM").tag(TaskRunMode.virtualMachine)
+                Text("Docker").tag(TaskRunMode.dockerContainer)
                 Text("Sandboxed").tag(TaskRunMode.sandboxed)
                 Text("None").tag(TaskRunMode.unisolated)
             }
@@ -237,13 +266,15 @@ struct NewTaskSheet: View {
                     .accessibilityIdentifier("task-form-runtime")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                field(Text("Image (optional)")) {
-                    TextField("Image", text: $form.image).accessibilityIdentifier("task-form-image")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                imageField.frame(maxWidth: .infinity, alignment: .leading)
             }
             HintText(
                 "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists."
+            )
+        } else if form.mode == .dockerContainer {
+            imageField
+            HintText(
+                "A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use."
             )
         } else {
             HStack(alignment: .top, spacing: Spacing.md) {
@@ -262,6 +293,12 @@ struct NewTaskSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             sandbox
+        }
+    }
+
+    private var imageField: some View {
+        field(Text("Image (optional)")) {
+            TextField("Image", text: $form.image).accessibilityIdentifier("task-form-image")
         }
     }
 

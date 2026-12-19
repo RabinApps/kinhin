@@ -102,7 +102,17 @@ def nt_analysis(german=False, error=False):
         + status(warn, "warn"))
 
 
-def nt_task_card(german=False, error=False, empty=False):
+DOCKER_HINT = ("A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one "
+               "Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools "
+               "the check lists. Leave the image empty to use the one your Docker runners use.")
+DOCKER_HINT_DE = ("Ein neuer, abgeschotteter Docker-Container pro Lauf, der danach gelöscht wird. Er schützt weniger als eine "
+                  "VM: Er teilt sich einen Linux-Kernel mit deinen anderen Containern. Docker muss laufen, und das Image "
+                  "braucht bash und die Tools, die die Prüfung auflistet. Ohne Angabe gilt das Image deiner Docker-Runner.")
+DOCKER_ENV_HINT = "A Docker task gets its secrets as files only. For Env, choose VM or Sandboxed."
+DOCKER_ENV_HINT_DE = "Eine Docker-Aufgabe erhält Geheimnisse nur als Dateien. Wähle für Env VM oder Sandbox."
+
+
+def nt_task_card(german=False, error=False, empty=False, docker=False, name=None, command=None, cron=None):
     title = "Aufgabe" if german else "Task"
     name_label = "Name"
     command_label = "Befehl oder Skript" if german else "Command or script"
@@ -115,15 +125,18 @@ def nt_task_card(german=False, error=False, empty=False):
     missed_label = "Wenn der Mac währenddessen schlief" if german else "If the Mac was asleep at the time"
     missed_opts = ["Überspringen", "Einmal beim Aufwachen"] if german else ["Skip", "Run once on wake"]
     isolation_label = "Isolation"
-    isolation_opts = ["VM", "Sandbox", "Keine"] if german else ["VM", "Sandboxed", "None"]
+    isolation_opts = ["VM", "Docker", "Sandbox", "Keine"] if german else ["VM", "Docker", "Sandboxed", "None"]
     runtime_label = "Laufzeit" if german else "Runtime"
     image_label = "Abbild (optional)" if german else "Image (optional)"
     timeout_label = "Zeitlimit (Min.)" if german else "Timeout (min)"
     retries_label = "Wiederholungen" if german else "Retries"
 
-    name = "" if empty else ("nächtliche-datenbanksicherung-produktion" if german else "nightly-backup")
-    command = "" if empty else ("npm ci && npm test" if german else "./scripts/backup.sh --target s3")
-    cron = "" if empty else ("0 2 * *" if error else "0 2 * * *")
+    if name is None:
+        name = "" if empty else ("nächtliche-datenbanksicherung-produktion" if german else "nightly-backup")
+    if command is None:
+        command = "" if empty else ("npm ci && npm test" if german else "./scripts/backup.sh --target s3")
+    if cron is None:
+        cron = "" if empty else ("0 2 * *" if error else "0 2 * * *")
     name_block = nt_text_field(name_label, name, ph=not name, err=error and not name)
     if error and not name:
         name_block += status("Gib der Aufgabe einen Namen." if german else "Give the task a name.", "error")
@@ -145,7 +158,7 @@ def nt_task_card(german=False, error=False, empty=False):
         slots = ("Nächste: 16. Dez. 2026 um 02:00, 17. Dez. 2026 um 02:00 und 18. Dez. 2026 um 02:00" if german
                  else "Next: Dec 16, 2026 at 2:00 AM, Dec 17, 2026 at 2:00 AM, and Dec 18, 2026 at 2:00 AM")
         fields += W(slots, 11, 400, TX2)
-    isolation = nt_seg(isolation_label, isolation_opts, "None" if error else "VM")
+    isolation = nt_seg(isolation_label, isolation_opts, "None" if error else ("Docker" if docker else "VM"))
     if error:
         isolation += banner(
             "warn",
@@ -154,6 +167,9 @@ def nt_task_card(german=False, error=False, empty=False):
             "None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files.")
         isolation += chk(False, "Ich verstehe, dass diese Aufgabe nicht isoliert ist" if german
                          else "I understand this task is not isolated")
+    elif docker:
+        isolation += nt_text_field(image_label, "Image", ph=True)
+        isolation += W(DOCKER_HINT_DE if german else DOCKER_HINT, 11, 400, TX2)
     else:
         isolation += hrow(
             nt_seg(runtime_label, ["Tart VM", "Container"], "Container"),
@@ -169,17 +185,15 @@ def nt_task_card(german=False, error=False, empty=False):
     return nt_card(title, "", vcol(fields, gap=12, fill=True))
 
 
-def nt_env_card(revealed=False, german=False, empty=False):
+def nt_env_card(revealed=False, german=False, empty=False, rows=None):
     title = "Umgebung" if german else "Environment"
     hint = ("Klartextvariablen. Werte stehen als Text in config.yaml." if german
             else "Plain variables. Values are stored as text in config.yaml.")
     name_label = "Name"
     value_label = "Wert" if german else "Value"
     add_label = "Variable hinzufügen" if german else "Add variable"
-    if empty:
-        rows = [("", "")]
-    else:
-        rows = [("REGION", "eu-west-1"), ("LOG_LEVEL", "info")]
+    if rows is None:
+        rows = [("", "")] if empty else [("REGION", "eu-west-1"), ("LOG_LEVEL", "info")]
     body = W(hint, 11, 400, TX2)
     if rows:
         body += hrow(
@@ -204,7 +218,8 @@ def nt_checkbox(on, disabled=False):
             f'opacity={{{0.4 if disabled else 1}}}>{check}</Frame>')
 
 
-def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=False):
+def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=False, docker=False, rows=None):
+    env_disabled = env_disabled or docker
     title = "Geheimnisse" if german else "Secrets"
     hint = ("Werte liegen im Schlüsselbund. Mit Env wird der Wert zusätzlich als $NAME exportiert, für Programme, die die Umgebung lesen."
             if german else
@@ -212,6 +227,8 @@ def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=Fals
     env_hint = ("Env braucht Isolation VM oder Sandbox (isolation strict). Unter Keine kann ein anderer Auftrag deines Benutzers die Umgebung lesen."
                 if german else
                 "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment.")
+    if docker:
+        env_hint = DOCKER_ENV_HINT_DE if german else DOCKER_ENV_HINT
     name_label = "Name"
     item_label = "Schlüsselbund-Eintrag" if german else "Keychain item"
     value_label = "Wert" if german else "Value"
@@ -219,13 +236,14 @@ def nt_secrets_card(revealed=False, german=False, empty=False, env_disabled=Fals
     add_label = "Geheimnis hinzufügen" if german else "Add secret"
     stored_label = "gespeichert" if german else "stored"
     missing_label = "fehlt" if german else "missing"
-    if empty:
-        rows = [("", "", "", "", False)]
-    else:
-        rows = [
-            ("API_TOKEN", "report-token", "••••••••••", "", True),
-            ("DB_PASSWORD", "db-password", "", missing_label, False),
-        ]
+    if rows is None:
+        if empty:
+            rows = [("", "", "", "", False)]
+        else:
+            rows = [
+                ("API_TOKEN", "report-token", "••••••••••", "", True),
+                ("DB_PASSWORD", "db-password", "", missing_label, False),
+            ]
     body = W(hint, 11, 400, TX2)
     if env_disabled:
         body += W(env_hint, 11, 400, TX2)
@@ -294,7 +312,7 @@ def nt_sheet(name, title, source, body, footer_title="Add Task", cancel="Cancel"
 def draw():
     page("Sheets")
     lib._remove("Sheets", 'c=>["New task","New task · unchecked","New task · long (German)",'
-                      '"New task · error","New task · revealed"].includes(c.name)')
+                      '"New task · error","New task · revealed","New task · Docker","New task · Docker · German"].includes(c.name)')
 
     en_source = nt_source(
         "Choose a File or Folder…", "~/Projects/acme-web",
@@ -334,3 +352,19 @@ def draw():
         vcol(nt_analysis(), nt_task_card(), nt_env_card(revealed=True),
              nt_secrets_card(revealed=True), nt_check_card("checked"), gap=16, fill=True)),
         2640, 9600, "new task revealed")
+
+    render(nt_sheet(
+        "New task · Docker", "New task", en_source,
+        vcol(nt_task_card(docker=True), nt_env_card(), nt_secrets_card(docker=True),
+             nt_check_card("unchecked"), gap=16, fill=True)), 3300, 9600, "new task docker")
+
+    render(nt_sheet(
+        "New task · Docker · German", "Neue Aufgabe", de_source,
+        vcol(nt_task_card(german=True, docker=True), nt_env_card(german=True),
+             nt_secrets_card(german=True, docker=True), nt_check_card("unchecked", german=True),
+             gap=16, fill=True), footer_title="Aufgabe hinzufügen", cancel="Abbrechen"),
+        3960, 9600, "new task docker de")
+
+
+if __name__ == "__main__":  # KFILE=../kinhin-app.fig python3 new_task_sheet.py: only these frames
+    draw()

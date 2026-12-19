@@ -8,10 +8,12 @@ public enum ResetScope: String, CaseIterable, Sendable {
     /// The config file (+ backup), every Keychain token, logs and local state.
     /// The daemon, VMs, images and the toolchain cache are kept.
     case config
-    /// Stops the fleet and removes the daemon LaunchAgent (both labels).
+    /// Stops the fleet and removes the daemon LaunchAgent.
     /// Everything else is kept.
     case daemon
-    /// Everything: both scopes above plus all tart VMs (runner and scratch),
+    /// Removes the kinhin sandbox users (macOS only). Everything else is kept.
+    case sandbox
+    /// Everything: every scope above plus all tart VMs (runner and scratch),
     /// every baked image, the toolchain cache and the whole support directory.
     case all
 
@@ -19,6 +21,7 @@ public enum ResetScope: String, CaseIterable, Sendable {
         switch self {
         case .config: return "Config & credentials"
         case .daemon: return "Daemon"
+        case .sandbox: return "Sandbox users"
         case .all: return "Everything"
         }
     }
@@ -32,18 +35,21 @@ public enum ResetScope: String, CaseIterable, Sendable {
         case .daemon:
             return
                 "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it."
+        case .sandbox:
+            return
+                "Remove the kinhin sandbox users (_kinhinsb*) and their home directories under /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them."
         case .all:
             return
-                "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, and the toolchain cache."
+                "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users."
         }
     }
 
     /// Whether the scope erases the config and credentials (and so resets the
     /// app's preferences and login item with them).
-    public var includesConfig: Bool { self != .daemon }
+    public var includesConfig: Bool { self == .config || self == .all }
 
     /// Whether the scope touches the daemon installation.
-    var includesDaemon: Bool { self != .config }
+    var includesDaemon: Bool { self == .daemon || self == .all }
 }
 
 /// What a reset will remove, in the order ``ResetEverything/execute`` removes
@@ -116,6 +122,13 @@ public struct ResetPlan: Equatable, Sendable {
             if daemonAlive { lines.append("  stop the fleet (the running daemon)") }
             lines.append("  remove the daemon LaunchAgent (com.kinhin.daemon)")
         }
+        if scope == .sandbox {
+            lines.append("  remove the kinhin sandbox users (_kinhinsb*) and their home directories")
+            lines.append("  (the config, daemon, VMs, images and toolchain cache are kept)")
+        }
+        if scope == .all {
+            lines.append("  remove the kinhin sandbox users (_kinhinsb*) and their home directories")
+        }
         if let cleanup {
             let detail = cleanup.describe(willDelete: true).split(separator: "\n").map { "  \($0)" }
             lines.append(contentsOf: detail)
@@ -163,13 +176,14 @@ public enum ResetEverything {
         supportRoot: URL? = nil,
         isDaemonAlive: @escaping @Sendable () -> Bool = { RPCClient.isDaemonAlive() },
         tart: (any TartControlling)? = nil,
-        keychainAccounts: () throws -> [String] = { try KeychainTokenStore.accounts() }
+        keychainAccounts: () throws -> [String] = { try KeychainTokenStore.accounts() },
+        host: HostFacts = .current()
     ) async throws -> ResetPlan {
         let supportRoot = supportRoot ?? Paths.appSupport
         var plan = ResetPlan(scope: scope, supportRoot: supportRoot)
         let config: KinhinConfig
         do {
-            config = try ConfigLoader.load(from: configURL)
+            config = try ConfigLoader.load(from: configURL, host: host)
         } catch let error as ConfigError {
             config = .default
             // A missing file is the normal "nothing configured yet" state;
@@ -269,7 +283,8 @@ public enum ResetEverything {
         shell: ShellRunning = Shell(),
         stopFleet: (@Sendable () async -> Void)? = nil,
         uninstallDaemon: (@Sendable () async throws -> Void)? = nil,
-        ensureDirs: (@Sendable () -> Void)? = nil
+        ensureDirs: (@Sendable () -> Void)? = nil,
+        sandboxUninstall: (@Sendable () async throws -> String)? = nil
     ) async throws -> ResetReport {
         var report = ResetReport()
         // The Keychain problem is re-judged by the wipe in step 5.
@@ -294,6 +309,23 @@ public enum ResetEverything {
                 try await Daemon.stopAndUninstall(shell: shell)
             }
             report.completed.append("removed the daemon LaunchAgent")
+        }
+
+        // 2b. Remove the sandbox users (macOS only).
+        if plan.scope == .sandbox || plan.scope == .all {
+            #if os(macOS)
+                do {
+                    let line: String
+                    if let sandboxUninstall {
+                        line = try await sandboxUninstall()
+                    } else {
+                        line = try await SandboxUninstall.run(shell: shell)
+                    }
+                    if !line.isEmpty { report.completed.append(line) }
+                } catch {
+                    report.leftBehind.append("sandbox users could not be removed: \(error.localizedDescription)")
+                }
+            #endif
         }
 
         // 3. VMs, images, toolchain cache (the "everything" scope). One bad VM

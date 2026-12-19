@@ -216,6 +216,13 @@ Copy the built `<project>.mp4`, `<project>.webm` and `<project>-poster.png` from
 the site never renders a broken video. Keep the files small (under about 10 MB) or host them elsewhere. The player
 can use `<project>.srt` for captions.
 
+The home page shows the poster until someone presses play, so for the launch video use a frame with the app in it, not the
+one the build picks. With jobs running and none failed, 40 seconds in for the current cut:
+
+```bash
+ffmpeg -y -ss 40 -i website/public/launch.mp4 -frames:v 1 -vf scale=1200:-2 website/public/launch-poster.png
+```
+
 ## Keep it honest
 
 Only claim what the repo supports. The numbers in [Benchmarks](benchmarks.md) come from one machine and are a sample;

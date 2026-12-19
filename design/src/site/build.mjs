@@ -11,12 +11,16 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { icons, marks } from "./marks.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-site.fig");
 const OUT = join(design, "exports/site");
-const lib = readFileSync(join(here, "lib.js"), "utf8");
+// The logos the site shows in "Sponsored by" (website/src/data/sponsors.ts), as base64: [name, for light pages, for dark pages]
+const logo = (file) => readFileSync(join(design, "../website/public/sponsors", file)).toString("base64");
+const SPONSORS = [["SupDesk", logo("supdesk-on-light.png"), logo("supdesk-on-dark.png")]];
+const lib = `const SPONSORS = ${JSON.stringify(SPONSORS)};\nconst MARKS = ${JSON.stringify(marks(["github", "gitlab", "gitea", "forgejo", "buildkite", "azuredevops", "bitbucket"]))};\nconst ICONS = ${JSON.stringify(icons(["parallel", "clean", "clock", "shield", "forge", "screenshot", "video", "menubar"]))};\n${readFileSync(join(here, "lib.js"), "utf8")}`;
 
 // [file, call expression, theme, frame name, width]
 const PAGES = [
@@ -42,6 +46,9 @@ const PAGES = [
   ["more.js", 'notFoundMobile("dark")', "dark", "404 / Mobile / dark", 390],
   ["more.js", 'versionMobile("dark")', "dark", "Version banner / Mobile / dark", 390],
   ["tasks.js", 'mobile("dark")', "dark", "Tasks / Mobile / dark", 390],
+  ["gallery.js", 'galleryDesktop("dark")', "dark", "Task gallery / Desktop / dark", 1440],
+  ["gallery.js", 'galleryDesktop("light")', "light", "Task gallery / Desktop / light", 1440],
+  ["home.js", 'terminals("dark")', "dark", "Home / Terminal tabs / dark", 1440],
 ];
 
 const filter = process.argv.slice(2);

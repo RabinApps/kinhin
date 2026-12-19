@@ -33,7 +33,7 @@ final class HostRuntimeTests: XCTestCase {
                   routes:
                     - pattern: "acme/scripts"
                       runtime: host
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("consent: true"), message)
@@ -54,7 +54,7 @@ final class HostRuntimeTests: XCTestCase {
                 - pattern: "acme/scripts"
                   runtime: host
                   consent: true
-            """)
+            """, host: .macOS())
         let route = try XCTUnwrap(cfg.runtimes?.routes.first)
         XCTAssertEqual(route.consent, true)
         XCTAssertTrue(cfg.hostRoutesConfigured)
@@ -71,7 +71,7 @@ final class HostRuntimeTests: XCTestCase {
                 labels: [x]
                 runtimes:
                   default: host
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("default cannot be 'host'"), message)
@@ -92,7 +92,7 @@ final class HostRuntimeTests: XCTestCase {
                     - pattern: "acme/web"
                       runtime: appleContainer
                       consent: true
-                """)
+                """, host: .macOS())
         ) { error in
             guard case .invalid(let message) = error as? ConfigError else { return XCTFail("\(error)") }
             XCTAssertTrue(message.contains("consent applies to host routes only"), message)
@@ -101,7 +101,8 @@ final class HostRuntimeTests: XCTestCase {
 
     func testNoHostRoutesMeansNoHostRuntime() throws {
         let cfg = try ConfigLoader.parse(
-            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n")
+            "accounts:\n  - name: github\n    forge: github\n    scope: \"acme/widgets\"\nlabels: [x]\n",
+            host: .macOS())
         XCTAssertFalse(cfg.hostRoutesConfigured)
     }
 
@@ -218,6 +219,17 @@ final class HostRuntimeTests: XCTestCase {
         XCTAssertTrue(script.contains("--name 'kinhin-g2-r1'"))
         XCTAssertTrue(script.contains("--name 'kinhin-g2-r2'"), "matches the names awaitRunnerExit expects")
         XCTAssertTrue(script.contains("gitea-2"))
+    }
+
+    /// A daemon runs job code as this Mac user, and `register` takes the token in its argv: every runner must
+    /// register before the first daemon starts, or runner 1's jobs could `ps` the token while runner 3 registers.
+    func testGiteaHostRunnersRegisterBeforeAnyDaemonStarts() async throws {
+        let (runtime, _, _) = makeRuntime()
+        let script = try await runtime.registrationScript(
+            forge: giteaForge(), token: "", name: "kinhin-g3", runnerCount: 3, route: route, labels: nil)
+        let lastRegister = try XCTUnwrap(script.range(of: "--name 'kinhin-g3-r3'"), script)
+        let firstDaemon = try XCTUnwrap(script.range(of: "daemon > daemon.log"), script)
+        XCTAssertLessThan(lastRegister.lowerBound, firstDaemon.lowerBound, script)
     }
 
     /// GitLab on the host keeps each runner's builds, cache, log and pid

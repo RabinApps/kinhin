@@ -14,7 +14,10 @@ public enum SizingConfigEditor {
 
     /// Sets the size of `runtime`'s instances, or of the named Apple container pool `pool`.
     @discardableResult
-    public static func apply(_ change: Change, runtime: RuntimeID, pool: String? = nil, to url: URL = Paths.config)
+    public static func apply(
+        _ change: Change, runtime: RuntimeID, pool: String? = nil, to url: URL = Paths.config,
+        host: HostFacts = .current()
+    )
         throws -> String
     {
         guard change.cpus != nil || change.memoryGB != nil else {
@@ -28,10 +31,12 @@ public enum SizingConfigEditor {
             guard runtime == .appleContainer else {
                 throw ConfigEditError.unsupported("only Apple container has named pools")
             }
-            return try applyPool(change, named: pool, to: url)
+            return try applyPool(change, named: pool, to: url, host: host)
         }
         // Pools with their own size ignore the top-level one, so a change there would look saved and do nothing.
-        if runtime == .appleContainer, let pools = try ConfigStore.snapshot(at: url)?.container?.pools, !pools.isEmpty {
+        if runtime == .appleContainer, let pools = try ConfigStore.snapshot(at: url)?.container?.pools,
+            !pools.isEmpty
+        {
             let names = pools.map(\.name).joined(separator: ", ")
             throw ConfigEditError.unsupported("Apple container has named pools (\(names)); choose one with --pool")
         }
@@ -48,17 +53,17 @@ public enum SizingConfigEditor {
         default:
             throw ConfigEditError.unsupported("host jobs run on this Mac itself and have no size")
         }
-        return try ConfigFileEdit.apply(to: url) { yaml in
+        return try ConfigFileEdit.apply(to: url, host: host) { yaml in
             try fields.reduce(yaml) { try GeneralConfigEditor.replace(field: $1, in: $0) }
         }
     }
 
-    private static func applyPool(_ change: Change, named name: String, to url: URL) throws -> String {
+    private static func applyPool(_ change: Change, named name: String, to url: URL, host: HostFacts) throws -> String {
         guard let container = try ConfigStore.snapshot(at: url)?.container,
             var pool = container.pools.first(where: { $0.name == name })
         else { throw ConfigEditError.unsupported("no container pool named '\(name)' in config.yaml") }
         if let cpus = change.cpus { pool.cpus = cpus }
         if let memory = change.memoryGB { pool.memoryGB = memory }
-        return try ContainerPoolsConfigEditor.save(pool, replacing: name, at: url)
+        return try ContainerPoolsConfigEditor.save(pool, replacing: name, at: url, host: host)
     }
 }

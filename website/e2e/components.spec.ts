@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test'
 import { expect, hydrated, test } from './support/fixtures'
-import { mermaidRoute, pageOf } from './support/site'
+import { diagramRoute, pageOf } from './support/site'
 
 test.describe('audience tabs (guide/quick-start)', () => {
   const tabs = (page: import('@playwright/test').Page) => page.locator('.tabs')
@@ -65,6 +66,17 @@ test.describe('content rendering', () => {
     expect(await wrap.evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto')
   })
 
+  test('a prose column stays readable on a phone, and the table scrolls instead of the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/guide/architecture')
+    const wrap = page.locator('.table-wrap').filter({ has: page.locator('.col-prose-long') }).first()
+    const width = (await wrap.locator('.col-prose-long').first().boundingBox())!.width
+    expect(width).toBeGreaterThanOrEqual(239)
+    const [inner, shown] = await wrap.evaluate((e) => [e.scrollWidth, e.clientWidth])
+    expect(inner, 'the table scrolls').toBeGreaterThan(shown)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page does not').toBe(true)
+  })
+
   test('relative images from docs/ load', async ({ page }) => {
     await page.goto('/guide/video-gallery')
     const imgs = page.locator('.prose img')
@@ -97,56 +109,71 @@ test.describe('content rendering', () => {
   })
 })
 
-test.describe('Mermaid diagrams', () => {
-  test.skip(!mermaidRoute, 'no page with a diagram')
+test.describe('diagrams', () => {
+  test.skip(!diagramRoute, 'no page with a diagram')
 
-  test('render lazily to an SVG', async ({ page }) => {
-    await page.goto('/' + mermaidRoute)
-    // Until a diagram is near the viewport it is just its source text; scrolling to it loads Mermaid.
-    await expect(page.locator('figure.mermaid-source pre').first()).toBeAttached()
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    await expect(page.locator('figure.mermaid svg').first()).toBeVisible({ timeout: 20_000 })
-    // Only diagrams near the viewport are rendered; the rest are still source text.
-    expect(await page.locator('figure.mermaid-source').count()).toBeLessThan(await page.locator('figure.mermaid').count())
+  const openViewer = async (page: Page) => {
+    await page.goto('/' + diagramRoute)
+    await hydrated(page)
+    const expand = page.locator('figure.diagram').first().getByRole('button', { name: /^Expand/ })
+    await expand.click()
+    const view = page.getByRole('dialog', { name: /^Diagram, enlarged/ })
+    await expect(view).toBeVisible()
+    const stage = view.locator('.dg-view-stage')
+    return { expand, view, stage, transform: () => stage.evaluate((e) => (e as HTMLElement).style.transform) }
+  }
+
+  test('each figure shows one titled drawing, and its facts as text', async ({ page }) => {
+    await page.goto('/' + diagramRoute)
+    const figures = page.locator('figure.diagram')
+    expect(await figures.count()).toBeGreaterThan(1)
+    for (const f of await figures.all()) {
+      await expect(f.locator('.dg-drawing:visible')).toHaveCount(1)
+      expect(await f.locator('.dg-drawing:visible').getAttribute('aria-label')).toBeTruthy()
+      expect(await f.locator('.dg-text li').count()).toBeGreaterThan(0)
+    }
   })
 
-  test('a diagram that fails to parse shows its error as text, never as markup', async ({ page }) => {
-    // Mermaid's parse error quotes the diagram source. No docs page has a broken diagram, so patch the Mermaid component's
-    // chunk to render a hostile one (the page's own data cannot be edited: its flight rows are length-prefixed).
-    let patched = 0
-    await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
-      const res = await route.fetch()
-      let body = await res.text()
-      if (body.includes('mermaid-expand') && /\.render\([^,]+,\s*[\w$]+\)/.test(body)) {
-        body = body.replace(/(\.render\([^,]+,)\s*[\w$]+\)/, '$1"notadiagram <img src=x onerror=window.__pwned=1>")')
-        patched++
+  for (const width of [360, 768, 1440]) {
+    test(`text is at least 11px and nothing overflows at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      for (const url of ['/', '/' + diagramRoute]) {
+        await page.goto(url)
+        const smallest = await page.evaluate(() =>
+          Math.min(
+            ...[...document.querySelectorAll<SVGTextElement>('.dg-drawing text')]
+              .filter((t) => t.getClientRects().length)
+              .map((t) => parseFloat(getComputedStyle(t).fontSize) * (t.getScreenCTM()?.a ?? 1)),
+          ),
+        )
+        expect(smallest, url).toBeGreaterThanOrEqual(11)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), url).toBeLessThanOrEqual(0)
       }
-      await route.fulfill({ response: res, body })
     })
-    await page.goto('/' + mermaidRoute)
+  }
+
+  test('the colours follow the theme', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/')
     await hydrated(page)
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    const err = page.getByTestId('mermaid-error').filter({ hasText: 'notadiagram' })
-    await expect(err.first()).toBeVisible({ timeout: 20_000 })
-    expect(patched, 'the Mermaid component chunk was patched (update the pattern if its minified shape changed)').toBeGreaterThan(0)
-    await expect(page.locator('figure.mermaid img[src="x"]')).toHaveCount(0)
-    expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined()
-    // A chunk fetch can still be in flight here; without this its route.fetch fails after the test and fails the run.
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    const fill = () => page.locator('.dg-drawing:visible .dg-r-kinhin .dg-top').first().evaluate((e) => getComputedStyle(e).fill)
+    const before = await fill()
+    await page.getByRole('button', { name: 'Toggle light and dark theme' }).click()
+    await expect.poll(fill).not.toBe(before)
+  })
+
+  test('in forced colours and in print every part is still drawn', async ({ page }) => {
+    await page.goto('/')
+    const top = page.locator('.dg-drawing:visible .dg-top').first()
+    await page.emulateMedia({ forcedColors: 'active' })
+    expect(await top.evaluate((e) => getComputedStyle(e).stroke)).not.toBe('none')
+    await page.emulateMedia({ forcedColors: 'none', media: 'print' })
+    await expect(page.locator('.dg-drawing:visible')).toHaveCount(await page.locator('figure.diagram').count())
+    await expect(page.locator('.dg-expand').first()).toBeHidden()
   })
 
   test('expand opens a viewer that zooms, pans and closes with Escape', async ({ page }) => {
-    await page.goto('/' + mermaidRoute)
-    await hydrated(page)
-    const fig = page.locator('figure.mermaid').first()
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    await expect(fig.locator('svg')).toBeVisible({ timeout: 20_000 })
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    await fig.getByRole('button', { name: 'Expand' }).click()
-    const view = page.getByRole('dialog').filter({ has: page.locator('.mermaid-stage') })
-    await expect(view).toBeVisible()
-    const stage = view.locator('.mermaid-stage')
-    const transform = () => stage.evaluate((e) => (e as HTMLElement).style.transform)
+    const { view, stage, transform } = await openViewer(page)
     expect(await transform()).toContain('scale(1)')
     await view.hover()
     await page.mouse.wheel(0, -300)
@@ -163,18 +190,8 @@ test.describe('Mermaid diagrams', () => {
   })
 
   test('the viewer has zoom buttons and keyboard shortcuts, and returns focus on close', async ({ page }) => {
-    await page.goto('/' + mermaidRoute)
-    await hydrated(page)
-    const fig = page.locator('figure.mermaid').first()
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    await expect(fig.locator('svg')).toBeVisible({ timeout: 20_000 })
-    const expand = fig.getByRole('button', { name: 'Expand' })
-    await expand.click()
-    const view = page.getByRole('dialog', { name: 'Diagram, enlarged' })
-    await expect(view).toBeVisible()
+    const { expand, view, transform } = await openViewer(page)
     await expect(page.getByRole('button', { name: 'Close' })).toBeFocused()
-    const stage = view.locator('.mermaid-stage')
-    const transform = () => stage.evaluate((e) => (e as HTMLElement).style.transform)
     await view.getByRole('button', { name: 'Zoom in' }).click()
     await expect.poll(transform).toContain('scale(1.2)')
     await page.keyboard.press('-')
@@ -192,30 +209,13 @@ test.describe('Mermaid diagrams', () => {
   })
 
   test('the Close button also dismisses the viewer', async ({ page }) => {
-    await page.goto('/' + mermaidRoute)
-    await hydrated(page)
-    const fig = page.locator('figure.mermaid').first()
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    await expect(fig.locator('svg')).toBeVisible({ timeout: 20_000 })
-    await fig.getByRole('button', { name: 'Expand' }).click()
+    const { view } = await openViewer(page)
     await page.getByRole('button', { name: 'Close' }).click()
-    await expect(page.locator('.mermaid-view')).toHaveCount(0)
-  })
-
-  test('re-render in the other theme when the theme changes', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await page.goto('/' + mermaidRoute)
-    await hydrated(page)
-    await page.evaluate(() => document.querySelector('figure.mermaid')?.scrollIntoView({ block: 'center' }))
-    const svg = page.locator('figure.mermaid svg').first()
-    await expect(svg).toBeVisible({ timeout: 20_000 })
-    const before = await svg.getAttribute('id')
-    await page.getByRole('button', { name: 'Toggle light and dark theme' }).click()
-    await expect.poll(async () => page.locator('figure.mermaid svg').first().getAttribute('id'), { timeout: 20_000 }).not.toBe(before)
+    await expect(view).toHaveCount(0)
   })
 
   test('the architecture page keeps its title', async ({ page }) => {
-    await page.goto('/' + mermaidRoute)
-    await expect(page.locator('h1')).toHaveText(pageOf(mermaidRoute!).title)
+    await page.goto('/' + diagramRoute)
+    await expect(page.locator('h1')).toHaveText(pageOf(diagramRoute!).title)
   })
 })

@@ -154,7 +154,8 @@ enum BootBenchmark {
         guard await ctx.env.dockerImageArchitecture(image) == LinuxPlatform.amd64.dockerArchitecture else {
             return BenchmarkSuiteResult(
                 name: "boot", runtime: RuntimeID.docker.rawValue, platform: LinuxPlatform.amd64.rawValue,
-                status: .skipped, skipReason: "no linux/amd64 image '\(image)' on this Mac (emulation pass)")
+                status: .skipped,
+                skipReason: "no linux/amd64 image '\(image)' on this \(HostPlatform.noun) (emulation pass)")
         }
         return try await bootContainer(ctx, .docker, platform: .amd64)
     }

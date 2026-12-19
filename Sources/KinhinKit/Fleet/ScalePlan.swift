@@ -43,6 +43,8 @@ struct ScalePlan: Equatable {
         /// Accounts whose queue could not be read this pass.
         var failedForges: Set<String> = []
         var runnersPerVM = 1
+        /// Where an instance takes one job whatever `runnersPerVM` says.
+        var singleRunner = SingleRunnerTargets()
         var minRunners = 0
         var maxRunners: Int
         /// Host-resource ceiling on concurrent instances.
@@ -111,12 +113,8 @@ struct ScalePlan: Equatable {
     var scaleDownHeld: Bool
 
     static func make(_ input: Input) -> ScalePlan {
-        let rpv = max(1, input.runnersPerVM)
         let cap = min(input.maxRunners, input.capacityCap)
-        let queueDepth = input.demand.values.reduce(0) { $0 + $1.values.reduce(0, +) }
-        let desired = Autoscaler.desiredCount(
-            queueDepth: queueDepth, minRunners: input.minRunners, maxRunners: input.maxRunners,
-            capacityCap: input.capacityCap, runnersPerVM: rpv)
+        let desired = desiredCount(input)
         // Warm instances serve no demand by themselves (they have no account and are not
         // registered) and are evictable, so every demand figure below counts only live ones.
         let all = input.records.filter { $0.phase.isActive }
@@ -252,7 +250,6 @@ struct ScalePlan: Equatable {
     /// including running) the instances its jobs need minus the instances of
     /// that kind that can serve them.
     static func unmetByPool(records: [VMRecord], input: Input) -> [RuntimeID: Int] {
-        let rpv = max(1, input.runnersPerVM)
         var jobs: [RuntimeID: [Bool: Int]] = [:]  // pool → includesRunning → jobs
         for (account, pools) in input.demand {
             let kind = input.includesRunning.contains(account)
@@ -267,13 +264,14 @@ struct ScalePlan: Equatable {
         var result: [RuntimeID: Int] = [:]
         for (pool, byKind) in jobs {
             var unmet = 0
+            let rpv = input.jobsPerInstance(pool)
             for (kind, count) in byKind {
                 let wanted = Int(ceil(Double(count) / Double(rpv)))
                 unmet += max(0, wanted - (supply[pool]?[kind] ?? 0))
             }
             if unmet > 0 { result[pool] = unmet }
         }
-        // With a Tart `min_idle`, an idle runner of one image is no supply for another image's jobs.
+        // With a Tart `min_idle` (or images that differ in runners per VM), an idle runner of one image is no supply for another image's jobs.
         if let byImage = tartUnmetByImage(records: records, input: input), byImage > (result[.tart] ?? 0) {
             result[.tart] = byImage
         }

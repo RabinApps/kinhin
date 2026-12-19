@@ -11,6 +11,7 @@ import { visit } from 'unist-util-visit'
 import { toString } from 'hast-util-to-string'
 import type { Root as HastRoot, Element } from 'hast'
 import type { Root as MdRoot } from 'mdast'
+import { drawDiagram } from './diagrams/index.ts'
 
 /**
  * Markdown → hast, done at build time and stored as JSON so the Worker never ships unified or shiki:
@@ -20,7 +21,7 @@ import type { Root as MdRoot } from 'mdast'
  *   :::tip[Title] … :::      → <callout kind="tip" title="Title">
  *   :::::audience-tabs + ::::human / ::::agent → <audience-tabs> with <audience-panel which="…">
  *   ::search-next-steps      → <search-next-steps>
- * and ```mermaid fences → <mermaid-chart chart="…">.
+ * and ```mermaid fences → <kinhin-diagram>, with the finished SVG (diagrams/).
  */
 
 const CALLOUTS = new Set(['tip', 'warning', 'danger', 'info', 'details'])
@@ -54,16 +55,38 @@ function remarkSiteDirectives() {
   }
 }
 
-function rehypeMermaid() {
-  return (tree: HastRoot) => {
+export interface RenderOptions {
+  /** The page, for error messages. */
+  where?: string
+  /** Told about a diagram that cannot be drawn; the page then shows its source as text. Without it, the error is thrown. */
+  onDiagramError?: (message: string) => void
+}
+
+/**
+ * Draws every ```mermaid fence at build time. This runs after the sanitizer and <kinhin-diagram> is not on its allowlist, so the SVG
+ * a page inlines can only come from diagrams/, never from markup in a document.
+ */
+function rehypeDiagrams() {
+  return async (tree: HastRoot, file: { data: unknown }): Promise<void> => {
+    const { where = 'a page', onDiagramError } = file.data as RenderOptions
+    const found: { source: string; parent: { children: unknown[] }; index: number }[] = []
     visit(tree, 'element', (node: Element, index, parent) => {
       if (node.tagName !== 'pre' || !parent || index === undefined) return
       const code = node.children[0] as Element | undefined
       const cls = (code?.properties?.className as string[] | undefined) ?? []
-      if (code?.tagName === 'code' && cls.includes('language-mermaid')) {
-        parent.children[index] = { type: 'element', tagName: 'mermaid-chart', properties: { chart: toString(code) }, children: [] }
-      }
+      if (code?.tagName === 'code' && cls.includes('language-mermaid')) found.push({ source: toString(code), parent, index })
     })
+    for (const { source, parent, index } of found) {
+      let properties: Record<string, string>
+      try {
+        properties = { drawn: JSON.stringify(await drawDiagram(source, where)) }
+      } catch (e) {
+        if (!onDiagramError) throw e
+        onDiagramError((e as Error).message)
+        properties = { source }
+      }
+      parent.children[index] = { type: 'element', tagName: 'kinhin-diagram', properties, children: [] }
+    }
   }
 }
 
@@ -110,6 +133,32 @@ function rehypeAnchors() {
   }
 }
 
+/** From how many characters in its longest cell a column counts as prose, and as long prose. */
+const PROSE_COLUMN = 24
+const LONG_PROSE_COLUMN = 70
+
+/**
+ * Marks the table columns that hold prose, on their header cell. A browser shrinks a column to its longest word before it lets a
+ * table scroll, so on a phone a sentence became a 30-line strip; globals.css gives the marked columns a width worth reading.
+ * CSS cannot tell such a column from a "Yes" one, and short ones must stay narrow.
+ */
+function rehypeTableColumns() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (table: Element) => {
+      if (table.tagName !== 'table') return
+      const rows: Element[][] = []
+      visit(table, 'element', (row: Element) => {
+        if (row.tagName === 'tr') rows.push(row.children.filter((c): c is Element => c.type === 'element' && (c.tagName === 'td' || c.tagName === 'th')))
+      })
+      rows[0]?.forEach((cell, column) => {
+        const longest = Math.max(...rows.map((row) => (row[column] ? toString(row[column]).trim().length : 0)))
+        if (longest < PROSE_COLUMN) return
+        cell.properties = { ...cell.properties, className: [longest < LONG_PROSE_COLUMN ? 'col-prose' : 'col-prose-long'] }
+      })
+    })
+  }
+}
+
 /**
  * Markdown may contain raw HTML (docs are written for GitHub), and an old tag's docs are rendered too, so nothing from it is
  * trusted: GitHub's allowlist (no script, iframe, object, form, style, event handlers or javascript: URLs) plus the few
@@ -121,12 +170,11 @@ export const sanitizeSchema: SanitizeOptions = {
   // Images are same-origin only (the CSP's img-src agrees): an absolute http(s) `src` would be a third-party request, i.e. a tracking pixel.
   // (An empty list would mean "no restriction", so a protocol that never occurs stands in for "none": only relative URLs pass.)
   protocols: { ...defaultSchema.protocols, src: ['x-no-remote-images'] },
-  tagNames: [...(defaultSchema.tagNames ?? []), 'callout', 'audience-tabs', 'audience-panel', 'mermaid-chart', 'search-next-steps'],
+  tagNames: [...(defaultSchema.tagNames ?? []), 'callout', 'audience-tabs', 'audience-panel', 'search-next-steps'],
   attributes: {
     ...defaultSchema.attributes,
     callout: ['kind', 'title'],
     'audience-panel': ['which'],
-    'mermaid-chart': ['chart'],
   },
 }
 
@@ -156,7 +204,8 @@ const processor = unified()
   .use(rehypeRaw, { passThrough: [] })
   .use(rehypeSanitize, sanitizeSchema)
   .use(rehypeSameOriginImages)
-  .use(rehypeMermaid)
+  .use(rehypeDiagrams)
+  .use(rehypeTableColumns)
   .use(rehypeSlug)
   .use(rehypeAnchors)
   .use(rehypeShiki, {
@@ -178,8 +227,8 @@ const processor = unified()
     ],
   } as never)
 
-export async function toHast(md: string): Promise<HastRoot> {
-  const tree = await processor.run(processor.parse(md))
+export async function toHast(md: string, options: RenderOptions = {}): Promise<HastRoot> {
+  const tree = await processor.run(processor.parse(md), { data: { ...options } })
   return tree as HastRoot
 }
 

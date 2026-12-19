@@ -120,7 +120,10 @@ struct ToolchainCacheLayers: Sendable {
             do {
                 let merged = try await shell.run(
                     ["/bin/cp", "-R", "-n", layer.path + "/.", request.seed.path], cwd: nil, timeout: 600)
-                if !merged.succeeded { Log.warn(id, "promoting the cache layer failed: \(merged.stderr.prefix(200))") }
+                if !merged.succeeded {
+                    Log.warn(
+                        id, "promoting the cache layer failed: \(LogRedactor.head(merged.stderr, limit: 200))")
+                }
             } catch {
                 Log.warn(id, "promoting the cache layer failed: \(error.localizedDescription)")
             }

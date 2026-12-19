@@ -83,6 +83,8 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
     let pollSession: URLSession
     /// Retry policy for the admin/REST calls (tests shorten the waits).
     var retryPolicy = ForgeRetryPolicy(retries: 3)
+    /// The ceiling on any one answer, a polled message included (tests lower it).
+    var maxResponseBytes = ForgeHTTP.maxResponseBytes
     private let adminJwtProvider: @Sendable () async throws -> String
     private let actionsServiceURL: @Sendable () -> URL?
 
@@ -196,7 +198,7 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
         return try await policy.run { () async throws -> ForgeRetryPolicy.Attempt<(Data, HTTPURLResponse)> in
             let (data, response): (Data, URLResponse)
             do {
-                (data, response) = try await session.data(for: request)
+                (data, response) = try await session.boundedData(for: request, maxBytes: maxResponseBytes)
             } catch let error where ForgeHTTP.isTransientNetworkError(error) {
                 return .retry(GitHubError.http(0, error.localizedDescription), after: nil)
             }
@@ -206,7 +208,7 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
             ForgeRequestMetrics.record(forge: .github, status: http.statusCode)
             if (200...299).contains(http.statusCode) { return .done((data, http)) }
             if http.statusCode == 409 {
-                let body = String(decoding: data.prefix(500), as: UTF8.self)
+                let body = LogRedactor.excerpt(data, limit: 500)
                 Log.debug("scaleset", "409 from \(request.httpMethod ?? "?") \(request.url?.path ?? "?"): \(body)")
                 // Only the session endpoints mean "an earlier session is still active"; a 409
                 // elsewhere (e.g. generatejitconfig for a runner name that already exists) is
@@ -448,7 +450,7 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
         policy.retriesNetworkErrors = false
         let (data, http) = try await policy.run {
             () async throws -> ForgeRetryPolicy.Attempt<(Data, HTTPURLResponse)> in
-            let (data, response) = try await pollSession.data(for: request)
+            let (data, response) = try await pollSession.boundedData(for: request, maxBytes: maxResponseBytes)
             guard let http = response as? HTTPURLResponse else {
                 throw GitHubError.scaleSetMessageServiceFailure(reason: "non-HTTP message response")
             }
@@ -502,7 +504,7 @@ public struct GitHubScaleSetClient: GitHubScaleSetServing {
         let http = try await policy.run { () async throws -> ForgeRetryPolicy.Attempt<HTTPURLResponse> in
             let response: URLResponse
             do {
-                response = try await self.session.data(for: request).1
+                response = try await self.session.boundedData(for: request, maxBytes: maxResponseBytes).1
             } catch let error where ForgeHTTP.isTransientNetworkError(error) {
                 return .retry(error, after: nil)
             }

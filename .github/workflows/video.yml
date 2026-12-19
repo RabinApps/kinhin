@@ -47,7 +47,12 @@ jobs:
   plan:
     # Enforced here, not only in video-ci.mjs: a fork PR controls that script (it runs from the PR's checkout), and
     # mobile-capture below runs on the self-hosted Mac that shares the fleet and its Keychain.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # The same for a workflow_run: only a push to this repository may start it.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     outputs:
       enabled: ${{ steps.plan.outputs.enabled }}
@@ -82,7 +87,11 @@ jobs:
   # The honesty gate, before any rendering: nothing the product does not support may be said or shown.
   claims:
     needs: plan
-    if: needs.plan.outputs.enabled == 'true'
+    # The guard of `plan` again, in every job that checks out the triggering run's commit.
+    if: >-
+      needs.plan.outputs.enabled == 'true'
+      && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
     strategy:
       fail-fast: false
@@ -108,6 +117,8 @@ jobs:
     # Fork guard repeated as defense in depth: this job runs on the self-hosted Mac.
     if: >-
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
       && needs.plan.outputs.enabled == 'true' && needs.plan.outputs.screens_platforms != '{"include":[]}'
     # The capture runs repository code on the self-hosted Mac, so it waits for the same reviewer as the publish jobs.
     environment: marketing
@@ -178,7 +189,9 @@ jobs:
     needs: [plan, claims, mobile-capture]
     # Runs when the claims gate passed and the screenshots (when a look needs them) were captured, or were not needed.
     if: >-
-      ${{ always() && needs.plan.outputs.enabled == 'true' && needs.claims.result == 'success' &&
+      ${{ always() && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)) &&
+      needs.plan.outputs.enabled == 'true' && needs.claims.result == 'success' &&
       (needs.mobile-capture.result == 'success' || needs.mobile-capture.result == 'skipped') }}
     # Rendering and encoding are CPU-bound; 4 vCPU also gives Docker's image build 16 GB of RAM.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-4vcpu-ubuntu-2404' || 'kinhin-linux-large' }}

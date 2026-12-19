@@ -328,13 +328,20 @@ final class SandboxHostileLiveTests: XCTestCase {
             """, to: "\(app)/Info.plist")
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755], ofItemAtPath: mac.url("\(app)/MacOS/decoy").path)
-        let output = try await mac.attack(
-            """
+        let commands = """
             launchctl submit -l \(label) -- /usr/bin/touch \(mac.word("escaped-launchctl"))
             open -g -n \(mac.word("decoy.app"))
             defaults write \(label) planted hostile && echo PREFERENCE-WRITTEN
             sleep 2
-            """)
+            """
+        let output: String
+        do {
+            output = try await mac.attack(commands)
+        } catch {
+            _ = try? await outside(["/bin/launchctl", "remove", label])
+            _ = try? await outside(["/usr/bin/defaults", "delete", label])
+            throw error
+        }
         // In case an escape worked: remove what it made before judging.
         let job = try await outside(["/bin/launchctl", "remove", label])
         let preference = try await outside(["/usr/bin/defaults", "delete", label])
@@ -342,6 +349,17 @@ final class SandboxHostileLiveTests: XCTestCase {
         XCTAssertFalse(preference.succeeded, "a preference was written: \(output)")
         XCTAssertFalse(mac.exists("escaped-launchctl"), output)
         XCTAssertFalse(mac.exists("escaped-open"), output)
+
+        // After the attack, so that it finds nothing the control left.
+        let control = try await outside(["/bin/sh", "-c", commands])
+        for _ in 0..<50 where !mac.exists("escaped-open") { try await Task.sleep(for: .milliseconds(100)) }
+        let controlJob = try await outside(["/bin/launchctl", "remove", label])
+        let controlPreference = try await outside(["/usr/bin/defaults", "delete", label])
+        let detail = "positive control: \(control.stdout)\(control.stderr)"
+        XCTAssertTrue(controlJob.succeeded, detail)
+        XCTAssertTrue(controlPreference.succeeded, detail)
+        XCTAssertTrue(mac.exists("escaped-launchctl"), detail)
+        XCTAssertTrue(mac.exists("escaped-open"), detail)
     }
 
     // MARK: - Network

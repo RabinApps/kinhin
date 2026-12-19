@@ -7,18 +7,21 @@ public enum TasksConfigEditor {
     /// Appends `task`. Throws `TaskError.duplicateTask` when the name is taken, and `ConfigEditError.validation` when the
     /// result would not load (a bad cron expression, `isolation: none` with an `image:`…).
     @discardableResult
-    public static func add(_ task: TaskDefinition, to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { yaml in try inserted(task, into: yaml) }
+    public static func add(_ task: TaskDefinition, to url: URL = Paths.config, host: HostFacts = .current()) throws
+        -> String
+    {
+        try ConfigFileEdit.apply(to: url, host: host) { yaml in try inserted(task, into: yaml, host: host) }
     }
 
     /// Throws the same errors as `add` without writing the file: a duplicate name or a config that would not load.
-    public static func validate(_ task: TaskDefinition, to url: URL = Paths.config) throws {
+    public static func validate(_ task: TaskDefinition, to url: URL = Paths.config, host: HostFacts = .current()) throws
+    {
         let yaml = try ConfigFileEdit.read(url)
-        try ConfigFileEdit.validate(try inserted(task, into: yaml))
+        try ConfigFileEdit.validate(try inserted(task, into: yaml, host: host), host: host)
     }
 
-    private static func inserted(_ task: TaskDefinition, into yaml: String) throws -> String {
-        if try ConfigLoader.parse(yaml).tasks.contains(where: { $0.name == task.name }) {
+    private static func inserted(_ task: TaskDefinition, into yaml: String, host: HostFacts) throws -> String {
+        if try ConfigLoader.parse(yaml, host: host).tasks.contains(where: { $0.name == task.name }) {
             throw TaskError.duplicateTask(task.name)
         }
         return try inserting(task, into: yaml)

@@ -16,8 +16,8 @@ SETUP:
     config validate [FILE]                  Check the config without starting anything
     config reload                           Make the running daemon re-read the config
     config migrate                          Translate removed config keys to the current schema
-    config export [FILE]                    Write the config for another Mac (no tokens)
-    config import FILE                      Use a config exported on another Mac
+    config export [FILE]                    Write the config for another machine (no tokens)
+    config import FILE                      Use a config exported on another machine
     auth set                                Store (or replace) a token in the Keychain
     auth add NAME                           Add an account to the config
     auth list                               List accounts and whether their tokens are stored
@@ -55,7 +55,7 @@ IMAGES AND TOOLCHAINS:
     mobile init [DIR]                       Add fastlane lanes and the CI release workflow
 
 RUNNING:
-    start                                   Start the fleet in this terminal (Ctrl-C to stop)
+    start                                   Start the daemon's fleet, or run one in this terminal
     daemon                                  Run the headless daemon in this terminal
     daemon install                          Install and start a LaunchAgent daemon
     daemon restart                          Restart the installed daemon, draining first
@@ -77,9 +77,9 @@ RUNNING:
     alerts                                  Outbound alerts: send a test, store a webhook token
     alerts test                             Send a test alert through the configured webhooks
     alerts set-token NAME                   Store the webhook's bearer token in the Keychain
-    sandbox setup                           Install the sandbox users and their tools (run with
+    sandbox setup                           Install or update the sandbox users and tools (run with
                                             sudo)
-    sandbox install                         Create the sandbox users (run with sudo)
+    sandbox install                         Create or update the sandbox users (run with sudo)
     sandbox uninstall                       Remove what install created (run with sudo)
     sandbox status                          Whether the sandbox users are usable
     task add NAME                           Add a task to the config
@@ -146,23 +146,5 @@ Scripts can branch on the exit code.
 
 ## How scaling works
 
-Every `poll_interval` seconds the engine:
+The poll loop, routing, desired instance counts and idle scale-down are described in the [scaling guide](/guide/scaling). Your PAT lives in the login Keychain.
 
-1. Cleans up any failed instances from the previous pass.
-2. Asks each forge for queued jobs on its scope and filters them by `labels`.
-3. **Routes** each job to a runtime — workflow route → repo route → `runs-on:` label → default —
-   and buckets the demand per pool.
-4. Computes the desired instance count **per pool**:
-   `desired = clamp(ceil(pool_queue / runners_per_vm), min_runners, pool_cap)`.
-5. Spawns instances up to `desired` (linked clone → boot → SSH → register `runners_per_vm`
-   runners → `run.sh`) — Tart VMs for macOS and Tart-Linux pools, containers for the container
-   Linux pools (see [Runtimes & routing](/guide/runtimes#choosing-a-linux-runtime)).
-6. Deletes idle instances when `desired` drops (scale to zero by default).
-
-Runners register `--ephemeral`, so the forge removes the registration as soon as the job
-finishes; kinhin then deletes the VM. If the engine crashes or restarts it reconciles
-`tart list` against its persisted state, adopts orphaned VMs, and drops records whose VMs
-vanished.
-
-Registration tokens are short-lived (1 h); kinhin caches and refreshes them automatically.
-Your PAT lives in the login Keychain.

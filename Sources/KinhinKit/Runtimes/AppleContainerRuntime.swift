@@ -327,7 +327,7 @@ enum RuntimeWatchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .registrationFailed(let vm, let stderr):
-            return "runner registration failed in \(vm): \(stderr.prefix(300))"
+            return "runner registration failed in \(vm): \(LogRedactor.head(stderr, limit: 300))"
         case .registrationTimeout(let vm):
             return "runner in \(vm) did not start/register within the boot timeout"
         }

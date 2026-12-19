@@ -1,167 +1,340 @@
 // Home page: desktop 1440, tablet 768 and mobile 390. build.mjs appends the calls.
 
-function featureCard(parent, x, y, w, h, title, body, tag, accent) {
-  const c = panel(parent, "Feature", x, y, w, h);
-  glow(c, w - 40, 20, 220, accent, 0.18, "glow");
-  // icon tile
-  const t = frame(c, "icon", 24, 24, 44, 44, { r: 12, fill: P(accent, 0.12), stroke: P(accent, 0.4) });
-  logoMark(t, 6, 6, 32, accent);
-  text(c, title, 24, 88, { size: 19, weight: 500, ls: -1.5, w: w - 48 });
-  text(c, body, 24, 120, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
-  mono(c, tag + "  →", 24, h - 40, { size: 12.5, color: accent, weight: 500 });
-  return c;
+const PILL = "macOS · Linux · 4 forges";
+const INTRO = "Run **GitHub Actions, GitLab, Gitea and Forgejo** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
+
+// Card grid; each row is as tall as its tallest card. Returns the bottom edge.
+function features(parent, x, y, cols, w, gap, rowGap, minH, feats) {
+  for (let i = 0; i < feats.length; i += cols) {
+    const row = feats.slice(i, i + cols).map(([ic, title, body, tag], j) => {
+      const c = panel(parent, "Feature", x + j * (w + gap), y, w, minH);
+      const t = frame(c, "icon", 24, 24, 44, 44, { r: 12, fill: P(K.a1, 0.12), stroke: P(K.a1, 0.4) });
+      icon(t, ic, 10, 10, 24, K.a1);
+      const h = text(c, title, 24, 88, { size: 19, weight: 500, ls: -1.5, lh: 24, w: w - 48 });
+      const b = text(c, body, 24, 96 + h.height, { size: 14.5, color: K.mut, lh: 22, w: w - 48 });
+      return { c, tag: mono(c, tag + "  →", 24, 0, { size: 12.5, color: K.a1, weight: 500 }), need: b.y + b.height + 50 };
+    });
+    const h = Math.max(minH, ...row.map((r) => r.need));
+    row.forEach((r) => { r.c.resize(w, h); r.tag.y = h - 40; });
+    y += h + rowGap;
+  }
+  return y - rowGap;
+}
+
+// The launch video's still: the kinhin app window on a laptop. (x, y, w, h) is the lid; the base sticks out below it.
+// small drops the runtimes; tiny also drops the states.
+// The app is drawn in its own light colours in both themes.
+function laptop(parent, x, y, w, h, size) {
+  const tiny = size === "tiny", small = tiny || size === "small";
+  const lid = frame(parent, "Laptop", x, y, w, h, { r: 16, fill: P("#1A2133"), stroke: P("#FFFFFF", 0.18) });
+  const b = small ? 9 : 12, m = tiny ? 9 : small ? 14 : 26, sw = tiny ? 86 : small ? 100 : 150;
+  const scr = frame(lid, "Screen", b, b, w - 2 * b, h - 2 * b, { r: 7, fill: P("#24365C") });
+  const W = scr.width - 2 * m, H = scr.height - 2 * m, win = frame(scr, "App window", m, m, W, H, { r: 10, fill: P("#F2F2F7") });
+  const side = frame(win, "Sidebar", 0, 0, sw, H, { fill: P("#E3E5EC") });
+  ["#FF5F57", "#FEBC2E", "#28C840"].forEach((c, i) => oval(side, 12 + i * 15, 12, 9, 9, { fill: P(c) }));
+  const step = small ? 26 : 32;
+  ["Fleet", "Tasks", "Runtimes", "Accounts", "Settings"].slice(0, tiny ? 3 : 5).forEach((n, i) => {
+    if (!i) rect(side, 8, 36, sw - 16, step - 2, { r: 6, fill: P("#0B62D6"), name: "selected" });
+    text(side, n, 18, 36 + i * step + (step - 18) / 2, { size: 12.5, weight: 500, color: i ? "#2C2F38" : "#FFFFFF", lh: 16 });
+  });
+  const cx = sw + (small ? 12 : 22), cw = W - cx - (small ? 12 : 22), rh = small ? 34 : 46, top = small ? 44 : 62;
+  text(win, "Fleet", cx, small ? 12 : 20, { size: small ? 15 : 20, weight: 700, color: "#15171C", lh: 24 });
+  const rows = [["runner-01", "macOS (Tart)", "running"], ["runner-02", "macOS (Tart)", "running"], ["runner-03", "Linux (Apple container)", "running"], ["runner-04", "Docker", "idle"], ["runner-05", "Docker", "idle"]].slice(0, tiny ? 2 : small ? 3 : 5);
+  const card = frame(win, "Runners", cx, top, cw, rows.length * rh + 8, { r: 8, fill: P("#FFFFFF"), stroke: P("#D5D7DF") });
+  rows.forEach(([n, rt, st], i) => {
+    const ry = 4 + i * rh, mid = ry + rh / 2;
+    if (i) line(card, 12, ry, cw - 24, 1, P("#E6E7EC"), "sep");
+    oval(card, 12, mid - 4, 8, 8, { fill: P(st === "idle" ? "#A5A8B3" : "#28A745"), name: "dot" });
+    text(card, n, 30, mid - 8, { size: 12.5, weight: 500, color: "#15171C", lh: 16 });
+    if (!tiny) text(card, small ? st : rt, small ? cw - 112 : 130, mid - 8, { size: 12.5, color: "#5A5E6B", lh: 16, w: small ? 100 : 170, align: small ? "RIGHT" : "LEFT" });
+    if (!small) text(card, st, cw - 92, mid - 8, { size: 12.5, color: "#5A5E6B", lh: 16, w: 80, align: "RIGHT" });
+  });
+  const out = Math.round(w * 0.08), base = small ? 12 : 16;
+  rect(parent, x - out, y + h, w + 2 * out, base, { r: base / 2, fill: P("#3A455E"), name: "Laptop base" });
+  rect(parent, x + w / 2 - w * 0.08, y + h, w * 0.16, base / 2 - 1, { r: 3, fill: P("#1A2133"), name: "Laptop notch" });
+}
+function playButton(parent, x, y, d = 64) {
+  oval(parent, x, y, d, d, { fill: P("#FFFFFF", 0.12), stroke: P("#FFFFFF", 0.4), name: "play" });
+  vec(parent, "M 0 0 L 18 11 L 0 22 Z", { x: x + d / 2 - 7, y: y + d / 2 - 11, stroke: P("#FFFFFF"), sw: 2 });
+}
+
+// "Sponsored by", straight under the video: the label, the logos underneath, each 28 tall, and a button to become a sponsor. The button is
+// beside the logos, or under them on a phone. A sponsor's own logo file is placed as it is: its colours on light pages,
+// its white version on dark ones. Returns the bottom edge.
+function sponsoredBy(f, x, y, w, small) {
+  const p = panel(f, "Sponsored by", x, y, w, small ? 178 : 126), gap = 32;
+  mono(p, "// SPONSORED BY", 0, 24, { size: small ? 12 : 12.5, color: K.a1, weight: 500, ls: 8, lh: 20, w, align: "CENTER" });
+  const logos = SPONSORS.map(([name, light, dark]) => {
+    const img = figma.createImage(Uint8Array.from(atob(K === THEMES.dark ? dark : light), (c) => c.charCodeAt(0)));
+    return rect(p, 0, 66, 145, 28, { fill: { type: "IMAGE", imageHash: img.hash, scaleMode: "FIT" }, name: name + " logo" });
+  });
+  const add = button(p, "Become a sponsor", 0, small ? 110 : 62, { w: 155, h: small ? 44 : 36 }), row = small ? logos : [...logos, add];
+  let at = (w - row.reduce((sum, n) => sum + n.width + gap, -gap)) / 2;
+  for (const n of row) { n.x = at; at += n.width + gap; }
+  if (small) add.x = (w - add.width) / 2;
+  return y + p.height;
+}
+
+// ---- fleet diagram: forges, kinhin and one clean room per job -----------------------------------
+const FORGES = ["GitHub", "GitLab", "Gitea", "Forgejo"];
+// Implemented but not tested against the real services (docs/forges.md): grey blocks on a tile of the forges' slab. [name, its mark]
+const EXPERIMENTAL = [["Buildkite", "buildkite"], ["Azure Pipelines", "azuredevops"], ["Bitbucket", "bitbucket"]];
+const ROOMS = [["macOS VM", "Tart", "macos"], ["Linux container", "apple/container", "linux"], ["Docker", "needs shared mode", "docker"]];
+const zone = (parent, s, x, y, role, align = "LEFT") => mono(parent, s, align === "RIGHT" ? x - 200 : x, y, { size: 12.5, color: role === "host" ? (K === THEMES.dark ? "#AAB6CF" : "#535C74") : ["#C4B5FD", "#3D8BFF", "#5B3FB8", "#1850C8"][(K === THEMES.dark ? 0 : 2) + (role === "forge" ? 0 : 1)], weight: 500, ls: 8, w: 200, align });
+
+// Dashes use the lightest face on the dark track and the mid face on the light one.
+const litFace = () => (K === THEMES.dark ? 0 : 1);
+
+// Under the drawing: what it promises, and Apple's limit. Returns the bottom edge.
+function fleetNotes(p, x, y, w, size) {
+  const a = text(p, "By default, every job runs in its own VM or container.", x, y, { size, color: K.mut, lh: size + 8, w });
+  const b = rich(p, "Apple allows two macOS VMs per Mac at a time.\n[How to run more jobs →]", x, a.y + a.height + 10, { size: 12, w, lh: 17, mono: true, name: "VM limit" });
+  return b.y + b.height;
+}
+
+// Jobs on their way along the tracks; the site moves them.
+const jobs = (d, at) => at.forEach(([x, y]) => d.box("Job", x - 7.5, y - 7.5, 0, 15, 15, 11, R.forge));
+
+// One slab for every forge: the 2 x 2 square in front, and the experimental three behind it like a crown, on their own tile.
+// Every row has a track to the trunk along the slab's edge. The Mac is in front.
+// big: room for wider labels.
+function fleet(p, ox, oy, s, big) {
+  const lit = litFace(), d = iso(p, ox, oy, s), W = 210, M = 184, c0 = 45, c1 = 139, st = 92, rw = 66;
+  const mx = 262, my = 266, fm = 98, F = 197, kx = mx + c0, ky = my + c0;
+  const ex = [[32, 32], [100, 32], [32, 100]];
+  d.slab("Forges slab", 0, 0, W, W, 14); d.roomFloor("Experimental", 8, 8, 116);
+  d.slab("Link a", W, fm - 11, kx + 11 - W, 22, 8); d.slab("Link b", kx - 11, fm + 11, 22, my - fm - 11, 8);
+  d.slab("Your Mac slab", mx, my, M, M, 14);
+  const cells = [[c1, c0, "x"], [c0, c1, "y"], [c1, c1, "x"]];
+  cells.forEach(([x, y], i) => d.roomFloor(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw));
+  const fp = [[111, 111], [111, 163], [163, 111], [163, 163]];
+  const inn = [...[32, 100, 111, 163].map((y) => [[y === 111 ? 111 : y === 163 ? 111 : 32, y], [F, y]]), [[F, 32], [F, 163]], [[F, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
+  const out = [[[kx + 23, ky], [mx + c1 - 10, ky]], [[mx + st, ky], [mx + st, my + c1]], [[mx + st, my + c1], [mx + c1 - 10, my + c1]], [[kx, ky + 23], [kx, my + c1 - 10]]];
+  d.tracks("Queue", inn); d.tracks("Jobs", out);
+  d.flow("Queue", inn, R.forge[lit]); d.flow("Jobs", out, R.kinhin[lit]);
+  jobs(d, [[W + 30, fm], [kx, fm + 12], [kx, my - 10], [mx + st, ky + 20]]);
+  fp.forEach(([x, y], i) => { d.box(FORGES[i], x - 16, y - 16, 0, 32, 32, 22, R.forge); d.mark(FORGES[i], x - 16, y - 16, 22, 32); });
+  ex.forEach(([x, y], i) => { d.box(EXPERIMENTAL[i][0], x - 16, y - 16, 0, 32, 32, 22, R.host); d.mark(EXPERIMENTAL[i][1], x - 16, y - 16, 22, 32); });
+  d.tower(kx - 23, ky - 23, 46, 64);
+  cells.forEach(([x, y, door], i) => d.room(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw, ROOMS[i][2], door));
+  const at = (x, y, z, dx, dy, t, sub, al, size = 14) => { const [a, b] = d.pt(x, y, z); d.label(a + dx, b + dy, t, sub, al, size); };
+  at(95, 95, 22, 0, big ? -26 : -22, "GitHub", "", "CENTER"); at(95, 163, 22, -6, -18, "GitLab", "", "RIGHT"); at(163, 95, 22, 6, -18, "Gitea", "", "LEFT");
+  at(W - (big ? 60 : 96), W, -14, -4, 4, "Forgejo", "", "RIGHT");
+  at(16, 16, 22, 0, -26, "Buildkite", "", "CENTER"); at(82, 0, 0, 8, big ? -22 : -30, "Azure Pipelines", "", "LEFT"); at(0, 82, 0, -8, big ? -22 : -30, "Bitbucket", "", "RIGHT");
+  const ly = c0 + (big ? 45 : 84); // the side labels are tucked inwards so they fit the panel
+  at(mx + M, my + ly, -14, 4, 4, ROOMS[0][0], ROOMS[0][1], "LEFT"); at(mx + ly + 20, my + M, -14, -4, 4, ROOMS[1][0], ROOMS[1][1], "RIGHT");
+  at(mx + M, my + M, -14, 0, big ? 10 : 36, ROOMS[2][0], ROOMS[2][1], "CENTER");
+  at(kx - 23, ky + 23, 64, -10, big ? -24 : -14, "kinhin", big ? "autoscales" : "", "RIGHT", 16);
+}
+
+// The kicker and the panel with the drawing and its notes. Returns the panel.
+function fleetPanel(f, x, y, w) {
+  const big = w > 500, s = big ? 1.2 : 0.62, pad = big ? 24 : 18, oy = big ? 60 : 56;
+  mono(f, "// PARALLEL JOBS, NOT A QUEUE", x, y, { size: big ? 12.5 : 12, color: K.a1, weight: 500, ls: 8 });
+  const p = panel(f, "Fleet diagram", x, y + 28, w, 900, { r: big ? 20 : 18 });
+  fleet(p, pad + (big ? 270 : 158), oy, s, big);
+  zone(p, "FORGES", pad, pad, "forge"); zone(p, "EXPERIMENTAL", w - pad, pad, "host", "RIGHT"); // names the grey tile, as the site does zone(p, "YOUR MAC", pad, oy + 278 * s + 2, "kinhin");
+  p.resize(w, fleetNotes(p, pad, Math.round(oy + 500 * s + (big ? 68 : 94)), w - 2 * pad, 14) + pad);
+  return p;
+}
+
+// ---- isolation diagram: one floor per kernel (website/diagrams/isolation.mmd) --------------------
+// (ox, oy) is where the two back floors would meet. low puts the kernel labels under their floors (phones).
+function isolation(p, ox, oy, s, low) {
+  const d = iso(p, ox, oy, s), u = 75, w = 95, rw = 71, in_ = 12;
+  const floor = (name, x, y, depth) => d.slab(name, x, y, w, depth, 10);
+  const at = (x, y, z, dx, dy, t, sub, al) => { const [a, b] = d.pt(x, y, z); d.label(a + dx, b + dy, t, sub, al, 14); };
+  const kernel = (t, x, y, role, dx, dy) => { const [a, b] = d.pt(x, y, -10); mono(p, t, a + dx - 100, b + dy, { size: 12, color: R[role][K === THEMES.dark ? 0 : 2], weight: 500, ls: 8, w: 200, align: "CENTER" }); };
+  const one = (name, sub, x, y, role, side) => {
+    floor(name + " floor", x, y, w); d.roomFloor(name, x + in_, y + in_, rw); d.room(name, x + in_, y + in_, rw, role);
+    at(x + in_, y + in_, rw * 0.42, 0, -44, name, sub, "CENTER");
+    if (low) kernel("OWN KERNEL", x + w, y + w, role, 0, 8); else kernel("OWN KERNEL", x + w, y + w, role, side * 92, -16);
+  };
+  one("Tart VM", "macOS or Linux", 0, 2.2 * u, "macos", -1); one("Apple container", "Linux", 2.2 * u, 0, "linux", 1);
+  const x = (low ? 3.35 : 2.65) * u, y = (low ? 2.8 : 2.1) * u, gap = 1.1 * u, D = w + gap;
+  floor("Docker floor", x, y, D);
+  for (const i of [0, 1]) { const ry = y + in_ + i * gap; d.roomFloor("Docker job", x + in_, ry, rw); d.room("Docker job", x + in_, ry, rw, "docker"); at(x + w, ry + rw / 2, -10, 8, 4, "Docker job", "", "LEFT"); }
+  kernel("SHARED LINUX KERNEL", x + w, y + D, "docker", low ? 0 : -128, low ? 14 : -10);
+}
+
+function isolationNote(p, x, y, w, size = 15) {
+  text(p, "Each floor is one kernel. Docker jobs share theirs.", x, y, { size, color: K.mut, lh: size + 8, w });
+  text(p, "How sandboxed tasks run →", x, y + size + 12, { size, color: K.a1, lh: size + 8, w });
+}
+
+// The install terminal's tabs (website/index.md, setups): name, lines, the note under it. The page opens on the first.
+const CURL = "$ curl -fsSL …/install.sh | bash";
+const SETUPS = [
+  ["macOS", [CURL, "$ kinhin setup repair tart", "$ kinhin config init && kinhin auth set", "$ kinhin image prepare && kinhin start", "✓ fleet online"],
+    "**First time?** Softnet needs a one-time setup. [Quick\u00a0start\u00a0→]"],
+  ["Linux", [CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start", "✓ fleet online"],
+    "**First time?** Linux needs Docker and a few packages. [Set\u00a0it\u00a0up\u00a0on\u00a0Linux\u00a0→]"],
+  ["WSL", ["# PowerShell as administrator, then restart", "> wsl --install", "# In Ubuntu, with Docker running", CURL, "$ kinhin config init && kinhin auth set", "$ kinhin image prepare --docker", "$ kinhin start"],
+    "**Not tested yet.** WSL also needs a setting that keeps it running. [Set\u00a0it\u00a0up\u00a0in\u00a0WSL\u00a0→]"],
+];
+const lineColor = (l) => (l[0] === "✓" ? K.a1 : l[0] === "#" ? "#8B93A7" : "#EAEEF6");
+// The terminal with one tab open and its note. Returns the bottom edge.
+function installTerminal(f, x, y, w, size, align = "CENTER", open = 0) {
+  const [name, lines, note] = SETUPS[open];
+  const tm = codeBlock(f, x, y, w, lines.map((l) => [l, lineColor(l)]), { tabs: SETUPS.map((s) => s[0]), open, name: `Install terminal / ${name}` });
+  const n = rich(f, note, x, tm.y + tm.height + 16, { size, lh: size + 8, w, align, name: "Install note" });
+  return n.y + n.height;
+}
+// The other tabs, open: a reference frame, not a page.
+function terminals(themeName) {
+  const f = pageFrame(`Home / Terminal tabs / ${themeName}`, 1440, 400, { grid: false });
+  const ends = SETUPS.map((_, i) => installTerminal(f, 40 + i * 460, 40, 440, 14.5, "LEFT", i));
+  f.resize(1440, Math.max(...ends) + 40); return f;
+}
+// Beside or above the isolation diagram: kicker, heading, what the diagram shows and a link. Returns the bottom edge.
+function isolationIntro(f, x, y, w, h, size) {
+  mono(f, "// HOW JOBS ARE ISOLATED", x, y, { size: h < 36 ? 12 : 12.5, color: K.a1, weight: 500, ls: 8 });
+  const t = text(f, "What keeps jobs apart.", x, y + (h < 36 ? 24 : 28), { size: h, weight: 700, ls: h < 36 ? -2 : -2.5, w });
+  const b = rich(f, "By default, **each job has its own kernel**. Docker jobs share one, so on a Mac they need isolation:\u00a0shared. [How\u00a0isolation\u00a0works\u00a0→]", x, t.y + t.height + 16, { size, lh: size + 10, w, name: "Isolation text" });
+  return b.y + b.height;
 }
 
 // ---- desktop ---------------------------------------------------------------------------------
 function desktop(themeName) {
-  const W = 1440, H = 3180;
-  const f = pageFrame(`Home / Desktop / ${themeName}`, W, H, { gridH: 3180 });
+  const W = 1440, H = 3885, TOP = 140; // TOP: 72 under the header
+  const f = pageFrame(`Home / Desktop / ${themeName}`, W, H, { gridH: H });
   // hero atmosphere
   glow(f, 720, 330, 1100, K.a1, K.glow, "hero glow"); glow(f, 1080, 260, 760, K.a2, K.glow * 0.9, "hero glow 2");
+  // orbit rings: drawn first, behind the left column
+  for (const [d, a] of [[560, 0.05], [440, 0.08], [320, 0.12]]) oval(f, 390 - d / 2, TOP + 267 - d / 2, d, d, { stroke: P(K.a1, a), sw: 1, name: "orbit" });
   nav(f, W, { active: -1 });
-  chip(f, "macOS fleet CI · 4 forges · beta", 520, 128, { dot: K.a1 });
-  text(f, "Commit it. Screenshot it.", 0, 186, { size: 84, weight: 700, ls: -4.5, w: W, align: "CENTER", lh: 90, name: "H1 a" });
-  text(f, "Ship it.", 0, 276, { size: 84, weight: 700, ls: -4.5, w: W, align: "CENTER", lh: 90, color: K.a1, name: "H1 b" });
-  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 360, 392, { size: 19, color: K.mut, lh: 30, w: 720, align: "CENTER" });
-  button(f, "Get started", 500, 520, { primary: true, w: 140, h: 52 });
-  button(f, "Why kinhin?", 656, 520, { w: 140, h: 52 });
-  button(f, "CLI reference", 812, 520, { w: 140, h: 52 });
-  // ring + install terminal
-  const cx = 720;
-  for (const [d, a] of [[560, 0.05], [440, 0.08], [320, 0.12]]) oval(f, cx - d / 2, 740 - d / 2, d, d, { stroke: P(K.a1, a), sw: 1, name: "orbit" });
-  codeBlock(f, 330, 650, 780, [
-    ["$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash", "#EAEEF6"],
-    ["$ kinhin config init && kinhin auth set", "#EAEEF6"],
-    ["$ kinhin image prepare && kinhin start", "#EAEEF6"],
-    ["✓ fleet online · 4 runners · 2 forges", K.a1],
-  ], { title: "up and running in three commands", glow: true, name: "Install terminal" });
+  // left column: 550 wide, its pill centred on the kicker of the right column, which is 594 wide; 56 between them
+  const fd = fleetPanel(f, 726, TOP, 594), x = 120, top = TOP - 5;
+  chip(f, PILL, x, top, { dot: K.a1 });
+  text(f, "Every job in its\nown clean room,", x, top + 54, { size: 52, weight: 700, ls: -4.5, w: 550, lh: 57, name: "H1 a" });
+  text(f, "on your own machine.", x, top + 168, { size: 52, weight: 700, ls: -4.5, w: 550, lh: 57, color: K.a1, name: "H1 b" });
+  rich(f, INTRO, x, top + 249, { size: 18, color: K.mut, lh: 29, w: 540 });
+  button(f, "Get started", x, top + 375, { primary: true, w: 140, h: 52 });
+  button(f, "Why kinhin?", x + 154, top + 375, { w: 140, h: 52 });
 
+  installTerminal(f, x, top + 467, 550, 14.5, "LEFT");
+
+  const vy = fd.y + fd.height + 120, iy = vy + 1022, wy = iy + 578;
   // launch video
-  mono(f, "// LAUNCH VIDEO", 120, 960, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
-  text(f, "Rebuilt from your repo, every release.", 120, 988, { size: 40, weight: 700, ls: -3, w: 700 });
-  const v = panel(f, "Video", 120, 1072, 1200, 640, { r: 20, fill: P(K.code) });
-  glow(v, 600, 320, 900, K.a2, 0.25, "vglow");
-  const play = oval(v, 1080, 540, 64, 64, { fill: P("#FFFFFF", 0.12), stroke: P("#FFFFFF", 0.4), name: "play" });
-  vec(v, "M 0 0 L 18 11 L 0 22 Z", { x: 1105, y: 561, stroke: P("#FFFFFF"), sw: 2 });
-  const win = frame(v, "App window", 300, 130, 600, 300, { r: 12, fill: P("#FFFFFF", 0.05), stroke: P("#FFFFFF", 0.14) });
-  for (let i = 0; i < 3; i++) oval(win, 14 + i * 16, 14, 10, 10, { fill: P("#FFFFFF", 0.2) });
-  [["runner-01", 0.9], ["runner-02", 0.9], ["runner-03", 0.5], ["runner-04", 0.5]].forEach(([n, a], i) => { rect(win, 20, 52 + i * 56, 560, 44, { r: 8, fill: P("#FFFFFF", 0.04), name: "row" }); oval(win, 36, 68 + i * 56, 10, 10, { fill: P(K.a1, a) }); mono(win, n, 60, 66 + i * 56, { size: 13, color: "#C8D0E0" }); mono(win, a > 0.6 ? "running  ·  macOS 15" : "idle", 400, 66 + i * 56, { size: 12.5, color: "#8B93A7" }); });
-  const cap = frame(v, "caption", 400, 500, 400, 44, { r: 10, fill: P("#000000", 0.6) }); text(cap, "Commit it. Screenshot it. Ship it.", 0, 11, { size: 17, weight: 500, color: "#FFFFFF", w: 400, align: "CENTER" });
+  mono(f, "// LAUNCH VIDEO", 120, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Rebuilt from your repo, every release.", 120, vy + 28, { size: 40, weight: 700, ls: -3, w: 700 });
+  const v = panel(f, "Video", 120, vy + 112, 1200, 640, { r: 20, fill: P(K.code) });
+  laptop(v, 250, 66, 700, 452); playButton(v, 1080, 540);
   mono(v, "launch.mp4  ·  1:12  ·  captions · narration · vertical cut", 24, 600, { size: 12.5, color: "#8B93A7" });
   const tabs = frame(v, "tabs", 940, 20, 240, 34, { r: 8, fill: P("#FFFFFF", 0.06), stroke: BORDER() });
-  mono(tabs, "launch", 18, 9, { size: 12.5, color: K.tx, weight: 500 }); mono(tabs, "beta-4", 120, 9, { size: 12.5, color: "#8B93A7" });
+  mono(tabs, "launch", 18, 9, { size: 12.5, color: "#EAEEF6", weight: 500 }); mono(tabs, "beta-4", 120, 9, { size: 12.5, color: "#8B93A7" });
+  sponsoredBy(f, 120, v.y + v.height + 24, 1200); // 120 above the next section
 
-  // fleet diagram
-  mono(f, "// HOW IT RUNS", 120, 1780, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
-  text(f, "Parallel jobs, not a queue.", 120, 1808, { size: 40, weight: 700, ls: -3, w: 700 });
-  const fd = panel(f, "Fleet diagram", 120, 1892, 1200, 340, { r: 20 });
-  glow(fd, 600, 170, 700, K.a1, 0.1, "g");
-  const nodes = [["forges", ["GitHub", "GitLab", "Gitea", "Forgejo"], 70], ["kinhin", ["ephemeral", "runners", "autoscale"], 520], ["jobs", ["macOS · Tart", "Linux · container", "Docker · host"], 930]];
-  nodes.forEach(([title, items, x], i) => {
-    const bx = x, by = 40;
-    const b = frame(fd, "node " + title, bx, by, 220, 260, { r: 14, fill: P(K.code), stroke: i === 1 ? P(K.a1, 0.6) : BORDER() });
-    mono(b, title.toUpperCase(), 20, 18, { size: 12, color: i === 1 ? K.a1 : K.dim, weight: 500, ls: 10 });
-    items.forEach((s, j) => { oval(b, 20, 62 + j * 50, 8, 8, { fill: P(i === 1 ? K.a1 : K.a1), name: "dot" }); mono(b, s, 40, 56 + j * 50, { size: 14, color: K.tx }); });
-  });
-  rect(fd, 290, 170, 230, 2, { fill: P(K.a1, 0.8), name: "wire" });
-  rect(fd, 740, 170, 190, 2, { fill: P(K.a1, 0.8), name: "wire" });
-  for (const x of [380, 840]) oval(fd, x, 165, 10, 10, { fill: P(K.a1), name: "packet" });
+  // isolation diagram, with its text beside it, centred against it
+  isolationIntro(f, 120, iy + 154, 520, 40, 17);
+  const id = panel(f, "Isolation diagram", 726, iy, 594, 458, { r: 12 });
+  isolation(id, 297, 6, 1, false); isolationNote(id, 22, 388, 550);
 
   // features
-  mono(f, "// WHAT YOU GET", 120, 2300, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
-  const feats = [
-    ["Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue, so jobs run side by side.", "Why kinhin", K.a1],
-    ["Clean every time", "Every job gets a fresh VM or container, deleted when the job ends. Nothing leaks between jobs.", "Security", K.a1],
-    ["Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one pool, on Tart, apple/container, Docker or host mode.", "Runtimes & routing", K.a2],
-    ["Store screenshots", "One fastlane lane captures localized App Store and Play screenshots in CI.", "Store screenshots", K.a1],
-    ["Launch videos from a config", "Write the story in YAML. Get narration, captions, music and a vertical cut on every release.", "Add videos", K.a2],
-    ["Menu bar or headless", "The same engine as a macOS app or a LaunchAgent daemon, with one config and one fleet.", "Install", K.a1],
-  ];
-  feats.forEach((fe, i) => featureCard(f, 120 + (i % 3) * 408, 2336 + Math.floor(i / 3) * 252, 384, 236, ...fe));
+  mono(f, "// WHAT YOU GET", 120, wy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const end = features(f, 120, wy + 36, 3, 384, 24, 16, 236, [
+    ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue, so jobs run side by side.", "Why kinhin"],
+    ["clean", "Clean every time", "By default, every job gets a fresh VM or container, deleted when the job ends.", "Security"],
+    ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
+    ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one fleet, on Tart, apple/container, Docker or host mode.", "Runtimes & routing"],
+    ["screenshot", "Store screenshots", "One fastlane lane captures localized App Store and Play screenshots in CI.", "Store screenshots"],
+    ["video", "Launch videos from a config", "Write the story in YAML. Get narration, captions, music and a vertical cut on every release.", "Add videos"],
+    ["menubar", "Menu bar or headless", "The same engine as a macOS app or a LaunchAgent daemon, with one config and one fleet.", "Install"],
+  ]);
 
   // human / agent split
-  const sp = panel(f, "For agents", 120, 2860, 1200, 170, { r: 20 });
+  const sp = panel(f, "For agents", 120, end + 120, 1200, 170, { r: 20 });
   glow(sp, 1000, 85, 520, K.a2, 0.22, "g");
   mono(sp, "// FOR AGENTS", 40, 34, { size: 12.5, color: K.a2, weight: 500, ls: 8 });
   text(sp, "Every page is also markdown.", 40, 62, { size: 30, weight: 700, ls: -2 });
   text(sp, "Ask for any URL with Accept: text/markdown, append .md, or start at llms.txt. Agent skills ship in the repo.", 40, 108, { size: 15, color: K.mut, w: 600 });
   codeBlock(sp, 720, 36, 440, [["$ curl -H 'Accept: text/markdown' \\", "#EAEEF6"], ["    https://kinhin.dev/guide/quick-start", "#EAEEF6"], ["# Quick start  …", K.a1]], { name: "curl" });
   // footer
-  const ft = frame(f, "Footer", 0, 3070, W, 110, {});
+  const ft = frame(f, "Footer", 0, sp.y + sp.height + 40, W, 110, {});
   line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 114, 34, 32); text(ft, "kinhin", 150, 38, { size: 17, weight: 700 });
   mono(ft, "Apache-2.0 · Support · Used by · SupDesk", 120, 76, { size: 12.5, color: K.dim });
   mono(ft, "Your Mac is your CI.", 1000, 40, { size: 13, color: K.mut, w: 320, align: "RIGHT" });
-  return f;
+  f.resize(W, ft.y + ft.height); return f;
 }
 
 // ---- mobile ----------------------------------------------------------------------------------
 function mobile(themeName) {
-  const W = 390, H = 2520;
+  const W = 390, H = 4600;
   const f = pageFrame(`Home / Mobile / ${themeName}`, W, H, { gridH: 760 });
   glow(f, 195, 250, 560, K.a1, K.glow, "hero glow"); glow(f, 330, 200, 360, K.a2, K.glow * 0.9, "hero glow 2");
   nav(f, W);
-  chip(f, "macOS fleet CI · 4 forges · beta", 20, 100, { dot: K.a1 });
-  text(f, "Commit it.\nScreenshot it.", 20, 150, { size: 52, weight: 700, ls: -4, w: 350, lh: 56 });
-  text(f, "Ship it.", 20, 262, { size: 52, weight: 700, ls: -4, w: 350, lh: 56, color: K.a1 });
-  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 20, 344, { size: 16, color: K.mut, lh: 25, w: 350 });
-  button(f, "Get started", 20, 480, { primary: true, w: 350, h: 50 });
-  button(f, "Why kinhin?", 20, 542, { w: 350, h: 50 });
-  codeBlock(f, 20, 620, 350, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin config init", "#EAEEF6"], ["$ kinhin start", "#EAEEF6"], ["✓ fleet online", K.a1]], { title: "3 commands", glow: true });
-  mono(f, "// WHAT YOU GET", 20, 840, { size: 12, color: K.a1, weight: 500, ls: 8 });
-  const feats = [["Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin", K.a1], ["Clean every time", "Fresh VM or container per job, deleted when it ends.", "Security", K.a1], ["Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab from one pool.", "Runtimes", K.a2], ["Store screenshots", "Localized App Store and Play screenshots in CI.", "Screenshots", K.a1], ["Launch videos from a config", "Narration, captions, music and a vertical cut.", "Add videos", K.a2]];
-  feats.forEach((fe, i) => featureCard(f, 20, 876 + i * 232, 350, 216, fe[0], fe[1], fe[2], fe[3]));
-  const sp = panel(f, "For agents", 20, 2052, 350, 300, { r: 18 }); glow(sp, 300, 40, 300, K.a2, 0.22, "g");
+  chip(f, PILL, 20, 100, { dot: K.a1 });
+  text(f, "Every job in its\nown clean room,", 20, 150, { size: 44, weight: 700, ls: -4, w: 350, lh: 48 });
+  text(f, "on your own\nmachine.", 20, 246, { size: 44, weight: 700, ls: -4, w: 350, lh: 48, color: K.a1 });
+  rich(f, INTRO, 20, 356, { size: 16, color: K.mut, lh: 25, w: 350 });
+  button(f, "Get started", 20, 494, { primary: true, w: 350, h: 50 });
+  button(f, "Why kinhin?", 20, 556, { w: 350, h: 50 });
+  const fy = installTerminal(f, 20, 646, 350, 15) + 56;
+  const fd = fleetPanel(f, 20, fy, 350), vy = fd.y + fd.height + 80; // each section below starts from the one above it
+  mono(f, "// LAUNCH VIDEO", 20, vy, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Rebuilt from your repo,\nevery release.", 20, vy + 24, { size: 28, weight: 700, ls: -2, w: 350, lh: 34 });
+  const v = panel(f, "Video", 20, vy + 112, 350, 284, { r: 18, fill: P(K.code) });
+  laptop(v, 40, 30, 270, 170, "tiny"); playButton(v, 288, 222, 44);
+  const iy = sponsoredBy(f, 20, v.y + v.height + 24, 350, true) + 80;
+  const py = isolationIntro(f, 20, iy, 350, 28, 15) + 20, wy = py + 412 + 80;
+  const id = panel(f, "Isolation diagram", 20, py, 350, 412, { r: 18 });
+  isolation(id, 175, 22, 0.64, true); isolationNote(id, 18, 340, 314, 14);
+  mono(f, "// WHAT YOU GET", 20, wy, { size: 12, color: K.a1, weight: 500, ls: 8 });
+  const end = features(f, 20, wy + 36, 1, 350, 0, 16, 216, [
+    ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin"], ["clean", "Clean every time", "Fresh VM or container per job, deleted when it ends.", "Security"],
+    ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
+    ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one fleet.", "Runtimes"], ["screenshot", "Store screenshots", "Localized App Store and Play screenshots in CI.", "Screenshots"],
+    ["video", "Launch videos from a config", "Narration, captions, music and a vertical cut.", "Add videos"], ["menubar", "Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install"],
+  ]);
+  const sp = panel(f, "For agents", 20, end + 80, 350, 220, { r: 18 }); glow(sp, 300, 40, 300, K.a2, 0.22, "g");
   mono(sp, "// FOR AGENTS", 20, 22, { size: 12, color: K.a2, weight: 500, ls: 8 });
   text(sp, "Every page is also markdown.", 20, 48, { size: 24, weight: 700, ls: -1.5, w: 310 });
   codeBlock(sp, 16, 124, 318, [["$ curl -H 'Accept: \\", "#EAEEF6"], ["  text/markdown' kinhin.dev/…", "#EAEEF6"]], { name: "curl" });
-  const ft = frame(f, "Footer", 0, 2410, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
+  const ft = frame(f, "Footer", 0, sp.y + sp.height + 58, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 14, 28, 32); text(ft, "kinhin", 50, 32, { size: 17, weight: 700 });
   mono(ft, "Apache-2.0 · Support · Used by", 20, 72, { size: 12, color: K.dim });
-  return f;
+  f.resize(W, ft.y + ft.height); return f;
 }
 
 
 // ---- tablet (768: the single-column layout with two-up cards; nav still shows its links) ----------
 function tablet(themeName) {
-  const W = 768, M = 64, IW = W - 2 * M, H = 2960;
+  const W = 768, M = 64, IW = W - 2 * M, H = 4600;
   const f = pageFrame(`Home / Tablet / ${themeName}`, W, H, { gridH: 1000 });
   glow(f, 384, 300, 800, K.a1, K.glow, "hero glow");
   nav(f, W, { active: -1 });
-  chip(f, "macOS fleet CI · 4 forges · beta", (W - 262) / 2, 118, { dot: K.a1 });
-  text(f, "Commit it. Screenshot it.", 0, 172, { size: 56, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, name: "H1 a" });
-  text(f, "Ship it.", 0, 234, { size: 56, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, color: K.a1, name: "H1 b" });
-  text(f, "Ephemeral runners that scale to your queue, store screenshots in every locale, launch videos rebuilt from your repo. No cloud bill, no watermark.", 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
-  button(f, "Get started", 124, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 280, 470, { w: 140, h: 50 }); button(f, "CLI reference", 436, 470, { w: 160, h: 50 });
-  codeBlock(f, M, 580, IW, [["$ curl -fsSL …/install.sh | bash", "#EAEEF6"], ["$ kinhin config init && kinhin auth set", "#EAEEF6"], ["$ kinhin image prepare && kinhin start", "#EAEEF6"], ["✓ fleet online · 4 runners · 2 forges", K.a1]], { title: "up and running in three commands", glow: true, name: "Install terminal" });
-  mono(f, "// LAUNCH VIDEO", M, 810, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
-  text(f, "Rebuilt from your repo, every release.", M, 838, { size: 36, weight: 700, ls: -2.5, w: IW });
-  const v = panel(f, "Video", M, 900, IW, 360, { r: 20, fill: P(K.code) });
-  const win = frame(v, "App window", 100, 60, 440, 200, { r: 12, fill: P("#FFFFFF", 0.05), stroke: P("#FFFFFF", 0.14) });
-  for (let i = 0; i < 3; i++) oval(win, 14 + i * 16, 14, 10, 10, { fill: P("#FFFFFF", 0.2) });
-  oval(v, 288, 130, 64, 64, { fill: P("#FFFFFF", 0.12), stroke: P("#FFFFFF", 0.4), name: "play" });
-  const cap = frame(v, "caption", 120, 290, 400, 44, { r: 10, fill: P("#000000", 0.6) }); text(cap, "Commit it. Screenshot it. Ship it.", 0, 11, { size: 17, weight: 500, color: "#FFFFFF", w: 400, align: "CENTER" });
-  mono(f, "// HOW IT RUNS", M, 1340, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
-  text(f, "Parallel jobs, not a queue.", M, 1368, { size: 36, weight: 700, ls: -2.5, w: IW });
-  const fd = panel(f, "Fleet diagram", M, 1440, IW, 300, { r: 20 });
-  [["forges", ["GitHub", "GitLab", "Gitea", "Forgejo"], 20], ["kinhin", ["ephemeral", "runners", "autoscale"], 230], ["jobs", ["macOS · Tart", "Linux · container", "Docker · host"], 440]].forEach(([title, items, x], i) => {
-    const b = frame(fd, "node " + title, x, 30, 180, 240, { r: 14, fill: P(K.code), stroke: i === 1 ? P(K.a1, 0.6) : BORDER() });
-    mono(b, title.toUpperCase(), 16, 16, { size: 12, color: i === 1 ? K.a1 : K.dim, weight: 500, ls: 10 });
-    items.forEach((s, j) => { oval(b, 16, 56 + j * 46, 8, 8, { fill: P(K.a1), name: "dot" }); mono(b, s, 34, 50 + j * 46, { size: 13.5, color: K.tx }); });
-  });
-  mono(f, "// WHAT YOU GET", M, 1800, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
-  const feats = [
-    ["Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin", K.a1], ["Clean every time", "Every job gets a fresh VM or container, deleted when it ends.", "Security", K.a1],
-    ["Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab from one pool.", "Runtimes & routing", K.a2], ["Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots", K.a1],
-    ["Launch videos from a config", "Narration, captions, music and a vertical cut on every release.", "Add videos", K.a2], ["Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install", K.a1],
-  ];
-  feats.forEach((fe, i) => featureCard(f, M + (i % 2) * 328, 1836 + Math.floor(i / 2) * 236, 312, 220, ...fe));
-  const sp = panel(f, "For agents", M, 2570, IW, 220, { r: 20 }); glow(sp, 540, 60, 400, K.a2, 0.22, "g");
+  chip(f, PILL, (W - (Math.ceil(PILL.length * 7.4) + 36)) / 2, 118, { dot: K.a1 });
+  text(f, "Every job in its own clean room,", 0, 172, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, name: "H1 a" });
+  text(f, "on your own machine.", 0, 234, { size: 48, weight: 700, ls: -4, w: W, align: "CENTER", lh: 62, color: K.a1, name: "H1 b" });
+  rich(f, INTRO, 94, 340, { size: 18, color: K.mut, lh: 28, w: 580, align: "CENTER" });
+  button(f, "Get started", 236, 470, { primary: true, w: 140, h: 50 }); button(f, "Why kinhin?", 392, 470, { w: 140, h: 50 });
+  const fy = installTerminal(f, M, 560, IW, 16) + 56;
+  const fd = fleetPanel(f, M, fy, IW), vy = fd.y + fd.height + 80, iy = vy + 690; // each section below starts from the one above it
+  mono(f, "// LAUNCH VIDEO", M, vy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  text(f, "Rebuilt from your repo, every release.", M, vy + 28, { size: 36, weight: 700, ls: -2.5, w: IW });
+  const v = panel(f, "Video", M, vy + 100, IW, 360, { r: 20, fill: P(K.code) });
+  laptop(v, 132, 54, 376, 240, "small"); playButton(v, 552, 272);
+  sponsoredBy(f, M, v.y + v.height + 24, IW); // 80 above the next section
+  const py = isolationIntro(f, M, iy, IW, 36, 16) + 24, wy = py + 458 + 80;
+  const id = panel(f, "Isolation diagram", M, py, IW, 458, { r: 12 });
+  isolation(id, IW / 2, 6, 1, false); isolationNote(id, 28, 388, 584);
+  mono(f, "// WHAT YOU GET", M, wy, { size: 12.5, color: K.a1, weight: 500, ls: 8 });
+  const end = features(f, M, wy + 36, 2, 312, 16, 16, 220, [
+    ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin"], ["clean", "Clean every time", "Every job gets a fresh VM or container, deleted when it ends.", "Security"],
+    ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
+    ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, Gitea, Forgejo and GitLab served from one fleet.", "Runtimes & routing"], ["screenshot", "Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots"],
+    ["video", "Launch videos from a config", "Narration, captions, music and a vertical cut on every release.", "Add videos"], ["menubar", "Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install"],
+  ]);
+  const sp = panel(f, "For agents", M, end + 80, IW, 220, { r: 20 }); glow(sp, 540, 60, 400, K.a2, 0.22, "g");
   mono(sp, "// FOR AGENTS", 32, 28, { size: 12.5, color: K.a2, weight: 500, ls: 8 });
   text(sp, "Every page is also markdown.", 32, 56, { size: 28, weight: 700, ls: -2, w: 560 });
   codeBlock(sp, 32, 112, 576, [["$ curl -H 'Accept: text/markdown' \\", "#EAEEF6"], ["    https://kinhin.dev/guide/quick-start", "#EAEEF6"]], { name: "curl" });
-  const ft = frame(f, "Footer", 0, 2850, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
+  const ft = frame(f, "Footer", 0, sp.y + sp.height + 60, W, 110, {}); line(ft, 0, 0, W, 1, BORDER(), "border");
   logoMark(ft, 58, 34, 32); text(ft, "kinhin", 94, 38, { size: 17, weight: 700 });
   mono(ft, "Apache-2.0 · Support · Used by · SupDesk", M, 76, { size: 12.5, color: K.dim });
-  return f;
+  f.resize(W, ft.y + ft.height); return f;
 }

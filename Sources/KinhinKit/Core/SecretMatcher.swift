@@ -42,13 +42,17 @@ enum SecretMatcher {
         return Occurrences(ranges: merged, partial: partial)
     }
 
-    /// `text` with each range (offsets from its start, ordered and disjoint) replaced by the mask.
-    static func masking(_ ranges: [Range<Int>], in text: ArraySlice<UInt8>) -> [UInt8] {
+    /// Stands for a secret until the redaction rules have run. Digits match every rule's value; the first one occurs
+    /// nowhere else in it, so text next to a marker can never make another one.
+    static let marker = "90142637185023641708253614072531"
+
+    /// `text` with each range (offsets from its start, ordered and disjoint) replaced by the marker.
+    static func marking(_ ranges: [Range<Int>], in text: ArraySlice<UInt8>) -> [UInt8] {
         var result: [UInt8] = []
         var copied = text.startIndex
         for range in ranges {
             result += text[copied..<text.startIndex + range.lowerBound]
-            result += Array(LogRedactor.mask.utf8)
+            result += Array(marker.utf8)
             copied = text.startIndex + range.upperBound
         }
         result += text[copied...]

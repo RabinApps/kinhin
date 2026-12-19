@@ -1,4 +1,13 @@
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
 import Darwin
+#endif
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
 import Foundation
 
 /// A local stand-in for an OTLP/HTTP collector: it accepts any POST (answering 200 with an empty protobuf response, which
@@ -182,7 +191,7 @@ public final class HTTP2PrefaceProbe: @unchecked Sendable {
 extension E2E {
     /// Whether something accepts TCP connections on 127.0.0.1:`port` right now (a bound listener, not an HTTP answer).
     public static func isListening(port: Int) -> Bool {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        let fd = socket(AF_INET, tcpSocketType, 0)
         guard fd >= 0 else { return false }
         defer { close(fd) }
         var address = sockaddr_in()

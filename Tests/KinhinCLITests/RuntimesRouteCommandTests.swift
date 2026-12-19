@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 // The route-editing subcommands must behave exactly like the pane's
@@ -36,7 +37,7 @@ final class RuntimesRouteCommandTests: XCTestCase {
 
     /// Read the on-disk runtimes section back through the editor's parser.
     private func routedSection() throws -> KinhinConfig.RuntimeConfig? {
-        try RuntimesConfigEditor.parsed(from: onDiskText())
+        try RuntimesConfigEditor.parsed(from: onDiskText(), host: .macOS())
     }
 
     // A minimal-but-valid config, mirroring the starter template, with the
@@ -73,7 +74,7 @@ final class RuntimesRouteCommandTests: XCTestCase {
 
     private func runRoute(_ tail: [String]) async throws {
         // The core receives the args *after* `runtimes route`.
-        try await RuntimesCommand.route(tail, configURL: configURL, notifyDaemon: false)
+        try await RuntimesCommand.route(tail, configURL: configURL, host: .macOS(), notifyDaemon: false)
     }
 
     // MARK: - add
@@ -171,7 +172,7 @@ final class RuntimesRouteCommandTests: XCTestCase {
         XCTAssertEqual(rc.routes.first?.runtime, .host)
         XCTAssertEqual(rc.routes.first?.consent, true)
         XCTAssertTrue(try onDiskText().contains("consent: true"))
-        XCTAssertTrue(try ConfigLoader.parse(onDiskText()).hostRoutesConfigured)
+        XCTAssertTrue(try ConfigLoader.parse(onDiskText(), host: .macOS()).hostRoutesConfigured)
     }
 
     func testAddHostRouteWithoutConsentIsRefused() async throws {

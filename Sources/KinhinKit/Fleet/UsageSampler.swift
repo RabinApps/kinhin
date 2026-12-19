@@ -23,6 +23,7 @@ final class UsageSampler: Sendable {
     }
 
     private let tart: TartControlling
+    private let ssh: SSHExecuting
     private let shell: ShellRunning
     private let hostProbe: HostUsageProbe
     private let tartMemoryMB: @Sendable () -> Int
@@ -36,7 +37,7 @@ final class UsageSampler: Sendable {
     private let state = Mutex(State())
 
     init(
-        tart: TartControlling, shell: ShellRunning, hostProbe: HostUsageProbe = HostUsageProbe(),
+        tart: TartControlling, ssh: SSHExecuting, shell: ShellRunning, hostProbe: HostUsageProbe = HostUsageProbe(),
         tartMemoryMB: @escaping @Sendable () -> Int, tartCPUCount: @escaping @Sendable () -> Int = { 1 },
         minInterval: Duration = .seconds(2),
         maxStale: Duration = .seconds(30),
@@ -45,6 +46,7 @@ final class UsageSampler: Sendable {
         }
     ) {
         self.tart = tart
+        self.ssh = ssh
         self.shell = shell
         self.hostProbe = hostProbe
         self.tartMemoryMB = tartMemoryMB
@@ -81,16 +83,16 @@ final class UsageSampler: Sendable {
     private func sample(records: [VMRecord]) async -> Snapshot {
         let now = ContinuousClock.now
         let live = records.filter { $0.phase.isActive }
-        let tartIDs = live.filter { $0.runtime == nil || $0.runtimeID == .tart }.map(\.id)
+        let tartRecords = live.filter { $0.runtime == nil || $0.runtimeID == .tart }
         let tools = Set(live.compactMap { Self.containerTool(for: $0.runtimeID) })
 
         var byInstance: [String: ResourceUsage] = [:]
-        if !tartIDs.isEmpty {
+        if !tartRecords.isEmpty {
             let shapes = live.reduce(into: [String: RuntimeCapacity.Budget]()) { result, record in
                 guard let cpus = record.cpus, let memoryGB = record.memoryGB else { return }
                 result[record.id] = .init(cpu: cpus, memoryGB: memoryGB)
             }
-            byInstance.merge(await tartUsage(names: tartIDs, shapes: shapes, now: now)) { $1 }
+            byInstance.merge(await tartUsage(records: tartRecords, shapes: shapes, now: now)) { $1 }
         }
         var seenContainers = Set<String>()
         for tool in tools {
@@ -139,12 +141,19 @@ final class UsageSampler: Sendable {
         }
     }
 
+    /// Decided by the record, not by trying: `tart exec` into a shared guest would sit out its limit on every sample.
+    private func guestMemoryMB(of record: VMRecord) async -> Int? {
+        guard record.sharesGuest else { return await tart.guestMemoryUsedMB(of: record.id) }
+        guard let ip = record.ip, !ip.isEmpty else { return nil }
+        return await TartController.guestMemoryUsedMB(of: record.id, ip: ip, ssh: ssh)
+    }
+
     private func tartUsage(
-        names: [String], shapes: [String: RuntimeCapacity.Budget], now: ContinuousClock.Instant
+        records: [VMRecord], shapes: [String: RuntimeCapacity.Budget], now: ContinuousClock.Instant
     ) async -> [String: ResourceUsage] {
         let samples: [String: ProcessSample]
         do {
-            samples = try await tart.processSamples(of: names)
+            samples = try await tart.processSamples(of: records.map(\.id))
         } catch {
             Log.warn("usage", "tart process stats unavailable: \(error.localizedDescription)")
             return [:]
@@ -161,7 +170,9 @@ final class UsageSampler: Sendable {
         // The host process maps all guest RAM, so ask the guest for its real use.
         var guestMB: [String: Int] = [:]
         await withTaskGroup(of: (String, Int?).self) { group in
-            for name in samples.keys { group.addTask { (name, await self.tart.guestMemoryUsedMB(of: name)) } }
+            for record in records where samples[record.id] != nil {
+                group.addTask { (record.id, await self.guestMemoryMB(of: record)) }
+            }
             for await (name, mb) in group { if let mb { guestMB[name] = mb } }
         }
         return state.withLock { state in

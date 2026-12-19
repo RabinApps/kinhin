@@ -35,6 +35,7 @@ description: Diagnose kinhin problems - jobs queued but no VMs, runner never reg
 | One account detached | A bad token detaches only that account, with the reason in `status`. Others keep serving. Fix the token. |
 | GitHub scale set: second job queued, VM has idle runners | Set `runners_per_vm: 1` and size the Tart pool for two VMs (`kinhin runtimes` shows `cap 2`); restart the daemon when no jobs run. See `docs/forges/github.md`. |
 | Config rejected, exit 3 | `kinhin config validate`. Usual causes: old top-level `repo:`/`gitea:`/`forgejo:` keys, `default: host`, `http://` on a self-hosted forge. |
+| Jobs lost `sudo` or `brew install` after upgrading to `v0.0.1-beta-10` with `runners_per_vm` above 1 | Jobs that share a VM now run as separate users. Set `runners_per_vm: 1` to give each job its own VM with `sudo`. |
 | Tart VMs refused: Softnet missing (`tart_softnet: true`, or `isolation:` unset or `strict`) | Install `softnet` and make the resolved binary setuid root (`chown root`, `chmod u+s`). Repeat after each `brew upgrade softnet`. |
 | First launch blocked (old or local build) | Right-click Open, or `xattr -cr /Applications/kinhin.app`. Official releases are notarized. |
 | Remote Mac keeps prompting for the Keychain | `security unlock-keychain ~/Library/Keychains/login.keychain-db`, enable auto-login, keep FileVault off. |

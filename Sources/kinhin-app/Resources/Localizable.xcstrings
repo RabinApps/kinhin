@@ -1438,49 +1438,49 @@
         }
       }
     },
-    "%@ can't run: tasks can't run in Docker. Set runtime to tart, container or sandboxed in config.yaml." : {
+    "%@ can't run: on a Mac, isolation strict doesn't allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml." : {
       "comment" : "Tasks page warning; %@ is a task name; the setting stays verbatim",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يمكن تشغيل %@: لا تعمل المهام في Docker. اضبط runtime على tart أو container أو sandboxed في config.yaml."
+            "value" : "لا يمكن تشغيل %@: على Mac لا يسمح isolation strict باستخدام Docker. اضبط runtime على tart أو container أو sandboxed، أو اضبط isolation على shared، في config.yaml."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kann nicht ausgeführt werden: Aufgaben laufen nicht in Docker. Setze runtime in config.yaml auf tart, container oder sandboxed."
+            "value" : "%@ kann nicht ausgeführt werden: Auf einem Mac erlaubt isolation strict kein Docker. Setze in config.yaml runtime auf tart, container oder sandboxed oder isolation auf shared."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no puede ejecutarse: las tareas no se ejecutan en Docker. Pon runtime en tart, container o sandboxed en config.yaml."
+            "value" : "%@ no puede ejecutarse: en un Mac, isolation strict no permite Docker. Pon runtime en tart, container o sandboxed, o isolation en shared, en config.yaml."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ne peut pas s’exécuter : les tâches ne s’exécutent pas dans Docker. Définissez runtime sur tart, container ou sandboxed dans config.yaml."
+            "value" : "%@ ne peut pas s’exécuter : sur un Mac, isolation strict n’autorise pas Docker. Définissez runtime sur tart, container ou sandboxed, ou isolation sur shared, dans config.yaml."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לא ניתן להריץ את %@: משימות לא רצות ב-Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed בקובץ config.yaml."
+            "value" : "לא ניתן להריץ את %@: ב-Mac,‏ isolation strict אינו מאפשר Docker. הגדירו את runtime ל-tart, ל-container או ל-sandboxed, או את isolation ל-shared, בקובץ config.yaml."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non può essere eseguita: le attività non vengono eseguite in Docker. Imposta runtime su tart, container o sandboxed in config.yaml."
+            "value" : "%@ non può essere eseguita: su un Mac, isolation strict non consente Docker. Imposta runtime su tart, container o sandboxed, oppure isolation su shared, in config.yaml."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ は実行できません。タスクは Docker では実行できません。config.yaml で runtime を tart、container、sandboxed のいずれかにしてください。"
+            "value" : "%@ は実行できません。Mac では isolation strict で Docker を使えません。config.yaml で runtime を tart、container、sandboxed のいずれかにするか、isolation を shared にしてください。"
           }
         }
       }
@@ -2380,6 +2380,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld 件失敗 · %2$lld 件未実行"
+          }
+        }
+      }
+    },
+    "%lld in Docker" : {
+      "comment" : "Tasks page tile; count of running tasks in Docker containers, shown after the other counts",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld في Docker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in Docker"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en Docker"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dans Docker"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ב-Docker"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in Docker"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker %lld"
           }
         }
       }
@@ -5101,12 +5148,6 @@
         }
       }
     },
-    "`strict_runners_per_vm` in config.yaml. Off by default." : {
-      "comment" : "Card in StrictRunnersCard"
-    },
-    "1 to 8. At 1, every job has a VM to itself." : {
-      "comment" : "Text in StrictRunnersCard"
-    },
     "1 tool found" : {
       "comment" : "Task check summary: the one tool the task names was found",
       "localizations" : {
@@ -5204,6 +5245,53 @@
         }
       }
     },
+    "A Docker task gets its secrets as files only. For Env, choose VM or Sandboxed." : {
+      "comment" : "Secrets card hint and Env tooltip when isolation is Docker",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتلقى مهمة Docker أسرارها كملفات فقط. لاستخدام Env، اختر «VM» أو «معزولة»."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Docker-Aufgabe erhält Geheimnisse nur als Dateien. Wähle für Env VM oder Sandbox."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea de Docker recibe sus secretos solo como archivos. Para usar Env, elige VM o En sandbox."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une tâche Docker reçoit ses secrets uniquement sous forme de fichiers. Pour Env, choisissez VM ou Bac à sable."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימת Docker מקבלת את הסודות שלה כקבצים בלבד. כדי להשתמש ב-Env, בחרו VM או ארגז חול."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’attività Docker riceve i segreti solo come file. Per Env, scegli VM o In sandbox."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker タスクはシークレットをファイルとしてのみ受け取ります。Env を使うには、VM かサンドボックスを選んでください。"
+          }
+        }
+      }
+    },
     "A fresh Apple container per run, deleted afterwards" : {
       "comment" : "RowLabel in TaskDetailView",
       "localizations" : {
@@ -5247,6 +5335,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行ごとに新しい Apple コンテナを作り、終了後に削除します"
+          }
+        }
+      }
+    },
+    "A fresh Docker container per run, deleted afterwards · shares its kernel" : {
+      "comment" : "RowLabel in TaskDetailView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية Docker جديدة لكل تشغيل، تُحذف بعده · تتشارك نواتها"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lauf ein neuer Docker-Container, danach gelöscht · teilt sich den Kernel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un contenedor Docker nuevo en cada ejecución, que se elimina después · comparte su kernel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nouveau conteneur Docker à chaque exécution, supprimé ensuite · partage son noyau"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר Docker חדש לכל הרצה, שנמחק לאחריה · חולק את הליבה שלו"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nuovo container Docker a ogni esecuzione, eliminato alla fine · condivide il kernel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとに新しい Docker コンテナを作り、終了後に削除します · カーネルは共有されます"
           }
         }
       }
@@ -5388,6 +5523,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行ごとに新しい Tart VM を作り、終了後に削除します"
+          }
+        }
+      }
+    },
+    "A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use." : {
+      "comment" : "HintText in NewTaskSheet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية Docker جديدة ومقيّدة لكل تشغيل، تُحذف بعد ذلك. وهي أضعف من VM لأنها تشارك حاوياتك الأخرى نواة Linux واحدة. يجب أن يكون Docker قيد التشغيل، وأن تحتوي الصورة على bash والأدوات التي يسردها الفحص. اترك الصورة فارغة لاستخدام صورة مشغّلات Docker لديك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein neuer, abgeschotteter Docker-Container pro Lauf, der danach gelöscht wird. Er schützt weniger als eine VM: Er teilt sich einen Linux-Kernel mit deinen anderen Containern. Docker muss laufen, und das Image braucht bash und die Tools, die die Prüfung auflistet. Ohne Angabe gilt das Image deiner Docker-Runner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un contenedor de Docker nuevo y restringido por ejecución, que se elimina después. Protege menos que una VM: comparte un kernel de Linux con tus otros contenedores. Docker debe estar en marcha, y la imagen necesita bash y las herramientas que enumera la comprobación. Deja la imagen vacía para usar la de tus runners de Docker."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un conteneur Docker neuf et verrouillé par exécution, supprimé ensuite. Il protège moins qu’une VM : il partage un noyau Linux avec vos autres conteneurs. Docker doit être lancé, et l’image doit contenir bash et les outils que la vérification liste. Laissez l’image vide pour utiliser celle de vos runners Docker."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר Docker חדש ונעול בכל ריצה, שנמחק לאחר מכן. הוא חלש יותר מ-VM: הוא חולק ליבת Linux אחת עם הקונטיינרים האחרים שלכם. Docker חייב לפעול, והאימג' צריך להכיל bash ואת הכלים שהבדיקה מפרטת. השאירו את האימג' ריק כדי להשתמש בזה של ה-runners של Docker."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un container Docker nuovo e blindato per esecuzione, eliminato dopo. Protegge meno di una VM: condivide un kernel Linux con gli altri tuoi container. Docker deve essere in esecuzione e l’immagine deve avere bash e gli strumenti elencati dalla verifica. Lascia vuota l’immagine per usare quella dei tuoi runner Docker."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行ごとに制限を強めた新しい Docker コンテナを作成し、後で削除します。ほかのコンテナと 1 つの Linux カーネルを共有するため、VM より保護は弱くなります。Docker が起動していて、イメージに bash とチェックに記載されたツールが含まれている必要があります。イメージを空欄にすると、Docker ランナーのイメージを使います。"
           }
         }
       }
@@ -5817,9 +5999,6 @@
           }
         }
       }
-    },
-    "Above 1, runners share one Tart VM as separate guest users. There is no VM boundary between those jobs, only a Unix user. Apple containers stay at 1." : {
-      "comment" : "HintText in StrictRunnersCard"
     },
     "Access token" : {
       "comment" : "HintText in ForgeCard"
@@ -15444,6 +15623,9 @@
         }
       }
     },
+    "Customize…" : {
+      "comment" : "Button in TaskGallerySheet"
+    },
     "Cut" : {
       "comment" : "Edit menu item",
       "localizations" : {
@@ -17376,6 +17558,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Docker (Linux)"
+          }
+        }
+      }
+    },
+    "Docker container" : {
+      "comment" : "Task runtime name: a Docker container",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاوية Docker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker-Container"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contenedor Docker"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conteneur Docker"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קונטיינר Docker"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "container Docker"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker コンテナ"
           }
         }
       }
@@ -21056,6 +21285,9 @@
         }
       }
     },
+    "Gallery…" : {
+      "comment" : "Button in TasksView"
+    },
     "Generic" : {
       "comment" : "Text in NewTaskSheet",
       "localizations" : {
@@ -21532,11 +21764,99 @@
         }
       }
     },
-    "Held at 1" : {
-      "comment" : "Chip in StrictRunnersCard"
+    "Held at 1: %@ can't share a strict VM, so every VM and container takes one job." : {
+      "comment" : "Fleet capacity; %@ is a list of accounts, each as name (forge)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّت على 1: لا يمكن لـ %@ مشاركة VM في وضع strict، لذلك تنفّذ كل VM وكل حاوية مهمة واحدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 begrenzt: %@ kann keine strict-VM teilen, daher übernimmt jede VM und jeder Container einen Job."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitado a 1: %@ no puede compartir una VM strict, así que cada VM y cada contenedor acepta un solo trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limité à 1 : %@ ne peut pas partager une VM strict, donc chaque VM et chaque conteneur prend un seul job."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוגבל ל-1: %@ לא יכול לחלוק VM במצב strict, ולכן כל VM וכל קונטיינר מקבל עבודה אחת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitato a 1: %@ non può condividere una VM strict, quindi ogni VM e ogni container esegue un solo job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 に制限中: %@ は strict VM を共有できないため、各 VM とコンテナが受け持つジョブは 1 つです。"
+          }
+        }
+      }
     },
-    "Held at 1: %@ can't share a VM, and one such account holds every strict VM to one runner." : {
-      "comment" : "Isolation page; %@ is a list of accounts, each as name (forge)"
+    "Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each." : {
+      "comment" : "Fleet capacity; Jobs per VM is above 1 but no VM here can be shared",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مثبّت على 1: لا يشارك وضع strict إلا أجهزة VM من macOS. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 1 begrenzt: strict teilt nur macOS-VMs. Linux-VMs und Container übernehmen je einen Job."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitado a 1: strict solo comparte las VM de macOS. Cada VM de Linux y cada contenedor acepta un solo trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מוגבל ל-1: במצב strict משותפות רק מכונות VM של macOS. כל VM של Linux וכל קונטיינר מקבל עבודה אחת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitato a 1: strict condivide solo le VM macOS. Ogni VM Linux e ogni container esegue un solo job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 に制限中: strict で共有されるのは macOS VM だけです。Linux VM とコンテナが受け持つジョブは 1 つずつです。"
+          }
+        }
+      }
     },
     "Help" : {
       "comment" : "Title of the Help menu in the menu bar",
@@ -24861,49 +25181,49 @@
         }
       }
     },
-    "isolation '%@' needs a VM, a microVM or the sandbox, and Docker containers share one kernel; the task was not run. Use runtime: tart or container" : {
-      "comment" : "Task error: %@ is the isolation name (strict, shared or sandboxed). Keep VM, Docker, runtime, tart and container verbatim.",
+    "isolation '%@' needs a VM, a microVM or the sandbox, and on a Mac all Docker containers share one VM; the task was not run. Use runtime: tart or container, or accept the shared kernel with isolation: shared" : {
+      "comment" : "Task error: %@ is the isolation name (strict, shared or sandboxed). Keep VM, Docker, runtime, tart, container and isolation: shared verbatim.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "العزل '%@' يحتاج إلى VM أو microVM أو بيئة معزولة، وحاويات Docker تتشارك نواة واحدة؛ لم تُشغّل المهمة. استخدم runtime: tart أو container"
+            "value" : "العزل '%@' يحتاج إلى VM أو microVM أو بيئة معزولة، وعلى Mac تتشارك كل حاويات Docker جهاز VM واحدًا؛ لم تُشغّل المهمة. استخدم runtime: tart أو container، أو اقبل النواة المشتركة باستخدام isolation: shared"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isolation '%@' braucht eine VM, eine microVM oder die Sandbox, und Docker-Container teilen sich einen Kernel; die Aufgabe wurde nicht ausgeführt. Verwende runtime: tart oder container"
+            "value" : "Isolation '%@' braucht eine VM, eine microVM oder die Sandbox, und auf einem Mac teilen sich alle Docker-Container eine VM; die Aufgabe wurde nicht ausgeführt. Verwende runtime: tart oder container oder akzeptiere den gemeinsamen Kernel mit isolation: shared"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "el aislamiento '%@' necesita una VM, una microVM o el sandbox, y los contenedores Docker comparten un kernel; la tarea no se ejecutó. Usa runtime: tart o container"
+            "value" : "el aislamiento '%@' necesita una VM, una microVM o el sandbox, y en un Mac todos los contenedores Docker comparten una VM; la tarea no se ejecutó. Usa runtime: tart o container, o acepta el kernel compartido con isolation: shared"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l’isolation '%@' a besoin d’une VM, d’une microVM ou du bac à sable, et les conteneurs Docker partagent un seul noyau ; la tâche n’a pas été exécutée. Utilisez runtime: tart ou container"
+            "value" : "l’isolation '%@' a besoin d’une VM, d’une microVM ou du bac à sable, et sur un Mac tous les conteneurs Docker partagent une seule VM ; la tâche n’a pas été exécutée. Utilisez runtime: tart ou container, ou acceptez le noyau partagé avec isolation: shared"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הבידוד '%@' דורש VM, microVM או ארגז חול, וקונטיינרים של Docker חולקים ליבה אחת; המשימה לא הורצה. השתמשו ב-runtime: tart או container"
+            "value" : "הבידוד '%@' דורש VM, microVM או ארגז חול, וב-Mac כל הקונטיינרים של Docker חולקים VM אחד; המשימה לא הורצה. השתמשו ב-runtime: tart או container, או קבלו את הליבה המשותפת עם isolation: shared"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l'isolamento '%@' richiede una VM, una microVM o la sandbox, e i container Docker condividono un solo kernel; l'attività non è stata eseguita. Usa runtime: tart o container"
+            "value" : "l'isolamento '%@' richiede una VM, una microVM o la sandbox, e su un Mac tutti i container Docker condividono una sola VM; l'attività non è stata eseguita. Usa runtime: tart o container, oppure accetta il kernel condiviso con isolation: shared"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分離 '%@' には VM、microVM、またはサンドボックスが必要です。また Docker コンテナは 1 つのカーネルを共有します。タスクは実行されませんでした。runtime: tart または container を使用してください"
+            "value" : "分離 '%@' には VM、microVM、またはサンドボックスが必要です。Mac ではすべての Docker コンテナが 1 つの VM を共有します。タスクは実行されませんでした。runtime: tart または container を使用するか、isolation: shared で共有カーネルを許容してください"
           }
         }
       }
@@ -25007,53 +25327,6 @@
     },
     "Isolation posture" : {
       "comment" : "Text in IsolationPaneView"
-    },
-    "it asks for runtime docker, and tasks do not run in Docker. Use tart, container or sandboxed" : {
-      "comment" : "Task check error: keep runtime docker, Docker, tart, container and sandboxed verbatim.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يطلب runtime docker، والمهام لا تعمل في Docker. استخدم tart أو container أو sandboxed"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "es verlangt runtime docker, und Aufgaben laufen nicht in Docker. Verwende tart, container oder sandboxed"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pide runtime docker y las tareas no se ejecutan en Docker. Usa tart, container o sandboxed"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "il demande runtime docker, et les tâches ne s’exécutent pas dans Docker. Utilisez tart, container ou sandboxed"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הוא דורש runtime docker, ומשימות אינן רצות ב-Docker. השתמשו ב-tart, container או sandboxed"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "richiede runtime docker e le attività non vengono eseguite in Docker. Usa tart, container o sandboxed"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "runtime docker を要求していますが、タスクは Docker では実行されません。tart、container、sandboxed のいずれかを使ってください"
-          }
-        }
-      }
     },
     "It is working on job %@." : {
       "comment" : "Spoken VM diagnosis; %@ is a job name",
@@ -25245,6 +25518,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VM あたりのジョブ数"
+          }
+        }
+      }
+    },
+    "Jobs share each strict macOS VM as separate guest users without sudo, with no VM boundary between them. Linux VMs and containers take one job each." : {
+      "comment" : "Fleet capacity; shown when Jobs per VM is above 1 under strict isolation",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتشارك المهام كل VM من macOS في وضع strict كمستخدمين ضيوف منفصلين بدون sudo، ولا توجد حدود VM بينها. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jobs teilen sich jede strict-macOS-VM als getrennte Gastbenutzer ohne sudo; zwischen ihnen gibt es keine VM-Grenze. Linux-VMs und Container übernehmen je einen Job."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los trabajos comparten cada VM strict de macOS como usuarios invitados separados sin sudo, sin una barrera de VM entre ellos. Cada VM de Linux y cada contenedor acepta un solo trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les jobs partagent chaque VM macOS strict en tant qu'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עבודות חולקות כל VM של macOS במצב strict כמשתמשי אורח נפרדים ללא sudo, בלי גבול VM ביניהן. כל VM של Linux וכל קונטיינר מקבל עבודה אחת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I job condividono ogni VM macOS strict come utenti guest separati senza sudo, senza un confine di VM tra loro. Ogni VM Linux e ogni container esegue un solo job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブは sudo を使えない別々のゲストユーザーとして各 strict macOS VM を共有し、ジョブ間に VM の境界はありません。Linux VM とコンテナが受け持つジョブは 1 つずつです。"
           }
         }
       }
@@ -32134,49 +32454,49 @@
         }
       }
     },
-    "No effect: every runner here is strict, one per VM." : {
+    "No effect: every runner here is strict." : {
       "comment" : "RowLabel in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "بلا تأثير: كل المشغّلات هنا strict، واحد لكل جهاز افتراضي."
+            "value" : "بلا تأثير: كل المشغّلات هنا strict."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ohne Wirkung: Alle Runner hier sind strict, einer pro VM."
+            "value" : "Ohne Wirkung: Alle Runner hier sind strict."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin efecto: aquí todos los runners son strict, uno por VM."
+            "value" : "Sin efecto: aquí todos los runners son strict."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sans effet : ici tous les runners sont strict, un par VM."
+            "value" : "Sans effet : ici tous les runners sont strict."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ללא השפעה: כל ה-runners כאן הם strict, אחד לכל VM."
+            "value" : "ללא השפעה: כל ה-runners כאן הם strict."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun effetto: qui tutti i runner sono strict, uno per VM."
+            "value" : "Nessun effetto: qui tutti i runner sono strict."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "効果なし: ここのランナーはすべて strict で、VM ごとに 1 つです。"
+            "value" : "効果なし: ここのランナーはすべて strict です。"
           }
         }
       }
@@ -35622,6 +35942,53 @@
     "on — runner VMs cannot reach each other or your LAN" : {
       "comment" : "Diagnostics isolation row detail"
     },
+    "on a Mac, isolation strict does not run tasks in Docker. Use runtime tart, container or sandboxed, or set isolation: shared" : {
+      "comment" : "Task check error: keep the setting names and values, and Docker, verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على Mac لا يشغّل isolation strict المهام في Docker. استخدم runtime tart أو container أو sandboxed، أو اضبط isolation: shared"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "auf einem Mac führt isolation strict keine Aufgaben in Docker aus. Verwende runtime tart, container oder sandboxed oder setze isolation: shared"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en un Mac, isolation strict no ejecuta tareas en Docker. Usa runtime tart, container o sandboxed, o pon isolation: shared"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sur un Mac, isolation strict n’exécute pas les tâches dans Docker. Utilisez runtime tart, container ou sandboxed, ou définissez isolation: shared"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ב-Mac,‏ isolation strict אינו מריץ משימות ב-Docker. השתמשו ב-runtime tart, container או sandboxed, או הגדירו isolation: shared"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su un Mac, isolation strict non esegue le attività in Docker. Usa runtime tart, container o sandboxed, oppure imposta isolation: shared"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac では isolation strict のタスクを Docker で実行しません。runtime tart、container、sandboxed のいずれかを使うか、isolation: shared を設定してください"
+          }
+        }
+      }
+    },
     "on for strict VMs only — other runner VMs share one network" : {
       "comment" : "Diagnostics isolation row detail",
       "localizations" : {
@@ -35763,49 +36130,49 @@
         }
       }
     },
-    "One runner per VM under strict" : {
+    "One runner per VM by default" : {
       "comment" : "Text in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مشغّل واحد لكل جهاز افتراضي في strict"
+            "value" : "مشغّل واحد لكل جهاز افتراضي تلقائيًا"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unter strict ein Runner pro VM"
+            "value" : "Standardmäßig ein Runner pro VM"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con strict, un runner por VM"
+            "value" : "Un runner por VM de forma predeterminada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un runner par VM en mode strict"
+            "value" : "Un runner par VM par défaut"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "runner אחד לכל VM במצב strict"
+            "value" : "runner אחד לכל VM כברירת מחדל"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con strict, un runner per VM"
+            "value" : "Un runner per VM per impostazione predefinita"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "strict では VM ごとにランナー 1 つ"
+            "value" : "デフォルトでは VM ごとにランナー 1 つ"
           }
         }
       }
@@ -35906,53 +36273,6 @@
     },
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
-    },
-    "Only partly tested against hostile jobs, and some attacks on the sandbox succeed." : {
-      "comment" : "Banner in IsolationView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختُبر جزئيًا فقط أمام المهام العدائية، وتنجح بعض الهجمات على البيئة المعزولة."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur teilweise gegen feindliche Jobs getestet, und einige Angriffe auf die Sandbox gelingen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probado solo en parte contra trabajos hostiles, y algunos ataques al sandbox tienen éxito."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testé en partie seulement contre des jobs hostiles, et certaines attaques contre le bac à sable réussissent."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "נבדק רק בחלקו מול עבודות עוינות, וחלק מההתקפות על ארגז החול מצליחות."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testato solo in parte contro job ostili, e alcuni attacchi alla sandbox riescono."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "悪意のあるジョブに対する検証は一部のみで、サンドボックスへの攻撃の一部は成功します。"
-          }
-        }
-      }
     },
     "Only two macOS VMs run at once" : {
       "comment" : "Text in IsolationView",
@@ -36861,53 +37181,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一部 — %lld 件を未対応のためスキップ"
-          }
-        }
-      }
-    },
-    "partly run — some attacks on the sandbox succeed (docs/isolation.md)" : {
-      "comment" : "Diagnostics isolation row detail",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نُفِّذ جزئيًا — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "teilweise ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ejecutada en parte: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "exécutée en partie — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הורצה חלקית — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "eseguita in parte — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一部のみ実行 — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
           }
         }
       }
@@ -39621,6 +39894,9 @@
         }
       }
     },
+    "Ready-made tasks. Customize one, then add it to your setup. Add the same one again with a new name." : {
+      "comment" : "HintText in TaskGalleryPage"
+    },
     "ready, waiting for a job" : {
       "comment" : "VoiceOver phase description",
       "localizations" : {
@@ -40564,6 +40840,9 @@
         }
       }
     },
+    "Remove sandbox users too?" : {
+      "comment" : "Reset sandbox confirmation title"
+    },
     "Remove secret" : {
       "comment" : ".help in TaskSecretsEditor",
       "localizations" : {
@@ -40610,6 +40889,12 @@
           }
         }
       }
+    },
+    "Remove the sandbox users?" : {
+      "comment" : "Settings → Sandbox uninstall confirmation title"
+    },
+    "Remove them" : {
+      "comment" : "Reset sandbox confirmation button"
     },
     "Remove variable" : {
       "comment" : ".help in TaskEnvironmentEditor",
@@ -40751,6 +41036,12 @@
           }
         }
       }
+    },
+    "Removes the kinhin sandbox users (_kinhinsb*) and their home directories. Asks for your administrator password." : {
+      "comment" : "HintText in SandboxCard"
+    },
+    "Removing the sandbox users…" : {
+      "comment" : "Settings → Sandbox uninstall progress line"
     },
     "Repair them in Terminal (one command):" : {
       "comment" : "Text in SandboxUserNotice",
@@ -42879,6 +43170,53 @@
         }
       }
     },
+    "run — some attacks on the sandbox succeed (docs/isolation.md)" : {
+      "comment" : "Diagnostics isolation row detail",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُفِّذ — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ejecutada: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "exécutée — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הורצה — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eseguita — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行済み — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
+          }
+        }
+      }
+    },
     "Run %@ next" : {
       "comment" : ".accessibilityLabel in FleetView",
       "localizations" : {
@@ -43737,12 +44075,6 @@
     "runners can read each other's credentials: %@" : {
       "comment" : "Diagnostics isolation row; %@ lists account names"
     },
-    "Runners per strict VM" : {
-      "comment" : "Card in StrictRunnersCard"
-    },
-    "Runners share each strict Tart VM. Those jobs share the guest's network, disk, memory and kernel." : {
-      "comment" : "StatusText in StrictRunnersCard"
-    },
     "running" : {
       "comment" : "VoiceOver state of a busy runtime lane",
       "localizations" : {
@@ -44322,6 +44654,9 @@
         }
       }
     },
+    "Sandbox" : {
+      "comment" : "Card in SandboxCard"
+    },
     "Sandbox (you)" : {
       "comment" : "Isolation badge: runs in the sandbox as your own macOS user",
       "localizations" : {
@@ -44421,6 +44756,9 @@
     },
     "Sandbox profile" : {
       "comment" : "Card in SandboxProfileCard"
+    },
+    "Sandbox uninstall failed: %@" : {
+      "comment" : "Sandbox uninstall status"
     },
     "Sandbox user" : {
       "comment" : "Isolation badge: runs in the sandbox as a separate macOS user",
@@ -44797,6 +45135,9 @@
           }
         }
       }
+    },
+    "Sandbox users removed" : {
+      "comment" : "Sandbox uninstall status"
     },
     "Sandboxed" : {
       "comment" : "Isolation badge: runs in the sandbox",
@@ -50125,6 +50466,9 @@
         }
       }
     },
+    "Task gallery" : {
+      "comment" : "SheetScaffold in TaskGallerySheet"
+    },
     "task store: %@" : {
       "comment" : "Task error: %@ is the task store failure reason",
       "localizations" : {
@@ -50657,6 +51001,53 @@
     "Test to %@ failed — %@" : {
       "comment" : "Settings → App → Alerts status; the webhook's name, then the reason"
     },
+    "Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed." : {
+      "comment" : "Banner in IsolationView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختُبر فعليًا أمام المهام العدائية. تنجح بعض الهجمات على البيئة المعزولة؛ والقيود المعروفة مُدرجة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live gegen feindliche Jobs getestet. Einige Angriffe auf die Sandbox gelingen; die bekannten Grenzen sind aufgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probado en vivo contra trabajos hostiles. Algunos ataques al sandbox tienen éxito; los límites conocidos están enumerados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testé en conditions réelles contre des jobs hostiles. Certaines attaques contre le bac à sable réussissent ; les limites connues sont répertoriées."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נבדק בפועל מול עבודות עוינות. חלק מההתקפות על ארגז החול מצליחות; המגבלות הידועות מפורטות."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testato dal vivo contro job ostili. Alcuni attacchi alla sandbox riescono; i limiti noti sono elencati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悪意のあるジョブに対して実際に検証済みです。サンドボックスへの攻撃の一部は成功します。既知の制限は記載されています。"
+          }
+        }
+      }
+    },
     "That token didn't work — %@\nIt needs — %@" : {
       "comment" : "Forge card status; first is the forge's error, second what the token needs",
       "localizations" : {
@@ -50704,102 +51095,17 @@
         }
       }
     },
+    "The \"Everything\" scope also removes the kinhin sandbox users (_kinhinsb*) and their home directories. This cannot be undone." : {
+      "comment" : "Reset sandbox confirmation body"
+    },
     "The add form is hidden until config.yaml loads." : {
       "comment" : "HintText in MoreAccountsCard"
     },
-    "The app never runs sudo. `kinhin sandbox status` also checks that sudo lets you run as them." : {
-      "comment" : "HintText in SandboxUsersCard",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يشغّل التطبيق sudo أبداً. يتحقق `kinhin sandbox status` أيضاً من أن sudo يسمح لك بالتشغيل باسمهم."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die App führt nie sudo aus. `kinhin sandbox status` prüft auch, ob sudo dich als diese Benutzer ausführen lässt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app nunca ejecuta sudo. `kinhin sandbox status` comprueba además que sudo te permita ejecutar como ellos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app n’exécute jamais sudo. `kinhin sandbox status` vérifie aussi que sudo vous laisse exécuter en leur nom."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "האפליקציה לעולם לא מריצה sudo. `kinhin sandbox status` בודק גם ש-sudo מאפשר לך להריץ בשמם."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app non esegue mai sudo. `kinhin sandbox status` controlla anche che sudo ti consenta di eseguire a loro nome."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリは sudo を実行しません。`kinhin sandbox status` は、sudo でこれらのユーザとして実行できるかも確認します。"
-          }
-        }
-      }
+    "The app does not install them. Run these commands yourself." : {
+      "comment" : "HintText in SandboxUsersCard"
     },
-    "The app never runs sudo. Run these commands yourself." : {
-      "comment" : "HintText in SandboxUsersCard",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يشغّل التطبيق sudo أبداً. شغّل هذه الأوامر بنفسك."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die App führt nie sudo aus. Führe diese Befehle selbst aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app nunca ejecuta sudo. Ejecuta estos comandos tú mismo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app n’exécute jamais sudo. Exécutez vous-même ces commandes."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "האפליקציה לעולם לא מריצה sudo. הרץ את הפקודות האלה בעצמך."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app non esegue mai sudo. Esegui tu questi comandi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリは sudo を実行しません。これらのコマンドは自分で実行してください。"
-          }
-        }
-      }
+    "The app does not install them. Settings → Sandbox can remove them." : {
+      "comment" : "HintText in SandboxUsersCard"
     },
     "The background daemon is still starting. Reopen kinhin in a minute." : {
       "comment" : "Status line when the daemon hasn't answered after a wait; no in-process engine is started",
@@ -53974,6 +54280,9 @@
         }
       }
     },
+    "This removes the kinhin sandbox users (_kinhinsb*), their home directories and their sudoers rule. Strict sandboxed tasks need them until `kinhin sandbox setup` runs again. This cannot be undone." : {
+      "comment" : "Settings → Sandbox uninstall confirmation body"
+    },
     "This replaces the base image with a fresh one that has only the runner agents. It can take 10–30 minutes and downloads a lot. Per-repo images with toolchains are baked separately, when a job needs them." : {
       "comment" : "Rebuild-image confirmation body",
       "localizations" : {
@@ -55161,6 +55470,9 @@
         }
       }
     },
+    "Uninstall sandbox" : {
+      "comment" : "Button in SandboxCard"
+    },
     "Uninstalling the daemon…" : {
       "comment" : "Settings → App daemon progress line",
       "localizations" : {
@@ -55499,49 +55811,49 @@
         }
       }
     },
-    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
+    "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it." : {
       "comment" : "HintText in IsolationView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عدم الضبط يعني strict: يخدم كل جهاز أو حاوية مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
+            "value" : "عدم الضبط يعني strict: ينفّذ كل مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicht gesetzt bedeutet strict: Jede Runner-VM oder jeder Runner-Container bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
+            "value" : "Nicht gesetzt bedeutet strict: Jeder Runner bearbeitet einen Job, egal woher er kommt. Bei einem Konto mit vielen Repositorys kann nur sein eigenes `isolation:` oder das auf oberster Ebene das lockern."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin definir significa strict: cada VM o contenedor de runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
+            "value" : "Sin definir significa strict: cada runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non défini signifie strict : chaque VM ou conteneur de runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
+            "value" : "Non défini signifie strict : chaque runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "כשלא מוגדר, המצב הוא strict: כל VM או קונטיינר של runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
+            "value" : "כשלא מוגדר, המצב הוא strict: כל runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se non impostato vale strict: ogni VM o container di runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
+            "value" : "Se non impostato vale strict: ogni runner esegue un solo job, qualunque sia la sua origine. Per un account con molti repository, solo il suo `isolation:` o quello al livello principale può allentarlo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未設定は strict を意味します。各ランナー VM またはコンテナは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
+            "value" : "未設定は strict を意味します。各ランナーは、出どころに関係なく 1 つのジョブを処理します。多数のリポジトリを持つアカウントでは、そのアカウント自身か最上位の `isolation:` だけが緩和できます。"
           }
         }
       }

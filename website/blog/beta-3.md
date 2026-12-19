@@ -1,4 +1,5 @@
 ---
+date: "2026-10-24"
 title: "Beta 3: updates that install themselves, restarts that leave your jobs alone, and seven new languages"
 description: The third public beta of kinhin, the mindful CI for your Mac. What is new in beta 3, what has been run, what has not, and where I need your help.
 sidebar: false

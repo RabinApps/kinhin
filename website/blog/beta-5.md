@@ -1,4 +1,5 @@
 ---
+date: "2026-11-03"
 title: "Beta 5: Apple container pools, Docker inside containers, and x86_64 runners"
 description: The fifth public beta of kinhin, the mindful CI for your Mac. What is new in beta 5, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false

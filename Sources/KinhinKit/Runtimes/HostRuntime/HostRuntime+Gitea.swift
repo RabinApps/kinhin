@@ -18,13 +18,16 @@ extension HostRuntime {
         let workDir = workDirectory(for: name)
         let bin = RunnerBootstrap.shellQuote(giteaRunnerBinary.path)
         let labelList = Self.hostLabels(labels).joined(separator: ",")
-        var blocks = ""
+        // Every runner registers before any daemon starts. A started daemon runs job code as this same Mac user, and
+        // `register` takes the token in its argv, which `ps` shows to that job code while a later runner registers.
+        var registrations = ""
+        var starts = ""
         for index in 1...count {
             let runnerName = count == 1 ? name : "\(name)-r\(index)"
             let dir = workDir.appendingPathComponent("gitea-\(index)", isDirectory: true)
             let quotedDir = RunnerBootstrap.shellQuote(dir.path)
             let quotedWork = RunnerBootstrap.shellQuote(dir.appendingPathComponent("work").path)
-            blocks += """
+            registrations += """
                 # Gitea runner \(index) of \(count)
                 mkdir -p \(quotedDir)
                 cd \(quotedDir)
@@ -35,6 +38,10 @@ extension HostRuntime {
                   --token \(RunnerBootstrap.shellQuote(token)) \\
                   --name \(RunnerBootstrap.shellQuote(runnerName)) \\
                   --labels \(RunnerBootstrap.shellQuote(labelList)) >/dev/null
+
+                """
+            starts += """
+                cd \(quotedDir)
                 nohup \(bin) -c config.yaml daemon > daemon.log 2>&1 < /dev/null &
                 echo $! > daemon.pid
 
@@ -43,7 +50,7 @@ extension HostRuntime {
         return """
             set -euo pipefail
 
-            \(blocks)echo "\(count) gitea runner(s) started on the host"
+            \(registrations)\(starts)echo "\(count) gitea runner(s) started on the host"
             """
     }
 

@@ -10,6 +10,8 @@ test.describe('touch', () => {
     await copy.scrollIntoViewIfNeeded()
     expect(await copy.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
     expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(34)
+    // It lies on top of the code, which must not show through.
+    expect(await copy.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/^rgb\(/)
   })
 
   test('header controls and menu links are at least 44px tall', async ({ page }) => {

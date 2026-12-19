@@ -18,11 +18,10 @@ struct IsolationView: View {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
                     Banner(
-                        "Only partly tested against hostile jobs, and some attacks on the sandbox succeed.",
+                        "Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed.",
                         kind: .warn)
                     levels
                     jobs
-                    StrictRunnersCard(model: model)
                     if !model.accounts.isEmpty { accounts }
                     SandboxProfileCard(model: model)
                     cache
@@ -58,7 +57,7 @@ struct IsolationView: View {
                     summary: Text("A fresh Tart VM or Apple container. The default, `isolation: strict`."),
                     yes: [
                         Text("Own kernel, disk and processes"),
-                        Text("One runner per VM under strict"),
+                        Text("One runner per VM by default"),
                         Text("Tart VMs boot behind Softnet"),
                     ],
                     no: [Text("Apple containers can reach your LAN"), Text("Only two macOS VMs run at once")])
@@ -122,7 +121,7 @@ struct IsolationView: View {
                 }
                 runnerSandbox
                 HintText(
-                    "Unset means strict: each runner VM or container serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
+                    "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it."
                 )
                 HintText(
                     "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
@@ -181,7 +180,7 @@ struct IsolationView: View {
                 RowLabel(
                     "`runner_sandbox`",
                     detail: model.runnerSandboxIdle
-                        ? "No effect: every runner here is strict, one per VM."
+                        ? "No effect: every runner here is strict."
                         : "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
             },
             trailing: {

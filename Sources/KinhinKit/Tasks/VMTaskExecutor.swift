@@ -1,9 +1,10 @@
 import Foundation
 
-/// Runs a task in a fresh Tart VM (macOS or Linux, `runtime: tart`, the default) or Apple container
-/// (`runtime: container`), destroyed afterwards. Instances are built by the same runtime layer as CI runners:
-/// `TartRuntime` (clone, boot, pinned SSH host key; Softnet required under `isolation: strict`) and
-/// `AppleContainerRuntime` (hardened, on a network of its own, under `strict`).
+/// Runs a task in a fresh Tart VM (macOS or Linux, `runtime: tart`, the default), Apple container
+/// (`runtime: container`) or Docker container (`runtime: docker`), destroyed afterwards. Instances are built by the same
+/// runtime layer as CI runners: `TartRuntime` (clone, boot, pinned SSH host key; Softnet required under
+/// `isolation: strict`), `AppleContainerRuntime` (hardened, on a network of its own, under `strict`) and `DockerRuntime`
+/// (always hardened and behind the firewall, since it has no kernel of its own).
 ///
 /// A VM cannot enforce a host allow-list, so a task with `network:` is refused. Everything the task is given
 /// (command, variables, secrets) reaches the guest on stdin, never in an argv. No host directory is shared with it.
@@ -20,6 +21,10 @@ public struct VMTaskExecutor: TaskExecutor {
         var slotPollInterval: Duration
         /// Nil finds the `container` CLI.
         var containerPath: String?
+        /// Nil finds the `docker` CLI.
+        var dockerPath: String?
+        /// Whether `strict` refuses Docker here.
+        var isMacOSHost = HostPlatform.hasMacRuntimes
 
         static func live(shell: any ShellRunning) -> Environment {
             Environment(
@@ -60,9 +65,11 @@ public struct VMTaskExecutor: TaskExecutor {
         await sweepLeftovers()
         let name = "\(Self.namePrefix)\(ToolchainCacheLayers.safeName(request.runID))-\(request.attempt)"
         let guest =
-            task.runtime == .container
-            ? try containerGuest(task, name: name, config: config)
-            : try await tartGuest(task, name: name, config: config)
+            switch task.runtime {
+            case .container: try appleContainerGuest(task, name: name, config: config)
+            case .docker: try dockerGuest(task, name: name, config: config)
+            default: try await tartGuest(task, name: name, config: config)
+            }
         return try await boot(guest, request: request)
     }
 
@@ -107,6 +114,9 @@ public struct VMTaskExecutor: TaskExecutor {
             return AppleContainerRuntime(
                 shell: environment.shell, image: "", cpus: 1, memoryGB: 1, platform: .arm64,
                 binPath: environment.containerPath)
+        }
+        if id == .docker {
+            return DockerRuntime(shell: environment.shell, image: "", binPath: environment.dockerPath)
         }
         let config = try environment.config()
         return TartRuntime(
@@ -177,29 +187,61 @@ public struct VMTaskExecutor: TaskExecutor {
             })
     }
 
-    private func containerGuest(_ task: TaskDefinition, name: String, config: KinhinConfig) throws -> TaskGuest {
+    private func appleContainerGuest(_ task: TaskDefinition, name: String, config: KinhinConfig) throws -> TaskGuest {
         let pool = config.container?.enabledPools.first
-        let image = task.image ?? pool?.image ?? "kinhin-ci-linux"
-        guard !image.hasPrefix("-"), !image.contains(where: \.isWhitespace) else {
-            throw TaskError.runtime(.invalidImageReference(image: image))
-        }
+        let image = try Self.imageReference(task.image ?? pool?.image)
         let cpus = pool?.cpus ?? KinhinConfig.ContainerConfig.defaultCPUs
         let memoryGB = pool?.memoryGB ?? KinhinConfig.ContainerConfig.defaultMemoryGB
-        let shell = environment.shell
         let runtime = AppleContainerRuntime(
-            shell: shell, image: image, cpus: cpus, memoryGB: memoryGB, platform: pool?.platform ?? .arm64,
+            shell: environment.shell, image: image, cpus: cpus, memoryGB: memoryGB, platform: pool?.platform ?? .arm64,
             binPath: environment.containerPath)
-        let cli = runtime.cli
+        return containerGuest(
+            name: name, image: image, runtime: runtime, cli: runtime.cli, isolation: Self.policy(for: task),
+            bootTimeout: config.vmBootTimeout,
+            total: try capacity(cpu: cpus, memoryGB: memoryGB, runtime: .appleContainer, config: config),
+            counts: { _ in true })
+    }
+
+    /// Hardened under `shared` too: a Docker container has no kernel of its own to fall back on.
+    private func dockerGuest(_ task: TaskDefinition, name: String, config: KinhinConfig) throws -> TaskGuest {
+        let docker = config.docker
+        let image = try Self.imageReference(task.image ?? docker?.image)
+        let cpus = docker?.cpus ?? KinhinConfig.DockerForgeConfig.defaultCPUs
+        let memoryGB = docker?.memoryGB ?? KinhinConfig.DockerForgeConfig.defaultMemoryGB
+        var runtime = DockerRuntime(
+            shell: environment.shell, image: image, cpus: cpus, memoryGB: memoryGB,
+            platform: docker?.platform ?? .native, binPath: environment.dockerPath)
+        runtime.isMacOSHost = environment.isMacOSHost
+        runtime.hardensSharedTask = task.isolation == .shared
+        return containerGuest(
+            name: name, image: image, runtime: runtime, cli: runtime.cli, isolation: .make(.strict, explicit: true),
+            bootTimeout: config.vmBootTimeout,
+            total: try capacity(cpu: cpus, memoryGB: memoryGB, runtime: .docker, config: config),
+            // Docker runs your own databases and services too; those are not instances kinhin makes room for.
+            counts: { $0.hasPrefix(Self.namePrefix) || InstanceNaming.isOurs($0) })
+    }
+
+    private static func imageReference(_ configured: String?) throws -> String {
+        let image = configured ?? "kinhin-ci-linux"
+        guard !image.isEmpty, !image.hasPrefix("-"), !image.contains(where: \.isWhitespace) else {
+            throw TaskError.runtime(.invalidImageReference(image: image))
+        }
+        return image
+    }
+
+    private func containerGuest(
+        name: String, image: String, runtime: any Runtime, cli: LinuxContainerCLI, isolation: IsolationPolicy,
+        bootTimeout: Int, total: Int, counts: @escaping @Sendable (String) -> Bool
+    ) -> TaskGuest {
+        let shell = environment.shell
         return TaskGuest(
             name: name, runtime: runtime,
-            route: RepoRoute(
-                repo: "", image: image, ephemeral: true, bootTimeout: config.vmBootTimeout,
-                isolation: Self.policy(for: task)),
-            limits: TaskSlotLimits(
-                total: try capacity(cpu: cpus, memoryGB: memoryGB, runtime: .appleContainer, config: config),
-                isMacOS: false),
+            route: RepoRoute(repo: "", image: image, ephemeral: true, bootTimeout: bootTimeout, isolation: isolation),
+            limits: TaskSlotLimits(total: total, isMacOS: false),
             running: {
-                try await cli.containerIDs(all: false).map { TaskSlotOccupant(name: $0, isMacOS: false) }
+                try await cli.containerIDs(all: false).filter(counts).map {
+                    TaskSlotOccupant(name: $0, isMacOS: false)
+                }
             },
             stream: { _, script, onOutput in
                 try await shell.run(

@@ -11,25 +11,82 @@ Contributor conventions (layout, style, error handling, formatting) are in [CONT
 A fleet runs on a Mac. The app or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket. The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
 
 ```mermaid
----
-config:
-  layout: dagre
----
 flowchart LR
-    operator["Menu bar app or CLI"] -- commands --> frontend["App backend / CLI dispatch"]
-    frontend -- "in-process mode" --> engine["FleetEngine"]
-    frontend -- "daemon mode: Unix-socket RPC" --> daemon["kinhin daemon"]
-    daemon -- dispatches RPC --> engine
-    capacity["Mac capacity<br>CPU, memory, disk"] -- limits --> engine
-    adapters["Forge adapters / scale-set listener"] -- queue demand and runner state --> engine
-    adapters <-- API requests, events, runner state --> forge["CI provider APIs"]
-    engine -- provision, bootstrap, teardown --> runtimes["Runtime pools<br>Tart, Apple container, Docker, host"]
-    runtimes -- start --> runners["Runner instances"]
-    forge -- dispatches jobs --> runners
-    runners -- job results --> forge
+  %% kinhin: view=flat title="The fleet engine on your Mac turns queued jobs into runners"
+  subgraph providers["CI providers"]
+    forge["CI provider APIs"]
+  end
+  subgraph mac["Your Mac"]
+    operator["Menu bar app or CLI"]
+    daemon["kinhin daemon<br>optional"]
+    engine["FleetEngine"]
+    capacity["Mac capacity<br>CPU, memory, disk"]
+    adapters["Forge adapters<br>scale-set listener"]
+    runners["Runner instances<br>Tart, Apple container,<br>Docker, host"]
+  end
+  operator -- "in process" --> engine
+  operator -- "Unix socket" --> daemon
+  daemon --> engine
+  capacity -- limits --> engine
+  forge <-- "queue and runner state" --> adapters
+  adapters --> engine
+  engine -- "start and remove" --> runners
+  forge <-- "jobs and results" --> runners
+  %% kinhin: providers role=forge
+  %% kinhin: forge role=forge
+  %% kinhin: mac role=host
+  %% kinhin: operator role=kinhin icon=terminal
+  %% kinhin: daemon role=kinhin icon=clock
+  %% kinhin: engine role=kinhin icon=gear
+  %% kinhin: adapters role=kinhin icon=cloud
+  %% kinhin: capacity role=host icon=chip
+  %% kinhin: runners role=host icon=play
 ```
 
 Job completion is observed through provider runner state or events; runners do not report completion directly to `FleetEngine`. The engine reconciles demand and runtime state, and removes ephemeral instances when their runners finish. Beside the reconcile loop, the healing agent (`Fleet/Healing/`) runs its own loop: it turns alerts, records, the spawn backoff and the setup checks into signals and applies fixes from a closed allowlist by tier. [Scaling details](scaling.md) · [Runtime and routing details](runtimes.md) · [Security model](security.md) · [The healing agent](healing.md).
+
+### CI jobs, tasks and isolation together
+
+The same daemon runs CI runners and [tasks](tasks.md). Both draw on one capacity budget, and both run in an isolation tier. The forge decides when a CI job runs; a schedule or `kinhin task run` decides when a task runs. A task's `isolation` and `runtime` settings pick its tier. kinhin never falls back to a weaker tier: if it cannot give a job or task the tier it asks for, the run fails and says why. On a Linux host there are no Tart VMs, so the tiers are Docker, the bubblewrap sandbox and the host.
+
+```mermaid
+flowchart LR
+  %% kinhin: view=flat title="CI jobs and tasks share one daemon, one capacity budget and the isolation tiers"
+  subgraph providers["CI providers"]
+    forge["Forge APIs and job queues"]
+  end
+  subgraph host["Your Mac or Linux host"]
+    daemon["kinhin daemon<br>FleetEngine and task scheduler"]
+    budget["Capacity budget<br>instances shared by CI and tasks"]
+    adapters["Forge adapters<br>CI jobs"]
+    task["Task run<br>scheduled or ad hoc"]
+    subgraph tiers["Isolation tiers"]
+      vm["Fresh VM<br>Tart, strict by default (Mac)"]
+      container["Fresh container<br>Apple container or Docker"]
+      sandbox["Task sandbox<br>sandbox user, Seatbelt or bubblewrap"]
+      direct["Host directly<br>isolation: none"]
+    end
+  end
+  forge <-- "jobs and results" --> adapters
+  adapters --> daemon
+  daemon -- "start and remove CI runners" --> tiers
+  daemon -- "run" --> task
+  task -- "isolation and runtime pick the tier" --> tiers
+  budget -- limits --> daemon
+  %% kinhin: providers role=forge
+  %% kinhin: forge role=forge
+  %% kinhin: host role=host
+  %% kinhin: daemon role=kinhin icon=gear
+  %% kinhin: budget role=host icon=chip
+  %% kinhin: adapters role=kinhin icon=cloud
+  %% kinhin: task role=kinhin icon=clock
+  %% kinhin: vm role=host icon=box
+  %% kinhin: container role=host icon=box
+  %% kinhin: sandbox role=host icon=terminal
+  %% kinhin: direct role=host icon=play
+```
+
+The [isolation guide](isolation.md) covers what each tier protects against, and [the task sandbox](isolation.md#tier-b-the-task-sandbox) describes the sandbox tier. [Where a task runs](tasks.md#where-a-task-runs) covers the choice for each task. The [CI section](#ci) lists the workflows that test kinhin itself.
 
 ## Low-level systems
 
@@ -41,31 +98,36 @@ config:
   layout: dagre
 ---
 flowchart TB
- subgraph providers["External CI providers"]
+    %% kinhin: view=flat title="Inside the control plane"
+    subgraph providers["CI providers"]
         apis["Forge APIs and message services"]
         scheduling["Job scheduling"]
-  end
- subgraph kinhin["kinhin control plane"]
+    end
+    subgraph kinhin["kinhin control plane"]
         adapters["Forge adapters / scale-set listener"]
         lifecycle["Instance lifecycle"]
-        scale["Autoscale within capacity"]
-        route["Route jobs to pools"]
+        route["Route and scale<br>jobs to pools, within capacity"]
         reconcile["Reconcile demand"]
-        runtimes["Tart, Apple container,<br>Docker, Host"]
-        runtimeProtocol["Runtime protocol"]
-  end
+        runtimeProtocol["Runtime protocol<br>Tart, Apple container, Docker, Host"]
+    end
     apis --> scheduling
     reconcile --> route
-    route --> scale
-    scale --> lifecycle
-    runtimeProtocol --> runtimes
+    route --> lifecycle
     adapters <-- demand queries, responses, and events --> reconcile
-    lifecycle -- "registration-token / JIT-config request" --> adapters
-    adapters -- registration material --> lifecycle
+    adapters <-- "registration-token / JIT-config request and reply" --> lifecycle
     lifecycle -- provision, bootstrap, teardown --> runtimeProtocol
-    adapters <-- API calls, queue responses, events --> apis
-    scheduling -- dispatches job --> runners["Runner instance / job environment"]
-    runners -- job result and runner state --> scheduling
+    apis <-- API calls, queue responses, events --> adapters
+    scheduling <-- "jobs out, results and runner state back" --> runners["Runner instance / job environment"]
+    %% kinhin: providers role=forge
+    %% kinhin: apis role=forge icon=cloud
+    %% kinhin: scheduling role=forge icon=queue
+    %% kinhin: kinhin role=kinhin
+    %% kinhin: adapters role=kinhin icon=cloud
+    %% kinhin: reconcile role=kinhin icon=queue
+    %% kinhin: route role=kinhin icon=chip
+    %% kinhin: lifecycle role=kinhin icon=clock
+    %% kinhin: runtimeProtocol role=kinhin icon=box
+    %% kinhin: runners role=host icon=play
 ```
 
 The runtime protocol keeps the fleet independent of whether a job uses a VM, container, Docker instance, or host process. The CI provider schedules work to registered runners; the engine learns runner state and job completion through the provider API or scale-set event flow.
@@ -78,6 +140,7 @@ captures store screenshots on a macOS runner. CI runs both, and the video CI add
 
 ```mermaid
 flowchart LR
+    %% kinhin: view=flat title="The video and screenshot pipelines"
     cli["kinhin video / kinhin mobile"] --> runner["VideoRunner<br>container or Docker"]
     cli --> scaffold["MobileScaffold<br>writes fastlane files"]
     runner --> image["Video image<br>Motion Canvas, Chromium, ffmpeg"]
@@ -87,6 +150,14 @@ flowchart LR
     image --> videos["Videos in out/"]
     lane --> shots["Screenshot PNGs"]
     shots -. "props.screens" .-> image
+    %% kinhin: cli role=kinhin icon=terminal
+    %% kinhin: runner role=kinhin icon=play
+    %% kinhin: scaffold role=kinhin icon=file
+    %% kinhin: image role=docker icon=box
+    %% kinhin: lane role=host icon=phone
+    %% kinhin: ci role=forge icon=cloud
+    %% kinhin: videos role=host icon=film
+    %% kinhin: shots role=host icon=image
 ```
 
 - [Videos](architecture-videos.md): the capture and render halves, the build steps, the CI job graph, and verification.
@@ -101,7 +172,7 @@ The host, daemon, and engine form the control plane; forge services and runner e
 | ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App / CLI ↔ daemon        | Fleet commands and status over Unix-socket RPC                     | The socket is restricted to the current user. Any process running as that user can control the daemon; this is not a boundary against same-user malware.                                                                              |
 | Engine ↔ forge            | API requests, queue/runner state, and runner-registration material | Forge tokens are loaded from Keychain storage; forge API transport and opt-in plain-HTTP exceptions are detailed in [security](security.md). Registration material is delivered to the selected runner environment.                   |
-| Host ↔ runner environment | Provisioning, bootstrap scripts, and job execution                 | Tart uses per-instance SSH host-key pinning when guest-agent rotation succeeds; failed pinning falls back to unverified SSH. Containers use their runtime's local execution path. See the [security guide](security.md#known-limits). |
+| Host ↔ runner environment | Provisioning, bootstrap scripts, and job execution                 | Tart uses per-instance SSH host-key pinning when guest-agent rotation succeeds; failed pinning falls back to unverified SSH. In a macOS guest with several runners the guest agent is then turned off, and only SSH remains. Containers use their runtime's local execution path. See the [security guide](security.md#known-limits). |
 | Job ↔ host resources      | Job code, mounted cache, runtime capabilities                      | Tart and container isolation differ; host mode runs code directly on the Mac, and shared cache is writable when enabled. Choose a runtime and cache policy for the trust level of the repository.                                     |
 
 Passing fake-based unit tests does not establish live provider compatibility or prove a runtime's isolation boundary. See the [README](../README.md) and [security guide](security.md) for current test coverage, limitations, and safer settings.
@@ -191,7 +262,9 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 
 ## Tests
 
-`swift test` runs about 3,100 tests across three targets, all against fakes — no VMs or network required:
+<!-- docs-sync:begin test-count -->
+`swift test` runs 6613 test methods (6492 XCTest + 121 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+<!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):
   - `Core`: shell, SSH executor, Keychain failure reporting, log redaction, error categories
@@ -210,15 +283,30 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
   selection, Fleet-tab buttons, launch-mode and login persistence), update menu states, update preferences,
   SwiftUI form models, App Intents through the bridge.
 
-These tests use fakes and stubbed HTTP; they do not exercise live forge servers, boot real VMs/containers, or validate isolation against hostile jobs. The [README's beta notice](../README.md) (GitHub with Tart and apple/container is live-tested; everything else is not) and [security guide](security.md) distinguish tested paths from known limitations.
+**Hostile suites** (files named `*Hostile*Tests.swift`) cover bad input, parser/state tampering, redaction, and isolation boundaries. Most run with fakes/stubs. Live hostile suites boot real VMs/containers and are skipped unless their environment variables are set:
+- `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies process isolation between the runners of a strict VM (a sibling's files, keychain, environment, processes and shared memory, `su`/`sudo`, Tart's guest agent, and clean-up of a finished runner).
+- `RunnerUsersLinuxHostileLiveTests` (Linux Tart, `KINHIN_HOSTILE_TART_LINUX_IMAGE`): verifies Linux runner-user isolation in a real VM.
+- `RunnerUsersNetworkHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies cross-runner network isolation.
+- `TartHostileLiveTests`, `StrictContainerHostileLiveTests`, `RunnerSandboxHostileLiveTests`, `SandboxHostileLiveTests`, `SandboxHostileServiceLiveTests`, `SandboxUserHostileLiveTests`: runtime/sandbox hostile checks on real environments.
+
+These tests use fakes and stubbed HTTP unless marked "live"; live hostile suites need real VMs/images. [What has been tested](forges.md#what-has-been-tested) and the [security guide](security.md) distinguish tested paths from known limitations.
 
 ## CI
 
-`.github/workflows/ci.yml` lints, builds (debug and release), and tests on a self-hosted macOS
-runner, plus a docs lint on Linux; a scheduled/manual workflow runs the ThreadSanitizer suite.
-`release.yml` runs the tests, publishes the DMG, the macOS and Linux CLI archives, the installer and the signed
-checksums to GitHub Releases on `v*` tags, and verifies the stamped version inside the DMG. `publish-channels.yml`
-then republishes those files to Homebrew and npm ([Cutting a release](releasing.md#homebrew-tap-and-npm)).
+`.github/workflows/ci.yml` runs the main gates on a self-hosted macOS runner:
+- **Lint**: `swift format lint` and code rules checks.
+- **Build**: debug and release Swift builds.
+- **Test**: `swift test` (fake/stub suites, no real VMs/forges).
+- **Docs lint** (Linux): docs/site checks and generated-block sync.
+
+Other workflows:
+- **`tsan.yml`** (scheduled/manual): ThreadSanitizer test run for race detection.
+- **`codeql.yml`** (push/PR/scheduled): static security analysis.
+- **`e2e.yml`** (manual/scheduled): real end-to-end runs against live environments (forge/runtime/VM paths selected by tier).
+- **`release.yml`** (`v*` tags): tests, builds, signs/notarizes packages, publishes release assets, and verifies stamped artifacts.
+- **`publish-channels.yml`**: republishes release assets to Homebrew and npm ([Cutting a release](releasing.md#homebrew-tap-and-npm)).
+
+Hostile live tests are part of the test sources but run only when their required VM/image environment variables are set (otherwise they skip).
 
 ## Debugging races with ThreadSanitizer
 

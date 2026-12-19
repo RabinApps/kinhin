@@ -56,6 +56,12 @@ final class StoragePreflightTests: XCTestCase {
         XCTAssertTrue(container.fix.contains("recopy any container files"), container.fix)
     }
 
+    func testTheEnableOwnershipCommandQuotesAVolumeNameWithASpace() throws {
+        let check = preflight(mountPoint: "/Volumes/My SSD", ignoresOwnership: true)
+        let tart = try XCTUnwrap(check.problem(.tartHome, path: "/Volumes/My SSD/tart"))
+        XCTAssertEqual(tart.fix, "run `sudo diskutil enableOwnership '/Volumes/My SSD'`")
+    }
+
     func testAFileWhereADirectoryBelongsFails() throws {
         let check = preflight(mountPoint: "/Volumes/Storage", entry: .notDirectory)
         let problem = try XCTUnwrap(check.problem(.toolchainCache, path: "/Volumes/Storage/cache"))

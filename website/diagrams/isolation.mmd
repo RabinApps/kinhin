@@ -1,0 +1,19 @@
+flowchart TB
+  %% kinhin: view=iso title="Each floor is one kernel. Docker jobs share theirs."
+  subgraph vmk["Own kernel"]
+    vm["Tart VM<br>macOS or Linux"]
+  end
+  subgraph applek["Own kernel"]
+    apple["Apple container<br>Linux"]
+  end
+  subgraph dockerk["Shared Linux kernel"]
+    d1["Docker job"]
+    d2["Docker job"]
+  end
+  %% kinhin: vmk role=macos col=0 row=2.2 side=bottom-left pside=bottom
+  %% kinhin: applek role=linux col=2.2 row=0 side=bottom-right pside=bottom
+  %% kinhin: dockerk role=docker col=2.65 row=2.1 side=bottom-left pcol=3.35 prow=2.8 pside=bottom
+  %% kinhin: vm role=macos shape=room col=0.5 row=0.5 side=top pside=top
+  %% kinhin: apple role=linux shape=room col=0.5 row=0.5 side=top pside=top
+  %% kinhin: d1 role=docker shape=room col=0.5 row=0.5 side=bottom-right pside=bottom-right
+  %% kinhin: d2 role=docker shape=room col=0.5 row=1.6 side=bottom-right pside=bottom-right

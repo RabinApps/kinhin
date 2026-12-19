@@ -474,7 +474,9 @@ cmd_prepare() {
     command -v brew >/dev/null 2>&1 || die "brew not found; install Homebrew from https://brew.sh as this user first"
 
     brew_install jq
-    brew_install cirruslabs/cli/tart tart
+    run brew tap openai/tools
+    run brew trust openai/tools
+    brew_install openai/tools/tart tart
 
     if (( want_docker )); then
         if docker info >/dev/null 2>&1; then

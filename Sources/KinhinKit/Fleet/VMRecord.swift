@@ -123,6 +123,11 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
         didSet { if let error, LogRedactor.redact(error) != error { self.error = LogRedactor.redact(error) } }
     }
 
+    /// Whether several runners share this instance's guest. In a shared macOS Tart VM kinhin stops the guest agent
+    /// (`RunnerBootstrap.stopGuestAgentScript`), so `tart exec` fails and kinhin works over SSH. The same rule serves
+    /// a shared Linux guest, which keeps its agent but answers on SSH as well.
+    var sharesGuest: Bool { (runners ?? 1) > 1 }
+
     public init(id: String, phase: VMPhase = .cloning, createdAt: Date = Date()) {
         self.id = id
         self.phase = phase

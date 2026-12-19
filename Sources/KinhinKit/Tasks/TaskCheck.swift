@@ -55,9 +55,12 @@ public struct TaskCheck: Sendable {
     /// The program the runner's shell reads: a probe per command the run names, then the task's own script, then the
     /// run's exit code. The commands are every command in `run`, not only the catalog's tools, so a run that fails on
     /// a missing `jq` or `docker` says so. A shell builtin (`set`, `echo`) is what `command -v` answers with its own
-    /// name: it is there, but it has no `--version`, so its row carries none.
+    /// name: it is there, but it has no `--version`, so its row carries none. Tools the run installs first are installed
+    /// before the probe, which would otherwise call them missing.
     public static func script(for task: TaskDefinition) -> String {
+        let (install, rest) = leadingInstall(in: task.run)
         var lines = ["set +e"]
+        if let install { lines.append(install) }
         for command in TaskAnalyzer.commands(in: task.run) {
             lines.append("KINHIN_TOOL=$(command -v \(quoted(command)) 2>/dev/null)")
             lines.append("if [ -z \"$KINHIN_TOOL\" ]; then")
@@ -71,11 +74,19 @@ public struct TaskCheck: Sendable {
             lines.append("fi")
         }
         lines.append("printf 'KINHIN_CHECK run=started\\n'")
-        lines.append(task.run)
+        lines.append(rest)
         lines.append("KINHIN_CHECK_RUN_EXIT=$?")
         lines.append("printf 'KINHIN_CHECK run=exit code=%s\\n' \"$KINHIN_CHECK_RUN_EXIT\"")
         lines.append("exit $KINHIN_CHECK_RUN_EXIT")
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// The `kinhin-toolchain install` lines a run starts with (the analyzer writes one), and the rest of the run.
+    static func leadingInstall(in run: String) -> (install: String?, rest: String) {
+        let lines = run.components(separatedBy: "\n")
+        let count = lines.prefix { $0.hasPrefix("kinhin-toolchain install ") && !$0.hasSuffix("\\") }.count
+        guard count > 0 else { return (nil, run) }
+        return (lines[..<count].joined(separator: "\n"), lines[count...].joined(separator: "\n"))
     }
 
     // MARK: - Reading the log

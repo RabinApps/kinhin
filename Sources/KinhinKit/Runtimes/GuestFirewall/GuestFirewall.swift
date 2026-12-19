@@ -48,7 +48,8 @@ struct GuestFirewall: Sendable {
         guard method == .initImage else { return dns }
         let blocks = blocks
         return ["--init-image", try await images.initfs()]
-            + (blocks.isEmpty ? [] : ["--kernel-arg", "kinhin_block=" + blocks.joined(separator: ",")]) + dns
+            + (blocks.isEmpty ? [] : ["--kernel-arg", "kinhin_block=" + blocks.joined(separator: ",")])
+            + StrictKernelSurface.kernelArguments + dns
     }
 
     /// Loads the rules where the runtime has not (Docker), then probes. Throws unless the running container `id` is
@@ -73,10 +74,10 @@ struct GuestFirewall: Sendable {
     private func probe(_ id: String) async throws {
         let targets = Self.probeTargets(addresses())
         let result = try await shell.run(
-            [bin, "exec", id, "/bin/bash", "-c", Self.probeScript(targets: targets)], cwd: nil, timeout: 60)
+            [bin, "exec", id, "/bin/bash", "-c", Self.probeScript(method, targets: targets)], cwd: nil, timeout: 60)
         guard result.succeeded, result.outputLines.contains(Self.probeMarker) else {
             let detail = (result.stdout + result.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
-            throw Failure("\(id) is not held in: \(detail.suffix(300))")
+            throw Failure("\(id) is not held in: \(LogRedactor.tail(detail, limit: 300))")
         }
     }
 
@@ -91,10 +92,11 @@ struct GuestFirewall: Sendable {
     }
 
     /// Connects to the gateway and `targets` from inside. Only the answer the rules give passes: a connection, a
-    /// refusal or silence each means the packet got out.
-    static func probeScript(targets: [String]) -> String {
+    /// refusal or silence each means the packet got out. The kernel limits are checked first.
+    static func probeScript(_ method: Method, targets: [String]) -> String {
         """
         export LC_ALL=C
+        \(StrictKernelSurface.check(method))
         hop=
         while read -r _ destination next _; do
           if [ "$destination" = 00000000 ]; then hop=$next; break; fi
