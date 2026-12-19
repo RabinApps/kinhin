@@ -163,4 +163,19 @@ final class SandboxCommandTests: XCTestCase {
     func testSandboxCommandsNeverCreateAConfig() throws {
         XCTAssertFalse(CLICommand.shouldAutoCreateConfig(.sandbox, args: ["sandbox", "install"]))
     }
+
+    func testAllowingOwnUserSandboxesWritesTheRootOwnedAnswer() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("own-user-cli-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }  // scratch: a leftover is harmless
+        // The test's own user stands in for root.
+        let file = root.appendingPathComponent("kinhin/own-user-sandbox").path
+        let policy = OwnUserSandboxPolicy(file: file, owner: getuid())
+        var said: [String] = []
+        try SandboxCommand.setOwnUser(allowed: true, policy: policy, effectiveUID: 0) { said.append($0) }
+        XCTAssertTrue(policy.isAllowed)
+        try SandboxCommand.setOwnUser(allowed: false, policy: policy, effectiveUID: 0) { said.append($0) }
+        XCTAssertFalse(policy.isAllowed)
+        XCTAssertEqual(said, [SandboxCommand.ownUserText(allowed: true), SandboxCommand.ownUserText(allowed: false)])
+    }
 }

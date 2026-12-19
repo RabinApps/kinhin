@@ -14,6 +14,12 @@ final class IsolationModel {
     @ObservationIgnored var sandboxUserProbe: @Sendable () async throws -> SandboxUserReadiness = {
         try await SandboxUserReadiness.probe()
     }
+    /// Whether an administrator allowed sandboxes as the user's own account (`OwnUserSandboxPolicy`).
+    @ObservationIgnored var ownUserProbe: @Sendable () -> Bool = { OwnUserSandboxPolicy.system.isAllowed }
+    /// Asks macOS for an administrator and has the kinhin CLI change it as root.
+    @ObservationIgnored var changeOwnUser: @Sendable (Bool) async throws -> Void = {
+        try await OwnUserSandboxPolicy.change(allowed: $0)
+    }
     @ObservationIgnored var onOpenConfig: () -> Void = {}
     @ObservationIgnored var onChanged: (() -> Void)?
 
@@ -25,6 +31,11 @@ final class IsolationModel {
     private(set) var sandboxUser: SandboxUserReadiness?
     /// Why the last change to an account's level was not written.
     private(set) var saveStatus: StatusLine?
+    /// Off until read, which is also the default.
+    private(set) var ownUserAllowed = false
+    /// The administrator prompt is up.
+    private(set) var changingOwnUser = false
+    private(set) var ownUserStatus: StatusLine?
     var profile = SandboxProfile.generic
 
     var engineMissing: Bool { checks?.contains { !$0.ok } ?? false }
@@ -53,8 +64,28 @@ final class IsolationModel {
         await checkSandboxUser()
     }
 
+    /// Turns sandboxes as the user's own account on or off. macOS asks for an administrator first; a cancelled or
+    /// failed prompt leaves the setting as it was, and the switch shows what the file says, not what was asked.
+    func setOwnUser(allowed: Bool) async {
+        guard !changingOwnUser, allowed != ownUserAllowed else { return }
+        changingOwnUser = true
+        ownUserStatus = nil
+        do {
+            try await changeOwnUser(allowed)
+        } catch {
+            ownUserStatus = StatusLine(
+                text: String(
+                    localized: "Not changed — \(error.localizedDescription)", bundle: .l10n,
+                    comment: "Isolation page, own-user sandbox switch; %@ is the error's description"),
+                style: .error)
+        }
+        ownUserAllowed = ownUserProbe()
+        changingOwnUser = false
+    }
+
     /// Again whenever the app comes back to the front, which is after a command was run in Terminal.
     func checkSandboxUser() async {
+        ownUserAllowed = ownUserProbe()
         do {
             sandboxUser = try await sandboxUserProbe()
         } catch {

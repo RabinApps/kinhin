@@ -17,17 +17,14 @@ struct IsolationView: View {
                     if let error = model.configError {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
-                    Banner(
-                        "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
-                        kind: .warn
-                    )
-                    .details(Text("What a sandboxed task can still reach")) { SandboxReachPopover() }
+                    hostileBanner.details(Text("What a sandboxed task can still reach")) { SandboxReachPopover() }
                     levels
                     jobs
                     if !model.accounts.isEmpty { accounts }
                     SandboxProfileCard(model: model)
                     cache
                     engine
+                    SandboxOwnUserCard(model: model)
                     SandboxUsersCard(model: model)
                     host
                 }
@@ -82,6 +79,18 @@ struct IsolationView: View {
                     no: [Text("Anything it runs can read your files")])
             }
         }
+    }
+
+    /// The warning only while sandboxes as the user's own account are allowed: every limit it names needs one.
+    private var hostileBanner: Banner {
+        if model.ownUserAllowed {
+            return Banner(
+                "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
+                kind: .warn)
+        }
+        return Banner(
+            "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",
+            kind: .info)
     }
 
     private func level(

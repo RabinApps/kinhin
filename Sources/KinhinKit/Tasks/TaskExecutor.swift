@@ -91,7 +91,9 @@ public struct DefaultTaskExecutor: TaskExecutor {
     ) {
         self.init(
             host: HostTaskExecutor(shell: processShell, workRoot: workRoot),
-            sandbox: SandboxTaskExecutor(shell: processShell, workRoot: workRoot, launchd: Self.launchdKeeper),
+            sandbox: SandboxTaskExecutor(
+                shell: processShell, workRoot: workRoot, launchd: Self.launchdKeeper,
+                ownUser: HostPlatform.hasMacRuntimes ? .system : nil),
             sandboxUser: SandboxUserTaskExecutor(shell: processShell),
             virtualMachine: VMTaskExecutor(shell: shell), workRoot: workRoot)
     }

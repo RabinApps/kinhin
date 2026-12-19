@@ -13,6 +13,8 @@ public enum SandboxError: LocalizedError, Equatable {
     case hostRunnersUnsupported(String)
     /// The separate sandbox user cannot be installed, removed or used.
     case separateUser(String)
+    /// A run as the user's own account, which this Mac does not allow (`OwnUserSandboxPolicy`).
+    case ownUserOff
 
     public var errorDescription: String? {
         switch self {
@@ -28,6 +30,7 @@ public enum SandboxError: LocalizedError, Equatable {
                 + "sandbox yet; no runner was started. Use a VM or container runtime, or set isolation: none on the "
                 + "route (it needs consent: true)"
         case .separateUser(let why): return "sandbox user: \(why)"
+        case .ownUserOff: return TaskSandboxProblem.ownUserOff.englishDescription
         }
     }
 }

@@ -359,6 +359,14 @@ enum TaskErrorText {
                 comment:
                     "Task sandbox error: %@ is the reason. Keep sandbox user wording consistent with the Isolation pages."
             )
+        case .ownUserOff:
+            return String(
+                localized:
+                    "sandboxed tasks that run as your own user are off on this Mac, so nothing was run. Use isolation: strict with runtime: sandboxed, or allow them on the Isolation page",
+                bundle: .l10n,
+                comment:
+                    "Task sandbox error. Keep isolation: strict and runtime: sandboxed verbatim; Isolation is the app page."
+            )
         case .usersNotInstalled(let installCommand):
             return String(
                 localized:

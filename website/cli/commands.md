@@ -82,6 +82,10 @@ RUNNING:
     sandbox install                         Create or update the sandbox users (run with sudo)
     sandbox uninstall                       Remove what install created (run with sudo)
     sandbox status                          Whether the sandbox users are usable
+    sandbox allow-own-user                  Let tasks run in the sandbox as your own user (run with
+                                            sudo)
+    sandbox refuse-own-user                 Refuse tasks sandboxed as your own user again (run with
+                                            sudo)
     task add NAME                           Add a task to the config
     task analyze PATH                       Suggest a task from a file or folder
     task check NAME|PATH                    Run a task once and report the tools it needs

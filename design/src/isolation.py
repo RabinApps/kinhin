@@ -86,9 +86,13 @@ def users_card(state):
             body+=notice(state)+T("The app never runs sudo. Run these commands yourself.",12,400,TX2,fill=True)
     about=T("Tasks with isolation: strict and runtime: sandboxed run as one of these macOS users, not as you, so they can't read your processes.",12,400,TX2,fill=True)
     return card("Sandbox users","",about+body)
+# The switch is off until an administrator turns it on; with it on the banner is the warning (sandbox_limits.py).
+def own_user_card(allowed):
+    return card("Sandbox as your own user","",row("Allow tasks sandboxed as you",toggle(allowed),"isolation: shared with runtime: sandboxed")
+        +T("Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and isolation: strict runs them as a sandbox user.",12,400,TX2,fill=True))
 BLOCKS=[head("Isolation","How jobs and tasks are kept apart from your Mac and from each other."),
-  banner("warn","Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",info_button()),
-  tiers,jobs,accounts_card(),prof,cache,eng,users_card("ready"),host]
+  banner("info","Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",info_button()),
+  tiers,jobs,accounts_card(),prof,cache,eng,own_user_card(False),users_card("ready"),host]
 if __name__=="__main__":
     page("Isolation");clear("Isolation")
     render(window("Isolation","Isolation · full page","".join(BLOCKS),h=1700),0,0,"isolation")

@@ -11,13 +11,16 @@ import KinhinKit
 /// `runtime: sandboxed` run as. `install` and `uninstall` are run once with sudo; they read no config, write no log
 /// and run no program the caller can write (`install` copies some, see `SandboxToolProvisioner`).
 enum SandboxCommand {
-    static let usage = "usage: kinhin sandbox install|setup|uninstall|status (see kinhin sandbox --help)"
+    static let usage =
+        "usage: kinhin sandbox install|setup|uninstall|status|allow-own-user|refuse-own-user (see kinhin sandbox --help)"
 
     static func run(_ rest: [String], subcommand: String?) async throws {
         switch subcommand {
         case "install", "setup": try install(rest)
         case "uninstall": try uninstall(rest)
         case "status": try await status(rest)
+        case "allow-own-user": try setOwnUser(allowed: true)
+        case "refuse-own-user": try setOwnUser(allowed: false)
         default: fail(usage, exit: .usage)
         }
     }
@@ -117,6 +120,28 @@ enum SandboxCommand {
         for note in plan.notes { host.say("note: \(note)") }
     }
 
+    /// Whether tasks may run in the sandbox as the caller's own user. Root only: the answer is a root-owned file, so
+    /// nothing running as the user can turn it on for itself.
+    static func setOwnUser(
+        allowed: Bool, policy: OwnUserSandboxPolicy = .system, effectiveUID: UInt32 = geteuid(),
+        say: (String) -> Void = { print($0) }
+    ) throws {
+        try requireMac()
+        guard effectiveUID == 0 else {
+            let word = allowed ? "allow-own-user" : "refuse-own-user"
+            fail("this needs root: sudo \"$(command -v kinhin)\" sandbox \(word)", exit: .general)
+        }
+        try policy.set(allowed: allowed)
+        say(ownUserText(allowed: allowed))
+    }
+
+    static func ownUserText(allowed: Bool) -> String {
+        allowed
+            ? "sandboxed tasks may run as your own user (isolation: shared): they can read the variables of your "
+                + "other programs"
+            : "sandboxed tasks as your own user are refused; isolation: strict runs them as a sandbox user"
+    }
+
     static func status(_ rest: [String]) async throws {
         try requireMac()
         let status = try await SandboxUserStatus.probe()
@@ -124,6 +149,7 @@ enum SandboxCommand {
             try emitJSON(status)
         } else if !hasFlag("--quiet", in: rest), !hasFlag("-q", in: rest) {
             print(text(for: status))
+            print(ownUserText(allowed: OwnUserSandboxPolicy.system.isAllowed))
         }
         ExitRule.finish(healthy: status.ok)
     }

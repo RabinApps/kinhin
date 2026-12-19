@@ -142,6 +142,7 @@ final class UICaptureTests: MainWindowTestCase {
             AccountConfig(name: "team", forge: .bitbucket, scope: "acme", isolation: .shared), to: isolationConfig)
         isolation.configURL = isolationConfig
         isolation.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
+        isolation.ownUserProbe = { false }
         window.models.ensureDiagnosticsModel().unisolatedTasks = { ["legacy-script"] }
         await model.reload()
     }

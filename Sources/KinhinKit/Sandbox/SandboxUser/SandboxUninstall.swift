@@ -89,7 +89,7 @@ public enum SandboxUninstall {
     }
 
     /// The GUI app (`kinhin.app/Contents/MacOS/kinhin`), not the bundled CLI it carries under `Resources/bin`.
-    private static var isBundledApp: Bool {
+    static var isBundledApp: Bool {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return false }
         return Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().lastPathComponent
             == "MacOS"

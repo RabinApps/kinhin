@@ -10,12 +10,17 @@ public struct SandboxTaskExecutor: TaskExecutor {
     /// Puts the login session's `launchd` back after a run that kept its connection to it. Nil leaves it as the run
     /// left it.
     let launchd: SandboxLaunchdKeeper?
+    /// Asked before every run on a Mac; a run starts only when it allows runs as the user's own account. Nil asks
+    /// nothing: for tests, and for Linux, where the sandbox hides the user's other processes.
+    let ownUser: OwnUserSandboxPolicy?
 
     public init(
         shell: any ShellRunning = Shell.processGroup, launcher: SrtLauncher? = nil,
-        workRoot: URL = HostTaskExecutor.defaultWorkRoot, launchd: SandboxLaunchdKeeper? = nil
+        workRoot: URL = HostTaskExecutor.defaultWorkRoot, launchd: SandboxLaunchdKeeper? = nil,
+        ownUser: OwnUserSandboxPolicy? = nil
     ) {
         self.launchd = launchd
+        self.ownUser = ownUser
         self.shell = shell
         self.launcher =
             launcher
@@ -24,6 +29,7 @@ public struct SandboxTaskExecutor: TaskExecutor {
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {
+        if let ownUser, !ownUser.isAllowed { throw TaskError.sandbox(.ownUserOff) }
         let directory = SandboxTaskDirectory(
             root: workRoot.appendingPathComponent(request.runID, isDirectory: true))
         var environment = request.environment

@@ -4960,6 +4960,53 @@
         }
       }
     },
+    "`isolation: shared` with `runtime: sandboxed`" : {
+      "comment" : "Detail under the own-user sandbox switch. Keep both settings verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` مع `runtime: sandboxed`"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` mit `runtime: sandboxed`"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` con `runtime: sandboxed`"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` avec `runtime: sandboxed`"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` עם `runtime: sandboxed`"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` con `runtime: sandboxed`"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`isolation: shared` と `runtime: sandboxed`"
+          }
+        }
+      }
+    },
     "`kinhin daemon install` failed" : {
       "comment" : "Settings → App daemon error; the backticked command stays verbatim",
       "localizations" : {
@@ -7348,6 +7395,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重複を許可"
+          }
+        }
+      }
+    },
+    "Allow tasks sandboxed as you" : {
+      "comment" : "Switch on the Isolation page",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السماح بالمهام المعزولة بصفتك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben in der Sandbox als du erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir tareas en el sandbox como tú"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser les tâches en bac à sable sous votre utilisateur"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לאפשר משימות בארגז חול כמשתמש שלך"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti attività nella sandbox come te"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のユーザーとしてサンドボックスで実行するタスクを許可"
           }
         }
       }
@@ -34737,6 +34831,53 @@
         }
       }
     },
+    "Not changed — %@" : {
+      "comment" : "Isolation page, own-user sandbox switch; %@ is the error's description",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتغير — %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geändert — %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cambios: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non modifié — %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא שונה — %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non modificato — %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更されませんでした — %@"
+          }
+        }
+      }
+    },
     "not checked — nothing in the config uses the sandbox" : {
       "comment" : "Diagnostics isolation row detail"
     },
@@ -35935,6 +36076,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。"
+          }
+        }
+      }
+    },
+    "Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user." : {
+      "comment" : "HintText in SandboxOwnUserCard. Keep `isolation: strict` verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف إلى أن يشغّله مسؤول، لأن مهمة كهذه تستطيع قراءة متغيرات برامجك الأخرى. تغييره يطلب اسم مسؤول وكلمة مروره. ما دام متوقفًا تُرفض هذه المهام، و`isolation: strict` يشغّلها كمستخدم معزول."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus, bis ein Administrator es einschaltet, weil eine solche Aufgabe die Variablen deiner anderen Programme lesen kann. Zum Ändern werden Name und Passwort eines Administrators verlangt. Solange es aus ist, werden diese Aufgaben abgelehnt, und `isolation: strict` führt sie als Sandbox-Benutzer aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado hasta que un administrador lo active, porque una tarea así puede leer las variables de tus otros programas. Cambiarlo pide el nombre y la contraseña de un administrador. Mientras está desactivado estas tareas se rechazan, y `isolation: strict` las ejecuta como usuario del sandbox."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבוי עד שמנהל מערכת מפעיל אותו, כי משימה כזו יכולה לקרוא את המשתנים של התוכניות האחרות שלך. שינוי ההגדרה מבקש שם וסיסמה של מנהל מערכת. כל עוד הוא כבוי המשימות האלה נדחות, ו-`isolation: strict` מריץ אותן כמשתמש ארגז חול."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattivato finché un amministratore non lo attiva, perché un’attività del genere può leggere le variabili degli altri tuoi programmi. Per cambiarlo servono nome e password di un amministratore. Finché è disattivato queste attività vengono rifiutate, e `isolation: strict` le esegue come utente della sandbox."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者がオンにするまではオフです。このようなタスクは、ほかのプログラムの変数を読み取れるためです。変更には管理者の名前とパスワードが必要です。オフの間、これらのタスクは拒否され、`isolation: strict` ではサンドボックスユーザーとして実行されます。"
           }
         }
       }
@@ -45127,6 +45315,53 @@
         }
       }
     },
+    "Sandbox as your own user" : {
+      "comment" : "Card title on the Isolation page: the switch for tasks sandboxed as the user's own account",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العزل بصفتك المستخدم نفسه"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox als dein eigener Benutzer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox como tu propio usuario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bac à sable sous votre propre utilisateur"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ארגז חול כמשתמש שלך"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox come il tuo utente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のユーザーとしてのサンドボックス"
+          }
+        }
+      }
+    },
     "Sandbox engine" : {
       "comment" : "Diagnostics isolation row"
     },
@@ -45611,6 +45846,53 @@
     },
     "Sandboxed tasks can't start until everything below is installed." : {
       "comment" : "Banner in IsolationView"
+    },
+    "sandboxed tasks that run as your own user are off on this Mac, so nothing was run. Use isolation: strict with runtime: sandboxed, or allow them on the Isolation page" : {
+      "comment" : "Task sandbox error. Keep isolation: strict and runtime: sandboxed verbatim; Isolation is the app page.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المهام المعزولة التي تعمل بصفتك المستخدم نفسه متوقفة على هذا الـ Mac، لذا لم يُشغَّل شيء. استخدم isolation: strict مع runtime: sandboxed، أو اسمح بها في صفحة العزل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben in der Sandbox als dein eigener Benutzer sind auf diesem Mac aus, daher wurde nichts ausgeführt. Verwende isolation: strict mit runtime: sandboxed oder erlaube sie auf der Seite „Isolation“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "las tareas en el sandbox que se ejecutan como tu propio usuario están desactivadas en este Mac, así que no se ejecutó nada. Usa isolation: strict con runtime: sandboxed, o permítelas en la página Aislamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "les tâches en bac à sable exécutées sous votre propre utilisateur sont désactivées sur ce Mac, donc rien n’a été exécuté. Utilisez isolation: strict avec runtime: sandboxed, ou autorisez-les sur la page Isolation"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות בארגז חול שרצות כמשתמש שלך כבויות ב-Mac הזה, ולכן דבר לא הורץ. השתמש ב-isolation: strict עם runtime: sandboxed, או אפשר אותן בעמוד הבידוד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le attività nella sandbox eseguite come il tuo utente sono disattivate su questo Mac, quindi non è stato eseguito nulla. Usa isolation: strict con runtime: sandboxed, oppure consentile nella pagina Isolamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のユーザーとしてサンドボックスで実行するタスクはこの Mac ではオフのため、何も実行されませんでした。isolation: strict と runtime: sandboxed を使うか、「分離」ページで許可してください"
+          }
+        }
+      }
     },
     "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel." : {
       "comment" : "RowLabel in IsolationView",
@@ -51514,6 +51796,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "悪意のあるジョブに対して実際に検証済みです。自分のユーザーとしてサンドボックスで実行されるタスクは、ほかのプログラムの変数を読み取れます。xcode プロファイルは launchd と一時フォルダにも届きます。"
+          }
+        }
+      }
+    },
+    "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can." : {
+      "comment" : "Banner in IsolationView while sandboxes as the user's own account are off",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختُبر فعليًا أمام المهام العدائية. المهام المعزولة بصفتك المستخدم نفسه متوقفة، لذا تعمل المهمة المعزولة كمستخدم منفصل ولا تقرأ إلا ما يستطيع أي مستخدم لهذا الـ Mac قراءته."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live gegen feindliche Jobs getestet. Aufgaben in der Sandbox als dein eigener Benutzer sind aus; eine Aufgabe in der Sandbox läuft daher als eigener Benutzer und liest nur, was jeder Benutzer dieses Mac lesen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probado en vivo contra trabajos hostiles. Las tareas en el sandbox como tu propio usuario están desactivadas, así que una tarea en el sandbox se ejecuta como un usuario aparte y solo lee lo que cualquier usuario de este Mac puede leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testé en conditions réelles contre des jobs hostiles. Les tâches en bac à sable sous votre propre utilisateur sont désactivées : une tâche en bac à sable s’exécute donc sous un utilisateur distinct et ne lit que ce que tout utilisateur de ce Mac peut lire."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נבדק בפועל מול עבודות עוינות. משימות בארגז חול כמשתמש שלך כבויות, ולכן משימה בארגז חול רצה כמשתמש נפרד וקוראת רק את מה שכל משתמש ב-Mac הזה יכול לקרוא."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testato dal vivo contro job ostili. Le attività nella sandbox come il tuo utente sono disattivate, quindi un’attività nella sandbox viene eseguita come utente separato e legge solo ciò che ogni utente di questo Mac può leggere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悪意のあるジョブに対して実際に検証済みです。自分のユーザーとしてサンドボックスで実行するタスクはオフのため、サンドボックス内のタスクは別のユーザーとして実行され、この Mac のすべてのユーザーが読めるものだけを読み取ります。"
           }
         }
       }

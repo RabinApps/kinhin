@@ -739,6 +739,18 @@ enum CommandCatalog {
                         command: .sandbox,
                         summary: "Whether the sandbox users are usable",
                         flags: [jsonFlag, quietFlag]),
+                    CommandSpec(
+                        name: "allow-own-user",
+                        command: .sandbox,
+                        summary: "Let tasks run in the sandbox as your own user (run with sudo)",
+                        details: [
+                            "Off by default: a task sandboxed as your own user (isolation: shared) can read the "
+                                + "variables of your other programs. The answer is kept in a file only root can write."
+                        ]),
+                    CommandSpec(
+                        name: "refuse-own-user",
+                        command: .sandbox,
+                        summary: "Refuse tasks sandboxed as your own user again (run with sudo)"),
                 ],
                 details: [
                     "isolation: strict tasks with runtime: sandboxed run as these users, so they cannot read your "

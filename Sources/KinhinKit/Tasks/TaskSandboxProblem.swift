@@ -14,6 +14,8 @@ public enum TaskSandboxProblem: Codable, Equatable, Sendable {
     /// `strict` with `runtime: sandboxed` on a Linux host.
     case usersNeedMac
     case couldNotClean(user: String, detail: String)
+    /// `isolation: shared` with `runtime: sandboxed` on a Mac whose administrator has not allowed it.
+    case ownUserOff
 
     public init(_ error: SandboxError) {
         switch error {
@@ -22,6 +24,7 @@ public enum TaskSandboxProblem: Codable, Equatable, Sendable {
         case .relativePath(let path): self = .relativePath(path)
         case .hostRunnersUnsupported(let scope): self = .hostRunnersUnsupported(scope: scope)
         case .separateUser(let detail): self = .separateUser(detail: detail)
+        case .ownUserOff: self = .ownUserOff
         }
     }
 
@@ -56,6 +59,10 @@ public enum TaskSandboxProblem: Codable, Equatable, Sendable {
             return "sandbox user: isolation: strict with runtime: sandboxed runs as a separate macOS user, which a "
                 + "Linux host does not have, so nothing was run. Use runtime: docker, or set isolation: shared to run "
                 + "in the sandbox as your own user"
+        case .ownUserOff:
+            return "sandboxed tasks that run as your own user are off on this Mac, so nothing was run. Use "
+                + "isolation: strict with runtime: sandboxed (a separate sandbox user) or a VM, or allow them with: "
+                + OwnUserSandboxPolicy.allowCommand
         case .couldNotClean(let user, let detail):
             return "sandbox user: could not clean \(user) (\(detail)), so it was not used. Check "
                 + "`kinhin sandbox status`"
