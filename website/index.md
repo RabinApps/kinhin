@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "kinhin ○"
   text: "Every job in its own clean room, on your own machine."
-  tagline: "Run **GitHub Actions, GitLab, Gitea, Forgejo and Azure Pipelines** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source."
+  tagline: "Run **GitHub Actions, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source."
   actions:
     - theme: brand
       text: Get started
@@ -89,7 +89,7 @@ features:
     linkText: Isolation
   - icon: { src: /icons/forge.svg }
     title: Multi-forge, multi-runtime
-    details: GitHub, GitLab, Gitea, Forgejo and Azure Pipelines served from one fleet, on Tart, apple/container, Docker or host mode.
+    details: GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet, on Tart, apple/container, Docker or host mode.
     link: /guide/runtimes
     linkText: Runtimes & routing
   - icon: { src: /icons/screenshot.svg }

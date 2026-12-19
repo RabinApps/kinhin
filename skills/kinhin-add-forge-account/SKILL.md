@@ -1,16 +1,17 @@
 ---
 name: kinhin-add-forge-account
-description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo, GitLab CE or Azure DevOps. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
+description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps or Buildkite. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
 ---
 
 # Add a forge account
 
 One fleet can serve several forges at once. Run `kinhin help` for the current flags.
 
-**Beta status:** GitHub, Gitea, Forgejo, GitLab CE and Azure DevOps Services are supported. Azure DevOps needs
+**Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and Buildkite are supported. Azure DevOps needs
 an offline placeholder agent in its pool to scale from zero
-(<https://kinhin.dev/guide/forges/azuredevops#empty-pools>); Azure DevOps Server is untested. Buildkite and Bitbucket are
-experimental, not tested by the project: set one up only if the user asks, and warn them it may not work.
+(<https://kinhin.dev/guide/forges/azuredevops#empty-pools>); Azure DevOps Server is untested. Buildkite
+has run only on apple/container under `isolation: strict`: tell the user that other runtimes and `isolation: shared` are untested.
+Bitbucket is experimental, not tested by the project: set it up only if the user asks, and warn them it may not work.
 
 ## Steps
 
@@ -19,15 +20,15 @@ experimental, not tested by the project: set one up only if the user asks, and w
 2. Add the account:
 
 ```bash
-kinhin auth add NAME --<github|gitlab|gitea|forgejo|azuredevops> --scope SCOPE [--instance URL]
+kinhin auth add NAME --<github|gitlab|gitea|forgejo|azuredevops|buildkite> --scope SCOPE [--instance URL]
 ```
 
-   `--instance` is required for Gitea, Forgejo, GitLab CE and Azure DevOps (`https://dev.azure.com/ORG`), and optional for GitHub (GHES or GHEC hosts). The command
+   `--instance` is required for Gitea, Forgejo, GitLab CE and Azure DevOps (`https://dev.azure.com/ORG`), and optional for GitHub (GHES or GHEC hosts). Buildkite takes none; its scope is `org-slug/cluster`. The command
    prints the token permissions that forge needs.
 3. Store the token: `kinhin auth set --account NAME`. Do not paste tokens into chat, and avoid `--token X` (pipe it with `--token-stdin` if a script must).
 4. `kinhin config validate`, then `kinhin auth status --account NAME`. A good check means the token reaches the forge and
    the scope is valid.
-5. Add the job targeting in the repo's workflow or pipeline (`runs-on` labels, or GitLab tags; see the
+5. Add the job targeting in the repo's workflow or pipeline (`runs-on` labels, GitLab tags or Buildkite `agents:`; see the
    `kinhin-configure` skill). The job must request every label on the account.
 6. If the image was built before this account existed, re-run `kinhin image prepare`. Runner agents are baked in only for
    forges that have a token.

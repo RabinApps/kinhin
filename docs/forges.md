@@ -18,7 +18,7 @@ its job finishes.
 | Forgejo Actions     | ✅ supported | gitea-runner   | `owner/name` repo or org, any instance                 |
 | GitLab CE           | ✅ supported | gitlab-runner  | project or group path (`group/sub/proj`)               |
 | Azure Pipelines     | ✅ supported | azure agent    | agent pool name, `instance` is the organization URL; scaling from zero needs a [placeholder agent](forges/azuredevops.md#empty-pools) |
-| Buildkite           | 🧪 experimental | buildkite-agent | `org/cluster`                                       |
+| Buildkite           | ✅ supported | buildkite-agent | `org/cluster`                                         |
 | Bitbucket Pipelines | 🧪 experimental | bitbucket runner | workspace or `workspace/repo`                      |
 
 ## What has been tested
@@ -26,7 +26,8 @@ its job finishes.
 Gitea, Forgejo and GitLab CE run real jobs on every runtime in kinhin's [end-to-end suite](e2e-testing.md): a real
 server in a container, a real runner, and a job whose result the forge itself reports. GitHub Actions has been run by
 hand against github.com; its e2e lane needs a throwaway repository and is not run yet. Azure Pipelines has run one
-end-to-end test, not the whole suite ([what it covered](#azure-pipelines)).
+end-to-end test, not the whole suite ([what it covered](#azure-pipelines)). Buildkite has run part of the suite, on
+apple/container only ([what it covered](#buildkite)).
 
 | Forge                 | Versions run                     | Runtimes                                                           |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------ |
@@ -35,11 +36,12 @@ end-to-end test, not the whole suite ([what it covered](#azure-pipelines)).
 | Forgejo Actions       | 11                               | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | Azure Pipelines       | Azure DevOps Services            | apple/container                                                    |
+| Buildkite             | buildkite.com                    | apple/container                                                    |
 
 Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
 cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
-runs above, except Azure Pipelines, are from before `strict` existed, so they do not cover the default. Azure Pipelines
-has run under `strict` on apple/container. Under `strict`, Gitea, Forgejo 15 and
+runs above, except Azure Pipelines and Buildkite, are from before `strict` existed, so they do not cover the default.
+Those two have run under `strict` on apple/container. Under `strict`, Gitea, Forgejo 15 and
 GitLab CE have run real jobs on Docker on a Linux host, before the last fixes to `strict`. On apple/container they
 have run only in a test build without the guest firewall ([status](e2e-testing.md#status)).
 
@@ -141,20 +143,43 @@ it at once instead of queueing it, and kinhin starts nothing. Set it up as descr
 - **Not tested:** Azure DevOps Server, several Macs on one pool, real application builds, the Docker runtime in that
   test, and the rest of the [end-to-end suite](e2e-testing.md).
 
+### Buildkite
+
+Buildkite is hosted only, so there is no `instance`. kinhin's agents join one cluster. Under `isolation: strict`, kinhin
+reserves one job and gives the agent a token for that job, never the cluster's agent token
+([how it works](forges/buildkite.md#one-job-per-agent-under-strict)).
+
+```yaml
+accounts:
+  - name: buildkite
+    forge: buildkite
+    scope: "your-org/your-cluster" # organization slug, then the cluster's name or UUID
+    labels: ["queue=kinhin"] # agent tags; this is the default
+```
+
+Token: a REST API access token with `read_agents`, `write_agents`, `read_builds`, `read_clusters` and `write_clusters`.
+
+Create a self-hosted queue named `kinhin` in the cluster first: kinhin checks that the queue exists. A step selects it
+with `agents: { queue: kinhin }`.
+
+- **Tested** (2026-12-18, Buildkite's free plan, one cluster with a self-hosted `kinhin` queue, apple/container,
+  `isolation: strict`): scaled from zero, a job ran in a fresh container that was gone afterwards. A failing job was
+  reported failed and the next one still ran. Result and run time reached [telemetry](telemetry.md), also for a job
+  shorter than the poll interval.
+- **Not tested:** Docker, Tart (macOS or Linux VMs), the host runtime and `isolation: shared`. A hostile job that tries to
+  take another job with its agent's token has not been run either.
+
 ### Experimental forges
 
-Buildkite and Bitbucket Pipelines are **experimental until further notice**. They are implemented and
-unit-tested, but the project does not regularly test them against the real services, they have no release date and they
-may not work. You can still set them up: the app badges them and `kinhin auth add` warns you.
-
-Buildkite has run jobs against the real service on Apple container under `isolation: strict`, and nothing else
-([what has been tested](forges/buildkite.md#what-has-been-tested)). Bitbucket Pipelines has never run against the real service.
+Bitbucket Pipelines is **experimental until further notice**. It is implemented and unit-tested, but it has never run
+against the real service, it has no release date and it may not work. You can still set it up: the app badges it and
+`kinhin auth add` warns you.
 
 `isolation: strict`, the default, starts no runner for Bitbucket Pipelines: set
 `isolation: shared` for it ([Isolation](isolation.md#forges-strict-refuses)).
 
-Want one of these supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
-or add a 👍 to an existing one. With enough interest, a forge becomes supported once its
+Want it supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
+or add a 👍 to an existing one. With enough interest, it becomes supported once its
 [end-to-end lane](e2e-testing.md) passes against a real account.
 
 ## Multiple accounts

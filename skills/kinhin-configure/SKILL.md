@@ -5,8 +5,8 @@ description: Edit or write a kinhin config.yaml safely - accounts per forge, lab
 
 # Configure kinhin
 
-**Beta status:** GitHub, Gitea, Forgejo, GitLab CE and Azure DevOps Services are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps on apple/container. Buildkite and Bitbucket are experimental (not tested by the project).
+**Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and Buildkite are supported. Gitea, Forgejo and GitLab CE have run real jobs on
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container. Bitbucket is experimental (not tested by the project).
 
 ## Rules
 
@@ -42,11 +42,14 @@ accounts:
   - {name: gitlab, forge: gitlab, instance: "https://gitlab.example.com", scope: "group/project", labels: ["macos"]}
 ```
 
-Azure DevOps needs `forge: azuredevops`, `instance: "https://dev.azure.com/ORG"`, the agent pool's name as `scope` and, currently,
-`isolation: shared`. To scale from zero its pool needs an offline placeholder agent, or Azure fails jobs at once:
+Azure DevOps needs `forge: azuredevops`, `instance: "https://dev.azure.com/ORG"`, and the agent pool's name as `scope`.
+To scale from zero its pool needs an offline placeholder agent, or Azure fails jobs at once:
 <https://kinhin.dev/guide/forges/azuredevops#empty-pools>. Azure DevOps Server is untested.
 
-Buildkite and Bitbucket are experimental: configure one only if the user asks, and warn them it may not work.
+Buildkite needs `forge: buildkite`, `scope: "org-slug/cluster"` (cluster name or UUID) and no `instance`. Its labels are agent tags,
+default `["queue=kinhin"]`, and that queue must exist in the cluster as a self-hosted queue. It has run only on apple/container under `isolation: strict`: tell the user that other runtimes and `isolation: shared` are untested.
+
+Bitbucket is experimental: configure it only if the user asks, and warn them it may not work.
 
 Self-hosted Gitea, Forgejo and GitLab must use `https://` unless the host is loopback or the account sets
 `allow_insecure_http: true`.
@@ -58,6 +61,7 @@ Self-hosted Gitea, Forgejo and GitLab must use `https://` unless the host is loo
 | GitHub | PAT with `repo` (org runner-admin for an org scope) |
 | Gitea / Forgejo | Access token with runner-management rights |
 | GitLab | `create_runner`, `manage_runner`, `read_api` or `api`; Maintainer on a project or Owner on a group |
+| Buildkite | REST API access token with `read_agents`, `write_agents`, `read_builds`, `read_clusters`, `write_clusters` |
 
 `kinhin auth add NAME --<forge> --scope S` prints the exact requirements for that forge.
 
@@ -67,8 +71,9 @@ Self-hosted Gitea, Forgejo and GitLab must use `https://` unless the host is loo
 | --- | --- |
 | GitHub, Gitea, Forgejo | `runs-on:` labels |
 | GitLab | Runner tags |
+| Buildkite | `agents:` tags, such as `queue: kinhin` |
 
-A job must request all of the account's labels (default `["self-hosted","macos","arm64"]`). A repo `.kinhin/config.yml` (or `.kinhin.yml`) is
+A job must request all of the account's labels (default `["self-hosted","macos","arm64"]`; on Buildkite, `["queue=kinhin"]`). A repo `.kinhin/config.yml` (or `.kinhin.yml`) is
 only honored on GitHub, Gitea/Forgejo and GitLab.
 
 ## Capacity and VM settings

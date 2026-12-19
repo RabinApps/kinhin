@@ -127,6 +127,13 @@ To scale from zero the agent pool needs an [offline placeholder agent](/guide/fo
 fails the job at once and kinhin starts nothing. What I have and have not tested is under
 [What has been run](#what-has-been-run).
 
+### Buildkite is supported
+
+Buildkite is no longer experimental. Under `strict`, kinhin reserves one job through Buildkite's Stacks API and gives the
+agent a token for that job, never the cluster's agent token. It has run on real Buildkite, on apple/container under `strict`
+only. The other runtimes and `isolation: shared` have not been run, and neither has a hostile job that tries to take another
+job with its agent's token. [Set it up](/guide/forges#buildkite).
+
 ### Install and update
 
 `kinhin update` updates kinhin, `kinhin daemon restart` waits for running jobs and tasks, and there are new ways to
@@ -152,10 +159,10 @@ Check these before you update. Each has a one-line way back.
   behaviour, set `isolation: shared`, fleet-wide or per account.
 - **Containers lose private-network access.** A self-hosted forge, registry or mirror on a private address is out of reach
   from an Apple container under `strict`, and `kinhin doctor` names the account. Use `isolation: shared` for it.
-- **Some runners are no longer started.** Azure DevOps and Bitbucket accounts, Gitea servers older than 1.24 and Forgejo
-  older than 15 get no runner under `strict`, because a job there could use its runner's credential to take another job.
-  Their jobs wait and nothing fails; `kinhin doctor` names them. Upgrade the Gitea or Forgejo server; for Azure DevOps and
-  Bitbucket set `isolation: shared` if you trust the code ([why](/guide/isolation#forges-strict-refuses)).
+- **Some runners are no longer started.** Bitbucket accounts, Gitea servers older than 1.24 and Forgejo older than 15 get
+  no runner under `strict`, because a job there could use its runner's credential to take another job. Their jobs wait and
+  nothing fails; `kinhin doctor` names them. Upgrade the Gitea or Forgejo server; for Bitbucket set `isolation: shared` if
+  you trust the code ([why](/guide/isolation#forges-strict-refuses)).
 - **`container.flags` that widen access, Docker-in-container pools and the Docker runtime on macOS** are refused under
   `strict`.
 - **Sandboxed tasks need the sandbox users.** Run `sudo "$(command -v kinhin)" sandbox setup` once, or set
@@ -181,9 +188,13 @@ Check these before you update. Each has a one-line way back.
   succeeded, and the instance was deleted when the engine stopped.
 - **Not yet:** Azure DevOps Server, several Macs on one Azure pool, real application builds there, the Docker runtime in that
   test, and the rest of the Azure end-to-end lane.
+- **Run:** jobs on Buildkite (December 18, free plan, one cluster with a self-hosted queue), under `strict` on Apple
+  container, scaled from zero. A job ran in a fresh container that was gone afterwards, a failing job was reported failed
+  and the next still ran, and result and run time reached telemetry, also for a job shorter than the poll interval.
+- **Not yet:** Buildkite on Docker, Tart or the host runtime, Buildkite with `isolation: shared`, and a hostile Buildkite job
+  that tries to take another job with its agent's token.
 - **Not yet:** a Docker install from `kinhin setup repair docker` on a real Ubuntu machine.
 - **Not yet:** the sealed-key path with systemd 257, in a container. I have no record that it ran.
-- **Not yet:** a Buildkite agent registering with a job acquisition token. It has not been verified against Buildkite itself.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.
 - **Not yet:** the full end-to-end suite on this release. It runs only in CI.
 - **Not yet:** a long-running soak test.

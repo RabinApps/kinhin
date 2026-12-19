@@ -34,7 +34,7 @@ enum HelpRenderer {
         var lines = [
             "kinhin — autoscaling CI runners on your \(HostPlatform.noun(isMacOSHost: host == .macOS)).",
             "Tart VMs run macOS jobs; apple/container, Docker or Tart Linux VMs run Linux jobs.",
-            "Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo, Azure (Buildkite, Bitbucket experimental).",
+            "Forges: GitHub Actions, GitLab CI/CD, Gitea, Forgejo, Azure, Buildkite (Bitbucket experimental).",
             "",
         ]
         let visible = CommandCatalog.all(on: host).filter { !$0.hidden }

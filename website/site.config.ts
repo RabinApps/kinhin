@@ -124,7 +124,7 @@ export const sidebar: SidebarItem[] = [
           { text: 'GitHub', link: '/guide/forges/github' },
           { text: 'Gitea & Forgejo', link: '/guide/forges/gitea' },
           { text: 'GitLab', link: '/guide/forges/gitlab' },
-          { text: 'Buildkite (experimental)', link: '/guide/forges/buildkite' },
+          { text: 'Buildkite', link: '/guide/forges/buildkite' },
           { text: 'Azure DevOps', link: '/guide/forges/azuredevops' },
           { text: 'Bitbucket (experimental)', link: '/guide/forges/bitbucket' },
         ],

@@ -336,7 +336,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: bench `--thorough` smoke set                  | Run, passing on Docker, Apple container, Tart Linux; full catalog **not run** |
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
-| Buildkite                                                 | Lifecycle and telemetry on Apple container under `strict`: run, passing (2026-12-18). Other runtimes: **not run**, so the forge stays experimental |
+| Buildkite                                                 | Lifecycle and telemetry on Apple container under `strict`: run, passing (2026-12-18). Other runtimes, `isolation: shared` and a hostile job using its agent's token: **not run** |
 | Bitbucket                                                 | Fixture written, **not run**: needs a throwaway repository and an access token. The forge stays experimental until it passes |
 | Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). The rest of the lane, Docker and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |

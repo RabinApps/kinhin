@@ -104,7 +104,7 @@ final class WizardModelTests: XCTestCase {
         for forge in ForgeID.allCases {
             XCTAssertEqual(
                 MaturityBadge(forge: forge).maturity.isExperimental,
-                [.buildkite, .bitbucket].contains(forge), forge.rawValue)
+                forge == .bitbucket, forge.rawValue)
         }
         XCTAssertEqual(Maturity.experimental.pickerSuffix, " (experimental)")
         XCTAssertEqual(MaturityBadge(runtime: .appleContainer).maturity, .liveTested)

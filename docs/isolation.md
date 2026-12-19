@@ -296,7 +296,11 @@ the credential cannot take a second job. Where nothing guarantees that, `strict`
 Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
 that the agent is disabled. A hostile job can then not read or run another job, but it can still **take jobs away from its
 pool**, for up to 24 hours: give code you do not trust a pool of its own. This was tested live on apple/container only
-([how it works](forges/azuredevops.md#how-strict-serves-azure-devops)). See also [forges](forges.md).
+([how it works](forges/azuredevops.md#how-strict-serves-azure-devops)).
+
+For Buildkite, kinhin reserves one named job through Buildkite's Stacks API and gives the agent a token for that job, never
+the cluster's agent token. This ran live on apple/container only, and a hostile job that tries to take another job with
+that token has not been run ([how it works](forges/buildkite.md#one-job-per-agent-under-strict)). See also [forges](forges.md).
 
 ## The isolation setting for CI jobs
 
