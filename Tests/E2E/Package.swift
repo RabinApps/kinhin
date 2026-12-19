@@ -8,9 +8,19 @@ import PackageDescription
 let package = Package(
     name: "kinhin-e2e",
     platforms: [.macOS(.v15)],
+    dependencies: [
+        // CryptoKit's API on Linux, where CryptoKit does not exist (the same package the root package uses there).
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
+    ],
     targets: [
         // Sandbox, process helpers, forge fixtures and the fleet config builder.
         .target(name: "E2ESupport", path: "Sources/E2ESupport"),
-        .testTarget(name: "E2ETests", dependencies: ["E2ESupport"], path: "Tests/E2ETests"),
+        .testTarget(
+            name: "E2ETests",
+            dependencies: [
+                "E2ESupport",
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ],
+            path: "Tests/E2ETests"),
     ]
 )

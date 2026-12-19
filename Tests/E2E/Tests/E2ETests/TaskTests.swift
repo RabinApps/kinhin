@@ -1,5 +1,17 @@
+#if canImport(CryptoKit)
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
+#else
+import Crypto
+#endif
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
 import Darwin
+#endif
 import E2ESupport
 import Foundation
 import Testing
@@ -95,7 +107,7 @@ private enum TaskE2E {
 
     static func sigkill(_ process: Process) {
         guard process.isRunning else { return }
-        Darwin.kill(process.processIdentifier, SIGKILL)
+        _ = kill(process.processIdentifier, SIGKILL)
         process.waitUntilExit()
     }
 

@@ -1,4 +1,13 @@
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
 import Darwin
+#endif
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
 import Foundation
 
 /// What this machine can run, and which parts of the suite the operator switched on.
@@ -81,7 +90,7 @@ public enum E2E {
 
     /// A currently free TCP port on this machine.
     public static func freePort() throws -> Int {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        let fd = socket(AF_INET, tcpSocketType, 0)
         guard fd >= 0 else { throw E2EError.failed("socket() failed") }
         defer { close(fd) }
         var address = sockaddr_in()

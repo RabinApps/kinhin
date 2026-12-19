@@ -1,3 +1,8 @@
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
 import Foundation
 
 /// One isolated kinhin install: its own support directory (config, state, logs, daemon socket) and its own tokens,
@@ -129,7 +134,7 @@ public final class Daemon: @unchecked Sendable {
     /// SIGKILL: no cleanup runs, the way a crash or power loss leaves things.
     public func kill() {
         guard let process, process.isRunning else { return }
-        Darwin.kill(process.processIdentifier, SIGKILL)
+        sendSigkill(process.processIdentifier)
         process.waitUntilExit()
     }
 
@@ -145,4 +150,9 @@ public final class Daemon: @unchecked Sendable {
         }
         if process.isRunning { kill() }
     }
+}
+
+/// `kill(2)` from file scope: inside a type with its own `kill()`, the bare name would be the method.
+private func sendSigkill(_ pid: pid_t) {
+    _ = kill(pid, SIGKILL)
 }
