@@ -27,6 +27,8 @@ struct Banner: View {
     let kind: Kind
     let message: Text
     var trailingAction: (title: Text, label: Text?, run: () -> Void)?
+    var details: (label: Text, content: AnyView)?
+    @State private var showingDetails = false
 
     init(_ key: LocalizedStringKey, kind: Kind) {
         self.kind = kind
@@ -47,6 +49,14 @@ struct Banner: View {
         return copy
     }
 
+    /// Adds an info button at the trailing edge that opens `content` in a popover. `label` names what the popover
+    /// explains; it is the button's spoken name and tooltip.
+    func details(_ label: Text, @ViewBuilder content: () -> some View) -> Banner {
+        var copy = self
+        copy.details = (label, AnyView(content()))
+        return copy
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.md - 2) {
             Image(systemName: kind.symbol)
@@ -63,6 +73,21 @@ struct Banner: View {
                     .controlSize(.small)
                     .accessibilityLabel(trailingAction.label ?? trailingAction.title)
             }
+            if let details {
+                Button {
+                    showingDetails.toggle()
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .help(details.label)
+                .accessibilityLabel(details.label)
+                .popover(isPresented: $showingDetails, arrowEdge: .bottom) { details.content }
+            }
         }
         .padding(.horizontal, Spacing.md)
         .padding(.vertical, Spacing.sm)
@@ -77,6 +102,8 @@ struct Banner: View {
         Banner(verbatim: "Disk is almost full — new VMs are held.", kind: .warn).action("Dismiss") {}
         Banner(verbatim: "Fleet not responding.", kind: .error)
         Banner(verbatim: "Auto-resume is on.", kind: .info)
+        Banner(verbatim: "Tested live against hostile jobs.", kind: .warn)
+            .details(Text(verbatim: "What a sandboxed task can still reach")) { Text(verbatim: "Details").padding() }
     }
     .padding(Spacing.lg)
     .frame(width: 520)

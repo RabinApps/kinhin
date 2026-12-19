@@ -50,7 +50,8 @@ extension DiagnosticsModel {
             Row(
                 title: String(localized: "Hostile-job test suite", bundle: .l10n, comment: "Diagnostics isolation row"),
                 detail: String(
-                    localized: "run — some attacks on the sandbox succeed (docs/isolation.md)",
+                    localized:
+                        "run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)",
                     bundle: .l10n,
                     comment: "Diagnostics isolation row detail"),
                 ok: false))

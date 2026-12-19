@@ -63,6 +63,10 @@ final class NewTaskForm: Identifiable {
     var image = ""
     var profile = SandboxProfile.generic
     var network = ""
+    /// `inspect_tls:`; it needs a host to inspect, see `canInspectTLS`.
+    var inspectTLS = false
+    /// The node profile brings its registry, so it has a host without one typed.
+    var canInspectTLS: Bool { profile == .node || !Self.hosts(network).isEmpty }
     /// Plain variables, one row per `NAME=VALUE` entry.
     var envRows: [EnvRow] = [EnvRow()]
     /// Secrets, one row per `NAME` -> Keychain item entry; `value` is saved to the Keychain, not the config.
@@ -180,6 +184,7 @@ final class NewTaskForm: Identifiable {
             runtime = TaskRuntimeKind(rawValue: draft.runtime ?? "") ?? .tart
         }
         network = draft.network.joined(separator: ", ")
+        inspectTLS = draft.inspectTLS ?? false
         envRows = draft.env.sorted { $0.key < $1.key }.map { EnvRow(name: $0.key, value: $0.value) }
         if envRows.isEmpty { envRows = [EnvRow()] }
         secretRows = draft.secrets.sorted { $0.key < $1.key }.map {
@@ -236,6 +241,7 @@ final class NewTaskForm: Identifiable {
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             if profile != .generic { draft.profile = profile.rawValue }
             draft.network = Self.hosts(network)
+            if inspectTLS && canInspectTLS { draft.inspectTLS = true }
         case .virtualMachine:
             draft.runtime = runtime.rawValue
             draft.image = trimmedImage

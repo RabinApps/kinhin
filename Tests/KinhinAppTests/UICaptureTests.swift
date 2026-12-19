@@ -399,6 +399,20 @@ final class UICaptureTests: MainWindowTestCase {
                     NewTaskSheet(
                         form: sandboxed, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
             ))
+        let inspected = Self.sampleForm()
+        inspected.mode = .sandboxed
+        inspected.network = "api.github.com, registry.npmjs.org"
+        inspected.inspectTLS = true
+        inspected.sandboxUserProbe = { Self.sandboxUsers(installed: true) }
+        sheets.append(
+            (
+                "new-task-sandboxed-inspect",
+                AnyView(
+                    NewTaskSheet(
+                        form: inspected, add: {}, chooseSource: {}, check: {}, cancel: {}, maxBodyHeight: nil))
+            ))
+        // The popover the Isolation banner's info button opens.
+        sheets.append(("sandbox-reach", AnyView(SandboxReachPopover())))
         let template = Self.sampleTemplateForm()
         sheets.append(
             (

@@ -137,6 +137,24 @@ final class TasksModelTests: XCTestCase {
         }
     }
 
+    func testInspectHTTPSIsSavedOnlyForASandboxedTaskWithAHost() throws {
+        let form = NewTaskForm()
+        form.name = "job"
+        form.command = "true"
+        form.mode = .sandboxed
+        form.inspectTLS = true
+        XCTAssertFalse(form.canInspectTLS, "no host to inspect")
+        XCTAssertFalse(try form.definition().inspectTLS, "a ticked box without a host must not make the task invalid")
+        form.network = "api.example.com"
+        XCTAssertTrue(form.canInspectTLS)
+        XCTAssertTrue(try form.definition().inspectTLS)
+        form.network = ""
+        form.profile = .node
+        XCTAssertTrue(try form.definition().inspectTLS, "the node profile brings its registry")
+        form.mode = .virtualMachine
+        XCTAssertFalse(try form.definition().inspectTLS, "only the sandbox inspects")
+    }
+
     func testTheSheetDefaultsToWhatATaskWithNoRuntimeGets() {
         XCTAssertEqual(NewTaskForm().mode, TaskDefinition(name: "a", run: "true").runMode)
     }

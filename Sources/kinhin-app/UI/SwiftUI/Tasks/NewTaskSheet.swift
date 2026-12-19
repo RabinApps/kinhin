@@ -292,6 +292,17 @@ struct NewTaskSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            Toggle("Inspect HTTPS", isOn: $form.inspectTLS)
+                .toggleStyle(.checkbox)
+                .disabled(!form.canInspectTLS)
+                .accessibilityIdentifier("task-form-inspect-tls")
+            if form.canInspectTLS {
+                HintText(
+                    "The sandbox decrypts HTTPS to these hosts and refuses a request meant for another site. Programs that pin certificates stop working."
+                )
+            } else {
+                HintText("Inspect HTTPS needs a network host.")
+            }
             sandbox
         }
     }

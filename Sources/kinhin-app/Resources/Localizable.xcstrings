@@ -7361,6 +7361,53 @@
     "Also set as an environment variable" : {
       "comment" : ".help in TaskSecretsEditor"
     },
+    "Also your temp folder and launchd: it can read the variables set in launchd and start, disable or remove loaded jobs. kinhin puts back what it can." : {
+      "comment" : "Text in SandboxReachPopover. Keep launchd and kinhin verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وكذلك مجلدك المؤقت و launchd: يمكنها قراءة المتغيرات المضبوطة في launchd وتشغيل المهام المحمّلة أو تعطيلها أو إزالتها. يعيد kinhin ما يستطيع إعادته."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusätzlich deinen temporären Ordner und launchd: Sie kann die in launchd gesetzten Variablen lesen und geladene Jobs starten, deaktivieren oder entfernen. kinhin stellt wieder her, was es kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También tu carpeta temporal y launchd: puede leer las variables definidas en launchd e iniciar, desactivar o eliminar trabajos cargados. kinhin restaura lo que puede."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussi votre dossier temporaire et launchd : elle peut lire les variables définies dans launchd et démarrer, désactiver ou supprimer des jobs chargés. kinhin rétablit ce qu’il peut."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גם התיקייה הזמנית שלך ו-launchd: היא יכולה לקרוא את המשתנים שהוגדרו ב-launchd ולהפעיל, להשבית או להסיר עבודות טעונות. kinhin מחזיר את מה שהוא יכול."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anche la tua cartella temporanea e launchd: può leggere le variabili impostate in launchd e avviare, disattivare o rimuovere i job caricati. kinhin ripristina ciò che può."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時フォルダと launchd にも届きます。launchd に設定された変数を読み取り、読み込まれたジョブを開始、無効化、削除できます。kinhin は元に戻せるものを戻します。"
+          }
+        }
+      }
+    },
     "amd64 (emulated)" : {
       "comment" : "Text in MacToolsView",
       "localizations" : {
@@ -8356,6 +8403,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アーティファクト"
+          }
+        }
+      }
+    },
+    "As a sandbox user (`isolation: strict`)" : {
+      "comment" : "Heading in SandboxReachPopover. Keep `isolation: strict` verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بصفة مستخدم معزول (`isolation: strict`)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Sandbox-Benutzer (`isolation: strict`)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como usuario del sandbox (`isolation: strict`)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous un utilisateur de bac à sable (`isolation: strict`)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כמשתמש ארגז חול (`isolation: strict`)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come utente della sandbox (`isolation: strict`)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスユーザーとして（`isolation: strict`）"
+          }
+        }
+      }
+    },
+    "As your own user (`isolation: shared`)" : {
+      "comment" : "Heading in SandboxReachPopover. Keep `isolation: shared` verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بصفتك المستخدم نفسه (`isolation: shared`)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als dein eigener Benutzer (`isolation: shared`)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como tu propio usuario (`isolation: shared`)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous votre propre utilisateur (`isolation: shared`)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כמשתמש שלך (`isolation: shared`)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come il tuo utente (`isolation: shared`)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のユーザーとして（`isolation: shared`）"
           }
         }
       }
@@ -12334,6 +12475,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Closed" : {
+      "comment" : "Heading in SandboxReachPopover: attacks that no longer work",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مغلق"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נסגר"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiuso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対策済み"
           }
         }
       }
@@ -23990,6 +24178,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ を継承"
+          }
+        }
+      }
+    },
+    "Inspect HTTPS" : {
+      "comment" : "Checkbox in NewTaskSheet: the sandbox decrypts and checks HTTPS requests",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فحص HTTPS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspeccionar HTTPS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspecter HTTPS"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בדיקת HTTPS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ispeziona HTTPS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS を検査"
+          }
+        }
+      }
+    },
+    "Inspect HTTPS needs a network host." : {
+      "comment" : "HintText in NewTaskSheet when no network host is listed",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فحص HTTPS يحتاج إلى مضيف شبكة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS prüfen braucht einen Netzwerk-Host."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspeccionar HTTPS necesita un host de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspecter HTTPS nécessite un hôte réseau."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בדיקת HTTPS צריכה מארח רשת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ispeziona HTTPS richiede un host di rete."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS の検査にはネットワークホストが必要です。"
           }
         }
       }
@@ -36274,6 +36556,53 @@
     "Only one runtime is enabled, so there's nothing to split. Enable another to share capacity." : {
       "comment" : "Text in BudgetCard"
     },
+    "Only the hosts in `network:`. An allowed host can be asked for other sites it serves, unless the task sets `inspect_tls: true`." : {
+      "comment" : "Text in SandboxReachPopover. Keep `network:` and `inspect_tls: true` verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فقط المضيفات المذكورة في `network:`. يمكن أن يُطلب من مضيف مسموح به مواقع أخرى يقدّمها، إلا إذا ضبطت المهمة `inspect_tls: true`."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die Hosts in `network:`. Ein erlaubter Host kann nach anderen Websites gefragt werden, die er ausliefert, außer die Aufgabe setzt `inspect_tls: true`."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo los hosts de `network:`. A un host permitido se le pueden pedir otros sitios que sirve, salvo que la tarea defina `inspect_tls: true`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement les hôtes de `network:`. On peut demander à un hôte autorisé d’autres sites qu’il sert, sauf si la tâche définit `inspect_tls: true`."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רק המארחים שב-`network:`. אפשר לבקש ממארח מורשה אתרים אחרים שהוא מגיש, אלא אם המשימה מגדירה `inspect_tls: true`."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo gli host in `network:`. A un host consentito si possono chiedere altri siti che serve, a meno che l’attività non imposti `inspect_tls: true`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`network:` にあるホストだけです。タスクが `inspect_tls: true` を設定しない限り、許可されたホストに、そのホストが配信するほかのサイトを要求できます。"
+          }
+        }
+      }
+    },
     "Only two macOS VMs run at once" : {
       "comment" : "Text in IsolationView",
       "localizations" : {
@@ -36317,6 +36646,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS VM は同時に 2 台までです"
+          }
+        }
+      }
+    },
+    "Only what every user of this Mac can read. The hostile tests found nothing more." : {
+      "comment" : "Text in SandboxReachPopover",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فقط ما يستطيع أي مستخدم لهذا الـ Mac قراءته. لم تجد اختبارات الهجوم شيئًا آخر."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur, was jeder Benutzer dieses Mac lesen kann. Die Angriffstests haben nichts Weiteres gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo lo que cualquier usuario de este Mac puede leer. Las pruebas hostiles no encontraron nada más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement ce que tout utilisateur de ce Mac peut lire. Les tests hostiles n’ont rien trouvé de plus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רק מה שכל משתמש ב-Mac הזה יכול לקרוא. הבדיקות העוינות לא מצאו דבר נוסף."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo ciò che ogni utente di questo Mac può leggere. I test ostili non hanno trovato altro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac のすべてのユーザーが読めるものだけです。攻撃テストではそれ以上は見つかりませんでした。"
           }
         }
       }
@@ -39652,6 +40028,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ドキュメントを読む: プロジェクトごとのツールチェーン"
+          }
+        }
+      }
+    },
+    "Read the Isolation guide" : {
+      "comment" : "Link in SandboxReachPopover to the Isolation guide",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقرأ دليل العزل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Leitfaden zur Isolation lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la guía de aislamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire le guide sur l’isolation"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לקריאת מדריך הבידוד"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leggi la guida all’isolamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分離ガイドを読む"
           }
         }
       }
@@ -43170,49 +43593,49 @@
         }
       }
     },
-    "run — some attacks on the sandbox succeed (docs/isolation.md)" : {
+    "run — a task sandboxed as you can read the variables of your other programs (docs/isolation.md)" : {
       "comment" : "Diagnostics isolation row detail",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نُفِّذ — تنجح بعض الهجمات على البيئة المعزولة (docs/isolation.md)"
+            "value" : "نُفِّذ — المهمة المعزولة التي تعمل بصفتك تستطيع قراءة متغيرات برامجك الأخرى (docs/isolation.md)"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ausgeführt — einige Angriffe auf die Sandbox gelingen (docs/isolation.md)"
+            "value" : "ausgeführt — eine Aufgabe, die als du in der Sandbox läuft, kann die Variablen deiner anderen Programme lesen (docs/isolation.md)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ejecutada: algunos ataques al sandbox tienen éxito (docs/isolation.md)"
+            "value" : "ejecutada — una tarea en el sandbox que se ejecuta como tú puede leer las variables de tus otros programas (docs/isolation.md)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "exécutée — certaines attaques contre le bac à sable réussissent (docs/isolation.md)"
+            "value" : "exécutée — une tâche en bac à sable exécutée sous votre utilisateur peut lire les variables de vos autres programmes (docs/isolation.md)"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הורצה — חלק מההתקפות על ארגז החול מצליחות (docs/isolation.md)"
+            "value" : "הורצה — משימה בארגז חול שרצה כמשתמש שלך יכולה לקרוא את המשתנים של התוכניות האחרות שלך (docs/isolation.md)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eseguita — alcuni attacchi alla sandbox riescono (docs/isolation.md)"
+            "value" : "eseguita — un’attività nella sandbox eseguita come te può leggere le variabili degli altri tuoi programmi (docs/isolation.md)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "実行済み — サンドボックスへの攻撃の一部は成功します（docs/isolation.md）"
+            "value" : "実行済み — 自分のユーザーとしてサンドボックスで実行されるタスクは、ほかのプログラムの変数を読み取れます (docs/isolation.md)"
           }
         }
       }
@@ -46622,6 +47045,53 @@
     },
     "Shared guests" : {
       "comment" : "Diagnostics isolation row"
+    },
+    "Shared memory is refused, and a git hook a task plants stays in its run." : {
+      "comment" : "Text in SandboxReachPopover. Keep git verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الذاكرة المشتركة مرفوضة، وخطاف git الذي تزرعه مهمة يبقى داخل تشغيلها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsamer Speicher wird abgelehnt, und ein von einer Aufgabe platzierter Git-Hook bleibt in ihrem Lauf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La memoria compartida se rechaza, y un hook de git que una tarea coloca se queda en su ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mémoire partagée est refusée, et un hook git posé par une tâche reste dans son exécution."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זיכרון משותף נדחה, ו-hook של git שמשימה שותלת נשאר בתוך ההרצה שלה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La memoria condivisa viene rifiutata, e un hook git piazzato da un’attività resta nella sua esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有メモリは拒否され、タスクが仕込んだ git フックはその実行の中にとどまります。"
+          }
+        }
+      }
     },
     "Shared toolchain cache" : {
       "comment" : "Diagnostics isolation row"
@@ -51001,49 +51471,49 @@
     "Test to %@ failed — %@" : {
       "comment" : "Settings → App → Alerts status; the webhook's name, then the reason"
     },
-    "Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed." : {
-      "comment" : "Banner in IsolationView",
+    "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder." : {
+      "comment" : "Banner in IsolationView. Keep xcode and launchd verbatim.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اختُبر فعليًا أمام المهام العدائية. تنجح بعض الهجمات على البيئة المعزولة؛ والقيود المعروفة مُدرجة."
+            "value" : "اختُبر فعليًا أمام المهام العدائية. المهمة المعزولة التي تعمل بصفتك المستخدم نفسه تستطيع قراءة متغيرات برامجك الأخرى، وملف التعريف xcode يصل أيضًا إلى launchd وإلى مجلدك المؤقت."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Live gegen feindliche Jobs getestet. Einige Angriffe auf die Sandbox gelingen; die bekannten Grenzen sind aufgeführt."
+            "value" : "Live gegen feindliche Jobs getestet. Eine Aufgabe, die als dein eigener Benutzer in der Sandbox läuft, kann die Variablen deiner anderen Programme lesen, und das Profil xcode erreicht außerdem launchd und deinen temporären Ordner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probado en vivo contra trabajos hostiles. Algunos ataques al sandbox tienen éxito; los límites conocidos están enumerados."
+            "value" : "Probado en vivo contra trabajos hostiles. Una tarea en el sandbox que se ejecuta como tu propio usuario puede leer las variables de tus otros programas, y el perfil xcode también llega a launchd y a tu carpeta temporal."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testé en conditions réelles contre des jobs hostiles. Certaines attaques contre le bac à sable réussissent ; les limites connues sont répertoriées."
+            "value" : "Testé en conditions réelles contre des jobs hostiles. Une tâche en bac à sable exécutée sous votre propre utilisateur peut lire les variables de vos autres programmes, et le profil xcode atteint aussi launchd et votre dossier temporaire."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "נבדק בפועל מול עבודות עוינות. חלק מההתקפות על ארגז החול מצליחות; המגבלות הידועות מפורטות."
+            "value" : "נבדק בפועל מול עבודות עוינות. משימה בארגז חול שרצה כמשתמש שלך יכולה לקרוא את המשתנים של התוכניות האחרות שלך, והפרופיל xcode מגיע גם אל launchd ואל התיקייה הזמנית שלך."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testato dal vivo contro job ostili. Alcuni attacchi alla sandbox riescono; i limiti noti sono elencati."
+            "value" : "Testato dal vivo contro job ostili. Un’attività nella sandbox eseguita come il tuo utente può leggere le variabili degli altri tuoi programmi, e il profilo xcode raggiunge anche launchd e la tua cartella temporanea."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "悪意のあるジョブに対して実際に検証済みです。サンドボックスへの攻撃の一部は成功します。既知の制限は記載されています。"
+            "value" : "悪意のあるジョブに対して実際に検証済みです。自分のユーザーとしてサンドボックスで実行されるタスクは、ほかのプログラムの変数を読み取れます。xcode プロファイルは launchd と一時フォルダにも届きます。"
           }
         }
       }
@@ -53478,6 +53948,53 @@
     "The runtime list hasn't loaded yet. If this keeps happening, check that config.yaml exists and is valid (Settings → Files → Open config file)." : {
       "comment" : "Alert body"
     },
+    "The sandbox decrypts HTTPS to these hosts and refuses a request meant for another site. Programs that pin certificates stop working." : {
+      "comment" : "HintText in NewTaskSheet under Inspect HTTPS",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفك البيئة المعزولة تشفير HTTPS إلى هذه المضيفات وترفض أي طلب موجّه إلى موقع آخر. البرامج التي تثبّت الشهادات تتوقف عن العمل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sandbox entschlüsselt HTTPS zu diesen Hosts und lehnt Anfragen ab, die für eine andere Website bestimmt sind. Programme, die Zertifikate fest vorgeben, funktionieren dann nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sandbox descifra HTTPS hacia estos hosts y rechaza una petición destinada a otro sitio. Los programas que fijan certificados dejan de funcionar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le bac à sable déchiffre HTTPS vers ces hôtes et refuse une requête destinée à un autre site. Les programmes qui épinglent des certificats cessent de fonctionner."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ארגז החול מפענח HTTPS אל המארחים האלה ודוחה בקשה שמיועדת לאתר אחר. תוכניות שמקבעות אישורים מפסיקות לעבוד."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sandbox decifra HTTPS verso questi host e rifiuta una richiesta destinata a un altro sito. I programmi che fissano i certificati smettono di funzionare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックスはこれらのホストへの HTTPS を復号し、別のサイト宛てのリクエストを拒否します。証明書をピン留めするプログラムは動作しなくなります。"
+          }
+        }
+      }
+    },
     "the sandbox is not available, so nothing was run: %@. Install it with: %@" : {
       "comment" : "Task sandbox error: %@ is what is missing; the last %@ is the install command. Keep commands verbatim.",
       "localizations" : {
@@ -53803,6 +54320,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止処理中です — しばらくしてからフリートの状態を確認してください。"
+          }
+        }
+      }
+    },
+    "The variables and arguments of your other programs, and files outside your home folder such as /Applications, /opt and /usr/local." : {
+      "comment" : "Text in SandboxReachPopover. Keep the paths verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متغيرات برامجك الأخرى ووسائطها، والملفات خارج مجلدك الرئيسي مثل /Applications و /opt و /usr/local."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Variablen und Argumente deiner anderen Programme sowie Dateien außerhalb deines Benutzerordners, etwa /Applications, /opt und /usr/local."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las variables y los argumentos de tus otros programas, y archivos fuera de tu carpeta de inicio, como /Applications, /opt y /usr/local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les variables et les arguments de vos autres programmes, ainsi que les fichiers hors de votre dossier personnel, comme /Applications, /opt et /usr/local."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשתנים והארגומנטים של התוכניות האחרות שלך, וקבצים מחוץ לתיקיית הבית שלך, כמו /Applications, ‏/opt ו-/usr/local."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le variabili e gli argomenti degli altri tuoi programmi, e i file fuori dalla tua cartella Inizio, come /Applications, /opt e /usr/local."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのプログラムの変数と引数、および /Applications、/opt、/usr/local など、ホームフォルダの外にあるファイル。"
           }
         }
       }
@@ -58100,6 +58664,53 @@
     "What a job or task can see and touch. Set in config.yaml." : {
       "comment" : "Card in IsolationView"
     },
+    "What a sandboxed task can still reach" : {
+      "comment" : "Title of the popover the Isolation banner's info button opens; also the button's spoken name",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما الذي يمكن أن تصل إليه مهمة معزولة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was eine Aufgabe in der Sandbox noch erreicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que una tarea en el sandbox aún puede alcanzar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’une tâche en bac à sable peut encore atteindre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "למה משימה בארגז חול עדיין יכולה להגיע"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cosa può ancora raggiungere un’attività nella sandbox"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンドボックス内のタスクがまだ届く範囲"
+          }
+        }
+      }
+    },
     "What every runner image has installed." : {
       "comment" : "HintText in ToolchainsView"
     },
@@ -58490,6 +59101,53 @@
     },
     "Window only" : {
       "comment" : "Launch-mode picker option in Settings → App"
+    },
+    "With the xcode profile, as your own user" : {
+      "comment" : "Heading in SandboxReachPopover. Keep xcode verbatim.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مع ملف التعريف xcode، بصفتك المستخدم نفسه"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem Profil xcode, als dein eigener Benutzer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el perfil xcode, como tu propio usuario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec le profil xcode, sous votre propre utilisateur"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עם הפרופיל xcode, כמשתמש שלך"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con il profilo xcode, come il tuo utente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xcode プロファイルで、自分のユーザーとして"
+          }
+        }
+      }
     },
     "Workflow" : {
       "comment" : "RowLabel in WorkflowTestView"

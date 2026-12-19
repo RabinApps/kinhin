@@ -18,8 +18,10 @@ struct IsolationView: View {
                         Banner(verbatim: error, kind: .error).action("Open config.yaml") { model.onOpenConfig() }
                     }
                     Banner(
-                        "Tested live against hostile jobs. Some sandbox attacks succeed; the known limits are listed.",
-                        kind: .warn)
+                        "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
+                        kind: .warn
+                    )
+                    .details(Text("What a sandboxed task can still reach")) { SandboxReachPopover() }
                     levels
                     jobs
                     if !model.accounts.isEmpty { accounts }
