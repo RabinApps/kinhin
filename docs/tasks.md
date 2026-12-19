@@ -61,6 +61,7 @@ tasks:
 | `env` | Plain variables. | none |
 | `secrets` | A map of file name to Keychain item name (on Linux, a name in kinhin's own [secret file](#mac-and-linux)), read by the run as [files](#secrets); `{keychain: ITEM, env: true}` also sets it as an environment variable (needs `isolation: strict`). Store the value with `kinhin task set-secret ITEM`. | none |
 | `network` | Hosts a sandboxed task may reach, on top of the profile's. A loopback host needs a port (`localhost:3000`) and private addresses are refused. A VM or container cannot enforce a list, so a task with `network:` is refused there. | none |
+| `inspect_tls` | `true` makes the sandbox decrypt HTTPS to the allowed hosts and refuse a request meant for another site; see [Inspecting HTTPS](#inspecting-https). Sandboxed tasks only, and it needs a host to inspect. | `false` |
 | `allow_read` | Absolute or `~/` paths a sandboxed task may read inside the [folders it is denied](isolation.md#tier-b-the-task-sandbox), such as a repository to clone or data to process. Home folders, `~/.ssh` and the Keychains are refused. | none |
 | `artifacts` | Paths or globs, relative to the working directory, copied out after the run (at most 1,000 files, 256 MiB). Anything named `.git` is left out. | none |
 | `notify` | Raise an [alert](alerts.md) when a run fails or is missed. A webhook with an `events:` filter does not receive task alerts. | `true` |
@@ -374,6 +375,29 @@ task cannot ask your login session anything. Nothing in such a run can look your
 A run that ends with exit 98 and `kinhin: the run can still reach launchd; nothing was run` was stopped before your
 command started, because `launchd` still answered. The `xcode` profile keeps the connection, which `xcodebuild` needs,
 so use it only for code you trust. See [A run without launchd](isolation.md#a-run-without-launchd).
+
+#### Inspecting HTTPS
+
+The `network:` list is checked by host name. An HTTPS connection is a tunnel the sandbox's proxy cannot look into, so a
+server you allow that also serves other sites, such as a shared CDN, can be asked for one of those. To close this, set
+`inspect_tls: true`:
+
+```yaml
+tasks:
+  - name: fetch-report
+    run: curl -fsS https://api.example.com/report -o report.json
+    isolation: shared
+    runtime: sandboxed
+    network: [api.example.com]
+    inspect_tls: true
+```
+
+The proxy then decrypts each HTTPS connection with a certificate authority it makes for that run, and refuses a request
+whose `Host` is not the host the connection was opened to (status 421) and any tunnel it cannot read. The run trusts
+that authority through `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` and `NODE_EXTRA_CA_CERTS`; its private key
+stays outside the sandbox. It is off by default: a program that pins certificates, or that reads none of those variables,
+fails to connect. In the app, tick **Inspect HTTPS** under the network hosts of the New Task sheet; from a terminal, pass
+`--inspect-tls` to `kinhin task add`. A task that is not sandboxed, or that has no host to inspect, is refused with it.
 
 ### Sandboxed runs on Linux
 

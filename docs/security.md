@@ -112,18 +112,19 @@ A runtime install you approve in
   jobs, but they do not run either, and its access token may work for up to 24 hours. Give code you do not trust a pool of its own
   ([details](forges/azuredevops.md#how-strict-serves-azure-devops)). Under `shared` or `none` the job can also be given
   other jobs to run: use those modes only for code you trust.
-- **The task sandbox hides your home folder, other volumes and shared temp folders, not the whole Mac**, and its denial of git hooks can be bypassed by renaming `.git` inside the task's `work/` directory, so never run git from outside on anything a task touched ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **The task sandbox hides your home folder, other volumes and shared temp folders, not the whole Mac.** Places such as `/Applications`, `/opt`, `/etc` and `/usr/local` stay readable ([Isolation](isolation.md#tier-b-the-task-sandbox)).
+- **A sandboxed task can write a git hook inside its own run**, by renaming `.git` in its `work/` directory: no path rule survives a rename. The hook does not leave the run. kinhin runs no git there from outside, artifacts leave out everything named `.git` and are copied without the executable bit, and the run's directory is deleted afterwards. Do not run git yourself in a run's directory while it lasts.
 - **A sandboxed task that runs as your user can read other processes' environment variables and arguments**, for your other programs such as `node`, Python and Homebrew tools (system binaries hide their variables). A concurrent task's `env`, tokens your programs inherited (the shell you start `kinhin task run` from without a daemon included), and the registration token a [host-route runner](isolation.md#ci-jobs-on-host-routes) takes as an argument while it registers are readable this way, and `network:` hosts give it somewhere to send them. `srt` offers no setting that closes this. `kinhin` and the app hide their own environment; the programs they start do not. A task's `secrets` are not exposed like this: each is an owner-only [file](tasks.md#secrets) in the run's own directory, removed after the run, and kinhin puts no value in a variable or an argument. A task whose script does is exposed again. `isolation: strict` with `runtime: sandboxed` runs the task as a [separate macOS user](isolation.md#a-separate-macos-user), which closes this.
 - **A sandboxed task that runs as your user with the `xcode` profile can ask your launchd session** for its services
   and `launchctl setenv` variables, start an agent that is already loaded, disable your agents and remove a loaded one that is not
   running. kinhin [puts back](isolation.md#what-kinhin-puts-back-after-an-xcode-run) what it can of what was disabled or
   removed when the run ends, not what was read or started. `xcodebuild` needs that connection. `generic` and `node` runs start
   [without it](isolation.md#a-run-without-launchd) ([Isolation](isolation.md#tier-b-the-task-sandbox)).
-- **`network:` hosts are checked by name, not by what is sent to them.** Inside a tunnel (every `https:` address) the sandbox's
-  proxy sees no request, so a server you allow that also serves other names, such as a shared CDN, can be asked for those.
-- **Sandboxed tasks can leave each other a message in POSIX shared memory.** `srt` allows it, and macOS gives kinhin no way
-  to list or clear it, so one run can hand data to a later or concurrent run of the same user that knows the name. It
-  opens no file and reaches no other program's data unless that program shares a segment by a known name.
+- **`network:` hosts are checked by name, not by what is sent to them, unless the task sets `inspect_tls: true`.** Inside a
+  tunnel (every `https:` address) the sandbox's proxy sees no request, so a server you allow that also serves other names,
+  such as a shared CDN, can be asked for those. [`inspect_tls: true`](tasks.md#inspecting-https) makes the proxy decrypt
+  the traffic and refuse a request for another name. It is off by default, because programs that pin certificates stop
+  working with it.
 - **A sandboxed task that runs as your user reads and writes your temp directory under the `xcode` profile**, which your apps share. A name in `network:` that resolves to a LAN address is dialed ([Isolation](isolation.md#tier-b-the-task-sandbox)).
 - **`shared` and `none` Apple containers reach your LAN and this Mac,** and each other. A `strict` one has its own network and a
   [firewall](isolation.md#the-network-of-a-strict-container) that leaves it the public internet only; that page lists what

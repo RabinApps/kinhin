@@ -18,6 +18,12 @@ ones attack only decoys, listeners and guests they make themselves.
   containers, the Docker firewall, and a strict Tart VM's reach to this Mac and to a second VM. Docker Desktop's Linux
   VM stood in for a Linux host. Host routes, real forges or agents, and other devices on the LAN were not attacked. See
   [Security](security.md#known-limits).
+- **Attacked live on December 19 (the task sandbox on a Mac, after two changes):** the sandbox suites ran again on macOS
+  27.2.1, as your own user and as a sandbox user, once kinhin began to refuse POSIX shared memory and gained
+  [`inspect_tls`](tasks.md#inspecting-https). Shared memory was refused under every profile and for sandbox users, a git hook
+  planted by renaming `.git` did not leave its run, and with `inspect_tls: true` a request for another host was refused
+  (421) while `curl`, `git clone` over HTTPS and `npm install` worked. The two tests that need a guest image were skipped,
+  and `scripts/hostile.sh` was not run end to end again. `inspect_tls` was not attacked on a Linux host.
 - **Attacked live on December 17 (Docker tasks):** hostile [`runtime: docker` tasks](tasks.md#docker-runs) on a Mac with
   Docker Desktop, under `shared`, and on an Ubuntu 24.04 VM running its own Docker, under `strict`. They could not load a
   kernel module, open host devices, reach the Docker socket, the host or private addresses, read another task's secrets or
@@ -214,6 +220,12 @@ With the `xcode` profile, as your own user, a task can print your login session'
 enable your agents, kinhin's own daemon included, and remove a loaded agent that is not running. It cannot load one, set
 a `launchd` variable, or stop or remove one that is running. `srt` offers no setting that closes this. Use the `xcode`
 profile only for code you trust.
+
+On a Mac, kinhin adds a rule of its own to the sandbox `srt` builds: POSIX shared memory is refused, under every profile
+and for sandbox users too, so one run cannot leave a message there for another. `srt` has no setting for this, so kinhin
+starts the run through a small launcher that adds the rule to the Seatbelt profile. A run that ends with exit 97 and
+`kinhin: …; nothing was run` was stopped before your command started, because the launcher could not add the rule. The
+app's Isolation page lists what a sandboxed task can still reach: click the info button on its banner.
 
 ### What kinhin puts back after an xcode run
 
