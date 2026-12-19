@@ -348,6 +348,15 @@ extension FleetEngine {
                 resolved[index] = .answered(jobs: jobs, images: images)
             }
         }
+        // A job two accounts both see (an org account and a repo account over the same repository) counts once.
+        let ranked = Self.repeatPrecedence(
+            ordered.map { (account: $0.account, refused: refused.contains($0.account), orgScope: $0.attributesByRepo) })
+        var seenJobs: Set<String> = []
+        for index in ranked {
+            guard case .answered(let forgeJobs, let projectDemand) = resolved[index] else { continue }
+            let kept = Self.droppingRepeats(forgeJobs, seen: &seenJobs)
+            if kept.count != forgeJobs.count { resolved[index] = .answered(jobs: kept, images: projectDemand) }
+        }
         for (forge, answer) in zip(ordered, resolved) {
             switch answer {
             case .answered(let forgeJobs, let projectDemand):
