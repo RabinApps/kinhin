@@ -112,9 +112,9 @@ final class VMTaskExecutorTests: XCTestCase {
     func testAToolInstalledByTheRunIsThereForTheRestOfIt() async throws {
         let home = TaskTestDates.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: home) }  // temp files
-        let bin = home.appendingPathComponent("bin")
+        // The script searches this folder first, so the stand-in also wins on a kinhin image, which has the real helper.
         for (path, text) in [
-            "bin/kinhin-toolchain": """
+            ".local/share/mise/shims/kinhin-toolchain": """
             #!/bin/bash
             [ "$2" = good ] || exit 3
             echo "$HOME/tool dir" >> "$GITHUB_PATH"
@@ -128,19 +128,18 @@ final class VMTaskExecutorTests: XCTestCase {
             try text.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }
-        func output(_ run: String, path: String) async throws -> (String, Int32) {
+        func output(_ run: String) async throws -> (String, Int32) {
             let script = VMTaskExecution.script(for: request(TaskDefinition(name: "t", run: run)))
             let result = try await Shell().run(
-                ["/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=\(path)", "/bin/bash", "-s"],
+                ["/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=/usr/bin:/bin", "/bin/bash", "-s"],
                 input: Data((TaskGuest.prepareScript + script).utf8), cwd: nil, timeout: 30)
             return (result.stdout, result.exitCode)
         }
-        let path = "\(bin.path):/usr/bin:/bin"
         let good = try await output(
-            "set -eu\nkinhin-toolchain install good || exit 1\nmytool\necho \"$CACHE\"", path: path)
+            "set -eu\nkinhin-toolchain install good || exit 1\nmytool\necho \"$CACHE\"")
         XCTAssertEqual(good.0, "tool-runs\na b\n")
         XCTAssertEqual(good.1, 0)
-        let bad = try await output("kinhin-toolchain install bad || exit 7\necho no", path: path)
+        let bad = try await output("kinhin-toolchain install bad || exit 7\necho no")
         XCTAssertEqual(bad.0, "")
         XCTAssertEqual(bad.1, 7, "a failed install still stops the run")
     }
