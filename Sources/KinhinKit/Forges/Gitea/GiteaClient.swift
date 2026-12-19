@@ -374,31 +374,44 @@ public struct GiteaClient: Sendable {
     /// the task list does not, so it is not used here). Forgejo is not probed, so this path is unverified there.
     /// Where the field is absent the walk finds nothing and the caller keeps its existing behaviour.
     func finishedRunnerNames(among names: [String]) async throws -> Set<String> {
-        struct CompletedJob: Decodable {
-            let status: String?
-            let runner_name: String?
-        }
-        struct CompletedJobs: Decodable { let jobs: [CompletedJob]? }
         let wanted = Set(names)
         var found = Set<String>()
+        try await forEachCompletedJob { job in
+            if let runner = job.runner_name, wanted.contains(runner) { found.insert(runner) }
+            return false
+        }
+        return found
+    }
+
+    /// The most recent completed job that ran on the VM `vmID`: its runner registers as `vmID` (one job per
+    /// runner) or as `vmID-r<n>` (several). Nil when no such job is among the scope's recent completed jobs.
+    func finishedJob(onVM vmID: String) async throws -> CompletedActionsJob? {
+        var match: CompletedActionsJob?
+        try await forEachCompletedJob { job in
+            guard let runner = job.runner_name, runner == vmID || runner.hasPrefix(vmID + "-r") else { return false }
+            match = job
+            return true
+        }
+        return match
+    }
+
+    /// Walks the scope's completed jobs, newest first, for at most `maxTaskPages` pages, until `visit` returns true.
+    private func forEachCompletedJob(_ visit: (CompletedActionsJob) -> Bool) async throws {
+        struct CompletedJobs: Decodable { let jobs: [CompletedActionsJob]? }
         for page in 1...Self.maxTaskPages {
             let (data, _) = try await send(
                 path: "\(credentials.actionsBase)/jobs?status=completed&page=\(page)&limit=\(Self.pageSize)")
-            let batch: [CompletedJob]
+            let batch: [CompletedActionsJob]
             do {
                 batch = try JSONDecoder().decode(CompletedJobs.self, from: data).jobs ?? []
             } catch {
                 throw ForgeAPIError.decoding(forge: .gitea, what: "completed jobs: \(error.localizedDescription)")
             }
-            for job in batch {
-                guard let runner = job.runner_name, wanted.contains(runner), job.status == "completed" else {
-                    continue
-                }
-                found.insert(runner)
+            for job in batch where job.status == "completed" {
+                if visit(job) { return }
             }
             if batch.count < Self.pageSize { break }
         }
-        return found
     }
 
     private func taskPage(status: String?, page: Int) async throws -> (tasks: [GiteaTask], rawCount: Int) {
@@ -492,6 +505,15 @@ public struct GiteaClient: Sendable {
 }
 
 // MARK: - Task queue decoding
+
+/// A completed job of the Actions jobs endpoint (Gitea 1.25+, Forgejo 11+). Only the fields kinhin reads.
+struct CompletedActionsJob: Decodable, Sendable, Equatable {
+    let status: String?
+    let runner_name: String?
+    let conclusion: String?
+    let started_at: String?
+    let updated_at: String?
+}
 
 /// Tolerant decoder for the `/actions/tasks` queue body. Gitea versions wrap
 /// the list differently; unknown-shape entries decode with nils rather than

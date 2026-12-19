@@ -184,6 +184,9 @@ public protocol Forge: Sendable {
     /// What the forge says the job described by `correlation` did, once it has finished: the verdict, its own
     /// times and its steps. Nil when the forge cannot say. Read once per job, for telemetry only.
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome?
+    /// The same, for the job that ran on the VM `vmID`, for a forge that gives no job identifier to correlate with
+    /// (a runner that was never attributed). The forge matches by the runner the VM registered under. Nil by default.
+    func jobOutcome(forVM vmID: String) async throws -> JobOutcome?
     /// The output of `step` of `job` (the whole job when `step` is nil) as the
     /// forge has it so far, or nil when the forge can't provide it. `job` and
     /// `step` come from this forge's own `pipelineDetail`.
@@ -230,6 +233,8 @@ extension Forge {
     public func pipelineDetail(runnerName: String, repository: String?) async throws -> PipelineDetail? { nil }
 
     public func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? { nil }
+
+    public func jobOutcome(forVM vmID: String) async throws -> JobOutcome? { nil }
 
     public func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? { nil }
 

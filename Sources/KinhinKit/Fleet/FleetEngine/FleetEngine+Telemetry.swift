@@ -129,8 +129,9 @@ extension FleetEngine {
 
     /// A runner took a job (or, for a short job that finished between polls, is known to have).
     /// Counts the pickup once per instance and opens the run span.
-    func noteJobPickedUp(id: String, observed: Bool = true) {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id), trace.markRunStarted(observed: observed) else {
+    func noteJobPickedUp(id: String, observed: Bool = true, trace given: JobTrace? = nil) {
+        guard telemetry.isEnabled, let trace = given ?? jobTrace(for: id), trace.markRunStarted(observed: observed)
+        else {
             return
         }
         telemetry.add(.jobsPickedUp, 1, metricAttributes(of: id))
@@ -151,14 +152,23 @@ extension FleetEngine {
     /// What the forge says the finished job did. A job's state flips to completed a moment after its runner
     /// leaves, so an unfinished answer is retried briefly. Nil when the forge cannot say (kinhin then reports
     /// the result as unknown rather than guessing).
+    ///
+    /// A job the forge gave no identifier for (running attribution named only its runner) is looked up by the VM's
+    /// runner instead, so a Gitea job that finished is reported with its verdict and not as unknown.
     private func fetchJobOutcome(id: String, trace: JobTrace) async -> JobOutcome? {
-        guard let correlation = trace.correlation, correlation.jobID != nil else { return nil }
         let platform = store.all.first { $0.id == id }?.platform ?? ForgeID.github.rawValue
         guard let forge = forgeState.withLock({ $0.byPlatform[platform] }) else { return nil }
+        let correlation = trace.correlation.flatMap { $0.jobID == nil ? nil : $0 }
         for attempt in 0..<4 {
             if Task.isCancelled { return nil }
             do {
-                if let outcome = try await forge.jobOutcome(for: correlation),
+                let found: JobOutcome?
+                if let correlation {
+                    found = try await forge.jobOutcome(for: correlation)
+                } else {
+                    found = try await forge.jobOutcome(forVM: id)
+                }
+                if let outcome = found,
                     outcome.result != nil
                         || outcome.completedAt != nil
                 {
@@ -176,9 +186,10 @@ extension FleetEngine {
     /// The instance's job is done: completion count, run duration, the forge's verdict and step spans.
     /// A job that was never seen running (it started and finished between polls) still counts; with the
     /// forge's own times it still gets a duration, without them it gets none.
-    func noteJobFinished(id: String) async {
-        guard telemetry.isEnabled, let trace = jobTrace(for: id) else { return }
-        noteJobPickedUp(id: id, observed: false)
+    /// `trace` is the instance's trace as the delete began: the lifecycle may end and drop it while the verdict is read.
+    func noteJobFinished(id: String, trace given: JobTrace? = nil) async {
+        guard telemetry.isEnabled, let trace = given ?? jobTrace(for: id) else { return }
+        noteJobPickedUp(id: id, observed: false, trace: trace)
         let outcome = await fetchJobOutcome(id: id, trace: trace)
         let result = outcome?.result?.rawValue ?? "unknown"
         let observed = trace.markRunFinished(at: outcome?.completedAt)

@@ -56,6 +56,41 @@ final class GiteaRunnersFinishedTests: XCTestCase {
         XCTAssertEqual(finished, [])
     }
 
+    func testTheVerdictOfTheCompletedJobOfAVMIsFoundByItsRunner() async throws {
+        StubProtocol.handler = { request in
+            guard request.url?.path.hasSuffix("/actions/jobs") == true else { return (404, Data(), [:]) }
+            return Self.json(
+                #"""
+                {"total_count":4,"jobs":[
+                 {"id":41,"name":"build","status":"completed","conclusion":"failure","runner_name":"vm-10"},
+                 {"id":42,"name":"test","status":"completed","conclusion":"success","runner_name":"vm-1-r2"},
+                 {"id":43,"name":"lint","status":"completed","conclusion":"success","runner_name":"vm-1"},
+                 {"id":44,"name":"next","status":"in_progress","runner_name":"vm-1"}
+                ]}
+                """#)
+        }
+        let outcome = try await makeForge().jobOutcome(forVM: "vm-1")
+        XCTAssertEqual(outcome?.result, .success, "the first completed job of vm-1 is the one that counts")
+        let other = try await makeForge().jobOutcome(forVM: "vm-2")
+        XCTAssertNil(other, "no completed job ran on vm-2")
+    }
+
+    func testAMultiRunnerVMMatchesItsOwnRunnersOnly() async throws {
+        StubProtocol.handler = { request in
+            guard request.url?.path.hasSuffix("/actions/jobs") == true else { return (404, Data(), [:]) }
+            return Self.json(
+                #"""
+                {"total_count":1,"jobs":[
+                 {"id":51,"name":"build","status":"completed","conclusion":"cancelled","runner_name":"vm-1-r1"}
+                ]}
+                """#)
+        }
+        let own = try await makeForge().jobOutcome(forVM: "vm-1")
+        XCTAssertEqual(own?.result, .cancellation)
+        let prefix = try await makeForge().jobOutcome(forVM: "vm-")
+        XCTAssertNil(prefix, "a prefix that is not a whole VM name is no match")
+    }
+
     func testAnErrorYieldsAnEmptySet() async {
         StubProtocol.handler = { _ in (500, Data(), [:]) }
         let finished = await makeForge().runnersReportedFinished(["kinhin-1"])

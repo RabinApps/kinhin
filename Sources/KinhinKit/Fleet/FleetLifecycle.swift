@@ -135,8 +135,11 @@ extension FleetEngine {
         await Log.$context.withValue(trace.logContext) { await runLifecycleBody(id: id, claimed: claimed) }
         // A lifecycle that returned while the instance lives on (warm, or watching a classic runner)
         // keeps its trace for the rest of the story; failures and cancellations end it here.
+        // A delete that owns the instance ends its trace after the teardown and the job's verdict; ending it here
+        // would export the trace before the teardown span and with a generic result.
         let phase = store.all.first { $0.id == id }?.phase
-        if phase == nil || phase == .failed || phase == .deleting {
+        let deleteOwnsTrace = deletes.withLock { $0.inFlight.contains(id) || $0.tasks[id] != nil }
+        if phase == nil || phase == .failed || (phase == .deleting && !deleteOwnsTrace) {
             endJobTrace(
                 id: id, result: phase == .failed ? "failed" : "deleted",
                 error: phase == .failed ? "lifecycle failed" : nil)
@@ -708,6 +711,8 @@ extension FleetEngine {
     func deleteVMRecord(id: String, reason: String) async {
         guard deletes.withLock({ $0.inFlight.insert(id).inserted }) else { return }
         defer { deletes.withLock { _ = $0.inFlight.remove(id) } }
+        // Taken before the first await: the instance's lifecycle ends (and drops its trace) once it sees the delete.
+        let deletedTrace = jobTrace(for: id)
         Log.info(id, "deleting VM (\(reason))")
         updateRecord(id) { $0.phase = .deleting }
         // Stop the instance's lifecycle — unless that lifecycle is the caller
@@ -736,7 +741,7 @@ extension FleetEngine {
         // The forge is asked for the job's verdict while the instance is torn down (not before): the read can need
         // a few retries, and it must not hold the instance's resources.
         let finalize: Task<Void, Never>? =
-            reason == "jobs finished" ? Task { await noteJobFinished(id: id) } : nil
+            reason == "jobs finished" ? Task { await noteJobFinished(id: id, trace: deletedTrace) } : nil
         // Runtime teardown (per-record: stop+delete the VM, or container rm).
         var probe = VMRecord(id: id, phase: .deleting)
         probe.runtime = store.all.first { $0.id == id }?.runtime
@@ -771,15 +776,20 @@ extension FleetEngine {
     /// teardown (each can take minutes: a stop and a delete, up to 120 s each). Single-flight per
     /// instance: false when a delete of `id` is already running or scheduled. The pass sees the
     /// record's `.deleting` phase (or its removal) on a later turn; `settleDeletes` waits for them.
+    /// `resolveReason`, when given, names the delete from inside the teardown task (it may wait on the forge), so the
+    /// pass that schedules it never does; `reason` is the fallback it is given when there is none.
     @discardableResult
-    func scheduleDelete(id: String, reason: String) -> Bool {
+    func scheduleDelete(
+        id: String, reason: String, resolveReason: (@Sendable (String) async -> String)? = nil
+    ) -> Bool {
         deletes.withLock { state in
             guard state.tasks[id] == nil, !state.inFlight.contains(id), !state.reclaiming.contains(id) else {
                 return false
             }
             // The task removes itself under this same lock, so it cannot finish before it is stored.
             state.tasks[id] = Task { [weak self] in
-                await self?.deleteVMRecord(id: id, reason: reason)
+                let named = await resolveReason?(id) ?? reason
+                await self?.deleteVMRecord(id: id, reason: named)
                 self?.deletes.withLock { $0.tasks[id] = nil }
             }
             return true

@@ -358,6 +358,15 @@ struct GiteaForge: Forge {
             completedAt: PipelineParsing.date(task.updatedAt))
     }
 
+    /// The verdict of the job that ran on `vmID`, read from the scope's completed jobs. Running attribution often
+    /// has no task id for a runner (the queue omits `runner_name`), so the job is found by its runner instead.
+    func jobOutcome(forVM vmID: String) async throws -> JobOutcome? {
+        guard let job = try await client.finishedJob(onVM: vmID) else { return nil }
+        return JobOutcome(
+            result: JobOutcome.result(giteaStatus: job.conclusion), startedAt: PipelineParsing.date(job.started_at),
+            completedAt: PipelineParsing.date(job.updated_at))
+    }
+
     func runningJobs() async throws -> [ForgeJob] {
         // Preferred: running tasks keyed by runner_name (repo attribution
         // when the instance exposes it) — mirrors GitHub's running jobs.
