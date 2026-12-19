@@ -317,7 +317,7 @@ jobs:
           export KINHIN_SITE_URL="$url"
           set -o pipefail
           log="$RUNNER_TEMP/preview-upload.log"
-          npx opennextjs-cloudflare upload --env preview -- --name kinhin-site --preview-alias "$alias" --message "PR $PR_NUMBER at ${GITHUB_SHA::7}" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
+          npx opennextjs-cloudflare upload --env preview -- --name kinhin-site --preview-alias "$alias" --message "pr-$PR_NUMBER-${GITHUB_SHA::7}" --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" 2>&1 | tee "$log"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "preview: $url"
 
