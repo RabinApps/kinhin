@@ -391,9 +391,13 @@ final class HostRuntimeTests: XCTestCase {
 
     // MARK: - Pool labels
 
+    /// The fleet's architecture label is the host's own, as a runner self-labels (arm64 on Apple Silicon, x64 here).
     func testHostPoolRegistersWithExclusiveMarker() {
-        let labels = RuntimePool.labelsFor(.host, fleetLabels: ["self-hosted"])
-        XCTAssertEqual(labels, ["self-hosted", "kinhin-host"], "host runners always carry the opt-in marker")
+        let fleet = ["self-hosted", LinuxPlatform.native.runnerLabel]
+        let labels = RuntimePool.labelsFor(.host, fleetLabels: fleet)
+        XCTAssertEqual(
+            labels, ["self-hosted", LinuxPlatform.native.runnerLabel, "kinhin-host"],
+            "host runners always carry the opt-in marker")
     }
 
     func testHostPoolJoinsRoutingWhenConfigured() {

@@ -9,14 +9,19 @@ final class ContainerPlatformRoutingTests: XCTestCase {
     private static func config(defaultRuntime: RuntimeID? = nil) -> KinhinConfig {
         var cfg = makeTestConfig()
         cfg.labels = ["self-hosted", "arm64", "macos"]
+        // The arm64 pools are pinned, not left to the host: the default platform is the host's own architecture.
         cfg.container = .init(
-            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7,
+            image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, platform: .arm64,
             pools: [
-                .init(name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"]),
+                .init(
+                    name: "linux", image: "kinhin-ci-linux", cpus: 2, memoryGB: 7, labels: ["linux"],
+                    platform: .arm64),
                 .init(
                     name: "linux-x64", image: "kinhin-ci-linux-x64", cpus: 4, memoryGB: 8, labels: ["linux"],
                     platform: .amd64),
-                .init(name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"]),
+                .init(
+                    name: "big", image: "kinhin-ci-linux", cpus: 4, memoryGB: 12, labels: ["linux", "big"],
+                    platform: .arm64),
             ])
         if let defaultRuntime { cfg.runtimes = .init(defaultRuntime: defaultRuntime) }
         return cfg
@@ -56,7 +61,7 @@ final class ContainerPlatformRoutingTests: XCTestCase {
     func testArm64PoolsKeepExactlyTheirLabels() {
         var cfg = makeTestConfig()
         cfg.labels = ["self-hosted", "arm64"]
-        cfg.container = .init(image: "kinhin-ci-linux")
+        cfg.container = .init(image: "kinhin-ci-linux", platform: .arm64)
         XCTAssertEqual(
             RuntimeConfigModel(config: cfg).pools[.appleContainer]?.labels,
             ["self-hosted", "arm64", "kinhin-container"])
@@ -87,7 +92,11 @@ final class ContainerPlatformRoutingTests: XCTestCase {
         XCTAssertEqual(table.pool(for: ["self-hosted", "arm64", "kinhin-container-linux-x64"])?.name, "linux-x64")
     }
 
-    func testAnX64JobGoesToAppleContainerWhenTheDefaultRuntimeIsTart() {
+    func testAnX64JobGoesToAppleContainerWhenTheDefaultRuntimeIsTart() throws {
+        // Tart runs only on Apple Silicon, so its pool is arm64 there. On an x86_64 host the pool takes the host's
+        // `x64` label (`RuntimePool.labelsFor` defaults to `.native`), and an x64 job stays on Tart. This case is about
+        // the Apple Silicon fleet, so it runs only there.
+        try XCTSkipUnless(LinuxPlatform.native == .arm64, "the Tart pool serves x64 on this x86_64 host")
         let model = RuntimeConfigModel(config: Self.config(defaultRuntime: .tart))
         XCTAssertEqual(model.runtime(for: Self.job(["self-hosted", "x64", "linux"])), .appleContainer)
         XCTAssertEqual(model.runtime(for: Self.job(["self-hosted", "arm64"])), .tart, "arm64 jobs keep the default")
@@ -170,12 +179,15 @@ final class ContainerPlatformRoutingTests: XCTestCase {
 
     // MARK: - Doctor
 
-    func testDoctorShowsAnAmd64Pool() {
+    func testDoctorShowsAnEmulatedPool() {
+        // The doctor labels only a pool on the platform this host emulates; on Apple Silicon that is amd64, on an
+        // amd64 host it is arm64.
+        let emulated: LinuxPlatform = LinuxPlatform.native == .arm64 ? .amd64 : .arm64
         let status = DoctorReport.ContainerPoolStatus(
-            name: "linux-x64", image: "kinhin-ci-linux-x64", imageFound: true, cpus: 4, memoryGB: 8, max: nil,
-            docker: false, fits: true, budgetCPU: 12, budgetMemoryGB: 44, platform: "linux/amd64")
+            name: "linux-emulated", image: "kinhin-ci-linux-emulated", imageFound: true, cpus: 4, memoryGB: 8, max: nil,
+            docker: false, fits: true, budgetCPU: 12, budgetMemoryGB: 44, platform: emulated.rawValue)
         XCTAssertEqual(
             DoctorReport.containerPoolLine(status, runtimeReady: true),
-            "linux-x64 (4 CPU, 8 GB, linux/amd64 (Rosetta)): kinhin-ci-linux-x64 ✓")
+            "linux-emulated (4 CPU, 8 GB, \(emulated.rawValue) (Rosetta)): kinhin-ci-linux-emulated ✓")
     }
 }

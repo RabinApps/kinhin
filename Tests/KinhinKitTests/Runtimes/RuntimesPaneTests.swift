@@ -9,6 +9,9 @@ import XCTest
 final class RuntimesPaneTests: XCTestCase {
     // MARK: - Fixtures
 
+    /// The fleet's architecture label is the host's own, as a runner self-labels (arm64 on Apple Silicon, x64 here).
+    private static let fleetArch = LinuxPlatform.native.runnerLabel
+
     private let baseConfig = """
         # kinhin configuration
         accounts:
@@ -16,7 +19,7 @@ final class RuntimesPaneTests: XCTestCase {
             forge: github
             scope: "acme/ios-app"
 
-        labels: ["self-hosted", "macos", "arm64"]
+        labels: ["self-hosted", "macos", "\(RuntimesPaneTests.fleetArch)"]
 
         max_runners: 4
 
@@ -71,7 +74,7 @@ final class RuntimesPaneTests: XCTestCase {
 
         // Comments above and between sections survive.
         XCTAssertTrue(updated.contains("# kinhin configuration"))
-        XCTAssertTrue(updated.contains("labels: [\"self-hosted\", \"macos\", \"arm64\"]"))
+        XCTAssertTrue(updated.contains("labels: [\"self-hosted\", \"macos\", \"\(Self.fleetArch)\"]"))
         // New section landed at the end.
         XCTAssertTrue(updated.contains("runtimes:\n  default: tart"))
         XCTAssertTrue(updated.contains("- pattern: \"acme/api\""))
@@ -213,7 +216,7 @@ final class RuntimesPaneTests: XCTestCase {
         let tart = try XCTUnwrap(vm.pools.first { $0.runtime == .tart })
         let container = try XCTUnwrap(vm.pools.first { $0.runtime == .appleContainer })
         // Tart pool carries the fleet labels verbatim.
-        XCTAssertEqual(tart.labels, ["self-hosted", "macos", "arm64"])
+        XCTAssertEqual(tart.labels, ["self-hosted", "macos", Self.fleetArch])
         // Container pool adds the exclusive marker.
         XCTAssertTrue(container.labels.contains("kinhin-container"))
         // The two label sets are disjoint on the marker — that's what makes

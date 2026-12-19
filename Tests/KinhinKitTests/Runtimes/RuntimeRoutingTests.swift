@@ -10,7 +10,8 @@ import XCTest
 final class RuntimeRoutingTests: XCTestCase {
     // MARK: - Fixtures
 
-    private let fleetLabels = ["self-hosted", "macos", "arm64"]
+    /// The fleet's architecture label is the host's own, as a runner self-labels (arm64 on Apple Silicon, x64 here).
+    private let fleetLabels = ["self-hosted", "macos", LinuxPlatform.native.runnerLabel]
 
     private func mixedRoutes() -> [KinhinConfig.RuntimeConfig.Route] {
         [
@@ -68,7 +69,7 @@ final class RuntimeRoutingTests: XCTestCase {
                 labels.contains { $0.lowercased() == "macos" },
                 "\(runtime) guests run Linux — a macos job would not run there")
             XCTAssertTrue(
-                labels.contains { $0.lowercased() == LinuxPlatform.arm64.runnerLabel },
+                labels.contains { $0.lowercased() == LinuxPlatform.native.runnerLabel },
                 "the architecture label stays")
         }
         XCTAssertTrue(
@@ -83,10 +84,11 @@ final class RuntimeRoutingTests: XCTestCase {
         XCTAssertEqual(
             RuntimePool.labelsFor(
                 .appleContainer, fleetLabels: fleetLabels, containerExtra: ["ce"],
-                inheritingFleetLabels: false),
+                containerPlatform: .arm64, inheritingFleetLabels: false),
             ["ce", "kinhin-container"], "replace-not-add: the pool's own labels plus the marker")
         XCTAssertEqual(
-            RuntimePool.labelsFor(.docker, fleetLabels: fleetLabels, inheritingFleetLabels: false),
+            RuntimePool.labelsFor(
+                .docker, fleetLabels: fleetLabels, dockerPlatform: .arm64, inheritingFleetLabels: false),
             ["arm64", "kinhin-docker"],
             "replace-not-add keeps the platform's architecture label alongside the marker")
         // Replace-not-add keeps the platform label as the pool's base label
@@ -103,9 +105,10 @@ final class RuntimeRoutingTests: XCTestCase {
             var cfg = makeTestConfig()
             // The apple-container pool must be configured to exist; a nil
             // fleetLabels is exactly the default (inherit) case under test.
-            cfg.container = .init(image: "kinhin-ci-linux", fleetLabels: containerFleetLabels)
+            // Pinned to arm64 so the literal expectations hold on any host.
+            cfg.container = .init(image: "kinhin-ci-linux", fleetLabels: containerFleetLabels, platform: .arm64)
             if let dockerFleetLabels {
-                cfg.docker = .init(image: "kinhin-ci-linux", fleetLabels: dockerFleetLabels)
+                cfg.docker = .init(image: "kinhin-ci-linux", platform: .arm64, fleetLabels: dockerFleetLabels)
             }
             cfg.runtimes = KinhinConfig.RuntimeConfig(
                 defaultRuntime: .tart, budget: ["tart": 0.6, "appleContainer": 0.4], routes: [])

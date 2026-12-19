@@ -118,7 +118,8 @@ final class PlacementTests: XCTestCase {
     func testAJobsOtherLabelsMustBeOnTheTarget() throws {
         let snapshot = try snapshot()
         XCTAssertEqual(place([["self-hosted", "kinhin-macos"]], in: snapshot).pools, ["tart"])
-        XCTAssertEqual(place([["kinhin", "x64"]], in: snapshot).unplaceable, 1)
+        // A job asking for the architecture no native-platform pool serves has no target.
+        XCTAssertEqual(place([["kinhin", NativeArchLabels.foreignArch]], in: snapshot).unplaceable, 1)
     }
 
     func testAJobNamingNoGeneralNameIsUntouched() throws {
