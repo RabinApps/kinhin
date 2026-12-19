@@ -113,6 +113,7 @@
 
 **Fixed**
 
+- The config editors now work on a `config.yaml` with CRLF line endings, and keep them. An edit could fail as "not valid YAML", report success without changing anything (switching alerts off) or leave mixed endings.
 - Bitbucket accepts the runners kinhin creates. It refused every one: a runner may carry one platform label (kinhin sent both `linux` and `linux.shell`), and other labels may hold only lowercase letters, digits and dots. kinhin now sends `kinhin-docker` as `kinhin.docker`, and reads it back when it routes a step: in `runs-on`, write `linux.shell` rather than `linux`, and dots for hyphens.
 - A Bitbucket runner that has finished a job is deleted only once its replacement is online, when there is room for one more instance, so `min_runners: 1` no longer leaves a gap after each job in which Bitbucket fails new steps. Set `max_runners` at least one above `min_runners`.
 - An unused Bitbucket runner stays online while `min_runners` or `min_idle` needs it. kinhin replaced it every 30 seconds, and Bitbucket fails a step at once when no matching runner is online. Telemetry now has a Bitbucket job's run time and result, read from the runner's log.

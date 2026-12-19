@@ -65,7 +65,9 @@ public struct ToolchainAdd: Sendable {
         case .containerPools(let names): paths = names.map { [.key("container"), .key("pools"), .key($0)] }
         case .docker: paths = [[.key("docker")]]
         }
-        return try paths.reduce(yaml) { try ToolchainsConfigEditor.set(merged, at: $1, in: $0) }
+        return try YAMLText.editing(yaml) { plain in
+            try paths.reduce(plain) { try ToolchainsConfigEditor.set(merged, at: $1, in: $0) }
+        }
     }
 
     // MARK: - Instances

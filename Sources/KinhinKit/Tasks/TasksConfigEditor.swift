@@ -17,7 +17,8 @@ public enum TasksConfigEditor {
     public static func validate(_ task: TaskDefinition, to url: URL = Paths.config, host: HostFacts = .current()) throws
     {
         let yaml = try ConfigFileEdit.read(url)
-        try ConfigFileEdit.validate(try inserted(task, into: yaml, host: host), host: host)
+        let updated = try YAMLText.editing(yaml) { try inserted(task, into: $0, host: host) }
+        try ConfigFileEdit.validate(updated, host: host)
     }
 
     private static func inserted(_ task: TaskDefinition, into yaml: String, host: HostFacts) throws -> String {
