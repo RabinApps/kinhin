@@ -87,6 +87,28 @@ nothing while another run is active.
   (each has `--dry-run`). [Setting up the e2e Mac](e2e-runner-mac.md) explains the separate macOS account, the
   security settings the repository needs and the cleanup steps.
 
+### On a Linux host
+
+The package builds on Linux, and the Docker lanes (Gitea and Forgejo in Docker, the Docker runtime) run there. Tart,
+Apple container and the macOS host lane need a Mac. Use a Linux host only for a test the user asks for: the script
+refuses to run outside CI unless `KINHIN_E2E_LOCAL=1` is set.
+
+```bash
+KINHIN_E2E_LOCAL=1 KINHIN_E2E_FORGE_HOST=172.17.0.1 KINHIN_E2E_FORGES=gitea KINHIN_E2E_RUNTIMES=docker \
+  scripts/e2e.sh --local -- --filter 'LifecycleTests|OneJobGiteaTests'
+```
+
+- `KINHIN_E2E_FORGE_HOST` is the address the containers use to reach the forge. Forges publish on loopback too, but a
+  container cannot reach the host's `localhost`. The Docker bridge gateway (`172.17.0.1` by default; check with
+  `docker network inspect bridge`) is the usual choice.
+- Needs Docker and a Swift 6.2 or newer toolchain. `scripts/ci-install-swift.sh` installs the one CI uses on Ubuntu 24.04.
+- The runner image build downloads the Gitea runner from `gitea.com` and reads its version from `gitea.com`. Docker
+  lanes also look up `api.github.com`. Containers must resolve and reach these hosts. If the build reports
+  `Could not resolve host: gitea.com`, the network blocks them; the test then fails before any job starts.
+- Last run on an x86_64 Linux host: the two `Job lifecycle` tests passed. The two `Telemetry` tests failed on
+  the `cicd_pipeline_result` checks, and the cause is not yet known. Treat that as an open item, not a
+  pass.
+
 ## The tiers
 
 | Tier | What                                                                              | Where                                 | Cadence             |
