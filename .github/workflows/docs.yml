@@ -175,6 +175,16 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
+      # The specs read the list of pages from it, and the build writes it outside `.open-next`.
+      - name: Upload the page list for the browser suite
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-manifest
+          path: website/.generated/manifest.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
       # A pull request runs only the specs it changes when nothing but specs changed; any other docs/ or website/ change
       # runs the whole suite (scripts/e2e-select.sh). The choice reaches the `e2e` job as an output. Pushes to `develop`
       # always run everything.
@@ -364,6 +374,12 @@ jobs:
         with:
           name: site-build
           path: website/.open-next
+
+      - name: Download the page list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-manifest
+          path: website/.generated
 
       # Blacksmith's colocated cache backs actions/cache automatically: this keeps the ~170 MB Chromium build
       # out of the run after the first time, keyed on the lockfile so a Playwright bump refreshes it.
