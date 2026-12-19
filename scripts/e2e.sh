@@ -47,10 +47,21 @@ fi
 echo "==> building kinhin (debug)"
 swift build --product kinhin
 
-# An earlier run that was killed leaves daemons, containers and sandboxes behind; clear them first and again on exit.
-"$root/scripts/e2e-sweep.sh"
-# Absolute path (the script cd's into Tests/E2E later), and `|| true` so a failing sweep never changes the exit status.
-trap '"$root/scripts/e2e-sweep.sh" --force >/dev/null 2>&1 || true' EXIT
+# Built now, so that cleaning up after a Ctrl-C never waits for a build.
+swift build --package-path Tests/E2E --product e2e-cleanup
+
+# An earlier run that was killed leaves daemons, containers, sandboxes and things on a hosted forge behind; clear them
+# first and again on exit. A failing sweep never changes the exit status.
+"$root/scripts/e2e-sweep.sh" || true
+clean_up() {
+  # A second Ctrl-C must not stop this halfway. e2e-cleanup allows one again when only waiting is left.
+  trap '' INT TERM HUP
+  set +e
+  echo "==> cleaning up (please wait)"
+  # Absolute path: the script cd's into Tests/E2E later.
+  "$root/scripts/e2e-sweep.sh" --force
+}
+trap clean_up EXIT
 
 export KINHIN_E2E=1
 export KINHIN_E2E_BIN="$PWD/.build/debug/kinhin"

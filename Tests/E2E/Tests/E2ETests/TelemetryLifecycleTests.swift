@@ -26,6 +26,13 @@ extension Infra {
             (try? await Http.request("GET", "http://127.0.0.1:\(port)/metrics", timeout: 5))?.text ?? ""
         }
 
+        /// The finished jobs of every result together: each result is a series of its own.
+        private static func completed(_ body: String) -> Double {
+            ["success", "failure", "cancellation", "timeout", "skip", "unknown"].reduce(0) { total, result in
+                total + (sample(body, "kinhin_jobs_completed", labels: ["cicd_pipeline_result=\"\(result)\""]) ?? 0)
+            }
+        }
+
         /// The value of the first sample of `name` whose line also contains every fragment in `labels`.
         private static func sample(_ body: String, _ name: String, labels: [String] = []) -> Double? {
             for line in body.split(separator: "\n") where line.hasPrefix(name) {
@@ -145,7 +152,7 @@ extension Infra {
                 // The fleet recovers, and the next job is counted too.
                 _ = try await lane.runJob(name: "after-failure")
                 try await eventually("the second job to be counted", timeout: 300, interval: 3) {
-                    (Self.sample(await Self.scrape(port), "kinhin_jobs_completed") ?? 0) >= 2 ? true : nil as Bool?
+                    Self.completed(await Self.scrape(port)) >= 2 ? true : nil as Bool?
                 }
             }
         }
