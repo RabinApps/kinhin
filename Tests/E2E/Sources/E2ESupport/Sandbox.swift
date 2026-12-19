@@ -1,9 +1,10 @@
-#if canImport(Glibc)
-import Glibc
-#elseif canImport(Darwin)
-import Darwin
-#endif
 import Foundation
+
+#if canImport(Glibc)
+    import Glibc
+#elseif canImport(Darwin)
+    import Darwin
+#endif
 
 /// One isolated kinhin install: its own support directory (config, state, logs, daemon socket) and its own tokens,
 /// so a run never reads or writes the developer's real setup. Tokens travel as `KINHIN_TOKEN_<NAME>` environment

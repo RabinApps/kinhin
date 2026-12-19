@@ -1,14 +1,10 @@
-#if canImport(Glibc)
-import Glibc
-#elseif canImport(Darwin)
-import Darwin
-#endif
-#if canImport(Glibc)
-import Glibc
-#elseif canImport(Darwin)
-import Darwin
-#endif
 import Foundation
+
+#if canImport(Glibc)
+    import Glibc
+#elseif canImport(Darwin)
+    import Darwin
+#endif
 
 /// A local stand-in for an OTLP/HTTP collector: it accepts any POST (answering 200 with an empty protobuf response, which
 /// is a valid `Export*ServiceResponse`) and records the path, content type and size of each. It also notes whether the

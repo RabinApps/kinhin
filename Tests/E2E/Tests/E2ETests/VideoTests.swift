@@ -1,11 +1,12 @@
-#if canImport(CryptoKit)
-import CryptoKit
-#else
-import Crypto
-#endif
 import E2ESupport
 import Foundation
 import Testing
+
+#if canImport(CryptoKit)
+    import CryptoKit
+#else
+    import Crypto
+#endif
 
 /// `kinhin video`, end to end through the real binary: scaffolding a video, searching a music library, adding a track to a
 /// video's config, and listing what each video uses. The library is a local stand-in (`MusicLibraryStub`), so nothing here
