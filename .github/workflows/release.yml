@@ -79,6 +79,7 @@ jobs:
           name: kinhin-linux-${{ matrix.arch }}
           path: dist/kinhin-cli-*-linux-*.tar.gz
           if-no-files-found: error
+          # The `cleanup` job deletes them once the release holds them; the retention is for a release that failed.
           retention-days: 7
 
   release:
@@ -261,3 +262,24 @@ jobs:
         run: |
           security delete-keychain "$KEYCHAIN_PATH" || true
           rm -f "$NOTARY_KEY_PATH" "$RUNNER_TEMP/cert.p12"
+
+  # The Linux archives are on the GitHub Release now, so the copies that carried them from `linux` to `release` go.
+  # Only after a release that succeeded: a failed one is run again from them. A job of its own, so the job that signs
+  # needs no `actions: write`.
+  cleanup:
+    needs: release
+    runs-on: kinhin
+    permissions:
+      actions: write # delete this run's artifacts
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-delete-artifacts.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Delete the Linux archives' artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-delete-artifacts.sh kinhin-linux-arm64 kinhin-linux-x86_64

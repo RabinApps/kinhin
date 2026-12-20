@@ -166,7 +166,8 @@ jobs:
         run: scripts/smoke.sh
 
       # The browser suite runs in the `e2e` jobs below, on this build: they download it instead of rebuilding the site
-      # (about 2 minutes on kinhin-large, and the build is 82 MB). One day of retention is enough for a run's own shards.
+      # (about 2 minutes on kinhin-large, and the build is 82 MB). The `cleanup` job deletes it when the shards are done;
+      # one day of retention is only for a run whose shards failed, so its failed jobs can be run again.
       - name: Upload the built site for the browser suite
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -483,3 +484,34 @@ jobs:
           name: playwright-report
           path: website/playwright-report
           retention-days: 7
+
+  # Deletes the artifacts that only carried files between this run's jobs, once nothing reads them again: the built site
+  # and the page list (82 MB a run) and the shards' blob reports. `retention-days` on the uploads is only the fallback.
+  # Kept for people: the traces of a failed shard and the merged Playwright report.
+  cleanup:
+    needs: [site, e2e, e2e-report]
+    if: always() && needs.site.result != 'skipped'
+    runs-on: kinhin
+    permissions:
+      actions: write # delete this run's artifacts
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-delete-artifacts.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Delete the artifacts the run is done with
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E2E: ${{ needs.e2e.result }}
+          REPORT: ${{ needs.e2e-report.result }}
+        run: |
+          names=()
+          # The build stays after a failed shard: running the failed jobs again downloads it, and `site` does not run again.
+          [ "$E2E" = failure ] || names+=(site-build site-manifest)
+          # The blob reports are read only by e2e-report, which runs only after a failure.
+          if [ "$E2E" != failure ] || [ "$REPORT" = success ]; then names+=(blob-report-1 blob-report-2); fi
+          if [ "${#names[@]}" -eq 0 ]; then echo "a shard failed and its report was not merged: nothing deleted"; exit 0; fi
+          bash scripts/ci-delete-artifacts.sh "${names[@]}"

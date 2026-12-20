@@ -68,7 +68,8 @@ the plan adds one job before the build:
 
 - **`mobile-capture`** runs on the macOS pool (`kinhin-xcode`), because the iOS simulator needs macOS. It generates the iOS
   example, runs `bundle exec fastlane screenshots` for `en-US` and `fr-FR`, and uploads the PNGs as the `mobile-screens`
-  artifact. Only looks that set `screens` run it; other builds are unchanged.
+  artifact. Only looks that set `screens` run it; other builds are unchanged. The `cleanup` job deletes that artifact once
+  every build has passed; the videos themselves stay for 14 days.
 - **`build`** (Linux, in the container) downloads `mobile-screens` into `video/screens/mobile/` for that look only, then
   renders. The cut's `device` scenes point at those files with `props.screens` (see [making a video](making-a-video.md#screenshots-as-a-scene)).
 

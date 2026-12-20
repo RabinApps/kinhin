@@ -182,6 +182,7 @@ jobs:
         with:
           name: mobile-screens-${{ matrix.platform }}
           path: ${{ runner.temp }}/screens/${{ matrix.platform }}
+          # The `cleanup` job deletes them once the builds are done; the retention is for a run whose build failed.
           retention-days: 14
           if-no-files-found: error
 
@@ -258,6 +259,28 @@ jobs:
           path: video/out/${{ matrix.name }}/
           retention-days: 14
           if-no-files-found: error
+
+  # The store screenshots only carried files from mobile-capture to the builds, so they go once every build passed
+  # (after a failed build they stay, for running it again). The videos stay for their 14 days: they are what a manual,
+  # pull request or scheduled run is for, and a release gets only some of their files.
+  cleanup:
+    needs: [plan, mobile-capture, build]
+    if: always() && needs.mobile-capture.result == 'success' && needs.build.result == 'success'
+    runs-on: kinhin
+    permissions:
+      actions: write # delete this run's artifacts
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-delete-artifacts.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Delete the store screenshots' artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-delete-artifacts.sh mobile-screens-ios mobile-screens-android
 
   # Reviewed by a person (the protected `marketing` environment) and only when ci.json says publish.release is true:
   # attaches the finished videos to the release that triggered the build.
