@@ -20,7 +20,7 @@ jobs:
     # Decides how much work a pull request needs (scripts/ci-changes.sh). Swift: none for docs/website/skills/video/design
     # only, one test target for CLI-only or app-only changes, everything otherwise. Pushes, the nightly run and manual
     # dispatches always run everything. Plain bash and git on Linux or macOS; fork PRs run it on Blacksmith, never on the fleet.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-docker' }}
     outputs:
       swift: ${{ steps.select.outputs.swift }}
       filter: ${{ steps.select.outputs.filter }}
@@ -351,7 +351,7 @@ jobs:
     # macOS. Fork PRs run them on Blacksmith instead (see `runs-on`), with read-only
     # contents permission and no secrets. Keep this step list in sync with
     # scripts/check.sh.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-docker' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -396,7 +396,7 @@ jobs:
     # including `changes` itself, or when needed Swift work did not run. `if: always()` makes it run (and report) even when a dependency failed.
     if: always()
     needs: [changes, test, fork, docs, linux, npm]
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'blacksmith-2vcpu-ubuntu-2404' || 'kinhin-docker' }}
     steps:
       - name: Require every job that ran to pass
         env:

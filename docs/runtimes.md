@@ -730,8 +730,9 @@ runtimes:
 ```
 
 Precedence: **workflow route → repo route → `runs-on:` label → default**. Capacity is split by the `budget` weights —
-each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow — and
-`kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you
+each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow, counted at that
+runtime's own slot shape (a small Docker slot is not charged as a Tart VM). The fleet's capacity cap is the sum of those
+counts, and `kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you
 before you can save it.
 
 Manage routes in **Advanced → Routing** (pools with a live health chip, the named
@@ -758,7 +759,8 @@ runtimes:
 - Nothing is stopped to give room back. A job that arrives after its room was borrowed waits for a runner to finish.
 - Every start, Tart included, must fit in what the Mac has left after the reserve. A warm VM no job claims is removed
   when its room is needed.
-- `max_runners`, the capacity cap, a container pool's `max:`, `docker.max_slots` and free disk still apply.
+- `max_runners`, the capacity cap (the sum of each runtime's own count at its own slot shape; see
+  [Capacity](scaling.md#capacity)), a container pool's `max:`, `docker.max_slots` and free disk still apply.
 - `kinhin status` keeps showing the shares, so more containers than the share is expected.
 - A fleet with one runtime has no shares, so the setting does nothing there.
 

@@ -23,6 +23,19 @@
       "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*"] },
       "observability": { "enabled": true },
       "vars": { "SITE_ENV": "dev", "REQUIRE_ACCESS": "true" }
+    },
+    // Pull-request previews (the `preview` job in .github/workflows/docs.yml) upload a version of kinhin-site with the alias
+    // pr-<number>, and the Worker name is passed on the command line (`--name kinhin-site`). Uploading a version does not move
+    // traffic. `routes: []` is required: wrangler inherits the top-level `kinhin.dev` route into an environment that does not
+    // set its own, and that would move kinhin.dev. `preview_urls: true` is what gives the version its alias URL.
+    "preview": {
+      "name": "kinhin-site-preview",
+      "routes": [],
+      "workers_dev": true,
+      "preview_urls": true,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/v*"] },
+      "observability": { "enabled": true },
+      "vars": { "SITE_ENV": "preview", "REQUIRE_ACCESS": "true" }
     }
   }
 }
