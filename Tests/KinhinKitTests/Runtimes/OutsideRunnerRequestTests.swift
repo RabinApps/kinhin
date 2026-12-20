@@ -73,11 +73,19 @@ final class OutsideRunnerRequestTests: XCTestCase {
         defer { scratch.remove() }
         let program = OutsideRunnerProgram(
             layout: scratch.layout, program: scratch.program,
-            credential: try OutsideRunnerCredential(bundle: OutsideRunnerScratch.bundle))
+            credential: try OutsideRunnerCredential(bundle: OutsideRunnerScratch.bundle), relayPort: 61_443)
         XCTAssertTrue(program.secretArgument.contains(OutsideRunnerScratch.secret))
         let visible = program.arguments + program.environment.map { "\($0)=\($1)" }
         XCTAssertFalse(visible.contains { $0.contains(OutsideRunnerScratch.secret) })
         XCTAssertTrue(program.arguments.contains("-Dbitbucket.pipelines.runner.runtime=macos-tart"))
+        // Every connection goes through the relay; as properties, which the runner does not pass on to a step.
+        for scheme in ["http", "https"] {
+            XCTAssertTrue(program.arguments.contains("-D\(scheme).proxyHost=127.0.0.1"))
+            XCTAssertTrue(program.arguments.contains("-D\(scheme).proxyPort=61443"))
+        }
+        XCTAssertFalse(program.environment.keys.contains { $0.lowercased().hasSuffix("_proxy") })
+        let jar = try XCTUnwrap(program.arguments.firstIndex(of: "-jar"))
+        XCTAssertLessThan(try XCTUnwrap(program.arguments.firstIndex(of: "-Dhttps.proxyPort=61443")), jar)
         // Atlassian's runner splits its commands at spaces.
         XCTAssertFalse(scratch.layout.linkedWork.path.contains(" "))
         XCTAssertTrue(scratch.layout.work.path.contains(" "))

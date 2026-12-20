@@ -7,11 +7,17 @@ import Foundation
 /// decides by the file a path ends at, whatever links, hard links, letter case or `/System/Volumes/Data` led to it, so
 /// a short list of readable folders answers all of those at once. Everything not named here is denied: other files and
 /// even their size, the Keychain, Apple events, `launchd` jobs, other processes and this Mac's own services.
+///
+/// TCP goes to one port only, the relay's, which decides where a connection may go. The rule cannot also say "on this
+/// Mac": macOS 26 matches no `localhost` rule, so it names the port alone, and the runner can reach that port number on
+/// any host. The kernel picks it at random from the dynamic range at each start, and the relay holds it on loopback.
 struct OutsideRunnerSandbox: Sendable {
     let layout: OutsideRunnerLayout
     /// The runner package with its JDK, resolved.
     let program: URL
     let runnerFolder: String
+    /// The loopback port of the runner's network relay (`OutsideRunnerTunnel`), its only way out over TCP.
+    let relayPort: UInt16
 
     static let launcher = "/usr/bin/sandbox-exec"
 
@@ -68,8 +74,7 @@ struct OutsideRunnerSandbox: Sendable {
             (deny file-write-create (require-all (vnode-type SYMLINK) (require-any \(try literals(shares)))))
             (deny file-link)
             (deny file-write-setugid)
-            (allow network-outbound (remote tcp "*:443"))
-            (deny network-outbound (remote ip "localhost:*"))
+            (allow network-outbound (remote tcp "*:\(relayPort)"))
             (allow network-outbound \(try literals(["/private/var/run/mDNSResponder", layout.socket.path])))
 
             """

@@ -40,6 +40,8 @@ struct OutsideRunnerProgram: Sendable {
     let layout: OutsideRunnerLayout
     let program: URL
     let credential: OutsideRunnerCredential
+    /// The relay every connection of the runner goes through (`OutsideRunnerTunnel`).
+    let relayPort: UInt16
 
     /// The one argument that comes through the FIFO, in the quoting of a Java argument file.
     var secretArgument: String {
@@ -64,8 +66,15 @@ struct OutsideRunnerProgram: Sendable {
             "@\(link)/control/arguments", "-XX:-UsePerfData", "-XX:+DisableAttachMechanism",
             "-Djava.io.tmpdir=\(link)/tmp", "-Duser.home=\(link)/home",
             "-Dlogback.configurationFile=\(link)/logback.xml", "-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8",
-        ] + settings.map { "-Dbitbucket.pipelines.runner.\($0.0)=\($0.1)" }
+        ] + proxy + settings.map { "-Dbitbucket.pipelines.runner.\($0.0)=\($0.1)" }
             + ["-jar", program.appendingPathComponent("bin/runner.jar").path]
+    }
+
+    /// Java's own proxy settings, which every client the runner makes follows (its REST and OAuth clients ask for
+    /// them, its websocket and the AWS client read them by default). Properties, not `HTTPS_PROXY`: the runner would
+    /// hand that variable on to each step, where this Mac's loopback address means nothing.
+    private var proxy: [String] {
+        ["http", "https"].flatMap { ["-D\($0).proxyHost=127.0.0.1", "-D\($0).proxyPort=\(relayPort)"] }
     }
 
     var environment: [String: String] {

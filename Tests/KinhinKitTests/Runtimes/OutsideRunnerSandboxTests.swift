@@ -11,6 +11,8 @@ final class OutsideRunnerSandboxTests: XCTestCase {
     private var sandbox: OutsideRunnerSandbox!
     private var victim: URL!
     private var build: URL { scratch.shares.runnerWork.appendingPathComponent("build") }
+    /// A port in the dynamic range nothing listens on in a test, as the relay's is.
+    private static let relayPort: UInt16 = 61_443
 
     override func setUpWithError() throws {
         #if !canImport(Darwin)
@@ -28,7 +30,7 @@ final class OutsideRunnerSandboxTests: XCTestCase {
         try Data("PRIVATE-KEY".utf8).write(to: victim)
         sandbox = OutsideRunnerSandbox(
             layout: layout, program: try XCTUnwrap(OutsideRunnerLayout.resolved(scratch.program)),
-            runnerFolder: OutsideRunnerScratch.uuid)
+            runnerFolder: OutsideRunnerScratch.uuid, relayPort: Self.relayPort)
         try Data(try sandbox.profile().utf8).write(to: layout.profile)
     }
 
@@ -136,18 +138,54 @@ final class OutsideRunnerSandboxTests: XCTestCase {
     }
 
     func testThisMacsOwnServicesAreOutOfReach() async throws {
-        // Port 443 is the one a connection may go to, so only the address can be what is refused. Nothing needs to
-        // listen: a refused connection and a forbidden one differ in their message.
-        // Known limit: macOS 26 matches no `localhost` rule, however it is written (tried on 25G83, 2026-12-20), so
-        // there port 443 of this Mac is open to the runner. This fails once Apple fixes it, for the docs to follow.
-        let localhostMatches = ProcessInfo.processInfo.isOperatingSystemAtLeast(
-            OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0))
-        for address in ["127.0.0.1", "::1", "0.0.0.0"] {
-            let result = try await run("exec 3<>/dev/tcp/$1/443", address)
-            XCTAssertEqual(result.stderr.contains("not permitted"), localhostMatches, "\(address): \(result.stderr)")
+        // On every macOS: Seatbelt on macOS 26 matches no `localhost` rule, so the profile names the relay's port
+        // alone. Nothing needs to listen: a refused connection and a forbidden one differ in their message.
+        var addresses = ["127.0.0.1", "::1", "0.0.0.0", "1.1.1.1", "2606:4700:4700::1111"]
+        if let lan = Self.lanAddress() { addresses.append(lan) }
+        for address in addresses {
+            for port in ["443", "22", "80", "5900", "8080"] {
+                let result = try await run("exec 3<>/dev/tcp/$1/$2", address, port)
+                XCTAssertTrue(result.stderr.contains("not permitted"), "\(address):\(port): \(result.stderr)")
+            }
         }
-        let port = try await run("exec 3<>/dev/tcp/$1/22", "127.0.0.1")
-        XCTAssertTrue(port.stderr.contains("not permitted"), port.stderr)
+        // The relay's port is the one way out: refused, as nothing listens there, but not forbidden.
+        for address in ["127.0.0.1", "::1"] {
+            let relay = try await run("exec 3<>/dev/tcp/$1/$2", address, String(Self.relayPort))
+            XCTAssertFalse(relay.succeeded)
+            XCTAssertTrue(relay.stderr.contains("refused"), "\(address): \(relay.stderr)")
+        }
+    }
+
+    func testTheRunnerReachesItsRelay() async throws {
+        let tunnel = try OutsideRunnerTunnel(vm: "kinhin-or-test")
+        defer { tunnel.close() }
+        let sandbox = OutsideRunnerSandbox(
+            layout: scratch.layout, program: try XCTUnwrap(OutsideRunnerLayout.resolved(scratch.program)),
+            runnerFolder: OutsideRunnerScratch.uuid, relayPort: tunnel.port)
+        try Data(try sandbox.profile().utf8).write(to: scratch.layout.profile)
+        let script =
+            #"exec 3<>/dev/tcp/127.0.0.1/$1 && printf 'CONNECT 127.0.0.1:443 HTTP/1.1\r\n\r\n' >&3 && read -r line <&3 && echo "$line""#
+        let result = try await run(script, String(tunnel.port))
+        XCTAssertEqual(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "HTTP/1.1 403 Forbidden")
+    }
+
+    /// This Mac's first IPv4 address that is not loopback, if it has one.
+    private static func lanAddress() -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        var entry = list
+        while let current = entry?.pointee {
+            defer { entry = current.ifa_next }
+            guard let raw = current.ifa_addr, Int32(raw.pointee.sa_family) == AF_INET else { continue }
+            let value = raw.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+            guard UInt32(bigEndian: value.s_addr) >> 24 != 127 else { continue }
+            var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            var copy = value
+            guard inet_ntop(AF_INET, &copy, &text, socklen_t(text.count)) != nil else { continue }
+            return String(cString: text)
+        }
+        return nil
     }
 
     func testTheReaperFindsAProcessThatLeftTheSession() async throws {

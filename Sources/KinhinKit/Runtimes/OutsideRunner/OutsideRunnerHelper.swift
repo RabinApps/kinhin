@@ -51,7 +51,10 @@ import Foundation
             }
             defer { signals.forEach { $0.cancel() } }
 
-            let sandbox = try prepareFiles()
+            let relay = try OutsideRunnerTunnel(vm: spec.id)
+            // After the runner has ended, so that it can still tell Bitbucket.
+            defer { relay.close() }
+            let sandbox = try prepareFiles(relayPort: relay.port)
             let vm = OutsideRunnerVM(
                 spec: spec, shares: OutsideRunnerShares(layout: layout, runnerFolder: credential.folder),
                 tools: try tools())
@@ -59,7 +62,8 @@ import Foundation
                 try await vm.perform($0, output: $1)
             }
             let java = try OutsideRunnerJava.start(
-                OutsideRunnerProgram(layout: layout, program: sandbox.program, credential: credential),
+                OutsideRunnerProgram(
+                    layout: layout, program: sandbox.program, credential: credential, relayPort: relay.port),
                 log: OutsideRunner.logFile(for: spec.id, runner: runner, in: layout.root.deletingLastPathComponent()))
             state.runnerSince = Date()
             try state.write(layout)
@@ -107,7 +111,7 @@ import Foundation
             return byItself.withLock { $0 }
         }
 
-        private func prepareFiles() throws -> OutsideRunnerSandbox {
+        private func prepareFiles(relayPort: UInt16) throws -> OutsideRunnerSandbox {
             guard let program = OutsideRunnerLayout.resolved(URL(fileURLWithPath: spec.program, isDirectory: true))
             else { throw TartError.outsideRunnerUnavailable(vm: spec.id, reason: "the Bitbucket runner is missing") }
             // A start after a stop finds the last runner's files.
@@ -115,7 +119,8 @@ import Foundation
                 try RunDirectory.remove(old)
             }
             try RunDirectory.remove(layout.discarded)
-            let sandbox = OutsideRunnerSandbox(layout: layout, program: program, runnerFolder: credential.folder)
+            let sandbox = OutsideRunnerSandbox(
+                layout: layout, program: program, runnerFolder: credential.folder, relayPort: relayPort)
             let logs = layout.root.appendingPathComponent(runner, isDirectory: true)
             for folder in [
                 layout.work, layout.work.appendingPathComponent(credential.folder), layout.temporary, layout.home,
