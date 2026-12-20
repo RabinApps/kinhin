@@ -87,7 +87,7 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let ip = try await start(vm, name)
         ssh.hangingScript = "forever"
         let before = ssh.pinnedExecs.count
-        let told = Task { await Self.failure(vm, .ssh(ip: ip, command: "forever")) }
+        let told = Task { [vm, ip] in await Self.failure(vm, .ssh(ip: ip, command: "forever")) }
         try await waitUntil { self.ssh.pinnedExecs.count > before }
         try harm()
         let message = await told.value
@@ -214,7 +214,7 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let vm = makeVM()
         _ = try await start(vm, "a")
         tart.blockNextStop()
-        let deleted = Task { try await Self.ask(vm, .delete(names: ["a"])) }
+        let deleted = Task { [vm] in try await Self.ask(vm, .delete(names: ["a"])) }
         await tart.waitUntilStopParked()
         try write(2 * Self.limit, to: "big")
         try await assertWatchEnded()
