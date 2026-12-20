@@ -28,12 +28,17 @@ struct OutsideRunnerScratch {
         layout = try OutsideRunnerLayout(directory: OutsideRunner.directory(for: spec.id, in: base))
     }
 
-    /// What the runner does at the start of each step.
+    /// What the runner does at the start of each step. Each new folder is made before the old one goes: Linux would
+    /// otherwise give it the old one's inode, which is how a step is told from the one before.
     func makeStepFolders() throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: shares.runnerWork, withIntermediateDirectories: true)
         for name in OutsideRunnerRequest.shareNames {
             let folder = shares.runnerWork.appendingPathComponent(name)
-            if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let fresh = shares.runnerWork.appendingPathComponent(".fresh-\(name)")
+            try manager.createDirectory(at: fresh, withIntermediateDirectories: false)
+            if manager.fileExists(atPath: folder.path) { try manager.removeItem(at: folder) }
+            try manager.moveItem(at: fresh, to: folder)
         }
     }
 
