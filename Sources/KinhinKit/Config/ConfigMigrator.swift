@@ -25,9 +25,16 @@ public enum ConfigMigrator {
 
     /// Translates `yaml`. Throws `ConfigError` only when the text is not YAML.
     public static func migrate(_ yaml: String) throws -> ConfigMigration {
-        var migration = Migration(original: yaml)
-        try migration.run()
-        return migration.result
+        var warnings: [String] = []
+        var changes: [String] = []
+        let migrated = try YAMLText.editing(yaml) { plain in
+            var migration = Migration(original: plain)
+            try migration.run()
+            let result = migration.result
+            (changes, warnings) = (result.changes, result.warnings)
+            return result.yaml
+        }
+        return ConfigMigration(yaml: migrated, changes: changes, warnings: warnings)
     }
 
     /// Reads the file at `url` and migrates its text (the file is not modified).
