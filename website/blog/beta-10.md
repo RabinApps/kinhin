@@ -167,6 +167,18 @@ agent a token for that job, never the cluster's agent token. It has run on real 
 only. The other runtimes and `isolation: shared` have not been run, and neither has a hostile job that tries to take another
 job with its agent's token. [Set it up](/guide/forges#buildkite).
 
+### Bitbucket Pipelines is supported, with `isolation: shared`
+
+Bitbucket is no longer experimental, so every forge kinhin knows is now supported. It has run on real Bitbucket Cloud, on
+Docker. Two things differ from the other forges:
+
+- The default, `strict`, starts no runner for it: a job can read its runner's credential and take more steps with it. Set
+  `isolation: shared` for code you trust.
+- Bitbucket fails a step at once when no runner is online, so kinhin cannot scale from zero. Set `min_runners: 1` and
+  `max_runners: 2`: kinhin then keeps a used runner until its replacement is online.
+
+[Set it up](/guide/forges#bitbucket-pipelines).
+
 ### Install and update
 
 `kinhin update` updates kinhin, `kinhin daemon restart` waits for running jobs and tasks, and there are new ways to
@@ -237,6 +249,10 @@ Check these before you update. Each has a one-line way back.
   and the next still ran, and result and run time reached telemetry, also for a job shorter than the poll interval.
 - **Not yet:** Buildkite on Docker or Tart, Buildkite with `isolation: shared`, and a hostile Buildkite job
   that tries to take another job with its agent's token.
+- **Run:** jobs on Bitbucket Cloud (December 19, one repository), with `isolation: shared` on Docker. A job
+  ran in a fresh container that was gone afterwards, a failing job was reported failed and the next still ran, a runner
+  stayed online until its replacement was, and job times reached telemetry.
+- **Not yet:** Bitbucket on apple/container, Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide Bitbucket account.
 - **Not yet:** a Docker install from `kinhin setup repair docker` on a real Ubuntu machine.
 - **Not yet:** the sealed-key path with systemd 257, in a container. I have no record that it ran.
 - **Not yet:** an upgrade from beta 9 with real state, or the in-app update from beta 9.

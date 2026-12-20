@@ -76,7 +76,8 @@ accounts:
 Gitea, Forgejo and GitLab CE have run real jobs on every runtime; GitHub Actions on Tart macOS VMs and
 apple/container. Azure Pipelines has run on Azure DevOps Services with apple/container; to scale from
 zero it needs an [offline placeholder agent](/guide/forges#azure-pipelines) in the pool. Buildkite has run
-on apple/container under `isolation: strict` only. Bitbucket Pipelines is experimental: not tested by the project. See
+on apple/container under `isolation: strict` only. Bitbucket Pipelines has run
+on Docker and needs `isolation: shared`. See
 [what has been tested](/guide/forges#what-has-been-tested), and please report how it goes.
 :::
 

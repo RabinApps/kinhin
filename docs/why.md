@@ -49,8 +49,8 @@ kinhin watches the queued jobs on every forge you configure and scales a fleet o
 match. A queued job gets a fresh linked-clone VM (or container), runs, and the runner is deregistered and
 the instance deleted. Nothing carries over between jobs, and nothing sits idle waiting for work.
 
-- **One engine, every forge.** The same fleet serves GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite from
-  one pool ([where each has run](forges.md#what-has-been-tested)); Bitbucket is experimental.
+- **One engine, every forge.** The same fleet serves GitHub, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and
+  Bitbucket from one pool ([where each has run](forges.md#what-has-been-tested)).
 - **Concurrency without the VM ceiling.** `runners_per_vm` runs several runner processes inside one Tart VM,
   and Linux jobs run in containers, microVMs, or full Tart Linux VMs, so you are not held to two simultaneous jobs.
 - **Never overcommits your Mac.** The cap is computed from your cores, RAM, and free disk after reserving

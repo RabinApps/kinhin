@@ -221,10 +221,10 @@ endpoint is a manual check.
 
 **`TelemetryLifecycleTests`** (local tier: a real forge and runtime, per forge × runtime cell, the daemon exporting to the stub and
 to `/metrics`): after a real job, `kinhin_jobs_picked_up` and `kinhin_jobs_completed` count it, each of clone, boot, register and
-teardown was timed, `cicd_pipeline_run_duration` is a histogram and `cicd_pipeline_result` is the forge's verdict (`success` on every forge but Bitbucket, which cannot say and reads `unknown`), and one job trace reaches the collector with the
+teardown was timed, `cicd_pipeline_run_duration` is a histogram and `cicd_pipeline_result` is the forge's verdict (`success`; on Bitbucket its runner's log gives it), and one job trace reaches the collector with the
 `kinhin.job` root and its phase spans, the instance id as a span attribute, and the kinhin resource; the instance's log lines
 arrive with its id. No instance name, job name or token appears on any metric, and no token on any export. A failing workflow is still counted as
-picked up and completed (`failure` on every forge but Bitbucket, `unknown` there, never `success`), is not a `cicd_system_errors` sample, and the next job is
+picked up and completed (`failure`, never `success`), is not a `cicd_system_errors` sample, and the next job is
 counted too.
 
 **`CLITests`**: version and exit codes (usage 2, config 3), `--json` errors, `config init` on a pristine machine,
@@ -266,9 +266,12 @@ issues are recorded there: it can listen as an agent that is offline, and an acc
 test attacks a real `strict` runner on Apple container (and Tart, where configured): a job starts a second listener while another
 job waits. They are what [`strict` on Azure DevOps](forges/azuredevops.md#how-strict-serves-azure-devops) relies on.
 
-**`BitbucketReplacementTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): with `min_runners: 1` and
+**`BitbucketReplacementTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables): with `min_runners: 1` and
 `max_runners: 2`, runs a job and samples Bitbucket's runner list until that runner has been replaced. Some runner must be
 online in every sample.
+
+**`BitbucketRunnerDeletionTests`** (same variables, Docker only): an experiment. It deletes a runner from
+Bitbucket while its step works and prints whether the step still finishes and reports, which `strict` would need.
 
 **`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
 `strict` could serve Bitbucket. It prints whether a runner can be disabled and whether its own credential can undo that,
@@ -342,7 +345,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
 | Buildkite                                                 | Lifecycle and telemetry on Apple container under `strict`: run, passing (2026-12-18). Other runtimes, `isolation: shared` and a hostile job using its agent's token: **not run** |
-| Bitbucket                                                 | Fixture written, **not run**: needs a throwaway repository and an access token. The forge stays experimental until it passes |
+| Bitbucket                                                 | Lifecycle and telemetry on Docker under `isolation: shared`: run, passing (2026-12-19). On apple/container, Tart (macOS and Linux VMs) and the host runtime: **not run** |
 | Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). The rest of the lane, Docker and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |
@@ -355,7 +358,8 @@ What has actually been run, so the table does not claim more than it checked (20
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
 | One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`, `OneJobReplayTests`) | Run, passing (2026-12-12, Apple container; guest firewall removed for the tests that run jobs) |
 | One job per runner, GitLab CE 18.4 (`OneJobGitLabTests`)                      | Run, passing (2026-12-12, Apple container, guest firewall removed)         |
-| A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Written, **not run** |
+| A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Run, passing (2026-12-19, Docker) |
+| Whether a Bitbucket step outlives its runner's record (`BitbucketRunnerDeletionTests`) | Run once (2026-12-19): deleted while the step was being set up, Bitbucket refused the runner and the step ended with an error. Deleted once its script runs: **not run** |
 | What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
 | What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |

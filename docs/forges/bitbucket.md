@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Experimental.** Bitbucket Pipelines support has never run against the real service and has no release date. See [Experimental forges](../forges.md#experimental-forges).
+> **Supported with `isolation: shared`.** The default, `strict`, starts no Bitbucket runner ([why](../isolation.md#forges-strict-refuses)). It has run on Docker; see [what has been tested](#what-has-been-tested).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 | Hosting | Bitbucket Cloud only. The base is fixed at `https://api.bitbucket.org`; `instance` is unused. Bitbucket Data Center is not supported (not researched). |
 | Scope | A workspace, or `workspace/repo`. |
 | Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift` |
-| Status | **Experimental.** Implemented and unit-tested; not yet run against the real service. |
+| Status | Supported with `isolation: shared`; live-tested on Docker. |
 
 ## Auth
 
@@ -69,7 +69,8 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
   Holding a step until its runner is disabled, as considered for Azure DevOps, does not work here today. The only known way
   to disable a runner is the undocumented call Atlassian's autoscaler makes, which
   [BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
-  same `state`, so a job might undo it.
+  same `state`, so a job might undo it. Deleting the runner instead does not work while a step is being set up: Bitbucket then
+  refused the runner's requests (403 and 404) and the step ended with an error (2026-12-19).
 
 ## Keep a runner online
 
@@ -107,13 +108,24 @@ Bitbucket Cloud has no instance version. Bitbucket Data Center is a different AP
 
 None. There is a single 2.0 API.
 
-## Before support: to verify against a live service
+## What has been tested
 
-- That `/2.0/repositories/{repo}/src/{commit}/bitbucket-pipelines.yml` answers with the raw file for the commit taken from the pipeline payload, and that the commit is present for every pipeline kind.
-- That a step's `name` in the steps API equals the `name:` in the YAML (unnamed steps are matched by a heuristic).
+On 2026-12-19, against Bitbucket Cloud with one repository and a repository access token, on Docker under
+`isolation: shared` ([end-to-end suite](../e2e-testing.md)):
+
+- A step ran in a fresh container, and the container and its runner were gone afterwards.
+- A failing step was reported failed, and the next one still ran.
+- With `min_runners: 1` and `max_runners: 2`, some runner was online the whole time while one was replaced.
+- Pickup, completion and phase times reached [telemetry](../telemetry.md), read from the runner's own log, because the API
+  does not say which runner ran a step.
+
+Not run: apple/container, Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account or token.
+
+## Still to verify against a live service
+
+- That an unnamed step is matched to its entry in the YAML (named steps are compared with `name:`, unnamed ones by a heuristic).
 - That `state.stage.name` carries `PAUSED` and `HALTED` as assumed.
-- That the runner starts end to end on a macOS VM, a Tart Linux VM (with a `linux` label), a container and the host, takes a step, and is removed again.
-- That `--repositoryUuid` and the `runner.sh` wrapper behave as the runner package expects, and that `JAVA_HOME` is honoured.
+- That the runner works on apple/container, Tart (macOS and Linux VMs) and the host runtime.
 - That a 5 s start-up liveness window catches a bad credential without failing slow starts.
 - That a workspace access token can list runners (otherwise the 403 fallback path applies).
 

@@ -1,17 +1,17 @@
 ---
 name: kinhin-add-forge-account
-description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps or Buildkite. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
+description: Connect an existing kinhin install to a CI forge account - GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite or Bitbucket. Use when the user wants kinhin to serve jobs from another repo, org, project or forge.
 ---
 
 # Add a forge account
 
 One fleet can serve several forges at once. Run `kinhin help` for the current flags.
 
-**Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and Buildkite are supported. Azure DevOps needs
+**Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Azure DevOps needs
 an offline placeholder agent in its pool to scale from zero
 (<https://kinhin.dev/guide/forges/azuredevops#empty-pools>); Azure DevOps Server is untested. Buildkite
 has run only on apple/container under `isolation: strict`: tell the user that other runtimes and `isolation: shared` are untested.
-Bitbucket is experimental, not tested by the project: set it up only if the user asks, and warn them it may not work.
+Bitbucket needs `isolation: shared` and `min_runners: 1` with `max_runners: 2` or more (see the `kinhin-configure` skill), and has run on Docker only.
 
 ## Steps
 
@@ -20,10 +20,10 @@ Bitbucket is experimental, not tested by the project: set it up only if the user
 2. Add the account:
 
 ```bash
-kinhin auth add NAME --<github|gitlab|gitea|forgejo|azuredevops|buildkite> --scope SCOPE [--instance URL]
+kinhin auth add NAME --<github|gitlab|gitea|forgejo|azuredevops|buildkite|bitbucket> --scope SCOPE [--instance URL]
 ```
 
-   `--instance` is required for Gitea, Forgejo, GitLab CE and Azure DevOps (`https://dev.azure.com/ORG`), and optional for GitHub (GHES or GHEC hosts). Buildkite takes none; its scope is `org-slug/cluster`. The command
+   `--instance` is required for Gitea, Forgejo, GitLab CE and Azure DevOps (`https://dev.azure.com/ORG`), and optional for GitHub (GHES or GHEC hosts). Buildkite and Bitbucket take none; their scopes are `org-slug/cluster` and `workspace/repo`. The command
    prints the token permissions that forge needs.
 3. Store the token: `kinhin auth set --account NAME`. Do not paste tokens into chat, and avoid `--token X` (pipe it with `--token-stdin` if a script must).
 4. `kinhin config validate`, then `kinhin auth status --account NAME`. A good check means the token reaches the forge and

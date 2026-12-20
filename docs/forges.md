@@ -19,7 +19,7 @@ its job finishes.
 | GitLab CE           | ✅ supported | gitlab-runner  | project or group path (`group/sub/proj`)               |
 | Azure Pipelines     | ✅ supported | azure agent    | agent pool name, `instance` is the organization URL; scaling from zero needs a [placeholder agent](forges/azuredevops.md#empty-pools) |
 | Buildkite           | ✅ supported | buildkite-agent | `org/cluster`                                         |
-| Bitbucket Pipelines | 🧪 experimental | bitbucket runner | workspace or `workspace/repo`                      |
+| Bitbucket Pipelines | ✅ supported with `isolation: shared` | bitbucket runner | workspace or `workspace/repo`; needs [`min_runners: 1`](forges/bitbucket.md#keep-a-runner-online) |
 
 ## What has been tested
 
@@ -27,7 +27,8 @@ Gitea, Forgejo and GitLab CE run real jobs on every runtime in kinhin's [end-to-
 server in a container, a real runner, and a job whose result the forge itself reports. GitHub Actions has been run by
 hand against github.com; its e2e lane needs a throwaway repository and is not run yet. Azure Pipelines has run one
 end-to-end test, not the whole suite ([what it covered](#azure-pipelines)). Buildkite has run part of the suite, on
-apple/container only ([what it covered](#buildkite)).
+apple/container only ([what it covered](#buildkite)), and so has Bitbucket Pipelines, on Docker
+([what it covered](#bitbucket-pipelines)).
 
 | Forge                 | Versions run                     | Runtimes                                                           |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------ |
@@ -37,11 +38,12 @@ apple/container only ([what it covered](#buildkite)).
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | Azure Pipelines       | Azure DevOps Services            | apple/container                                                    |
 | Buildkite             | buildkite.com                    | apple/container                                                    |
+| Bitbucket Pipelines   | Bitbucket Cloud                  | Docker, `isolation: shared` only                                   |
 
 Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
 cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
-runs above, except Azure Pipelines and Buildkite, are from before `strict` existed, so they do not cover the default.
-Those two have run under `strict` on apple/container. Under `strict`, Gitea, Forgejo 15 and
+runs above, except Azure Pipelines, Buildkite and Bitbucket, are from before `strict` existed, so they do not cover the
+default. `strict` starts no runner for Bitbucket. The other two have run under `strict` on apple/container. Under `strict`, Gitea, Forgejo 15 and
 GitLab CE have run real jobs on Docker on a Linux host, before the last fixes to `strict`. On apple/container they
 have run only in a test build without the guest firewall ([status](e2e-testing.md#status)).
 
@@ -170,18 +172,41 @@ with `agents: { queue: kinhin }`.
   take another job with its agent's token has not been run either.
 - **Not available:** the host runtime, since an account covers a whole cluster ([why](security.md)).
 
+### Bitbucket Pipelines
+
+Bitbucket Cloud only, so there is no `instance`. `isolation: strict`, the default, starts no runner for Bitbucket, because
+a job can read its runner's credential and take more steps with it ([why](isolation.md#forges-strict-refuses)). Set
+`isolation: shared` on the account, and serve only code you trust.
+
+```yaml
+accounts:
+  - name: bitbucket
+    forge: bitbucket
+    scope: "your-workspace/your-repo" # or a workspace
+    isolation: shared # this account only; the others keep the default, strict
+min_runners: 1 # Bitbucket fails a step at once when no runner is online
+max_runners: 2 # room for the next runner to start before the old one goes
+```
+
+Token: a repository access token (or a workspace one, not tested) that can read repositories and pipelines, and read and
+write runners.
+
+A step selects the runner with `runs-on: [self.hosted, linux.shell]`, or `macos` in place of `linux.shell`. Bitbucket
+allows only lowercase letters, digits and dots in a label, so `kinhin-docker` becomes `kinhin.docker`. A Tart Linux pool
+needs a `linux` label ([how runners register](forges/bitbucket.md#registration-flow)).
+
+- **Tested** (2026-12-19, Bitbucket Cloud, one repository, Docker, `isolation: shared`): a job ran in a fresh container
+  that was gone afterwards, with its runner. A failing job was reported failed and the next one still ran. With
+  `min_runners: 1` and `max_runners: 2`, a runner stayed online until its replacement was. Pickup, completion and run time
+  reached [telemetry](telemetry.md).
+- **Not tested:** apple/container, Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account.
+- **Not available:** the default, `isolation: strict`, and Bitbucket Data Center.
+
 ### Experimental forges
 
-Bitbucket Pipelines is **experimental until further notice**. It is implemented and unit-tested, but it has never run
-against the real service, it has no release date and it may not work. You can still set it up: the app badges it and
-`kinhin auth add` warns you.
-
-`isolation: strict`, the default, starts no runner for Bitbucket Pipelines: set
-`isolation: shared` for it ([Isolation](isolation.md#forges-strict-refuses)).
-
-Want it supported? Open a [Forge report or feature request](https://github.com/RabinApps/kinhin/issues/new/choose),
-or add a 👍 to an existing one. With enough interest, it becomes supported once its
-[end-to-end lane](e2e-testing.md) passes against a real account.
+None at the moment. A forge starts here when it is implemented but has not run against the real service; the app badges it
+and `kinhin auth add` warns you. Want another forge? Open a
+[feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
 
 ## Multiple accounts
 

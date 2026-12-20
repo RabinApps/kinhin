@@ -128,7 +128,9 @@ gen_maturity() {
     experimental=$(sed -nE 's/^.*experimentalForges: \[ForgeID\] = \[(.*)\]$/\1/p' Sources/KinhinKit/Core/MaturityTable.swift |
         sed -E 's/\.([a-zA-Z]+)/`\1`/g')
     echo "Live-tested forges (\`MaturityTable\`): $forges. Live-tested runtimes: $runtimes (\`tart\` means macOS VMs)."
-    echo "Experimental forges (not tested by the project): $experimental, shown with an **experimental** badge."
+    if [ -n "$experimental" ]; then
+        echo "Experimental forges (not tested by the project): $experimental, shown with an **experimental** badge."
+    fi
     if grep -q 'tartLinux: Maturity = .liveTested' Sources/KinhinKit/Core/MaturityTable.swift; then
         echo "Tart serving Linux VMs is live-tested too. Every other forge and runtime is shown with an **untested** badge."
     else
@@ -156,7 +158,7 @@ gen_release-title() {
 gen_release-banner() {
     local v
     v=$(current_version)
-    echo "> **Beta (\`v$v\`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps and Buildkite. See"
+    echo "> **Beta (\`v$v\`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. See"
     echo "> [what has been tested](docs/forges.md#what-has-been-tested) and the [roadmap](docs/beta-roadmap.md), and"
     echo "> [report what you find](https://github.com/RabinApps/kinhin/issues/new/choose). Telemetry is off unless you turn it on."
 }

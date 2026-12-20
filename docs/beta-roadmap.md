@@ -8,8 +8,7 @@ What is supported today, and the milestones between the current beta and the **v
 kinhin is in beta (`v0.0.1-beta-10`).
 <!-- docs-sync:end release-line -->
 
-The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and Buildkite**. Bitbucket Pipelines is
-[experimental](forges.md#experimental-forges) with no release date. Milestones are ordered by what has to be true, not by date.
+The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines**. Milestones are ordered by what has to be true, not by date.
 
 ## Where we are
 
@@ -20,7 +19,7 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and
 | Azure Pipelines | Supported on Azure DevOps Services, also under `isolation: strict`. End-to-end tests on apple/container, not the whole suite ([what was tested](forges.md#azure-pipelines)) |
 | Buildkite | Supported; live-tested on apple/container under `isolation: strict` only. Other runtimes, `isolation: shared` and a hostile job using its agent's token have not been run ([what was tested](forges.md#buildkite)) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
-| Bitbucket Pipelines | Experimental (implemented and unit-tested, not tested by the project) |
+| Bitbucket Pipelines | Supported with `isolation: shared`; `strict` starts no runner for it. Live-tested on Docker; apple/container, Tart (macOS and Linux VMs) and the host runtime have not been run ([what was tested](forges.md#bitbucket-pipelines)) |
 | Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); several runners in one VM (`runners_per_vm`) were attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` passed end to end with nothing skipped on December 16 |
 | ThreadSanitizer | Clean on beta 4 and re-run for beta 10 (`scripts/tsan.sh`, 0 failures, 0 ThreadSanitizer reports) |
 | Long-running soak test | Not done |
@@ -110,6 +109,7 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and
 - `kinhin update`, new install channels (npm, Homebrew, `--cli-only`) and a Linux CLI.
 - Azure Pipelines is supported on Azure DevOps Services, no longer experimental.
 - Buildkite is supported, no longer experimental.
+- Bitbucket Pipelines is supported with `isolation: shared`, no longer experimental.
 - The app works down to a 650 point window.
 
 ### beta-11: mixed fleets and nightly tests
@@ -119,13 +119,10 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and
 - The rest of the Azure DevOps lane of the end-to-end suite.
 - The rest of the Buildkite lane: the other runtimes, `isolation: shared`, and a hostile job that tries to take another job
   with its agent's token.
+- The rest of the Bitbucket lane: apple/container, Tart (macOS and Linux VMs) and the host runtime. `strict` for Bitbucket is open: no way to limit its runner to one job is
+  known ([why](isolation.md#forges-strict-refuses)).
 
 **Exit:** every forge the docs call supported is live-tested; the rest are clearly labeled experimental.
-
-### On hold: Bitbucket Pipelines
-
-Not part of any milestone, and v0.1.0 does not depend on it. It stays
-[experimental](forges.md#experimental-forges) until further notice and more people show interest.
 
 ### rc: hardening
 

@@ -17,7 +17,7 @@ the right pick depends on what you already run and how many machines you have.
 - Where a tool's docs did not mention something, this page says "no documented ..." rather than claiming the tool cannot do it.
 - kinhin's own claims use the same words as [Forge support](forges.md#what-has-been-tested). **Live-tested** means run against
   a real server. **Unit-tested only** means automated tests against fakes, never a real instance. GitHub Actions, Gitea, Forgejo,
-  GitLab CE, Azure DevOps Services and Buildkite are live-tested; Bitbucket Pipelines is experimental.
+  GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines are live-tested.
 - No prices or benchmark numbers appear here. Hosted services change pricing often, so use each vendor's own pricing page.
 
 ## At a glance
@@ -26,7 +26,7 @@ the right pick depends on what you already run and how many machines you have.
 
 | Tool                              | What it is                                                                | Forges                                                                                                         | Autoscaling                                                  | Hosts                                   | License        |
 | --------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------- | -------------- |
-| **kinhin**                        | Menu bar app, CLI and daemon that autoscales ephemeral runners on one Mac | GitHub, GitLab CE, Gitea, Forgejo, Azure DevOps Services, Buildkite (Bitbucket experimental, not tested by the project) | Yes, from the queue, capped by the Mac's cores, RAM and disk | One Mac                                 | Apache-2.0     |
+| **kinhin**                        | Menu bar app, CLI and daemon that autoscales ephemeral runners on one Mac | GitHub, GitLab CE, Gitea, Forgejo, Azure DevOps Services, Buildkite, Bitbucket Pipelines (needs `isolation: shared`) | Yes, from the queue, capped by the Mac's cores, RAM and disk | One Mac                                 | Apache-2.0     |
 | **runscaler**                     | Command line autoscaler for Docker containers or Tart macOS VMs           | GitHub                                                                                                         | Yes, on GitHub's runner scale set API, scales from zero      | One host                                | MIT            |
 | **Cilicon**                       | macOS app that runs ephemeral Tart-format VMs                             | GitHub Actions, Buildkite, GitLab Runner, custom scripts                                                       | No documented queue-based scaling                            | One Mac                                 | MIT            |
 | **Tartelet**                      | macOS app that runs ephemeral Tart VMs as runners                         | GitHub                                                                                                         | Runs up to two runners                                       | One Mac                                 | MIT            |
@@ -243,16 +243,16 @@ An honest summary, with the roadmap for what is planned:
 - **No CI server, UI or pipeline language of its own.** kinhin relies on your forge for those.
 - **The warm pool is limited to base-image Tart jobs.** Warm VMs also take slots under the two-macOS-VM ceiling. See
   [Warm pool](scaling.md#warm-pool).
-- **Six forges** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services and Buildkite are supported and live-tested;
-  Bitbucket Pipelines is experimental. GitHub has run on Tart macOS VMs and apple/container only. Azure DevOps and
-  Buildkite have had far fewer runs, on apple/container only. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
+- **Seven forges** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines are supported
+  and live-tested. GitHub has run on Tart macOS VMs and apple/container only. Azure DevOps and Buildkite have had far
+  fewer runs, on apple/container only, and Bitbucket on Docker, under `isolation: shared` only. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
 - **The in-app updater is not exercised yet**, and there is no soak-test result.
 - **No commercial support or SLA.** One maintainer.
 
 ## What kinhin has
 
 - **An opt-in warm pool** of pre-booted Tart macOS VMs, so a job skips clone and boot ([Warm pool](scaling.md#warm-pool)).
-- **One engine for six forges and four runtimes**, with routing per repo, workflow or `runs-on:` label
+- **One engine for seven forges and four runtimes**, with routing per repo, workflow or `runs-on:` label
   ([Runtimes](runtimes.md)).
 - **Fresh, isolated, ephemeral instances** by default, with the runner deregistered and the instance deleted after each job.
 - **A capacity cap computed from your Mac,** with host headroom reserved ([How scaling works](scaling.md)).

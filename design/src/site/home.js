@@ -1,7 +1,7 @@
 // Home page: desktop 1440, tablet 768 and mobile 390. build.mjs appends the calls.
 
-const PILL = "macOS · Linux · 6 forges";
-const INTRO = "Run **GitHub Actions, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
+const PILL = "macOS · Linux · 7 forges";
+const INTRO = "Run **GitHub Actions, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and Bitbucket** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source.";
 
 // Card grid; each row is as tall as its tallest card. Returns the bottom edge.
 function features(parent, x, y, cols, w, gap, rowGap, minH, feats) {
@@ -76,10 +76,8 @@ function sponsoredBy(f, x, y, w, small) {
 }
 
 // ---- fleet diagram: forges, kinhin and one clean room per job -----------------------------------
-// The supported forges (docs/forges.md), [name, its mark, step along the road, side of it]: three behind the road and three in front of it, half a step back.
-const FORGES = [["GitHub", "github", 0, 37], ["GitLab", "gitlab", 1, 37], ["Gitea", "gitea", 2, 37], ["Azure Pipelines", "azuredevops", 0.5, 103], ["Forgejo", "forgejo", 1.5, 103], ["Buildkite", "buildkite", -0.5, 103]];
-// Implemented but not tested against the real services (docs/forges.md): a grey block on a tile at the far end of the road.
-const EXPERIMENTAL = [["Bitbucket", "bitbucket", 37]];
+// The supported forges (docs/forges.md), [name, its mark, step along the road, side of it]: four behind the road and three in front of it, half a step back.
+const FORGES = [["GitHub", "github", 0, 37], ["GitLab", "gitlab", 1, 37], ["Gitea", "gitea", 2, 37], ["Azure Pipelines", "azuredevops", 0.5, 103], ["Forgejo", "forgejo", 1.5, 103], ["Buildkite", "buildkite", -0.5, 103], ["Bitbucket", "bitbucket", -1, 37]];
 const ROOMS = [["macOS VM", "Tart", "macos"], ["Linux container", "apple/container", "linux"], ["Docker", "needs shared mode", "docker"]];
 const zone = (parent, s, x, y, role, align = "LEFT") => mono(parent, s, align === "RIGHT" ? x - 200 : x, y, { size: 12.5, color: role === "host" ? (K === THEMES.dark ? "#AAB6CF" : "#535C74") : ["#C4B5FD", "#3D8BFF", "#5B3FB8", "#1850C8"][(K === THEMES.dark ? 0 : 2) + (role === "forge" ? 0 : 1)], weight: 500, ls: 8, w: 200, align });
 
@@ -97,19 +95,19 @@ function fleetNotes(p, x, y, w, size) {
 const jobs = (d, at) => at.forEach(([x, y]) => d.box("Job", x - 7.5, y - 7.5, 0, 15, 15, 11, R.forge));
 
 // One slab for every forge, with a road along its middle that every block has a short track to. The road leaves the slab as a
-// bridge to the Mac in front. The experimental one is at the road's far end, on its own tile.
+// bridge to the Mac in front.
 // big: room for wider labels. Without it (phones) the forges stand further apart, so their labels do not touch. Returns how far down the front
 // corner is. The places are those of website/diagrams/fleet.mmd, two thirds the size.
 function fleet(p, ox, oy, s, big) {
   const lit = litFace(), d = iso(p, ox, oy, s), step = big ? 50 : 57, x0 = big ? 113 : 116, W = x0 + 2 * step + 27, D = 140, M = 184, c0 = 45, c1 = 139, st = 92, rw = 66;
   const [mx, my] = big ? [238, 258] : [288, 278], fm = 70, kx = mx + c0, ky = my + c0;
-  const all = [...EXPERIMENTAL.map(([n, m, y]) => [n, m, 37, y, R.host]), ...FORGES.map(([n, m, i, y]) => [n, m, x0 + i * step, y, R.forge])];
-  d.slab("Forges slab", 0, 0, W, D, 14); d.roomFloor("Experimental", 11, 11, 53);
+  const all = FORGES.map(([n, m, i, y]) => [n, m, x0 + i * step, y, R.forge]), far = x0 - step - 37;
+  d.slab("Forges slab", far, 0, W - far, D, 14);
   d.slab("Link a", W, fm - 11, kx + 11 - W, 22, 8); d.slab("Link b", kx - 11, fm + 11, 22, my - fm - 11, 8);
   d.slab("Your Mac slab", mx, my, M, M, 14);
   const cells = [[c1, c0, "x"], [c0, c1, "y"], [c1, c1, "x"]];
   cells.forEach(([x, y], i) => d.roomFloor(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw));
-  const inn = [...all.map(([, , x, y]) => [[x, y], [x, fm]]), [[37, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
+  const inn = [...all.map(([, , x, y]) => [[x, y], [x, fm]]), [[x0 - step, fm], [kx, fm]], [[kx, fm], [kx, ky - 23]]];
   const out = [[[kx + 23, ky], [mx + c1 - 10, ky]], [[mx + st, ky], [mx + st, my + c1]], [[mx + st, my + c1], [mx + c1 - 10, my + c1]], [[kx, ky + 23], [kx, my + c1 - 10]]];
   d.tracks("Queue", inn); d.tracks("Jobs", out);
   d.flow("Queue", inn, R.forge[lit]); d.flow("Jobs", out, R.kinhin[lit]);
@@ -119,8 +117,7 @@ function fleet(p, ox, oy, s, big) {
   cells.forEach(([x, y, door], i) => d.room(ROOMS[i][0], mx + x - rw / 2, my + y - rw / 2, rw, ROOMS[i][2], door));
   const at = (x, y, z, dx, dy, t, sub, al, size = 14) => { const [a, b] = d.pt(x, y, z); d.label(a + dx, b + dy, t, sub, al, size); };
   all.forEach(([name, , x, y]) => {
-    if (name === "Bitbucket") at(x - 16, y - 16, 22, 0, -26, name, "", "CENTER");
-    else if (y < fm) at(x, y - 16, 22, 9, -16, name, "", "LEFT");
+    if (y < fm) at(x, y - 16, 22, 9, -16, name, "", "LEFT");
     else if (!big && name === "Forgejo") at(W, D, -14, 0, 7, name, "", "CENTER"); // under the slab's front corner
     else at(x, D, -14, -7, 3, name, "", "RIGHT");
   });
@@ -137,7 +134,7 @@ function fleetPanel(f, x, y, w) {
   mono(f, "// PARALLEL JOBS, NOT A QUEUE", x, y, { size: big ? 12.5 : 12, color: K.a1, weight: 500, ls: 8 });
   const p = panel(f, "Fleet diagram", x, y + 28, w, 900, { r: big ? 20 : 18 });
   const front = fleet(p, pad + (big ? 278 : 127), oy, s, big);
-  zone(p, "EXPERIMENTAL", pad, pad, "host"); zone(p, "FORGES", w - pad, pad, "forge", "RIGHT"); // each above its own end of the slab, as the site does
+  zone(p, "FORGES", w - pad, pad, "forge", "RIGHT");
   p.resize(w, fleetNotes(p, pad, Math.round(oy + front * s + (big ? 100 : 116)), w - 2 * pad, 14) + pad);
   return p;
 }
@@ -241,7 +238,7 @@ function desktop(themeName) {
     ["clean", "Clean every time", "By default, every job gets a fresh VM or container, deleted when the job ends.", "Security"],
     ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
     ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
-    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet, on Tart, apple/container, Docker or host mode.", "Runtimes & routing"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and Bitbucket served from one fleet, on Tart, apple/container, Docker or host mode.", "Runtimes & routing"],
     ["screenshot", "Store screenshots", "One fastlane lane captures localized App Store and Play screenshots in CI.", "Store screenshots"],
     ["video", "Launch videos from a config", "Write the story in YAML. Get narration, captions, music and a vertical cut on every release.", "Add videos"],
     ["menubar", "Menu bar or headless", "The same engine as a macOS app or a LaunchAgent daemon, with one config and one fleet.", "Install"],
@@ -290,7 +287,7 @@ function mobile(themeName) {
     ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin"], ["clean", "Clean every time", "Fresh VM or container per job, deleted when it ends.", "Security"],
     ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
     ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
-    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet.", "Runtimes"], ["screenshot", "Store screenshots", "Localized App Store and Play screenshots in CI.", "Screenshots"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and Bitbucket served from one fleet.", "Runtimes"], ["screenshot", "Store screenshots", "Localized App Store and Play screenshots in CI.", "Screenshots"],
     ["video", "Launch videos from a config", "Narration, captions, music and a vertical cut.", "Add videos"], ["menubar", "Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install"],
   ]);
   const sp = panel(f, "For agents", 20, end + 80, 350, 220, { r: 18 }); glow(sp, 300, 40, 300, K.a2, 0.22, "g");
@@ -330,7 +327,7 @@ function tablet(themeName) {
     ["parallel", "Parallel jobs, not a queue", "A fleet of ephemeral runners scales to your queue.", "Why kinhin"], ["clean", "Clean every time", "Every job gets a fresh VM or container, deleted when it ends.", "Security"],
     ["clock", "Scheduled tasks", "Cron jobs and one-off commands, by default each in its own fresh VM.", "Tasks"],
     ["shield", "Isolation you can choose (unreleased)", "A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.", "Isolation"],
-    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines and Buildkite served from one fleet.", "Runtimes & routing"], ["screenshot", "Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots"],
+    ["forge", "Multi-forge, multi-runtime", "GitHub, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and Bitbucket served from one fleet.", "Runtimes & routing"], ["screenshot", "Store screenshots", "One fastlane lane captures localized screenshots in CI.", "Store screenshots"],
     ["video", "Launch videos from a config", "Narration, captions, music and a vertical cut on every release.", "Add videos"], ["menubar", "Menu bar or headless", "A macOS app or a LaunchAgent daemon, one config.", "Install"],
   ]);
   const sp = panel(f, "For agents", M, end + 80, IW, 220, { r: 20 }); glow(sp, 540, 60, 400, K.a2, 0.22, "g");

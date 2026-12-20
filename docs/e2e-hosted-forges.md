@@ -4,7 +4,7 @@ How to create the throwaway Buildkite, Azure DevOps and Bitbucket accounts the [
 
 [← Back to End-to-end testing](e2e-testing.md) · [Forge reference](forges/README.md) · [Beta 3 plan](plans/beta-3-plan.md)
 
-> **The Bitbucket fixture has not run against the real service yet**; the Buildkite and Azure DevOps ones have, in part. The first run of each lane is its acceptance test, so expect to fix the fixture as well as the setup. [What to check on the first run](#what-the-first-run-must-confirm) lists what is still unknown. The third-party screens below were written from the vendors' documentation and may be labelled differently by the time you open them.
+> **The Buildkite, Azure DevOps and Bitbucket fixtures have run against the real services, in part.** The first run of each lane is its acceptance test, so expect to fix the fixture as well as the setup. [What to check on the first run](#what-the-first-run-must-confirm) lists what is still unknown. The third-party screens below were written from the vendors' documentation and may be labelled differently by the time you open them.
 
 ## Before you start
 
@@ -252,10 +252,10 @@ These are the unknowns the fixtures were written around. Record each answer in [
 | Forge | Confirm |
 | ----- | ------- |
 | Buildkite | A build's JSON carries the `meta_data` the job set. `checkout: skip: true` makes the agent skip the clone (the old spelling `skip_checkout` is refused with a 422). Buildkite fills in `$NAME` before the job runs, so the fixture writes the script's own variables as `$$NAME`. A job with `kinhin-runtime=docker` in its `agents:` reaches the docker pool. The `kinhin` queue is found. [More](forges/buildkite.md#still-to-verify-against-a-live-service) |
-| Bitbucket | A custom pipeline starts from the API against the main branch. The step log contains the `E2E-PROOF-` line. The runner's labels match the step's `runs-on`. A repository token can list runners. [More](forges/bitbucket.md#before-support-to-verify-against-a-live-service) |
+| Bitbucket | Confirmed on Docker (2026-12-19): a custom pipeline starts from the API against the main branch, the step log contains the `E2E-PROOF-` line, the runner's labels match the step's `runs-on`, and a repository token can list runners. [Still open](forges/bitbucket.md#still-to-verify-against-a-live-service) |
 | Azure DevOps | The pool needs no approval. `kinhin_docker` arrives as a capability demand. The run log contains the `E2E-PROOF-` line. [More](forges/azuredevops.md#still-to-verify-against-a-live-service) |
 
-A forge is promoted only after its lane passes. Azure DevOps and Buildkite are the exceptions: Azure DevOps was promoted on one end-to-end job ([what has been tested](forges/azuredevops.md#what-has-been-tested)), Buildkite on the lifecycle and telemetry tests on Apple container ([what has been tested](forges/buildkite.md#what-has-been-tested)). The rest of both lanes has not run. See "Later, per forge" in the [beta 3 plan](plans/beta-3-plan.md#1-promote-buildkite-azure-pipelines-and-bitbucket-core).
+A forge is promoted only after its lane passes. Azure DevOps, Buildkite and Bitbucket are the exceptions: Azure DevOps was promoted on one end-to-end job ([what has been tested](forges/azuredevops.md#what-has-been-tested)), Buildkite on the lifecycle and telemetry tests on Apple container ([what has been tested](forges/buildkite.md#what-has-been-tested)). Bitbucket was promoted on the lifecycle, telemetry and replacement tests on Docker ([what has been tested](forges/bitbucket.md#what-has-been-tested)). The rest of the three lanes has not run. See "Later, per forge" in the [beta 3 plan](plans/beta-3-plan.md#1-promote-buildkite-azure-pipelines-and-bitbucket-core).
 
 ## If a run leaves things behind
 
