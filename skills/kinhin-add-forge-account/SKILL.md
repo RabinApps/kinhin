@@ -11,7 +11,7 @@ One fleet can serve several forges at once. Run `kinhin help` for the current fl
 an offline placeholder agent in its pool to scale from zero
 (<https://kinhin.dev/guide/forges/azuredevops#empty-pools>); Azure DevOps Server is untested. Buildkite
 has run only on apple/container under `isolation: strict`: tell the user that other runtimes and `isolation: shared` are untested.
-Bitbucket needs `isolation: shared` and `min_runners: 1` with `max_runners: 2` or more (see the `kinhin-configure` skill), and has run on Docker only.
+Bitbucket needs `isolation: shared` and `min_runners: 1` with `max_runners: 2` or more (see the `kinhin-configure` skill), and has run on Docker and apple/container only.
 
 ## Steps
 

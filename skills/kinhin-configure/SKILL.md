@@ -6,7 +6,7 @@ description: Edit or write a kinhin config.yaml safely - accounts per forge, lab
 # Configure kinhin
 
 **Beta status:** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker, with `isolation: shared` only.
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container, with `isolation: shared` only.
 
 ## Rules
 

@@ -27,8 +27,8 @@ Gitea, Forgejo and GitLab CE run real jobs on every runtime in kinhin's [end-to-
 server in a container, a real runner, and a job whose result the forge itself reports. GitHub Actions has been run by
 hand against github.com; its e2e lane needs a throwaway repository and is not run yet. Azure Pipelines has run one
 end-to-end test, not the whole suite ([what it covered](#azure-pipelines)). Buildkite has run part of the suite, on
-apple/container only ([what it covered](#buildkite)), and so has Bitbucket Pipelines, on Docker
-([what it covered](#bitbucket-pipelines)).
+apple/container only ([what it covered](#buildkite)), and so has Bitbucket Pipelines, on Docker and
+apple/container ([what it covered](#bitbucket-pipelines)).
 
 | Forge                 | Versions run                     | Runtimes                                                           |
 | --------------------- | -------------------------------- | ------------------------------------------------------------------ |
@@ -195,11 +195,11 @@ A step selects the runner with `runs-on: [self.hosted, linux.shell]`, or `macos`
 allows only lowercase letters, digits and dots in a label, so `kinhin-docker` becomes `kinhin.docker`. A Tart Linux pool
 needs a `linux` label ([how runners register](forges/bitbucket.md#registration-flow)).
 
-- **Tested** (2026-12-19, Bitbucket Cloud, one repository, Docker, `isolation: shared`): a job ran in a fresh container
+- **Tested** (2026-12-19, Bitbucket Cloud, one repository, Docker and apple/container, `isolation: shared`): a job ran in a fresh container
   that was gone afterwards, with its runner. A failing job was reported failed and the next one still ran. With
   `min_runners: 1` and `max_runners: 2`, a runner stayed online until its replacement was. Pickup, completion and run time
   reached [telemetry](telemetry.md).
-- **Not tested:** apple/container, Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account.
+- **Not tested:** Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account.
 - **Not available:** the default, `isolation: strict`, and Bitbucket Data Center.
 
 ### Experimental forges

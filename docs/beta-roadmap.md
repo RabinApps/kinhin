@@ -19,7 +19,7 @@ The beta supports **GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Bu
 | Azure Pipelines | Supported on Azure DevOps Services, also under `isolation: strict`. End-to-end tests on apple/container, not the whole suite ([what was tested](forges.md#azure-pipelines)) |
 | Buildkite | Supported; live-tested on apple/container under `isolation: strict` only. Other runtimes, `isolation: shared` and a hostile job using its agent's token have not been run ([what was tested](forges.md#buildkite)) |
 | Runtimes: Tart macOS and Linux VMs, apple/container, Docker, host mode | Live-tested |
-| Bitbucket Pipelines | Supported with `isolation: shared`; `strict` starts no runner for it. Live-tested on Docker; apple/container, Tart (macOS and Linux VMs) and the host runtime have not been run ([what was tested](forges.md#bitbucket-pipelines)) |
+| Bitbucket Pipelines | Supported with `isolation: shared`; `strict` starts no runner for it. Live-tested on Docker and apple/container; Tart (macOS and Linux VMs) and the host runtime have not been run ([what was tested](forges.md#bitbucket-pipelines)) |
 | Isolation | `strict` is the default. Hostile tests cover the tiers ([what is verified](isolation.md#what-is-verified)); several runners in one VM (`runners_per_vm`) were attacked live on macOS 26.6.2 and Ubuntu (open: process arguments, `launchctl kickstart`; macOS sibling TCP/UDP traffic refused by the pf `rdr` gatekeeper, Linux network stack shared). `scripts/hostile.sh` passed end to end with nothing skipped on December 16 |
 | ThreadSanitizer | Clean on beta 4 and re-run for beta 10 (`scripts/tsan.sh`, 0 failures, 0 ThreadSanitizer reports) |
 | Long-running soak test | Not done |
