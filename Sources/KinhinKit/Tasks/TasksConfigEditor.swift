@@ -14,7 +14,7 @@ public enum TasksConfigEditor {
     /// Throws the same errors as `add` without writing the file: a duplicate name or a config that would not load.
     public static func validate(_ task: TaskDefinition, to url: URL = Paths.config) throws {
         let yaml = try ConfigFileEdit.read(url)
-        try ConfigFileEdit.validate(try inserted(task, into: yaml))
+        try ConfigFileEdit.validate(try YAMLText.editing(yaml) { try inserted(task, into: $0) })
     }
 
     private static func inserted(_ task: TaskDefinition, into yaml: String) throws -> String {
