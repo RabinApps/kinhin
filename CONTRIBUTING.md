@@ -113,6 +113,12 @@ VM, and `video/` builds narrated videos from a config file with open-source tool
 run in `scripts/check.sh` (`video/scripts/test.sh --smoke` builds real videos); an opt-in CI workflow can build them on
 releases and pull requests ([docs/ci-video.md](docs/ci-video.md)). See [docs/making-a-video.md](docs/making-a-video.md) (kinhin's own video) and [docs/videos-for-your-project.md](docs/videos-for-your-project.md) (the suite for any product).
 
+### Daemon contract suite (Tests/Contract)
+
+`node --test Tests/Contract/*.test.mjs` drives [docs/rpc-protocol.md](docs/rpc-protocol.md) against a real debug daemon
+with a fake tart and forge; `scripts/check.sh` and CI run it (about 2.5 minutes). Change the protocol, the document and
+the suite together. See [Tests/Contract/README.md](Tests/Contract/README.md).
+
 ### End-to-end tests (scripts/e2e.sh)
 
 `swift test` proves kinhin agrees with its fakes; `Tests/E2E` proves the fakes agree with reality. It is a **separate

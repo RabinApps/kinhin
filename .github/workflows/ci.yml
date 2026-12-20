@@ -146,6 +146,17 @@ jobs:
           fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Daemon contract suite
+        # docs/rpc-protocol.md against a real debug daemon with a fake tart and forge (Tests/Contract/README.md).
+        timeout-minutes: 10
+        run: |
+          swift build --build-system swiftbuild --product kinhin
+          node --test --test-timeout=240000 Tests/Contract/*.test.mjs
+
       - name: Installer tests (fake signed release, with the macOS app path)
         # Everything goes to temp folders, with launchctl, osascript and open stubbed. The signature cases need
         # OpenSSL 3 or newer, which macOS does not ship (the runner image gets it from Homebrew). The script finds it

@@ -21,7 +21,8 @@ public enum OrgPermissionProbe {
     public static func settingsURL(for scope: String, instance: String?) -> String {
         let base: String
         if let instance, let url = URL(string: instance), let host = url.host {
-            base = host.hasSuffix(".ghe.com") ? "\(url.scheme ?? "https")://\(host)" : "https://\(host)/"
+            let origin = GitHubCredentials.origin(of: url, host: host)
+            base = host.hasSuffix(".ghe.com") ? origin : "\(origin)/"
         } else {
             base = "https://github.com"
         }

@@ -66,6 +66,8 @@ public actor BenchmarkRunner {
             throw BenchmarkError.fleetBusy(active: impact.active, busy: impact.busy)
         }
         let status = await availability(of: runtimesToProbe(options), includeHost: options.includeHost)
+        // A cancel during the probes must not go on to build a plan, or to touch the fleet.
+        try Task.checkCancellation()
         let plan = try RunPlan.make(options: options, config: env.config, status: status)
         try checkDisk(options, plan: plan)
         await sweepStrays(status: status)

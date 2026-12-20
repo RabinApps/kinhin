@@ -6,6 +6,7 @@
 #                  scripts/warnings-check.sh
 #                  swift build -c release --product kinhin-app --product kinhin
 #                  swift test --build-system swiftbuild --parallel
+#                  node --test Tests/Contract/*.test.mjs
 #                  bash scripts/install-test.sh               (also in the linux job)
 #   npm job      : node --test npm/test/*.test.js             (Blacksmith Ubuntu runner)
 #   docs job     : bash scripts/changelog.sh check    (Blacksmith Ubuntu runner)
@@ -165,6 +166,9 @@ if [[ $swift == 1 ]]; then
             stage "swift test (serial)"
         fi
         swift test "${test_args[@]}" 2>&1 | tee "$test_log"
+
+        stage "daemon contract suite (Tests/Contract)"
+        node --test --test-timeout=240000 Tests/Contract/*.test.mjs
     else
         stage "swift test (skipped: --fast)"
     fi

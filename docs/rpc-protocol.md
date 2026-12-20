@@ -1,6 +1,7 @@
 # Daemon RPC protocol (version 1)
 
-> **Status:** documents the protocol as implemented today, partly checked against a running 0.0.1-beta-9 daemon (see [Verification](#9-verification)). It is the contract a second implementation (the Rust daemon, the Flutter app's client) must
+> **Status:** documents the protocol as implemented today, checked against a debug daemon by the contract suite in
+> `Tests/Contract` (see [Verification](#9-verification)). It is the contract a second implementation (the Rust daemon, the Flutter app's client) must
 > match byte for byte on the wire. Source of truth is the code: `Sources/KinhinKit/Fleet/RPC/` (`RPC.swift`, `RPCServer.swift`, `RPCServer+Socket.swift`,
 > `RPCClient.swift`) and `Sources/KinhinKit/Fleet/Daemon/` (`Daemon+Handler.swift`, `Daemon+Requests.swift`). Part of the
 > [Rust + Flutter plan](plans/rust-flutter/01-contracts.md). Where this page says **Proposed**, nothing is implemented.
@@ -13,7 +14,7 @@
 | Support directory | `~/Library/Application Support/Kinhin` on macOS; `KINHIN_SUPPORT_DIR` relocates it. On Linux Foundation resolves the platform's application-support directory |
 | Path limit | The full socket path must be under 104 bytes (`sockaddr_un`); the daemon and client refuse longer paths |
 | One request per connection | A client connects, writes one request line, reads one response line, and closes. No pipelining, no streaming, no push |
-| Framing | One JSON object followed by a single `\n` (0x0A) per message |
+| Framing | One JSON object followed by a single `\n` (0x0A) per message. The daemon also accepts a request ended by the client closing its write side |
 | Peer check | The daemon accepts only peers whose uid equals its own effective uid (`getpeereid` on macOS, `SO_PEERCRED` on Linux) |
 | Windows | Not implemented. Proposed: named pipe with an ACL granting only the current user, same framing |
 
@@ -23,6 +24,8 @@
   a symlink, a directory or any other file is never replaced.
 - The socket is created, then `chmod 0600`, then `listen` (backlog 8), so it is never reachable with a looser mode.
 - A daemon stopped with `SIGTERM` leaves `daemon.sock` behind; the next start removes it as stale.
+- The socket appears only after the engine's first start attempt, which can take seconds when a forge is slow or unreachable. The socket checks above
+  run at that point too, so a daemon that goes on to refuse the path has already started its fleet (the lock, taken first, is what keeps out a second daemon).
 - The daemon holds an exclusive non-blocking `flock` on `daemon.lock` (same directory, mode `0600`, opened with `O_NOFOLLOW`) for its lifetime. The file
   contains the pid for diagnostics only; the lock is the source of truth. A second daemon fails with "already running".
 
@@ -52,7 +55,7 @@ Response:
 |---|---|---|
 | `id` | integer | Chosen by the client (the Swift client uses a random value in 1...1,000,000); echoed in the response. A response to an undecodable request uses `-1` |
 | `method` | string | One of the method names in section 4. An unknown name fails to decode (see "undecodable request" in section 6) |
-| `payload` | string or absent | **Base64 text of a JSON document**, not a nested JSON object. Swift's `Data` encodes as base64 with the default encoder. Absent when the method takes or returns nothing |
+| `payload` | string or absent | **Base64 text of a JSON document**, not a nested JSON object. Swift's `Data` encodes as base64 with the default encoder. Absent when the method takes or returns nothing; a method that takes none ignores one |
 | `ok` | boolean | Response only. `false` means `error` is set |
 | `error` | string or absent | Response only, human-readable |
 
@@ -96,10 +99,10 @@ marked * are defined in the sources named in section 5.
 | `delete_vm` | yes | `{"id": "<instance id>"}` | none | Delete one instance |
 | `pipeline_detail` | no | `{"id": "<vm id>"}` | `PipelineDetail`* or none | Live jobs and steps on one VM; no payload when none runs. An unknown VM id is an error (`'<id>' is not a VM managed by kinhin`) |
 | `pipeline_log` | no | `{"id", "jobID", "stepIndex"?}` | `PipelineLog`* or none | Output of a step, or the whole job when `stepIndex` is absent |
-| `requeue_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Requeue queued jobs for a forge |
-| `skip_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Mark queued jobs skipped |
-| `pin_queued_job` | yes | `{"id", "index"?}` | none | "Run next": pin a queued job (id or unambiguous prefix); `index` is its 0-based place among pinned jobs, last when absent |
-| `unpin_queued_job` | yes | `{"id"}` | none | Clear a pin; an unknown id still answers `ok` |
+| `requeue_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Requeue the queued runs of the account named like the forge id. GitHub only, not with a scale set; otherwise an error |
+| `skip_queued_jobs` | yes | `{"forge": "<forge id>"}` | none | Skip (cancel) them; same limits |
+| `pin_queued_job` | yes | `{"id", "index"?}` | none | "Run next": pin a queued job (`queuedJobs[].id` or an unambiguous prefix of one); `index` is its 0-based place among pinned jobs, last when absent. No match or several is an error |
+| `unpin_queued_job` | yes | `{"id"}` | none | Clear a pin; an unknown id still answers `ok`, an empty or ambiguous one is an error |
 | `replace_token` | yes | `{"pat": "..."}` | none | Swap the GitHub PAT in memory; the caller already stored it in the Keychain |
 | `replace_gitea_token` | yes | `{"token": "..."}` | none | Legacy alias; routes to account `gitea` |
 | `replace_forgejo_token` | yes | `{"token": "..."}` | none | Legacy alias; routes to account `forgejo` |
@@ -110,17 +113,18 @@ marked * are defined in the sources named in section 5.
 | `bench_status` | no | optional `{"runID"?}` (absent = most recent) | `BenchmarkRunStatus`* (ISO 8601 dates) | Progress, partial results, final report |
 | `bench_cancel` | no | optional `{"runID"?}` | none | Cancel a run; it still removes what it created |
 | `healing_status` | no | none | `HealingSnapshot`* | Healing policy and journal |
-| `healing_approve` | yes | `{"id": "<event id>"}` | none | Carry out a fix waiting for approval |
-| `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; an unknown id is an error |
+| `healing_approve` | yes | `{"id": "<event id>"}` | none | Carry out a fix waiting for approval; answers once it has started. An unknown id or an event not pending is an error |
+| `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; any other id is an error |
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Special cases:
-- **No engine** (a rebuild failed): `cancel_tasks`, `drain`, `undrain` and `resume` still succeed when the task scheduler exists. `status` succeeds only
+- **Token methods** answer `ok` for an account the engine does not have (`replace_token` with no GitHub account included); the token is ignored and logged.
+- **No engine** (defined in the handler, but the Swift daemon cannot reach it: a rebuild that fails keeps the previous engine): `cancel_tasks`, `drain`, `undrain` and `resume` still succeed when the task scheduler exists. `status` succeeds only
   while a task is running, answering `running:false` with a `startup` alert. Every other method answers
   `error: "no engine (rebuild failed) — fix the config and edit again"`.
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
   `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
-  `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
+  `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `lastError`, `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
   `host`, `capacityByRuntime`, `healing`. `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.
 
 ## 5. Where each payload type is defined
@@ -139,16 +143,27 @@ Special cases:
 | Situation | Response |
 |---|---|
 | Unknown method, bad JSON, bad envelope | `{id:-1, ok:false, error:"undecodable request"}` |
-| Known method, malformed payload | `ok:false` with a hint such as `expected {"id": "..."}` (payload decode failure is logged server-side) |
+| Known method, required payload absent or malformed | `ok:false` with the method's hint, below (a decode failure is logged server-side) |
+| Optional payload malformed (`status`, `bench_status`, `bench_cancel`) | Read as absent |
 | Operation failed | `ok:false`, `error` is the error's localized description (for example `reload failed: ...`, `restart failed: ...`) |
 | Benchmark run unknown or none running | `ok:false`, error contains `no benchmark run` (clients treat `bench_cancel` with this text as "nothing to cancel") |
 | Handler exceeded 120 s | `ok:false`, `daemon timed out handling <method>` |
 | Server cannot answer (limits in section 1) | Connection closed with no bytes; clients report a timeout or connection failure |
 
+| Method | Hint |
+|---|---|
+| `delete_vm`, `pipeline_detail`, `pin_queued_job`, `unpin_queued_job`, `healing_approve`, `healing_dismiss` | `expected {"id": "..."}` |
+| `pipeline_log` | `expected {"id": "...", "jobID": "..."}` |
+| `requeue_queued_jobs`, `skip_queued_jobs` | `expected {"forge": "github"}` |
+| `replace_token` | `expected {"pat": "..."}` |
+| `replace_gitea_token`, `replace_forgejo_token` | `expected {"token": "..."}` |
+| `replace_account_token` | `expected {"account": "...", "token": "..."}` |
+| `bench_start` | `expected benchmark options` (every non-optional `BenchmarkOptions` field is required) |
+
 Client-side errors (not on the wire): socket missing ("is `kinhin daemon` running?"), path too long, timeout, response too large.
 
 ## 7. Behavior notes a port must keep
-- Mutating methods are serialized in arrival order through one gate; `reload_config` holds the gate while it swaps the engine, so an overlapping mutation can
+- Mutating methods are serialized in arrival order through one gate (the order of replies on their separate connections is not defined); `reload_config` holds the gate while it swaps the engine, so an overlapping mutation can
   never act on a detached engine.
 - A timed-out request is **not cancelled**: stop, token swaps and deletes run to completion; only the late reply is discarded.
 - `status` with no payload samples usage exactly as the first protocol version did; clients that omit the payload must keep working.
@@ -170,9 +185,15 @@ A new daemon or client passes when, against a temporary support directory:
 
 ## 9. Verification
 
-Checked on 2026-12-18 against a debug build with a temporary support directory and the fleet left stopped: `ping`, `status` (both forms), `logs`,
-`healing_status`, `telemetry_status`, `bench_status` and `bench_cancel` with no run, the malformed-payload hints, `drain` and `undrain`, `cancel_tasks`,
-unknown methods and bad envelopes, base64 payloads, reference-date timestamps, the 32-connection, backlog, 10 s and 1 MB limits.
+`Tests/Contract` (Node, no dependencies; [how to run it](../Tests/Contract/README.md)) starts a debug daemon in a temporary support directory with a
+fake `tart` and fake forges (Gitea and GitHub Enterprise) on 127.0.0.1, and checks sections 1 to 4, 6 and 7 and the checklist above. `scripts/check.sh` and CI run it.
 
-Not checked: the 120 s handler timeout, the peer-uid check, stale-socket refusal cases, mutation ordering, anything that needs a running fleet (`start`,
-`stop`, `delete_vm` of a real instance, queue pins, pipelines, benchmarks, `reload_config`, token replacement).
+Not covered:
+
+| Item | Why |
+|---|---|
+| Peer-uid check | Needs a second user account |
+| No-engine answers | Unreachable in the Swift daemon (section 4) |
+| `pipeline_log` with a payload | Needs a forge job log or a guest streaming output |
+| Benchmark progress and reports | No fake guest answers, so a run is only started, read and cancelled |
+| `delete_vm`, `stop` on runtimes other than Tart | The suite configures no container runtime |
