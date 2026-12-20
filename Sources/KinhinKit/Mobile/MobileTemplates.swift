@@ -435,7 +435,7 @@ enum MobileTemplates {
               - step:
                   name: Android
                   # Android has no release lane yet: for the release choice the script returns at once.
-                  runs-on: [self.hosted, macos, kinhin-xcode]
+                  runs-on: [self.hosted, macos, kinhin.xcode]
                   script:
                     - bash __SCRIPT__ android "$LANE"
                   artifacts:
@@ -466,8 +466,8 @@ enum MobileTemplates {
     private static let ciBitbucketIosJobYml = #"""
               - step:
                   name: iOS
-                  # A kinhin macOS runner: self.hosted and macos are Bitbucket's own labels, kinhin-xcode is the Xcode image label.
-                  runs-on: [self.hosted, macos, kinhin-xcode]
+                  # A kinhin macOS runner: self.hosted and macos are Bitbucket's own labels, kinhin.xcode is kinhin-xcode as Bitbucket spells it.
+                  runs-on: [self.hosted, macos, kinhin.xcode]
                   script:
                     - bash __SCRIPT__ ios "$LANE"
                   # Screenshots are written inside the VM, which is deleted when the job ends. Keep them as an artifact.

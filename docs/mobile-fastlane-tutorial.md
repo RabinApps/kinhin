@@ -35,7 +35,7 @@ your `origin` remote, or from `--ci github|gitea|forgejo|gitlab|bitbucket|azure|
 | GitHub | `.github/workflows/mobile-release.yml` | `runs-on: [self-hosted, kinhin-xcode]` |
 | Gitea, Forgejo | `.gitea/workflows/mobile-release.yml`, `.forgejo/workflows/mobile-release.yml` | `runs-on: [kinhin-xcode]` |
 | GitLab | `.gitlab/mobile-release.yml`, included from `.gitlab-ci.yml` | `tags: [kinhin-xcode]` |
-| Bitbucket | `bitbucket-pipelines.yml` (custom pipeline) | `runs-on: [self.hosted, macos, kinhin-xcode]` |
+| Bitbucket | `bitbucket-pipelines.yml` (custom pipeline) | `runs-on: [self.hosted, macos, kinhin.xcode]` |
 | Azure DevOps | `.azure-pipelines/mobile-release.yml` | pool `kinhin` |
 | Buildkite | `.buildkite/mobile-release.yml` | queue `kinhin` |
 

@@ -117,7 +117,7 @@ keeps the screenshots. The script takes the platform and lane: `bash .kinhin/mob
 | --- | --- | --- | --- |
 | `gitea`, `forgejo` | `.gitea/workflows/mobile-release.yml`, `.forgejo/workflows/mobile-release.yml` | `runs-on: [kinhin-xcode]` | Actions > mobile-release > Run workflow |
 | `gitlab` | `.gitlab/mobile-release.yml`, included from `.gitlab-ci.yml` | `tags: [kinhin-xcode]` | Build > Pipelines > Run pipeline (set `MOBILE_LANE`) |
-| `bitbucket` | `bitbucket-pipelines.yml` (a custom pipeline) | `runs-on: [self.hosted, macos, kinhin-xcode]` | Pipelines > Run pipeline > custom: mobile-release |
+| `bitbucket` | `bitbucket-pipelines.yml` (a custom pipeline) | `runs-on: [self.hosted, macos, kinhin.xcode]` | Pipelines > Run pipeline > custom: mobile-release |
 | `azure` | `.azure-pipelines/mobile-release.yml` | the `kinhin` pool, `demands: [kinhin_xcode]` | a pipeline made from that file |
 | `buildkite` | `.buildkite/mobile-release.yml` | `agents: { queue: kinhin }` | a pipeline whose steps upload that file |
 
