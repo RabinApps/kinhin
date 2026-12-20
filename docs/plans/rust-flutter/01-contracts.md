@@ -30,7 +30,7 @@ Make every interface a second implementation must match explicit, versioned and 
 2. **Done.** Export JSON Schema for `config.yaml` from Swift (`ConfigSchema`), check it in. Exit: schema validates every fixture config in `Tests/` and `examples/`. Test: schema-vs-loader parity test.
    [docs/schema/](../../schema/README.md) has the schema, the YAML-to-JSON rules and the rules it cannot express; `ConfigSchemaParityTests` covers `Tests/`, `templates/`, the test sources' inline configs and mutations of them (`examples/` holds no kinhin config yet).
 3. Document on-disk state formats in [docs/state-format.md](../../state-format.md) (first draft written), with sample files. Exit: samples round-trip through the Swift loader. Test: round-trip test.
-4. Build the contract suite: a runner that exercises every RPC method against a daemon started from a temp state directory. Exit: green on the Swift daemon. Test: the suite itself, in `scripts/check.sh`.
+4. **Done** (`Tests/Contract`; the CI step has not run yet). Build the contract suite: a runner that exercises every RPC method against a daemon started from a temp state directory. Exit: green on the Swift daemon. Test: the suite itself, in `scripts/check.sh`.
 5. Extend `scripts/golden` to every CLI command and every `--json` shape. Exit: `golden` check lists no uncovered command. Test: golden diff in CI.
 6. Replace the in-process `FleetEngine` uses in `Sources/kinhin-app` with `FleetBackend`/RPC calls. Exit: `grep FleetEngine Sources/kinhin-app` is empty. Test: existing `KinhinAppTests` plus a launch smoke test.
 7. Add the protocol version and a capability list to `ping`. Exit: old clients still work. Test: contract suite with a pinned old client fixture.
