@@ -121,14 +121,16 @@ public enum Daemon {
             throw error
         }
 
-        // A restart hands over what the user had set, once: a reboot or crash starts the fleet as before.
+        // A restart hands over what the user had set, once; otherwise `autostart:` decides.
         let handoff = RestartHandoff.take()
         if handoff?.paused == true { await engineRef.engine?.setPaused(true) }
-        if handoff?.stopped == true {
-            Log.info("daemon", "the fleet was stopped before the restart; leaving it stopped")
-        } else {
+        if startsFleet(handoff: handoff, autostart: cfg.autostart, ranThisBoot: FleetRunStamp().ranThisBoot) {
             Log.info("daemon", "starting engine for \(cfg.allAccounts.map(\.name).joined(separator: ", "))")
             await engineRef.engine?.start()
+        } else if handoff != nil {
+            Log.info("daemon", "the fleet was stopped before the restart; leaving it stopped")
+        } else {
+            Log.info("daemon", "autostart is off; leaving the fleet stopped until it is started")
         }
         // The engine self-gates on runner permission (org PATs fail fast);
         // surface a blocked startup instead of idling silently.
@@ -144,6 +146,13 @@ public enum Daemon {
         try await RPCServer.serve(socketURL: RPCPaths.socket) { request in
             await Self.handle(request, engineRef: engineRef, tasks: taskScheduler)
         }
+    }
+
+    /// Whether a starting daemon starts its fleet. A restart's handoff wins; then `autostart:`, except that a fleet
+    /// this boot never stopped (the daemon crashed or was killed) is taken back.
+    static func startsFleet(handoff: RestartHandoff?, autostart: Bool, ranThisBoot: Bool) -> Bool {
+        if let handoff { return !handoff.stopped }
+        return autostart || ranThisBoot
     }
 
     /// Flushes telemetry before the process ends on SIGTERM (launchctl stop) or SIGINT. Without a

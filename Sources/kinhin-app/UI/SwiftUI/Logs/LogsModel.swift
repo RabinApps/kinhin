@@ -68,9 +68,44 @@ final class LogsModel {
             comment: "Log viewer line count; plural by number of lines")
     }
 
+    /// The daemon's lines; the fleet logs there, not in this process.
+    @ObservationIgnored var daemonLogs: (@MainActor () async throws -> [Log.Entry])?
+    private(set) var daemonFetch: Task<Void, Never>?
+    private var daemonLines: [Log.Entry] = []
+    private var merged: [Log.Entry] = []
+    private var appSeq: UInt64 = 0
+    private var daemonSeq: UInt64 = 0
+    private var mergedSeq: UInt64 = 0
+
     /// Reads the log lines newer than the last refresh and appends them.
     func refresh() {
-        refresh(from: Log.snapshot(limit: Self.capacity))
+        refresh(from: merge(app: Log.snapshot(limit: Self.capacity), daemon: daemonLines))
+        guard let daemonLogs, daemonFetch == nil else { return }
+        daemonFetch = Task { [weak self] in
+            // A daemon that can't be asked leaves the last lines shown; the Fleet tab says it is not responding.
+            let lines = try? await daemonLogs()
+            guard let self else { return }
+            daemonFetch = nil
+            guard let lines else { return }
+            daemonLines = lines
+            refresh(from: merge(app: Log.snapshot(limit: Self.capacity), daemon: lines))
+        }
+    }
+
+    /// Both processes' new lines in time order, renumbered so the incremental refresh can follow them.
+    func merge(app: [Log.Entry], daemon: [Log.Entry]) -> [Log.Entry] {
+        // A restarted daemon counts from the start again.
+        if let newest = daemon.last?.seq, newest < daemonSeq { daemonSeq = 0 }
+        let fresh = (app.filter { $0.seq > appSeq } + daemon.filter { $0.seq > daemonSeq })
+            .sorted { $0.timestamp < $1.timestamp }
+        appSeq = max(appSeq, app.last?.seq ?? 0)
+        daemonSeq = max(daemonSeq, daemon.last?.seq ?? 0)
+        for entry in fresh {
+            mergedSeq += 1
+            merged.append(entry.resequenced(mergedSeq))
+        }
+        if merged.count > Self.capacity { merged.removeFirst(merged.count - Self.capacity) }
+        return merged
     }
 
     /// The incremental core (the snapshot is injectable for tests).

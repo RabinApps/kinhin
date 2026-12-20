@@ -75,12 +75,12 @@ final class TelemetryModelTests: XCTestCase {
         XCTAssertNil(model.ownerLine)
     }
 
-    func testInProcessStatusShowsSignalsDestinationsAndPrometheus() async {
-        answer = .inProcess(status(prometheus: "127.0.0.1:9464"))
+    func testDaemonStatusShowsSignalsDestinationsAndPrometheus() async {
+        answer = .daemon(status(prometheus: "127.0.0.1:9464"))
         await model.load()
         XCTAssertEqual(model.headline.style, .ok)
         XCTAssertTrue(model.headline.text.contains("metrics"), model.headline.text)
-        XCTAssertEqual(model.ownerLine, "Exported by this app.")
+        XCTAssertEqual(model.ownerLine, "Exported by the daemon.")
         XCTAssertEqual(model.destinations.map(\.signal), ["metrics", "traces"])
         XCTAssertEqual(model.destinations.first?.endpoint, "https://collector.example/v1/metrics")
         XCTAssertEqual(model.prometheusURL, "http://127.0.0.1:9464/metrics")
@@ -112,7 +112,7 @@ final class TelemetryModelTests: XCTestCase {
 
     func testConfiguredOnButNotRunningWarns() async throws {
         try write(base + "\ntelemetry:\n  enabled: true\n")
-        answer = .inProcess(.disabled)
+        answer = .daemon(.disabled)
         await model.load()
         XCTAssertEqual(model.configEnabled, true)
         XCTAssertEqual(model.headline.style, .warn)

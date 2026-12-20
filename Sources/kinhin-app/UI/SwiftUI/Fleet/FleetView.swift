@@ -1,7 +1,7 @@
 import KinhinKit
 import SwiftUI
 
-/// The Fleet page (`design/exports/fleet.png`): the header (state chip, engine mode, Start / Stop / Pause / Resume),
+/// The Fleet page (`design/exports/fleet.png`): the header (state chip, fleet mode, Start / Stop / Pause / Resume),
 /// the banners, the status block, one card per runtime with its instances, the current jobs and the queued-work
 /// controls. The header stays put; everything under it scrolls. State lives in `FleetModel`.
 struct FleetView: View {
@@ -219,16 +219,7 @@ struct FleetView: View {
 
     private var queuedWork: some View {
         Card(title: Text("Queued work"), subtitle: Text(verbatim: model.queueSubtitle), layout: .fill) {
-            if model.isDaemonMode {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    queueSummaryLine
-                    queueList
-                    StatusText(
-                        text:
-                            "Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.",
-                        style: .warn)
-                }
-            } else if model.forgeRows.isEmpty {
+            if model.forgeRows.isEmpty {
                 if model.queueRows.isEmpty {
                     StatusText(text: "No forges attached — queue will always be empty.")
                 } else {

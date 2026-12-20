@@ -35,5 +35,8 @@ __attribute__((constructor)) static void enterSandbox(void) {
     const char *original = getenv("TART_HOME");
     if (original != NULL) setenv("KINHIN_ORIGINAL_TART_HOME", original, 1);
     setenv("TART_HOME", tartHome, 1);
+    char agents[sizeof(root) + 16];
+    snprintf(agents, sizeof(agents), "%s/LaunchAgents", root);
+    setenv("KINHIN_LAUNCH_AGENTS_DIR", agents, 1);
     if (kinhin_test_sandbox_install != NULL) kinhin_test_sandbox_install(root, support);
 }

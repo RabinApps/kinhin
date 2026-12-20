@@ -12,6 +12,10 @@ extension Daemon {
         #if os(Linux)
             return systemdUnitPath()
         #else
+            // The unit test sandbox sets this, so no test reads or writes the user's own agent.
+            if let folder = ProcessInfo.processInfo.environment["KINHIN_LAUNCH_AGENTS_DIR"], !folder.isEmpty {
+                return URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent(plistName)
+            }
             return Paths.userLibrarySubdirectory(.libraryDirectory, fallback: "Library")
                 .appendingPathComponent("LaunchAgents/\(plistName)")
         #endif
@@ -241,12 +245,8 @@ extension Daemon {
 
     public static func uninstallAgent() throws {
         let fm = FileManager.default
-        // Pre-rename builds installed under the com.kinhin.daemon label.
-        let legacy = Paths.userLibrarySubdirectory(.libraryDirectory, fallback: "Library")
-            .appendingPathComponent("LaunchAgents/\(plistName)")
-        for url in [agentPlistPath(), legacy] where fm.fileExists(atPath: url.path) {
-            try fm.removeItem(at: url)
-        }
+        let url = agentPlistPath()
+        if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
     }
 
     /// Stops the LaunchAgent daemon and removes its plist — both labels.

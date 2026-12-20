@@ -47,7 +47,7 @@ the exception: until the three-step setup wizard finishes, the window shows only
 | **Accounts**    | Connect your forges (GitHub, GitLab, Gitea and Forgejo — select every one to serve; the others carry an **experimental** badge) and pick each account's repo, org, project or group (its `scope` in `accounts:`). |
 | **Toolchains**  | Read-only: **Repos** with each project's source and derived images, **Available toolchains**, **Examples**. |
 | **Diagnostics** | A segmented control: **Health** (the doctor report and the healing card), **Logs**, **Benchmarks**, **Containers** (containers and volumes, with each runner's container pool) and **Tools** (Test Workflow and Make a Video). |
-| **Settings**    | Launch options, updates, [command line tool](install.md#the-apps-command-line-tool-and-daemon), **Telemetry**, **Alerts**, config file, daemon mode, reset. |
+| **Settings**    | Launch options, updates, [command line tool](install.md#the-apps-command-line-tool-and-daemon), **Telemetry**, **Alerts**, config file, the daemon, reset. |
 
 The menu bar's **Settings…** opens Settings, **Setup…** opens the wizard (Accounts once setup is done) and **Open Logs**
 opens Diagnostics → Logs.
@@ -167,21 +167,40 @@ The **Diagnostics** section's Health pane ends with a **Healing** card for the [
 (safe fixes on their own, or every fix waits), the advisor, fixes waiting for your approval (**Approve**, **Dismiss**),
 problems only you can fix (**Dismiss**), what is being fixed now and the last 10 closed entries. The dot is amber while
 something waits on you. A fix waiting for approval also raises the "kinhin needs attention" notification, and each fix
-that succeeds posts "kinhin fixed a problem". The card works with the in-process engine and with the daemon, and shows
+that succeeds posts "kinhin fixed a problem". The card shows
 the same journal as `kinhin heal`.
+
+## The background daemon
+
+The app never runs the fleet in its own process: the [daemon](install.md#the-apps-command-line-tool-and-daemon) does,
+and the app is its client.
+
+- At launch the app attaches to a running daemon, waiting up to a minute for one that is still starting.
+- With none running and setup complete, the app installs it with its bundled CLI (`kinhin daemon install`), and the
+  setup wizard's **Start fleet** does the same. The daemon is a LaunchAgent, so from then on it starts at every login.
+- Whether a starting daemon (login, restart of the Mac, install) starts the fleet is
+  [`autostart:`](scaling.md#starting-the-fleet-with-the-daemon) in config.yaml: **Start the fleet at login** in
+  Settings and in the setup wizard. Opening the app does not start a stopped fleet; the wizard's **Start fleet** does.
+- An upgrade from a version that ran the fleet inside the app writes `autostart: false` if no daemon is installed or
+  running and the old **Start the fleet when kinhin opens** switch was off, so installing the daemon starts no VMs.
+- When the daemon can't be installed or doesn't answer, the reason is shown under the status line. An app run from the
+  disk image has to be moved to Applications first. A debug or unbundled build can't install a LaunchAgent: run
+  `kinhin daemon` in Terminal.
+- Config edits are sent to the daemon, which applies them at once and restarts its engine when the change needs it.
+  After changing `tart_home:`, run `kinhin daemon install` again.
+- While the app is open it keeps the Mac from sleeping during jobs and posts notifications; the daemon alone does neither.
 
 ## Quitting
 
-With the in-process engine, quitting kinhin waits (up to 30 seconds) for the engine to stop and tear its VMs down
-before the app exits, then flushes pending telemetry (at most 5 more seconds, and only when telemetry is on). When a background
-daemon runs the fleet, quitting the app leaves it running, and the daemon keeps exporting.
+Quitting kinhin leaves the daemon running: VMs stay up, jobs keep running and telemetry keeps being exported. To stop
+the fleet, use **Stop** first. **Uninstall daemon** in Settings asks for confirmation, stops the fleet (deleting its VMs
+and cancelling running jobs) and removes the LaunchAgent; the app installs it again the next time it opens.
 
 ## Telemetry
 
 **Settings → Telemetry** is the app's view of [OpenTelemetry export](telemetry.md). It shows whether telemetry is on, the
 signals, where each one goes, the Prometheus address and the last export problem, never a header value or credential. The data
-comes from whoever runs the exporters: this app when it runs the engine itself, the daemon when one runs the fleet (the app then
-starts no exporters). The **Send telemetry** switch and the **Prometheus address** field edit the `telemetry:` section of
+comes from the daemon, which runs the exporters; the app starts none. The **Send telemetry** switch and the **Prometheus address** field edit the `telemetry:` section of
 `config.yaml` and apply at once, without restarting the fleet; the collector address and signals stay in the file.
 
 ## Alerts
@@ -253,9 +272,8 @@ you can ask about the fleet without opening a window:
 | "Run kinhin diagnostics"                  | One-line result of the `kinhin doctor` checks                    |
 
 They also appear as actions in Shortcuts, so you can automate them (for example, pause the fleet when a call
-starts). Start, stop, pause and resume are idempotent and work with both the in-process engine and the background daemon —
-unlike the CLI's `kinhin stop`/`kinhin pause`/`kinhin resume`, which reach the daemon install only. So when the app runs
-the fleet in-process, stop or pause the fleet from the app or a Shortcuts action: the CLI answers `no daemon running`.
+starts). Start, stop, pause and resume are idempotent and act on the background daemon, like the CLI's
+`kinhin stop`/`kinhin pause`/`kinhin resume`.
 
 ## Playbook: clear a stalled VM from Shortcuts
 
@@ -270,10 +288,8 @@ it should ask first.
 
 ## Headless + menu bar together
 
-The menu bar app runs the engine in-process when no daemon is active, and attaches read/write to
-the daemon's unix socket when `kinhin daemon install` has been used. Either way there is exactly
-one fleet, but the CLI's [control commands](agents.md#safety-rules-for-agents) (`kinhin stop`, `kinhin pause`,
-`kinhin resume`) drive only the daemon — an in-process engine is stopped from the menu bar itself.
+The menu bar app is a client of the daemon's unix socket, so there is exactly one fleet, and the app and the CLI's
+[control commands](agents.md#safety-rules-for-agents) (`kinhin stop`, `kinhin pause`, `kinhin resume`) both act on it.
 
 ## Troubleshooting: app keeps restarting
 

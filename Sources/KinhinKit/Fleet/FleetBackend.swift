@@ -40,12 +40,19 @@ public protocol FleetServing: Sendable {
     func approveHealing(id: String) async throws
     /// Close a pending or surfaced healing event.
     func dismissHealing(id: String) async throws
+    /// Tell whoever runs the fleet to read config.yaml again.
+    func reloadConfig() async throws
+    /// The log lines of the process that runs the fleet; empty when that is the caller's own.
+    func logEntries() async throws -> [Log.Entry]
     /// A short name for log lines.
     var logName: String { get }
 }
 
 extension FleetServing {
     public func status(includeUsage: Bool) async throws -> FleetStatus { try await status() }
+
+    public func logEntries() async throws -> [Log.Entry] { [] }
+    public func reloadConfig() async throws {}
 
     /// A conformer with no queue behind it cannot pin.
     public func pinQueuedJob(id: String, at index: Int?) async throws { throw EngineError.unknownQueuedJob(id) }
@@ -239,6 +246,19 @@ public enum FleetBackend: Sendable {
         switch self {
         case .inProcess(let engine): try await engine.dismissHealing(id: id)
         case .daemon(let client): try await client.perform { try $0.healingDecide(id: id, approve: false) }
+        }
+    }
+
+    /// An in-process engine is reloaded by whoever holds it.
+    public func reloadConfig() async throws {
+        guard case .daemon(let client) = self else { return }
+        try await client.perform { try $0.reloadConfig() }
+    }
+
+    public func logEntries() async throws -> [Log.Entry] {
+        switch self {
+        case .inProcess: return []
+        case .daemon(let client): return try await client.perform { try $0.logs() }
         }
     }
 

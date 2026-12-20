@@ -116,7 +116,7 @@ struct WizardView: View {
                                 RoundedRectangle(cornerRadius: Radius.lg)
                                     .strokeBorder(Palette.separator, lineWidth: 1))
                     }
-                    Toggle("Start the fleet automatically whenever kinhin opens", isOn: $model.autoStartFleet)
+                    Toggle("Start the fleet automatically at login", isOn: $model.autoStartFleet)
                         .toggleStyle(.switch)
                         .padding(.horizontal, Spacing.md)
                     tuneIt(model: model)

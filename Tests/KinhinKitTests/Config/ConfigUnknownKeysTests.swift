@@ -167,6 +167,7 @@ final class ConfigUnknownKeysTests: XCTestCase {
             runners_per_vm: 2
             poll_interval: 30
             auto_resume: true
+            autostart: false
             token_ttl: 3000
             vm: {cpu: 4, memory_gb: 8, ephemeral: true}
             image: base

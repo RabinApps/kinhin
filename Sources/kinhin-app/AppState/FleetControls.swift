@@ -2,7 +2,7 @@ import KinhinKit
 
 /// The one source for the fleet's Start / Stop / Pause / Resume controls: which are visible, what they say, and when
 /// they are busy. The Fleet screen, the status-bar menu and the main menu all read this instead of each deciding
-/// again, so a command in flight disables the same controls everywhere. A nil status (no engine or daemon reachable)
+/// again, so a command in flight disables the same controls everywhere. A nil status (no daemon reachable)
 /// counts as stopped.
 struct FleetControls: Equatable {
     enum Control: CaseIterable {

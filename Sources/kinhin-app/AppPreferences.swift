@@ -60,6 +60,8 @@ enum AppPreferences {
     static let launchModeKey = "kinhin.launchMode"
     static let launchAtLoginKey = "kinhin.launchAtLogin"
     static let autoStartFleetKey = "kinhin.autoStartFleet"
+    /// Set once the old preference has been carried into config.yaml's `autostart:`.
+    static let autoStartMigratedKey = "kinhin.autoStartMigrated"
 
     /// The effective default: a normal app. Existing installs upgrading see
     /// the same behavior plus the new window, since the mode also controls
@@ -74,13 +76,6 @@ enum AppPreferences {
     static var launchAtLogin: Bool {
         get { launchAtLogin(in: .standard) }
         set { setLaunchAtLogin(newValue, in: .standard) }
-    }
-
-    /// Start the fleet whenever kinhin opens. Off by default so an upgrade
-    /// never starts spawning VMs on its own; the onboarding wizard asks.
-    static var autoStartFleet: Bool {
-        get { autoStartFleet(in: .standard) }
-        set { setAutoStartFleet(newValue, in: .standard) }
     }
 
     static func launchMode(in defaults: UserDefaults) -> LaunchMode {
@@ -104,12 +99,9 @@ enum AppPreferences {
         defaults.set(enabled, forKey: launchAtLoginKey)
     }
 
+    /// The old "start the fleet when kinhin opens" switch, now `autostart:` in config.yaml; read once to migrate.
     static func autoStartFleet(in defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: autoStartFleetKey)
-    }
-
-    static func setAutoStartFleet(_ enabled: Bool, in defaults: UserDefaults) {
-        defaults.set(enabled, forKey: autoStartFleetKey)
     }
 
     /// Erases every kinhin preference — the config-reset scope of "Reset
@@ -117,7 +109,7 @@ enum AppPreferences {
     /// the next launch behaves like a first run. The update-check stamp is
     /// included (it is kinhin state, not a user choice to preserve).
     static func reset(in defaults: UserDefaults) {
-        for key in [launchModeKey, launchAtLoginKey, autoStartFleetKey, updateCheckKey] {
+        for key in [launchModeKey, launchAtLoginKey, autoStartFleetKey, autoStartMigratedKey, updateCheckKey] {
             defaults.removeObject(forKey: key)
         }
     }

@@ -175,8 +175,7 @@ did not run because the moment was wrong, such as a reclaim on a fleet that beca
   the app turns into a "kinhin needs attention" notification.
 - The app posts "kinhin fixed a problem" each time a fix succeeds.
 - The app's Diagnostics sheet has a Healing card: the policy, the fixes waiting for approval (Approve, Dismiss), the
-  problems that need you (Dismiss), what is running and the last 10 closed entries. When the app runs the fleet in its
-  own process instead of the daemon, this card is where healing shows.
+  problems that need you (Dismiss), what is running and the last 10 closed entries.
 - The MCP server's `heal_status` tool is read-only: approving a fix stays with a person.
 
 ## Fixes and what they run

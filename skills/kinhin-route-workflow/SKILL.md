@@ -74,7 +74,7 @@ every runtime; GitHub on Tart macOS VMs and apple/container. Buildkite, Azure De
 | A GitHub-hosted label (`ubuntu-latest`) in the list | Runners AND-match every label, so keeping it would strand the job. The command replaces unmatchable labels with the target pool's exact labels. |
 | Org-wide account scope (`scope: acme`) | Route patterns need `owner/repo`. If precedence needs a route the command refuses with the exact `kinhin runtimes route add <owner/repo>@<Workflow> <runtime>` to run first. |
 | `host` | Requires `--consent` (jobs run unisolated on this Mac) and every account scoped to a single repository; also `kinhin setup repair host-agent` once. |
-| After a route edit, jobs still land wrong | Routes reload live in a daemon, but an *in-process* engine picks the config up on its next poll; check `kinhin runtimes` shows the route, then re-queue with `kinhin requeue <forge>`. |
+| After a route edit, jobs still land wrong | Routes reload live in a daemon, but a foreground `kinhin start` picks the config up on its next poll; check `kinhin runtimes` shows the route, then re-queue with `kinhin requeue <forge>`. |
 
 ## More
 

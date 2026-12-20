@@ -51,9 +51,9 @@ From the next release, the script also:
 - changes nothing when Homebrew or npm already owns `kinhin`, or when the `kinhin` in the bin dir is not its own;
 - asks a running app to quit before it replaces it, opens it again afterwards, and stops without changing anything if
   the app is still running after a minute;
-- changes nothing, uninstall included, when the running app may be running the fleet itself (no daemon), since an app
-  that does deletes its VMs when it [quits](app.md#quitting). Quit it while no job is running, update from the app, or
-  pass `--force` (`bash -s -- --force`).
+- changes nothing, uninstall included, when an app is running and no daemon is: an older app may be running the fleet
+  itself, and deletes its VMs when it quits. Quit it while no job is running, update from the app, or pass `--force`
+  (`bash -s -- --force`).
 
 ### CLI only
 
@@ -349,11 +349,7 @@ From the next release.
 
 After installing, the menu bar app checks for a new release at most once a day (Sparkle's scheduled check, `SUScheduledCheckInterval` in Info.plist). When one is found, the status-bar menu shows **Update available — kinhin x.y.z…**, and Settings → App offers **Install Update…**. Sparkle then downloads, verifies and installs the update over the running app and relaunches it, so there is no DMG to drag around.
 
-From the next release, an app that runs the fleet itself (no daemon) waits before it relaunches, because quitting
-deletes its VMs: it starts no new instances and lets running jobs and starting instances finish. Settings → Updates
-shows what it is waiting for. **Update now** relaunches at once and stops those jobs. With a daemon there is nothing to
-wait for.
-It asks each forge whether a job is running; while a forge cannot answer, it keeps waiting.
+The app relaunches at once: the daemon runs the fleet, so no VM or job depends on the app staying open.
 
 Any build, including a release build, honors `KINHIN_UPDATE_FEED=https://…/appcast.xml` to point the updater at another appcast. The feed only supplies candidates: each archive must still be signed with the build's `SUPublicEDKey`, so a redirected feed cannot install unsigned code.
 

@@ -32,7 +32,7 @@ final class FleetController {
     @ObservationIgnored var service: (any FleetServing)? {
         didSet { poller.invalidate() }
     }
-    /// The production backend: the in-process engine or the daemon. Reads
+    /// The production backend: the daemon. Reads
     /// and writes go through `service` (so a swap bumps `serviceGeneration`
     /// and an in-flight poll can't publish a stale answer); tests set it
     /// directly.
@@ -49,7 +49,7 @@ final class FleetController {
     /// apply it also alerts. Read and reset by each flush.
     @ObservationIgnored var configPushAlertsOnFailure = false
     /// Everything the controller reaches outside the process for (Keychain,
-    /// host probes, daemon ping, engine construction, the config file).
+    /// host probes, the daemon and its install, the config file).
     @ObservationIgnored var environment = Environment()
     /// A LaunchAgent plist exists but points at a binary that no longer exists
     /// on disk (e.g. the app was removed without `kinhin daemon uninstall`).
@@ -59,8 +59,8 @@ final class FleetController {
     var daemonMismatch: DaemonMismatch?
     var daemonRestart = DaemonRestartState.idle
     /// Failures the app hit on its own, keyed by where they came from: the
-    /// launch-time engine build or auto-start, a config edit that couldn't be
-    /// applied. They happen in the app, not the engine, so the polled status
+    /// launch-time config read or auto-start, the daemon install, a config edit
+    /// that couldn't be applied. They happen in the app, not the daemon, so the polled status
     /// can't carry them; the menu and the Fleet tab show them under the status
     /// line until the same step next succeeds.
     private(set) var problems: [FleetProblem: String] = [:]
@@ -92,21 +92,6 @@ final class FleetController {
         configPush.flush = { [weak self] in await self?.applyConfigToEngine() }
     }
 
-    /// The in-process engine, when this app runs the fleet itself.
-    var engine: FleetEngine? { (service as? FleetBackend)?.engine }
-
-    /// The attached forges across all accounts, in the order the engine
-    /// attached them (or the daemon reports them). Nil before the first
-    /// status poll, when there is no queue to act on.
-    var attachedForges: [String: Forge] {
-        guard let _ = service as? FleetBackend else { return [:] }
-        if let engine { return engine.forges }
-        // A daemon has no forge-API surface: `Forge` clients are live objects and `FleetStatus`
-        // carries no forge list, so the per-forge requeue/skip rows are empty in daemon mode
-        // (the Fleet tab shows its "no forges attached" hint). Exposing it needs a new RPC.
-        return [:]
-    }
-
     // MARK: - Polling
 
     /// Polls the backend until `stopPolling()`. Started by the app delegate
@@ -134,30 +119,9 @@ final class FleetController {
             : nil
     }
 
-    /// Quit-time teardown: stop polling and stop the in-process engine (which
-    /// tears its VMs down), waiting up to `timeout`; then flush telemetry,
-    /// waiting at most `telemetryTimeout` more so a dead collector can't hold
-    /// up the quit. A running daemon owns its own fleet and its own exporters
-    /// and is left alone: nothing here touches telemetry without an engine.
-    func shutdown(timeout: Duration = .seconds(30), telemetryTimeout: Duration = .seconds(5)) async {
-        stopPolling()
-        guard let engine else { return }
-        let finished = await runWithTimeout(timeout) { await engine.stop() }
-        if !finished {
-            Log.warn("app", "engine did not stop within \(timeout) — quitting anyway; the next launch adopts survivors")
-        }
-        // After the engine stops, so its last spans and metrics are part of the flush.
-        let flush = environment.shutdownTelemetry
-        if !(await runWithTimeout(telemetryTimeout) { await flush() }) {
-            Log.warn("app", "telemetry did not flush within \(telemetryTimeout) — quitting anyway")
-        }
-    }
-
     func refresh() async {
         guard let polled = service else {
-            // No backend of our own: adopt a daemon that has started since
-            // launch (with an engine of our own we never do — two fleets
-            // would fight over the same VMs).
+            // No backend yet: adopt a daemon that has started since launch.
             // Off the main actor: the probe pings a socket with a deadline.
             let probe = environment.daemonProbe
             let daemonAlive = await Task.detached { probe() }.value
@@ -166,6 +130,7 @@ final class FleetController {
                 Log.info("app", "a daemon is now serving this Mac — attaching to it")
                 service = environment.makeDaemonBackend()
                 setupIncomplete = false
+                setProblem(.daemon, nil)
                 await refresh()
                 return
             }
@@ -177,6 +142,7 @@ final class FleetController {
             let fresh = try await polled.status(includeUsage: isUIActive)
             guard poller.isCurrent(generation) else { return }  // the backend was swapped mid-poll
             publish(status: fresh, unreachableReason: nil)
+            setProblem(.daemon, nil)
             if case .daemon(let client) = polled as? FleetBackend {
                 await checkDaemonVersion(client)
             } else {
@@ -225,25 +191,13 @@ final class FleetController {
         sleepPreventer.update(fleetRunning: status?.running ?? false, paused: status?.paused ?? false)
     }
 
-    /// A short label for who is running the fleet: the in-process engine or
-    /// the background daemon. Nil while no backend is attached (setup
-    /// unfinished, or before the first poll).
+    /// A short label for who is running the fleet. Nil while no daemon is attached (setup unfinished, or before the
+    /// first poll).
     var fleetMode: String? {
-        switch service {
-        case is FleetBackend: break
-        default: return nil
-        }
-        guard let backend = service as? FleetBackend else { return nil }
-        switch backend {
-        case .inProcess:
-            return String(
-                localized: "in-process engine", bundle: .l10n,
-                comment: "Short label: the fleet runs inside the app process")
-        case .daemon:
-            return String(
-                localized: "background daemon", bundle: .l10n,
-                comment: "Short label: the fleet runs in the background daemon")
-        }
+        guard backend != nil else { return nil }
+        return String(
+            localized: "background daemon", bundle: .l10n,
+            comment: "Short label: the fleet runs in the background daemon")
     }
 
     /// The status text assembled for a snapshot: the Fleet screen and the status-bar menu both render this one
@@ -261,7 +215,7 @@ final class FleetController {
     /// The Start / Stop / Pause / Resume controls for the current status and in-flight command.
     var controls: FleetControls { FleetControls(status: status, pending: pendingFleetAction) }
 
-    /// The state text shared by the menu and the Fleet screen: counters, detail lines, engine mode, stale-daemon
+    /// The state text shared by the menu and the Fleet screen: counters, detail lines, fleet mode, stale-daemon
     /// warning (no in-flight word and no app-side problems; the presenter's `menuText` adds those).
     var statusLine: String { statusPresenter(status: status, pending: nil).stateText }
 
@@ -371,14 +325,13 @@ final class FleetController {
         await refresh()
     }
 
-    /// Hands a saved token to whoever owns the engine so it takes effect
-    /// without a restart.
+    /// Hands a saved token to the daemon so it takes effect without a restart.
     func rotate(_ target: CredentialRotation.Target, token: String) async throws {
         if let service {
             try await service.rotate(target, token: token)
             Log.info("app", "replaced token for '\(target.accountName)' (\(service.logName))")
         } else {
-            Log.info("app", "stored token for '\(target.accountName)' (no engine running yet)")
+            Log.info("app", "stored token for '\(target.accountName)' (no daemon attached yet)")
         }
         await refresh()
     }
@@ -407,8 +360,10 @@ final class FleetController {
 
 /// Where an app-side fleet problem came from (`FleetController.problems`).
 enum FleetProblem: Int, Sendable {
-    /// Launch: config.yaml unreadable, the engine couldn't be built, or auto-start failed.
+    /// Launch: config.yaml unreadable, or auto-start failed.
     case launch
+    /// The daemon couldn't be installed or isn't answering yet; cleared once it answers.
+    case daemon
     /// A saved config edit couldn't be applied to the running fleet.
     case configPush
 }

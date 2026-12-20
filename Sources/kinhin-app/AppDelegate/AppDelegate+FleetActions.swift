@@ -1,7 +1,7 @@
 import AppKit
 import KinhinKit
 
-// Menu actions that drive the fleet (in-process engine or background daemon).
+// Menu actions that drive the fleet (the background daemon).
 
 @MainActor
 extension AppDelegate {

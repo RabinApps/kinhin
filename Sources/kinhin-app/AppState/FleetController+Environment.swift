@@ -13,26 +13,39 @@ extension FleetController {
         var engineToken: @Sendable (KinhinConfig) throws -> String? = {
             try ConfigLoader.engineToken(for: $0)
         }
-        /// How a rebuilt in-process engine is built.
-        var makeEngine: (KinhinConfig, String) throws -> FleetEngine = {
-            try FleetEngine.production(config: $0, token: $1)
+        /// Writes the starter config on first run.
+        var createConfig: @Sendable () -> Bool = { ConfigLoader.createIfMissing() }
+        /// Whether this Mac can run the config's runners (tart, or a Linux runtime).
+        var canRunOnThisHost: @Sendable (KinhinConfig) -> Bool = { $0.canRunOnThisHost() }
+        /// Restarts a daemon left running by the previous build.
+        var restartStaleDaemon: () async throws -> Bool = { try await Daemon.restartIfStale() }
+        /// The running daemon; nil when none answers within the retries (200 ms apart).
+        var attachDaemon: (Int) async -> (any FleetServing)? = { retries in
+            await FleetBackend.attachToDaemon(retryCount: retries)
         }
-        var hostSnapshot: @Sendable () -> HostResources = { ResourceProbe().snapshot() }
+        /// Whether the LaunchAgent has a process, which may still be starting.
+        var daemonAgentJobIsRunning: () async -> Bool = { await Daemon.agentJobIsRunning() }
+        /// The CLI the app may install as the daemon; nil for a debug or unbundled build.
+        var installableCLI: () -> URL? = {
+            #if DEBUG
+                nil
+            #else
+                BundledCLI.url
+            #endif
+        }
+        var isOnReadOnlyVolume: (URL) -> Bool = BundledCLI.isOnReadOnlyVolume
+        /// Runs `kinhin daemon install`.
+        var shell: ShellRunning = Shell()
+        /// Whether the daemon LaunchAgent is installed.
+        var isDaemonInstalled: () -> Bool = { Daemon.agentPlistURL != nil }
+        /// Why a daemon that did not come up exited.
+        var daemonLastError: () -> String? = { Daemon.lastLoggedError() }
         /// Whether a daemon is serving this Mac. Checked only while the app has no backend of its own.
         var daemonProbe: @Sendable () -> Bool = { RPCClient.isDaemonAlive() }
         /// How to talk to a daemon that has started since launch.
         var makeDaemonBackend: () -> any FleetServing = { FleetBackend.daemon(RPCClient()) }
         /// The config file edits are read from (tests point this at a scratch file).
         var configURL: URL = Paths.config
-        /// Starts, restarts or stops the process's exporters to match the config. Called only while this app runs
-        /// the engine itself: an app attached to a daemon never owns exporters (the daemon exports for that fleet).
-        var applyTelemetry: @Sendable (KinhinConfig.TelemetryConfig) async -> Void = {
-            _ = await TelemetryService.shared.apply($0)
-        }
-        /// Flushes and stops the exporters on quit (bounded inside `TelemetryService`, and again by the caller).
-        var shutdownTelemetry: @Sendable () async -> Void = { await TelemetryService.shared.shutdown() }
-        /// What this process's own exporters are doing (the app runs the engine in-process).
-        var ownTelemetryStatus: @Sendable () async -> TelemetryStatus = { await TelemetryService.shared.status() }
         /// What the daemon's exporters are doing (a blocking socket call: run off the main actor).
         var daemonTelemetryStatus: @Sendable () throws -> TelemetryStatus = { try RPCClient().telemetryStatus() }
         /// The attached daemon's version.

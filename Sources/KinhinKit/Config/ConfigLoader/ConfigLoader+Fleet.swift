@@ -14,7 +14,7 @@ extension ConfigLoader {
         return provided
     }
 
-    /// `min_runners`, `max_runners`, `runners_per_vm`, `poll_interval`, `auto_resume`, `token_ttl`.
+    /// `min_runners`, `max_runners`, `runners_per_vm`, `poll_interval`, `auto_resume`, `autostart`, `token_ttl`.
     static func parseScaling(_ partial: PartialConfig, into cfg: inout KinhinConfig) throws {
         // Absent keys take `KinhinConfig.default`, the one source of truth for defaults.
         let defaults = KinhinConfig.default
@@ -62,6 +62,7 @@ extension ConfigLoader {
         }
         cfg.pollInterval = poll
         cfg.autoResume = partial.autoResume ?? defaults.autoResume
+        cfg.autostart = partial.autostart ?? defaults.autostart
         if let ttl = partial.tokenTTL {
             guard Self.tokenTTLRange.contains(ttl) else {
                 throw ConfigError.invalid(

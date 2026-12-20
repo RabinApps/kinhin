@@ -129,6 +129,31 @@ final class DaemonRestartTests: XCTestCase {
         XCTAssertNil(RestartHandoff.take(from: url), "a handoff is read once")
     }
 
+    func testTheHandoffWinsThenAutostartThenAFleetThatNeverStopped() {
+        let stopped = RestartHandoff(paused: false, stopped: true)
+        let running = RestartHandoff(paused: false, stopped: false)
+        XCTAssertFalse(Daemon.startsFleet(handoff: stopped, autostart: true, ranThisBoot: true))
+        XCTAssertTrue(Daemon.startsFleet(handoff: running, autostart: false, ranThisBoot: false))
+        XCTAssertTrue(Daemon.startsFleet(handoff: nil, autostart: true, ranThisBoot: false))
+        XCTAssertFalse(Daemon.startsFleet(handoff: nil, autostart: false, ranThisBoot: false))
+        XCTAssertTrue(Daemon.startsFleet(handoff: nil, autostart: false, ranThisBoot: true), "a crash")
+    }
+
+    func testTheRunStampOnlyCountsInTheBootThatWroteIt() {
+        let url = handoffURL()
+        var stamp = FleetRunStamp(url: url, bootID: { "first" })
+        defer { stamp.clear() }
+        XCTAssertFalse(stamp.ranThisBoot)
+        stamp.mark()
+        XCTAssertTrue(stamp.ranThisBoot)
+        stamp.bootID = { "after-reboot" }
+        XCTAssertFalse(stamp.ranThisBoot)
+        stamp.clear()
+        stamp.bootID = { "first" }
+        XCTAssertFalse(stamp.ranThisBoot)
+        XCTAssertNotNil(FleetRunStamp.currentBootID())
+    }
+
     private func busy(tasks: Int) -> FleetStatus {
         var status = FleetStatus(running: true)
         status.runningTasks = tasks

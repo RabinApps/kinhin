@@ -68,7 +68,7 @@ def add_frame(name, jsx, x=None, y=None):
     if x is None or y is None:
         x, y = js_json(f"""const f={win(name)}; return [f.x, f.y]""")
     hdr_h = float(js(f"""const page={PAGE}; for (const f of [...page.children]) if (f.name==={json.dumps(name)}) f.remove();
-const w={win("Fleet · Running (in-process)")}.clone(); page.appendChild(w);
+const w={win("Fleet · Running")}.clone(); page.appendChild(w);
 w.name={json.dumps(name)}; w.x={x}; w.y={y};
 const keep=[w.children[0],w.children[1]]; for (const c of [...w.children]) if (!keep.includes(c)) c.remove();
 return keep[1].height"""))
@@ -84,12 +84,12 @@ def run_reorder():
     add_frame("Fleet · Queued jobs (reorder pins, dragging)", fleet.queued(state="dragging"), 1100, y)
     print("done")
 def run_all():
-    replace_card("Fleet · Running (in-process)", fleet.queued(daemon=False, state="list"))
-    replace_card("Fleet · Running (daemon)", fleet.queued(daemon=True, state="list"))
+    replace_card("Fleet · Running", fleet.queued(daemon=False, state="list"))
+    replace_card("Fleet · Running (stale daemon)", fleet.queued(daemon=True, state="list"))
     # The Running windows grew: push every frame that sat below them down so nothing overlaps, then add the state
     # frames under everything.
     tallest, first_below = js_json(f"""const p={PAGE};
-const t=Math.max(...["Fleet · Running (in-process)","Fleet · Running (daemon)"].map(n=>p.children.find(f=>f.name===n).height));
+const t=Math.max(...["Fleet · Running","Fleet · Running (stale daemon)"].map(n=>p.children.find(f=>f.name===n).height));
 const below=p.children.filter(f=>f.y>=1600); return [t, below.length?Math.min(...below.map(f=>f.y)):1650]""")
     dy = max(0, int(tallest) + 150 - int(first_below))
     js(f"""for (const f of {PAGE}.children) if (f.y>={int(first_below)}) f.y+={dy}; return 1""")

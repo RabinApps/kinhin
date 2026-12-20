@@ -59,6 +59,7 @@ public final class FleetEngine: Sendable {
     /// Resolves an account's token (forge, account name).
     let tokenLoader: @Sendable (ForgeID, String) throws -> String?
     let claimHost: (@Sendable () throws -> Void)?
+    let runStamp: FleetRunStamp?
     /// True while the last start was refused by the host lock: this engine owns nothing, so `stop()` must not
     /// delete the instances in the shared store (they belong to the engine that holds the lock).
     let hostClaimRefused = Locked(false)
@@ -210,6 +211,7 @@ public final class FleetEngine: Sendable {
         self.githubFactory = dependencies.githubFactory ?? GitHubClientFactory { _ in github }
         self.tokenLoader = dependencies.tokenLoader
         self.claimHost = dependencies.claimHost
+        self.runStamp = dependencies.runStamp
         self.hostProbe = dependencies.hostProbe ?? { [host] in host }
         self.lifecycleDrainTimeout = dependencies.lifecycleDrainTimeout
         self.spawnPacer = SpawnPacer(interval: dependencies.spawnStagger)
@@ -385,6 +387,8 @@ extension FleetEngine {
         /// Claims the host's single-engine lock before the engine starts; throws when another process owns the
         /// fleet. nil → no claim (tests, which build many engines).
         public var claimHost: (@Sendable () throws -> Void)?
+        /// Records that a fleet is running, for a daemon respawned after a crash; nil → nowhere (tests).
+        var runStamp: FleetRunStamp?
 
         public init(
             githubFactory: GitHubClientFactory? = nil,
@@ -416,6 +420,7 @@ extension FleetEngine {
             live.healingHost = .live
             live.imageUpdates = .live()
             live.claimHost = { try DaemonLock.holdForProcess() }
+            live.runStamp = FleetRunStamp()
             live.instanceLedger = .shared
             live.oneJobDirectory = OneJobEnforcement.directory
             live.telemetry = TelemetryService.shared.telemetry

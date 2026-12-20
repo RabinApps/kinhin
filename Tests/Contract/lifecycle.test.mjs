@@ -89,3 +89,31 @@ describe("socket and lock", { concurrency: true }, () => {
     assert.throws(() => lstatSync(join(real, "daemon.sock")));
   });
 });
+
+describe("autostart", () => {
+  const running = async (daemon) => (await daemon.status({ includeUsage: false })).running;
+
+  test("true, the default, starts the fleet", async (t) => {
+    const daemon = await sandbox(t);
+    await daemon.start();
+    assert.equal(await running(daemon), true);
+  });
+
+  test("false leaves it stopped, until a crash of a fleet that was running", async (t) => {
+    const daemon = await makeSandbox({ config: { autostart: false } });
+    daemon.writeConfig();
+    t.after(() => daemon.close());
+    await daemon.start();
+    assert.equal(await running(daemon), false);
+
+    assert.equal((await daemon.call("start")).ok, true);
+    await daemon.stop("SIGKILL");
+    await daemon.start();
+    assert.equal(await running(daemon), true, "a crashed daemon takes its fleet back");
+
+    assert.equal((await daemon.call("stop")).ok, true);
+    await daemon.stop("SIGKILL");
+    await daemon.start();
+    assert.equal(await running(daemon), false, "a stopped fleet stays stopped");
+  });
+});

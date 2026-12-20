@@ -2858,203 +2858,6 @@
         }
       }
     },
-    "%lld instances still starting" : {
-      "comment" : "Settings → Updates waiting; plural by instances",
-      "localizations" : {
-        "ar" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيلات ما زالت تبدأ"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيلًا ما زال يبدأ"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مثيل واحد ما زال يبدأ"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيل ما زال يبدأ"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مثيلان ما زالا يبدآن"
-                }
-              },
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مثيل ما زال يبدأ"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Instanz startet noch"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Instanzen starten noch"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instance still starting"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instances still starting"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instancias todavía arrancando"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instancia todavía arrancando"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instancias todavía arrancando"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instances encore en démarrage"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instance encore en démarrage"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld instances encore en démarrage"
-                }
-              }
-            }
-          }
-        },
-        "he" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld מופעים עדיין בהפעלה"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "מופע אחד עדיין בהפעלה"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld מופעים עדיין בהפעלה"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld מופעים עדיין בהפעלה"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld istanze ancora in avvio"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld istanza ancora in avvio"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld istanze ancora in avvio"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 個のインスタンスが起動中"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld is outside %lld-%lld" : {
       "comment" : "Task cron error: %lld is the number; the other two are the allowed range endpoints",
       "localizations" : {
@@ -3489,203 +3292,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 件のジョブが待機中です。"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld jobs still running" : {
-      "comment" : "Settings → Updates waiting; plural by jobs",
-      "localizations" : {
-        "ar" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهام ما زالت قيد التشغيل"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهمة ما زالت قيد التشغيل"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مهمة واحدة ما زالت قيد التشغيل"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهمة ما زالت قيد التشغيل"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "مهمتان ما زالتا قيد التشغيل"
-                }
-              },
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld مهمة ما زالت قيد التشغيل"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Job läuft noch"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Jobs laufen noch"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job still running"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld jobs still running"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld trabajos todavía en curso"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld trabajo todavía en curso"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld trabajos todavía en curso"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld jobs encore en cours"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job encore en cours"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld jobs encore en cours"
-                }
-              }
-            }
-          }
-        },
-        "he" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld משימות עדיין רצות"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "משימה אחת עדיין רצה"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld משימות עדיין רצות"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld משימות עדיין רצות"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job ancora in esecuzione"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job ancora in esecuzione"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld job ancora in esecuzione"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 件のジョブが実行中"
                 }
               }
             }
@@ -11444,53 +11050,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ランナーでチェック中…"
-          }
-        }
-      }
-    },
-    "Checking that no job is running…" : {
-      "comment" : "Settings → Updates while confirming the fleet is idle before updating",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جارٍ التحقق من عدم وجود مهمة قيد التشغيل…"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prüfen, ob keine Jobs mehr laufen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobando que no haya ningún trabajo en curso…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification qu’aucun job n’est en cours…"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בודק שאין משימה שרצה…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica che non ci siano job in esecuzione…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行中のジョブがないことを確認しています…"
           }
         }
       }
@@ -19719,53 +19278,6 @@
         }
       }
     },
-    "Exported by this app." : {
-      "comment" : "Settings → App → Telemetry: which process sends the data",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يُصدَّر بواسطة هذا التطبيق."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird von dieser App exportiert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportado por esta app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporté par cette app."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מיוצא על ידי האפליקציה הזו."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esportato da questa app."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアプリがエクスポートしています。"
-          }
-        }
-      }
-    },
     "Extra container run arguments, one per line" : {
       "comment" : "VoiceOver label of the container pool Run flags editor; keep container run",
       "localizations" : {
@@ -23533,53 +23045,6 @@
         }
       }
     },
-    "in-process engine" : {
-      "comment" : "Short label: the fleet runs inside the app process",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "محرك داخل العملية"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In-Process-Engine"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "motor en proceso"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moteur intégré"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מנוע בתוך התהליך"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "motore in-process"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インプロセスエンジン"
-          }
-        }
-      }
-    },
     "Info+" : {
       "comment" : "Log level filter option: info and above",
       "localizations" : {
@@ -25102,6 +24567,53 @@
         }
       }
     },
+    "it isn't answering" : {
+      "comment" : "Why the background daemon couldn't be used",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستجيب"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "er antwortet nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no responde"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il ne répond pas"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הוא לא מגיב"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non risponde"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "応答がありません"
+          }
+        }
+      }
+    },
     "Its last job was %@." : {
       "comment" : "Spoken VM diagnosis; %@ is a job name",
       "localizations" : {
@@ -25775,53 +25287,6 @@
         }
       }
     },
-    "kinhin %@ is waiting to restart" : {
-      "comment" : "Settings → Updates while an update waits for running jobs; %@ is the new version",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ في انتظار إعادة التشغيل"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ wartet auf den Neustart"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ está esperando para reiniciarse"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ attend de redémarrer"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ ממתין להפעלה מחדש"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ è in attesa del riavvio"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kinhin %@ は再起動を待っています"
-          }
-        }
-      }
-    },
     "kinhin can't sandbox a CI runner yet, so no host runner starts (%@ asks for isolation)." : {
       "comment" : "Isolation page; %@ names a route in config.yaml"
     },
@@ -26056,6 +25521,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kinhin は config.yaml を読み込めなかったため、イメージに何が含まれるか分かりません。チェックで不足しているツールが表示されます。"
+          }
+        }
+      }
+    },
+    "kinhin couldn't start its background daemon: %@" : {
+      "comment" : "Status line when installing the daemon fails; %@ is the reason",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر على kinhin تشغيل daemon الخلفية: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin konnte den Hintergrund-Daemon nicht starten: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin no pudo iniciar su daemon en segundo plano: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin n’a pas pu démarrer son daemon en arrière-plan : %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin לא הצליח להפעיל את ה-daemon ברקע: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin non ha potuto avviare il daemon in background: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin はバックグラウンドデーモンを起動できませんでした: %@"
+          }
+        }
+      }
+    },
+    "kinhin couldn't start its background daemon: move kinhin to your Applications folder, then reopen it." : {
+      "comment" : "Status line when the app runs from a disk image",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر على kinhin تشغيل daemon الخلفية: انقل kinhin إلى مجلد التطبيقات ثم أعد فتحه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin konnte den Hintergrund-Daemon nicht starten: Verschiebe kinhin in den Ordner „Programme“ und öffne es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin no pudo iniciar su daemon en segundo plano: mueve kinhin a la carpeta Aplicaciones y vuelve a abrirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin n’a pas pu démarrer son daemon en arrière-plan : placez kinhin dans le dossier Applications, puis rouvrez-le."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin לא הצליח להפעיל את ה-daemon ברקע: העבר את kinhin לתיקיית היישומים ופתח אותו מחדש."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin non ha potuto avviare il daemon in background: sposta kinhin nella cartella Applicazioni, poi riaprilo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kinhin はバックグラウンドデーモンを起動できませんでした。kinhin をアプリケーションフォルダに移動してから開き直してください。"
           }
         }
       }
@@ -32806,53 +32365,6 @@
     },
     "No network." : {
       "comment" : "StatusText in SandboxProfileCard"
-    },
-    "No new instances start meanwhile. Updating now stops running jobs: this app's VMs are deleted when it quits." : {
-      "comment" : "HintText in AppSectionView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لن تبدأ مثيلات جديدة في هذه الأثناء. التحديث الآن يوقف المهام الجارية: تُحذف الأجهزة الافتراضية لهذا التطبيق عند إغلاقه."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bis dahin starten keine neuen Instanzen. Sofortiges Aktualisieren bricht laufende Jobs ab: Die VMs dieser App werden beim Beenden gelöscht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mientras tanto no se inician instancias nuevas. Actualizar ahora detiene los trabajos en curso: las VM de esta app se eliminan al cerrarla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune nouvelle instance ne démarre entre-temps. Mettre à jour maintenant arrête les jobs en cours : les VM de cette app sont supprimées à sa fermeture."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בינתיים לא יופעלו מופעים חדשים. עדכון עכשיו עוצר משימות שרצות: המכונות הווירטואליות של היישום נמחקות כשהוא נסגר."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nel frattempo non si avviano nuove istanze. Aggiornando ora si interrompono i job in corso: le VM di questa app vengono eliminate alla chiusura."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "待機中は新しいインスタンスを起動しません。今すぐアップデートすると実行中のジョブは停止します。このアプリの VM は終了時に削除されます。"
-          }
-        }
-      }
     },
     "No output yet." : {
       "comment" : "Pipeline output placeholder",
@@ -41225,9 +40737,6 @@
         }
       }
     },
-    "Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine." : {
-      "comment" : "StatusText in FleetView"
-    },
     "Requeue queued jobs on %@" : {
       "comment" : ".accessibilityLabel in FleetView",
       "localizations" : {
@@ -43542,9 +43051,6 @@
           }
         }
       }
-    },
-    "Run the fleet inside this app, or in a background LaunchAgent that survives restarts." : {
-      "comment" : "Card in DaemonCard"
     },
     "Run Workflow" : {
       "comment" : "Button in WorkflowTestView",
@@ -47983,55 +47489,99 @@
         }
       }
     },
-    "Start the fleet automatically whenever kinhin opens" : {
-      "comment" : "Toggle in WizardView",
+    "Start the fleet at login" : {
+      "comment" : "toggleRow in AppSectionView",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابدأ الأسطول تلقائيًا كلما فُتح kinhin"
+            "value" : "بدء الأسطول عند تسجيل الدخول"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flotte automatisch starten, sobald kinhin geöffnet wird"
+            "value" : "Flotte bei der Anmeldung starten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Iniciar la flota automáticamente cada vez que se abra kinhin"
+            "value" : "Iniciar la flota al iniciar sesión"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Démarrer automatiquement la flotte à l’ouverture de kinhin"
+            "value" : "Démarrer la flotte à l’ouverture de session"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הפעלת הצי אוטומטית בכל פתיחה של kinhin"
+            "value" : "הפעל את הצי בהתחברות"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avvia la flotta automaticamente all'apertura di kinhin"
+            "value" : "Avvia la flotta all’accesso"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "kinhin を開いたときにフリートを自動的に開始"
+            "value" : "ログイン時にフリートを開始"
           }
         }
       }
     },
-    "Start the fleet when kinhin opens" : {
-      "comment" : "toggleRow in AppSectionView"
+    "Start the fleet automatically at login" : {
+      "comment" : "Toggle in WizardView",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء الأسطول تلقائيًا عند تسجيل الدخول"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte bei der Anmeldung automatisch starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar la flota automáticamente al iniciar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer automatiquement la flotte à l’ouverture de session"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הפעל את הצי אוטומטית בהתחברות"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia automaticamente la flotta all’accesso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン時にフリートを自動的に開始"
+          }
+        }
+      }
     },
     "Started. Queued jobs can begin." : {
       "comment" : "Spoken reply to a start request",
@@ -50802,7 +50352,7 @@
       }
     },
     "The background daemon is still starting. Reopen kinhin in a minute." : {
-      "comment" : "Status line when the daemon hasn't answered after a wait; no in-process engine is started",
+      "comment" : "Status line when the daemon hasn't answered after a wait",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -51506,103 +51056,6 @@
         }
       }
     },
-    "The fleet didn't start at launch: %@. Start it from the menu or the Fleet screen." : {
-      "comment" : "Status line when auto-start at launch fails; %@ is the reason"
-    },
-    "The fleet engine couldn't be created: %@. The fleet can't run until this is fixed and kinhin is reopened." : {
-      "comment" : "Status line when the app can't build its fleet engine; %@ is the reason",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر إنشاء محرك الأسطول: %@. لا يمكن للأسطول أن يعمل حتى يُصلَح هذا ويُعاد فتح kinhin."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Flotten-Engine konnte nicht erstellt werden: %@. Die Flotte kann erst laufen, wenn dies behoben und kinhin neu geöffnet wurde."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo crear el motor de la flota: %@. La flota no puede ejecutarse hasta que se solucione esto y se vuelva a abrir kinhin."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le moteur de la flotte n’a pas pu être créé : %@. La flotte ne peut pas tourner tant que ce n’est pas corrigé et que kinhin n’est pas rouvert."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן היה ליצור את מנוע הצי: %@. הצי לא יכול לפעול עד שזה יתוקן ו-kinhin ייפתח מחדש."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile creare il motore della flotta: %@. La flotta non può funzionare finché non viene risolto e kinhin riaperto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フリートエンジンを作成できませんでした: %@。これが修正され kinhin を開き直すまで、フリートは実行できません。"
-          }
-        }
-      }
-    },
-    "the fleet engine didn't restart with it (%@)" : {
-      "comment" : "Reason a config edit wasn't applied; %@ is the engine's startup error",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يُعد محرك الأسطول التشغيل معه (%@)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "die Flotten-Engine wurde damit nicht neu gestartet (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "el motor de la flota no se reinició con ella (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "le moteur de la flotte n’a pas redémarré avec elle (%@)"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מנוע הצי לא הופעל מחדש איתו (%@)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "il motore della flotta non si è riavviato con essa (%@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フリートエンジンが再起動しませんでした (%@)"
-          }
-        }
-      }
-    },
     "The fleet has %lld live VMs. It is paused while the benchmark runs and resumed afterwards; busy VMs finish their jobs first." : {
       "comment" : "Benchmarks confirmation body; plural by the number of live VMs",
       "localizations" : {
@@ -52223,6 +51676,100 @@
         }
       }
     },
+    "The fleet runs in a background LaunchAgent that keeps running after you quit kinhin." : {
+      "comment" : "Card in DaemonCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل الأسطول في LaunchAgent في الخلفية يستمر بعد إنهاء kinhin."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Flotte läuft in einem LaunchAgent im Hintergrund, der nach dem Beenden von kinhin weiterläuft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flota se ejecuta en un LaunchAgent en segundo plano que sigue activo al salir de kinhin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flotte s’exécute dans un LaunchAgent en arrière-plan qui continue après avoir quitté kinhin."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצי רץ ב-LaunchAgent ברקע שממשיך לפעול אחרי היציאה מ-kinhin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flotta gira in un LaunchAgent in background che continua anche dopo l’uscita da kinhin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートはバックグラウンドの LaunchAgent で動作し、kinhin を終了しても動き続けます。"
+          }
+        }
+      }
+    },
+    "The fleet stops, its VMs are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens." : {
+      "comment" : "Confirmation body for uninstalling the daemon",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتوقف الأسطول وتُحذف أجهزته الافتراضية وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Flotte wird angehalten, ihre VMs werden gelöscht und laufende Jobs abgebrochen. kinhin installiert den Daemon beim nächsten Öffnen erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flota se detiene, sus VM se eliminan y los trabajos en curso se cancelan. kinhin volverá a instalar el daemon la próxima vez que se abra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flotte s’arrête, ses VM sont supprimées et les tâches en cours annulées. kinhin réinstallera le daemon à la prochaine ouverture."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הצי ייעצר, המכונות הווירטואליות יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flotta si ferma, le VM vengono eliminate e i job in corso annullati. kinhin reinstallerà il daemon alla prossima apertura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートは停止し、VM は削除され、実行中のジョブはキャンセルされます。kinhin は次に開いたときにデーモンを再インストールします。"
+          }
+        }
+      }
+    },
     "The forge" : {
       "comment" : "Generic forge name used in a sentence when the real forge is unknown",
       "localizations" : {
@@ -52266,100 +51813,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フォージ"
-          }
-        }
-      }
-    },
-    "the forge token couldn't be read from the Keychain (%@)" : {
-      "comment" : "Reason a config edit wasn't applied; %@ is the Keychain error",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّرت قراءة رمز الـ forge من Keychain (%@)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "das Forge-Token konnte nicht aus dem Schlüsselbund gelesen werden (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "no se pudo leer el token de la forja del Llavero (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "le jeton de la forge n’a pas pu être lu depuis le trousseau (%@)"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לא ניתן היה לקרוא את טוקן הפורג' מ-Keychain (%@)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "impossibile leggere il token del forge dal Portachiavi (%@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォージのトークンをキーチェーンから読み取れませんでした (%@)"
-          }
-        }
-      }
-    },
-    "the forge token is missing from the Keychain" : {
-      "comment" : "Reason a config edit wasn't applied",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رمز الـ forge مفقود من Keychain"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "das Forge-Token fehlt im Schlüsselbund"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "falta el token de la forja en el Llavero"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "le jeton de la forge est absent du trousseau"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "טוקן הפורג' חסר ב-Keychain"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "il token del forge manca dal Portachiavi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォージのトークンがキーチェーンにありません"
           }
         }
       }
@@ -53597,6 +53050,53 @@
     },
     "These run unisolated on this Mac. Open Isolation for details." : {
       "comment" : "StatusText in FleetDiagramView"
+    },
+    "This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it." : {
+      "comment" : "Status line in a debug or unbundled build; the backticked command stays verbatim",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن لهذه النسخة من kinhin تثبيت daemon الخلفية. شغّل `kinhin daemon` في Terminal لبدئه."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` im Terminal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en Terminal para iniciarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גרסה זו של kinhin לא יכולה להתקין את ה-daemon ברקע. הרץ `kinhin daemon` ב-Terminal כדי להפעיל אותו."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この kinhin のビルドはバックグラウンドデーモンをインストールできません。ターミナルで `kinhin daemon` を実行して起動してください。"
+          }
+        }
+      }
     },
     "This forge" : {
       "comment" : "Generic forge name used at the start of a sentence when the real forge is unknown",
@@ -55067,6 +54567,53 @@
     "UNHEALTHY — broken entries: %lld. Pulls of them fail with unexpected EOF; the next Docker runner deletes them so they are fetched again." : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is a count written as digits; EOF stays verbatim"
     },
+    "Uninstall" : {
+      "comment" : "Destructive confirm button",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء التثبيت"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deinstallieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desinstalar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désinstaller"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסר התקנה"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disinstalla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンインストール"
+          }
+        }
+      }
+    },
     "Uninstall daemon…" : {
       "comment" : "Settings → App button",
       "localizations" : {
@@ -55157,6 +54704,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アンインストールに失敗しました — %@"
+          }
+        }
+      }
+    },
+    "Uninstall the daemon?" : {
+      "comment" : "Confirmation title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء تثبيت الـ daemon؟"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daemon deinstallieren?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desinstalar el daemon?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désinstaller le daemon ?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להסיר את ה-daemon?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disinstallare il daemon?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デーモンをアンインストールしますか？"
+          }
+        }
+      }
+    },
+    "Uninstalling stops the fleet. kinhin installs the daemon again the next time it opens." : {
+      "comment" : "HintText in DaemonCard",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يؤدي إلغاء التثبيت إلى إيقاف الأسطول. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Deinstallation hält die Flotte an. kinhin installiert den Daemon beim nächsten Öffnen erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al desinstalar se detiene la flota. kinhin volverá a instalar el daemon la próxima vez que se abra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La désinstallation arrête la flotte. kinhin réinstallera le daemon à la prochaine ouverture."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסרת ההתקנה עוצרת את הצי. kinhin יתקין את ה-daemon שוב בפתיחה הבאה."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La disinstallazione ferma la flotta. kinhin reinstallerà il daemon alla prossima apertura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンインストールするとフリートは停止します。kinhin は次に開いたときにデーモンを再インストールします。"
           }
         }
       }
@@ -55924,100 +55565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アップデートの確認に失敗しました: %@"
-          }
-        }
-      }
-    },
-    "Update now" : {
-      "comment" : "Button in AppSectionView",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التحديث الآن"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt aktualisieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar ahora"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre à jour maintenant"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לעדכן עכשיו"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiorna ora"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今すぐアップデート"
-          }
-        }
-      }
-    },
-    "Update Now — kinhin %@ is waiting" : {
-      "comment" : "Status-bar menu item while an update waits for running jobs; %@ is the new version",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التحديث الآن — kinhin %@ في الانتظار"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt aktualisieren – kinhin %@ wartet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar ahora: kinhin %@ está esperando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre à jour maintenant — kinhin %@ est en attente"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לעדכן עכשיו — kinhin %@ ממתין"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiorna ora — kinhin %@ è in attesa"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今すぐアップデート — kinhin %@ が待機中"
           }
         }
       }

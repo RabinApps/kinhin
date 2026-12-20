@@ -68,6 +68,11 @@ extension ConfigLoader {
         # fleet on its own when there is nothing left to hold down.
         auto_resume: false
 
+        # A starting daemon (login, reboot, `kinhin daemon install`) starts the
+        # fleet. false leaves it stopped until it is started; a daemon that
+        # crashed still takes back a fleet that was running.
+        # autostart: true
+
         # Per-VM resources. Keep total within your Mac's capacity — see
         # `kinhin doctor` for the computed budget.
         vm:

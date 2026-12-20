@@ -20,7 +20,9 @@ final class AppSectionModel {
     /// Non-nil when a LaunchAgent plist exists but its binary is missing.
     /// Set from the fleet controller; cleared when the plist is removed or
     /// the binary reappears.
-    @ObservationIgnored var fleetController: FleetController?
+    @ObservationIgnored var fleetController: FleetController? {
+        didSet { refreshAutoStart() }
+    }
 
     var daemonNotice: String? {
         fleetController?.staleDaemonPlist
@@ -28,7 +30,8 @@ final class AppSectionModel {
 
     private(set) var launchMode: LaunchMode
     private(set) var launchAtLogin: Bool
-    private(set) var autoStartFleet: Bool
+    /// `autostart:`; set by `AppSectionModel+AutoStart`.
+    var autoStartFleet = true
     @ObservationIgnored let updates: UpdateController
     var updateState: UpdateCardState { updates.updateCardState }
 
@@ -40,7 +43,6 @@ final class AppSectionModel {
         self.updates = updates
         launchMode = AppPreferences.launchMode(in: prefs)
         launchAtLogin = AppPreferences.launchAtLogin(in: prefs)
-        autoStartFleet = AppPreferences.autoStartFleet(in: prefs)
         commandLineState = commandLineTool.state()
     }
 
@@ -91,11 +93,6 @@ final class AppSectionModel {
         onLaunchAtLoginChanged(enabled)
     }
 
-    func setAutoStartFleet(_ enabled: Bool) {
-        autoStartFleet = enabled
-        AppPreferences.setAutoStartFleet(enabled, in: prefs)
-    }
-
     // MARK: - Daemon mode
 
     /// Runs `kinhin daemon install` / `uninstall`. Injectable so tests never
@@ -112,11 +109,10 @@ final class AppSectionModel {
     /// Whether a daemon LaunchAgent is installed.
     var isDaemonInstalled: Bool { Daemon.agentPlistURL != nil }
 
-    /// Whether the daemon (not an in-process engine) is serving this Mac.
+    /// Whether the daemon is serving this Mac.
     var isDaemonRunning: Bool {
-        guard let backend = fleetController?.backend else { return false }
-        if case .daemon = backend { return true }
-        return false
+        guard let fleet = fleetController, case .daemon = fleet.backend else { return false }
+        return fleet.unreachableReason == nil
     }
 
     /// The card's button: uninstall when a daemon is installed, else install.
@@ -147,8 +143,22 @@ final class AppSectionModel {
                 localized: "Installing the daemon…", bundle: .l10n, comment: "Settings → App daemon progress line"))
     }
 
-    /// Removes the daemon LaunchAgent (`kinhin daemon uninstall`) and stops it.
+    /// Asks before uninstalling; replaceable so tests never open a modal.
+    @ObservationIgnored var confirmDaemonUninstall: () -> Bool = {
+        AlertKit.confirm(
+            title: String(localized: "Uninstall the daemon?", bundle: .l10n, comment: "Confirmation title"),
+            message: String(
+                localized:
+                    "The fleet stops, its VMs are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.",
+                bundle: .l10n, comment: "Confirmation body for uninstalling the daemon"),
+            confirmTitle: String(localized: "Uninstall", bundle: .l10n, comment: "Destructive confirm button"),
+            destructive: true)
+    }
+
+    /// Stops the fleet, so no VM is left running unmanaged, then removes the daemon LaunchAgent
+    /// (`kinhin daemon uninstall`).
     func uninstallDaemon() {
+        guard !daemonBusy, confirmDaemonUninstall() else { return }
         runDaemonCommand(
             "uninstall",
             progressLine: String(
@@ -177,6 +187,14 @@ final class AppSectionModel {
         defer { daemonBusy = false }
         guard !Task.isCancelled else { return }
         let shell = daemonShell
+        if subcommand == "uninstall" {
+            do {
+                try await fleetController?.perform(.stop)
+            } catch {
+                // No daemon answering means there is no fleet to stop.
+                Log.warn("app", "could not stop the fleet before uninstalling: \(error.localizedDescription)")
+            }
+        }
         do {
             let kinhin = BundledCLI.daemonInstaller(
                 bundled: BundledCLI.url, isBundledApp: LaunchAtLoginService.isBundled,
@@ -308,8 +326,7 @@ final class AppSectionModel {
                 resetLine = StatusLine(text: "")
                 return
             }
-            // The app's own fleet must stop before the wipe: the core only
-            // stops a daemon over RPC, never this process's in-process engine.
+            // Stop the fleet before the wipe.
             // Nothing running (or a command in flight) is fine — the wipe's
             // stop-before-delete catches a survivor.
             if scope != .config {
@@ -327,7 +344,7 @@ final class AppSectionModel {
                 AppPreferences.reset(in: prefs)
                 launchMode = AppPreferences.launchMode(in: prefs)
                 launchAtLogin = AppPreferences.launchAtLogin(in: prefs)
-                autoStartFleet = AppPreferences.autoStartFleet(in: prefs)
+                refreshAutoStart()
             }
             resetLine = Self.resetLine(for: report)
             // Even with leftovers the reset ran (the config may be gone), so

@@ -11,7 +11,7 @@ import Synchronization
 public enum Log {
     /// One log line.
     public struct Entry: Codable, Sendable, Equatable {
-        let timestamp: Date
+        public let timestamp: Date
         public let level: String
         public let component: String
         public let message: String
@@ -35,6 +35,11 @@ public enum Log {
             component = try container.decode(String.self, forKey: .component)
             message = try container.decode(String.self, forKey: .message)
             seq = try container.decodeIfPresent(UInt64.self, forKey: .seq) ?? 0
+        }
+
+        /// The same line under another sequence number, for a consumer that merges two processes' logs.
+        public func resequenced(_ seq: UInt64) -> Entry {
+            Entry(timestamp: timestamp, level: level, component: component, message: message, seq: seq)
         }
 
         private static let nextSeq = Atomic<UInt64>(1)

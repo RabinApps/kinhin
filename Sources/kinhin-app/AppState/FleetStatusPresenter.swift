@@ -13,11 +13,11 @@ struct FleetStatusPresenter: Equatable {
     /// Everything the text is built from; `FleetController.statusPresenter(...)` fills it.
     struct Input: Equatable {
         var status: FleetStatus?
-        /// Whether a fleet service (engine or daemon) exists; false while setup is unfinished.
+        /// Whether a fleet service (the daemon) exists; false while setup is unfinished.
         var hasService = true
         /// Why the last poll failed; nil while polls succeed.
         var unreachableReason: String?
-        /// "in-process engine" / "background daemon"; nil when no backend is attached.
+        /// "background daemon"; nil when no backend is attached.
         var mode: String?
         /// A LaunchAgent whose binary is gone (a warning line); nil when there is none.
         var staleDaemon: String?

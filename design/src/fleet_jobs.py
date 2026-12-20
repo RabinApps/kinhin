@@ -30,8 +30,8 @@ def replace_jobs(name, jsx):
 
 
 def run():
-    replace_jobs("Fleet · Running (in-process)", fleet.jobs())
-    replace_jobs("Fleet · Running (daemon)", fleet.jobs())
+    replace_jobs("Fleet · Running", fleet.jobs())
+    replace_jobs("Fleet · Running (stale daemon)", fleet.jobs())
     # Without the German frame itself, or a rerun would move it down by its own height each time.
     y = (
         int(

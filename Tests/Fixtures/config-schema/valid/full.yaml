@@ -13,6 +13,7 @@ isolation: shared
 strict_runners_per_vm: 1
 poll_interval: 30
 auto_resume: yes
+autostart: false
 token_ttl: 600
 vm:
   cpu: 4

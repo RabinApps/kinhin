@@ -143,7 +143,6 @@ final class FleetPageModelTests: MainWindowTestCase {
     func testNoForgeRowsWithoutAnEngine() {
         fleet.status = running()
         XCTAssertTrue(models.fleetModel.forgeRows.isEmpty)
-        XCTAssertFalse(models.fleetModel.isDaemonMode, "no backend at all is not daemon mode")
     }
 
     // MARK: - Run next
@@ -257,5 +256,18 @@ final class FleetPageModelTests: MainWindowTestCase {
         twoPins()  // the refresh after a move replaces the status: set the fixture again
         models.fleetModel.movePin(models.fleetModel.queueRows[0], by: 1)
         await waitUntil("moved down") { fake.calls.contains("pinQueuedJob(github#3, at: 1)") }
+    }
+
+    func testForgeRowsComeFromTheDaemonsStatus() {
+        XCTAssertTrue(models.fleetModel.forgeRows.isEmpty)
+        fleet.status = FleetStatus(
+            running: true,
+            forges: [
+                AttachedForge(account: "github", forge: .github, attributesByRepo: false),
+                AttachedForge(account: "lab", forge: .gitlab, attributesByRepo: true),
+            ])
+        let rows = models.fleetModel.forgeRows
+        XCTAssertEqual(rows.map(\.label), ["github", "lab"])
+        XCTAssertEqual(rows.map(\.widens), [false, true])
     }
 }

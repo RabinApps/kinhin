@@ -23,6 +23,13 @@ public enum GeneralConfigEditor {
         try ConfigFileEdit.apply(to: url) { try replace(field: field, in: $0) }
     }
 
+    /// `autostart:` as written in the file; nil when the key is absent. Throws when the config can't be loaded.
+    public static func autostartSetting(at url: URL = Paths.config) throws -> Bool? {
+        let config = try ConfigLoader.load(from: url)
+        let root = try Yams.compose(yaml: String(contentsOf: url, encoding: .utf8))
+        return root?.mapping?["autostart"] == nil ? nil : config.autostart
+    }
+
     /// The editable fields, keyed for the UI.
     public enum Field: Equatable, Sendable {
         case labels([String])
@@ -34,6 +41,7 @@ public enum GeneralConfigEditor {
         case strictRunnersPerVM(Int)
         case pollInterval(Int)
         case autoResume(Bool)
+        case autostart(Bool)
         case vmCPU(Int)
         case vmMemoryGB(Int)
         case vmEphemeral(Bool)
@@ -85,6 +93,7 @@ public enum GeneralConfigEditor {
         case .strictRunnersPerVM: return .top("strict_runners_per_vm")
         case .pollInterval: return .top("poll_interval")
         case .autoResume: return .top("auto_resume")
+        case .autostart: return .top("autostart")
         case .vmCPU: return .under("vm", "cpu")
         case .vmMemoryGB: return .under("vm", "memory_gb")
         case .vmEphemeral: return .under("vm", "ephemeral")
@@ -122,6 +131,7 @@ public enum GeneralConfigEditor {
             return intText(n)
         case .vmEphemeral(let b): return boolText(b)
         case .autoResume(let b): return boolText(b)
+        case .autostart(let b): return boolText(b)
         case .image(let s): return quoted(s)
         case .baseImage(let s): return quoted(s ?? "")  // nil is handled in replace
         case .container, .docker: return ""  // handled separately

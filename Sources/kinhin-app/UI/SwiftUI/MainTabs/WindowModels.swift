@@ -115,6 +115,7 @@ final class WindowModels {
     /// A fresh first-run wizard wired to the app's token handlers.
     func makeWizard(onFinished: @escaping () -> Void) -> WizardModel {
         let model = WizardModel()
+        model.configURL = fleet.environment.configURL
         model.connect.saveToken = { [weak self] forge, token in
             try await self?.tokenSaved?(forge, token)
         }
@@ -259,6 +260,7 @@ final class WindowModels {
         case .diagnostics: reloadDiagnosticsPane(pane)
         case .settings:
             appModel.refreshCommandLineTool()
+            appModel.refreshAutoStart()
             telemetryModel.reload()
             alertsModel.reload()
         }
@@ -300,6 +302,8 @@ final class WindowModels {
     func ensureLogsModel() -> LogsModel {
         if let logsModel { return logsModel }
         let model = LogsModel()
+        let fleet = self.fleet
+        model.daemonLogs = { try await fleet.service?.logEntries() ?? [] }
         logsModel = model
         return model
     }

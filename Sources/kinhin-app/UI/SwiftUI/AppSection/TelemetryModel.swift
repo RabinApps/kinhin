@@ -5,11 +5,11 @@ import Observation
 /// State and actions behind the Telemetry card (Settings): whether OpenTelemetry export is on, where each
 /// signal goes, the Prometheus address and the last export problem, plus the on/off switch and the Prometheus
 /// address. The numbers come from whoever owns the exporters (`FleetController.readTelemetry`): this app when it runs
-/// the engine itself, otherwise the daemon. The card never starts exporters and never shows header values or
+/// the daemon. The card never starts exporters and never shows header values or
 /// credentials (`TelemetryStatus` carries none; endpoints arrive with credentials and query already removed).
 ///
 /// Edits go through `TelemetryConfigEditor` (only the edited key's line changes, validated by `ConfigLoader`), then
-/// `onChanged` pushes the file to the engine or daemon, which applies telemetry in place without a restart.
+/// `onChanged` pushes the file to the daemon, which applies telemetry in place without a restart.
 @MainActor
 @Observable
 final class TelemetryModel: ConfigFormModel {
@@ -129,7 +129,7 @@ final class TelemetryModel: ConfigFormModel {
     /// The status block's headline and its tone.
     var headline: StatusLine {
         switch reading {
-        case .inProcess(let status), .daemon(let status):
+        case .daemon(let status):
             if status.enabled {
                 let signals = status.signals.formatted(.list(type: .and))
                 return StatusLine(
@@ -173,21 +173,16 @@ final class TelemetryModel: ConfigFormModel {
     /// The exporting process's status, when it answered and telemetry runs.
     var runningStatus: TelemetryStatus? {
         switch reading {
-        case .inProcess(let status), .daemon(let status): return status.enabled ? status : nil
+        case .daemon(let status): return status.enabled ? status : nil
         case .daemonUnreachable, .noFleet: return nil
         }
     }
 
-    /// Who exports: this app or the daemon (nil when nothing runs).
+    /// Who exports (nil when nothing runs).
     var ownerLine: String? {
         guard runningStatus != nil else { return nil }
-        if case .daemon = reading {
-            return String(
-                localized: "Exported by the daemon.", bundle: .l10n,
-                comment: "Settings → App → Telemetry: which process sends the data")
-        }
         return String(
-            localized: "Exported by this app.", bundle: .l10n,
+            localized: "Exported by the daemon.", bundle: .l10n,
             comment: "Settings → App → Telemetry: which process sends the data")
     }
 

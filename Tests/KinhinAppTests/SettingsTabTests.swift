@@ -88,12 +88,12 @@ final class SettingsTabTests: MainWindowTestCase {
         XCTAssertTrue(shown.isEmpty)
     }
 
-    func testAutoStartCheckboxPersists() {
+    func testAutoStartSwitchReadsAndWritesTheConfig() throws {
+        fleet.environment.configURL = scratchConfig
         tabs.select(.settings)
-        XCTAssertFalse(models.appModel.autoStartFleet)
-        models.appModel.setAutoStartFleet(true)
-        XCTAssertTrue(AppPreferences.autoStartFleet(in: suite))
+        XCTAssertTrue(models.appModel.autoStartFleet, "absent means on")
         models.appModel.setAutoStartFleet(false)
-        XCTAssertFalse(AppPreferences.autoStartFleet(in: suite))
+        XCTAssertFalse(models.appModel.autoStartFleet)
+        XCTAssertEqual(try GeneralConfigEditor.autostartSetting(at: scratchConfig), false)
     }
 }

@@ -95,4 +95,18 @@ final class LogsModelTests: XCTestCase {
         XCTAssertEqual(model.rebuildRevision, rebuilds + 1)
         XCTAssertTrue(model.text.string.hasSuffix(all.last!.formatted + "\n"))
     }
+
+    func testDaemonLinesAreMergedInTimeOrderAndSurviveADaemonRestart() {
+        let model = LogsModel()
+        func entry(_ second: Double, _ seq: UInt64, _ message: String) -> Log.Entry {
+            Log.Entry(
+                timestamp: Date(timeIntervalSince1970: second), level: "info", component: "t", message: message,
+                seq: seq)
+        }
+        var merged = model.merge(app: [entry(2, 7, "app")], daemon: [entry(1, 40, "daemon")])
+        XCTAssertEqual(merged.map(\.message), ["daemon", "app"])
+        XCTAssertEqual(merged.map(\.seq), [1, 2])
+        merged = model.merge(app: [entry(2, 7, "app")], daemon: [entry(3, 1, "restarted")])
+        XCTAssertEqual(merged.map(\.message), ["daemon", "app", "restarted"])
+    }
 }

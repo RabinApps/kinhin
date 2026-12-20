@@ -103,6 +103,7 @@ extension FleetEngine {
         // detached, so what is on disk now is newer: adopt that, not the stale copy (which would lose the
         // platform and image of every record created in between).
         store.reload()
+        runStamp?.mark()
         await recoverIfNeeded()
         await startAttachedListeners()
         startCachePruneSweepIfNeeded()
@@ -142,6 +143,8 @@ extension FleetEngine {
         }
         await deleteAllActiveVMs()
         instanceLedger?.withdrawFleetTickets()
+        // Only now that nothing is left running; a start that landed meanwhile keeps the stamp.
+        if !running { runStamp?.clear() }
     }
 
     // MARK: - Cache maintenance
@@ -262,6 +265,8 @@ extension FleetEngine {
         status.paused = state.paused
         status.draining = state.draining
         status.runtime = runtime.id.rawValue
+        status.forges = forges.sorted { $0.key < $1.key }
+            .map { AttachedForge(account: $0.key, forge: $0.value.id, attributesByRepo: $0.value.attributesByRepo) }
         // The UI surfaces this while paused so a deliberate pause doesn't
         // read as stuck — including when the queue gets re-checked.
         status.autoResume = config.autoResume

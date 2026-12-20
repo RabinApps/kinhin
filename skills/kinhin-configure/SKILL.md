@@ -82,6 +82,7 @@ only honored on GitHub, Gitea/Forgejo and GitLab.
 | `reserve` | `cpu: 2`, `memory_gb: 4`, `disk_gb: 10` left for the host |
 | `image` / `base_image` | `tahoe-base`, and a Tart image ref (optionally `@sha256:` pinned) or local VM name |
 | `auto_resume` | false |
+| `autostart` | true: a starting daemon starts the fleet |
 
 Capacity is `min(max_runners, (cores - reserve.cpu)/vm.cpu, (RAM - reserve.memory_gb)/vm.memory_gb, free_disk/disk_per_vm)`.
 `disk_per_vm` is 50 GB for Tart and 8 GB for container slots. macOS allows only two macOS VMs per Mac. `kinhin doctor`

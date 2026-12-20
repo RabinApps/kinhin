@@ -55,8 +55,7 @@ as the Stop/Pause row.
 are the throwing app-facing actions. Both:
 
 1. Guard against a command already running (`pendingFleetAction`).
-2. Dispatch through whichever backend is live — the in-process engine or the
-   daemon — via `FleetBackend`.
+2. Dispatch to the daemon via `FleetBackend`.
 3. Run the engine operation, then **refresh the status** so the UI shows the
    re-queued/dropped work coming back or draining.
 
@@ -123,12 +122,11 @@ because a job in it is running).
 ## Managing the fleet from the CLI
 
 The `kinhin` headless CLI drives the fleet's lifecycle and its queued-job queue.
-Queue operations dispatch through the live backend (daemon or, in the app, the
-in-process engine) the same way the Fleet tab does.
+Queue operations dispatch to the daemon the same way the Fleet tab does.
 
 | Command | What it does |
 | ------- | ------------ |
-| `kinhin start` | Starts the fleet in the current terminal (Ctrl-C to stop). Runs the engine in-process and opens no control socket, so `status`, `stop`, `pause` and `watch` cannot see it (`status` reports `daemonRunning: false`); use `kinhin daemon` when you need them. |
+| `kinhin start` | With a daemon running, starts its fleet (after `kinhin stop`, or with `autostart: false`). With none, runs the fleet in the current terminal (Ctrl-C to stop): that engine is in-process and opens no control socket, so `status`, `stop`, `pause` and `watch` cannot see it (`status` reports `daemonRunning: false`); use `kinhin daemon` when you need them. |
 | `kinhin stop` | Stops the fleet through the daemon (it prints that no daemon is running otherwise; a fleet started with `kinhin start` stops with Ctrl-C). It is not a drain: it deletes every active VM, ending any job running on one. `kinhin pause` first lets running jobs finish. |
 | `kinhin pause` / `kinhin resume` | Hold the fleet / let it scale again. Requires a running daemon. |
 | `kinhin status [--json]` | Show fleet status (queue depth, VMs, jobs). Attach to the daemon if running. |

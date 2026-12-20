@@ -108,7 +108,7 @@ struct IsolationView: View {
 
     // MARK: - CI jobs
 
-    /// What `isolation:` does to runner instances, as `FleetEngine+Isolation` applies it.
+    /// What `isolation:` does to runner instances, as the fleet applies it.
     private var jobs: some View {
         Card(title: "CI jobs", layout: .fill) {
             VStack(alignment: .leading, spacing: Spacing.sm) {

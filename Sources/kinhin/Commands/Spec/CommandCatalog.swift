@@ -465,7 +465,7 @@ enum CommandCatalog {
             name: "start",
             command: .start,
             group: .running,
-            summary: "Start the fleet in this terminal (Ctrl-C to stop)"),
+            summary: "Start the daemon's fleet, or run one here when no daemon is up"),
         CommandSpec(
             name: "daemon",
             command: .daemon,

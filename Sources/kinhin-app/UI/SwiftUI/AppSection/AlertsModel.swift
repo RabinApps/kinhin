@@ -4,7 +4,7 @@ import Observation
 
 /// State and actions behind the Alerts card (Settings): the master switch and the list of alert webhooks,
 /// each with the event types it receives. Edits go through `AlertsConfigEditor` (only `alerts.enabled` and the
-/// `webhooks:` list change, validated by `ConfigLoader`), then `onChanged` pushes the file to the engine or daemon,
+/// `webhooks:` list change, validated by `ConfigLoader`), then `onChanged` pushes the file to the daemon,
 /// which restarts alert delivery. The card never shows a webhook URL beyond `scheme://host` (the path is often the
 /// secret) and never shows a token: a token typed in the sheet goes straight to the Keychain.
 @MainActor

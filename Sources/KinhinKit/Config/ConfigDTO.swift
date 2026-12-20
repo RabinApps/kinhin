@@ -22,6 +22,7 @@ public struct PartialConfig: Decodable {
     var strictRunnersPerVM: Int?
     var pollInterval: Int?
     var autoResume: Bool?
+    var autostart: Bool?
     var tokenTTL: Int?
     var vm: PartialVM?
     var image: String?
@@ -324,6 +325,7 @@ public struct PartialConfig: Decodable {
         case strictRunnersPerVM = "strict_runners_per_vm"
         case pollInterval = "poll_interval"
         case autoResume = "auto_resume"
+        case autostart
         case tokenTTL = "token_ttl"
         case vm
         case image

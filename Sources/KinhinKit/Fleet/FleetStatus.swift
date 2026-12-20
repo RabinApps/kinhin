@@ -46,6 +46,8 @@ public struct FleetStatus: Codable, Sendable, Equatable {
     /// The head of the queue, oldest created first (at most `queuedJobsLimit`), with the forge each job came from.
     /// Nil from a daemon predating the field.
     public var queuedJobs: [FleetJobsReport.Entry]?
+    /// The forges attached now, one per account, sorted by account. Nil from a daemon predating the field.
+    public var forges: [AttachedForge]?
     /// Jobs currently executing, grouped by repository (org scope only;
     /// nil for a single-repo fleet).
     public var runningByRepo: [String: Int]?
@@ -88,8 +90,9 @@ public struct FleetStatus: Codable, Sendable, Equatable {
         queuePolledAt: Date? = nil, queueDepth: Int = 0, desired: Int = 0, capacityCap: Int = 0,
         jobCapacity: Int = 0, queueByRepo: [String: Int]? = nil, runningByRepo: [String: Int]? = nil,
         records: [VMRecord] = [], lastError: String? = nil, updatedAt: Date = Date(), runtime: String? = nil,
-        capacityByRuntime: [String: String]? = nil, diskPressureNotice: String? = nil
+        capacityByRuntime: [String: String]? = nil, diskPressureNotice: String? = nil, forges: [AttachedForge]? = nil
     ) {
+        self.forges = forges
         self.running = running
         self.paused = paused
         self.autoResume = autoResume
@@ -149,6 +152,20 @@ public struct FleetStatus: Codable, Sendable, Equatable {
     public var queueAgeIsStale: Bool? {
         guard let age = queueAgeSeconds else { return nil }
         return age > (currentPollInterval ?? pollInterval ?? 0)
+    }
+}
+
+/// A forge the fleet serves: what a client needs to target its queued jobs.
+public struct AttachedForge: Codable, Sendable, Equatable {
+    public var account: String
+    public var forge: ForgeID
+    /// The scope covers several repositories, so a queued jobs action is meant for every forge.
+    public var attributesByRepo: Bool
+
+    public init(account: String, forge: ForgeID, attributesByRepo: Bool) {
+        self.account = account
+        self.forge = forge
+        self.attributesByRepo = attributesByRepo
     }
 }
 

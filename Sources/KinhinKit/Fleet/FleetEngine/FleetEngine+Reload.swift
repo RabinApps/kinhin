@@ -39,6 +39,9 @@ extension FleetEngine {
         b.container = b.container?.withoutMinIdle()
         a.docker?.minIdle = 0
         b.docker?.minIdle = 0
+        // Only a starting daemon reads `autostart:`.
+        a.autostart = true
+        b.autostart = true
         // Telemetry is owned by the process's `TelemetryService`, which applies it in place.
         a.telemetry = .default
         b.telemetry = .default

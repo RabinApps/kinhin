@@ -73,36 +73,4 @@ extension AppSectionModel {
         if case .installed(_, inLocalBin: true) = commandLineState { return true }
         return false
     }
-
-    // MARK: - Update waiting for the fleet
-
-    var updateWaitTitle: String {
-        String(
-            localized: "kinhin \(updates.wait?.version ?? "") is waiting to restart", bundle: .l10n,
-            comment: "Settings → Updates while an update waits for running jobs; %@ is the new version")
-    }
-
-    var updateWaitLines: [String] {
-        guard let blockers = updates.wait?.blockers else {
-            return [
-                String(
-                    localized: "Checking that no job is running…", bundle: .l10n,
-                    comment: "Settings → Updates while confirming the fleet is idle before updating")
-            ]
-        }
-        var lines: [String] = []
-        if blockers.jobs > 0 {
-            lines.append(
-                String(
-                    localized: "\(blockers.jobs) jobs still running", bundle: .l10n,
-                    comment: "Settings → Updates waiting; plural by jobs"))
-        }
-        if blockers.starting > 0 {
-            lines.append(
-                String(
-                    localized: "\(blockers.starting) instances still starting", bundle: .l10n,
-                    comment: "Settings → Updates waiting; plural by instances"))
-        }
-        return lines
-    }
 }

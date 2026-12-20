@@ -38,6 +38,9 @@ struct RestartHandoff: Codable, Equatable, Sendable {
 }
 
 extension Daemon {
+    /// The last error the daemon logged, to say why one that did not come up exited.
+    public static func lastLoggedError() -> String? { RestartLink.rpc.lastError() }
+
     /// The calls a restart makes on the running daemon; tests supply their own.
     struct RestartLink: Sendable {
         var status: @Sendable () async throws -> FleetStatus

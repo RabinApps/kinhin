@@ -121,6 +121,12 @@ final class FakeFleetServing: FleetServing {
         state.withLock { $0.status.paused = paused }
     }
 
+    func reloadConfig() async throws { try record("reloadConfig") }
+
+    /// What `logEntries` answers.
+    let daemonLog = Mutex<[Log.Entry]>([])
+    func logEntries() async throws -> [Log.Entry] { daemonLog.withLock { $0 } }
+
     func deleteVM(id: String) async throws {
         try record("deleteVM(\(id))")
         // The engine refuses an id it doesn't have (`EngineError.unknownVM`)

@@ -38,7 +38,7 @@ final class FleetModel {
     /// fleet-wide, so widen the request to every attached forge.
     func requeueQueuedJobs(for forge: ForgeID, forAll: Bool) {
         if forAll {
-            for attached in Set(attachedForges.flatMap(\.values).map(\.id)) {
+            for attached in Set(attachedForges.map(\.forge)) {
                 requeueQueuedJobs(for: attached)
             }
             return
@@ -48,7 +48,7 @@ final class FleetModel {
 
     func skipQueuedJobs(for forge: ForgeID, forAll: Bool) {
         if forAll {
-            for attached in Set(attachedForges.flatMap(\.values).map(\.id)) {
+            for attached in Set(attachedForges.map(\.forge)) {
                 skipQueuedJobs(for: attached)
             }
             return
@@ -58,15 +58,12 @@ final class FleetModel {
 
     @ObservationIgnored let controller: FleetController
 
-    /// Attached forge accounts while this app owns an in-process engine.
-    /// A daemon does not currently expose its forge list over RPC.
-    var attachedForges: [[String: Forge]] {
-        controller.engine?.forges.map { [$0.key: $0.value] } ?? []
-    }
+    /// The forges the daemon serves; empty before the first status and from a daemon predating the field.
+    var attachedForges: [AttachedForge] { status?.forges ?? [] }
 
     #if DEBUG
-        /// The forges a `KINHIN_DEMO` script queues work on; nil outside demo mode. The demo has no live `Forge`
-        /// clients, so the Fleet tab lists these instead of `attachedForges`.
+        /// The forges a `KINHIN_DEMO` script queues work on; nil outside demo mode. The demo has no forges
+        /// in its status, so the Fleet tab lists these instead of `attachedForges`.
         var demoForges: [String]? { (controller.service as? DemoFleetServing)?.forgeNames }
     #endif
 
@@ -233,17 +230,11 @@ final class FleetModel {
                 }
             }
         #endif
-        return attachedForges.enumerated().compactMap { index, entry in
-            guard let key = entry.keys.sorted().first, let forge = entry[key] else { return nil }
-            return ForgeRow(id: index, label: key, forge: forge.id, widens: forge.attributesByRepo)
+        return attachedForges.enumerated().map {
+            ForgeRow(
+                id: $0.offset, label: $0.element.account, forge: $0.element.forge,
+                widens: $0.element.attributesByRepo)
         }
-    }
-
-    /// A daemon does not expose its forge list over RPC, so the queued card shows counts only.
-    var isDaemonMode: Bool {
-        guard forgeRows.isEmpty, let backend = controller.service as? FleetBackend else { return false }
-        if case .daemon = backend { return true }
-        return false
     }
 
     /// "3 queued · acme/api ×2, acme/web ×1": the queue depth and its per-repo split.

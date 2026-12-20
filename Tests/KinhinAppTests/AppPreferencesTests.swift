@@ -1,5 +1,6 @@
 import XCTest
 
+@testable import KinhinKit
 @testable import kinhin_app
 
 final class AppPreferencesTests: XCTestCase {
@@ -70,21 +71,18 @@ final class AppPreferencesTests: XCTestCase {
 
     // MARK: - auto-start fleet
 
-    func testAutoStartFleetRoundTripsAndDefaultsToOff() {
-        XCTAssertFalse(AppPreferences.autoStartFleet(in: suite), "an upgrade must not start the fleet by itself")
-        AppPreferences.setAutoStartFleet(true, in: suite)
-        XCTAssertTrue(AppPreferences.autoStartFleet(in: suite))
-        AppPreferences.setAutoStartFleet(false, in: suite)
-        XCTAssertFalse(AppPreferences.autoStartFleet(in: suite))
-    }
-
     @MainActor
-    func testWizardSavesTheAutoStartChoiceWhenTheFleetStarts() {
-        let model = WizardModel(defaults: suite)
+    func testWizardWritesTheAutoStartChoiceOnlyWhenTheFleetStarts() throws {
+        let config = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-\(UUID().uuidString).yaml")
+        defer { try? FileManager.default.removeItem(at: config) }
+        try "labels: [a]\n".write(to: config, atomically: true, encoding: .utf8)
+        let model = WizardModel()
+        model.configURL = config
         XCTAssertTrue(model.autoStartFleet, "the wizard offers auto-start on by default")
+        model.autoStartFleet = false
         // Not finished (steps missing): nothing is saved.
         model.show(.review)
         model.next()
-        XCTAssertFalse(AppPreferences.autoStartFleet(in: suite))
+        XCTAssertNil(try GeneralConfigEditor.autostartSetting(at: config))
     }
 }

@@ -4,8 +4,7 @@ import Observation
 
 // MARK: - Backend seam
 
-/// Where a benchmark runs and who pauses the fleet: the daemon or in-process
-/// engine behind `FleetServing`, or — with no fleet set up yet — this process.
+/// Where a benchmark runs and who pauses the fleet: the daemon behind `FleetServing`, or — with no fleet set up yet — this process.
 /// A seam so tests drive the model with no daemon, VM or shell.
 protocol BenchmarkRunning: Sendable {
     /// The fleet's load before a run, so the confirmation can say what pausing costs.
@@ -18,7 +17,7 @@ protocol BenchmarkRunning: Sendable {
     func latest() async throws -> BenchmarkRunStatus?
 }
 
-/// The fleet's own backend (the daemon over RPC, or the in-process engine).
+/// The fleet's own backend (the daemon over RPC).
 struct ServiceBenchmarkRunner: BenchmarkRunning {
     let service: any FleetServing
 
@@ -37,7 +36,7 @@ struct ServiceBenchmarkRunner: BenchmarkRunning {
             return try await service.benchStatus(runID: nil)
         } catch let error as BenchmarkError {
             switch error {
-            // No run yet (in-process), or a backend that cannot run benchmarks: nothing to attach to.
+            // No run yet, or a backend that cannot run benchmarks: nothing to attach to.
             case .unknownRun, .unsupported: return nil
             default: throw error
             }

@@ -73,13 +73,13 @@ final class WizardModel {
     var tuneItExpanded = false
     /// The "Ready to go" summary, refreshed each time that step is shown.
     private(set) var summaryText = ""
-    /// "Start the fleet whenever kinhin opens": defaults on here (a CI
-    /// runner is usually wanted running); saved when the user starts the fleet.
+    /// "Start the fleet at login": defaults on here (a CI runner is usually
+    /// wanted running); written to `autostart:` when the user starts the fleet.
     var autoStartFleet = true
-    @ObservationIgnored private let defaults: UserDefaults
+    /// The config the choice is written to.
+    @ObservationIgnored var configURL = Paths.config
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init() {
         // Setup with nothing to run jobs on switches on an installed Linux
         // runtime so the wizard can finish.
         mac.autoEnableLinuxRuntime = true
@@ -179,7 +179,11 @@ final class WizardModel {
 
     private func advance() {
         guard let next = Step(rawValue: step.rawValue + 1) else {
-            AppPreferences.setAutoStartFleet(autoStartFleet, in: defaults)
+            do {
+                try GeneralConfigEditor.apply(.autostart(autoStartFleet), to: configURL)
+            } catch {
+                Log.warn("app", "could not write autostart to config.yaml: \(error.localizedDescription)")
+            }
             onFinished?()
             return
         }

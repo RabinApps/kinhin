@@ -9,7 +9,8 @@ final class RunControlTests: XCTestCase {
     private final class Recorder: FleetServing, @unchecked Sendable {
         var calls: [String] = []
         var failure: Error?
-        func status() async throws -> FleetStatus { throw EngineError.fleetNotSetUp }
+        var fleet = FleetStatus(running: true)
+        func status() async throws -> FleetStatus { fleet }
         func start() async throws { calls.append("start") }
         func stop() async throws {
             calls.append("stop")
@@ -35,6 +36,26 @@ final class RunControlTests: XCTestCase {
         let resume = try await RunCommands.control(.resume, on: backend)
         XCTAssertEqual(backend.calls, ["stop", "pause", "resume"])
         XCTAssertEqual([stop, pause, resume], ["daemon fleet stopped", "fleet paused", "fleet resumed"])
+    }
+
+    func testStartStartsTheDaemonsFleet() async throws {
+        let backend = Recorder()
+        let line = try await RunCommands.control(.start, on: backend)
+        XCTAssertEqual(backend.calls, ["start"])
+        XCTAssertEqual(line, "daemon fleet started")
+    }
+
+    func testAStartThatLeavesTheFleetStoppedIsAFailure() async {
+        let backend = Recorder()
+        backend.fleet = FleetStatus(running: false)
+        do {
+            _ = try await RunCommands.control(.start, on: backend)
+            XCTFail("expected a failure")
+        } catch let error as RunCommands.ControlFailure {
+            XCTAssertEqual(error.message, "the daemon did not start the fleet")
+        } catch {
+            XCTFail("unexpected \(error)")
+        }
     }
 
     func testDaemonRefusalIsARuntimeControlFailureWithTheRawReason() async {

@@ -8,7 +8,7 @@ Contributor conventions (layout, style, error handling, formatting) are in [CONT
 
 ## High-level overview
 
-A fleet runs on a Mac. The app or CLI controls it either through an in-process engine or, in daemon mode, over a private Unix socket (wire format: [RPC protocol](rpc-protocol.md); files on disk: [state format](state-format.md)). The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
+A fleet runs on a Mac. The app always drives the daemon over a private Unix socket, and so does the CLI, except `kinhin start` with no daemon up, which runs the engine in its own process (wire format: [RPC protocol](rpc-protocol.md); files on disk: [state format](state-format.md)). The engine gets demand and runner state from forge APIs, then provisions runtime instances within the host's capacity budget.
 
 ```mermaid
 ---
@@ -17,8 +17,8 @@ config:
 ---
 flowchart LR
     operator["Menu bar app or CLI"] -- commands --> frontend["App backend / CLI dispatch"]
-    frontend -- "in-process mode" --> engine["FleetEngine"]
-    frontend -- "daemon mode: Unix-socket RPC" --> daemon["kinhin daemon"]
+    frontend -- "kinhin start (CLI only)" --> engine["FleetEngine"]
+    frontend -- "Unix-socket RPC" --> daemon["kinhin daemon"]
     daemon -- dispatches RPC --> engine
     capacity["Mac capacity<br>CPU, memory, disk"] -- limits --> engine
     adapters["Forge adapters / scale-set listener"] -- queue demand and runner state --> engine

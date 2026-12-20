@@ -3,6 +3,16 @@ import KinhinKit
 
 enum RunCommands {
     static func start(_ args: [String]) async throws {
+        // With a daemon running, start its fleet (stopped by `kinhin stop` or `autostart: false`) rather than a
+        // second engine here.
+        if let backend = await FleetBackend.attachToDaemon() {
+            do {
+                print(try await control(.start, on: backend))
+            } catch let error as ControlFailure {
+                fail(error.message, exit: error.exit)
+            }
+            return
+        }
         Paths.ensureSupportDirectories()
         Log.setLogFile(directory: Paths.logsDirectory)
         let cfg = loadConfigOrExit()
@@ -79,9 +89,7 @@ enum RunCommands {
     static func noDaemonMessage(for method: RPCMethod) -> String {
         switch method {
         case .stop:
-            return "no daemon running; nothing to stop (if `kinhin start` runs elsewhere, Ctrl-C it there; if "
-                + "the menu bar app runs the fleet in-process, stop or pause it from the app — the CLI's control "
-                + "actions reach the daemon install only)"
+            return "no daemon running; nothing to stop (if `kinhin start` runs elsewhere, Ctrl-C it there)"
         case .pause, .resume:
             return "no daemon running; pause/resume works while a daemon is active"
         default:
@@ -101,11 +109,19 @@ enum RunCommands {
         return try await control(method, on: backend)
     }
 
-    /// The one RPC switch for stop/pause/resume, on the same `FleetBackend`
+    /// The one RPC switch for start/stop/pause/resume, on the same `FleetBackend`
     /// the app uses. A daemon refusal is a `ControlFailure` (exit 4).
     static func control(_ method: RPCMethod, on backend: any FleetServing) async throws -> String {
         do {
             switch method {
+            case .start:
+                try await backend.start()
+                // The daemon answers ok once it has tried: a blocked start says why in its status.
+                let status = try await backend.status()
+                guard status.running else {
+                    throw ControlFailure(status.lastError ?? "the daemon did not start the fleet")
+                }
+                return "daemon fleet started"
             case .stop:
                 try await backend.stop()
                 return "daemon fleet stopped"

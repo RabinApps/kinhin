@@ -357,15 +357,8 @@ final class FleetTabTests: MainWindowTestCase {
     }
 
     func testFleetStatusFooterShowsTheStaleWarning() {
-        let dir = FileManager.default.temporaryDirectory
-        let cfgURL = dir.appendingPathComponent("kinhin-footer-test-\(UUID().uuidString).yaml")
-        let config = "accounts:\n  - name: github\n    forge: github\n    scope: \"your-org/your-repo\"\nlabels: [a]\n"
-        try? config.write(to: cfgURL, atomically: true, encoding: .utf8)
-        let cfg = try! ConfigLoader.load(from: cfgURL)
-        let engine = FleetEngine(
-            config: cfg, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(), host: testHost)
         fleet.service = nil
-        fleet.backend = .inProcess(engine)
+        fleet.backend = .daemon(RPCClient(socketURL: URL(fileURLWithPath: "/tmp/kinhin-mode-none.sock")))
         let footer = models.fleetModel.fleetStatusFooter
         // The mode lives in the fleet badge, not the footer; without a
         // warning the footer has nothing to show.
@@ -380,7 +373,6 @@ final class FleetTabTests: MainWindowTestCase {
                 "the daemon LaunchAgent is installed but its binary is missing — run `kinhin daemon uninstall` to remove it"
             ])
         XCTAssertEqual(footerWithWarning.map(\.style), [.warn])
-        try? FileManager.default.removeItem(at: cfgURL)
     }
 
     func testFleetStatusFooterShowsAppProblemsAsErrors() {
@@ -398,17 +390,9 @@ final class FleetTabTests: MainWindowTestCase {
     }
 
     func testFleetModeBadgeShowsWhenBackendIsAttached() {
-        let dir = FileManager.default.temporaryDirectory
-        let cfgURL = dir.appendingPathComponent("kinhin-badge-test-\(UUID().uuidString).yaml")
-        let config = "accounts:\n  - name: github\n    forge: github\n    scope: \"your-org/your-repo\"\nlabels: [a]\n"
-        try? config.write(to: cfgURL, atomically: true, encoding: .utf8)
-        let cfg = try! ConfigLoader.load(from: cfgURL)
-        let engine = FleetEngine(
-            config: cfg, github: FakeGitHub(), tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(), host: testHost)
         fleet.service = nil
-        fleet.backend = .inProcess(engine)
-        XCTAssertEqual(models.fleetModel.fleetModeBadge, "in-process engine")
-        try? FileManager.default.removeItem(at: cfgURL)
+        fleet.backend = .daemon(RPCClient(socketURL: URL(fileURLWithPath: "/tmp/kinhin-mode-none.sock")))
+        XCTAssertEqual(models.fleetModel.fleetModeBadge, "background daemon")
     }
 
     func testFleetModeBadgeIsHiddenWhenNoBackend() {

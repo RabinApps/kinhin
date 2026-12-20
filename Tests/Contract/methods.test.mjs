@@ -30,7 +30,7 @@ const fails = async (method, payload, error) => {
 const STATUS_FIELDS = new Set(
   ("running paused draining runningTasks autoResume pollInterval currentPollInterval pollSlowdown rateLimitResetAt " +
     "queuePolledAt queueDepth desired capacityCap jobCapacity queueByRepo queueByForge queuedJobs runningByRepo " +
-    "records alerts updatedAt runtime imageNotice diskPressureNotice host capacityByRuntime healing lastError").split(" ")
+    "records alerts updatedAt runtime imageNotice diskPressureNotice host capacityByRuntime healing lastError forges").split(" ")
 );
 
 describe("reads", () => {
@@ -43,6 +43,10 @@ describe("reads", () => {
         "updatedAt", "runningTasks"]) assert.ok(key in status, key);
       assert.equal(status.running, true);
       assert.deepEqual(status.records, []);
+      assert.ok(status.forges.length > 0, "forges");
+      for (const forge of status.forges) {
+        assert.deepEqual(Object.keys(forge).sort(), ["account", "attributesByRepo", "forge"]);
+      }
     }
     assert.ok(full.host.memoryTotalGB > 0);
     assert.equal(light.host, undefined);

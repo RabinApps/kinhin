@@ -290,6 +290,14 @@ running on each runtime before it starts anything new.
 - **Accounts without a forge.** A VM whose account is still configured but has no forge attached is held, with the `adoption`
   status alert, and removed after one hour. A VM whose account was removed from the config is released at once.
 
+## Starting the fleet with the daemon
+
+`autostart:` (default `true`) says whether a starting [daemon](install.md#the-apps-command-line-tool-and-daemon) (login,
+reboot, `kinhin daemon install`) starts the fleet. With `false` it comes up stopped until you press **Start** in the app.
+Two things win over it: a `kinhin daemon restart` or update keeps the fleet as it was, running or stopped, and a daemon
+that crashed or was killed takes back a fleet that was running since the Mac booted, so no VM is left unmanaged.
+Changing the key restarts nothing. `kinhin start` ignores it.
+
 ## Pausing and auto-resume
 
 A paused fleet doesn't spawn new instances. With `auto_resume: true` it keeps watching the queue while paused and

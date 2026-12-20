@@ -62,39 +62,47 @@ extension AppDelegate: MainTabsWindowDelegate, NSMenuItemValidation, NSMenuDeleg
                 AlertKit.present(error: error, title: LaunchAtLoginService.alertTitle)
             }
         }
+        if scope.includesConfig {
+            fleet.service = nil
+            fleet.setProblem(.configPush, nil)
+        }
         Task {
-            await bootstrapEngine(reopenSetupOnFailure: scope != .daemon)
+            // A daemon reset removed the daemon on purpose: don't put it back now.
+            await bootstrapFleet(reopenSetupOnFailure: scope != .daemon, installs: scope != .daemon)
         }
     }
 
-    /// The setup checklist's Start Fleet was pressed: rebuild the engine
-    /// from the now-complete config and hand the window back to the Fleet tab.
+    /// The setup checklist's Start Fleet was pressed: connect the daemon with the now-complete config and hand the
+    /// window back to the Fleet tab.
     func setupTabFinished() {
+        Task { await finishSetup() }
+    }
+
+    func finishSetup() async {
         setupIncomplete = false
-        fleet.backend = nil
-        Task {
-            await bootstrapEngine(reopenSetupOnFailure: false)
-            guard fleet.service != nil else {
-                // Not ready after all: say why instead of silently resetting the
-                // wizard (the old behavior looked like "Start fleet does nothing").
-                setupIncomplete = true
-                AlertKit.notice(
-                    String(
-                        localized: "kinhin can't start the fleet yet", bundle: .l10n,
-                        comment: "Alert title when Start Fleet is pressed before setup finished"),
-                    // The bootstrap's own reason (config unreadable, engine
-                    // build failed) beats the generic checklist hint.
-                    fleet.problems[.launch]
-                        ?? String(
-                            localized:
-                                "Connect a forge and choose where jobs run, then try again. The wizard is shown again.",
-                            bundle: .l10n, comment: "Alert body when Start Fleet is pressed before setup finished")
-                )
-                mainController?.tabs.showSetup()
-                return
-            }
-            // "Start fleet" means start it: bootstrapping alone only builds the engine.
-            startFleet()
+        fleet.service = nil
+        let connection = await bootstrapFleet(reopenSetupOnFailure: false)
+        guard connection == .attached else {
+            // Not ready after all: say why instead of silently resetting the
+            // wizard (the old behavior looked like "Start fleet does nothing").
+            AlertKit.notice(
+                String(
+                    localized: "kinhin can't start the fleet yet", bundle: .l10n,
+                    comment: "Alert title when Start Fleet is pressed before setup finished"),
+                // The connection's own reason (config unreadable, daemon not
+                // installed) beats the generic checklist hint.
+                fleet.problems[.daemon] ?? fleet.problems[.launch]
+                    ?? String(
+                        localized:
+                            "Connect a forge and choose where jobs run, then try again. The wizard is shown again.",
+                        bundle: .l10n, comment: "Alert body when Start Fleet is pressed before setup finished")
+            )
+            if connection == .needsSetup { mainController?.tabs.showSetup() }
+            return
         }
+        // A daemon that was already running may still hold the config from before setup.
+        await fleet.applyConfigToEngine()
+        // "Start fleet" means start it.
+        startFleet()
     }
 }

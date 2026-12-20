@@ -18,7 +18,7 @@ final class AppResetTests: MainWindowTestCase {
 
     private func seedPrefs() {
         model.setLaunchMode(.menuBarOnly)
-        model.setAutoStartFleet(true)
+        suite.set(true, forKey: AppPreferences.autoStartFleetKey)
     }
 
     private func stubGates(scope: ResetScope?, planConfirmed: Bool, wordConfirmed: Bool) {
@@ -96,7 +96,6 @@ final class AppResetTests: MainWindowTestCase {
         XCTAssertEqual(AppPreferences.launchMode(in: suite), AppPreferences.defaultMode, "prefs were cleared")
         XCTAssertFalse(AppPreferences.autoStartFleet(in: suite))
         XCTAssertEqual(model.launchMode, AppPreferences.defaultMode, "the card re-reads the cleared prefs")
-        XCTAssertFalse(model.autoStartFleet)
         XCTAssertEqual(model.resetLine.style, .ok, model.resetLine.text)
     }
 

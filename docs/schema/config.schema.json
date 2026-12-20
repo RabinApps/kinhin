@@ -839,6 +839,14 @@
         "null"
       ]
     },
+    "autostart" : {
+      "pattern" : "^([Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff])$",
+      "type" : [
+        "boolean",
+        "string",
+        "null"
+      ]
+    },
     "base_image" : {
       "minimum" : 0,
       "pattern" : "^[^-\\s]\\S*$",

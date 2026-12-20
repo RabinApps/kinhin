@@ -11,13 +11,14 @@ final class WizardModelTests: XCTestCase {
     }
 
     private func makeWizard() -> WizardModel {
-        let model = WizardModel(defaults: UserDefaults(suiteName: "kinhin-wizard-\(UUID().uuidString)") ?? .standard)
+        let model = WizardModel()
         model.mac.autoEnableLinuxRuntime = false
         // Hermetic: forms read a scratch config, never the real one.
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kinhin-wizard-\(UUID().uuidString).yaml")
         model.mac.configURL = scratch
         model.connect.configURL = scratch
+        model.configURL = scratch
         model.connect.hasStoredToken = { _ in false }
         return model
     }

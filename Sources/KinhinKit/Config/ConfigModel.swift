@@ -45,6 +45,8 @@ public struct KinhinConfig: Sendable, Equatable {
     /// deliberate pause (e.g. a pause-first VM delete from Shortcuts)
     /// hold down while work remains, then release the fleet on its own.
     public var autoResume: Bool
+    /// Whether a starting daemon (login, reboot, install) starts the fleet.
+    public var autostart: Bool
     /// Registration-token cache TTL in seconds (GitHub tokens expire after 1 hour).
     var tokenTTL: Int
     /// Per-VM resource settings.
@@ -383,6 +385,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case runnersPerVM = "runners_per_vm"
         case pollInterval = "poll_interval"
         case autoResume = "auto_resume"
+        case autostart
         case tokenTTL = "token_ttl"
         case vm
         case diskGB = "disk_gb"
@@ -417,6 +420,7 @@ public struct KinhinConfig: Sendable, Equatable {
         runnersPerVM: 1,
         pollInterval: 20,
         autoResume: false,
+        autostart: true,
         tokenTTL: 50 * 60,
         vm: .default,
         image: "tahoe-base",

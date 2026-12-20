@@ -108,7 +108,7 @@ def status_c(*lines): return vcol(*[T(l,13 if i==0 else 11,500 if i==0 else 400,
 def fleet_header(title,state,sc,mode,*btns,sub=""):
     return hdr(title,sub,chip(state,sc),modebadge(mode),*btns)
 def fleet_running(daemon=True):
-    c=fleet_header("Fleet","Running",OK,"background daemon" if daemon else "in-process engine",btn("Pause"),btn("Stop"))
+    c=fleet_header("Fleet","Running",OK,"background daemon" if daemon else "background daemon",btn("Pause"),btn("Stop"))
     c+=bannerc("warn","Disk is almost full — new VMs are held until space frees up.",sbtn("Dismiss"))
     c+=bannerc("error","Couldn't apply your last settings change: config.yaml: max_runners must be ≥ min_runners.")
     if daemon: c+=bannerc("warn","Stale daemon LaunchAgent: its binary is missing — run `kinhin daemon uninstall`.")
@@ -149,13 +149,13 @@ def fleet_ar():
     c+=cardc("العمل في الانتظار","الأقدم أولًا · ١٧ في الانتظار",vcol(qrow_c("1","build","acme/web","macOS (Tart)","ينتظر منذ ٦ د",run="التالي",clear_="مسح"),gap=6))
     return c
 def fleet_small():
-    p=fleet_header("Fleet","Paused",WARN,"in-process engine",btn("Stop"),btn("Resume","p"))+T("Auto-resume is on — the engine resumes on its own once the queue is empty.",11,400,TX2,fill=True)+cardc("Current jobs","",T("No jobs running.",13,400,TX2))
+    p=fleet_header("Fleet","Paused",WARN,"background daemon",btn("Stop"),btn("Resume","p"))+T("Auto-resume is on — the engine resumes on its own once the queue is empty.",11,400,TX2,fill=True)+cardc("Current jobs","",T("No jobs running.",13,400,TX2))
     n=fleet_header("Fleet","Needs setup",WARN,"—",btn("Set up…","p"))+cardc("","",T("Needs setup — finish the first-run wizard to connect a forge and choose where jobs run.",13,400,TX2,fill=True))
     u=fleet_header("Fleet","Not responding",ERR,"background daemon",btn("Stop"),btn("Start","p"))+bannerc("error","Fleet not responding — the daemon socket did not answer within 5s.")
     return p,n,u
 def draw_fleet():
     page("Fleet");clear_mine("Fleet",None)
-    win(0,"Fleet · Running (daemon)",fleet_running(True),X0,0,"run")
+    win(0,"Fleet · Running (stale daemon)",fleet_running(True),X0,0,"run")
     win(0,"Fleet · German",fleet_de(),X0+800,0,"de")
     win(0,"Fleet · Right-to-left (Arabic)",rtl(fleet_ar),X0+1600,0,"ar",right_to_left=True)
     p,n,u=fleet_small()
@@ -372,12 +372,12 @@ def settings():
       +wrapgrp(field("Prometheus address","127.0.0.1:9464",w=240),sbtn("Save"),sbtn("Refresh"),gap=8,align="end")+status("No export problems reported.")+status("Set OTEL_EXPORTER_OTLP_HEADERS for authenticated endpoints; a port-only value binds to localhost."))
     alerts=cardc("Alerts","Webhooks for failures and healing events",vcol(srow_s("Send alerts",toggle(True)),arow(vcol(nm("slack-ops"),T("hooks.slack.com · warning+ · all events",11,400,TX2,fill=True),gap=2),[sbtn("Test"),sbtn("Edit"),sbtn("Remove")]),gap=6)+wrapgrp(sbtn("Add webhook…"),sbtn("Refresh"))+status("Webhook URLs are kept in config.yaml without their path. Tokens go in the Keychain."))
     return (hdr("Settings")
-      +cardc("Launch","",vcol(arow(vcol(T("Show at launch",13,500),T("Window only hides the menu bar item and quits when you close the window.",11,400,TX2,fill=True),gap=2),[seg(["Window + menu bar","Window only","Menu bar only"],"Window + menu bar")]),srow_s("Launch kinhin at login",toggle(True)),srow_s("Start the fleet when kinhin opens",toggle(True)),gap=6)+status("Applies to the installed kinhin.app — no effect while running from swift run."))
+      +cardc("Launch","",vcol(arow(vcol(T("Show at launch",13,500),T("Window only hides the menu bar item and quits when you close the window.",11,400,TX2,fill=True),gap=2),[seg(["Window + menu bar","Window only","Menu bar only"],"Window + menu bar")]),srow_s("Launch kinhin at login",toggle(True)),srow_s("Start the fleet at login",toggle(True)),gap=6)+status("Applies to the installed kinhin.app — no effect while running from swift run."))
       +cardc("Updates","",srow_s("kinhin 0.9.2 — last checked today 09:10",btn("Check for Updates…"),"Update available — kinhin 0.9.3 (you have 0.9.2)."))
       +cardc("Files","Everything here is saved in config.yaml — open it for settings that have no control.",vcol(srow_s("config.yaml",sbtn("Open config file")),srow_s("Logs",sbtn("Open logs folder")),gap=6))
       +tel+alerts
       +bannerc("warn","Stale daemon LaunchAgent: its binary is missing — run `kinhin daemon uninstall`.")
-      +cardc("Daemon mode","Run the fleet inside this app, or in a background LaunchAgent that survives restarts.",vcol(srow_s("Installed",T("Yes",13,400,TX2)),srow_s("Running",T("Serving the fleet",13,400,TX2)),gap=6)+hrow(btn("Uninstall daemon…"),gap=10,fill=False))
+      +cardc("Daemon mode","The fleet runs in a background LaunchAgent that keeps running after you quit kinhin.",vcol(srow_s("Installed",T("Yes",13,400,TX2)),srow_s("Running",T("Serving the fleet",13,400,TX2)),gap=6)+hrow(btn("Uninstall daemon…"),gap=10,fill=False))
       +cardc("Reset","",srow_s("Reset kinhin…",btn("Reset kinhin…","x"),"Erase credentials, the daemon, or everything. Three confirmations."))
       +cardc("Feedback","",wrapgrp(btn("Report an issue"),T("Opens a GitHub issue in your browser.",11,400,TX2)))
       +cardc("Support kinhin","kinhin is free and built by one developer.",wrapgrp(btn("Support kinhin…"),status("Opens the same sheet as the sidebar star."))))
@@ -399,7 +399,7 @@ def draw_setup():
     render(wiz_c(1,"Connect your code","Pick every forge kinhin should serve and paste a token. It stays in your Keychain.",s1,"Connect GitHub and choose a repository, project or group (step 1).",back=False),X0,0,"w1")
     s2=cardc("macOS jobs (optional)","Run macOS workflows in disposable virtual machines powered by tart. Skip this if you only need Linux jobs.",vcol(arow(vcol(T("tart",13,500),T("not installed",11,400,TX2),gap=2),[btn("Install…")],maxw=W2-52),arow(vcol(T("Base image",13,500),T("needs tart first",11,400,TX2),gap=2),[btn("Prepare image")],maxw=W2-52),gap=6)+status("Prepare takes 20–60 min and downloads about 60 GB."))+cardc("Linux jobs (optional)","Pick where Linux jobs run.",hrow(btn("Choose a Linux runtime…"),fill=False))
     render(wiz_c(2,"Get this Mac ready","Install what you need to run jobs. You can add more later in Runtimes.",s2,"Set up something to run jobs on (step 2)."),X0+700,0,"w2")
-    s3=cardc("Review","",code("Serving:\n  • acme @ github.com — GitHub\nRuns on: Apple container (Linux)\nImage: still being prepared (about 60 GB)\nCapacity: apple container 100%\n\nStill needed:\n  • nothing"))+arow(T("Start the fleet automatically whenever kinhin opens",13,500,fill=True),[toggle(True)],maxw=W2-20)
+    s3=cardc("Review","",code("Serving:\n  • acme @ github.com — GitHub\nRuns on: Apple container (Linux)\nImage: still being prepared (about 60 GB)\nCapacity: apple container 100%\n\nStill needed:\n  • nothing"))+arow(T("Start the fleet automatically at login",13,500,fill=True),[toggle(True)],maxw=W2-20)
     render(wiz_c(3,"Review & Start","Check the summary, then start. Change any of it later in Accounts and Runtimes.",s3,cont="Start fleet"),X0,900,"w3")
 
 # ====================== COMPONENTS ======================

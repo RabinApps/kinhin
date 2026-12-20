@@ -59,7 +59,7 @@ def queued(daemon=False,state="list",de=False):
     if state=="pin-error":
         return card("Queued work","Oldest first · 5 queued",qlist(QJOBS,note="Couldn't pin e2e — it is no longer queued.")+tail0(daemon,forge))
     more=12 if state=="long" else 0
-    tail=status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the in-process engine.","warn") if daemon else forge
+    tail=status("Requeue and Skip need forge access, which the daemon does not give the app. Use kinhin requeue or kinhin skip, or switch to the background daemon.","warn") if daemon else forge
     sub=("Oldest first · 17 queued" if more else "Oldest first · 5 queued")
     return card("Queued work",sub,qlist(QJOBS,more=more)+tail)
 def jrow(l,loc,label="View job"):
@@ -71,7 +71,7 @@ def jobs(de=False):
     # Every row is a busy VM, and a busy VM always opens its pipeline (FleetDiagramModel.opensPipeline), so every row has the button.
     return card("Current jobs","",vcol(jrow("build — acme/web","runner-a1 · busy"),jrow("test — acme/api","vm-b1 · runner 1 · busy"),jrow("lint — acme/api","vm-b1 · runner 2 · busy"),jrow("Running a job","kinhin-3 · busy"),gap=6))
 def running(daemon):
-    c=header("Running",OK,"background daemon" if daemon else "in-process engine",[btn("Pause"),btn("Stop")])
+    c=header("Running",OK,"background daemon",[btn("Pause"),btn("Stop")])
     c+=banner("warn","Disk is almost full — new VMs are held until space frees up.",sbtn("Dismiss"))
     c+=banner("error","Couldn't apply your last settings change: config.yaml: max_runners must be ≥ min_runners.")
     if daemon: c+=banner("warn","Stale daemon LaunchAgent: its binary is missing — run `kinhin daemon uninstall`.")
@@ -84,16 +84,16 @@ def running(daemon):
     return c
 if __name__=="__main__":
     page("Fleet");clear("Fleet")
-    render(window(0,"Fleet · Running (in-process)",running(False),h=1500),0,0,"run")
-    render(window(0,"Fleet · Running (daemon)",running(True),h=1560),1100,0,"daemon")
-    paused=header("Paused",WARN,"in-process engine",[btn("Stop"),btn("Resume","p")])+status("Auto-resume is on — the engine resumes on its own once the queue is empty.")+card("","",vcol(T("Queue 0 · Desired 0 · Cap 6 · 8 job slots",13,500),gap=3))+lane("macOS (Tart)",TART,"1 instance · cap 2",[inst("vm-a2","warm","ready to claim")])+card("Current jobs","",T("No jobs running.",13,400,TX2))
+    render(window(0,"Fleet · Running",running(False),h=1500),0,0,"run")
+    render(window(0,"Fleet · Running (stale daemon)",running(True),h=1560),1100,0,"daemon")
+    paused=header("Paused",WARN,"background daemon",[btn("Stop"),btn("Resume","p")])+status("Auto-resume is on — the engine resumes on its own once the queue is empty.")+card("","",vcol(T("Queue 0 · Desired 0 · Cap 6 · 8 job slots",13,500),gap=3))+lane("macOS (Tart)",TART,"1 instance · cap 2",[inst("vm-a2","warm","ready to claim")])+card("Current jobs","",T("No jobs running.",13,400,TX2))
     render(window(0,"Fleet · Paused",paused,h=620),0,1650,"paused")
-    stopped=header("Stopped",TX2,"in-process engine",[btn("Start","p")])+card("","",T("Fleet is stopped. Start it to pick up queued jobs.",13,400,TX2))+card("Runtimes","",T("No runtimes — the fleet is idle.",13,400,TX2))
+    stopped=header("Stopped",TX2,"background daemon",[btn("Start","p")])+card("","",T("Fleet is stopped. Start it to pick up queued jobs.",13,400,TX2))+card("Runtimes","",T("No runtimes — the fleet is idle.",13,400,TX2))
     render(window(0,"Fleet · Stopped",stopped,h=420),1100,1650,"stopped")
     unreach=header("Not responding",ERR,"background daemon",[btn("Stop"),btn("Start","p")])+banner("error","Fleet not responding — the daemon socket did not answer within 5s.")+card("Runtimes","",T("Fleet not responding — check the daemon in Settings → Daemon.",13,400,TX2),"")
     render(window(0,"Fleet · Not responding",unreach,h=420),0,2300,"unreach")
     setup=header("Needs setup",WARN,"—",[btn("Set up…","p")])+card("","",T("Needs setup — finish the first-run wizard to connect a forge and choose where jobs run.",13,400,TX2))
     render(window(0,"Fleet · Needs setup",setup,h=420),1100,2300,"setup")
     # starting / stopping in-flight
-    inflight=header("Stopping…",WARN,"in-process engine",[btn("Stopping…"),btn("Pause")])+card("","",T("Stopping the fleet… (controls disabled)",13,400,TX2))
+    inflight=header("Stopping…",WARN,"background daemon",[btn("Stopping…"),btn("Pause")])+card("","",T("Stopping the fleet… (controls disabled)",13,400,TX2))
     render(window(0,"Fleet · In-flight",inflight,h=360),0,2850,"inflight")

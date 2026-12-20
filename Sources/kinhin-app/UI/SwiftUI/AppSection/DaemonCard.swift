@@ -9,7 +9,7 @@ struct DaemonCard: View {
     var body: some View {
         Card(
             title: "Daemon mode",
-            subtitle: "Run the fleet inside this app, or in a background LaunchAgent that survives restarts.",
+            subtitle: "The fleet runs in a background LaunchAgent that keeps running after you quit kinhin.",
             layout: .fill
         ) {
             VStack(spacing: Spacing.sm) {
@@ -49,6 +49,9 @@ struct DaemonCard: View {
                 StatusText(verbatim: model.daemonLine.text, style: model.daemonLine.style)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("app-daemon-status")
+            }
+            if model.isDaemonInstalled {
+                HintText("Uninstalling stops the fleet. kinhin installs the daemon again the next time it opens.")
             }
         }
     }

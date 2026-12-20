@@ -6,7 +6,7 @@ import Synchronization
 /// bound, and flushes on an orderly exit.
 ///
 /// One owner per process, in the process that hosts a production engine: the daemon, foreground
-/// `kinhin start`, and an app that runs its own in-process engine. An app attached to the daemon
+/// `kinhin start`. An app attached to the daemon
 /// never starts one (the daemon already exports for that fleet).
 public actor TelemetryService {
     /// What `apply` did.

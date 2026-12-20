@@ -212,6 +212,7 @@ extension ConfigSchemaExport {
             "strict_runners_per_vm": integer(1, 8),
             "poll_interval": integer(5),
             "auto_resume": boolean,
+            "autostart": boolean,
             "token_ttl": integer(ConfigLoader.tokenTTLRange),
             "vm.cpu": atLeastOne,
             "vm.memory_gb": integer(2),

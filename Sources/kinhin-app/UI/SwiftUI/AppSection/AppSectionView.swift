@@ -58,7 +58,7 @@ struct AppSectionView: View {
                     "Launch kinhin at login",
                     isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 toggleRow(
-                    "Start the fleet when kinhin opens",
+                    "Start the fleet at login",
                     isOn: Binding(get: { model.autoStartFleet }, set: { model.setAutoStartFleet($0) }))
             }
             if model.showsLoginHint {
@@ -79,46 +79,20 @@ struct AppSectionView: View {
 
     private var updatesCard: some View {
         Card(title: "Updates", layout: .fill) {
-            if model.updates.wait != nil {
-                updateWaiting
-            } else {
-                InsetRow(
-                    content: {
-                        Text(verbatim: model.updateText)
-                            .typeStyle(.body)
-                            .fontWeight(.medium)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("update-status")
-                    },
-                    trailing: {
-                        Button(model.updateButtonTitle) { model.updateButtonClicked() }
-                            .disabled(!model.updateButtonEnabled)
-                            .accessibilityIdentifier("check-for-updates")
-                    })
-            }
+            InsetRow(
+                content: {
+                    Text(verbatim: model.updateText)
+                        .typeStyle(.body)
+                        .fontWeight(.medium)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("update-status")
+                },
+                trailing: {
+                    Button(model.updateButtonTitle) { model.updateButtonClicked() }
+                        .disabled(!model.updateButtonEnabled)
+                        .accessibilityIdentifier("check-for-updates")
+                })
         }
-    }
-
-    @ViewBuilder
-    private var updateWaiting: some View {
-        InsetRow(
-            content: {
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(verbatim: model.updateWaitTitle).typeStyle(.body).fontWeight(.medium)
-                    ForEach(model.updateWaitLines, id: \.self) { HintText(verbatim: $0) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("update-waiting")
-            },
-            trailing: {
-                Button("Update now") { model.updates.updateNow() }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("update-now")
-            })
-        HintText(
-            "No new instances start meanwhile. Updating now stops running jobs: this app's VMs are deleted when it quits."
-        )
     }
 
     // MARK: - Command line tool
