@@ -333,7 +333,9 @@ on the Mac with its credential, and each step runs in a fresh macOS Tart VM that
 `strict` network, and kinhin connects to it only with a pinned SSH host key.
 
 The runner itself runs in a macOS sandbox. It cannot call Tart or SSH directly: it asks a kinhin helper, which accepts only
-the few requests a step needs and picks the image and size itself.
+the few requests a step needs and picks the image and size itself. Its connections go through the same helper: the sandbox
+lets it open TCP connections to one port only, where the helper relays HTTPS (`CONNECT`) to port 443 of public addresses
+and refuses this Mac, private and link-local networks, CGNAT and multicast, whatever name leads there.
 
 Only macOS Tart VMs work this way. Linux Tart images, Apple containers, Docker and host routes still need
 `isolation: shared` for Bitbucket. [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step) says how to set it up.
@@ -349,9 +351,14 @@ What this leaves open:
   (10 GB by default), kinhin deletes the step's VM and files, and the step fails. If the use cannot be measured, the step
   fails too. A job goes on writing until its VM has stopped, so it can
   [overshoot the limit](forges/bitbucket.md#the-disk-limit).
-- **The sandboxed runner can reach HTTPS servers on your local network**, and on macOS 26 also on this Mac itself: macOS 26
-  ignores the sandbox rule that keeps it away from the Mac's own addresses (`localhost`). Other ports stay closed, and the
-  job's VM reaches neither.
+- **The runner's sandbox names a port, not an address.** macOS 26 ignores every sandbox rule about the Mac's own addresses
+  (`localhost`), so the rule allows the relay's port on any host. The port is picked at random from the dynamic range
+  (49152–65535) at each start, and on this Mac only the relay listens on it, on loopback. A server on another machine of your
+  network that happens to listen on that port number could be reached. Every other port of this Mac and of your network
+  is closed to the runner, also port 443 (checked in a macOS 26.6.2 VM and on macOS 27).
+- **The relay through Atlassian's runner is not yet live-tested.** Atlassian's runner 6.0.8 sends its OAuth, REST, media
+  and websocket traffic through Java's proxy settings (read from the runner and seen at its start), and a stand-in client
+  reached Bitbucket through the relay in a macOS 26 VM, but no Bitbucket step has run through it yet.
 - **It relies on a mode of Atlassian's runner (`macos-tart`) that Atlassian does not document.** Atlassian has announced
   disposable macOS VMs for its runners, but as of March 2026 not released them, so this mode could change or need a paid plan.
 

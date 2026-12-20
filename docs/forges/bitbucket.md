@@ -79,7 +79,16 @@ runs in a VM:
    for.
 3. The helper clones a fresh macOS VM for the step, with `strict`'s usual network and a pinned SSH host key, and deletes it
    afterwards.
-4. Atlassian's runner clones the repository in a VM of its own, into a folder shared with the Mac. A macOS guest sometimes
+4. The runner's network goes through the helper. Its sandbox allows TCP to one loopback port, picked at random at each
+   start, where the helper relays HTTPS `CONNECT` requests (`OutsideRunnerTunnel`). The relay forwards port 443 only,
+   resolves each name itself, refuses it when any of its addresses is this Mac's, private, link-local, CGNAT or multicast
+   (in IPv6 forms too), and connects to exactly the addresses it checked. It never reads what it passes on and logs only
+   what it refuses, in the helper's log (`the runner's network relay refused …`). The runner is told with Java's proxy
+   properties (`-Dhttps.proxyHost`), not `HTTPS_PROXY`, which it would pass on to each step. In runner 6.0.8 the OAuth,
+   REST and media clients ask for those properties, and the websocket and the S3 client use them by default; at start-up
+   its OAuth and websocket connections were seen to arrive at the relay. A sandbox rule cannot say "this Mac" on macOS 26,
+   which is why it names a port ([what that leaves open](../isolation.md#how-strict-serves-bitbucket)).
+5. Atlassian's runner clones the repository in a VM of its own, into a folder shared with the Mac. A macOS guest sometimes
    loses sight of a file that was just replaced there, which made about one clone in a few hundred fail with
    `unknown error occurred while reading the configuration files`. So the helper has the repository cloned on the VM's own
    disk and copied into the folder afterwards, which takes a few seconds per step.
@@ -205,6 +214,11 @@ On 2026-12-20, under `isolation: strict` in macOS Tart VMs, with one repository,
   was closed to it.
 - A failing step was reported failed, and the next one still ran.
 - No VM was left afterwards, and the access token was not in kinhin's log.
+
+That run was before the runner's network went through the relay (above): no step has run through it yet. The relay was
+checked in a macOS 26.6.2 VM with a stand-in client (curl in the runner's sandbox reached `bitbucket.org`,
+`api.bitbucket.org` and `auth.atlassian.com` through it, and was refused this Mac, the link-local metadata address and port
+22, and any direct connection), and runner 6.0.8 was seen to send its OAuth and websocket connections to it at start-up.
 
 That run had one runner at a time. `max_runners: 2` under `strict` has not been tried, and neither has a step that attacks the
 helper.
