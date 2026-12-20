@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported with `isolation: shared`.** The default, `strict`, starts no Bitbucket runner ([why](../isolation.md#forges-strict-refuses)). It has run on Docker and apple/container; see [what has been tested](#what-has-been-tested).
+> **Supported.** The default, `isolation: strict`, serves macOS jobs in Tart VMs only ([how](#how-strict-runs-a-step)). Linux VMs, containers and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
 
 ## Overview
 
@@ -13,8 +13,8 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 | Forge id | `bitbucket` |
 | Hosting | Bitbucket Cloud only. The base is fixed at `https://api.bitbucket.org`; `instance` is unused. Bitbucket Data Center is not supported (not researched). |
 | Scope | A workspace, or `workspace/repo`. |
-| Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift` |
-| Status | Supported with `isolation: shared`; live-tested on Docker and apple/container. |
+| Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift`, and under `strict` in `Sources/KinhinKit/Runtimes/OutsideRunner/` |
+| Status | Supported: macOS Tart VMs under `isolation: strict`, the other runtimes with `isolation: shared`. Live-tested with `shared` on Docker and apple/container, and with `strict` on macOS Tart VMs. |
 
 ## Auth
 
@@ -57,27 +57,72 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
 ## Registration flow
 
 - Registration mode `perRunner`, exit semantics `idleGrace` (`BitbucketForge.swift:47-48`): the Bitbucket runner has no single-job mode, so its instance is replaced once it has been idle for 30 s after a job.
-- Bitbucket never says which runner ran a step, so before replacing an idle instance kinhin reads the runner's own log in the guest (`BitbucketForge+GuestJobs.swift`). A runner that never had a step stays online while `min_runners` or `min_idle` needs it; the log also gives the step's times and result for telemetry. A log that cannot be read counts as a finished job.
+- Bitbucket never says which runner ran a step, so before replacing an idle instance kinhin reads the runner's own log, in the guest or, under `strict`, on the Mac (`BitbucketForge+GuestJobs.swift`). A runner that never had a step stays online while `min_runners` or `min_idle` needs it; the log also gives the step's times and result for telemetry. A log that cannot be read counts as a finished job.
 - Each runner is created with labels `["self.hosted", "linux.shell" | "macos"] + account labels + pool labels`, de-duplicated case-insensitively; every other platform label is dropped, the default `linux` included, because Bitbucket refuses a runner with two ("Only one platform label must be provided", seen 2026-12-19) (`BitbucketForge.runnerLabels`). A step therefore asks for `linux.shell`, not `linux`.
 - Every other label is spelled with lowercase letters, digits and dots only, which Bitbucket requires: `kinhin-docker` becomes `kinhin.docker` and `xcode=16` becomes `xcode.16` (`BitbucketForge.labelName`). Use that spelling in `runs-on`; kinhin turns it back into the pool's own label to route the step (`routingLabels`).
 - The platform label is `linux.shell` when the pool's or account's labels carry `kinhin-container`, `kinhin-docker`, `linux` or `linux.shell`, otherwise `macos`. The guest OS is not known when the runners are created, so a **Tart Linux VM needs a `linux` label on its pool or image**: the registration script compares the guest with the label the runners were created with and, on a mismatch, fails with a message naming that label instead of idling under labels no step matches.
 - If a create call returns no OAuth secret, or a later runner of the same call fails, the half-created runner records are deleted again; records left under the same name by an earlier crashed run are deleted first.
 - The credential bundle `workspaceUUID|repoUUID|runnerUUID|clientId|secret` is stored as the runner token (`BitbucketForge.swift:172`). The agent starts with `--accountUuid --runnerUuid ...` (`RunnerBootstrap+Bitbucket.swift`), plus `--repositoryUuid` when the bundle carries one. The registration script waits 5 s and fails, with each dead runner's log tail, when a runner process has already exited.
 
-- `isolation: strict` starts no Bitbucket runner: the OAuth secret is in the runner's arguments, the runner takes further
-  steps, and the runner API has no ephemeral or one-step option ([Isolation](../isolation.md#forges-strict-refuses)); set `isolation: shared` on the account to run it anyway.
-  Holding a step until its runner is disabled, as considered for Azure DevOps, does not work here today. The only known way
-  to disable a runner is the undocumented call Atlassian's autoscaler makes, which
-  [BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
-  same `state`, so a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while
-  the step was being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's
-  credential from then on (401), got none of the step's output and still showed the step as running 8 minutes later.
+- Under `isolation: strict` the runner is not started in the guest at all ([below](#how-strict-runs-a-step)).
 
-  A way that looks workable for macOS jobs is to keep the runner outside the guest. Atlassian's runner 6.0.8 has a
-  `macos-tart` mode, which Atlassian does not document: the runner stays on the Mac and runs each step in a Tart VM. In one
-  test (2026-12-19, [`BitbucketTartRunnerTests`](../e2e-testing.md)), two steps of one runner each got a fresh VM, and the
-  runner's secret was in no file shared with them. kinhin does not use this mode yet. Still open: caches shared between
-  jobs, what a job can do through the folders it shares with the Mac, network rules as strict as kinhin's own, and Linux.
+## How strict runs a step
+
+In a guest, the OAuth secret is in the runner's arguments, the runner takes further steps, and the runner API has no
+ephemeral or one-step option. So under `isolation: strict` the runner and its credential stay on the Mac, and only the step
+runs in a VM:
+
+1. kinhin starts a helper process for each runner instance (`OutsideRunnerHelper`). The helper starts Atlassian's runner in a
+   macOS sandbox and hands it the secret through a pipe, not as an argument.
+2. The runner works in its `macos-tart` mode, which Atlassian does not document and could change. Its `tart` and `sshpass`
+   calls go to the helper, which refuses anything it does not know and uses kinhin's image and size, whatever the runner asks
+   for.
+3. The helper clones a fresh macOS VM for the step, with `strict`'s usual network and a pinned SSH host key, and deletes it
+   afterwards.
+4. Atlassian's runner clones the repository in a VM of its own, into a folder shared with the Mac. A macOS guest sometimes
+   loses sight of a file that was just replaced there, which made about one clone in a few hundred fail with
+   `unknown error occurred while reading the configuration files`. So the helper has the repository cloned on the VM's own
+   disk and copied into the folder afterwards, which takes a few seconds per step.
+
+### Set it up
+
+1. Add the account, then install the Bitbucket runner and its JDK on the Mac: `kinhin setup repair host-agent`. It installs
+   the Bitbucket runner only when the config has a Bitbucket account.
+2. Install Tart and Softnet: `kinhin setup repair tart`.
+3. Set `min_runners: 1` or more ([why](#keep-a-runner-online)).
+4. In `bitbucket-pipelines.yml`, ask for `self.hosted`, `macos` and the pool's labels, and give the step no `image:`. With
+   one, Bitbucket refuses the pipeline (`custom-image-not-supported`). The step runs in the pool's image.
+
+```yaml
+pipelines:
+  default:
+    - step:
+        runs-on: [self.hosted, macos]
+        script:
+          - sw_vers
+```
+
+`kinhin doctor` says when the runner or its JDK is missing. If only the JDK is gone, delete the `bitbucket-runner` folder the
+doctor names before you run the repair again, because the repair skips a runner that is already there.
+
+### What is different
+
+- **Each instance holds one of the Mac's two macOS VM slots all the time**, also between steps, when `tart list` shows no VM.
+- **One step at a time.** `runners_per_vm` and warm VMs do not apply.
+- **No live step output from the VM.** kinhin shows only what Bitbucket's own log has.
+- **`kinhin cleanup` lists and removes these runners** with their VMs (`outsideRunners` in `--json`).
+
+Linux Tart images, Apple containers, Docker and host routes are not served this way and need `isolation: shared`.
+[Isolation](../isolation.md#how-strict-serves-bitbucket) lists what this leaves open.
+
+### What does not work
+
+Holding a step until its runner is disabled, as kinhin does for Azure DevOps, does not work here today. The only known way
+to disable a runner is the undocumented call Atlassian's autoscaler makes, which
+[BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
+same `state`, so a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while
+the step was being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's
+credential from then on (401), got none of the step's output and still showed the step as running 8 minutes later.
 
 ## Keep a runner online
 
@@ -89,7 +134,10 @@ A runner that has worked stays online until its replacement is, then goes (`Flee
 room for one more instance for a moment: `max_runners` at least one above `min_runners`, and free capacity. Without room
 the old one goes first and the gap returns (about 7 s with Docker on 2026-12-19, longer for a VM); Apple allows two macOS
 VMs per Mac, so two busy ones leave none. If no replacement comes online within `vm_boot_timeout` plus two minutes, the
-old runner goes anyway. Until it goes it can take another step, which `isolation: shared` allows.
+old runner goes anyway. Until it goes it can take another step: under `isolation: shared` in the same guest, under `strict`
+in a fresh VM.
+
+Under `strict`, `min_runners: 1` with `max_runners: 2` uses both of the Mac's macOS VM slots while a runner is replaced.
 
 Prefer `min_runners` over `min_idle`: a running step marks every runner busy, so a `min_idle` floor would keep starting
 more.
@@ -127,13 +175,28 @@ apple/container, under
 - Pickup, completion and phase times reached [telemetry](../telemetry.md), read from the runner's own log, because the API
   does not say which runner ran a step.
 
-Not run: Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account or token.
+On 2026-12-20, under `isolation: strict` in macOS Tart VMs, with one repository, a repository access token and runner 6.0.8
+([`BitbucketStrictTests`](../e2e-testing.md)):
+
+- Two steps in a row, taken by the same runner, each ran in a fresh VM. Neither found a runner process there, and SSH on the Mac
+  was closed to it.
+- A failing step was reported failed, and the next one still ran.
+- No VM was left afterwards, and the access token was not in kinhin's log.
+
+That run had one runner at a time. `max_runners: 2` under `strict` has not been tried, and neither has a step that attacks the
+helper.
+
+Before that, Atlassian's runner was tried in its `macos-tart` mode without kinhin (2026-12-19, runner 6.0.8,
+[`BitbucketTartRunnerTests`](../e2e-testing.md)): two steps of one runner each got a fresh VM, and the runner's secret was in
+no file shared with them.
+
+Not run: Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account or token.
 
 ## Still to verify against a live service
 
 - That an unnamed step is matched to its entry in the YAML (named steps are compared with `name:`, unnamed ones by a heuristic).
 - That `state.stage.name` carries `PAUSED` and `HALTED` as assumed.
-- That the runner works on Tart (macOS and Linux VMs) and the host runtime.
+- That the runner works inside Tart VMs (macOS and Linux, `isolation: shared`) and on the host runtime.
 - That a 5 s start-up liveness window catches a bad credential without failing slow starts.
 - That a workspace access token can list runners (otherwise the 403 fallback path applies).
 

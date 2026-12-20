@@ -52,6 +52,7 @@ carries only command output, so JSON stays parseable.
 - Without `--yes` it only reports what it would remove. Show the report, then ask before re-running with `--yes`.
 - `--json` is that report as a machine document (empty, targets, would-remove lists, summary); it refuses `--yes`.
 - Stop the fleet first (`kinhin stop`), or it may delete things in use.
+- `--vms` includes Bitbucket runners that `strict` keeps on the Mac (`outsideRunners` in `--json`); `tart list` may not show them.
 - `--all` removes VMs, images and caches. Uninstall order: stop, `cleanup --all --yes`, `daemon uninstall`, then
   `bash install.sh --uninstall`.
 

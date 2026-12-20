@@ -109,6 +109,10 @@ public struct ToolchainAdd: Sendable {
                 matches = runtime == .docker
             }
             guard matches else { continue }
+            if record.outsideRunner == true {
+                skipped.append(Skipped(id: record.id, reason: "gets a new VM from the image for its next step"))
+                continue
+            }
             switch record.phase {
             case .warm, .ready, .busy: running.append(record)
             case .cloning, .booting, .registering:

@@ -29,18 +29,6 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
         return reasons.isEmpty ? nil : StrictRefusal(reasons: reasons)
     }
 
-    /// A forge with no credential that is good for one job only: a job that reads its runner's can take another.
-    /// GitHub, GitLab and Buildkite have one. Azure DevOps holds the job until its agent is closed instead. Gitea and Forgejo do on current servers (see `OneJobEnforcement`).
-    static func forge(_ forge: ForgeID) -> StrictRefusal? {
-        switch forge {
-        case .bitbucket:
-            return refusedForge(
-                "a Bitbucket runner's OAuth secret is visible to its job, and the runner takes further steps")
-        case .github, .gitlab, .gitea, .forgejo, .buildkite, .azuredevops:
-            return nil
-        }
-    }
-
     /// A forge the guests of `strict` cannot reach: their network is the public internet only.
     static func privateForge(instance: String?) -> StrictRefusal? {
         guard let instance, let host = URL(string: instance)?.host, ForgeHTTP.isPrivateNetwork(host: host) else {
@@ -113,21 +101,24 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
 extension KinhinConfig {
     /// One config entry `isolation: strict` refuses.
     struct StrictRefusedEntry: Equatable, Sendable {
-        /// `accounts.<name>`, `docker`, `container` or `container.pools.<name>`.
+        /// `accounts.<name>`, `docker`, `container` or `container.pools.<name>`, or `accounts.<name> on <runtime>`.
         let key: String
         let refusal: StrictRefusal
+        /// The account runs elsewhere (`strictOutsideRefusedEntries`): worth saying, but nothing is wrong.
+        var isPartial = false
     }
 
-    /// Why `account` gets no runner at all: its forge is refused and its instances would be `strict`. nil `account`
+    /// Why `account` gets no runner at all: `strict` cannot serve it, and its instances would be `strict`. nil `account`
     /// (a warm instance) is refused only when every account is.
     func strictForgeRefusal(account: String?) -> StrictRefusal? {
         guard let account else {
             let all = accounts.map { strictForgeRefusal(account: $0.name) }
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
+        if needsOutsideRunner(account: account) { return outsideRunnerRefusal(account: account) }
         guard let entry = accounts.first(where: { $0.name == account }),
-            let refusal = StrictRefusal.forge(entry.forge)
-                ?? (hasHostRoute(scope: entry.scope) ? nil : StrictRefusal.privateForge(instance: entry.instance)),
+            !hasHostRoute(scope: entry.scope),
+            let refusal = StrictRefusal.privateForge(instance: entry.instance),
             FleetEngine.requiredMode(config: self, account: account) == .strict
         else { return nil }
         return refusal
@@ -138,7 +129,7 @@ extension KinhinConfig {
 
     /// Whether jobs of `scope` (a repository or an organization) may be routed to this Mac, which reaches a private
     /// forge as its guests cannot.
-    private func hasHostRoute(scope: String) -> Bool {
+    func hasHostRoute(scope: String) -> Bool {
         let scope = scope.lowercased()
         return runtimes?.routes.contains { route in
             let pattern = route.pattern.lowercased()
@@ -161,6 +152,6 @@ extension KinhinConfig {
         if activeDocker != nil, let refusal = StrictRefusal.docker(isMacOSHost: isMacOSHost) {
             entries.append(.init(key: "docker", refusal: refusal))
         }
-        return entries
+        return entries + strictOutsideRefusedEntries(dockerRefused: entries.contains { $0.key == "docker" })
     }
 }

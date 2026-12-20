@@ -304,7 +304,8 @@ sandbox](tasks.md#sandbox-or-docker).
 ## One job per instance has an exception
 
 Under `strict`, a runner runs one job regardless of `vm.ephemeral`; the exception is the narrow per-forge
-job-acquisition tokens described in [Security](security.md#known-limits).
+job-acquisition tokens described in [Security](security.md#known-limits). A Bitbucket runner can also take a further step
+before it is replaced, in [a fresh VM of its own](#how-strict-serves-bitbucket).
 
 ## Forges strict refuses
 
@@ -314,7 +315,7 @@ the credential cannot take a second job. Where nothing guarantees that, `strict`
 | Forge | Why | What to do |
 | --- | --- | --- |
 | Gitea older than 1.24, Forgejo older than 15 | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted | Upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
-| Bitbucket | The runner has no one-step mode and its secret is in its arguments. The public API documents no way to disable a runner, and deleting it breaks the step it runs | `isolation: shared`, for code you trust |
+| Bitbucket, except macOS jobs in Tart VMs ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a Linux VM or on the Mac itself a job can read its secret. The public API documents no way to disable a runner, and deleting it breaks the step it runs | Use a macOS Tart VM, or `isolation: shared` for code you trust |
 
 Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
 that the agent is disabled. A hostile job can then not read or run another job, but it can still **take jobs away from its
@@ -324,6 +325,31 @@ pool**, for up to 24 hours: give code you do not trust a pool of its own. This w
 For Buildkite, kinhin reserves one named job through Buildkite's Stacks API and gives the agent a token for that job, never
 the cluster's agent token. This ran live on apple/container only, and a hostile job that tries to take another job with
 that token has not been run ([how it works](forges/buildkite.md#one-job-per-agent-under-strict)). See also [forges](forges.md).
+
+### How strict serves Bitbucket
+
+A Bitbucket runner's credential is good for more than one step, so under `strict` no guest gets it. Atlassian's runner stays
+on the Mac with its credential, and each step runs in a fresh macOS Tart VM that is deleted afterwards. The VM has the usual
+`strict` network, and kinhin connects to it only with a pinned SSH host key.
+
+The runner itself runs in a macOS sandbox. It cannot call Tart or SSH directly: it asks a kinhin helper, which accepts only
+the few requests a step needs and picks the image and size itself.
+
+Only macOS Tart VMs work this way. Linux Tart images, Apple containers, Docker and host routes still need
+`isolation: shared` for Bitbucket. [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step) says how to set it up.
+
+What this leaves open:
+
+- **A runner can take more than one step.** It usually serves one and is then replaced, but it can take another before that.
+  That step gets its own fresh VM, and kinhin refuses to start it if a folder shared with the previous VM is still there.
+- **The runner reads files the job wrote**, such as artifacts and caches. A bug in Atlassian's runner could let a job run code
+  inside the runner's sandbox, where the credential is.
+- **Nothing limits how much a job writes** to the Mac's disk through the folders it shares with the runner.
+- **The sandboxed runner can reach HTTPS servers on your local network.** The job's VM cannot.
+- **It relies on a mode of Atlassian's runner (`macos-tart`) that Atlassian does not document.** Atlassian has announced
+  disposable macOS VMs for its runners, but as of March 2026 not released them, so this mode could change or need a paid plan.
+
+Live-tested on 2026-12-20 ([what was tested](forges/bitbucket.md)). No hostile job has been run against it.
 
 ## The isolation setting for CI jobs
 

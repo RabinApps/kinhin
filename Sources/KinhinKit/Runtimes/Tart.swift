@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 public struct TartVM: Sendable, Equatable {
     public let name: String
@@ -32,6 +31,8 @@ public enum TartError: LocalizedError {
     case ipNotFound(vm: String)
     /// The VM's SSH host key was never verified, and this connection is only made to a verified one.
     case hostKeyNotPinned(vm: String)
+    /// An instance whose runner stays on this Mac (`OutsideRunner`) cannot start, or was asked what only a guest can do.
+    case outsideRunnerUnavailable(vm: String, reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -44,6 +45,8 @@ public enum TartError: LocalizedError {
             return "could not resolve IP address for VM '\(vm)'"
         case .hostKeyNotPinned(let vm):
             return "no pinned SSH host key for VM '\(vm)'; not connecting to a VM that cannot be verified"
+        case .outsideRunnerUnavailable(let vm, let reason):
+            return "\(vm) keeps its runner outside the VM: \(reason)"
         }
     }
 }
@@ -142,6 +145,8 @@ public struct TartController: TartControlling {
     /// Shares `tart list` answers between callers (see `TartListCache`): one per tart binary for the
     /// real shell, none for injected shells, so tests see every call unless they set one.
     var listCache: TartListCache?
+    /// How long a start is watched for a refused network. A VM needs longer than this to boot.
+    var networkWindow: Duration = .seconds(3)
 
     /// - Parameters:
     ///   - configuredPath: The tart binary to run — almost always the
@@ -253,59 +258,25 @@ public struct TartController: TartControlling {
         try StoragePreflight.live.requireReady(.tartHome)
         let hostDevices = try await hostDeviceRefusals(required: network == .sealed)
         defer { listCache?.invalidate() }
-        // `tart run` blocks while the VM runs; launch it detached and return.
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = Self.runArguments(
+        let arguments = Self.runArguments(
             name: name, mounts: mounts, softnet: softnet,
             sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil, hostDevices: hostDevices)
-        process.environment = Self.runEnvironment(base: ProcessInfo.processInfo.environment, softnet: softnet)
-        process.standardOutput = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        // stderr is drained into a short tail so an exit can be explained
-        // (a boot failure otherwise surfaces only as an IP timeout minutes later).
-        let errors = Pipe()
-        let tail = Mutex(Data())
-        errors.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                return
-            }
-            tail.withLock { data in
-                data.append(chunk)
-                if data.count > Self.runTailBytes { data = data.suffix(Self.runTailBytes) }
+        guard softnet else {
+            _ = try launch(name, arguments, softnet: false)
+            return
+        }
+        for attempt in 1...Self.networkAttempts {
+            let launched = try launch(name, arguments, softnet: true)
+            guard try await launched.lostItsNetwork(within: networkWindow) else { return }
+            if attempt < Self.networkAttempts {
+                let next = "\(attempt + 1)/\(Self.networkAttempts)"
+                Log.info(name, "macOS refused the VM's network; trying another (\(next))")
             }
         }
-        process.standardError = errors
-        process.terminationHandler = { finished in
-            let text = tail.withLock { String(decoding: $0, as: UTF8.self) }
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            Self.logRunExit(
-                vm: name, status: finished.terminationStatus, reason: finished.terminationReason, tail: text)
-        }
-        do {
-            try process.runWithClearSignalMask()
-        } catch {
-            errors.fileHandleForReading.readabilityHandler = nil
-            throw TartError.commandFailed(what: "run \(name)", stderr: error.localizedDescription)
-        }
-        // Do not wait — the VM keeps running in its own process.
-    }
-
-    /// How much of `tart run`'s stderr an exit report keeps.
-    static let runTailBytes = 2048
-
-    /// Reports that a VM's `tart run` process ended. A clean exit is the
-    /// normal end of a VM (`tart stop`); anything else is a crash, so the
-    /// reason and stderr tail are logged where the VM's log lines are.
-    static func logRunExit(vm: String, status: Int32, reason: Process.TerminationReason, tail: String) {
-        if status == 0, reason == .exit {
-            Log.info(vm, "tart run exited")
-        } else {
-            let how = reason == .uncaughtSignal ? "killed by signal \(status)" : "exited with status \(status)"
-            Log.warn(vm, "tart run \(how)" + (tail.isEmpty ? "" : ": \(tail)"))
-        }
+        throw TartError.commandFailed(
+            what: "run \(name)",
+            stderr: "macOS refused \(Self.networkAttempts) networks for the VM. Other VM or container networks may "
+                + "hold the addresses: `container network list` shows those of Apple container")
     }
 
     public func ip(of name: String, timeout: TimeInterval = 120) async throws -> String {

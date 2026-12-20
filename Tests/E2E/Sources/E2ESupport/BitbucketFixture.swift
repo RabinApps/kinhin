@@ -328,6 +328,13 @@ public actor BitbucketFixture: RemoteFixture {
                 }
                 lines.append(
                     "[bitbucket] step of \(uuid): \(state.map { String(decoding: $0, as: UTF8.self) } ?? "no state")")
+                // A runner that was replaced took its own log along; Bitbucket still has what the step printed.
+                let result = (step["state"] as? [String: Any])?["result"] as? [String: Any]
+                guard result?["name"] as? String != "SUCCESSFUL", let id = step["uuid"] as? String,
+                    let log = try? await call("GET", "/pipelines/\(Self.encode(uuid))/steps/\(Self.encode(id))/log")
+                else { continue }
+                let tail = log.ok ? log.text.split(whereSeparator: \.isNewline).suffix(40) : ["no log: \(log.status)"]
+                lines += tail.map { "[bitbucket]   | \($0)" }
             }
         }
         return lines.joined(separator: "\n")

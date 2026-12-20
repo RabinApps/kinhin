@@ -42,7 +42,7 @@ That keeps most of beta 9's behaviour. You can also set it on one account only. 
 | Apple `container` | Needs version 1.7 or later. Pools with `docker: true`, and `container.flags` that widen access, are refused | Upgrade `container`; use `shared` for those pools |
 | A forge, registry or mirror on a private address | Containers cannot reach it, and a forge on a private address gets no runner | Use `shared` |
 | Gitea older than 1.24, or Forgejo older than 15 | No runner: these servers cannot limit a runner to one job | Upgrade the server, or use `shared` |
-| Bitbucket | No runner, for the same reason | Use `shared`, for code you trust |
+| Bitbucket | Only macOS jobs in VMs run | [Set up the runner on your Mac](/guide/forges/bitbucket#how-strict-runs-a-step) and give those steps no `image:`. For Linux jobs, use `shared`, for code you trust |
 | Tools that build their own sandbox in an Apple `container` (Chromium's sandbox, `bwrap`, rootless Podman) | They fail when not run as root | Use a VM, or `shared` |
 | GitLab jobs that use `run:` (CI/CD steps) | The job fails | Use `shared` |
 | `runners_per_vm` above 1 for Linux VMs or containers | Each takes one job at a time | Use `shared` to keep several |
@@ -138,8 +138,9 @@ These were experimental in beta 9. Each has now run real jobs against the real s
   its own.
 - **Buildkite.** Create a self-hosted queue in your cluster first. Under `strict`, each agent gets a token for one job, not
   your cluster's token. [Set it up](/guide/forges#buildkite).
-- **Bitbucket Cloud.** It works only with `isolation: shared`, because a job can read its runner's credential and take more
-  work with it. Serve only code you trust. Bitbucket fails a step when no runner is online, so also set `min_runners: 1` and
+- **Bitbucket Cloud.** Under `strict` it runs macOS jobs only: the runner and its credential stay on your Mac, and each step
+  gets a fresh VM. Linux jobs need `isolation: shared`, where a job can read its runner's credential and take more work with it,
+  so serve only code you trust there. Bitbucket fails a step when no runner is online, so also set `min_runners: 1` and
   `max_runners: 2`. If you have a Bitbucket runner image from beta 9, rebuild it.
   [Set it up](/guide/forges#bitbucket-pipelines).
 
@@ -168,7 +169,8 @@ This is what I ran against the three newly supported forges:
 | --- | --- | --- | --- |
 | Azure DevOps Services | Apple `container` | `strict` and `shared` | Docker, Azure DevOps Server, several Macs on one pool, real application builds |
 | Buildkite | Apple `container` | `strict` | Docker, VMs, `shared`, a hostile job that tries to take another job |
-| Bitbucket Cloud | Docker and Apple `container` | `shared` | VMs, jobs directly on the Mac, a workspace-wide account |
+| Bitbucket Cloud | Docker and Apple `container` | `shared` | VMs under `shared`, jobs directly on the Mac, a workspace-wide account |
+| Bitbucket Cloud | macOS VMs | `strict` | Two runners at once, a hostile job that attacks the runner on the Mac |
 
 [What has been tested](/guide/forges#what-has-been-tested) covers the other forges.
 

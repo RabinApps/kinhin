@@ -219,6 +219,7 @@ enum RunCommands {
             if tartPath != nil || Paths.findExecutable(named: "tart") != nil {
                 list = { try await TartController(configuredPath: tartPath).list() }
             }
+            for line in CleanupCommand.outsideOrphans() { print(line) }
             let scan = try await orphanScan(list)
             for line in scan.lines { print(line) }
             if let warning = scan.warning { warn(warning) }

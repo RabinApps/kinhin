@@ -1,0 +1,192 @@
+import Foundation
+
+#if canImport(Darwin)
+    import Darwin
+
+    /// The process behind one outside runner: `kinhin __outside-runner <directory>`, started by `OutsideRunner.start`.
+    /// Reads the runner's name and its credential from stdin, runs Atlassian's runner in its sandbox and serves its
+    /// shims. It ends with the runner, and the other way round.
+    struct OutsideRunnerHelper: Sendable {
+        let layout: OutsideRunnerLayout
+        let spec: OutsideRunner.Spec
+        let runner: String
+        let credential: OutsideRunnerCredential
+        let cli: URL
+
+        static let runnerLogBytes: UInt64 = 5 * 1024 * 1024
+
+        init(directory: URL, input: Data, cli: URL) throws {
+            layout = try OutsideRunnerLayout(directory: directory)
+            spec = try JSONDecoder().decode(OutsideRunner.Spec.self, from: Data(contentsOf: layout.spec))
+            let lines = String(decoding: input, as: UTF8.self).split(separator: "\n").map(String.init)
+            guard lines.count == 2, GuestHostKeyPins.isSafeInstanceID(lines[0]),
+                GuestHostKeyPins.isSafeInstanceID(spec.id)
+            else { throw OutsideRunnerRequest.Refused(what: "a start without a runner name and its credential") }
+            runner = lines[0]
+            credential = try OutsideRunnerCredential(bundle: lines[1])
+            LogRedactor.registerSecret(lines[1])
+            LogRedactor.registerSecret(credential.secret)
+            self.cli = cli
+        }
+
+        /// Returns when the runner has ended or the helper was told to.
+        func run() async throws {
+            // Its own session, so nothing that ends the daemon's processes reaches it, and its children are known by it.
+            _ = setsid()
+            let lock = try FileLock(url: layout.lock, wait: false)
+            defer { withExtendedLifetime(lock) {} }
+            guard let own = OutsideRunnerProcess(pid: getpid()) else { throw POSIXError(.ESRCH) }
+            var state = OutsideRunnerState(helper: own, runnerSince: nil)
+            try state.write(layout)
+            // After the state is written: whoever stops this instance either sees this process or is seen by it.
+            guard !isStopped else { return }
+
+            let asked = OneShotSignal()
+            let signals = [SIGTERM, SIGINT, SIGHUP].map { number in
+                signal(number, SIG_IGN)
+                let source = DispatchSource.makeSignalSource(signal: number)
+                source.setEventHandler { asked.fire() }
+                source.resume()
+                return source
+            }
+            defer { signals.forEach { $0.cancel() } }
+
+            let sandbox = try prepareFiles()
+            let vm = OutsideRunnerVM(
+                spec: spec, shares: OutsideRunnerShares(layout: layout, runnerFolder: credential.folder),
+                tools: try tools())
+            let broker = try OutsideRunnerBroker(socket: layout.link.path + "/control/broker", vm: spec.id) {
+                try await vm.perform($0, output: $1)
+            }
+            let java = try OutsideRunnerJava.start(
+                OutsideRunnerProgram(layout: layout, program: sandbox.program, credential: credential),
+                log: OutsideRunner.logFile(for: spec.id, runner: runner, in: layout.root.deletingLastPathComponent()))
+            state.runnerSince = Date()
+            try state.write(layout)
+            Log.info(spec.id, "started Atlassian's runner '\(runner)' outside the VM")
+
+            let upkeep = Task {
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(1800))
+                    bestEffort(spec.id, "renewing the runner's folder link") { try layout.renewLink() }
+                }
+            }
+            let byItself = await Self.first(java.ended, asked)
+            upkeep.cancel()
+            broker.close()
+            if byItself {
+                Log.warn(spec.id, "Atlassian's runner ended by itself (exit \(java.status))")
+                state.ended = true
+                let last = state
+                bestEffort(spec.id, "noting that the runner ended") { try last.write(layout) }
+            }
+            async let javaEnd: Void = java.end()
+            // Nobody stops a runner that ended by itself soon, and its VM would go on.
+            if byItself { await vm.removeEverything() }
+            await vm.close()
+            await javaEnd
+            await own.endSession()
+        }
+
+        private var isStopped: Bool { FileManager.default.fileExists(atPath: layout.stopped.path) }
+
+        /// True when `runner` came first.
+        private static func first(_ runner: OneShotSignal, _ asked: OneShotSignal) async -> Bool {
+            let either = OneShotSignal()
+            let byItself = Locked(true)
+            Task {
+                await runner.wait()
+                either.fire()
+            }
+            Task {
+                await asked.wait()
+                byItself.withLock { $0 = false }
+                either.fire()
+            }
+            await either.wait()
+            return byItself.withLock { $0 }
+        }
+
+        private func prepareFiles() throws -> OutsideRunnerSandbox {
+            guard let program = OutsideRunnerLayout.resolved(URL(fileURLWithPath: spec.program, isDirectory: true))
+            else { throw TartError.outsideRunnerUnavailable(vm: spec.id, reason: "the Bitbucket runner is missing") }
+            // A start after a stop finds the last runner's files.
+            for old in [layout.work, layout.temporary, layout.home, layout.control, layout.guestTemporary] {
+                try RunDirectory.remove(old)
+            }
+            let sandbox = OutsideRunnerSandbox(layout: layout, program: program, runnerFolder: credential.folder)
+            let logs = layout.root.appendingPathComponent(runner, isDirectory: true)
+            for folder in [
+                layout.work, layout.work.appendingPathComponent(credential.folder), layout.temporary, layout.home,
+                layout.control, logs,
+            ] {
+                try Paths.createPrivateDirectory(folder)
+            }
+            try layout.renewLink()
+            try OutsideRunnerReaper(layout: layout).prepare()
+            try OutsideRunnerShims.install(layout, cli: cli)
+            try Paths.writePrivateFile(Data(OutsideRunnerProgram.logback.utf8), to: layout.logback)
+            try Paths.writePrivateFile(Data(try sandbox.profile().utf8), to: layout.profile)
+            return sandbox
+        }
+
+        private func tools() throws -> OutsideRunnerVM.Tools {
+            let shell = SSHExecutor()
+            return OutsideRunnerVM.Tools(
+                tart: try TartController(configuredPath: spec.tartPath, softnet: false),
+                ssh: { output in
+                    guard let output else { return shell }
+                    let relay = SSHExecutor(shell: OutsideRunnerRelayShell(output: output))
+                    relay.requireHostKeyPin(vm: spec.id)
+                    return relay
+                },
+                sweep: { try await sweep() })
+        }
+
+        /// Runs in the runner's own sandbox, so that no link in there can lead the removal astray. What the runner keeps
+        /// outside its five folders belongs to no step.
+        private func sweep() async throws {
+            let keep = OutsideRunnerRequest.shareNames.sorted().joined(separator: "|")
+            let script = """
+                shopt -s dotglob nullglob
+                for entry in "$1"/*; do rm -rf "$entry"; done
+                for entry in "$2"/*; do case "${entry##*/}" in \(keep)) ;; *) rm -rf "$entry" ;; esac; done
+                """
+            let folder = layout.work.appendingPathComponent(credential.folder)
+            let result = try await Shell().run(
+                [
+                    OutsideRunnerSandbox.launcher, "-f", layout.profile.path, "/bin/bash", "-c", script, "bash",
+                    layout.temporary.path, folder.path,
+                ], cwd: layout.home, timeout: 60)
+            guard result.succeeded else {
+                throw TartError.outsideRunnerUnavailable(vm: spec.id, reason: "cleaning up after a step failed")
+            }
+        }
+    }
+#endif
+
+/// The hidden commands of an outside runner, for `kinhin`'s `main`.
+public enum OutsideRunnerCommand {
+    public static let command = "__outside-runner"
+
+    /// Runs the helper for the instance in the directory named by `arguments`; the result is the exit status.
+    public static func run(_ arguments: [String]) async -> Int32 {
+        #if canImport(Darwin)
+            do {
+                guard arguments.count == 1 else { throw OutsideRunnerRequest.Refused(what: "a start by hand") }
+                // At most a name and a credential.
+                let input = try FileHandle.standardInput.read(upToCount: 16 * 1024) ?? Data()
+                let helper = try OutsideRunnerHelper(
+                    directory: URL(fileURLWithPath: arguments[0], isDirectory: true), input: input,
+                    cli: try OutsideRunner.Launcher.currentCLI())
+                try await helper.run()
+                return 0
+            } catch {
+                Log.error("outside-runner", error.localizedDescription)
+                return 1
+            }
+        #else
+            return 1
+        #endif
+    }
+}

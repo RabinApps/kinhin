@@ -32,6 +32,27 @@ extension BitbucketForge: ForgeWithGuestJobs {
             """
     }
 
+    private static let stepMessages = ["Executing step.", "Completing step with result ", "Finished executing step."]
+
+    /// Picks the lines `guestJobsScript` greps for. The log is searched as bytes: it can be long, and a step may have
+    /// written anything into it.
+    func guestJobs(fromLog log: Data, timeZone: TimeZone) -> GuestJobs? {
+        let lines = log.split(separator: UInt8(ascii: "\n")).filter { line in
+            guard line.first == UInt8(ascii: "["), let close = line.firstIndex(of: UInt8(ascii: "]")) else {
+                return false
+            }
+            let message = line[close...].dropFirst(2)
+            return Self.stepMessages.contains { message.starts(with: $0.utf8) }
+        }
+        let offset = DateFormatter()
+        offset.locale = Locale(identifier: "en_US_POSIX")
+        offset.timeZone = timeZone
+        offset.dateFormat = "Z"
+        let picked = lines.suffix(60).map { String(decoding: $0.prefix(200), as: UTF8.self) }
+        return guestJobs(
+            from: ([offset.string(from: Date()), Self.logHeader] + picked).joined(separator: "\n"))
+    }
+
     func guestJobs(from output: String) -> GuestJobs? {
         let lines = output.split(whereSeparator: \.isNewline).map(String.init)
         guard let offset = lines.first, lines.contains(Self.logHeader) else { return nil }

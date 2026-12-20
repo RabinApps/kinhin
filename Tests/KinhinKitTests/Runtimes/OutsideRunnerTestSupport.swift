@@ -1,0 +1,68 @@
+import Foundation
+import XCTest
+
+@testable import KinhinKit
+
+/// One outside runner's directory in a scratch folder whose path has a space, as kinhin's support folder has.
+struct OutsideRunnerScratch {
+    static let uuid = "0b0a5c1e-3c1d-4b57-9d43-0a4f6f0d1a13"
+    static let secret = "FAKE-oauth-secret-0123456789"
+    static let bundle =
+        "{0b0a5c1e-3c1d-4b57-9d43-0a4f6f0d1a11}|{0b0a5c1e-3c1d-4b57-9d43-0a4f6f0d1a12}|{\(uuid)}|client-1|\(secret)"
+
+    let top: URL
+    let base: URL
+    let spec: OutsideRunner.Spec
+    let layout: OutsideRunnerLayout
+    var program: URL { top.appendingPathComponent("program", isDirectory: true) }
+    var shares: OutsideRunnerShares { OutsideRunnerShares(layout: layout, runnerFolder: Self.uuid) }
+
+    init(diskGB: Int? = nil, tartPath: String? = nil, bootTimeout: Int = 30) throws {
+        let name = "kinhin-or-tests-\(UUID().uuidString)"
+        top = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        base = top.appendingPathComponent("outside runners", isDirectory: true)
+        spec = OutsideRunner.Spec(
+            id: "kinhin-or-test", image: "base-image", cpu: 3, memoryMB: 4096, diskGB: diskGB, tartPath: tartPath,
+            bootTimeout: bootTimeout, program: top.appendingPathComponent("program").path)
+        try OutsideRunner.prepare(spec, in: base)
+        layout = try OutsideRunnerLayout(directory: OutsideRunner.directory(for: spec.id, in: base))
+    }
+
+    /// What the runner does at the start of each step.
+    func makeStepFolders() throws {
+        for name in OutsideRunnerRequest.shareNames {
+            let folder = shares.runnerWork.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+    }
+
+    func share(_ name: String) -> OutsideRunnerRequest.Share {
+        .init(name: name, path: "\(layout.linkedWork.path)/\(Self.uuid)/\(name)")
+    }
+
+    /// The `kinhin` built beside the tests; they are skipped where it was not.
+    static func cli() throws -> URL {
+        let cli = Bundle(for: OutsideRunnerRequestTests.self).bundleURL.deletingLastPathComponent()
+            .appendingPathComponent("kinhin")
+        guard FileManager.default.isExecutableFile(atPath: cli.path) else { throw XCTSkip("kinhin is not built") }
+        return cli.resolvingSymlinksInPath()
+    }
+
+    func remove() {
+        layout.removeLink()
+        // Scratch; a leftover is harmless.
+        try? FileManager.default.removeItem(at: top)
+    }
+}
+
+/// Collects what a command printed.
+final class CollectedOutput: OutsideRunnerOutput {
+    private let data = Locked<[UInt8: Data]>([:])
+    func write(_ chunk: Data, to stream: OutsideRunnerFrame.Stream) {
+        data.withLock { $0[stream.rawValue, default: Data()].append(chunk) }
+    }
+    var stdout: Data { data.withLock { $0[1] ?? Data() } }
+    var stderr: Data { data.withLock { $0[2] ?? Data() } }
+    var text: String { String(decoding: stdout, as: UTF8.self) }
+}

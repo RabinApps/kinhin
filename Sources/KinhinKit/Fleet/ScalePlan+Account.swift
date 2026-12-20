@@ -126,7 +126,8 @@ extension ScalePlan {
         }
         let queued = input.attached.intersection(demand.keys)
         guard !queued.isEmpty else {
-            return ForgeDemand.assignAccount(demand: [:], active: all, attached: input.attached)
+            return ForgeDemand.assignAccount(
+                demand: [:], active: all, attached: input.accounts(servedBy: key.runtime, image: key.image))
         }
         let jobsPerInstance = input.jobsPerInstance(key)
         let covered = here.mapValues { $0 * jobsPerInstance }
@@ -167,7 +168,7 @@ extension ScalePlan {
                 onRuntime[account, default: 0] += 1
             }
         }
-        var attached = input.attached
+        var attached = input.accounts(servedBy: runtime, image: member?.image ?? "")
         let narrowed = attached.intersection(input.demand.filter { ($0.value[runtime] ?? 0) > 0 }.keys)
         let queuedHere = !narrowed.isEmpty
         if queuedHere { attached = narrowed }

@@ -98,6 +98,9 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     public var memoryGB: Int?
     /// The `isolation:` mode the instance was built with (see `FleetEngine+Isolation`). Nil on older records.
     public var isolation: String?
+    /// Its runner stays on this Mac and gets a fresh VM, under this id, for each step (`OutsideRunner`): between steps no
+    /// such VM exists. Nil on every other record.
+    public var outsideRunner: Bool?
     /// How many runners the instance registers. Nil on older records and adopted instances.
     public var runners: Int?
     /// What `tart_softnet`, `runner_sandbox` and `runner_user_sudo` came to for this instance: booted behind Softnet,

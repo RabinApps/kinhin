@@ -177,7 +177,8 @@ public struct FleetConfig: Sendable {
                 lines += ["    - pattern: \"\(account.scope)\"", "      runtime: host", "      consent: true"]
             }
         }
-        // `strict` (the default) refuses Docker on a Mac, and Bitbucket on every runtime: its jobs would only wait.
+        // `strict` (the default) refuses Docker on a Mac, and Bitbucket on all but macOS Tart VMs, which
+        // `BitbucketStrictTests` covers: its jobs would only wait.
         let refused = (runtime == .docker && !E2E.linuxHost) || accounts.contains { $0.forge == "bitbucket" }
         if refused || E2E.sharedIsolation, !extra.split(separator: "\n").contains(where: { $0.hasPrefix("isolation:") })
         {

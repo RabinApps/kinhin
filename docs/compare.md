@@ -26,7 +26,7 @@ the right pick depends on what you already run and how many machines you have.
 
 | Tool                              | What it is                                                                | Forges                                                                                                         | Autoscaling                                                  | Hosts                                   | License        |
 | --------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------- | -------------- |
-| **kinhin**                        | Menu bar app, CLI and daemon that autoscales ephemeral runners on one Mac | GitHub, GitLab CE, Gitea, Forgejo, Azure DevOps Services, Buildkite, Bitbucket Pipelines (needs `isolation: shared`) | Yes, from the queue, capped by the Mac's cores, RAM and disk | One Mac                                 | Apache-2.0     |
+| **kinhin**                        | Menu bar app, CLI and daemon that autoscales ephemeral runners on one Mac | GitHub, GitLab CE, Gitea, Forgejo, Azure DevOps Services, Buildkite, Bitbucket Pipelines (needs `isolation: shared` except in macOS VMs) | Yes, from the queue, capped by the Mac's cores, RAM and disk | One Mac                                 | Apache-2.0     |
 | **runscaler**                     | Command line autoscaler for Docker containers or Tart macOS VMs           | GitHub                                                                                                         | Yes, on GitHub's runner scale set API, scales from zero      | One host                                | MIT            |
 | **Cilicon**                       | macOS app that runs ephemeral Tart-format VMs                             | GitHub Actions, Buildkite, GitLab Runner, custom scripts                                                       | No documented queue-based scaling                            | One Mac                                 | MIT            |
 | **Tartelet**                      | macOS app that runs ephemeral Tart VMs as runners                         | GitHub                                                                                                         | Runs up to two runners                                       | One Mac                                 | MIT            |
@@ -245,7 +245,7 @@ An honest summary, with the roadmap for what is planned:
   [Warm pool](scaling.md#warm-pool).
 - **Seven forges** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Pipelines are supported
   and live-tested. GitHub has run on Tart macOS VMs and apple/container only. Azure DevOps and Buildkite have had far
-  fewer runs, on apple/container only, and Bitbucket on Docker and apple/container, under `isolation: shared` only. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
+  fewer runs, on apple/container only, and Bitbucket on Docker and apple/container under `isolation: shared`, and on Tart macOS VMs under `strict`. See [what has been tested](forges.md#what-has-been-tested) and the [beta roadmap](beta-roadmap.md).
 - **The in-app updater is not exercised yet**, and there is no soak-test result.
 - **No commercial support or SLA.** One maintainer.
 

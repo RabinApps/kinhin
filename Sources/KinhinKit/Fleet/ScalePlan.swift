@@ -83,6 +83,9 @@ struct ScalePlan: Equatable {
         var borrow: Borrow?
         /// Named container pools that may start nothing this pass (their image is not built; see `exclude`).
         var unavailableContainerPools: Set<String> = []
+        /// The accounts whose runners stay outside the guest (`OutsideRunner`), each with the Tart images ("" = the base
+        /// image) it may not use: they claim no warm instance, and start on Tart alone (`ScalePlan+OutsideRunners`).
+        var outsideRunners: [String: Set<String>] = [:]
         /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
         /// demand it gets the next instance ahead of the runtime with the most unmet demand, the first listed first.
         var priorityPools: [RuntimeID] = []
@@ -180,7 +183,8 @@ struct ScalePlan: Equatable {
         let fresh = warm.filter { !stale.contains($0.id) }
         // A Tart slot binds the oldest fresh warm instance of its own image, if there is one.
         var claimed = Set<String>()
-        for index in plan.slots.indices where plan.slots[index].runtime == .tart {
+        for index in plan.slots.indices
+        where plan.slots[index].runtime == .tart && input.outsideRunners[plan.slots[index].account] == nil {
             let image = plan.slots[index].image ?? ""
             guard let match = fresh.first(where: { ($0.image ?? "") == image && !claimed.contains($0.id) })
             else { continue }

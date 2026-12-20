@@ -98,7 +98,8 @@ containers on a shared Linux kernel. kinhin can use either.
 
 - One runner per VM by default. `runners_per_vm` above 1 is weaker: several
   runners share a macOS VM (see below).
-- One job per runner.
+- One job per runner. A Bitbucket runner can take another, in a fresh VM
+  ([details](../isolation.md#how-strict-serves-bitbucket)).
 - Tart VMs must use Softnet. They reach only DNS and DHCP on this Mac.
 - No shared toolchain cache.
 - Linux containers drop capabilities, and Docker sets `no-new-privileges`. Some kernel features are

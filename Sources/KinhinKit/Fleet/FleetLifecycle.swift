@@ -276,14 +276,10 @@ extension FleetEngine {
             try Task.checkCancellation()
             let registrationRoute = route(forRecord: id)
             updateRecord(id) { stampRunnerSettings(&$0, route: registrationRoute) }
-            let script = try await recordRuntime.registrationScript(
-                forge: forge, token: token, runnerTokens: runnerTokens, name: id,
-                runnerCount: runnerCount, route: registrationRoute,
-                labels: labels
-            )
-            result = try await timed(.registration, id: id) {
-                try await recordRuntime.execRegistration(id, ip: ip, script, timeout: 600)
-            }
+            result = try await register(
+                id: id, ip: ip, on: recordRuntime, forge: forge, route: registrationRoute,
+                with: RegistrationMaterial(
+                    token: token, runnerTokens: runnerTokens, runnerCount: runnerCount, labels: labels))
             try Task.checkCancellation()
             // A script that failed for another reason says nothing about the server.
             if result.succeeded || result.stderr.contains(RunnerBootstrap.oneJobRefusedNote) {

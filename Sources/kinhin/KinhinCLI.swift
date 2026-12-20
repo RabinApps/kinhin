@@ -25,7 +25,13 @@ struct KinhinCLI {
             printError("kinhin: \(SandboxDetach.exec(Array(args.dropFirst(SandboxDetach.arguments.count))))")
             exit(98)
         }
+        // Run by kinhin itself, never typed: the helper of a runner that stays outside its VM, and that runner's `tart`
+        // and `sshpass`, which are in a sandbox where no config can be read (docs: `OutsideRunner`).
+        if args.first == OutsideRunnerRelay.command { exit(OutsideRunnerRelay.run(Array(args.dropFirst()))) }
         ProcessHardening.markRestricted()
+        if args.first == OutsideRunnerCommand.command {
+            exit(await OutsideRunnerCommand.run(Array(args.dropFirst())))
+        }
 
         // Headless Keychain re-check: parents use it to tell Always Allow
         // from a one-time Allow (a new process shares no prompt grant).

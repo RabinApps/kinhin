@@ -13,7 +13,9 @@ final class AccountIsolationEditTests: XCTestCase {
         return url
     }
 
+    /// `strict` cannot serve Bitbucket with a Linux image only.
     private let yaml = """
+        base_image: ghcr.io/cirruslabs/ubuntu:latest
         accounts:
           - name: team
             forge: bitbucket

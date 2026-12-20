@@ -9,7 +9,7 @@ kinhin turns an Apple Silicon Mac into an autoscaling pool of ephemeral self-hos
 container per job, deleted afterwards. This skill covers install and first run.
 
 **Beta status (tell the user):** GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite and Bitbucket Cloud are supported. Gitea, Forgejo and GitLab CE have run real jobs on
-every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container, with `isolation: shared` only. Findings are welcome as GitHub issues ("Forge report").
+every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps and Buildkite on apple/container; Bitbucket on Docker and apple/container with `isolation: shared`, and on Tart macOS VMs under `strict`. Findings are welcome as GitHub issues ("Forge report").
 
 ## Requirements
 

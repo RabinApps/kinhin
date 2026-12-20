@@ -408,7 +408,8 @@ public struct DoctorReportBuilder: Sendable {
             hostScopeRefused: HostScopeRecord.refusedAccounts(
                 config: parsed, in: oneJobDirectory ?? OneJobEnforcement.directory),
             softnetRunsAsRoot: softnetRunsAsRoot, tartHasRules: tartHasRules, containerHasVMInit: containerHasVMInit,
-            runtimeAdvisories: (resolvedVersions?.warnings ?? []) + [resolvedKernel?.warning].compactMap { $0 })
+            runtimeAdvisories: (resolvedVersions?.warnings ?? []) + [resolvedKernel?.warning].compactMap { $0 },
+            outsideAgentMissing: Self.outsideAgentMissing(config: parsed))
 
         // Network: only when asked (`--check-tokens`); nil means "not checked".
         let tokenChecks: [DoctorReport.TokenCheck]? =

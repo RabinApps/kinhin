@@ -179,7 +179,8 @@ of them together (every container pool's counted) must fit in `max_runners`.
 Apple's limit of two macOS VMs per Mac covers idle runners too, so the `min_idle` values of macOS Tart images (the
 top-level image and every `images:` entry, unless their `base_image` is a curated Linux image) must add up to 2 or
 less; the loader rejects more. On most Macs `runtimes.budget` gives Tart a `pool_cap` of 2 as well. [Task](tasks.md#sharing-the-mac-with-ci)
-VMs share the limit, and the fleet gives an idle runner up to a waiting task.
+VMs share the limit, and the fleet gives an idle runner up to a waiting task. A Bitbucket runner under `strict` holds a slot all
+the time, also between steps, when `tart list` shows no VM ([why](forges/bitbucket.md#what-is-different)).
 
 That limit is the trade-off. With one idle runner for `macos-27` and one for `macos-27-xcode`, both macOS slots are
 taken by idle runners:
@@ -251,6 +252,7 @@ stays cold, or the other way round.
 - A named image that was never prepared gets no warm VMs. Its `warm_pool` is skipped, with a log line, until it exists. Kinhin reads `tart list` at most once a minute, so an
   image prepared while the fleet runs starts its warm pool within a minute.
 - The base `warm_pool` and every entry's `warm_pool` together must fit in `max_runners`.
+- Bitbucket accounts under `isolation: strict` do not use warm VMs.
 - A warm VM older than `warm_max_age_minutes` (default 60) is recycled, and so is one whose pool is turned off or whose
   `images:` entry was removed. After a restart, warm VMs are re-checked rather
   than trusted.

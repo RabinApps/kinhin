@@ -82,6 +82,7 @@ extension FleetEngine {
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())
             adopted.runtime = owner.rawValue
             adopted.isolation = Self.adoptedStamp(config: config)
+            if owner == .tart, tartRuntime?.isOutsideInstance(name) == true { adopted.outsideRunner = true }
             kept.append(adopted)
         }
 
@@ -337,7 +338,8 @@ extension FleetEngine {
                 }
                 return []
             }
-            let placed = await placeGeneralJobs(queued, routerState: routerState)
+            let placed = await placeGeneralJobs(
+                queued, accounts: ordered.map(\.account), routerState: routerState)
             demand.imageNotices.formUnion(placed.notices)
             for (index, forge) in ordered.enumerated() where !refused.contains(forge.account) {
                 guard case .answered = answers[index] else { continue }
@@ -566,7 +568,9 @@ extension FleetEngine {
         await publishHostScopeRefusals()
         // A `min_runners` or floor top-up can still name an account that pool may not serve.
         let allowed = plan.slots.filter {
-            strictRefusal(runtime: $0.runtime, pool: $0.pool, account: $0.account.isEmpty ? nil : $0.account) == nil
+            strictRefusal(
+                runtime: $0.runtime, pool: $0.pool, image: $0.image, account: $0.account.isEmpty ? nil : $0.account)
+                == nil
                 && !($0.runtime == .host && refusesHost(account: $0.account))
         }
         var slots = await admitIdleTopUps(allowed)
@@ -580,11 +584,13 @@ extension FleetEngine {
         var diskPressureMessage: String?
         diskHold.withLock { $0 = false }
         if slots.contains(where: { $0.runtime != .host && $0.claim == nil }) {
-            let listed = slots.contains { $0.image != nil } ? await listedTartVMs() : []
+            let idleOutside = store.all.contains { $0.outsideRunner == true }
+            let listed = idleOutside || slots.contains { $0.image != nil } ? await listedTartVMs() : []
             // The listing above suspends: pressure that started during it must still hold the spawns.
             holdUnderPressure()
             let admission = ScalePlan.admitByDisk(
-                slots, freeDiskGB: hostProbe().freeDiskGB, reserveGB: config.reserve.diskGB,
+                slots, freeDiskGB: hostProbe().freeDiskGB - unclonedOutsideDiskGB(listed: listed),
+                reserveGB: config.reserve.diskGB,
                 diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) })
             slots = admission.admitted
             if let blocked = admission.blocked {

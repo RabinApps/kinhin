@@ -5,8 +5,16 @@ import Foundation
 extension FleetEngine {
     /// Why an instance of `runtime` (and named container pool `pool`) may not be started for `account`; nil when it
     /// may. `account` nil takes the strictest of all accounts.
-    func strictRefusal(runtime: RuntimeID, pool: String?, account: String?) -> StrictRefusal? {
+    func strictRefusal(
+        runtime: RuntimeID, pool: String?, image: String? = nil, account: String?
+    ) -> StrictRefusal? {
         if let refusal = strictForgeRefusal(account: account) { return refusal }
+        if let account, config.needsOutsideRunner(account: account) {
+            if runtime == .tart, outsideRefusedImages(account: account).contains(image ?? "") {
+                return .outsideRunnerOnLinuxVM
+            }
+            return .outsideRunner(on: runtime)
+        }
         guard Self.requiredMode(config: config, account: account) == .strict else { return nil }
         switch runtime {
         case .docker: return (runtimesByRuntime[.docker] as? DockerRuntime)?.strictRefusal
@@ -25,10 +33,25 @@ extension FleetEngine {
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
         if let refusal = config.strictForgeRefusal(account: account) { return refusal }
+        if config.needsOutsideRunner(account: account) {
+            return config.outsideRunnerRefusal(account: account, linuxImages: linuxTartImages)
+        }
         guard forges[account]?.runnersLimitedToOneJob == false,
             Self.requiredMode(config: config, account: account) == .strict
         else { return nil }
         return .oneJobServer
+    }
+
+    /// The Tart images Tart said are Linux ("" = the base image).
+    private var linuxTartImages: Set<String> { Set(guestKinds.withLock { $0 }.filter { !$0.value }.keys) }
+
+    private func outsideRefusedImages(account: String) -> Set<String> {
+        config.outsideRefusedImages(account: account, linuxImages: linuxTartImages)
+    }
+
+    /// Whether no account may use an ordinary VM, so a warm one has nobody to serve.
+    var everyAccountNeedsOutsideRunner: Bool {
+        !config.accounts.isEmpty && config.outsideRunnerAccounts.count == config.accounts.count
     }
 
     /// Takes the queued jobs and `min_idle` floors that only a refused pool could serve out of `input`.
@@ -37,7 +60,9 @@ extension FleetEngine {
         let accounts = config.accounts.map(\.name)
         excludeRefusedForges(from: &input)
         for account in Set(accounts).union(input.demand.keys) {
-            if refusesHost(account: account) { input.demand[account]?[.host] = nil }
+            if refusesHost(account: account) || strictRefusal(runtime: .host, pool: nil, account: account) != nil {
+                input.demand[account]?[.host] = nil
+            }
             if strictRefusal(runtime: .docker, pool: nil, account: account) != nil {
                 input.demand[account]?[.docker] = nil
             }
@@ -48,17 +73,36 @@ extension FleetEngine {
                 input.exclude(containerPool: name, account: account)
             }
         }
+        excludeOutsideRunners(from: &input)
         // A floor names no account: it goes only when no account may use the pool.
         input.minIdle = input.minIdle.filter { key, _ in
             let pool = key.pool.isEmpty ? nil : key.pool
             return accounts.isEmpty
-                || accounts.contains { strictRefusal(runtime: key.runtime, pool: pool, account: $0) == nil }
+                || accounts.contains {
+                    strictRefusal(runtime: key.runtime, pool: pool, image: key.image, account: $0) == nil
+                }
         }
         let closed = pools.filter { name in
             !accounts.isEmpty
                 && accounts.allSatisfy { strictRefusal(runtime: .appleContainer, pool: name, account: $0) != nil }
         }
         input.unavailableContainerPools.formUnion(closed)
+    }
+
+    /// Tells the plan which accounts use no ordinary VM, and takes their jobs for a Linux image out of the demand.
+    private func excludeOutsideRunners(from input: inout ScalePlan.Input) {
+        let accounts = config.outsideRunnerAccounts
+        guard !accounts.isEmpty else { return }
+        for account in accounts {
+            let refused = outsideRefusedImages(account: account)
+            input.outsideRunners[account] = refused
+            for image in refused { input.exclude(tartImage: image, account: account) }
+        }
+        if everyAccountNeedsOutsideRunner {
+            input.warmPool = [:]
+            // A `min_runners` top-up starts on the default runtime, where none of them could register.
+            if input.existingPools.contains(.tart) { input.defaultRuntime = .tart }
+        }
     }
 
     /// Takes refused accounts out of the candidates for a new instance, `min_runners` top-ups included. Their queued

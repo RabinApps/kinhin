@@ -70,6 +70,11 @@ extension FleetEngine {
     /// runner serves an account whose forge `strict` refuses, and no host runner one that covers many repositories.
     func satisfiesIsolation(_ record: VMRecord, account: String?) -> Bool {
         if strictForgeRefusal(account: account) != nil { return false }
+        if record.outsideRunner == true {
+            guard servesOutside(record, account: account) else { return false }
+        } else if config.needsOutsideRunner(account: account) || (account == nil && everyAccountNeedsOutsideRunner) {
+            return false
+        }
         if record.runtimeID == .host { return !refusesHost(account: account) }
         let required = Self.requiredMode(config: config, account: account)
         guard Self.strictness(Self.builtMode(record)) >= Self.strictness(required) else { return false }
@@ -82,7 +87,9 @@ extension FleetEngine {
         }
         // Built from a pool `strict` now refuses (by an earlier kinhin, say): no new job goes to it.
         let runtime = record.runtimeID ?? .tart
-        guard strictRefusal(runtime: runtime, pool: record.pool, account: account) == nil else { return false }
+        guard strictRefusal(runtime: runtime, pool: record.pool, image: record.image, account: account) == nil else {
+            return false
+        }
         return meetsSettings(record)
     }
 
@@ -134,14 +141,18 @@ extension FleetEngine {
     /// Reads which Tart images run macOS, when several `strict` runners may share a VM. Read again every pass, since an
     /// image can be rebuilt from another base under the same name.
     func refreshGuestKinds() async {
-        guard config.asksStrictToShare, config.tartEnabled, config.strictRunnersPerVMInForce > 1 else { return }
+        let shares = config.asksStrictToShare && config.strictRunnersPerVMInForce > 1
+        guard config.tartEnabled, shares || !config.outsideRunnerAccounts.isEmpty else { return }
         for image in tartImages.sorted() { await readGuestKind(of: image) }
     }
 
     /// `readGuestKind` for the image of an instance about to start, unless it is known or makes no difference.
     func readGuestKindIfNeeded(of record: VMRecord) async {
         let image = record.image ?? ""
-        guard record.runtimeID == .tart, config.asksStrictToShare, guestKinds.withLock({ $0[image] }) == nil else {
+        guard record.runtimeID == .tart,
+            config.asksStrictToShare || config.needsOutsideRunner(account: record.platform),
+            guestKinds.withLock({ $0[image] }) == nil
+        else {
             return
         }
         await readGuestKind(of: image)
@@ -189,7 +200,9 @@ extension FleetEngine {
         // Only a macOS Tart guest is shared between `strict` runners; a container is already one per job.
         let runners = runnersPerInstance(record.runtimeID ?? .tart, image: record.image)
         let policy = IsolationPolicy.make(mode, explicit: false, strictRunnersPerVM: runners)
-        record.runners = policy.effectiveRunnersPerVM(runners)
+        record.outsideRunner =
+            record.runtimeID == .tart && config.needsOutsideRunner(account: record.platform) ? true : nil
+        record.runners = record.outsideRunner == true ? 1 : policy.effectiveRunnersPerVM(runners)
         record.softnet = record.runtimeID == .tart && policy.effectiveSoftnet(config.tartSoftnet)
         stampRunnerSettings(&record, route: RepoRoute.from(config: config, isolation: policy))
     }

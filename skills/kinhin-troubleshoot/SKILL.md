@@ -49,7 +49,7 @@ description: Diagnose kinhin problems - jobs queued but no VMs, runner never reg
 - Read-only commands first. Do not run `cleanup --yes`, `stop` or reinstall steps without telling the user what they
   remove.
 - Never ask the user to paste a token into chat. Point them to `kinhin auth set`.
-- If Bitbucket steps fail at once or no runner starts, check `isolation: shared` and `min_runners: 1` with `max_runners: 2`.
+- If Bitbucket steps fail at once or no runner starts, check `min_runners: 1` with `max_runners: 2`. Under `strict` only macOS Tart VMs serve Bitbucket: check `kinhin doctor` for a missing runner (`kinhin setup repair host-agent`) and that the step asks for `macos` and has no `image:`. Other runtimes need `isolation: shared`.
 - For a forge (GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps Services, Buildkite, Bitbucket Cloud) that misbehaves, ask for a "Forge report" issue with `kinhin doctor --bundle`.
 - If the symptom is not listed, run `kinhin help` for the current commands and read the troubleshooting guide.
 

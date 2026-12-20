@@ -19,10 +19,7 @@ extension FleetEngine {
         else { return .finished(nil) }
         let jobs: GuestJobs
         do {
-            let runners = Self.runnerNames(for: id, count: runnerCount(of: id))
-            let result = try await runtime(for: record).execRegistration(
-                id, ip: record.ip, forge.guestJobsScript(runners: runners), timeout: 30)
-            guard result.succeeded, let read = forge.guestJobs(from: result.stdout) else {
+            guard let read = try await readGuestJobs(of: record, forge: forge) else {
                 Log.warn(id, "no runner log to read; treating its job as done")
                 return .finished(nil)
             }

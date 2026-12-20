@@ -44,6 +44,8 @@ struct TartRuntime: Runtime {
     var cacheLayers = ToolchainCacheLayers()
     /// Instances provisioned under `isolation: strict`, whose SSH host key must be pinned.
     private let strictInstances = Locked<Set<String>>([])
+    /// The instances whose runner stays on this Mac (`TartRuntime+OutsideRunner`).
+    let outside: any OutsideRunning
 
     /// Cache envs to export in registration scripts when the route mounts
     /// the shared cache, from the toolchains baked into the route's image.
@@ -62,8 +64,10 @@ struct TartRuntime: Runtime {
         sshRetryInterval: Duration = .seconds(1), sshProbeInterval: Duration = .milliseconds(500),
         sshProbeGrace: TimeInterval = TartRuntime.defaultSSHProbeGrace,
         hostKeyWindow: TimeInterval = GuestHostKeyPinning.defaultWindow, hostKeyInterval: Duration = .seconds(2),
-        cacheLayers: ToolchainCacheLayers = ToolchainCacheLayers()
+        cacheLayers: ToolchainCacheLayers = ToolchainCacheLayers(),
+        outside: any OutsideRunning = LiveOutsideRunners()
     ) {
+        self.outside = outside
         self.cacheLayers = cacheLayers
         self.tart = tart
         self.bootTimeout = bootTimeout
@@ -103,6 +107,7 @@ struct TartRuntime: Runtime {
     }
 
     func provision(id: String, route: RepoRoute) async throws {
+        if route.outsideRunner { return try await provisionOutside(id: id, route: route) }
         if route.isolation.mode == .strict { requireVerifiedConnections(to: id) }
         // A failed list must not read as "no VMs": cloning over an existing
         // one would fail later with a far less useful error.
@@ -170,6 +175,7 @@ struct TartRuntime: Runtime {
     }
 
     func awaitReady(id: String, timeout: TimeInterval) async throws -> String? {
+        if isOutsideInstance(id) { return nil }
         let ip = try await tart.ip(of: id, timeout: timeout)
         // Before any SSH: give this VM its own host key and learn it over the
         // guest agent, so the registration script (runner tokens) only reaches
@@ -185,6 +191,10 @@ struct TartRuntime: Runtime {
     func execRegistration(_ id: String, ip: String?, _ script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
+        // Never a guest script on this Mac, nor in a VM that belongs to the helper.
+        if isOutsideInstance(id) {
+            throw TartError.outsideRunnerUnavailable(vm: id, reason: "no script can run in it")
+        }
         guard let ip, !ip.isEmpty else {
             throw TartError.ipNotFound(vm: id)
         }
@@ -238,6 +248,7 @@ struct TartRuntime: Runtime {
         _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws {
+        if isOutsideInstance(id) { throw StepLogStreamError.unsupported }
         guard let ip, !ip.isEmpty else { throw TartError.ipNotFound(vm: id) }
         _ = try await ssh.stream(vm: id, user: "admin", ip: ip, script: script, timeout: timeout, onOutput: onOutput)
     }
@@ -250,10 +261,13 @@ struct TartRuntime: Runtime {
     }
 
     func existingInstanceIDs() async throws -> [String] {
-        try await tart.list().map(\.name)
+        let outsideIDs = try outside.existingIDs()
+        let listed = try await tart.list().map(\.name)
+        return listed + Set(outsideIDs).subtracting(listed).sorted()
     }
 
     func state(id: String) async throws -> InstanceState {
+        if isOutsideInstance(id) { return outsideState(id) }
         guard let vm = try await tart.list().first(where: { $0.name == id }) else { return .gone }
         return vm.status.lowercased() == "running" ? .running : .stopped
     }
@@ -263,6 +277,7 @@ struct TartRuntime: Runtime {
         let listed = Dictionary(try await tart.list().map { ($0.name, $0.status) }) { first, _ in first }
         return Dictionary(
             ids.map { id in
+                if isOutsideInstance(id) { return (id, outsideState(id)) }
                 guard let status = listed[id] else { return (id, InstanceState.gone) }
                 return (id, status.lowercased() == "running" ? .running : .stopped)
             }
@@ -273,6 +288,9 @@ struct TartRuntime: Runtime {
         forge: Forge, token: String, runnerTokens: [String: String], name: String,
         runnerCount: Int, route: RepoRoute, labels: [String]?
     ) async throws -> String {
+        if route.outsideRunner {
+            throw TartError.outsideRunnerUnavailable(vm: name, reason: "no script registers it")
+        }
         // Opt-in shared cache: point the selected ecosystems' caches at the
         // mounted host share so per-job installs reuse warm downloads. The
         // env prefix is prepended to whichever registration script the forge
@@ -301,26 +319,30 @@ struct TartRuntime: Runtime {
     }
 
     func teardown(id: String) async throws {
-        try await teardownVM(id)
+        await ssh.forgetHostKey(vm: id)
+        softnetRequired.withLock { _ = $0.remove(id) }
+        if isOutsideInstance(id) {
+            try await outside.remove(id: id, tart: tart)
+        } else {
+            try await Self.removeVM(id, tart: tart)
+        }
         // Only once the VM is gone: a layer a live guest still has mounted must not be pulled out from under it.
         await cacheLayers.discard(id: id)
     }
 
-    private func teardownVM(_ id: String) async throws {
+    static func removeVM(_ id: String, tart: any TartControlling) async throws {
         // Idempotent without a `tart list` round trip: stop then delete, and a
         // VM that is already gone (double deletes from racing lifecycle
         // paths) is success, not a warning. A failed stop is only logged (the
         // delete below usually still works); a failed delete throws so the
         // caller keeps the record instead of losing track of the disk; so does
         // cancellation, since the VM may still exist.
-        await ssh.forgetHostKey(vm: id)
-        softnetRequired.withLock { _ = $0.remove(id) }
         do {
             try await tart.stop(name: id)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            if Self.vmIsGone(error) { return }
+            if vmIsGone(error) { return }
             Log.warn(id, "stopping VM failed: \(error.localizedDescription)")
         }
         do {
@@ -328,7 +350,7 @@ struct TartRuntime: Runtime {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            if Self.vmIsGone(error) { return }
+            if vmIsGone(error) { return }
             Log.warn(id, "deleting VM failed: \(error.localizedDescription)")
             throw error
         }

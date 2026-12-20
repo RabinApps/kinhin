@@ -19,7 +19,7 @@ its job finishes.
 | GitLab CE           | ✅ supported | gitlab-runner  | project or group path (`group/sub/proj`)               |
 | Azure Pipelines     | ✅ supported | azure agent    | agent pool name, `instance` is the organization URL; scaling from zero needs a [placeholder agent](forges/azuredevops.md#empty-pools) |
 | Buildkite           | ✅ supported | buildkite-agent | `org/cluster`                                         |
-| Bitbucket Pipelines | ✅ supported with `isolation: shared` | bitbucket runner | workspace or `workspace/repo`; needs [`min_runners: 1`](forges/bitbucket.md#keep-a-runner-online) |
+| Bitbucket Pipelines | ✅ supported | bitbucket runner | workspace or `workspace/repo`; needs [`min_runners: 1`](forges/bitbucket.md#keep-a-runner-online), and `isolation: shared` except for macOS VMs |
 
 ## What has been tested
 
@@ -38,12 +38,13 @@ apple/container ([what it covered](#bitbucket-pipelines)).
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | Azure Pipelines       | Azure DevOps Services            | apple/container                                                    |
 | Buildkite             | buildkite.com                    | apple/container                                                    |
-| Bitbucket Pipelines   | Bitbucket Cloud                  | Docker, `isolation: shared` only                                   |
+| Bitbucket Pipelines   | Bitbucket Cloud                  | Docker and apple/container, `isolation: shared`; Tart macOS VMs, `isolation: strict` |
 
 Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
 cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
 runs above, except Azure Pipelines, Buildkite and Bitbucket, are from before `strict` existed, so they do not cover the
-default. `strict` starts no runner for Bitbucket. The other two have run under `strict` on apple/container. Under `strict`, Gitea, Forgejo 15 and
+default. Azure Pipelines and Buildkite have run under `strict` on apple/container. `strict` serves Bitbucket in macOS Tart VMs
+only, and has run there. Under `strict`, Gitea, Forgejo 15 and
 GitLab CE have run real jobs on Docker on a Linux host, before the last fixes to `strict`. On apple/container they
 have run only in a test build without the guest firewall ([status](e2e-testing.md#status)).
 
@@ -174,33 +175,41 @@ with `agents: { queue: kinhin }`.
 
 ### Bitbucket Pipelines
 
-Bitbucket Cloud only, so there is no `instance`. `isolation: strict`, the default, starts no runner for Bitbucket, because
-a job can read its runner's credential and take more steps with it ([why](isolation.md#forges-strict-refuses)). Set
-`isolation: shared` on the account, and serve only code you trust.
+Bitbucket Cloud only, so there is no `instance`. `isolation: strict`, the default, serves macOS jobs in Tart VMs: the runner
+and its credential stay on the Mac, and each step gets a fresh VM ([how it works](forges/bitbucket.md#how-strict-runs-a-step)).
+Linux VMs, containers and host routes need `isolation: shared` on the account, because a job there can read its runner's
+credential and take more steps with it ([why](isolation.md#forges-strict-refuses)). Use that only for code you trust.
 
 ```yaml
 accounts:
   - name: bitbucket
     forge: bitbucket
     scope: "your-workspace/your-repo" # or a workspace
-    isolation: shared # this account only; the others keep the default, strict
+    # isolation: shared # for anything but macOS VMs; this account only, the others keep the default, strict
 min_runners: 1 # Bitbucket fails a step at once when no runner is online
 max_runners: 2 # room for the next runner to start before the old one goes
 ```
+
+For `strict`, then run `kinhin setup repair host-agent`, which installs the Bitbucket runner and its JDK on the Mac, and
+`kinhin setup repair tart` if Tart or Softnet is missing.
 
 Token: a repository access token (or a workspace one, not tested) that can read repositories and pipelines, and read and
 write runners.
 
 A step selects the runner with `runs-on: [self.hosted, linux.shell]`, or `macos` in place of `linux.shell`. Bitbucket
 allows only lowercase letters, digits and dots in a label, so `kinhin-docker` becomes `kinhin.docker`. A Tart Linux pool
-needs a `linux` label ([how runners register](forges/bitbucket.md#registration-flow)).
+needs a `linux` label ([how runners register](forges/bitbucket.md#registration-flow)). Under `strict`, a step must not have an
+`image:`, or Bitbucket refuses the pipeline.
 
 - **Tested** (2026-12-19, Bitbucket Cloud, one repository, Docker and apple/container, `isolation: shared`): a job ran in a fresh container
   that was gone afterwards, with its runner. A failing job was reported failed and the next one still ran. With
   `min_runners: 1` and `max_runners: 2`, a runner stayed online until its replacement was. Pickup, completion and run time
   reached [telemetry](telemetry.md).
-- **Not tested:** Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account.
-- **Not available:** the default, `isolation: strict`, and Bitbucket Data Center.
+- **Tested under `isolation: strict`** (2026-12-20, macOS Tart VMs, one repository): two jobs in a row on one runner each ran in a fresh
+  VM, with no runner process in it and SSH on the Mac closed to it. A failing job was reported failed, the next one still ran, and
+  no VM was left.
+- **Not tested:** Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account.
+- **Not available:** `isolation: strict` outside macOS Tart VMs, and Bitbucket Data Center.
 
 Want another forge? Open a [feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
 

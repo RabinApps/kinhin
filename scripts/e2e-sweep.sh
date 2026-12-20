@@ -36,6 +36,14 @@ for dir in /tmp/ke2e-*; do
   fi
 done
 
+# After the daemons too: the helper of a runner outside its VM outlives them, and would start another VM.
+if pkill -f "__outside-runner /.*/ke2e-[a-z0-9]*/outside-runners/" 2>/dev/null; then
+  for _ in $(seq 1 60); do
+    pgrep -f "__outside-runner /.*/ke2e-[a-z0-9]*/outside-runners/" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+fi
+
 # After the daemons, which would register new runners, and before the sandboxes, whose logs name the runners they had.
 ledger="${KINHIN_E2E_LEDGER_DIR:-$HOME/Library/Caches/kinhin-e2e}"
 remote=0

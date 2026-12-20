@@ -87,7 +87,7 @@ extension DoctorReportBuilder {
         hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
         softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = [],
         hostScopeRefused: [String] = [], softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil,
-        containerHasVMInit: Bool? = nil, runtimeAdvisories: [String] = []
+        containerHasVMInit: Bool? = nil, runtimeAdvisories: [String] = [], outsideAgentMissing: String? = nil
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         let macHost = isMacOSHost ?? (HostOS.current == .macOS)
@@ -109,6 +109,10 @@ extension DoctorReportBuilder {
             fix = "brew upgrade openai/tools/tart (isolation: strict needs --net-softnet-block)"
         } else if containerHasVMInit == false, config.runnerIsolationModes.contains(.strict) {
             fix = "upgrade Apple container to 1.7 or later (isolation: strict needs it for its network firewall)"
+        }
+        if let outsideAgentMissing {
+            fix = fix ?? outsideAgentMissing
+            warnings.append("strict Bitbucket jobs wait: \(outsideAgentMissing)")
         }
         if required, installed, softnetRunsAsRoot == false {
             warnings.append(
@@ -178,7 +182,8 @@ extension DoctorReportBuilder {
             )
         }
         return DoctorReport.SecuritySection(
-            softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil && refused.isEmpty, fix: fix,
+            softnetEnabled: enabled, softnetInstalled: installed, ok: fix == nil && refused.allSatisfy(\.isPartial),
+            fix: fix,
             insecureHTTPAccounts: insecure, sharedCacheWritable: sharedCache, warnings: warnings,
             hostKeyUnpinned: hostKeyUnpinned, isolation: posture, softnetRequired: required)
     }
@@ -224,6 +229,16 @@ extension DoctorReportBuilder {
             // Not being able to ask is not evidence the binary is old; a boot would still fail closed.
             return nil
         }
+    }
+
+    /// What the runner of an account served from outside the guest lacks on this Mac; nil without such an account.
+    static func outsideAgentMissing(
+        config: KinhinConfig?, agentDirectory: URL = HostRuntime.defaultAgentDir
+    ) -> String? {
+        guard let config,
+            config.outsideRunnerAccounts.contains(where: { config.strictForgeRefusal(account: $0) == nil })
+        else { return nil }
+        return LiveOutsideRunners(agentDirectory: agentDirectory).missingAgent()
     }
 
     /// The `strict` accounts whose server cannot limit a runner to one job (`OneJobEnforcement`).

@@ -272,7 +272,13 @@ job waits. They are what [`strict` on Azure DevOps](forges/azuredevops.md#how-st
 online in every sample.
 
 **`BitbucketRunnerDeletionTests`** (same variables, Docker only): an experiment. It deletes a runner from
-Bitbucket while its step works and prints whether the step still finishes and reports, which `strict` would need.
+Bitbucket while its step works and prints whether the step still finishes and reports, which would let `strict` serve a runner
+inside its guest.
+
+**`BitbucketStrictTests`** (same variables and a macOS Tart base image): `isolation: strict` on Bitbucket. The runner stays on the
+Mac and each step gets a VM. Two jobs in a row must each find a fresh VM with no runner process in it and SSH on the Mac closed
+to it. A failing step must be reported failed and the next one still run. Afterwards no VM may be left and the access token must
+not be in kinhin's log. It needs a free macOS VM slot.
 
 **`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
 experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
@@ -281,7 +287,7 @@ whether two steps in a row finished. It fails if a VM is reused or left behind, 
 needs a free macOS VM slot.
 
 **`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
-`strict` could serve Bitbucket. It prints whether a runner can be disabled and whether its own credential can undo that,
+`strict` could serve a Bitbucket runner inside its guest. It prints whether a runner can be disabled and whether its own credential can undo that,
 add or delete runners, and, from a real step on Docker, whether the step can reach its runner's secret and survives the
 runner being disabled.
 
@@ -352,7 +358,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
 | Buildkite                                                 | Lifecycle and telemetry on Apple container under `strict`: run, passing (2026-12-18). Other runtimes, `isolation: shared` and a hostile job using its agent's token: **not run** |
-| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart (macOS and Linux VMs) and the host runtime: **not run** |
+| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20). On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
 | Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). The rest of the lane, Docker and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |

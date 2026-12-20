@@ -3,12 +3,15 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// Bitbucket cannot keep a job's credential from taking another job: `strict` starts no runner.
+/// `strict` starts no runner for an account it cannot serve. Here that is Bitbucket with a Linux image only: its runner
+/// stays outside the guest, which needs a macOS one.
 final class StrictForgeRefusalTests: XCTestCase {
     private func config(_ accounts: [AccountConfig], isolation: IsolationMode? = nil) -> KinhinConfig {
         var config = makeTestConfig()
         config.isolation = isolation
         config.accounts = accounts
+        config.hostRunsTart = true
+        config.baseImage = "ghcr.io/cirruslabs/ubuntu:latest"
         return config
     }
 
@@ -21,7 +24,6 @@ final class StrictForgeRefusalTests: XCTestCase {
     }
 
     func testOnlyBitbucketIsRefused() {
-        XCTAssertEqual(ForgeID.allCases.filter { StrictRefusal.forge($0) != nil }, [.bitbucket])
         XCTAssertEqual(refused(config([bitbucket, azure])), ["accounts.gitea"], "Azure DevOps holds its jobs")
         XCTAssertTrue(refused(config([bitbucket, azure], isolation: .shared)).isEmpty)
         XCTAssertTrue(refused(config([bitbucket, azure], isolation: .off)).isEmpty)
@@ -57,9 +59,12 @@ final class StrictForgeRefusalTests: XCTestCase {
     }
 
     private func makeEngine(_ config: KinhinConfig, github: FakeGitHub = FakeGitHub()) -> FleetEngine {
+        var dependencies = FleetEngine.Dependencies(
+            tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20))
+        dependencies.isMacOSGuest = { _ in false }
         let engine = FleetEngine(
             config: config, github: github, tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(), host: testHost,
-            dependencies: .init(tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20)))
+            dependencies: dependencies)
         // The refusal is read from the config's account, so the shared Gitea fake can stand in for its forge.
         let forge = FakeGitea()
         forge.queueDepth = 1
