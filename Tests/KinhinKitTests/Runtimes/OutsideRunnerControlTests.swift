@@ -255,4 +255,118 @@ final class OutsideRunnerControlTests: XCTestCase {
         kill(pull.processIdentifier, SIGKILL)
         try await waitUntil { cancelled.withLock { $0 } }
     }
+
+    // MARK: - A runner that attacks its helper
+
+    /// What code that took over the runner can send: the socket is open to it.
+    private func connect(_ socket: String) throws -> Int32 {
+        try OutsideRunnerFrame.withAddress(socket, Darwin.connect)
+    }
+
+    private func request(_ tool: String, _ arguments: [String]) throws -> OutsideRunnerFrame {
+        let payload = try JSONEncoder().encode(OutsideRunnerFrame.Request(tool: tool, arguments: arguments))
+        return OutsideRunnerFrame(kind: .request, payload: payload)
+    }
+
+    /// Every frame up to the exit, or until the helper hangs up.
+    private func answers(_ fd: Int32) -> [OutsideRunnerFrame] {
+        var frames: [OutsideRunnerFrame] = []
+        while let frame = OutsideRunnerFrame.receive(from: fd) {
+            frames.append(frame)
+            if frame.kind == .exit { break }
+        }
+        return frames
+    }
+
+    /// True once the other side has closed `fd`; false while it waits.
+    private func isHungUp(_ fd: Int32, within milliseconds: Int32) -> Bool {
+        var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        guard poll(&ready, 1, milliseconds) > 0 else { return false }
+        var byte: UInt8 = 0
+        return systemRead(fd, &byte, 1) <= 0
+    }
+
+    private func inProcessBroker(handled: Locked<Int>) throws -> (OutsideRunnerBroker, String) {
+        try requireMac()
+        try Paths.createPrivateDirectory(scratch.layout.control)
+        try scratch.layout.renewLink()
+        let socket = scratch.layout.link.path + "/control/broker"
+        let broker = try OutsideRunnerBroker(socket: socket, vm: id) { _, _ in
+            handled.withLock { $0 += 1 }
+            return 0
+        }
+        return (broker, socket)
+    }
+
+    /// More than 32 shims at once are turned away, a shim that sends nothing loses its place, and then calls work again.
+    func testAFloodOfConnectionsHoldsNoPlaceForLong() async throws {
+        let handled = Locked(0)
+        let (broker, socket) = try inProcessBroker(handled: handled)
+        defer { broker.close() }
+        var silent: [Int32] = []
+        defer { silent.forEach { _ = systemClose($0) } }
+        for _ in 0..<32 {
+            silent.append(try connect(socket))
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let extra = try connect(socket)
+        defer { _ = systemClose(extra) }
+        XCTAssertTrue(isHungUp(extra, within: 2000), "a 33rd connection was taken")
+        XCTAssertFalse(silent.contains { isHungUp($0, within: 0) }, "positive control: the 32 are held")
+
+        // A shim writes its request at once; one that does not is hung up on.
+        let started = ContinuousClock.now
+        for fd in silent { XCTAssertTrue(isHungUp(fd, within: 15_000)) }
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(15))
+        try await Task.sleep(for: .milliseconds(300))
+
+        let fd = try connect(socket)
+        defer { _ = systemClose(fd) }
+        XCTAssertTrue(try request("tart", ["pull", "image"]).send(to: fd))
+        XCTAssertEqual(answers(fd).last, .exit(0))
+        XCTAssertEqual(handled.withLock { $0 }, 1)
+    }
+
+    /// Frames that lie about their length or kind, a request as long as a frame may be, and one with too many
+    /// arguments: none reaches the handler, and the helper takes the next call.
+    func testMalformedAndHugeFramesAreRefused() async throws {
+        let handled = Locked(0)
+        let (broker, socket) = try inProcessBroker(handled: handled)
+        defer { broker.close() }
+        func send(_ bytes: Data) throws -> [OutsideRunnerFrame] {
+            let fd = try connect(socket)
+            defer { _ = systemClose(fd) }
+            _ = OutsideRunnerFrame.writeAll(bytes, to: fd)
+            return answers(fd)
+        }
+        func frame(_ kind: UInt8, _ payload: Data, length: Int? = nil) -> Data {
+            let count = UInt32(length ?? payload.count)
+            var bytes = Data([kind])
+            for shift in [24, 16, 8, 0] { bytes.append(UInt8(truncatingIfNeeded: count >> UInt32(shift))) }
+            return bytes + payload
+        }
+        // Over the limit, a kind that does not exist and one a shim never sends: hung up on, without an answer.
+        XCTAssertEqual(try send(frame(4, Data(), length: OutsideRunnerFrame.maximumPayload + 1)), [])
+        XCTAssertEqual(try send(frame(9, Data("{}".utf8))), [])
+        XCTAssertEqual(try send(frame(1, Data("{}".utf8))), [])
+        // A whole frame of rubbish, and a request with more arguments than allowed: refused with a message.
+        for payload in [
+            Data(repeating: 0x7B, count: OutsideRunnerFrame.maximumPayload),
+            try request("tart", ["pull", String(repeating: "a", count: OutsideRunnerRequest.maximumBytes)]).payload,
+            try request("tart", Array(repeating: "list", count: 40_000)).payload,
+        ] {
+            let frames = try send(frame(4, payload))
+            XCTAssertEqual(frames.last, .exit(1))
+            let text = String(
+                decoding: frames.filter { $0.kind == .stderr }.map(\.payload).reduce(Data(), +), as: UTF8.self)
+            XCTAssertTrue(text.hasPrefix("kinhin: "), text)
+            XCTAssertLessThan(text.utf8.count, 1024)
+        }
+        XCTAssertEqual(handled.withLock { $0 }, 0)
+        let fd = try connect(socket)
+        defer { _ = systemClose(fd) }
+        XCTAssertTrue(try request("tart", ["pull", "image"]).send(to: fd))
+        XCTAssertEqual(answers(fd).last, .exit(0))
+    }
 }
