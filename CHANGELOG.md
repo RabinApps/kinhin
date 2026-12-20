@@ -19,6 +19,8 @@
 - The Docker Hub cache no longer serves its debug port to job containers. One that is already running changes the next time it starts.
 - **Breaking:** on a Mac, a task sandboxed as your own user (`isolation: shared` with the sandbox) is refused until an administrator allows it, because such a task can read the variables of your other programs. Allow it with `sudo "$(command -v kinhin)" sandbox allow-own-user` or the new switch on the app's Isolation page, which asks for an administrator's name and password; `refuse-own-user` turns it off again. The answer is a file only root can write, so nothing running as you can turn it on. `isolation: strict` sandboxed tasks, which run as a sandbox user, and Linux hosts are not affected. While it is off, the Isolation page's banner is no longer a warning.
 - Sandboxed tasks on a Mac can no longer use POSIX shared memory, so one run cannot leave a message there for another. This holds under every profile and for sandbox users. kinhin now starts `srt` through a small launcher that adds the rule; a run it cannot protect ends with exit 97 before your command starts.
+- Bitbucket under `strict`: kinhin stops a step that takes more of the Mac's disk through its shared folders than `vm.disk_gb` (50 GB if unset) or leaves less than `reserve.disk_gb` free, and deletes its files. It is a watch, not a hard cap, so a fast job can [overshoot the limit](docs/forges/bitbucket.md#the-disk-limit).
+- kinhin can delete what a job or task leaves in folders nested deeper than a path can name. Such files stayed on the disk.
 
 **Added**
 

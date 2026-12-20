@@ -17,6 +17,8 @@ enum OutsideRunner {
         let cpu: Int
         let memoryMB: Int
         let diskGB: Int?
+        /// `reserve.disk_gb`: a step ends when this Mac has less free. nil in a spec of an earlier kinhin.
+        var reserveDiskGB: Int?
         /// `tart_path:`; nil searches PATH.
         let tartPath: String?
         let bootTimeout: Int

@@ -67,14 +67,23 @@ final class FakeSSH: SSHExecuting, Sendable {
     func isHostKeyPinned(vm: String) async -> Bool { pins.withLock { $0.vms.contains(vm) } }
     func forgetHostKey(vm: String) async { pins.withLock { _ = $0.vms.remove(vm) } }
 
+    /// While set, an `execPinned` whose script contains it runs until it is cancelled, as ssh does.
+    var hangingScript: String? {
+        get { hanging.withLock { $0 } }
+        set { hanging.withLock { $0 = newValue } }
+    }
+    private let hanging = Mutex<String?>(nil)
+
     func execPinned(
         vm: String, user: String, ip: String, script: String, shell: GuestShell, timeout: TimeInterval
     ) async throws -> ShellResult {
-        try pins.withLock { pins in
+        let answer = try pins.withLock { pins in
             guard pins.vms.contains(vm) else { throw TartError.hostKeyNotPinned(vm: vm) }
             pins.execs.append(.init(vm: vm, user: user, ip: ip, script: script, shell: shell, timeout: timeout))
             return pins.result ?? ShellResult(exitCode: 0, stdout: "", stderr: "")
         }
+        if let hangingScript, script.contains(hangingScript) { try await Task.sleep(for: .seconds(3600)) }
+        return answer
     }
 
     /// Scripts run through `stream` (the live step-output tail). Kept apart from `scripts`, which tests read as

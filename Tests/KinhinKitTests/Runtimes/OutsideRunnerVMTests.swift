@@ -25,7 +25,8 @@ final class OutsideRunnerVMTests: XCTestCase {
         return OutsideRunnerVM(
             spec: scratch.spec, shares: scratch.shares,
             tools: .init(
-                tart: tart, ssh: { _ in ssh }, sweep: { swept.withLock { $0 += 1 } },
+                tart: tart, ssh: { _ in ssh }, disk: OutsideRunnerDiskLimit(scratch.spec, folder: scratch.layout.root),
+                sweep: { swept.withLock { $0 += 1 } },
                 imageWindow: .milliseconds(50), sshWindow: .milliseconds(50), interval: .milliseconds(5)))
     }
 

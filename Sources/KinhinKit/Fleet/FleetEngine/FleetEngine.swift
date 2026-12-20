@@ -249,7 +249,8 @@ public final class FleetEngine: Sendable {
         let tartRuntime = TartRuntime(
             tart: tart, bootTimeout: { [config] in config.vmBootTimeout }, tartPath: config.tartPath, ssh: ssh,
             cpuCount: { [config] in config.vm.cpuCount }, memoryMB: { [config] in config.vm.memoryGB * 1024 },
-            diskGB: { [config] in config.vm.diskGB }, outside: dependencies.outsideRunners)
+            diskGB: { [config] in config.vm.diskGB }, reserveDiskGB: { [config] in config.reserve.diskGB },
+            outside: dependencies.outsideRunners)
         var runtimes: [RuntimeID: any Runtime] = [.tart: tartRuntime]
         var containerPoolRuntimes: [String: any Runtime] = [:]
         if let container = config.container {

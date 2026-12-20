@@ -15,7 +15,7 @@ final class TartOutsideInstanceTests: XCTestCase {
         tart.seed(TartVM(name: "tahoe-base", source: "local", status: "stopped"))
         return TartRuntime(
             tart: tart, bootTimeout: { 30 }, ssh: ssh, cpuCount: { 6 }, memoryMB: { 12288 }, diskGB: { 90 },
-            outside: outside)
+            reserveDiskGB: { 25 }, outside: outside)
     }
 
     private func route(image: String = "tahoe-base") -> RepoRoute {
@@ -32,6 +32,7 @@ final class TartOutsideInstanceTests: XCTestCase {
         XCTAssertTrue(tart.cloneCalls.isEmpty && tart.runCalls.isEmpty)
         let spec = try XCTUnwrap(outside.specs[id])
         XCTAssertEqual([spec.cpu, spec.memoryMB, spec.diskGB, spec.bootTimeout], [6, 12288, 90, 42])
+        XCTAssertEqual(spec.reserveDiskGB, 25)
         XCTAssertEqual(spec.image, "tahoe-base")
         XCTAssertTrue(spec.program.hasSuffix("host-runner/bitbucket-runner"), spec.program)
     }

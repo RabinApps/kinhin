@@ -20,7 +20,8 @@ extension TartRuntime {
         try outside.prepare(
             OutsideRunner.Spec(
                 id: id, image: route.image, cpu: cpuCount(), memoryMB: memoryMB(), diskGB: diskGB(),
-                tartPath: tartPath, bootTimeout: route.bootTimeout, program: LiveOutsideRunners.program().path))
+                reserveDiskGB: reserveDiskGB(), tartPath: tartPath, bootTimeout: route.bootTimeout,
+                program: LiveOutsideRunners.program().path))
     }
 
     /// Starts `runner` with its credential `bundle`, which goes to the helper alone: in no script, argument or log.

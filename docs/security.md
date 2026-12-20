@@ -107,8 +107,8 @@ A runtime install you approve in
   use it only for code you trust.
 - **A Bitbucket runner's credential takes further work.** Under `strict`, kinhin keeps it out of the guest and serves macOS Tart
   VMs only. The runner then works in a sandbox on the Mac and reads files the job wrote, so a bug in Atlassian's runner could
-  expose the credential. A job can also fill the Mac's disk through the shared folders, and the sandboxed runner can reach HTTPS
-  servers on your local network ([Isolation](isolation.md#how-strict-serves-bitbucket)). Under `shared` or `none` a job can read
+  expose the credential. kinhin stops a step that writes too much to the Mac's disk through the shared folders, but a fast
+  job can overshoot that limit. The sandboxed runner can reach HTTPS servers on your local network ([Isolation](isolation.md#how-strict-serves-bitbucket)). Under `shared` or `none` a job can read
   the credential: use those modes for Bitbucket only with code you trust.
 - **An Azure DevOps job can take other jobs away from its agent pool**, also under `strict`. It can read its agent's
   credential and listen as an agent that is offline, such as the placeholder agent. Under `strict` it cannot read or run those

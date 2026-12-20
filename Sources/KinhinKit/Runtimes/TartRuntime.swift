@@ -21,6 +21,8 @@ struct TartRuntime: Runtime {
     let memoryMB: @Sendable () -> Int
     /// The configured virtual disk size (`vm.disk_gb`), or nil to keep the image's size.
     let diskGB: @Sendable () -> Int?
+    /// `reserve.disk_gb`, for the steps of an outside runner.
+    let reserveDiskGB: @Sendable () -> Int
     /// How long registration keeps retrying while the guest's sshd is still
     /// coming up, and the pause between attempts. `tart ip` answers as soon
     /// as the VM has a lease — often 20+ seconds before SSH listens (seen
@@ -60,6 +62,7 @@ struct TartRuntime: Runtime {
         cpuCount: @escaping @Sendable () -> Int = { KinhinConfig.VM.default.cpuCount },
         memoryMB: @escaping @Sendable () -> Int = { KinhinConfig.VM.default.memoryGB * 1024 },
         diskGB: @escaping @Sendable () -> Int? = { nil },
+        reserveDiskGB: @escaping @Sendable () -> Int = { KinhinConfig.Reserve.default.diskGB },
         sshReadyWindow: TimeInterval = 120,
         sshRetryInterval: Duration = .seconds(1), sshProbeInterval: Duration = .milliseconds(500),
         sshProbeGrace: TimeInterval = TartRuntime.defaultSSHProbeGrace,
@@ -77,6 +80,7 @@ struct TartRuntime: Runtime {
         self.cpuCount = cpuCount
         self.memoryMB = memoryMB
         self.diskGB = diskGB
+        self.reserveDiskGB = reserveDiskGB
         self.sshReadyWindow = sshReadyWindow
         self.sshRetryInterval = sshRetryInterval
         self.sshProbeInterval = sshProbeInterval
@@ -330,7 +334,7 @@ struct TartRuntime: Runtime {
         await cacheLayers.discard(id: id)
     }
 
-    static func removeVM(_ id: String, tart: any TartControlling) async throws {
+    static func removeVM(_ id: String, tart: any TartControlling, force: Bool = false) async throws {
         // Idempotent without a `tart list` round trip: stop then delete, and a
         // VM that is already gone (double deletes from racing lifecycle
         // paths) is success, not a warning. A failed stop is only logged (the
@@ -338,7 +342,7 @@ struct TartRuntime: Runtime {
         // caller keeps the record instead of losing track of the disk; so does
         // cancellation, since the VM may still exist.
         do {
-            try await tart.stop(name: id)
+            if force { try await tart.forceStop(name: id) } else { try await tart.stop(name: id) }
         } catch is CancellationError {
             throw CancellationError()
         } catch {

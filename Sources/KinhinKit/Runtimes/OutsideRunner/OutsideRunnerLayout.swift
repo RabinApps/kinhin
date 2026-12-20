@@ -32,6 +32,8 @@ struct OutsideRunnerLayout: Sendable, Equatable {
     var secretArguments: URL { control.appendingPathComponent("arguments") }
     /// The copy of the runner's `tmp` folder that the guest gets (`OutsideRunnerShares`).
     var guestTemporary: URL { root.appendingPathComponent("guest-tmp", isDirectory: true) }
+    /// Where a step's folders go to be deleted: out of the reach of the runner, which could put a link in the way.
+    var discarded: URL { root.appendingPathComponent("discarded", isDirectory: true) }
     /// What `OutsideRunnerReaper` tells this runner's processes by: they may read the first and not the second.
     var insideMarker: URL { root.appendingPathComponent("inside-marker") }
     var outsideMarker: URL { root.appendingPathComponent("outside-marker") }

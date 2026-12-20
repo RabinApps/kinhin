@@ -115,6 +115,29 @@ doctor names before you run the repair again, because the repair skips a runner 
 Linux Tart images, Apple containers, Docker and host routes are not served this way and need `isolation: shared`.
 [Isolation](../isolation.md#how-strict-serves-bitbucket) lists what this leaves open.
 
+### The disk limit
+
+The folders a step shares with the Mac are on the Mac's disk, outside the VM's own. While a VM runs, the helper watches two
+things (`OutsideRunnerDiskLimit`):
+
+- **What the step uses:** the space really taken by the instance's directory, which holds the shared folders and the runner's
+  own files. The limit is `vm.disk_gb`, or 50 GB if that is unset, and 1,000,000 files. The helper counts again 2 seconds
+  after a count ends, or later if the count itself took longer.
+- **What the Mac has free**, every second. The floor is the fleet's `reserve.disk_gb`, 10 GB by default. It does not matter
+  what filled the disk, and `0` turns this check off.
+
+Past either limit, or when the use cannot be measured, the helper deletes the VM and empties the step's folders. The step
+fails, and the helper's log (`helper.log` in the instance's directory) says why, with the size and the limit. The next step starts with empty
+folders, but not while the Mac is short of space.
+
+It is not a hard cap. What a job writes between two looks and until its VM has stopped still reaches the disk. The VM gets one
+second to shut down before Tart forces it off. If noticing and stopping take 5 seconds in all, a job that writes 2 GB/s ends up
+10 GB over the limit; with many files or a busy disk the counts take longer. These figures are estimates, not measurements. A job can also hide files from the count, for example by deleting them
+while it keeps them open. Only the free-space check sees those. If untrusted code runs here, raise `reserve.disk_gb` to
+leave room for that.
+
+Between VMs nobody watches. The runner's own copies of artifacts and caches count again when the next VM starts.
+
 ### What does not work
 
 Holding a step until its runner is disabled, as kinhin does for Azure DevOps, does not work here today. The only known way

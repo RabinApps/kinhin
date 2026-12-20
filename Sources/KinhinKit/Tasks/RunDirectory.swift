@@ -8,12 +8,54 @@ enum RunDirectory {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return }
         unlock(url.path)
-        try FileManager.default.removeItem(at: url)
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            // Folders can be nested deeper than a path can name, which Foundation does not remove.
+            guard info.st_mode & S_IFMT == S_IFDIR, flatten(url.path) else { throw error }
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Empties the folders in `top`, moving the folders in them up beside them, until there are none: no path gets longer
+    /// than two names below `top`, however deep the tree was. False when something is in the way.
+    private static func flatten(_ top: String) -> Bool {
+        let manager = FileManager.default
+        while true {
+            guard let names = try? manager.contentsOfDirectory(atPath: top) else { return false }  // the caller reports
+            let folders = names.map { top + "/" + $0 }.filter(isFolder)
+            if folders.isEmpty { return true }
+            for folder in folders {
+                unlockItem(folder)
+                guard let inner = try? manager.contentsOfDirectory(atPath: folder) else { return false }  // as above
+                for name in inner {
+                    let item = folder + "/" + name
+                    unlockItem(item)
+                    let gone = isFolder(item) ? rename(item, top + "/" + UUID().uuidString) : unlink(item)
+                    guard gone == 0 else { return false }
+                }
+                guard rmdir(folder) == 0 else { return false }
+            }
+        }
+    }
+
+    private static func isFolder(_ path: String) -> Bool {
+        var info = stat()
+        return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
     }
 
     /// Clears the immutable and append-only flags and the ACLs below `path` and gives the owner back each directory. Best
     /// effort: the removal that follows reports what is still in the way.
     private static func unlock(_ path: String) {
+        unlockItem(path)
+        guard isFolder(path) else { return }
+        // An unreadable directory is left for the removal to report.
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [] {
+            unlock(path + "/" + name)
+        }
+    }
+
+    private static func unlockItem(_ path: String) {
         var info = stat()
         guard lstat(path, &info) == 0 else { return }
         #if canImport(Darwin)
@@ -28,9 +70,5 @@ enum RunDirectory {
         #endif
         guard info.st_mode & S_IFMT == S_IFDIR else { return }
         if info.st_mode & S_IRWXU != S_IRWXU { _ = chmod(path, (info.st_mode & 0o7777) | S_IRWXU) }
-        // An unreadable directory is left for the removal to report.
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [] {
-            unlock(path + "/" + name)
-        }
     }
 }

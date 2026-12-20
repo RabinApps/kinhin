@@ -344,7 +344,11 @@ What this leaves open:
   That step gets its own fresh VM, and kinhin refuses to start it if a folder shared with the previous VM is still there.
 - **The runner reads files the job wrote**, such as artifacts and caches. A bug in Atlassian's runner could let a job run code
   inside the runner's sandbox, where the credential is.
-- **Nothing limits how much a job writes** to the Mac's disk through the folders it shares with the runner.
+- **The disk limit is a watch, not a hard cap.** A step may take as much of the Mac's disk through its shared folders as its VM
+  has (`vm.disk_gb`, or 50 GB if unset), and 1,000,000 files. Over that, or when the Mac has less free than `reserve.disk_gb`
+  (10 GB by default), kinhin deletes the step's VM and files, and the step fails. If the use cannot be measured, the step
+  fails too. A job goes on writing until its VM has stopped, so it can
+  [overshoot the limit](forges/bitbucket.md#the-disk-limit).
 - **The sandboxed runner can reach HTTPS servers on your local network.** The job's VM cannot.
 - **It relies on a mode of Atlassian's runner (`macos-tart`) that Atlassian does not document.** Atlassian has announced
   disposable macOS VMs for its runners, but as of March 2026 not released them, so this mode could change or need a paid plan.

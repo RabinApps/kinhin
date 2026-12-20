@@ -114,6 +114,7 @@ import Foundation
             for old in [layout.work, layout.temporary, layout.home, layout.control, layout.guestTemporary] {
                 try RunDirectory.remove(old)
             }
+            try RunDirectory.remove(layout.discarded)
             let sandbox = OutsideRunnerSandbox(layout: layout, program: program, runnerFolder: credential.folder)
             let logs = layout.root.appendingPathComponent(runner, isDirectory: true)
             for folder in [
@@ -140,7 +141,7 @@ import Foundation
                     relay.requireHostKeyPin(vm: spec.id)
                     return relay
                 },
-                sweep: { try await sweep() })
+                disk: OutsideRunnerDiskLimit(spec, folder: layout.root), sweep: { try await sweep() })
         }
 
         /// Runs in the runner's own sandbox, so that no link in there can lead the removal astray. What the runner keeps

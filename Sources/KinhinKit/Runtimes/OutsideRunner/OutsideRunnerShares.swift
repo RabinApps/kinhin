@@ -55,7 +55,7 @@ struct OutsideRunnerShares: Sendable {
     }
 
     /// Refuses a link anywhere in the path, where the system can.
-    private static var followNoLink: Int32 {
+    static var followNoLink: Int32 {
         #if canImport(Darwin)
             O_NOFOLLOW_ANY
         #else
@@ -65,6 +65,24 @@ struct OutsideRunnerShares: Sendable {
 
     func discardTemporaryCopy() throws {
         try RunDirectory.remove(layout.guestTemporary)
+    }
+
+    /// Takes away what a step left in the folders its guest could write to, and puts empty ones there. `tmp` stays: the
+    /// guest had only a copy, and the runner's scripts are in it.
+    func discardStepFolders() throws {
+        try RunDirectory.remove(layout.discarded)
+        try Paths.createPrivateDirectory(layout.discarded)
+        for name in OutsideRunnerRequest.shareNames.sorted() where name != "tmp" && inode(of: name) != nil {
+            let folder = runnerWork.appendingPathComponent(name, isDirectory: true)
+            guard rename(folder.path, layout.discarded.appendingPathComponent(name).path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            // The runner may have made it anew already.
+            guard mkdir(folder.path, 0o700) == 0 || errno == EEXIST else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        }
+        try RunDirectory.remove(layout.discarded)
     }
 
     /// What the guest writes into `tmp` for the runner to read: the log of packing the caches. Written into the file

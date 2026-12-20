@@ -106,4 +106,13 @@ final class TartDiskGrowTests: XCTestCase {
 
         XCTAssertEqual(Array(shell.calls.last?.suffix(4) ?? []), ["set", "kinhin-1", "--disk-size", "120"])
     }
+
+    func testOnlyAForcedStopCutsTheTimeToShutDown() async throws {
+        let shell = FakeShell()
+        let tart = try TartController(configuredPath: "/usr/bin/true", shell: shell)
+        try await tart.stop(name: "kinhin-1")
+        XCTAssertEqual(shell.calls.last?.suffix(2), ["stop", "kinhin-1"])
+        try await tart.forceStop(name: "kinhin-1")
+        XCTAssertEqual(shell.calls.last?.suffix(4), ["stop", "kinhin-1", "--timeout", "1"])
+    }
 }

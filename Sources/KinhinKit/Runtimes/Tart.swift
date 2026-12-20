@@ -73,6 +73,8 @@ public protocol TartControlling: Sendable {
     func run(name: String) async throws
     func ip(of name: String, timeout: TimeInterval) async throws -> String
     func stop(name: String) async throws
+    /// `stop` for a guest that must not get the time to shut down. The default only forwards, for stand-ins.
+    func forceStop(name: String) async throws
     func delete(name: String) async throws
     func pull(image: String) async throws
     /// Prunes Tart's OCI and IPSW caches (`tart prune --entries caches`): least recently used entries beyond
@@ -115,6 +117,9 @@ public extension TartControlling {
     func set(name: String, cpu: Int, memoryMB: Int) async throws {}
 
     func grow(name: String, diskGB: Int) async throws {}
+
+    func forceStop(name: String) async throws { try await stop(name: name) }
+
     /// Stand-ins and fakes keep their caches; only the real controller prunes them.
     func pruneCaches(spaceBudgetGB: Int?, olderThanDays: Int?) async throws {}
 
@@ -311,9 +316,13 @@ public struct TartController: TartControlling {
         }
     }
 
-    public func stop(name: String) async throws {
+    public func stop(name: String) async throws { try await stop(["stop", name], name) }
+
+    public func forceStop(name: String) async throws { try await stop(["stop", name, "--timeout", "1"], name) }
+
+    private func stop(_ arguments: [String], _ name: String) async throws {
         defer { listCache?.invalidate() }
-        let res = try await exec(["stop", name], timeout: 120)
+        let res = try await exec(arguments, timeout: 120)
         // Already-stopped VMs are fine.
         guard res.succeeded || res.stderr.contains("not running") else {
             throw TartError.commandFailed(what: "stop \(name)", stderr: res.stderr)
