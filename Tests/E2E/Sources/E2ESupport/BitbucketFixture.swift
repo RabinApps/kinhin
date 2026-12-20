@@ -176,6 +176,13 @@ public actor BitbucketFixture: RemoteFixture {
     }
 
     public func pushWorkflow(name: String, labels: [String], nonce: String, script: String) async throws {
+        try await pushWorkflow(name: name, labels: labels, nonce: nonce, image: nil, script: script)
+    }
+
+    /// `image` is the step's `image:`, which only runners that start a guest per step read.
+    public func pushWorkflow(name: String, labels: [String], nonce: String, image: String?, script: String)
+        async throws
+    {
         let pipeline = "e2e-\(name)-\(nonce)"
         let runsOn = labels.map { "            - \($0)" }.joined(separator: "\n")
         let indented = ("export E2E_NONCE=\(nonce)\n" + script).split(
@@ -184,7 +191,7 @@ public actor BitbucketFixture: RemoteFixture {
         let yaml = """
                 \(pipeline):
                   - step:
-                      name: e2e
+                      name: e2e\(image.map { "\n          image: \($0)" } ?? "")
                       runs-on:
             \(runsOn)
                       script:

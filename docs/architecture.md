@@ -263,7 +263,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 6706 test methods (6572 XCTest + 134 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 6707 test methods (6572 XCTest + 135 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):

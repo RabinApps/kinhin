@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported with `isolation: shared`.** The default, `strict`, starts no Bitbucket runner ([why](../isolation.md#forges-strict-refuses)). It has run on Docker; see [what has been tested](#what-has-been-tested).
+> **Supported with `isolation: shared`.** The default, `strict`, starts no Bitbucket runner ([why](../isolation.md#forges-strict-refuses)). It has run on Docker and apple/container; see [what has been tested](#what-has-been-tested).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 | Hosting | Bitbucket Cloud only. The base is fixed at `https://api.bitbucket.org`; `instance` is unused. Bitbucket Data Center is not supported (not researched). |
 | Scope | A workspace, or `workspace/repo`. |
 | Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift` |
-| Status | Supported with `isolation: shared`; live-tested on Docker. |
+| Status | Supported with `isolation: shared`; live-tested on Docker and apple/container. |
 
 ## Auth
 
@@ -69,8 +69,9 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
   Holding a step until its runner is disabled, as considered for Azure DevOps, does not work here today. The only known way
   to disable a runner is the undocumented call Atlassian's autoscaler makes, which
   [BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
-  same `state`, so a job might undo it. Deleting the runner instead does not work while a step is being set up: Bitbucket then
-  refused the runner's requests (403 and 404) and the step ended with an error (2026-12-19).
+  same `state`, so a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while
+  the step was being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's
+  credential from then on (401), got none of the step's output and still showed the step as running 8 minutes later.
 
 ## Keep a runner online
 
@@ -110,7 +111,8 @@ None. There is a single 2.0 API.
 
 ## What has been tested
 
-On 2026-12-19, against Bitbucket Cloud with one repository and a repository access token, on Docker under
+On 2026-12-19, against Bitbucket Cloud with one repository and a repository access token, on Docker and on
+apple/container, under
 `isolation: shared` ([end-to-end suite](../e2e-testing.md)):
 
 - A step ran in a fresh container, and the container and its runner were gone afterwards.
@@ -119,13 +121,13 @@ On 2026-12-19, against Bitbucket Cloud with one repository and a repository acce
 - Pickup, completion and phase times reached [telemetry](../telemetry.md), read from the runner's own log, because the API
   does not say which runner ran a step.
 
-Not run: apple/container, Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account or token.
+Not run: Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account or token.
 
 ## Still to verify against a live service
 
 - That an unnamed step is matched to its entry in the YAML (named steps are compared with `name:`, unnamed ones by a heuristic).
 - That `state.stage.name` carries `PAUSED` and `HALTED` as assumed.
-- That the runner works on apple/container, Tart (macOS and Linux VMs) and the host runtime.
+- That the runner works on Tart (macOS and Linux VMs) and the host runtime.
 - That a 5 s start-up liveness window catches a bad credential without failing slow starts.
 - That a workspace access token can list runners (otherwise the 403 fallback path applies).
 
