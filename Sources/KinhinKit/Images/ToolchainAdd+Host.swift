@@ -75,12 +75,18 @@ extension ToolchainAdd {
     /// Longest one instance's install may take.
     static let installTimeout: TimeInterval = 1800
 
-    /// Tart VMs are reached through the guest agent (`tart exec`), a host-to-VM channel that needs no SSH host key (the
-    /// daemon's pinned key must not be rotated under it); containers through their runtime's `exec`, as root.
-    public static func hostExec(tartPath: String?, shell: ShellRunning = Shell()) -> GuestExec {
-        { record, script in
+    /// Tart VMs are reached through the guest agent (`tart exec`), or, when several runners share the guest and the
+    /// agent is stopped, over SSH verified against the key the daemon pinned (never rotated here: the daemon uses it).
+    /// Containers are reached through their runtime's `exec`, as root.
+    public static func hostExec(
+        tartPath: String?, shell: ShellRunning = Shell(), ssh: SSHExecuting? = nil
+    ) -> GuestExec {
+        let ssh = ssh ?? SSHExecutor(shell: shell)
+        return { record, script in
             let argv: [String]
             switch record.runtimeID ?? .tart {
+            case .tart where record.sharesGuest:
+                return try await sharedGuestExec(record, script, ssh: ssh)
             case .tart:
                 let tart = try TartController(configuredPath: tartPath)
                 argv = [tart.binary, "exec", "-i", record.id, "sudo", "-H", "-u", "admin", "/bin/bash", "-ls"]
@@ -93,5 +99,31 @@ extension ToolchainAdd {
             }
             return try await shell.run(argv, input: Data(script.utf8), cwd: nil, timeout: installTimeout)
         }
+    }
+
+    /// What `ssh` exits with when the connection, not the script, failed.
+    private static let sshFailureCode: Int32 = 255
+
+    private static func sharedGuestExec(
+        _ record: VMRecord, _ script: String, ssh: SSHExecuting
+    ) async throws -> ShellResult {
+        guard let ip = record.ip, !ip.isEmpty else {
+            throw ToolchainAddError.unreachable("its IP address is not known")
+        }
+        let result: ShellResult
+        do {
+            result = try await ssh.execPinned(
+                vm: record.id, user: "admin", ip: ip, script: script, shell: .adminLogin, timeout: installTimeout)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch TartError.hostKeyNotPinned {
+            throw ToolchainAddError.unreachable("its SSH host key was never verified, so kinhin does not connect")
+        } catch {
+            throw ToolchainAddError.unreachable("SSH failed (\(error.localizedDescription))")
+        }
+        guard result.exitCode != sshFailureCode else {
+            throw ToolchainAddError.unreachable("SSH failed (\(result.failureExcerpt))")
+        }
+        return result
     }
 }

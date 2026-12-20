@@ -1,4 +1,5 @@
 ---
+date: "2026-10-11"
 title: Introducing the kinhin beta
 description: The first public beta of kinhin, the mindful CI for your Mac. What works today, what doesn't, who should try it now, and how it was tested.
 sidebar: false

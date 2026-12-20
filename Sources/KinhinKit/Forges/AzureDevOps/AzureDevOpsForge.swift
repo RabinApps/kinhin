@@ -146,6 +146,10 @@ struct AzureDevOpsForge: Forge {
         }
     }
 
+    /// A job is reserved for an agent before the agent list shows it: for that moment the job is no demand and the agent
+    /// looks idle. Deleting the agent is refused all the while.
+    var refusesToRemoveBusyRunners: Bool { true }
+
     func deleteRunner(id: String) async throws {
         defer { agentList.invalidate() }
         try await client.deleteAgent(pool: pool, id: try numericRunnerID(id))

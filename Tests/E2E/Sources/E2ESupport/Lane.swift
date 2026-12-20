@@ -69,6 +69,7 @@ public final class Lane: @unchecked Sendable {
         do {
             let account = await fixture.account
             let sandbox = try Sandbox()
+            (fixture as? any RemoteFixture)?.remember("sandbox", sandbox.supportDirectory.path)
             let image: String
             if runtime == .host {
                 // Nothing to bake: the "image" of a host lane is its sandbox, where the agents and work dirs live.
@@ -146,6 +147,11 @@ public final class Lane: @unchecked Sendable {
         await daemon?.stop()
         await Instances.removeAll(runtime, image: image)
         var cleanup: Error?
+        if let remote = fixture as? any RemoteFixture {
+            // A daemon that was killed or timed out leaves its runners registered.
+            for name in Instances.named(in: sandbox.log()) { await remote.adopt(remote.entry("runner", name)) }
+            remote.forget("sandbox", sandbox.supportDirectory.path)
+        }
         do {
             try await fixture.stop()
         } catch {

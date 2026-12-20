@@ -125,6 +125,7 @@ final class OneJobRunnerTests: XCTestCase {
             ("1.25.0+rc1-3-gabc", .gitea, true), ("11.0.3+gitea-1.22.0", .forgejo, false),
             ("14.0.0+gitea-1.22.0", .forgejo, false), ("15.0.0+gitea-1.22.0", .forgejo, true),
             ("11.0.3+gitea-1.22.0", .gitea, false), ("1.24.0", .forgejo, true), ("main", .gitea, nil),
+            ("28.5.0", .gitea, true), ("11.0.3", .gitea, nil),
         ]
         for (version, forge, expected) in cases {
             XCTAssertEqual(
@@ -142,6 +143,7 @@ final class OneJobRunnerTests: XCTestCase {
         forge.markRunnersNotLimitedToOneJob()
 
         XCTAssertEqual(engine.strictForgeRefusal(account: account), .oneJobServer)
+        XCTAssertTrue(StrictRefusal.oneJobServer.remedy.hasPrefix("Upgrade the server"))
         XCTAssertEqual(engine.strictForgeRefusal(account: nil), .oneJobServer)
         add("kinhin-idle", isolation: .strict, to: engine)
         XCTAssertFalse(engine.satisfiesIsolation(engine.store.all[0], account: account))

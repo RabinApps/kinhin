@@ -6,8 +6,7 @@ import XCTest
 /// What a hostile task is refused, read from the generated policy, settings, command line and script. Nothing here
 /// starts `srt`; `SandboxHostileLiveTests` attacks a real one.
 final class SandboxHostilePolicyTests: XCTestCase {
-    private let host = SandboxHost(
-        home: "/Users/me", darwinTemp: "/var/f/T", darwinCache: "/var/f/C", supportDirectory: "/Users/me/support")
+    private let host = SandboxHost.mac()
     private let run = SandboxTaskDirectory(root: URL(fileURLWithPath: "/Users/me/support/work/run-a"))
 
     private func policy(_ profile: SandboxProfile) -> SandboxPolicy {

@@ -1,16 +1,17 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class TaskConfigTests: XCTestCase {
     private func tasks(_ yaml: String) throws -> [TaskDefinition] {
-        try ConfigLoader.parse(yaml).tasks
+        try ConfigLoader.parse(yaml, host: .macOS()).tasks
     }
 
     private func assertRejects(
         _ yaml: String, containing fragment: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml), file: file, line: line) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS()), file: file, line: line) { error in
             XCTAssertTrue(
                 error.localizedDescription.contains(fragment), "'\(error.localizedDescription)' lacks '\(fragment)'",
                 file: file, line: line)
@@ -224,13 +225,16 @@ final class TaskProfileConfigTests: XCTestCase {
 
     func testProfileParsesAndDefaultsToGeneric() throws {
         let config = try ConfigLoader.parse(
-            base + "tasks:\n  - name: a\n    run: x\n  - name: b\n    run: x\n    profile: xcode\n")
+            base + "tasks:\n  - name: a\n    run: x\n  - name: b\n    run: x\n    profile: xcode\n", host: .macOS())
         XCTAssertEqual(config.tasks.map(\.profile), [.generic, .xcode])
     }
 
     func testUnknownProfilesAndProfilesWithoutASandboxAreRejected() {
         for entry in ["profile: rust\n", "profile: node\n    isolation: none\n"] {
-            XCTAssertThrowsError(try ConfigLoader.parse(base + "tasks:\n  - name: a\n    run: x\n    \(entry)"))
+            XCTAssertThrowsError(
+                try ConfigLoader.parse(
+                    base + "tasks:\n  - name: a\n    run: x\n    \(entry)",
+                    host: .macOS()))
         }
     }
 }

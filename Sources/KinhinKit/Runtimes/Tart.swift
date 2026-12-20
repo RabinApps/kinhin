@@ -30,6 +30,8 @@ public enum TartError: LocalizedError {
     case missingBinary(path: String)
     case commandFailed(what: String, stderr: String)
     case ipNotFound(vm: String)
+    /// The VM's SSH host key was never verified, and this connection is only made to a verified one.
+    case hostKeyNotPinned(vm: String)
 
     public var errorDescription: String? {
         switch self {
@@ -37,9 +39,11 @@ public enum TartError: LocalizedError {
             return
                 "tart not found at '\(path)'. Install it with: \(TartHealthProbe.installCommand)"
         case .commandFailed(let what, let stderr):
-            return "tart \(what) failed: \(stderr.prefix(400))"
+            return "tart \(what) failed: \(LogRedactor.head(stderr, limit: 400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
+        case .hostKeyNotPinned(let vm):
+            return "no pinned SSH host key for VM '\(vm)'; not connecting to a VM that cannot be verified"
         }
     }
 }
@@ -168,13 +172,14 @@ public struct TartController: TartControlling {
     /// The `tart run` argument list; separate from `run` so it can be tested
     /// without launching a VM.
     static func runArguments(
-        name: String, mounts: [String], softnet: Bool, sealedFrom hostAddresses: [String]? = nil
+        name: String, mounts: [String], softnet: Bool, sealedFrom hostAddresses: [String]? = nil,
+        hostDevices: [String] = TartHostDevices.refusals
     ) -> [String] {
         // `--dir name:hostpath` shares: macOS guests auto-mount them under
         // "/Volumes/My Shared Files/<name>" (tart's documented directory-sharing flag).
         let mountArgs = mounts.flatMap { ["--dir", $0] }
         let rules = hostAddresses.map { TartSoftnetRules.arguments(hostAddresses: $0) } ?? []
-        return ["run", "--no-graphics"] + (softnet ? ["--net-softnet"] : []) + rules + mountArgs + [name]
+        return ["run", "--no-graphics"] + hostDevices + (softnet ? ["--net-softnet"] : []) + rules + mountArgs + [name]
     }
 
     /// `tart run --net-softnet` looks `softnet` up on PATH, and a GUI-launched
@@ -243,16 +248,17 @@ public struct TartController: TartControlling {
         let requireSoftnet = network != .configured
         let softnet = self.softnet || requireSoftnet
         if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-            throw TartError.missingBinary(path: "softnet (isolation: strict; brew install openai/tools/softnet)")
+            throw TartError.missingBinary(path: "softnet (isolation: strict; run `kinhin setup repair tart`)")
         }
         try StoragePreflight.live.requireReady(.tartHome)
+        let hostDevices = try await hostDeviceRefusals(required: network == .sealed)
         defer { listCache?.invalidate() }
         // `tart run` blocks while the VM runs; launch it detached and return.
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = Self.runArguments(
             name: name, mounts: mounts, softnet: softnet,
-            sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil)
+            sealedFrom: network == .sealed ? TartSoftnetRules.hostIPv4Addresses() : nil, hostDevices: hostDevices)
         process.environment = Self.runEnvironment(base: ProcessInfo.processInfo.environment, softnet: softnet)
         process.standardOutput = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
@@ -387,23 +393,23 @@ extension KinhinConfig {
 
     /// True when the fleet can start on this host: tart is installed, or a
     /// Linux runtime is configured to run instead.
-    public func canRunOnThisHost() -> Bool {
-        guard RuntimeID.tart.runsOnThisHost else { return docker != nil }
+    public func canRunOnThisHost(host: HostFacts = .current()) -> Bool {
+        guard RuntimeID.tart.isAvailable(on: host) else { return docker != nil }
         return TartController.isInstalled(configuredPath: tartPath) || hasLinuxRuntime
     }
 
     /// The tart handle for an engine: the real controller when tart is
     /// installed, an inert stand-in for Linux-only fleets, else the usual
     /// "tart not found" error.
-    public func makeTartControlling() throws -> TartControlling {
-        guard RuntimeID.tart.runsOnThisHost else { return UnavailableTart() }
+    public func makeTartControlling(host: HostFacts = .current()) throws -> TartControlling {
+        guard RuntimeID.tart.isAvailable(on: host) else { return UnavailableTart() }
         if TartController.isInstalled(configuredPath: tartPath) {
             let softnet = tartSoftnet == true
             // Fail at start-up rather than at the first job: with isolation
             // requested, booting without softnet would silently run VMs on the
             // shared network.
             if softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-                throw TartError.missingBinary(path: "softnet (tart_softnet: true; brew install openai/tools/softnet)")
+                throw TartError.missingBinary(path: "softnet (tart_softnet: true; run `kinhin setup repair tart`)")
             }
             return try TartController(configuredPath: tartPath, softnet: softnet)
         }

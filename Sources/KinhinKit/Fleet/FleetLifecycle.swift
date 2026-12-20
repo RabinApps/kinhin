@@ -63,6 +63,8 @@ extension FleetEngine {
         let adoptedRuntime = runtime(for: record)
         let adoptedID = record.id
         let adoptedIP = record.ip
+        // The pin is on disk; without it (a file lost or changed) the live output and clean-up fail, not the check.
+        if Self.builtMode(record) == .strict { adoptedRuntime.requireVerifiedConnections(to: adoptedID) }
         guestLogs.startTail(for: adoptedID) {
             Task {
                 await adoptedRuntime.streamStepLogs(adoptedID, ip: adoptedIP, into: guestLogs.buffer(for: adoptedID))
@@ -133,8 +135,11 @@ extension FleetEngine {
         await Log.$context.withValue(trace.logContext) { await runLifecycleBody(id: id, claimed: claimed) }
         // A lifecycle that returned while the instance lives on (warm, or watching a classic runner)
         // keeps its trace for the rest of the story; failures and cancellations end it here.
+        // A delete that owns the instance ends its trace after the teardown and the job's verdict; ending it here
+        // would export the trace before the teardown span and with a generic result.
         let phase = store.all.first { $0.id == id }?.phase
-        if phase == nil || phase == .failed || phase == .deleting {
+        let deleteOwnsTrace = deletes.withLock { $0.inFlight.contains(id) || $0.tasks[id] != nil }
+        if phase == nil || phase == .failed || (phase == .deleting && !deleteOwnsTrace) {
             endJobTrace(
                 id: id, result: phase == .failed ? "failed" : "deleted",
                 error: phase == .failed ? "lifecycle failed" : nil)
@@ -209,6 +214,7 @@ extension FleetEngine {
                 throw EngineError.registrationFailed(
                     vm: id, stderr: "no \(account) forge attached (missing token?)")
             }
+            try requireHostScope(id: id, runtime: recordRuntime.id, forge: forge)
             let runnerCount = runnerCount(of: id)
             let result: ShellResult
             // A forge with one-job credentials picks the job first; this waits, idle, until there is one.
@@ -367,6 +373,13 @@ extension FleetEngine {
         let registrationDeadline = Date().addingTimeInterval(
             max(TimeInterval(config.vmBootTimeout), watchdog.registrationGrace.timeInterval))
         var seen: Set<String> = []
+        // Runners any poll (or fresh read) listed, online or not: a short job can come and go without a poll catching it
+        // online, and its user still has to be removed while siblings work.
+        var wasListed: Set<String> = []
+        // A whole job can also fit between two polls, or run while no daemon was watching (this set is in memory). Every
+        // runner of the guest registers before the first one starts, so past this grace one that is still not listed
+        // beside a sibling has finished, or failed to register and has nothing running: its user goes either way.
+        let unlistedDeadline = Date().addingTimeInterval(watchdog.unlistedGrace.timeInterval)
         // Slots a fresh read showed busy, online or not: a busy slot is serving a job, so it stays in `expected` even
         // after the deadline dropped it and it never showed online.
         var serving: Set<String> = []
@@ -387,11 +400,15 @@ extension FleetEngine {
         var reaped: Set<String> = []
         var reapFailures: [String: Int] = [:]
         var idleSince: Date?
+        // When this watch first held a finished instance for its replacement.
+        var retiringSince: Date?
         // The runtime is asked less often than the forge: a dead instance
         // otherwise waits out the deadline below (hours) with its record.
         var lastLivenessCheck = ContinuousClock.now
         var deadChecks = 0
         var reportedOnline = false
+        // Its job waits in the guest until this watch has closed the runner.
+        var holding = heldJobForge(id, on: forge)
         // The watch reads the shared (up to a few seconds old) runner list, but
         // never deletes on it: each decision below is confirmed against the
         // forge itself, so a stale "gone" or "idle" cannot kill a busy instance.
@@ -408,7 +425,10 @@ extension FleetEngine {
         @discardableResult
         func admitOnline(_ runners: [ForgeRunner]) -> Bool {
             // A slot a fresh read restores counts as listed, so when its job ends and it disappears it is finished, not failed.
-            for runner in runners { appeared.insert(runner.name) }
+            for runner in runners {
+                appeared.insert(runner.name)
+                wasListed.insert(runner.name)
+            }
             for runner in runners where runner.online { seen.insert(runner.name) }
             for runner in runners where runner.busy { serving.insert(runner.name) }
             let before = expected.count
@@ -430,14 +450,18 @@ extension FleetEngine {
             // A detached engine's watcher must not delete or re-phase the instance.
             try Task.checkCancellation()
             for runner in mine where runner.online { seen.insert(runner.name) }
-            for runner in mine { appeared.insert(runner.name) }
+            for runner in mine {
+                appeared.insert(runner.name)
+                wasListed.insert(runner.name)
+            }
             let expectedBefore = expected.count
             expected = allRunners.filter { expected.contains($0) || seen.contains($0) || serving.contains($0) }
             if expected.count != expectedBefore { idleSince = nil }
             let live = mine.filter { expected.contains($0.name) }
             if sharesStrictGuest, !live.isEmpty {
+                let registered = Date() >= unlistedDeadline ? Set(allRunners) : wasListed
                 let finished = Self.finishedRunnerCandidates(
-                    expected: expected, seen: seen, reaped: reaped, listed: live)
+                    expected: expected, wasListed: registered, reaped: reaped, listed: live)
                 if !finished.isEmpty {
                     // Removing a user kills whatever it runs: never on the shared few-second list.
                     guard let confirmed = try await confirmedRunners() else {
@@ -445,13 +469,16 @@ extension FleetEngine {
                         continue
                     }
                     let confirmedFinished = Self.finishedRunnerCandidates(
-                        expected: finished, seen: seen, reaped: reaped, listed: confirmed)
+                        expected: finished, wasListed: registered, reaped: reaped, listed: confirmed)
                     for name in confirmedFinished {
-                        if await reapRunnerUser(id: id, runner: name, in: allRunners) {
+                        if try await reapRunnerUser(id: id, runner: name, in: allRunners) {
                             reaped.insert(name)
+                            expected.removeAll { $0 == name }
+                            serving.remove(name)
                             Log.info(id, "removed the user of finished runner \(name)")
                             continue
                         }
+                        try Task.checkCancellation()
                         reapFailures[name, default: 0] += 1
                         if reapFailures[name, default: 0] >= 3 {
                             Log.error(id, "the user of \(name) cannot be removed; deleting the VM")
@@ -518,6 +545,17 @@ extension FleetEngine {
             if !live.isEmpty {
                 if live.contains(where: \.busy) {
                     idleSince = nil
+                    if let held = holding {
+                        switch try await releaseHeldJob(id: id, forge: held) {
+                        case .released: holding = nil
+                        case .waiting: break
+                        case .unsafe(let reason):
+                            Log.error(id, "\(reason); deleting the instance")
+                            countError(.instanceLost, component: .lifecycle)
+                            await deleteVMRecord(id: id, reason: reason)
+                            return
+                        }
+                    }
                     updateRecord(id) { $0.phase = .busy }
                     noteJobPickedUp(id: id)
                 } else {
@@ -541,8 +579,24 @@ extension FleetEngine {
                                 try await Task.sleep(for: exitWatchInterval)
                                 continue
                             }
-                            Log.info(id, "\(forgeName) runners idle \(Int(idleGrace))s; job complete; deleting VM")
-                            await deleteVMRecord(id: id, reason: "jobs finished")
+                            switch try await idleVerdict(of: id, forge: forge) {
+                            case .keep:
+                                idleSince = nil
+                                try await Task.sleep(for: exitWatchInterval)
+                                continue
+                            case .surplus:
+                                await deleteVMRecord(id: id, reason: "scale down: idle and never used")
+                            case .finished(let outcome):
+                                let since = retiringSince ?? Date()
+                                retiringSince = since
+                                if try await awaitsReplacement(id, forge: forge, since: since) {
+                                    try await Task.sleep(for: exitWatchInterval)
+                                    continue
+                                }
+                                Log.info(
+                                    id, "\(forgeName) runners idle \(Int(idleGrace))s; job complete; deleting VM")
+                                await deleteVMRecord(id: id, reason: "jobs finished", outcome: outcome)
+                            }
                             return
                         }
                     }
@@ -685,9 +739,12 @@ extension FleetEngine {
         return count == 1 ? [id] : (1...count).map { "\(id)-r\($0)" }
     }
 
-    func deleteVMRecord(id: String, reason: String) async {
+    /// `outcome` is what the guest said about its job, for a forge that cannot say.
+    func deleteVMRecord(id: String, reason: String, outcome: JobOutcome? = nil) async {
         guard deletes.withLock({ $0.inFlight.insert(id).inserted }) else { return }
         defer { deletes.withLock { _ = $0.inFlight.remove(id) } }
+        // Taken before the first await: the instance's lifecycle ends (and drops its trace) once it sees the delete.
+        let deletedTrace = jobTrace(for: id)
         Log.info(id, "deleting VM (\(reason))")
         updateRecord(id) { $0.phase = .deleting }
         // Stop the instance's lifecycle — unless that lifecycle is the caller
@@ -716,7 +773,8 @@ extension FleetEngine {
         // The forge is asked for the job's verdict while the instance is torn down (not before): the read can need
         // a few retries, and it must not hold the instance's resources.
         let finalize: Task<Void, Never>? =
-            reason == "jobs finished" ? Task { await noteJobFinished(id: id) } : nil
+            reason == "jobs finished"
+            ? Task { await noteJobFinished(id: id, trace: deletedTrace, outcome: outcome) } : nil
         // Runtime teardown (per-record: stop+delete the VM, or container rm).
         var probe = VMRecord(id: id, phase: .deleting)
         probe.runtime = store.all.first { $0.id == id }?.runtime
@@ -751,15 +809,20 @@ extension FleetEngine {
     /// teardown (each can take minutes: a stop and a delete, up to 120 s each). Single-flight per
     /// instance: false when a delete of `id` is already running or scheduled. The pass sees the
     /// record's `.deleting` phase (or its removal) on a later turn; `settleDeletes` waits for them.
+    /// `resolveReason`, when given, names the delete from inside the teardown task (it may wait on the forge), so the
+    /// pass that schedules it never does; `reason` is the fallback it is given when there is none.
     @discardableResult
-    func scheduleDelete(id: String, reason: String) -> Bool {
+    func scheduleDelete(
+        id: String, reason: String, resolveReason: (@Sendable (String) async -> String)? = nil
+    ) -> Bool {
         deletes.withLock { state in
             guard state.tasks[id] == nil, !state.inFlight.contains(id), !state.reclaiming.contains(id) else {
                 return false
             }
             // The task removes itself under this same lock, so it cannot finish before it is stored.
             state.tasks[id] = Task { [weak self] in
-                await self?.deleteVMRecord(id: id, reason: reason)
+                let named = await resolveReason?(id) ?? reason
+                await self?.deleteVMRecord(id: id, reason: named)
                 self?.deletes.withLock { $0.tasks[id] = nil }
             }
             return true

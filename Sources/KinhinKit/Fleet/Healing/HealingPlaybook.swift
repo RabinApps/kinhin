@@ -12,6 +12,10 @@ enum HealingPlaybook {
         var idleReclaim: KinhinConfig.HealingConfig.IdleReclaim = .auto
         /// `tart_cache:` bounds Tart's OCI pull cache (`TartCacheConfig.isBounded`). Independent of `cacheAutoPrune`.
         var tartCacheBounded: Bool = false
+        /// Whether this host can install Tart (`HealingHostActions.canInstallTart`).
+        var tartInstallable: Bool = true
+        /// Whether kinhin can install Docker by itself (`HealingHostActions.canInstallDocker`): on Linux it needs sudo.
+        var dockerInstallable: Bool = true
     }
 
     /// The fixes to try for `signal`, first to last. Empty: no rule covers it
@@ -25,7 +29,7 @@ enum HealingPlaybook {
         case .diskPressure:
             return diskPressureFixes(context)
         case .spawnFailures:
-            return spawnFailureFixes(signal)
+            return spawnFailureFixes(signal, context)
         case .accountDetached:
             if signal.evidence == .authRejected { return [Remediation(.replaceToken, subject: signal.subject)] }
             return [Remediation(.retryForgeAttach, subject: signal.subject)]
@@ -34,7 +38,7 @@ enum HealingPlaybook {
         case .queueUnreadable, .reconcileFailing:
             return []
         case .setupCheck:
-            return setupFixes(signal)
+            return setupFixes(signal, context)
         case .imageStale:
             return [Remediation(.updateImage, subject: signal.subject)]
         case .hostPressure, .fleetIdle:
@@ -67,9 +71,12 @@ enum HealingPlaybook {
             return [Remediation(.recycleInstance, subject: signal.subject)]
         case .spawnFailures:
             guard let runtime = signal.subject.flatMap(RuntimeID.init(rawValue:)) else { return [] }
-            var fixes = [Remediation(.repairRuntime, subject: runtime.rawValue)]
+            var fixes: [Remediation] = []
+            if runtime != .docker || context.dockerInstallable {
+                fixes.append(Remediation(.repairRuntime, subject: runtime.rawValue))
+            }
             if runtime == .appleContainer { fixes.append(Remediation(.startContainerSystem)) }
-            if runtime == .tart { fixes.append(Remediation(.repairTart)) }
+            if runtime == .tart { fixes += tartRepair(context) }
             fixes.append(Remediation(.pruneImages))
             return fixes
         case .accountDetached, .queueUnreadable:
@@ -95,23 +102,37 @@ enum HealingPlaybook {
         return fixes
     }
 
-    private static func spawnFailureFixes(_ signal: HealingSignal) -> [Remediation] {
+    /// The Tart repair, offered only where Tart can be installed: its brew formula needs macOS 26.
+    private static func tartRepair(_ context: Context) -> [Remediation] {
+        context.tartInstallable ? [Remediation(.repairTart)] : []
+    }
+
+    /// Installing Docker, left to the user where it needs sudo.
+    private static func dockerInstall(_ context: Context) -> Remediation {
+        context.dockerInstallable
+            ? Remediation(.repairRuntime, subject: RuntimeID.docker.rawValue)
+            : Remediation(.reviewSetup, subject: "install_docker")
+    }
+
+    private static func spawnFailureFixes(_ signal: HealingSignal, _ context: Context) -> [Remediation] {
         switch signal.evidence {
-        case .runtimeMissing: return [Remediation(.repairRuntime, subject: signal.subject)]
+        case .runtimeMissing:
+            return signal.subject == RuntimeID.docker.rawValue
+                ? [dockerInstall(context)] : [Remediation(.repairRuntime, subject: signal.subject)]
         case .containerSystemStopped: return [Remediation(.startContainerSystem)]
-        case .tartKilledOnLaunch, .tartBroken: return [Remediation(.repairTart)]
+        case .tartKilledOnLaunch, .tartBroken: return tartRepair(context)
         default: return []
         }
     }
 
     /// Setup checks by their stable action ids (`SetupAction`).
-    private static func setupFixes(_ signal: HealingSignal) -> [Remediation] {
+    private static func setupFixes(_ signal: HealingSignal, _ context: Context) -> [Remediation] {
         guard let action = signal.setupAction else { return [] }
         switch action {
         case "start_container_system": return [Remediation(.startContainerSystem)]
         case "install_tart": return [Remediation(.repairRuntime, subject: RuntimeID.tart.rawValue)]
-        case "reinstall_tart", "rollback_tart": return [Remediation(.repairTart)]
-        case "install_docker": return [Remediation(.repairRuntime, subject: RuntimeID.docker.rawValue)]
+        case "reinstall_tart", "rollback_tart": return tartRepair(context)
+        case "install_docker": return [dockerInstall(context)]
         case "install_container_cli":
             return [Remediation(.repairRuntime, subject: RuntimeID.appleContainer.rawValue)]
         case "install_host_agent": return [Remediation(.repairRuntime, subject: RuntimeID.host.rawValue)]

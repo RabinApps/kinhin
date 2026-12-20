@@ -71,7 +71,7 @@ final class TrailingNewlineValidatorTests: XCTestCase {
                 images:
                   - name: "xcode\(tail.replacingOccurrences(of: "\r", with: "\\r").replacingOccurrences(of: "\n", with: "\\n"))"
                 """
-            XCTAssertThrowsError(try ConfigLoader.parse(yaml), "tail \(String(reflecting: tail))")
+            XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS()), "tail \(String(reflecting: tail))")
         }
     }
 }

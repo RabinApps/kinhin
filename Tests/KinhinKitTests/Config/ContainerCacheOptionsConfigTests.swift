@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The #107 options on `container:`: `registry_cache_ttl_hours` (section only, shared by every pool) and
 /// `docker: { build_cache: true }` (section and pools, off by default), parsed, validated and kept by every editor
@@ -19,12 +20,12 @@ final class ContainerCacheOptionsConfigTests: XCTestCase {
         """
 
     private func container(_ keys: String) throws -> KinhinConfig.ContainerConfig {
-        try XCTUnwrap(ConfigLoader.parse(Self.head + keys).container)
+        try XCTUnwrap(ConfigLoader.parse(Self.head + keys, host: .macOS()).container)
     }
 
     private func invalidMessage(_ keys: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         do {
-            _ = try ConfigLoader.parse(Self.head + keys)
+            _ = try ConfigLoader.parse(Self.head + keys, host: .macOS())
             XCTFail("expected a ConfigError for:\n\(keys)", file: file, line: line)
             return ""
         } catch ConfigError.invalid(let why) {
@@ -123,7 +124,7 @@ final class ContainerCacheOptionsConfigTests: XCTestCase {
         XCTAssertEqual(edited.pools.first?.dockerBuildCache, true)
         edited.cpus = 6
         let rewritten = try GeneralConfigEditor.replace(field: .container(edited), in: yaml)
-        let section = try XCTUnwrap(ConfigLoader.parse(rewritten).container)
+        let section = try XCTUnwrap(ConfigLoader.parse(rewritten, host: .macOS()).container)
         XCTAssertEqual(section.cpus, 6)
         XCTAssertTrue(section.dockerBuildCache, rewritten)
         XCTAssertFalse(section.dockerCache, rewritten)

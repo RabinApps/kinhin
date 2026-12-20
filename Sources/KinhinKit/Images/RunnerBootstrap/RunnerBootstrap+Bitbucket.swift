@@ -82,8 +82,10 @@ extension RunnerBootstrap {
     /// Writes `runner.sh` into the current directory: the wrapper every
     /// registration script execs. It points `JAVA_HOME` and `PATH` at the
     /// bundled Temurin JDK (macOS tarballs nest it under `Contents/Home`,
-    /// Linux ones do not), then execs the package's `bin/start.sh`. `root`
-    /// is the install directory as a shell word.
+    /// Linux ones do not), then execs the package's `bin/start.sh` from
+    /// `bin/`, because `start.sh` runs `java -jar ./runner.jar` and so works
+    /// from no other directory. `root` is the install directory as an
+    /// absolute shell word; path arguments must be absolute too.
     static func bitbucketLauncherScript(root: String) -> String {
         """
         cat > runner.sh <<'LAUNCH'
@@ -93,7 +95,8 @@ extension RunnerBootstrap {
         if [ -d "$JDK/Contents/Home" ]; then JDK="$JDK/Contents/Home"; fi
         export JAVA_HOME="$JDK"
         export PATH="$JDK/bin:$PATH"
-        exec \(root)/bin/start.sh "$@"
+        cd \(root)/bin
+        exec ./start.sh "$@"
         LAUNCH
         chmod +x runner.sh
         """

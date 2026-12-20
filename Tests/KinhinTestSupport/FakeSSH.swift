@@ -10,6 +10,8 @@ final class FakeSSH: SSHExecuting, Sendable {
         var timeouts: [TimeInterval] = []
         /// When set, every exec fails with this text as stderr.
         var failWith: String?
+        /// The exit code of a failing exec.
+        var failureExitCode: Int32 = 1
         /// When set (and `failWith` is not), only the exec at this zero-based
         /// call index fails — lets tests fail a later step (e.g. the user
         /// provision script) while earlier steps succeed.
@@ -43,6 +45,38 @@ final class FakeSSH: SSHExecuting, Sendable {
 
     private let streams = Mutex<[String]>([])
 
+    /// One `execPinned` that had a pin. Kept apart from `scripts`, like `streamedScripts`.
+    struct PinnedExec: Equatable, Sendable {
+        var vm: String
+        var user: String
+        var ip: String
+        var script: String
+        var shell: GuestShell
+        var timeout: TimeInterval
+    }
+
+    private let pins = Mutex((vms: Set<String>(), execs: [PinnedExec](), result: ShellResult?.none))
+    var pinnedExecs: [PinnedExec] { pins.withLock { $0.execs } }
+    /// What `execPinned` answers once the VM is pinned (default: success, no output).
+    var pinnedResult: ShellResult? {
+        get { pins.withLock { $0.result } }
+        set { pins.withLock { $0.result = newValue } }
+    }
+
+    func pinHostKey(vm: String, publicKey: String) async throws { pins.withLock { _ = $0.vms.insert(vm) } }
+    func isHostKeyPinned(vm: String) async -> Bool { pins.withLock { $0.vms.contains(vm) } }
+    func forgetHostKey(vm: String) async { pins.withLock { _ = $0.vms.remove(vm) } }
+
+    func execPinned(
+        vm: String, user: String, ip: String, script: String, shell: GuestShell, timeout: TimeInterval
+    ) async throws -> ShellResult {
+        try pins.withLock { pins in
+            guard pins.vms.contains(vm) else { throw TartError.hostKeyNotPinned(vm: vm) }
+            pins.execs.append(.init(vm: vm, user: user, ip: ip, script: script, shell: shell, timeout: timeout))
+            return pins.result ?? ShellResult(exitCode: 0, stdout: "", stderr: "")
+        }
+    }
+
     /// Scripts run through `stream` (the live step-output tail). Kept apart from `scripts`, which tests read as
     /// the sequence of registration/provisioning execs.
     var streamedScripts: [String] { streams.withLock { $0 } }
@@ -60,6 +94,12 @@ final class FakeSSH: SSHExecuting, Sendable {
     var failWith: String? {
         get { state.withLock { $0.failWith } }
         set { state.withLock { $0.failWith = newValue } }
+    }
+
+    /// The exit code of a failing exec (default 1).
+    var failureExitCode: Int32 {
+        get { state.withLock { $0.failureExitCode } }
+        set { state.withLock { $0.failureExitCode = newValue } }
     }
 
     /// When set (and `failWith` is not), only the exec at this zero-based
@@ -158,7 +198,7 @@ final class FakeSSH: SSHExecuting, Sendable {
             return state.stdoutByCall[callIndex] ?? "runner started"
         }
         if let failing {
-            return ShellResult(exitCode: 1, stdout: "", stderr: failing)
+            return ShellResult(exitCode: failureExitCode, stdout: "", stderr: failing)
         }
         return ShellResult(exitCode: 0, stdout: stdout, stderr: "")
     }

@@ -43,7 +43,7 @@ extension ScalePlan {
         {
             if let account = record.platform { free[account, default: 0] += 1 } else { unknown += 1 }
         }
-        let jobsPerInstance = max(1, input.runnersPerVM)
+        let jobsPerInstance = input.jobsPerInstance(key)
         let unmet = demand.reduce(0) { total, entry in
             total + max(0, (entry.value + jobsPerInstance - 1) / jobsPerInstance - (free[entry.key] ?? 0))
         }
@@ -128,7 +128,7 @@ extension ScalePlan {
         guard !queued.isEmpty else {
             return ForgeDemand.assignAccount(demand: [:], active: all, attached: input.attached)
         }
-        let jobsPerInstance = max(1, input.runnersPerVM)
+        let jobsPerInstance = input.jobsPerInstance(key)
         let covered = here.mapValues { $0 * jobsPerInstance }
         var oldest: [String: Date] = [:]
         for account in queued {
@@ -172,7 +172,7 @@ extension ScalePlan {
         let queuedHere = !narrowed.isEmpty
         if queuedHere { attached = narrowed }
         var oldest: [String: Date] = [:]
-        let jobsPerInstance = max(1, input.runnersPerVM)
+        let jobsPerInstance = input.jobsPerInstance(runtime)
         for (account, byRuntime) in input.queueDatesByAccount {
             guard let dates = byRuntime[runtime] else { continue }
             let covered = (onRuntime[account] ?? 0) * jobsPerInstance

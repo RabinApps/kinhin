@@ -40,6 +40,7 @@ esac
 blocks=(
     "forges|docs/forges/README.md"
     "rpc-methods|docs/architecture.md"
+    "test-count|docs/architecture.md"
     "exit-codes|website/cli/commands.md"
     "cli-help|website/cli/commands.md"
     "maturity|docs/app.md"
@@ -60,6 +61,16 @@ gen_forges() {
 }
 
 # `RPCMethod` raw values, with the case's doc comment when it has one.
+
+# `test-count`: number of test methods in `Tests/` (XCTest + Swift Testing).
+# `.build` is left out: Tests/E2E keeps its dependencies' own tests there once it has been built.
+gen_test-count() {
+    local xct st total
+    xct=$(grep -RhoE '^[[:space:]]*func test[A-Za-z0-9_]+\(' Tests --include='*.swift' --exclude-dir=.build | wc -l | tr -d ' ')
+    st=$(grep -RhoE '^[[:space:]]*@Test\b' Tests --include='*.swift' --exclude-dir=.build | wc -l | tr -d ' ')
+    total=$((xct + st))
+    echo "\`swift test\` runs ${total} test methods (${xct} XCTest + ${st} Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set."
+}
 gen_rpc-methods() {
     echo "| Method | Notes |"
     echo "|---|---|"
@@ -117,7 +128,9 @@ gen_maturity() {
     experimental=$(sed -nE 's/^.*experimentalForges: \[ForgeID\] = \[(.*)\]$/\1/p' Sources/KinhinKit/Core/MaturityTable.swift |
         sed -E 's/\.([a-zA-Z]+)/`\1`/g')
     echo "Live-tested forges (\`MaturityTable\`): $forges. Live-tested runtimes: $runtimes (\`tart\` means macOS VMs)."
-    echo "Experimental forges (not tested by the project): $experimental, shown with an **experimental** badge."
+    if [ -n "$experimental" ]; then
+        echo "Experimental forges (not tested by the project): $experimental, shown with an **experimental** badge."
+    fi
     if grep -q 'tartLinux: Maturity = .liveTested' Sources/KinhinKit/Core/MaturityTable.swift; then
         echo "Tart serving Linux VMs is live-tested too. Every other forge and runtime is shown with an **untested** badge."
     else
@@ -134,18 +147,18 @@ current_version() {
     echo "$v"
 }
 
-# The release the home page banner names (website/src/data/release.ts; a `// ` marker pair, since it is TypeScript).
+# The release the site documents (website/src/data/release.ts; a `// ` marker pair, since it is TypeScript).
 gen_release-title() {
     local v
     v=$(current_version)
     echo "export const releaseVersion = \"$v\""
 }
 
-# The README banner. Its forge list is hand-kept, as the home banner's is.
+# The README banner. Its forge list is hand-kept, like the rest of that file.
 gen_release-banner() {
     local v
     v=$(current_version)
-    echo "> **Beta (\`v$v\`).** Supported: GitHub, Gitea, Forgejo and GitLab CE. See"
+    echo "> **Beta (\`v$v\`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. See"
     echo "> [what has been tested](docs/forges.md#what-has-been-tested) and the [roadmap](docs/beta-roadmap.md), and"
     echo "> [report what you find](https://github.com/RabinApps/kinhin/issues/new/choose). Telemetry is off unless you turn it on."
 }

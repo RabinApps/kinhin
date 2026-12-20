@@ -84,8 +84,8 @@ scripts/check.sh
 
 #    And every live attack on the isolation tiers must run and fail. CI cannot: it needs guests. See the script's header
 #    for what to have installed and the images to name; a skipped attack fails the run.
-KINHIN_HOSTILE_GUEST_IMAGE=ubuntu:24.04 KINHIN_HOSTILE_TART_IMAGE=<macOS VM> \
-  KINHIN_HOSTILE_TART_LINUX_IMAGE=<Linux VM> scripts/hostile.sh
+KINHIN_HOSTILE_GUEST_IMAGE=ubuntu:24.04 KINHIN_HOSTILE_DOCKER_IMAGE=ubuntu:24.04 \
+  KINHIN_HOSTILE_TART_IMAGE=<macOS VM> KINHIN_HOSTILE_TART_LINUX_IMAGE=<Linux VM> scripts/hostile.sh
 
 # 3. Build, sign, notarize, verify, package
 scripts/release.sh <version>

@@ -15,6 +15,8 @@ extension Daemon {
         case tasksStillRunning(Int)
         /// `launchctl bootstrap` returned success but the daemon exited or is not running.
         case agentStartFailed(String)
+        /// The binary's path holds characters a systemd unit cannot carry.
+        case unusableServicePath(String)
         /// The restart was issued but no daemon answered afterwards; carries the newest error in the daemon log.
         case notAnswering(lastError: String?)
 
@@ -32,6 +34,9 @@ extension Daemon {
                     + "they end, or `kinhin daemon restart --force` to cancel them"
             case .agentStartFailed(let why):
                 return "launchctl bootstrapped the daemon but it is not healthy: \(why)"
+            case .unusableServicePath(let path):
+                return "systemd cannot run a program whose path has quotes, backslashes or control characters "
+                    + "(\(path.debugDescription)); install kinhin in another folder"
             case .notAnswering(let lastError):
                 let cause = lastError.map { " The last daemon error: \($0)." } ?? ""
                 return "the daemon was restarted but did not answer afterwards, so it is not running.\(cause) "

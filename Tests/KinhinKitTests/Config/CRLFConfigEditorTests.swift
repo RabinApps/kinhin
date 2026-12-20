@@ -158,7 +158,7 @@ final class CRLFConfigEditorTests: XCTestCase {
             XCTAssertEqual(updated, crlf(expected))
             // `ToolchainAdd.run` hands text that is already CRLF to `ConfigFileEdit`.
             let url = try file(crlf(base))
-            try ConfigFileEdit.apply(to: url) { _ in updated }
+            try ConfigFileEdit.apply(to: url, host: .current()) { _ in updated }
             XCTAssertEqual(try Data(contentsOf: url), Data(updated.utf8))
         }
     }

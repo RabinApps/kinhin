@@ -33,8 +33,8 @@ final class TaskCommandTests: XCTestCase {
                 "nightly", "--run", "./backup.sh", "--cron", "0 3 * * *", "--timezone", "UTC", "--retries", "2",
                 "--secret",
                 "API_KEY=backup-key", "--missed", "run-once", "--no-notify",
-            ], configURL: url)
-        let task = try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first)
+            ], configURL: url, host: .macOS())
+        let task = try XCTUnwrap(try ConfigLoader.load(from: url, host: .macOS()).tasks.first)
         XCTAssertEqual(task.name, "nightly")
         XCTAssertEqual(task.retries, 2)
         XCTAssertEqual(task.missed, .runOnce)
@@ -47,8 +47,9 @@ final class TaskCommandTests: XCTestCase {
     func testAddWritesAnEnvSecretUnderTheDefaultStrictIsolation() throws {
         let url = try configFile()
         try TaskCommand.add(
-            ["nightly", "--run", "./deploy.sh", "--env-secret", "API_TOKEN=deploy-token"], configURL: url)
-        let task = try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first)
+            ["nightly", "--run", "./deploy.sh", "--env-secret", "API_TOKEN=deploy-token"], configURL: url,
+            host: .macOS())
+        let task = try XCTUnwrap(try ConfigLoader.load(from: url, host: .macOS()).tasks.first)
         XCTAssertEqual(task.isolation, .strict)
         XCTAssertEqual(task.secrets, ["API_TOKEN": TaskSecret(keychain: "deploy-token", env: true)])
         let written = try String(contentsOf: url, encoding: .utf8)
@@ -71,8 +72,8 @@ final class TaskCommandTests: XCTestCase {
     func testAddWritesTheSandboxProfile() throws {
         let url = try configFile()
         try TaskCommand.add(
-            ["web", "--run", "npm ci", "--runtime", "sandboxed", "--profile", "node"], configURL: url)
-        XCTAssertEqual(try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first).profile, .node)
+            ["web", "--run", "npm ci", "--runtime", "sandboxed", "--profile", "node"], configURL: url, host: .macOS())
+        XCTAssertEqual(try XCTUnwrap(try ConfigLoader.load(from: url, host: .macOS()).tasks.first).profile, .node)
         XCTAssertEqual(TaskCommand.operands(["--profile", "node", "web"]), ["web"])
     }
 
@@ -83,6 +84,22 @@ final class TaskCommandTests: XCTestCase {
             save: { value, item in saved.withLock { $0 = (value, item) } })
         let value = saved.withLock { $0 }
         XCTAssertEqual(value?.0, "s3cret")
+        XCTAssertEqual(value?.1, "backup-key")
+    }
+
+    func testSetSecretFromFileTrimsTheFileAndNeverAsksTheReader() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-secret-\(UUID().uuidString)")
+        try "  from-a-file \n".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let saved = Mutex<(String, String)?>(nil)
+        try TaskCommand.setSecret(
+            ["backup-key", "--from-file", file.path],
+            read: {
+                XCTFail("read the prompt"); return nil
+            },
+            save: { value, item in saved.withLock { $0 = (value, item) } })
+        let value = saved.withLock { $0 }
+        XCTAssertEqual(value?.0, "from-a-file")
         XCTAssertEqual(value?.1, "backup-key")
     }
 

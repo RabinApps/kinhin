@@ -1,4 +1,5 @@
 ---
+date: "2026-10-30"
 title: "Beta 4: telemetry you opt into, macOS 27 images, and fixes from your installs"
 description: The fourth public beta of kinhin, the mindful CI for your Mac. What is new in beta 4, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false

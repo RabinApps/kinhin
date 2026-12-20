@@ -49,7 +49,8 @@ final class ImageCommandContainerPoolsTests: XCTestCase {
         pooled.pools.append(.init(name: "x64", image: "kinhin-ci-x64", labels: ["x64-only"], platform: .amd64))
         let all = try ImageCommand.containerBakes(args: ["--container", "--all"], container: pooled)
         XCTAssertEqual(all.map(\.target), ["kinhin-ci-big", "kinhin-ci-linux", "kinhin-ci-x64"])
-        XCTAssertEqual(all.map(\.platform), [.arm64, .arm64, .amd64])
+        // The pools without `platform:` run the host's native platform (arm64 on Apple Silicon, amd64 here).
+        XCTAssertEqual(all.map(\.platform), [.native, .native, .amd64])
         let flagged = try ImageCommand.containerBakes(
             args: ["--container", "--target", "x", "--platform", "linux/amd64"], container: container)
         XCTAssertEqual(flagged.map(\.platform), [.amd64], "--platform overrides the config for this bake")

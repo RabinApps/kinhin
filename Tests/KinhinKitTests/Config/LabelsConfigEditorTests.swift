@@ -2,6 +2,7 @@ import XCTest
 import Yams
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Editing the fleet's base labels and container.labels: targeted text
 /// surgery that preserves the rest of the file, refuses invalid writes,
@@ -59,14 +60,15 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(baseConfig)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        try LabelsConfigEditor.apply(["self-hosted", "macos-15", "arm64", "kinhin-vm"], scope: .fleet, to: url)
+        try LabelsConfigEditor.apply(
+            ["self-hosted", "macos-15", "arm64", "kinhin-vm"], scope: .fleet, to: url, host: .macOS())
         let updated = try String(contentsOf: url, encoding: .utf8)
 
         XCTAssertTrue(updated.contains("# kinhin configuration"))
         XCTAssertTrue(
             updated.contains("labels:\n  - \"self-hosted\"\n  - \"macos-15\"\n  - \"arm64\"\n  - \"kinhin-vm\""))
         // Still parses, and the value round-trips.
-        let cfg = try ConfigLoader.load(from: url)
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.labels, ["self-hosted", "macos-15", "arm64", "kinhin-vm"])
     }
 
@@ -76,8 +78,8 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(withoutLabels)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        try LabelsConfigEditor.apply(["self-hosted", "macos"], scope: .fleet, to: url)
-        let cfg = try ConfigLoader.load(from: url)
+        try LabelsConfigEditor.apply(["self-hosted", "macos"], scope: .fleet, to: url, host: .macOS())
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.labels, ["self-hosted", "macos"])
     }
 
@@ -85,7 +87,7 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(baseConfig)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        XCTAssertThrowsError(try LabelsConfigEditor.apply([], scope: .fleet, to: url)) { error in
+        XCTAssertThrowsError(try LabelsConfigEditor.apply([], scope: .fleet, to: url, host: .macOS())) { error in
             guard case ConfigEditError.validation = error else { return XCTFail("wrong error: \(error)") }
         }
         // Disk untouched.
@@ -100,14 +102,14 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(baseConfig)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        try LabelsConfigEditor.apply(["linux", "kinhin-extra"], scope: .container, to: url)
+        try LabelsConfigEditor.apply(["linux", "kinhin-extra"], scope: .container, to: url, host: .macOS())
         let updated = try String(contentsOf: url, encoding: .utf8)
 
         // Inside the container block, image untouched.
         XCTAssertTrue(
             updated.contains(
                 "container:\n  labels:\n    - \"linux\"\n    - \"kinhin-extra\"\n  image: \"kinhin-ci-linux\""))
-        let cfg = try ConfigLoader.load(from: url)
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.container?.labels, ["linux", "kinhin-extra"])
         // Top-level labels untouched.
         XCTAssertEqual(cfg.labels, ["self-hosted", "macos", "arm64"])
@@ -118,8 +120,8 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(withLabels)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        try LabelsConfigEditor.apply(["new-one"], scope: .container, to: url)
-        let cfg = try ConfigLoader.load(from: url)
+        try LabelsConfigEditor.apply(["new-one"], scope: .container, to: url, host: .macOS())
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertEqual(cfg.container?.labels, ["new-one"])
         XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("old-one"))
     }
@@ -135,7 +137,7 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(noContainer)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        XCTAssertThrowsError(try LabelsConfigEditor.apply(["x"], scope: .container, to: url)) { error in
+        XCTAssertThrowsError(try LabelsConfigEditor.apply(["x"], scope: .container, to: url, host: .macOS())) { error in
             guard case ConfigEditError.validation = error else { return XCTFail("wrong error: \(error)") }
         }
     }
@@ -150,8 +152,8 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(withMarker)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        try LabelsConfigEditor.apply(["gpu", "kinhin-container"], scope: .container, to: url)
-        let cfg = try ConfigLoader.load(from: url)
+        try LabelsConfigEditor.apply(["gpu", "kinhin-container"], scope: .container, to: url, host: .macOS())
+        let cfg = try ConfigLoader.load(from: url, host: .macOS())
         XCTAssertTrue(cfg.container?.labels?.contains("kinhin-container") ?? false)
 
         // Pool construction still yields exactly one marker (dedup at build).
@@ -170,7 +172,7 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(broken)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        XCTAssertThrowsError(try LabelsConfigEditor.apply(["self-hosted"], scope: .fleet, to: url))
+        XCTAssertThrowsError(try LabelsConfigEditor.apply(["self-hosted"], scope: .fleet, to: url, host: .macOS()))
     }
 
     // MARK: - Flow-style round-trip
@@ -181,7 +183,7 @@ final class LabelsConfigEditorTests: XCTestCase {
         let url = try tempConfig(baseConfig)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        try LabelsConfigEditor.apply(["one", "two"], scope: .fleet, to: url)
+        try LabelsConfigEditor.apply(["one", "two"], scope: .fleet, to: url, host: .macOS())
         let updated = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(updated.contains("["), "flow-style brackets for labels should be gone")
         XCTAssertTrue(updated.contains("labels:\n  - \"one\"\n  - \"two\""))

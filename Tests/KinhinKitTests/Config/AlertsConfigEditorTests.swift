@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The app's Alerts card edits `alerts:` through this: `enabled` is one line, a webhook change rewrites only the
 /// `webhooks:` list, everything else survives, and an edit that would not validate is never written.
@@ -37,7 +38,7 @@ final class AlertsConfigEditorTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-alerts-\(UUID()).yaml")
         try yaml.write(to: url, atomically: true, encoding: .utf8)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        let text = try AlertsConfigEditor.apply(field, to: url)
+        let text = try AlertsConfigEditor.apply(field, to: url, host: .macOS())
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
         return text
     }
@@ -115,7 +116,8 @@ final class AlertsConfigEditorTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-alerts-\(UUID()).yaml")
         try withAlerts.write(to: url, atomically: true, encoding: .utf8)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        XCTAssertThrowsError(try AlertsConfigEditor.apply(.saveWebhook(webhook("ops"), replacing: nil), to: url))
+        XCTAssertThrowsError(
+            try AlertsConfigEditor.apply(.saveWebhook(webhook("ops"), replacing: nil), to: url, host: .macOS()))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), withAlerts)
     }
 

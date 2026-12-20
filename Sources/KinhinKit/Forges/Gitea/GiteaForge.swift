@@ -283,6 +283,20 @@ struct GiteaForge: Forge {
         try await client.deleteRunner(id: try numericRunnerID(id))
     }
 
+    /// Runners among `names` whose job has finished on the server, so a one-job runner that completed between polls
+    /// is reported as finished rather than vanished. Reads completed jobs, which carry `runner_name` on a live Gitea 1.25.5
+    /// (Forgejo unverified; see `GiteaClient.finishedRunnerNames`). Any error yields an empty set,
+    /// which leaves the lifecycle's existing behaviour in place.
+    func runnersReportedFinished(_ names: [String]) async -> Set<String> {
+        guard !names.isEmpty else { return [] }
+        do {
+            return try await client.finishedRunnerNames(among: names)
+        } catch {
+            Log.debug(name, "could not read the finished tasks: \(error.localizedDescription)")
+            return []
+        }
+    }
+
     func queuedJobs() async throws -> [ForgeJob] {
         // A refused server may have been upgraded since.
         if oneJobSupport.needsRecheck { await checkOneJobSupport() }
@@ -342,6 +356,15 @@ struct GiteaForge: Forge {
         return JobOutcome(
             result: JobOutcome.result(giteaStatus: task.status), startedAt: PipelineParsing.date(task.startedAt),
             completedAt: PipelineParsing.date(task.updatedAt))
+    }
+
+    /// The verdict of the job that ran on `vmID`, read from the scope's completed jobs. Running attribution often
+    /// has no task id for a runner (the queue omits `runner_name`), so the job is found by its runner instead.
+    func jobOutcome(forVM vmID: String) async throws -> JobOutcome? {
+        guard let job = try await client.finishedJob(onVM: vmID) else { return nil }
+        return JobOutcome(
+            result: JobOutcome.result(giteaStatus: job.conclusion), startedAt: PipelineParsing.date(job.started_at),
+            completedAt: PipelineParsing.date(job.updated_at))
     }
 
     func runningJobs() async throws -> [ForgeJob] {

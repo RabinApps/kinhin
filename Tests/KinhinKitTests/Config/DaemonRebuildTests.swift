@@ -61,7 +61,7 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         let routed = yaml(
@@ -74,7 +74,7 @@ final class DaemonRebuildTests: XCTestCase {
             configURL: url,
             engineFactory: { _ in
                 XCTFail("routing-only reload must not rebuild"); return engine
-            }
+            }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         XCTAssertTrue(ref.engine === engine, "routing-only edit keeps the same engine")
@@ -87,11 +87,11 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)))
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()))
         let response = await Daemon.handle(
             .init(id: 21, method: .reloadConfig),
             engineRef: ref,
@@ -99,7 +99,7 @@ final class DaemonRebuildTests: XCTestCase {
             engineFactory: { cfg in
                 XCTAssertEqual(cfg.vm.cpuCount, 6, "the factory receives the on-disk config")
                 return replacement
-            }
+            }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         XCTAssertTrue(ref.engine === replacement, "the ref now serves the rebuilt engine")
@@ -115,7 +115,7 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let ref = Daemon.EngineRef(makeEngine(try ConfigLoader.parse(yaml())))
+        let ref = Daemon.EngineRef(makeEngine(try ConfigLoader.parse(yaml(), host: .macOS())))
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
         let builds = Locked(0)
@@ -129,7 +129,7 @@ final class DaemonRebuildTests: XCTestCase {
                 group.addTask {
                     await Daemon.handle(
                         .init(id: 40 + id, method: .reloadConfig), engineRef: ref, configURL: url,
-                        engineFactory: factory)
+                        engineFactory: factory, host: .macOS())
                 }
             }
             return await group.reduce(into: []) { $0.append($1) }
@@ -146,7 +146,7 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
@@ -156,7 +156,7 @@ final class DaemonRebuildTests: XCTestCase {
             .init(id: 22, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in throw Boom() }
+            engineFactory: { _ in throw Boom() }, host: .macOS()
         )
         XCTAssertFalse(response.ok, "a failed rebuild must surface as ok:false")
         XCTAssertTrue(response.error?.contains("Boom") ?? false, "got: \(response.error ?? "")")
@@ -173,19 +173,19 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         // Fleet running (FakeGitHub's permission probe passes).
         await engine.start()
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)))
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()))
         let response = await Daemon.handle(
             .init(id: 23, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         XCTAssertTrue(ref.engine === replacement)
@@ -202,16 +202,16 @@ final class DaemonRebuildTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.yaml")
         try yaml().write(to: url, atomically: true, encoding: .utf8)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()))
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()))
         let ref = Daemon.EngineRef(engine)
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)))
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()))
         let response = await Daemon.handle(
             .init(id: 24, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
         let status = await replacement.status()
@@ -231,26 +231,29 @@ final class DaemonRebuildTests: XCTestCase {
         tart.vms["kinhin-live"] = TartVM(name: "kinhin-live", source: "tahoe-base", status: "running")
         store.upsert(VMRecord(id: "kinhin-live", phase: .booting))
         // Park the lifecycle at its first SSH step, so it cannot finish on its own before the reload. The fake's park ignores
-        // cancellation, so the reload's drain would wait on it; release it just after the reload starts instead.
+        // cancellation, so the reload's drain would wait on it; release it once the reload has cancelled it. Any earlier, it
+        // registers, and the replacement then rightly scales the idle instance down.
         let ssh = FakeSSH()
         ssh.blockOnCall(0)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()), store: store, tart: tart, ssh: ssh)
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart, ssh: ssh)
         let ref = Daemon.EngineRef(engine)
         await engine.start()
         await ssh.waitUntilBlocked()
         XCTAssertEqual(engine.lifecycleTasks.withLock { Array($0.keys) }, ["kinhin-live"])
 
         try yaml(vmCPU: 6).write(to: url, atomically: true, encoding: .utf8)
-        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6)), store: store, tart: tart)
+        let replacement = makeEngine(try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart)
+        let parked = try XCTUnwrap(engine.lifecycleTasks.withLock { $0["kinhin-live"] })
         async let release: Void = {
-            try? await Task.sleep(for: .milliseconds(50))
+            // Bounded, for a reload that fails before it cancels anything.
+            for _ in 0..<1000 where !parked.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
             ssh.releaseBlocked()
         }()
         let response = await Daemon.handle(
             .init(id: 25, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         await release
         XCTAssertTrue(response.ok, "\(response.error ?? "")")
@@ -275,7 +278,7 @@ final class DaemonRebuildTests: XCTestCase {
         // runner never registers), which removed its entry from lifecycleTasks and made the assertions below race.
         let ssh = FakeSSH()
         ssh.blockOnCall(0)
-        let engine = makeEngine(try ConfigLoader.parse(yaml()), store: store, tart: tart, ssh: ssh)
+        let engine = makeEngine(try ConfigLoader.parse(yaml(), host: .macOS()), store: store, tart: tart, ssh: ssh)
         let ref = Daemon.EngineRef(engine)
         await engine.start()
         await ssh.waitUntilBlocked()
@@ -285,12 +288,12 @@ final class DaemonRebuildTests: XCTestCase {
         let deniedGitHub = FakeGitHub()
         deniedGitHub.permissionDenied = true
         let replacement = makeEngine(
-            try ConfigLoader.parse(yaml(vmCPU: 6)), store: store, tart: tart, github: deniedGitHub)
+            try ConfigLoader.parse(yaml(vmCPU: 6), host: .macOS()), store: store, tart: tart, github: deniedGitHub)
         let response = await Daemon.handle(
             .init(id: 26, method: .reloadConfig),
             engineRef: ref,
             configURL: url,
-            engineFactory: { _ in replacement }
+            engineFactory: { _ in replacement }, host: .macOS()
         )
         XCTAssertFalse(response.ok)
         XCTAssertTrue(ref.engine === engine)

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `placement:`: general `runs-on:` names that any target with room may serve, and nothing changing while it is off.
 final class PlacementTests: XCTestCase {
@@ -33,7 +34,7 @@ final class PlacementTests: XCTestCase {
     private let host = HostResources(logicalCores: 32, memoryGB: 128, freeDiskGB: 500, arm64: true)
 
     private func snapshot(_ extra: String = enabled) throws -> Router.Snapshot {
-        Router.Snapshot.make(config: try ConfigLoader.parse(Self.head + extra), host: host)
+        Router.Snapshot.make(config: try ConfigLoader.parse(Self.head + extra, host: .macOS()), host: host)
     }
 
     private func job(_ labels: [String]) -> ForgeJob {
@@ -69,7 +70,7 @@ final class PlacementTests: XCTestCase {
     func testReservedAndEmptySizesAreRejected() {
         for sizes in ["linux-big: { cpus: 2 }", "docker: { cpus: 2 }", "large: {}", "large: { cpus: 0 }"] {
             XCTAssertThrowsError(
-                try ConfigLoader.parse(Self.head + "placement:\n  sizes:\n    \(sizes)\n"), sizes)
+                try ConfigLoader.parse(Self.head + "placement:\n  sizes:\n    \(sizes)\n", host: .macOS()), sizes)
         }
     }
 
@@ -117,7 +118,8 @@ final class PlacementTests: XCTestCase {
     func testAJobsOtherLabelsMustBeOnTheTarget() throws {
         let snapshot = try snapshot()
         XCTAssertEqual(place([["self-hosted", "kinhin-macos"]], in: snapshot).pools, ["tart"])
-        XCTAssertEqual(place([["kinhin", "x64"]], in: snapshot).unplaceable, 1)
+        // A job asking for the architecture no native-platform pool serves has no target.
+        XCTAssertEqual(place([["kinhin", NativeArchLabels.foreignArch]], in: snapshot).unplaceable, 1)
     }
 
     func testAJobNamingNoGeneralNameIsUntouched() throws {
@@ -241,9 +243,16 @@ final class PlacementTests: XCTestCase {
             fleetLabels: ["self-hosted", "macos"], servedLabels: try snapshot().servedLabels)
         XCTAssertTrue(sets.contains(["kinhin"]))
         XCTAssertTrue(sets.contains(["kinhin-linux-large"]))
-        XCTAssertFalse(sets.contains(["kinhin-container-big"]), "a marker is not a general name")
+        XCTAssertTrue(sets.contains(["kinhin-container-big"]), "a pool's marker alone is a job of this fleet's")
+        XCTAssertFalse(
+            Placement.generalNames(in: ["kinhin", "kinhin-linux", "kinhin-container-big"])
+                .contains("kinhin-container-big"), "but it is not a general name")
         let off = GitHubForge.demandLabelSets(
             fleetLabels: ["self-hosted", "macos"], servedLabels: try snapshot("").servedLabels)
-        XCTAssertEqual(off, [["self-hosted", "macos"]])
+        XCTAssertEqual(
+            off,
+            [
+                ["self-hosted", "macos"], ["kinhin-container"], ["kinhin-container-big"], ["kinhin-container-small"],
+            ], "no general name while placement is off")
     }
 }

@@ -93,6 +93,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The build never pushes; do not leave the job token in .git/config of a runner with the signing identity.
+          persist-credentials: false
 
       - name: Check toolchain
         # `swift test` needs XCTest, which ships with full Xcode (not the

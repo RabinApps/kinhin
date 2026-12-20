@@ -180,7 +180,9 @@ extension FleetEngine: HealingActions {
         HealingPlaybook.Context(
             cacheAutoPrune: ToolchainCachePolicy(from: config.toolchainCache).autoPrune,
             idleReclaim: config.healing.idleReclaim,
-            tartCacheBounded: config.tartCache?.isBounded ?? false)
+            tartCacheBounded: config.tartCache?.isBounded ?? false,
+            tartInstallable: healingHost.canInstallTart(),
+            dockerInstallable: healingHost.canInstallDocker())
     }
 
     // MARK: Fixes

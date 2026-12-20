@@ -1,4 +1,5 @@
 ---
+date: "2026-11-13"
 title: "Beta 6: alerts that reach you, a Tart panic fix, and one engine per Mac"
 description: The sixth public beta of kinhin, the mindful CI for your Mac. What is new in beta 6, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false

@@ -1,4 +1,5 @@
 ---
+date: "2026-12-01"
 title: "Three repos on one M5 Mac mini: macOS VMs, Linux containers, and the runs-on label that stuck my jobs"
 description: A field report from running kinhin on a single M5 Mac mini for three GitHub repositories. How I split work between Tart and Apple container, and why one wrong runs-on label left jobs queued while everything looked healthy.
 sidebar: false

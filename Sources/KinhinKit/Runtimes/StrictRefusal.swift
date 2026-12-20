@@ -14,10 +14,10 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
     }
 
     /// A refused forge: a per-repository setting only loosens an account that serves that one repository.
-    private static func refusedForge(_ reason: String) -> StrictRefusal {
+    private static func refusedForge(_ reason: String, remedy: String = "Set") -> StrictRefusal {
         StrictRefusal(
             reasons: [reason],
-            remedy: "Set isolation: shared to use it (at the top level for an account with many repositories)")
+            remedy: "\(remedy) isolation: shared to use it (at the top level for an account with many repositories)")
     }
 
     /// An Apple container pool with Docker inside, or with run flags that widen what the container reaches.
@@ -30,16 +30,13 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
     }
 
     /// A forge with no credential that is good for one job only: a job that reads its runner's can take another.
-    /// GitHub, GitLab and Buildkite have one. Gitea and Forgejo do on current servers (see `OneJobEnforcement`).
+    /// GitHub, GitLab and Buildkite have one. Azure DevOps holds the job until its agent is closed instead. Gitea and Forgejo do on current servers (see `OneJobEnforcement`).
     static func forge(_ forge: ForgeID) -> StrictRefusal? {
         switch forge {
-        case .azuredevops:
-            return refusedForge(
-                "an Azure DevOps agent keeps a credential its job can read, which can receive another job")
         case .bitbucket:
             return refusedForge(
                 "a Bitbucket runner's OAuth secret is visible to its job, and the runner takes further steps")
-        case .github, .gitlab, .gitea, .forgejo, .buildkite:
+        case .github, .gitlab, .gitea, .forgejo, .buildkite, .azuredevops:
             return nil
         }
     }
@@ -58,7 +55,8 @@ struct StrictRefusal: LocalizedError, Equatable, Sendable {
     static var oneJobServer: StrictRefusal {
         refusedForge(
             "this server cannot limit a runner to one job (needs Gitea 1.24+ or Forgejo 15+), so a credential its job "
-                + "can read takes other jobs, also after the instance is deleted")
+                + "can read takes other jobs, also after the instance is deleted",
+            remedy: "Upgrade the server (Forgejo 11 LTS can go straight to 15 LTS), or set")
     }
 
     /// The Docker runtime: on macOS its containers share one VM kernel. A Linux host keeps it.

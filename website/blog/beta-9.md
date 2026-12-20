@@ -1,4 +1,5 @@
 ---
+date: "2026-12-04"
 title: "Beta 9: size your runners, run a job wherever there is room, and bake tools into images"
 description: The ninth public beta of kinhin, the mindful CI for your Mac. What is new in beta 9, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false

@@ -22,4 +22,13 @@ final class TartGuestMemoryTests: XCTestCase {
         XCTAssertNil(TartController.parseGuestMemoryUsedMB("oops\nnothing"))
         XCTAssertNil(TartController.parseGuestMemoryUsedMB("16384\nPages free: 5."))
     }
+
+    /// The guest writes these numbers: one that overflows must not stop the daemon.
+    func testNumbersTooLargeToAddOrMultiplyAreNil() {
+        let max = Int.max
+        XCTAssertNil(
+            TartController.parseGuestMemoryUsedMB("1\nPages active: \(max).\nPages wired down: \(max)."))
+        XCTAssertNil(TartController.parseGuestMemoryUsedMB("16384\nPages active: \(max)."))
+        XCTAssertNil(TartController.parseGuestMemoryUsedMB("\(max)\nPages active: 2."))
+    }
 }

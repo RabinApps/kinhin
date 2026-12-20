@@ -165,7 +165,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
             script: task.run, environment: variables, profile: task.profile, directory: directory, tools: tools,
             allowedDomains: task.network,
             isolatedFrom: [environment.layout.root, owner.home, owner.supportDirectory],
-            hasSecrets: !request.secrets.isEmpty, allowRead: allowRead)
+            hasSecrets: !request.secrets.isEmpty, allowRead: allowRead, inspectTLS: task.inspectTLS)
         return SandboxUserScripts.run(
             account, plan: plan, directory: directory, secrets: request.secrets, allowRead: allowRead,
             helper: environment.layout.helper)

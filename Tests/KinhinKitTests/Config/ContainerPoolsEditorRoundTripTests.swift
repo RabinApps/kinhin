@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// Every editor the app saves settings through, run on a config with `container.pools:`: none may drop a pool, a
 /// key a pool sets, or one it leaves to the section's defaults. The editors that rewrite the whole `container:`
@@ -60,7 +61,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
         url = dir.appendingPathComponent("config.yaml")
         try Self.yaml.write(to: url, atomically: true, encoding: .utf8)
         writtenPools = try XCTUnwrap(GeneralConfigEditor.snapshot(from: Self.yaml).container?.pools)
-        effectivePools = try XCTUnwrap(ConfigLoader.parse(Self.yaml).container?.pools)
+        effectivePools = try XCTUnwrap(ConfigLoader.parse(Self.yaml, host: .macOS()).container?.pools)
         XCTAssertEqual(writtenPools.map(\.name), ["big", "gpu", "linux", "nocache", "plain"])
         XCTAssertEqual(writtenPools.filter { $0.dockerCache == false }.map(\.name), ["big", "nocache"])
     }
@@ -75,7 +76,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
             "\(edit) changed the pools as written:\n\(text)", file: file, line: line)
         if !sectionDefaultsChanged {
             XCTAssertEqual(
-                try ConfigLoader.parse(text).container?.pools, effectivePools,
+                try ConfigLoader.parse(text, host: .macOS()).container?.pools, effectivePools,
                 "\(edit) changed what the pools resolve to:\n\(text)", file: file, line: line)
         }
     }
@@ -85,7 +86,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
     func testTheAppleContainerToggleKeepsThePools() throws {
         // This Mac's checkbox writes the snapshot's section back when it is (re)ticked.
         let container = try XCTUnwrap(ConfigStore.snapshot(at: url)?.container)
-        try GeneralConfigEditor.apply(.container(container), to: url)
+        try GeneralConfigEditor.apply(.container(container), to: url, host: .macOS())
         try assertPoolsKept(after: "the container toggle")
         let text = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(text.contains("  image:\n"), "no empty section image")
@@ -96,16 +97,16 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
     }
 
     func testTheContainerBaseImageKeepsThePools() throws {
-        try GeneralConfigEditor.setBaseImage("debian:13", for: .appleContainer, at: url)
+        try GeneralConfigEditor.setBaseImage("debian:13", for: .appleContainer, at: url, host: .macOS())
         try assertPoolsKept(after: "the base image picker", sectionDefaultsChanged: true)
-        let container = try XCTUnwrap(ConfigLoader.load(from: url).container)
+        let container = try XCTUnwrap(ConfigLoader.load(from: url, host: .macOS()).container)
         XCTAssertEqual(container.pool(named: "gpu").baseImage, "debian:12", "a pool's own base image stays")
-        try GeneralConfigEditor.setBaseImage(nil, for: .appleContainer, at: url)
+        try GeneralConfigEditor.setBaseImage(nil, for: .appleContainer, at: url, host: .macOS())
         try assertPoolsKept(after: "clearing the base image", sectionDefaultsChanged: true)
     }
 
     func testTheContainerLabelsKeepThePools() throws {
-        try LabelsConfigEditor.apply(["linux", "arm"], scope: .container, to: url)
+        try LabelsConfigEditor.apply(["linux", "arm"], scope: .container, to: url, host: .macOS())
         try assertPoolsKept(after: "the container labels field", sectionDefaultsChanged: true)
         XCTAssertEqual(
             try LabelsConfigEditor.labels(in: String(contentsOf: url, encoding: .utf8), scope: .container),
@@ -114,19 +115,19 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
 
     func testMarkingTheDefaultKeepsTheDiskSizes() throws {
         // Changing only the `default:` mark must not reset the section's or the pool's `disk_gb`.
-        try ContainerPoolsConfigEditor.setDefault(named: "big", on: true, at: url)
+        try ContainerPoolsConfigEditor.setDefault(named: "big", on: true, at: url, host: .macOS())
         let text = try String(contentsOf: url, encoding: .utf8)
         let container = try XCTUnwrap(GeneralConfigEditor.snapshot(from: text).container)
         XCTAssertEqual(container.diskGB, 20, "the section disk_gb survives:\\n\\(text)")
         XCTAssertEqual(container.pools.first { $0.name == "big" }?.diskGB, 40, "the pool disk_gb survives:\\n\\(text)")
         XCTAssertEqual(container.pools.first { $0.name == "big" }?.isDefault, true)
-        XCTAssertEqual(try ConfigLoader.parse(text).container?.pool(named: "big").diskGB, 40)
+        XCTAssertEqual(try ConfigLoader.parse(text, host: .macOS()).container?.pool(named: "big").diskGB, 40)
     }
 
     func testThePoolsEditorKeepsTheOtherPools() throws {
         try ContainerPoolsConfigEditor.save(
-            .init(name: "extra", image: "kinhin-ci-linux", labels: ["extra"]), replacing: nil, at: url)
-        try ContainerPoolsConfigEditor.remove(named: "extra", at: url)
+            .init(name: "extra", image: "kinhin-ci-linux", labels: ["extra"]), replacing: nil, at: url, host: .macOS())
+        try ContainerPoolsConfigEditor.remove(named: "extra", at: url, host: .macOS())
         try assertPoolsKept(after: "adding and removing another pool")
     }
 
@@ -141,7 +142,7 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
             .docker(.init(image: "kinhin-ci-linux", cpus: 2, memoryGB: 4, maxSlots: 4)), .docker(nil),
         ]
         for field in fields {
-            try GeneralConfigEditor.apply(field, to: url)
+            try GeneralConfigEditor.apply(field, to: url, host: .macOS())
             try assertPoolsKept(after: "\(field)")
         }
     }
@@ -150,18 +151,19 @@ final class ContainerPoolsEditorRoundTripTests: XCTestCase {
         try RuntimesConfigEditor.apply(
             .init(
                 defaultRuntime: .appleContainer, budget: ["tart": 0.3],
-                routes: [.init(pattern: "acme/api", runtime: .appleContainer)]), to: url)
+                routes: [.init(pattern: "acme/api", runtime: .appleContainer)]), to: url, host: .macOS())
         try assertPoolsKept(after: "the routing editor")
-        try ImagesConfigEditor.apply([.init(name: "macos-xcode", labels: ["xcode"])], to: url)
+        try ImagesConfigEditor.apply([.init(name: "macos-xcode", labels: ["xcode"])], to: url, host: .macOS())
         try assertPoolsKept(after: "the images editor")
-        try AccountsConfigEditor.add(AccountConfig(name: "work", forge: .github, scope: "bigco"), to: url)
+        try AccountsConfigEditor.add(
+            AccountConfig(name: "work", forge: .github, scope: "bigco"), to: url, host: .macOS())
         try assertPoolsKept(after: "the accounts editor")
-        try TelemetryConfigEditor.apply(.enabled(false), to: url)
+        try TelemetryConfigEditor.apply(.enabled(false), to: url, host: .macOS())
         try assertPoolsKept(after: "the telemetry editor")
     }
 
     func testTheWholeFileEditorKeepsThePools() throws {
-        try ConfigEditor.save(String(contentsOf: url, encoding: .utf8), to: url)
+        try ConfigEditor.save(String(contentsOf: url, encoding: .utf8), to: url, host: .macOS())
         try assertPoolsKept(after: "Edit YAML")
     }
 }

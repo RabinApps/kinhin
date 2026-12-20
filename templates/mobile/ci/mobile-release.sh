@@ -38,7 +38,14 @@ app="$(cd "$(dirname "$0")/.." && pwd)"
 export CI=true
 # Signing files live here for the job only.
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# The name of the lane's temporary signing keychain. The lane deletes it; this catches one that was killed.
+export FL_SETUP_CI_KEYCHAIN_NAME="kinhin-mobile-$$-$RANDOM"
+cleanup() {
+  rm -rf "$work"
+  local keychain="$HOME/Library/Keychains/$FL_SETUP_CI_KEYCHAIN_NAME-db"
+  if [ -f "$keychain" ]; then security delete-keychain "$keychain" || true; fi
+}
+trap cleanup EXIT
 
 need() {
   command -v "$1" >/dev/null 2>&1 && return

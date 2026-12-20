@@ -19,7 +19,8 @@ extension Infra {
                     #expect(!proof.contains(ProcessInfo.processInfo.hostName), "the job ran on the host: \(proof)")
                 } else {
                     // Host mode: the job must run inside its instance's scrubbed work directory in this sandbox.
-                    let workDirs = "\(lane.sandbox.supportDirectory.lastPathComponent)/host-instances/kinhin-"
+                    let workDirs =
+                        "\(lane.sandbox.supportDirectory.lastPathComponent)/host-instances/\(Instances.ownPrefix)"
                     #expect(proof.contains(workDirs), "the host job ran outside its work directory: \(proof)")
                 }
 

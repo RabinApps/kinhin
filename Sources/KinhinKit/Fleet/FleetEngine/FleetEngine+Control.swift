@@ -97,6 +97,7 @@ extension FleetEngine {
     /// config rebuild, only after the previous engine detached, so no
     /// instance is ever driven by two engines at once.
     func launch() async {
+        for note in config.strictSharingNotes { Log.warn("engine", note) }
         let served = forgeState.withLock { $0.byPlatform.keys.sorted().joined(separator: " + ") }
         Log.info("engine", "starting fleet engine for \(served) (capacity cap: \(capacity.maxConcurrent))")
         // The store was read at construction. On a hand-over the previous engine kept writing until it

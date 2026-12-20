@@ -91,14 +91,19 @@ struct TartRuntime: Runtime {
             return .missing(
                 tool: "tart", fix: TartHealthProbe.installCommand)
         case .killedOnLaunch:
-            return .missing(tool: "tart (notarization rollback)", fix: "roll back to the notarized Cirrus Labs build")
+            return .missing(tool: "tart (notarization rollback)", fix: "reinstall from the OpenAI tap")
         case .broken(let why):
             return .broken(why)
         }
     }
 
+    func requireVerifiedConnections(to id: String) {
+        strictInstances.withLock { _ = $0.insert(id) }
+        ssh.requireHostKeyPin(vm: id)
+    }
+
     func provision(id: String, route: RepoRoute) async throws {
-        if route.isolation.mode == .strict { strictInstances.withLock { _ = $0.insert(id) } }
+        if route.isolation.mode == .strict { requireVerifiedConnections(to: id) }
         // A failed list must not read as "no VMs": cloning over an existing
         // one would fail later with a far less useful error.
         let existing = try await tart.list()
@@ -282,7 +287,10 @@ struct TartRuntime: Runtime {
         // user, which has sudo, must not be one `su` away from them (stock Tart images give it a known password).
         // A single runner runs as that user, so there is nothing to protect and it is left alone. With
         // `runner_user_sudo` the runner users are root anyway; the lock is then moot but harmless.
-        var adminLock = runnerCount > 1 ? RunnerBootstrap.lockGuestAdminScript() + "\n" : ""
+        // Nor may they ask the guest agent to act as that user.
+        var adminLock =
+            runnerCount > 1
+            ? RunnerBootstrap.lockGuestAdminScript() + "\n" + RunnerBootstrap.stopGuestAgentScript() + "\n" : ""
         // Under `strict` the users also get no Docker group and no network path to each other.
         if route.isolation.mode == .strict, runnerCount > 1 {
             adminLock += RunnerBootstrap.strictSharedGuestPrefix(runnerCount: runnerCount)

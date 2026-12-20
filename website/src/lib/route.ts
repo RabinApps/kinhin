@@ -38,3 +38,11 @@ export function removedSnapshotRedirect(pathname: string, versions: readonly str
   const rest = pathname.slice(m[0].length).replace(/\/+$/, '').replace(/^[/\\]+/, '')
   return rest === '' ? '/' : `/${rest}`
 }
+
+/**
+ * `/cdn-cgi/…` belongs to Cloudflare's edge and nothing here serves it. When a request for it does reach the Worker,
+ * OpenNext's stand-in for the image service fetches whatever URL the path names, and the assets layer hands out the cached
+ * pages in `/cdn-cgi/_next_cache/` without the Access check, so worker.ts answers 404 first. `pathname` is a `URL`'s, which
+ * has already resolved `..` and backslashes.
+ */
+export const isPlatformPath = (pathname: string): boolean => /^\/cdn-cgi(\/|$)/i.test(pathname)

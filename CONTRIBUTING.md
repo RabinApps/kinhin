@@ -89,6 +89,21 @@ skipped and fails when any job fails. When you add a test target, a new top-leve
 
 Formatting is configured in `.swift-format` (4 spaces, 120 columns). Run the formatter before committing; CI lints with `--strict`.
 
+### Clean up after use
+
+Always remove what you create once you are done with it. This is a gate: a change is not done while its files are still
+lying around.
+
+- **Tests** delete their temporary files, folders, VMs, containers, users, Keychain items and launchd jobs in `tearDown`,
+  `defer` or `addTeardownBlock`, also when the test fails. Use a unique name, so a run never removes another's files.
+- **Scripts** make temporary files with `mktemp` and remove them in `trap ... EXIT`.
+- **kinhin itself** removes what a job or task leaves, and checks that it is gone. If something is left, fail or log it;
+  do not discard the error.
+- **By hand or as an agent**, delete scratch scripts, logs, test VMs (`tart list`), containers and images you made. Before
+  you finish, `git status` shows only files that belong to the change.
+
+Delete only what you made. Leave anything you do not recognize, and ask its owner.
+
 ### ThreadSanitizer testing (scripts/tsan.sh)
 
 Run `scripts/tsan.sh` when touching shared state, actors/locks, or anything `nonisolated(unsafe)`.
@@ -149,25 +164,31 @@ slower, since it builds each example. Nothing is uploaded and no store credentia
 (`kinhin mobile init --force examples/<app>`), or the drift stage fails. The reference is
 [docs/mobile-fastlane.md](docs/mobile-fastlane.md).
 
-## Linux (preview)
+## Linux
 
 The engine (`KinhinKit`) and the CLI also build on Linux, where jobs run in Docker. The menu bar app, Tart, Apple
 `container`, host mode and window recording are macOS only, and `Package.swift` leaves the app targets out there.
-Release binaries (arm64 and x86_64) start with the first release after v0.0.1-beta-9; the user guide is
-[Install](docs/install.md#linux-preview). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
-on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64 and only compiles on x86_64.
+Release binaries (arm64 and x86_64) start with v0.0.1-beta-10; the user guide is
+[Install](docs/install.md#linux). `scripts/build-linux.sh <version>` builds a release archive, in Docker when run
+on a Mac; `Version.swift` must already name that version. CI tests Linux on arm64. The unit tests also pass on x86_64
+(Ubuntu 24.04, Swift 6.3), except the three `RPCHostile*` suites, which were not part of that run.
 
 Build and test in the official Swift image, from the repository root (a named volume keeps Linux build products apart
 from your Mac's `.build`):
 
 ```bash
 docker run --rm --init -v "$PWD":/src -v kinhin-linux-build:/src/.build -w /src \
-  -e KINHIN_HOST_PLATFORM=macos swift:6.3-noble \
+  swift:6.3-noble \
   bash -c 'apt-get update -qq && apt-get install -y -qq curl && scripts/linux-test.sh'
 ```
 
-- Most tests describe a Mac fleet, so Linux runs them with `KINHIN_HOST_PLATFORM=macos` (debug builds only).
-- Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.runsOnThisHost` before offering a runtime.
+- A test names the host it describes (`host: .macOS()` or `.linux`, from `KinhinTestSupport`), so the same suite runs
+  on either OS without an environment variable. Code that reads the machine itself takes `HostFacts.current()`.
+- CI runs `scripts/linux-test.sh --linux-host`: a few suites as a real Linux host. A test about one platform must name
+  it (`isMacOS`, `isMacOSHost`, `SandboxHost.mac()`) rather than take the host's. What kinhin decides by itself on Linux
+  goes in `LinuxHostDefaultsTests`.
+- Guard Apple-only code with `#if canImport(…)`; ask `RuntimeID.isAvailable(on: host)` with the host you were given
+  before offering a runtime.
 - Tokens go in an owner-only, unencrypted file (`TokenFile`), and `KINHIN_TOKEN_<NAME>` variables override it.
 - `kinhin daemon install` writes a systemd user unit instead of a LaunchAgent.
 - XCTest on Linux can lose the timer it waits on and stop for good; `Tests/CLinuxTestWake` wakes the main run loop so it
@@ -318,7 +339,7 @@ the real Cloudflare Worker (`wrangler dev`), so the middleware, the static-asset
 ones that ship. It covers every published page (renders, title, canonical, no console errors), the markdown copies and
 `Accept: text/markdown` negotiation, `llms.txt` / the sitemap / `robots.txt` (including sitemap continuity with the old VitePress
 site and the redirects from its `.html` URLs), SEO metadata and structured data, the Cmd+K search, the sidebar, table of contents and pager,
-the audience tabs, Mermaid, copy buttons, the theme toggle, the phone layout, accessibility (axe) in both themes, a crawl of every
+the audience tabs, diagrams, copy buttons, the theme toggle, the phone layout, accessibility (axe) in both themes, a crawl of every
 internal link, and release snapshots when the build has them.
 
 ```sh
@@ -345,13 +366,41 @@ Screenshot comparisons are opt-in (`E2E_VISUAL=1 npm run e2e -- visual`; `npm ru
 CI image, they are not committed from a laptop). CI runs the suite (narrowed as above) on every `docs/` or `website/` pull request and all of it on every `develop`
 push, and uploads the HTML report on failure. `scripts/smoke.sh` stays as the fast post-build check the deploy job runs.
 
+## Diagrams
+
+A diagram is a ```` ```mermaid ```` flowchart in the page, so GitHub draws it and the `.md` copies carry it. The site draws its own
+version from the same fence at build time (`website/scripts/content/diagrams/`), as SVG that needs no JavaScript, and shows it with
+one component, `website/src/components/Diagram.tsx`. The homepage uses the same component with
+`website/diagrams/isolation.mmd` and `fleet.mmd`.
+
+- To show a diagram from `website/diagrams/` on a page in `website/`, put `<!-- diagram: fleet -->` alone on its line; the build swaps in
+  the file as a fence. Not in `docs/`: GitHub would show nothing there.
+- Give every fence a title. Mermaid ignores these comments, the site reads them: `%% kinhin: title="What it shows"`, and per node or
+  subgraph `%% kinhin: <id> role=macos shape=room`. Roles, shapes and the other settings are in `diagrams/types.ts`.
+- `view=iso` (isometric) is for "what is inside what". Leave it out for steps and decisions, which read better flat.
+- `jobs=<id>` on the diagram (isometric only) sends small blocks along the links into that part and shares them out evenly over the
+  links out of it. The reader can pause them, and they are gone with reduced motion.
+- Keep labels short and break them with `<br>`. `open=true` draws a part as an outline: use it for what is **not** separated.
+- A diagram states facts. Check a security diagram against the source, and never draw a wall the code does not build.
+- The parser accepts only the flowchart syntax in `diagrams/parse.ts`; the build fails, with the file and line, on anything else.
+
+## Platform labels
+
+"Runs on: macOS" on a docs page or section says which machine kinhin itself has to run on, not the jobs. The facts are in
+`website/platforms.ts`, keyed by route or `route#heading-id`; the page, the heading and the `.md` copy all read them from there.
+
+- Add an entry only for what the source proves. "It compiles on Linux" is not enough. If you can't prove it, leave it out.
+- A section needs an entry only where its answer, or its note, differs from what it sits under.
+- The build fails on a key that names no page or heading, so renaming a heading means updating its key. Release snapshots show no labels.
+
 ## Design first (website)
 
 The website follows the same rule. Its design is `design/kinhin-site.fig` (OpenPencil: home, docs, blog, CLI, search,
 404, version banner, phone, tablet and light variants, plus a tokens and components sheet), with PNG exports in
 `design/exports/site/`. It is generated headlessly by `design/src/site/` (`node design/src/site/build.mjs [frame]`,
 which needs the CLI: `npm i -g @open-pencil/cli`; it only bundles Inter, so register Geist and Geist Mono as the
-script's header explains). Rules: one blue accent, solid fills only (no gradients, no glows), Geist and Geist Mono.
+script's header explains). Rules: one blue accent for the interface, one colour per role in diagrams (the DIAGRAM ROLES tokens; every part also has a
+label), solid fills only (no gradients, no glows), Geist and Geist Mono.
 The tokens sheet maps 1:1 to the CSS variables in `website/src/app/globals.css`. Change the design first, then
 implement from the export and compare a screenshot of the built page against it.
 
@@ -517,6 +566,14 @@ The logo (a black ring on white) lives in `assets/brand/`. The iconset, `AppIcon
 touch icon and social image are generated: edit the geometry in `scripts/make-icons.swift`, run
 `swift scripts/make-icons.swift`, and commit the output. Don't hand-edit generated files.
 
+## Quality gates
+
+Never commit or push a fix without verifying it first. Run the gate that covers the change (`scripts/check.sh` for code
+and docs, `scripts/website-check.sh` for `docs/` or `website/`, `scripts/tsan.sh` for shared state), on the exact tree you
+are about to commit, and see it pass. Verify the fix itself too, not only the suite: a regression test, a rebuilt page or a
+reproduced failure now passing. If a gate was skipped or could not run, say so in the commit message or your report; do
+not present it as verified. Only then commit, and push only when the user asks.
+
 ## Commits
 
 Keep mechanical changes (moves, renames, formatting) in separate commits from behavior changes. `swift build` and `swift test` must pass on every commit.
@@ -558,4 +615,4 @@ The site at `/` is built from `main`. A release is snapshotted under `/<tag>/` (
 after tagging a release, add its tag (for example `"v0.1.0"`) to the top of `website/versions.json` and push. Only list a tag
 that exists: the docs workflow runs `git worktree add` on each listed tag and skips (with a warning) a missing one. The
 workflow renders each listed tag's own `docs/` and `website/` with the *current* site (`website/scripts/build-snapshot.sh`: a static
-export under `/<tag>/`, with `DOCS_VERSION=<tag>`), so a snapshot's content never changes when `main` does; its look follows the site. To retire old releases (for example the beta tags once 0.1.0 ships), delete their entries from `website/versions.json`: they are no longer built or listed in the picker, and their `/<tag>/…` URLs answer with a permanent redirect to the same page on the latest site (`website/worker.ts`). The BETA badge and the home banner follow the version in `website/src/data/release.ts` (a prerelease shows its stage; a stable version shows none), so shipping 0.1.0 needs no site code change. The Worker entry is `website/worker.ts` (OpenNext plus snapshot handling: `Accept: text/markdown` under `/<tag>/` returns that snapshot's `.md`); security headers come from `website/src/middleware.ts` for pages and `website/public/_headers` for static files, and `website/scripts/check-worker-size.sh` guards the Worker's size against Cloudflare's limit (about 1.2 MB gzipped; the diagram libraries are kept out of it), and `website/scripts/check-bundle.mjs` (part of `website-check.sh`) holds each page's first-load JavaScript under 182 KB gzipped and fails if mermaid, cytoscape, katex or dagre reach the server bundle. Mermaid loads only when a diagram nears the viewport, and the search palette loads on first use (`Search.tsx` is the small launcher).
+export under `/<tag>/`, with `DOCS_VERSION=<tag>`), so a snapshot's content never changes when `main` does; its look follows the site. To retire old releases (for example the beta tags once 0.1.0 ships), delete their entries from `website/versions.json`: they are no longer built or listed in the picker, and their `/<tag>/…` URLs answer with a permanent redirect to the same page on the latest site (`website/worker.ts`). The BETA badge and the home banner follow the version in `website/src/data/release.ts` (a prerelease shows its stage; a stable version shows none), so shipping 0.1.0 needs no site code change. The Worker entry is `website/worker.ts` (OpenNext plus snapshot handling: `Accept: text/markdown` under `/<tag>/` returns that snapshot's `.md`); security headers come from `website/src/middleware.ts` for pages and `website/public/_headers` for static files, and `website/scripts/check-worker-size.sh` guards the Worker's size against Cloudflare's limit (about 1.2 MB gzipped; the diagram libraries are kept out of it), and `website/scripts/check-bundle.mjs` (part of `website-check.sh`) holds each page's first-load JavaScript under 182 KB gzipped and fails if mermaid, cytoscape, katex or dagre reach the server bundle. Diagrams are drawn at build time, their enlarged view loads on first use, and so does the search palette (`Search.tsx` is the small launcher).

@@ -256,11 +256,13 @@ extension RunnerBootstrap {
         var blocks = ""
         for index in 1...count {
             let runnerName = count == 1 ? name : "\(name)-r\(index)"
+            // The token goes to a file that `register` reads with `--token-file`, so the register argv holds only the
+            // path. The file is owner-only (umask 077) and removed after register.
             let register = giteaRegisterCommand(
                 """
                 "\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
                     --instance \(shellQuote(instance)) \\
-                    --token \(shellQuote(token)) \\
+                    --token-file .kinhin-token \\
                     --labels \(shellQuote(labelList)) \\
                     --name \(shellQuote(runnerName))
                 """, ephemeral: ephemeral)
@@ -269,7 +271,9 @@ extension RunnerBootstrap {
                 mkdir -p "\(agentDirectory)/run-\(index)"
                 cd "\(agentDirectory)/run-\(index)"
                 rm -f .runner
+                (umask 077; printf '%s' \(shellQuote(token)) > .kinhin-token)
                 \(register)
+                rm -f .kinhin-token
                 # Keep a copy of each task's log in joblogs/ as the job runs: the Gitea API has no log, and kinhin
                 # streams these files into the pipeline view.
                 mkdir -p joblogs

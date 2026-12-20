@@ -62,6 +62,14 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
         return try await Shell().run(["/usr/bin/env", "-i", "PATH=\(path)", "/bin/bash", file.path])
     }
 
+    /// Whether `pid` is still running. A killed agent whose launching script has exited stays a zombie until something
+    /// reaps it (PID 1 does not here), and `kill(pid, 0)` still succeeds on a zombie, so a zombie counts as stopped.
+    private func isRunning(_ pid: Int32) async throws -> Bool {
+        guard kill(pid, 0) == 0 else { return false }
+        let state = try await Shell().run(["/bin/ps", "-o", "stat=", "-p", "\(pid)"]).stdout
+        return !state.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("Z")
+    }
+
     private func agentDir(_ name: String) -> URL {
         workDir.appendingPathComponent("agents").appendingPathComponent(name)
     }
@@ -129,7 +137,8 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
         let pid = try XCTUnwrap(
             Int32(read("kinhin-1-r1", "agent.pid").trimmingCharacters(in: .whitespacesAndNewlines)))
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertNotEqual(kill(pid, 0), 0, "the healthy agent was stopped with the failed registration")
+        let running = try await isRunning(pid)
+        XCTAssertFalse(running, "the healthy agent was stopped with the failed registration")
     }
 
     func testAnAgentThatAlreadyFinishedItsJobIsNotAFailure() async throws {

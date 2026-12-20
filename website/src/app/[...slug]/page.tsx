@@ -5,6 +5,7 @@ import { siteURL } from '../../../site.config.ts'
 import { MobileDocsToggle } from '../../components/MobileDocsToggle'
 import { Sidebar } from '../../components/Sidebar'
 import { PageActions } from '../../components/PageActions'
+import { PlatformBadge } from '../../components/PlatformBadge'
 import { Toc } from '../../components/Toc'
 import { getManifest, getPage, sidebarContext, sidebarLinksInBuild } from '../../lib/content'
 import { JsonLd } from '../../components/JsonLd'
@@ -73,6 +74,7 @@ export default async function Page({ params }: Props) {
           )}
         </nav>
         <h1>{meta.title}</h1>
+        {meta.platform && <PlatformBadge platform={meta.platform} page />}
         <PageActions route={route} src={meta.src} />
         <div className="prose">{renderHast(tree)}</div>
         {docs && (ctx.prev || ctx.next) && (

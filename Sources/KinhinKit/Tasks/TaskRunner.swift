@@ -269,12 +269,26 @@ public struct TaskRunner: Sendable {
                     continue
                 }
                 values[name] = value
+                mask(value, of: name)
             } catch {
                 missing.append(TaskMissingSecret(env: name, item: secret.keychain, detail: error.localizedDescription))
             }
         }
         if !missing.isEmpty { throw TaskError.secretsMissing(missing) }
         return values
+    }
+
+    /// Each line of a value over several is masked too: `set -x`, `head` or a program's error can print one alone.
+    private func mask(_ value: String, of name: String) {
+        LogRedactor.registerSecret(value)
+        let lines = value.split(whereSeparator: \.isNewline).map(String.init)
+        if lines.count > 1 { lines.forEach(LogRedactor.registerSecret) }
+        let length = value.trimmingCharacters(in: .whitespacesAndNewlines).count
+        guard length < LogRedactor.minimumMaskedLength else { return }
+        Log.warn(
+            "tasks",
+            "the secret \(name) is shorter than \(LogRedactor.minimumMaskedLength) characters, so it is not masked in "
+                + "logs; use a longer value, or keep it out of the output")
     }
 
     private func finish(_ record: inout TaskRunRecord, outcome: Outcome, timeout: TimeInterval) {

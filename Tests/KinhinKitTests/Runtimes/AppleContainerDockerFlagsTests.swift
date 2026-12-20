@@ -12,8 +12,10 @@ final class AppleContainerDockerFlagsTests: XCTestCase {
 
     private func provisionArgv(docker: Bool = false, flags: [String] = []) async throws -> [String] {
         let shell = FakeShell()
+        // Pinned to arm64: no `--platform` flag, so the argv is the one the flags are inserted into.
         let runtime = AppleContainerRuntime(
-            shell: shell, image: "kinhin-ci-linux", cpus: 3, memoryGB: 6, docker: docker, flags: flags, binPath: bin)
+            shell: shell, image: "kinhin-ci-linux", cpus: 3, memoryGB: 6, docker: docker, flags: flags,
+            platform: .arm64, binPath: bin)
         try await runtime.provision(id: "kinhin-abc", route: makeRoute())
         XCTAssertEqual(shell.calls.count, 2, "list (idempotency check) + run")
         return try XCTUnwrap(shell.calls.last)
@@ -116,7 +118,8 @@ final class AppleContainerDockerFlagsTests: XCTestCase {
         let shell = ContainerFakingShell()
         var config = makeTestConfig()
         config.container = .init(
-            image: "kinhin-ci-linux", cpus: 2, memoryGB: 4, docker: true, flags: ["--shm-size", "2g"])
+            image: "kinhin-ci-linux", cpus: 2, memoryGB: 4, docker: true, flags: ["--shm-size", "2g"],
+            platform: .arm64)
         let github = FakeGitHub()
         github.queueDepth = 1
         var dependencies = FleetEngine.Dependencies()

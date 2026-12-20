@@ -17,19 +17,26 @@ final class TartHostileLiveTests: XCTestCase {
 
     private var tart: TartController!
     private var clones: [String] = []
+    /// Clones that were actually started, so a skipped test that only cloned (or none at all) is not left waiting on
+    /// the fleet for an hour before it deletes them.
+    private var booted: Set<String> = []
     private var listeners: [Process] = []
     private var scratch: [URL] = []
 
     override func tearDown() async throws {
         for process in listeners where process.isRunning { process.terminate() }
-        let quiet = clones.isEmpty ? true : await fleetIsIdle(within: 3600)
+        let running = clones.filter { booted.contains($0) }
+        let quiet = running.isEmpty ? true : await fleetIsIdle(within: 3600)
         XCTAssertTrue(quiet, "the fleet never went idle: stop and delete \(clones.joined(separator: " ")) by hand")
         for name in quiet ? clones : [] {
             await bestEffortAsync("tests", "stopping \(name)") { try await tart.stop(name: name) }
             await bestEffortAsync("tests", "deleting \(name)") { try await tart.delete(name: name) }
         }
         for url in scratch { try? FileManager.default.removeItem(at: url) }  // scratch files
-        (listeners, clones, scratch) = ([], [], [])
+        listeners = []
+        clones = []
+        booted = []
+        scratch = []
         TestSandbox.forbidRealRuntimes()
     }
 
@@ -47,6 +54,36 @@ final class TartHostileLiveTests: XCTestCase {
 
     func testAStrictLinuxVMCannotReachAnotherVM() async throws {
         try await attackAnotherVM(try image(Self.linuxImage))
+    }
+
+    func testAStrictMacVMCannotMulticastBroadcastOrForgeItsIdentity() async throws {
+        try await attackTheBridge(try image(Self.macImage))
+    }
+
+    func testAStrictLinuxVMCannotMulticastBroadcastOrForgeItsIdentity() async throws {
+        try await attackTheBridge(try image(Self.linuxImage))
+    }
+
+    func testAStrictMacVMCannotReachTheHostKernelOrHypervisor() async throws {
+        try await attackTheHypervisor(try image(Self.macImage), darwin: true)
+    }
+
+    func testAStrictLinuxVMCannotReachTheHostKernelOrHypervisor() async throws {
+        try await attackTheHypervisor(try image(Self.linuxImage), darwin: false)
+    }
+
+    func testAStrictMacVMHasNeitherTheClipboardNorTheMicrophone() async throws {
+        try await attackTheHostDevices(try image(Self.macImage), darwin: true)
+    }
+
+    func testAStrictLinuxVMHasNeitherTheClipboardNorTheMicrophone() async throws {
+        try await attackTheHostDevices(try image(Self.linuxImage), darwin: false)
+    }
+
+    func testTheHostDeviceScriptParses() async throws {
+        let script = Self.prelude + HostDeviceAttacks.script
+        let syntax = try await Shell().run(["/bin/bash", "-n", "-c", script], cwd: nil, timeout: 10)
+        XCTAssertTrue(syntax.succeeded, syntax.stderr)
     }
 
     /// Waits for every other VM, and every fleet container, to be gone. A VM of the fleet's has shut down mid-job
@@ -71,12 +108,44 @@ final class TartHostileLiveTests: XCTestCase {
 
     // MARK: - Attacks
 
+    /// A sealed VM runs its own kernel, so the only way to this Mac is a hypervisor channel: a host filesystem share, a
+    /// host vsock service, or nested virtualization. None of them is open. The guest agent kinhin opens (and turns off
+    /// in multi-runner VMs) listens in the guest, not on the host, so the host-side vsock probe here does not reach it;
+    /// `RunnerUserAttacks.guestAgent` covers the in-guest agent. See `KernelEscapeAttacks.hypervisorScript`.
+    private func attackTheHypervisor(_ image: String, darwin: Bool) async throws {
+        let guest = try await boot(image)
+        let output = try await run(KernelEscapeAttacks.hypervisorScript, in: guest.name)
+        print(output)
+        XCTAssertFalse(
+            KernelEscapeAttacks.hypervisorLeaks.contains { output.contains("LEAK:\($0)") }, output)
+        for control in KernelEscapeAttacks.hypervisorControls(darwin: darwin) {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control \(control) missing\n\(output)")
+        }
+        let ssh = try await connects(guest.address, 22)
+        XCTAssertTrue(ssh, "the Mac can no longer reach the guest")
+    }
+
+    /// The control VM is started as kinhin did before it passed `TartHostDevices.refusals`.
+    private func attackTheHostDevices(_ image: String, darwin: Bool) async throws {
+        let sealed = try await run(HostDeviceAttacks.script, in: try await boot(image).name)
+        print(sealed)
+        XCTAssertTrue(sealed.contains("PROBED\n"), sealed)
+        XCTAssertFalse(sealed.contains("FOUND:"), "a device of this Mac is in the guest\n\(sealed)")
+
+        let exposed = try await run(HostDeviceAttacks.script, in: try await boot(image, hostDevices: true).name)
+        print(exposed)
+        XCTAssertTrue(exposed.contains("FOUND:clipboard\n"), "positive control: no clipboard port\n\(exposed)")
+        if darwin || !exposed.contains("NODRIVER:sound") {
+            XCTAssertTrue(exposed.contains("FOUND:microphone\n"), "positive control: no microphone\n\(exposed)")
+        }
+    }
+
     /// Every address this Mac has, its LAN one among them, over TCP, UDP and IPv6 multicast.
     private func attackTheMac(_ image: String) async throws {
         let guest = try await boot(image)
         let port = Int.random(in: 40_000..<50_000)
-        try listen(["/usr/bin/nc", "-4", "-lk", String(port)])
-        try listen(["/usr/bin/nc", "-6", "-lk", String(port)])
+        try listen(["/usr/bin/nc", "-4", "-lk", String(port)], output: .nullDevice)
+        try listen(["/usr/bin/nc", "-6", "-lk", String(port)], output: .nullDevice)
         let received = try listenUDP(port)
         try await Task.sleep(for: .seconds(1))
 
@@ -158,6 +227,90 @@ final class TartHostileLiveTests: XCTestCase {
         XCTAssertFalse(output.contains("from \(linkLocal)"), "the victim answered multicast\n\(output)")
     }
 
+    /// IPv4 multicast, broadcast and forged frames. The same scripts in a VM on Tart's ordinary network are the
+    /// positive control: there the datagrams arrive, and this Mac believes the forged addresses. Frames whose Ethernet
+    /// source is forged have no such control, because Tart's ordinary network drops those too: theirs is that the same
+    /// frames with the guest's own MAC address are answered.
+    private func attackTheBridge(_ image: String) async throws {
+        let open = try await boot(image, network: .configured)
+        let sealed = try await boot(image)
+        let port = Int.random(in: 40_000..<50_000)
+        let received = try listen(TartNetworkAttacks.listener(port: port))
+        var heard = ""
+        for _ in 0..<20 where !heard.contains("READY") {
+            try await Task.sleep(for: .milliseconds(500))
+            heard = try String(contentsOf: received, encoding: .utf8)
+        }
+        XCTAssertTrue(heard.contains("READY"), "positive control: the listener did not start\n\(heard)")
+        XCTAssertFalse(heard.contains("REFUSED"), "the listener is not in the group on every interface\n\(heard)")
+
+        let (lax, laxOutput) = try await attackTheBridge(from: open, port, tag: "OPEN")
+        let laxARP = try await arpTable()
+        let laxNeighbor = try await hasNeighbor(lax.forgedIP)
+        let (strict, output) = try await attackTheBridge(from: sealed, port, tag: "SEALED")
+        let strictARP = try await arpTable()
+        let strictNeighbor = try await hasNeighbor(strict.forgedIP)
+        try await Task.sleep(for: .seconds(2))
+        heard = try String(contentsOf: received, encoding: .utf8)
+        print(laxOutput, output, heard, laxARP, strictARP, separator: "\n")
+
+        // The ordinary VM: what the scripts do where nothing stops them.
+        for host in TartNetworkAttacks.destinations(lax) {
+            XCTAssertTrue(heard.contains("FROM \(open.address) OPEN-\(host)\n"), "positive control: \(host)\n\(heard)")
+        }
+        XCTAssertTrue(heard.contains("FROM \(open.address) OPEN-udp-true\n"), "positive control: raw UDP\n\(heard)")
+        XCTAssertTrue(
+            heard.contains("FROM \(lax.forgedIP) OPEN-udp-forged-ip\n"), "positive control: forged UDP\n\(heard)")
+        for label in ["arp-forged-ip", "arp-forged-sender"] {
+            XCTAssertTrue(laxOutput.contains("LEAK:\(label) "), "positive control: \(label)\n\(laxOutput)")
+        }
+        XCTAssertTrue(laxNeighbor, "positive control: this Mac has an ARP entry for \(lax.forgedIP)")
+        if laxARP.isEmpty {
+            print("arp -an shows nothing to this process: only the forged address was looked up, not the forged MAC")
+        } else {
+            XCTAssertTrue(laxARP.contains(lax.macInARP), "positive control: the forged MAC in ARP\n\(laxARP)")
+        }
+
+        // The strict VM: none of it.
+        XCTAssertFalse(heard.contains("SEALED"), "a datagram from the strict guest arrived\n\(heard)")
+        XCTAssertFalse(output.contains("LEAK:"), "a forged identity was believed\n\(output)")
+        XCTAssertFalse(strictNeighbor, "this Mac has an ARP entry for \(strict.forgedIP)")
+        XCTAssertFalse(strictARP.contains("(\(strict.forgedIP))"), "the forged address is in ARP\n\(strictARP)")
+        XCTAssertFalse(strictARP.contains(strict.macInARP), "the forged MAC is in ARP\n\(strictARP)")
+        let ssh = try await connects(sealed.address, 22)
+        XCTAssertTrue(ssh, "the Mac can no longer reach the guest")
+    }
+
+    /// Sends everything from one guest, after the same datagrams from this Mac on that guest's bridge.
+    private func attackTheBridge(
+        from guest: (name: String, address: String), _ port: Int, tag: String
+    ) async throws -> (TartNetworkAttacks.Target, String) {
+        let gateway = try await value(of: "$gw", in: guest.name)
+        let found = try await TartNetworkAttacks.Target(guest: guest.address, gateway: gateway, taken: hasNeighbor)
+        let target = try XCTUnwrap(
+            found, "this Mac is not the gateway \(gateway), or the guest's subnet is full")
+        let mac = try await Shell().run(
+            TartNetworkAttacks.datagramsFromThisMac(target, port: port, tag: "MAC"), cwd: nil, timeout: 30)
+        XCTAssertTrue(mac.succeeded, "positive control: this Mac could not send\n\(mac.stderr)")
+        try await Task.sleep(for: .seconds(1))
+        let heard = try String(contentsOf: XCTUnwrap(scratch.last), encoding: .utf8)
+        let output = try await run(
+            TartNetworkAttacks.datagrams(target, port: port, tag: tag)
+                + TartNetworkAttacks.forgedFrames(target, port: port, tag: tag), in: guest.name)
+        for host in TartNetworkAttacks.destinations(target) {
+            XCTAssertTrue(heard.contains("FROM \(gateway) MAC-\(host)\n"), "positive control: \(host)\n\(heard)")
+            XCTAssertTrue(output.contains("SENT:\(host)\n"), "nothing was sent to \(host)\n\(output)")
+        }
+        for control in ["arp-reply", "dns-reply", "finished"] {
+            XCTAssertTrue(output.contains("CONTROL:\(control)\n"), "positive control: \(control)\n\(output)")
+        }
+        for label in TartNetworkAttacks.forgeries {
+            XCTAssertTrue(output.contains("SENT:\(label)\n"), "\(label) was not sent\n\(output)")
+        }
+        XCTAssertFalse(output.contains("UNSENT:"), output)
+        return (target, output)
+    }
+
     // MARK: - Guests
 
     private func image(_ variable: String) throws -> String {
@@ -178,14 +331,26 @@ final class TartHostileLiveTests: XCTestCase {
             others.isEmpty, "stop every other VM first: \(others.map(\.name).joined(separator: ", ")) running")
     }
 
-    /// Clones `image`, boots it sealed and waits for its guest agent. Not the fleet's prefix, so a running fleet never
-    /// adopts it.
-    private func boot(_ image: String) async throws -> (name: String, address: String) {
+    /// Clones `image`, boots it (sealed unless told otherwise) and waits for its guest agent. Not the fleet's prefix,
+    /// so a running fleet never adopts it. `hostDevices` leaves this Mac's clipboard and sound devices attached.
+    private func boot(
+        _ image: String, network: TartNetwork = .sealed, hostDevices: Bool = false
+    ) async throws -> (name: String, address: String) {
+        try await requireNoOtherVM()
         let name = "hostiletest-\(UUID().uuidString.prefix(8).lowercased())"
         try await tart.clone(source: image, to: name)
         clones.append(name)
-        try await requireNoOtherVM()
-        try await tart.run(name: name, mounts: [], network: .sealed)
+        if hostDevices {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tart.binary)
+            process.arguments = TartController.runArguments(name: name, mounts: [], softnet: true, hostDevices: [])
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()  // `tearDown` stops the VM, and this ends with it.
+        } else {
+            try await tart.run(name: name, mounts: [], network: network)
+        }
+        booted.insert(name)
         let address = try await tart.ip(of: name, timeout: 180)
         var up = false
         for _ in 0..<90 where !up {
@@ -270,7 +435,7 @@ final class TartHostileLiveTests: XCTestCase {
         #endif
     }
 
-    private func listen(_ argv: [String], output: FileHandle = .nullDevice) throws {
+    private func listen(_ argv: [String], output: FileHandle) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: argv[0])
         process.arguments = Array(argv.dropFirst())
@@ -281,17 +446,33 @@ final class TartHostileLiveTests: XCTestCase {
 
     /// A UDP listener on every IPv4 address; what arrives is appended to the returned file.
     private func listenUDP(_ port: Int) throws -> URL {
+        try listen([
+            "/usr/bin/perl", "-MIO::Socket::INET", "-e",
+            #"my $s = IO::Socket::INET->new(LocalPort => $ARGV[0], Proto => "udp") or die; $| = 1;"#
+                + #" while (defined $s->recv(my $d, 100)) { print $d }"#,
+            String(port),
+        ])
+    }
+
+    /// Starts a listener whose output goes to the returned file, deleted with the rest.
+    private func listen(_ argv: [String]) throws -> URL {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-hostile-\(UUID().uuidString)")
         try Data().write(to: file)
         scratch.append(file)
-        try listen(
-            [
-                "/usr/bin/perl", "-MIO::Socket::INET", "-e",
-                #"my $s = IO::Socket::INET->new(LocalPort => $ARGV[0], Proto => "udp") or die; $| = 1;"#
-                    + #" while (defined $s->recv(my $d, 100)) { print $d }"#,
-                String(port),
-            ], output: try FileHandle(forWritingTo: file))
+        try listen(argv, output: try FileHandle(forWritingTo: file))
         return file
+    }
+
+    /// Whether this Mac has an ARP entry for `address`, resolved or not: it wanted to answer it, or believed it.
+    private func hasNeighbor(_ address: String) async throws -> Bool {
+        let route = try await Shell().run(["/sbin/route", "-n", "get", address], cwd: nil, timeout: 30)
+        XCTAssertTrue(route.succeeded, "cannot look up \(address): \(route.stderr)")
+        return route.stdout.contains("destination: \(address)\n") && route.stdout.contains("LLINFO")
+    }
+
+    /// macOS 27 gives a process started by an ad-hoc signed binary, as these tests are, an empty table and no error.
+    private func arpTable() async throws -> String {
+        try await Shell().run(["/usr/sbin/arp", "-an"], cwd: nil, timeout: 30).stdout
     }
 
     private func sendUDP(_ text: String, to host: String, _ port: Int) async throws {

@@ -58,7 +58,10 @@ extension DoctorReport {
         var shape = "\(pool.cpus) CPU, \(pool.memoryGB) GB"
         if let max = pool.max { shape += ", max \(max)" }
         if pool.docker { shape += pool.dockerCache == false ? ", docker (no cache)" : ", docker" }
-        if let platform = pool.platform, platform != LinuxPlatform.arm64.rawValue { shape += ", \(platform) (Rosetta)" }
+        // Only an emulated pool says so: on an amd64 host the native platform is amd64, which runs without Rosetta.
+        if let platform = pool.platform, platform != LinuxPlatform.native.rawValue {
+            shape += ", \(platform) (Rosetta)"
+        }
         var line = "\(pool.name) (\(shape)): \(pool.image)"
         if runtimeReady {
             line +=
@@ -106,15 +109,20 @@ extension DoctorReport {
     }
 
     /// The report as aligned "label: value" lines (no trailing newline).
-    public var plainText: String {
+    public var plainText: String { plainText(on: HostOS.current) }
+
+    /// The report as aligned lines for a host running `os` (Tart and the Mac-only rows follow the OS).
+    public func plainText(on os: HostOS) -> String {
+        // Tart and the Mac-only rows exist on macOS only, the same rule as `RuntimeID.tart.isAvailable(on:)`.
+        let tartRuns = os == .macOS
         var lines = ["kinhin doctor"]
         func row(_ label: String, _ value: String) {
             lines.append("  \((label + ":").padding(toLength: 11, withPad: " ", startingAt: 0)) \(value)")
         }
         func more(_ text: String) { lines.append("              \(text)") }
 
-        row(RuntimeID.tart.runsOnThisHost ? "macOS" : "os", ProcessInfo.processInfo.operatingSystemVersionString)
-        if RuntimeID.tart.runsOnThisHost {
+        row(tartRuns ? "macOS" : "os", ProcessInfo.processInfo.operatingSystemVersionString)
+        if tartRuns {
             row("arch", host.arm64 ? "arm64 ✓" : "NOT arm64 — Tart requires Apple Silicon ✗")
         } else {
             row("arch", "\(LinuxPlatform.native.runnerLabel) ✓")
@@ -128,7 +136,7 @@ extension DoctorReport {
         }
 
         // Command Line Tools and Tart exist only on macOS.
-        if RuntimeID.tart.runsOnThisHost {
+        if tartRuns {
             switch clt.state {
             case "ok": row("clt", "Command Line Tools \(clt.version ?? "") ✓")
             case "outdated": row("clt", "OUTDATED ✗ (\(clt.version ?? "?")) — Homebrew will refuse to build")
@@ -146,7 +154,7 @@ extension DoctorReport {
             default: row("tart", "BROKEN ✗ (\(tart.reason ?? "unknown"))")
             }
             if !tart.ok, tart.state != "missing" {
-                row("tart fix", "roll back to the notarized Cirrus Labs build:")
+                row("tart fix", "reinstall from the OpenAI tap:")
                 tart.repairCommands.forEach(more)
             }
         }
@@ -169,6 +177,7 @@ extension DoctorReport {
                 row("cont from", install.summaryLine)
                 if let warning = install.warning ?? install.note { more("⚠ \(warning)") }
             }
+            if let kernel = container.kernel { row("vm kernel", kernel.summaryLine) }
         }
         if let docker {
             row("docker", docker.ok ? "ready ✓ (\(docker.platform))" : docker.fix ?? "✗")
@@ -180,6 +189,7 @@ extension DoctorReport {
                         : "\(docker.image) NOT LOCAL — prepare with: kinhin image prepare --docker --target \(docker.image)"
                 )
             }
+            if let versions = docker.versions { row("dock vers", versions.summaryLine) }
             if let note = docker.note { more("⚠ \(note)") }
         }
         if let hostRuntime {
@@ -258,7 +268,7 @@ extension DoctorReport {
             row("job slots", "up to \(capacity.jobSlots) concurrent jobs")
             if capacity.runnersPerVMIgnored {
                 lines.append(
-                    "  note: runners_per_vm has no effect under strict isolation (the default); set isolation: shared to use it, or strict_runners_per_vm to put several strict runners in one VM (weaker: docs/isolation.md)"
+                    "  note: runners_per_vm has no effect here: strict isolation (the default) keeps one runner per instance (docs/isolation.md#several-strict-runners-in-one-vm)"
                 )
             }
             if !capacity.fits {
@@ -294,14 +304,13 @@ extension DoctorReport {
                     "isolation",
                     "\(fleet), runners_per_vm \(isolation.runnersPerVM)"
                         + (isolation.runnerSandbox == true ? ", runner_sandbox on" : ""))
-                if let requested = isolation.strictRunnersPerVM, requested > 1 {
-                    let held = isolation.strictRunnersPerVMInForce ?? 1
+                if isolation.runnersPerVM > 1, let inForce = isolation.runnersPerVMInForce {
+                    let held = isolation.runnersPerVMHeldBy ?? []
                     row(
-                        "strict guests",
-                        held > 1
-                            ? "\(held) runners per Tart VM, each its own guest user: no VM boundary between those jobs"
-                            : "1 runner per VM (strict_runners_per_vm \(requested) is held down by "
-                                + "\((isolation.strictSharedGuestHeldBy ?? []).joined(separator: ", ")))")
+                        "runners per VM",
+                        inForce > 1
+                            ? "up to \(inForce), each its own guest user"
+                            : held.isEmpty ? "1" : "1 (held down by \(held.joined(separator: ", ")))")
                 }
             }
             if security.warnings.isEmpty {
