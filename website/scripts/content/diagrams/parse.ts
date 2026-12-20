@@ -122,6 +122,7 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
   let direction: DiagramSpec['direction'] | undefined
   let view: DiagramSpec['view'] = 'flat'
   let title = ''
+  let legend: { heading: string; items: string[] } | undefined
   let jobs: string | undefined
 
   const lines = source.split('\n')
@@ -195,6 +196,11 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
       else
         for (const [k, v] of Object.entries(attrs)) {
           if (k === 'title') title = v
+          else if (k === 'legend') {
+            // "Supports: GitHub; GitLab" → a heading and one item per name, under the drawing.
+            const [heading, rest] = v.includes(':') ? [v.slice(0, v.indexOf(':')).trim(), v.slice(v.indexOf(':') + 1)] : ['', v]
+            legend = { heading, items: rest.split(';').map((x) => x.trim()).filter(Boolean) }
+          }
           else if (k === 'view' && (v === 'iso' || v === 'flat')) view = v
           else if (k === 'jobs' && /^[A-Za-z_]\w*$/.test(v)) jobs = v
           else fail(`unknown setting ${k}=${v}`)
@@ -251,7 +257,7 @@ export function parseDiagram(source: string, where: string): DiagramSpec {
     }
   }
   if (jobs && !nodes.has(jobs)) fail(`jobs=${jobs} is not in the diagram`)
-  return { view, title, direction: direction!, nodes: [...nodes.values()], zones: [...zones.values()], edges, ...(jobs && { jobs }), source }
+  return { view, title, ...(legend && { legend }), direction: direction!, nodes: [...nodes.values()], zones: [...zones.values()], edges, ...(jobs && { jobs }), source }
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"' }

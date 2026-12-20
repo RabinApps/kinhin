@@ -11,7 +11,17 @@ Diagrams for how kinhin runs on a Mac: the fleet control plane, the runner isola
 kinhin takes queued jobs from your forges and starts a runner for each one, in a macOS VM, a Linux container or a Docker
 container. On a Mac, Docker needs `isolation: shared` (or `none`): the default, `strict`, [refuses it](/guide/runtimes#docker).
 
+:::::platform-tabs
+:::platform{which=mac label="macOS" sync=macos}
 <!-- diagram: fleet -->
+:::
+:::platform{which=linux label="Linux" sync=linux}
+<!-- diagram: fleet-linux -->
+:::
+:::platform{which=windows label="WSL" sync=wsl}
+<!-- diagram: fleet-windows -->
+:::
+:::::
 
 ## What keeps jobs apart
 

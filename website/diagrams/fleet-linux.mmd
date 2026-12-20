@@ -1,0 +1,29 @@
+flowchart LR
+  %% kinhin: view=iso jobs=kinhin title="By default, every job runs in its own VM or container."
+  %% kinhin: legend="Supports: GitHub; GitLab; Gitea; Forgejo; Azure Pipelines; Buildkite; Bitbucket"
+  subgraph forges["Forges"]
+    github["​"]
+    gitlab["​"]
+    gitea["​"]
+    azure["​"]
+    forgejo["​"]
+    buildkite["​"]
+    bitbucket["​"]
+  end
+  subgraph mac["Your Linux machine"]
+    kinhin["kinhin<br>autoscales"]
+    linux["Linux container<br>Docker"]
+  end
+  forges --> kinhin
+  kinhin --> linux
+  %% kinhin: forges role=forge col=0 row=0 side=right
+  %% kinhin: github role=github logo=github col=1.6 row=0.47 side=right pcol=1.65
+  %% kinhin: gitlab role=gitlab logo=gitlab col=2.35 row=0.47 side=right pcol=2.5
+  %% kinhin: gitea role=gitea logo=gitea col=3.1 row=0.47 side=right pcol=3.35
+  %% kinhin: azure role=azure logo=azuredevops col=1.975 row=1.45 side=bottom-left pcol=2.075
+  %% kinhin: forgejo role=forgejo logo=forgejo col=2.725 row=1.45 side=bottom-left pcol=2.925 pside=bottom
+  %% kinhin: buildkite role=buildkite logo=buildkite col=1.225 row=1.45 side=bottom-left
+  %% kinhin: bitbucket role=bitbucket logo=bitbucket col=0.85 row=0.47 side=right pcol=0.8
+  %% kinhin: mac role=kinhin col=3.5 row=3.8 side=left pcol=4.25 prow=4.1
+  %% kinhin: kinhin role=kinhin shape=tower col=0.65 row=0.65 side=left
+  %% kinhin: linux role=linux shape=room col=0.65 row=2.02 side=bottom-left

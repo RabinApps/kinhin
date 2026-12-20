@@ -60,5 +60,6 @@ test("the site's own diagrams draw at the docs widths, and the fleet keeps its m
     assert.equal(svg.match(/class="dg-logo"/g)?.length, 7)
     assert.doesNotMatch(svg, />EXPERIMENTAL</)
   }
-  assert.ok(fleet.text.includes('Forges contains: GitHub; GitLab; Gitea; Azure Pipelines; Forgejo; Buildkite; Bitbucket.'))
+  // The forge names are in the legend under the drawing: the blocks themselves carry no labels.
+  assert.deepEqual(fleet.legend, { heading: 'Supports', items: ['GitHub', 'GitLab', 'Gitea', 'Forgejo', 'Azure Pipelines', 'Buildkite', 'Bitbucket'] })
 })

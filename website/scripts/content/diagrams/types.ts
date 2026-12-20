@@ -84,6 +84,8 @@ export interface DiagramEdge {
 export interface DiagramSpec {
   view: 'iso' | 'flat'
   title: string
+  /** A list under the drawing, from `%% kinhin: legend="Heading: one; two"`. */
+  legend?: { heading: string; items: string[] }
   direction: 'LR' | 'TB'
   nodes: DiagramNode[]
   zones: DiagramZone[]

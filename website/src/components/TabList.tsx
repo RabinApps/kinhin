@@ -7,6 +7,8 @@ export interface Tab {
   label: string
   /** The button's id, which opens the tab when it is the page's #hash. */
   id: string
+  /** Tabs in different lists with the same `sync` key in a `group` switch together. Defaults to `which`. */
+  sync?: string
 }
 
 /**
@@ -14,7 +16,7 @@ export interface Tab {
  * content never travels through a client component: this only toggles the `hidden` attribute of the `[data-which]` elements in the
  * closest `[data-tabs]`. With `remember`, the choice is kept in localStorage under that key.
  */
-export function TabList({ tabs, label, remember }: { tabs: Tab[]; label: string; remember?: string }) {
+export function TabList({ tabs, label, remember, group }: { tabs: Tab[]; label: string; remember?: string; group?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const [which, setWhich] = useState(tabs[0].which)
 
@@ -34,11 +36,26 @@ export function TabList({ tabs, label, remember }: { tabs: Tab[]; label: string;
     })
   }, [which])
 
+  // Every TabList in a group shows the same choice: a pick here picks the matching tab in each other list.
+  useEffect(() => {
+    if (!group) return
+    const onPick = (e: Event) => {
+      const d = (e as CustomEvent<{ group: string; key: string }>).detail
+      if (d.group !== group) return
+      const t = tabs.find((x) => (x.sync ?? x.which) === d.key)
+      if (t) setWhich(t.which)
+    }
+    window.addEventListener('kinhin:tabs', onPick)
+    return () => window.removeEventListener('kinhin:tabs', onPick)
+  }, [group])
+
   const pick = (w: string) => {
     setWhich(w)
     try {
       if (remember) localStorage.setItem(remember, w)
     } catch {}
+    const t = tabs.find((x) => x.which === w)
+    if (group && t) window.dispatchEvent(new CustomEvent('kinhin:tabs', { detail: { group, key: t.sync ?? t.which } }))
   }
 
   return (

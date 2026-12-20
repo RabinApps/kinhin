@@ -44,6 +44,13 @@ function remarkSiteDirectives() {
         data.hProperties = { kind: node.name, title }
       } else if (node.type === 'containerDirective' && node.name === 'audience-tabs') {
         data.hName = 'audience-tabs'
+      } else if (node.type === 'containerDirective' && node.name === 'platform-tabs') {
+        data.hName = 'platform-tabs'
+      } else if (node.type === 'containerDirective' && node.name === 'platform') {
+        // :::platform{which=linux label="Linux" sync=linux} → one drawing in a platform-tabs list
+        data.hName = 'platform-panel'
+        const a = node.attributes ?? {}
+        data.hProperties = { which: a.which, label: a.label, sync: a.sync }
       } else if (node.type === 'containerDirective' && (node.name === 'human' || node.name === 'agent')) {
         data.hName = 'audience-panel'
         data.hProperties = { which: node.name }
@@ -170,11 +177,12 @@ export const sanitizeSchema: SanitizeOptions = {
   // Images are same-origin only (the CSP's img-src agrees): an absolute http(s) `src` would be a third-party request, i.e. a tracking pixel.
   // (An empty list would mean "no restriction", so a protocol that never occurs stands in for "none": only relative URLs pass.)
   protocols: { ...defaultSchema.protocols, src: ['x-no-remote-images'] },
-  tagNames: [...(defaultSchema.tagNames ?? []), 'callout', 'audience-tabs', 'audience-panel', 'search-next-steps'],
+  tagNames: [...(defaultSchema.tagNames ?? []), 'callout', 'audience-tabs', 'audience-panel', 'platform-tabs', 'platform-panel', 'search-next-steps'],
   attributes: {
     ...defaultSchema.attributes,
     callout: ['kind', 'title'],
     'audience-panel': ['which'],
+    'platform-panel': ['which', 'label', 'sync'],
   },
 }
 

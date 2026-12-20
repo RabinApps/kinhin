@@ -8,6 +8,7 @@ import { AudienceTabs } from '../components/AudienceTabs'
 import { CodeBlock } from '../components/CodeBlock'
 import { Diagram, DiagramSource } from '../components/Diagram'
 import { PlatformBadge } from '../components/PlatformBadge'
+import { PlatformPanel, PlatformTabs } from '../components/PlatformTabs'
 import { isSitePath, withBase } from './base'
 
 /** The stored hast tree (built by scripts/content/render.ts) → React, with the site's components. */
@@ -48,6 +49,10 @@ const components = {
   ),
   'kinhin-diagram': ({ drawn, source }: any) => (drawn ? <Diagram {...JSON.parse(drawn)} /> : <DiagramSource source={source} />),
   'kinhin-platform': ({ on, note }: any) => <PlatformBadge platform={{ on, note }} />,
+  'platform-tabs': ({ children }: any) => <PlatformTabs>{children}</PlatformTabs>,
+  'platform-panel': ({ which, label, sync, hidden, children }: any) => (
+    <PlatformPanel which={which} label={label} sync={sync} hidden={hidden}>{children}</PlatformPanel>
+  ),
   'search-next-steps': () => (
     <section className="next-steps">
       <h2>Next steps</h2>

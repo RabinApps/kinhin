@@ -145,6 +145,8 @@ function agentBody(src: string, body: string): string {
       .replace(/^:{3,}audience-tabs\s*\n/gm, '')
       .replace(/^:{3,}human\s*$/gm, '**If you are doing this yourself**\n')
       .replace(/^:{3,}agent\s*$/gm, '**If you are an AI agent**\n')
+      .replace(/^:{3,}platform-tabs\s*$\n?/gm, '')
+      .replace(/^:{3,}platform\{[^}]*label="([^"]*)"[^}]*\}\s*$/gm, (_m, l: string) => `**${l}**\n`)
       .replace(/^:{3,}\s*$\n?/gm, '')
       .replace(/^::search-next-steps\s*$/gm, `## Next steps\n\n${searchNextSteps.map((l) => `- [${l.text}](${origins}${l.href}.md): ${l.note}`).join('\n')}`)
       .replace(/\n{3,}/g, '\n\n'),
@@ -324,7 +326,7 @@ writeFileSync(path.join(out, 'shiki.css'), shikiCss())
 
 // The homepage's diagrams: the same fences and drawings as the docs. They belong to the site,
 // so a release snapshot gets the current ones.
-for (const name of ['isolation', 'fleet']) {
+for (const name of ['isolation', 'fleet', 'fleet-linux', 'fleet-windows']) {
   const file = `diagrams/${name}.mmd`
   writeFileSync(path.join(out, `${name}-diagram.json`), JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, file), 'utf8'), `website/${file}`)))
 }

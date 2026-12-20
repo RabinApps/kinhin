@@ -1,13 +1,14 @@
 flowchart LR
   %% kinhin: view=iso jobs=kinhin title="By default, every job runs in its own VM or container."
+  %% kinhin: legend="Supports: GitHub; GitLab; Gitea; Forgejo; Azure Pipelines; Buildkite; Bitbucket"
   subgraph forges["Forges"]
-    github["GitHub"]
-    gitlab["GitLab"]
-    gitea["Gitea"]
-    azure["Azure Pipelines"]
-    forgejo["Forgejo"]
-    buildkite["Buildkite"]
-    bitbucket["Bitbucket"]
+    github["​"]
+    gitlab["​"]
+    gitea["​"]
+    azure["​"]
+    forgejo["​"]
+    buildkite["​"]
+    bitbucket["​"]
   end
   subgraph mac["Your Mac"]
     kinhin["kinhin<br>autoscales"]
@@ -15,7 +16,7 @@ flowchart LR
     linux["Linux container<br>Apple container"]
     docker["Docker<br>needs shared mode"]
   end
-  forges -- "queued jobs" --> kinhin
+  forges --> kinhin
   kinhin --> macos
   kinhin --> linux
   kinhin --> docker

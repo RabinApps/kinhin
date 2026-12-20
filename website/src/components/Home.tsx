@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { withBase } from '../lib/base'
 import type { HomeData } from '../lib/content'
 import { Diagram, type DrawnDiagram } from './Diagram'
+import { PlatformPanel, PlatformTabs } from './PlatformTabs'
 import { InstallTerminal } from './InstallTerminal'
 import { LaunchVideo } from './LaunchVideo'
 import { SponsoredBy } from './SponsoredBy'
@@ -11,7 +12,8 @@ const accents = ['a', 'b', 'a', 'b', 'a', 'b']
 /** The text of index.md's frontmatter, with its **bold** parts. */
 const bold = (text: string) => text.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
 
-export function Home({ data, isolation, fleet }: { data: HomeData; isolation: DrawnDiagram; fleet: DrawnDiagram }) {
+export function Home({ data, isolation, fleet, fleetLinux, fleetWindows }: { data: HomeData; isolation: DrawnDiagram; fleet: DrawnDiagram; fleetLinux: DrawnDiagram; fleetWindows: DrawnDiagram }) {
+  const fleetNote = data.fleetNote && <>{data.fleetNote.text} <Link href={data.fleetNote.link}>{data.fleetNote.linkText} →</Link></>
   // The last sentence, or the end of a single one after its comma, takes the accent colour.
   const text = data.hero.text
   const words = text.split(/(?<=\.)\s+/.test(text) ? /(?<=\.)\s+/ : /(?<=,)\s+/)
@@ -46,11 +48,17 @@ export function Home({ data, isolation, fleet }: { data: HomeData; isolation: Dr
         </div>
         <div>
           <h2 className="kicker">{'// PARALLEL JOBS, NOT A QUEUE'}</h2>
-          <Diagram
-            {...fleet}
-            size="home"
-            note={data.fleetNote && <>{data.fleetNote.text} <Link href={data.fleetNote.link}>{data.fleetNote.linkText} →</Link></>}
-          />
+          <PlatformTabs>
+            <PlatformPanel which="mac" label="macOS" sync="macos">
+              <Diagram {...fleet} size="home" note={fleetNote} />
+            </PlatformPanel>
+            <PlatformPanel which="linux" label="Linux" sync="linux">
+              <Diagram {...fleetLinux} size="home" note={fleetNote} />
+            </PlatformPanel>
+            <PlatformPanel which="windows" label="WSL" sync="wsl">
+              <Diagram {...fleetWindows} size="home" note={fleetNote} />
+            </PlatformPanel>
+          </PlatformTabs>
         </div>
       </section>
 

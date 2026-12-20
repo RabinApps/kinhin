@@ -16,12 +16,12 @@ function Line({ line }: { line: string }) {
 export function InstallTerminal({ setups, bold }: { setups: Setup[]; bold: (text: string) => ReactNode }) {
   const tabs = setups.map((s) => {
     const which = `setup-${s.name.toLowerCase()}`
-    return { which, label: s.name, id: `tab-${which}` }
+    return { which, label: s.name, id: `tab-${which}`, sync: s.name.toLowerCase() }
   })
   return (
     <div data-tabs>
       <div className="terminal">
-        <div className="terminal-bar"><i /><i /><i /><TabList tabs={tabs} label="Your system" /></div>
+        <div className="terminal-bar"><i /><i /><i /><TabList tabs={tabs} label="Your system" group="platform" /></div>
         {setups.map((s, i) => (
           <div key={s.name} data-which={tabs[i].which} id={`panel-${tabs[i].which}`} role="tabpanel" aria-labelledby={tabs[i].id} tabIndex={0} hidden={i > 0}>
             <pre>{s.lines.map((l, j) => <Line key={j} line={l} />)}</pre>
