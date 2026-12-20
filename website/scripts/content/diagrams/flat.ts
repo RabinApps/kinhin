@@ -705,7 +705,7 @@ export const ICON_PATHS: Record<Icon, string> = {
   queue: 'M2.5 4h11M2.5 8h11M2.5 12h6.5',
   clock: 'M14 8a6 6 0 1 1-12 0a6 6 0 0 1 12 0zM8 4.6V8l2.4 1.6',
 }
-const ROLE_ICON: Record<Role, Icon> = { kinhin: 'terminal', forge: 'cloud', macos: 'chip', linux: 'chip', docker: 'box', host: 'gear', neutral: 'file' }
+const ROLE_ICON: Record<Role, Icon> = { kinhin: 'terminal', forge: 'cloud', github: 'cloud', gitlab: 'cloud', gitea: 'cloud', forgejo: 'cloud', buildkite: 'cloud', azure: 'cloud', bitbucket: 'cloud', macos: 'chip', linux: 'chip', docker: 'box', host: 'gear', neutral: 'file' }
 
 const r = (n: number) => String(Math.round(n * 100) / 100)
 const rect = (cls: string, b: Box, radius: number) =>

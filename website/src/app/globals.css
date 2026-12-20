@@ -243,6 +243,21 @@ code, kbd, pre { font-family: var(--mono); }
 .dg-r-docker { --top: var(--dg-docker-top); --left: var(--dg-docker-left); --right: var(--dg-docker-right); --lit: var(--dg-docker-lit); --ink: var(--dg-docker-ink); }
 .dg-r-host { --top: var(--dg-host-top); --left: var(--dg-host-left); --right: var(--dg-host-right); --lit: var(--dg-host-lit); --ink: var(--dg-host-ink); }
 .dg-r-neutral { --top: var(--dg-host-top); --left: var(--dg-host-left); --right: var(--dg-host-right); --lit: var(--dg-host-lit); --ink: var(--dg-host-ink); }
+/* Forge brand colours (Simple Icons hex; Forgejo's wordmark #f50; Azure DevOps #0078D4, the Azure blue, not confirmed as the
+   Azure DevOps value). Dark is the default; the light themes repeat them below. GitHub's mark is near-black, so on the dark floor
+   its faces are lifted and its logo is white. */
+.dg-r-github { --top: #8b949e; --left: #6e7681; --right: #484f58; --lit: var(--top); --ink: var(--top); }
+.dg-r-github .dg-logo { fill: #fff; }
+.dg-r-gitlab { --top: #ff9a63; --left: #fc6d26; --right: #c4501a; --lit: var(--top); --ink: var(--top); }
+.dg-r-gitea { --top: #8fc25a; --left: #609926; --right: #436b18; --lit: var(--top); --ink: var(--top); }
+.dg-r-forgejo { --top: #ff9466; --left: #ff5500; --right: #c23d00; --lit: var(--top); --ink: var(--top); }
+.dg-r-buildkite { --top: #6fe3ae; --left: #14cc80; --right: #0c8a57; --lit: var(--top); --ink: var(--top); }
+.dg-r-buildkite .dg-logo { fill: #0b1f16; }
+.dg-r-azure { --top: #4fb3ff; --left: #0078d4; --right: #005a9e; --lit: var(--top); --ink: var(--top); }
+.dg-r-azure .dg-logo, .dg-r-bitbucket .dg-logo { fill: #fff; }
+.dg-r-bitbucket { --top: #4d8fe0; --left: #0052cc; --right: #003d99; --lit: var(--top); --ink: var(--top); }
+@media (prefers-color-scheme: light) { :root:not([data-theme='dark']) .dg-r-github { --top: #4d5561; --left: #181717; --right: #050505; --lit: var(--left); --ink: var(--left); } }
+:root[data-theme='light'] .dg-r-github { --top: #4d5561; --left: #181717; --right: #050505; --lit: var(--left); --ink: var(--left); }
 .dg-top { fill: var(--top); } .dg-left { fill: var(--left); } .dg-right { fill: var(--right); }
 .dg-floor { fill: var(--dg-floor); stroke: var(--dg-floor-line); } .dg-floor-side { fill: var(--dg-floor-left); stroke: var(--dg-floor-line); }
 .dg-open { fill: none; stroke: var(--tx); stroke-width: 1.5; stroke-dasharray: 5 4; }

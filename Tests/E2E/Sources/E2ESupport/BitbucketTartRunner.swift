@@ -4,7 +4,7 @@ import Foundation
 /// over SSH, so the runner's credential has no reason to enter the guest.
 ///
 /// The runner calls `tart` and `sshpass` by name. Wrappers placed first on its PATH do what kinhin would have to:
-/// add Softnet, refuse any image but the test's, cap the VM's size (Atlassian's script gives it the whole Mac), and
+/// add Softnet, run only the test's image, cap the VM's size (Atlassian's script gives it the whole Mac), and
 /// name the VMs `ke2e-*` so `scripts/e2e-sweep.sh` finds them. They also stand in for `sshpass` and for Atlassian's
 /// clone image, so neither has to be downloaded.
 public struct BitbucketTartRunner: Sendable {
@@ -102,9 +102,14 @@ public struct BitbucketTartRunner: Sendable {
     /// The runner's log without any line that could carry a credential.
     public var log: String {
         lines(of: logFile).filter {
-            $0.range(of: "secret|token|bearer|authorization", options: [.regularExpression, .caseInsensitive]) == nil
+            $0.range(
+                of: "secret|token|bearer|authorization|[|]-(INFO|WARN)|^WARNING: ",
+                options: [.regularExpression, .caseInsensitive]) == nil
         }.suffix(60).map { String($0.prefix(220)) }.joined(separator: "\n")
     }
+
+    /// Whether Bitbucket ever handed the runner a step.
+    public var tookAStep: Bool { lines(of: logFile).contains { $0.contains("Executing step") } }
 
     public struct Scan: Sendable {
         public var files = 0
@@ -180,7 +185,7 @@ public struct BitbucketTartRunner: Sendable {
           pull) ;;
           clone)
             case "$1" in
-              "$image" | */atlassian/bitbucket-pipelines-tart-clone:*) ;;
+              "$image" | */atlassian/bitbucket-pipelines-tart-clone:* | atlassian/default-image*) ;;
               *) echo "image $1 is not allowed" >&2; exit 1 ;;
             esac
             exec "$real" clone "$image" "$prefix$2"

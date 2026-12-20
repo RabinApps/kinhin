@@ -73,6 +73,12 @@ Output is `GET /2.0/repositories/{repo}/pipelines/{uuid}/steps/{step}/log`.
   the step was being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's
   credential from then on (401), got none of the step's output and still showed the step as running 8 minutes later.
 
+  A way that looks workable for macOS jobs is to keep the runner outside the guest. Atlassian's runner 6.0.8 has a
+  `macos-tart` mode, which Atlassian does not document: the runner stays on the Mac and runs each step in a Tart VM. In one
+  test (2026-12-19, [`BitbucketTartRunnerTests`](../e2e-testing.md)), two steps of one runner each got a fresh VM, and the
+  runner's secret was in no file shared with them. kinhin does not use this mode yet. Still open: caches shared between
+  jobs, what a job can do through the folders it shares with the Mac, network rules as strict as kinhin's own, and Linux.
+
 ## Keep a runner online
 
 Bitbucket fails a step at once when no online runner has all its labels; it only waits when a matching runner is online

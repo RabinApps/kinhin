@@ -14,7 +14,9 @@
  */
 
 /** What a part of the system is. Each has its own colour tokens (--dg-<role>-top/-left/-right/-line in globals.css). */
-export const ROLES = ['forge', 'kinhin', 'macos', 'linux', 'docker', 'host', 'neutral'] as const
+/** A forge with its own brand colour: `github`, `gitlab`, `gitea`, `forgejo`, `buildkite`, `azure` and `bitbucket` are forges too, drawn in the mark's colour. */
+export const BRAND_ROLES = ['github', 'gitlab', 'gitea', 'forgejo', 'buildkite', 'azure', 'bitbucket'] as const
+export const ROLES = ['forge', ...BRAND_ROLES, 'kinhin', 'macos', 'linux', 'docker', 'host', 'neutral'] as const
 export type Role = (typeof ROLES)[number]
 
 /** How an isometric node is drawn, so that colour is never the only thing that tells two roles apart. */
