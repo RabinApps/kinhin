@@ -55,7 +55,7 @@ public struct RPCClient: Sendable {
         guard let payload = response.payload,
             // An older daemon answers a bare pong (documented above); the versions then read nil.
             let reply = try? JSONDecoder().decode(PingReply.self, from: payload)
-        else { return PingReply(pong: true, protocolVersion: nil, version: nil) }
+        else { return PingReply(pong: true, protocolVersion: nil, version: nil, capabilities: nil) }
         return reply
     }
 
@@ -131,6 +131,12 @@ public struct RPCClient: Sendable {
         } catch RPCError.rejected("undecodable request") {
             throw RPCError.rejected("this daemon predates healing — restart it after updating kinhin")
         }
+    }
+
+    /// The daemon's last log lines.
+    public func logs() throws -> [Log.Entry] {
+        let response = try Self.requireOK(try send(method: .logs))
+        return try JSONDecoder().decode([Log.Entry].self, from: response.payload ?? Data("[]".utf8))
     }
 
     /// What the daemon's telemetry pipeline is doing. A daemon that predates the method says so.

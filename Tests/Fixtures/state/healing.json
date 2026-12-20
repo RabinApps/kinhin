@@ -1,0 +1,1 @@
+[{"remediation":{"kind":"recycle_instance","subject":"kinhin-1797000000-a1b2"},"outcome":"succeeded","id":"h-0000002a","detail":"recycled","source":"playbook","signal":{"evidence":"instance_stopped","detail":"the instance is gone","kind":"instance_gone","subject":"kinhin-1797000000-a1b2"},"createdAt":"2026-12-11T14:40:00Z","updatedAt":"2026-12-11T14:40:00Z"}]

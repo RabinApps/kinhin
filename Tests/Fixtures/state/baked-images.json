@@ -1,0 +1,1 @@
+[{"digests":["sha256:aa"],"image":"xcode","source":"ghcr.io\/acme\/xcode:latest","bakedAt":"2026-12-11T14:40:00Z","toolchains":["node@22"]}]

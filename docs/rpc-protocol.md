@@ -71,13 +71,15 @@ Encoding quirks every implementation must reproduce when it writes, and tolerate
 
 ## 3. Versioning and compatibility
 
-- `ping` answers `{"pong": true, "protocol": 1, "version": "<kinhin version>"}`. `PingReply.currentProtocol` is `1`.
-- A daemon that predates `protocol` and `version` answers a bare `pong`; clients treat those fields as optional.
+- `ping` answers `{"pong": true, "protocol": 1, "version": "<kinhin version>", "capabilities": [...]}`. `PingReply.currentProtocol` is `1`.
+- `capabilities` lists what the daemon can do: today, the name of every method in section 4. A client checks for a name instead of comparing versions, and
+  ignores names it does not know. A daemon that implements only some methods lists only those.
+- A daemon that predates these fields answers a bare `pong` or omits some of them; clients treat `protocol`, `version` and `capabilities` as optional.
 - Compatibility rule: **additive only within a protocol number**. New optional payload fields, new methods and new response fields are allowed; clients and
   daemons must ignore unknown fields. A removed or retyped field, or changed meaning, bumps `protocol`.
 - Some clients detect old daemons by the exact error text, so these strings are part of the contract: `"undecodable request"` (unknown method or bad
   envelope) and an error containing `"no benchmark run"` (see section 6).
-- **Proposed (protocol 2):** a `capabilities` list in `ping`, standard ISO 8601 dates, native JSON for `payload`, structured error codes. Not implemented.
+- **Proposed (protocol 2):** standard ISO 8601 dates, native JSON for `payload`, structured error codes. Not implemented.
 
 ## 4. Methods
 
@@ -125,7 +127,8 @@ Special cases:
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
   `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
   `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `lastError`, `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
-  `host`, `capacityByRuntime`, `healing`. `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.
+  `host`, `capacityByRuntime`, `healing`, `forges` (array of `{account, forge, attributesByRepo}`, sorted by account: the
+  forge accounts the engine serves; `attributesByRepo` is true when requeue and skip cover the whole forge rather than one repository). `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.
 
 ## 5. Where each payload type is defined
 | Type | Source |
@@ -174,7 +177,7 @@ Client-side errors (not on the wire): socket missing ("is `kinhin daemon` runnin
 
 ## 8. Conformance checklist for another implementation
 A new daemon or client passes when, against a temporary support directory:
-1. `ping` returns `pong`, `protocol` 1 and a version, and a client with a 2 s deadline treats it as alive.
+1. `ping` returns `pong`, `protocol` 1, a version and the capability list, and a client with a 2 s deadline treats it as alive.
 2. Every method in section 4 gives the documented payload shape and `ok` value, including the no-payload cases and the no-engine cases.
 3. Unknown methods and malformed envelopes return `id:-1` and `undecodable request`; malformed payloads return the documented hint.
 4. The 32-connection, 10 s request, 1 MB request and 120 s handler limits behave as in section 1.

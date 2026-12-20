@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Wire types
 
 /// All RPC methods the daemon serves.
-public enum RPCMethod: String, Codable, Sendable {
+public enum RPCMethod: String, Codable, Sendable, CaseIterable {
     case status
     case start
     case stop
@@ -97,7 +97,7 @@ struct AccountTokenReplaceRequest: Codable, Sendable, Equatable {
     }
 }
 
-/// The answer to `ping`. `protocolVersion` and `version` are absent from
+/// The answer to `ping`. `protocolVersion`, `version` and `capabilities` are absent from
 /// daemons that predate them, so a client decodes them as optionals and an
 /// old client (which only checks `ok`) ignores them.
 public struct PingReply: Codable, Sendable, Equatable {
@@ -107,19 +107,25 @@ public struct PingReply: Codable, Sendable, Equatable {
     public let pong: Bool
     public let protocolVersion: Int?
     public let version: String?
+    /// What this daemon can do: today, the name of every method it serves. A client checks for a method here
+    /// instead of comparing versions, and treats a name it does not know as nothing.
+    public let capabilities: [String]?
 
     public init(
-        pong: Bool = true, protocolVersion: Int? = Self.currentProtocol, version: String? = kinhinVersion.current
+        pong: Bool = true, protocolVersion: Int? = Self.currentProtocol, version: String? = kinhinVersion.current,
+        capabilities: [String]? = RPCMethod.allCases.map(\.rawValue)
     ) {
         self.pong = pong
         self.protocolVersion = protocolVersion
         self.version = version
+        self.capabilities = capabilities
     }
 
     enum CodingKeys: String, CodingKey {
         case pong
         case protocolVersion = "protocol"
         case version
+        case capabilities
     }
 }
 

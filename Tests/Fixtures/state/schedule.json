@@ -1,0 +1,14 @@
+{
+  "nightly" : {
+    "fingerprint" : "0 3 * * * (Europe\/Berlin)",
+    "lastReason" : {
+      "exited" : {
+        "code" : 2
+      }
+    },
+    "lastRunAt" : "2026-12-11T14:40:00Z",
+    "lastRunID" : "7b8236dd",
+    "lastStatus" : "failed",
+    "nextRun" : "2026-12-11T15:40:00Z"
+  }
+}

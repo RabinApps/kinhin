@@ -39,14 +39,23 @@ async function open() {
 }
 
 describe("envelope", () => {
-  test("ping answers pong, protocol 1 and a version within a 2 s deadline", async () => {
+  test("ping answers pong, protocol 1, a version and its capabilities within a 2 s deadline", async () => {
     const reply = await daemon.call("ping", undefined, { timeout: 2000, id: 42 });
     assert.equal(reply.ok, true);
     assert.equal(reply.id, 42);
-    assert.deepEqual(Object.keys(reply.payload).sort(), ["pong", "protocol", "version"]);
+    assert.deepEqual(Object.keys(reply.payload).sort(), ["capabilities", "pong", "protocol", "version"]);
     assert.equal(reply.payload.pong, true);
     assert.equal(reply.payload.protocol, 1);
     assert.match(reply.payload.version, /^\d+\.\d+\.\d+/);
+    for (const method of ["ping", "status", "logs", "drain", "bench_status"]) assert.ok(reply.payload.capabilities.includes(method), method);
+    assert.equal(new Set(reply.payload.capabilities).size, reply.payload.capabilities.length);
+  });
+
+  // The first clients sent this line and read only `ok`; it must keep working whatever `ping` gains.
+  test("a first-protocol client still sees a live daemon", async () => {
+    const reply = await send('{"id":1,"method":"ping"}\n');
+    assert.equal(reply.ok, true);
+    assert.equal(reply.id, 1);
   });
 
   test("unknown request fields are ignored, and so is a payload a method takes none of", async () => {

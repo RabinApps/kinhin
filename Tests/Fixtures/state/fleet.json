@@ -1,0 +1,1 @@
+[{"platform":"github","memoryGB":8,"ip":"192.168.64.5","runnerName":"kinhin-1797000000-a1b2","runningJobs":[{"repo":"acme\/web","runner":"kinhin-1797000000-a1b2","job":"build"}],"cpus":4,"runtime":"tart","updatedAt":818692800,"createdAt":818692800,"phase":"busy","repos":["acme\/web"],"id":"kinhin-1797000000-a1b2","job":"build"}]

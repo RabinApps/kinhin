@@ -15,6 +15,7 @@ The support directory is `~/Library/Application Support/Kinhin` on macOS (the pl
   config.yaml (and config.yaml.bak)     configuration (schema: not covered here)
   daemon.sock, daemon.lock              see rpc-protocol.md
   restart-handoff.json                  daemon restart hand-off
+  fleet-running                         set while a fleet runs
   tokens-<service>.json (.lock)         token file backend
   token-key.cred (.lock)                sealed token key (systemd-creds)
   logs/kinhin.log[.1..]                 rotating log
@@ -127,6 +128,7 @@ startup, `running` records whose marker lock is free become `failed` with an int
 | `healing.json` | array of healing events, capacity 100 (closed events are dropped first); open events from a previous run are closed as expired on load; private write |
 | `scaleset-session-<account>-<set>.json` | `{scaleSetId, sessionId, ownerName, createdAt}`; characters outside letters, digits, `-`, `_`, `.` become `_`; removed when the session ends |
 | `restart-handoff.json` | `{paused, stopped, writtenAt}`; read once then deleted; ignored after 300 seconds |
+| `fleet-running` | text: the boot id (`kern.bootsessionuuid`; `boot_id` on Linux) while an engine runs a fleet; removed once a stop has torn the fleet down. A daemon starting in the same boot starts the fleet despite `autostart: false` |
 | `one-job-unenforced/<account>` | empty marker (account name percent-encoded); presence means one job per runner is not enforced |
 | `ssh-hostkey-unpinned` | text: why the last guest connection was unverified |
 | `logs/kinhin.log` | rotates at 5 MiB into `.1`, `.2`, `.3`; lines carry levels such as ` [error] ` which the restart code parses |
@@ -175,3 +177,7 @@ files (`schedule.json`, `disabled.json`, `history/`, `logs/`, locks) around one 
 
 Not checked, because no VM was started and no such file was written: `fleet.json`, ledger leases and tickets, token files, `healing.json`, the image
 records, scale-set sessions and the marker files.
+
+Sample files for `fleet.json`, the image records, `healing.json`, `restart-handoff.json`, the task files and one ledger lease and ticket are in
+`Tests/Fixtures/state`. `StateFixtureTests` loads each with the Swift store and writes it back unchanged (the ledger samples are read only); another
+implementation should pass the same samples. Token files, scale-set sessions and the marker files have no sample yet.

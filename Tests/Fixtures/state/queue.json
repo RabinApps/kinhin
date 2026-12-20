@@ -1,0 +1,8 @@
+{
+  "nightly" : [
+    {
+      "scheduledFor" : "2026-12-11T14:40:00Z",
+      "trigger" : "schedule"
+    }
+  ]
+}

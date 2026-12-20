@@ -13,6 +13,7 @@ final class RPCHardeningTests: XCTestCase {
         XCTAssertEqual(object["pong"] as? Bool, true)
         XCTAssertEqual(object["protocol"] as? Int, PingReply.currentProtocol)
         XCTAssertEqual(object["version"] as? String, kinhinVersion.current)
+        XCTAssertEqual(object["capabilities"] as? [String], RPCMethod.allCases.map(\.rawValue))
     }
 
     func testAPreFieldDaemonsPongDecodesWithNilVersions() throws {
@@ -21,6 +22,7 @@ final class RPCHardeningTests: XCTestCase {
         XCTAssertTrue(reply.pong)
         XCTAssertNil(reply.protocolVersion)
         XCTAssertNil(reply.version)
+        XCTAssertNil(reply.capabilities)
     }
 
     func testAnOldClientsBooleanDictionaryDecodeStillSeesPong() throws {
