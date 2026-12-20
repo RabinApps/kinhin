@@ -185,6 +185,21 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(creds.configureURL, "https://github.com/acme/widgets")
     }
 
+    func testEnterpriseURLsKeepThePortAndPlainHTTPOnlyOnLoopback() {
+        let bases = [
+            "https://github.example.com:8443": "https://github.example.com:8443",
+            "http://127.0.0.1:3000": "http://127.0.0.1:3000",
+            "http://[::1]:3000": "http://[::1]:3000",
+            "http://github.example.com": "https://github.example.com",
+        ]
+        for (instance, base) in bases {
+            let creds = GitHubCredentials(token: "t", scope: "acme/widgets", instance: instance)
+            XCTAssertEqual(creds.apiBase, "\(base)/api/v3", instance)
+            XCTAssertEqual(creds.configureURL, "\(base)/acme/widgets", instance)
+            XCTAssertEqual(OrgPermissionProbe.settingsURL(for: "acme", instance: instance), "\(base)/", instance)
+        }
+    }
+
     func testMaxBelowMinThrows() {
         let yaml = """
             \(Self.account)

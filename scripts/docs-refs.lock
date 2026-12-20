@@ -65,7 +65,7 @@ docs/forges/github.mdGitHubClient.swift280let req = try request(method: "DELE
 docs/forges/github.mdGitHubClient.swift296public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
 docs/forges/github.mdGitHubClient.swift301let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
 docs/forges/github.mdGitHubClient.swift340}
-docs/forges/github.mdGitHubCredentials.swift108request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
+docs/forges/github.mdGitHubCredentials.swift117request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
 docs/forges/github.mdRunnerBootstrap+Linux.swift194mkdir -p "\(dir)"
 docs/forges/github.mdRunnerBootstrap+Linux.swift210
 docs/forges/gitlab.mdForgeTransport.swift150case .privateToken(let token): return ("PRIVATE-TOKEN", token)
