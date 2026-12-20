@@ -15,7 +15,7 @@ export interface PlatformPanelProps {
 /** One system's drawing in a PlatformTabs. */
 export function PlatformPanel({ which, label: _label, sync: _sync, hidden, children }: PlatformPanelProps) {
   return (
-    <div data-which={which} id={`panel-platform-${which}`} role="tabpanel" aria-labelledby={`tab-platform-${which}`} hidden={hidden}>
+    <div data-which={`platform-${which}`} id={`panel-platform-${which}`} role="tabpanel" aria-labelledby={`tab-platform-${which}`} hidden={hidden}>
       {children}
     </div>
   )
@@ -27,7 +27,7 @@ export function PlatformPanel({ which, label: _label, sync: _sync, hidden, child
  */
 export function PlatformTabs({ label = 'Your machine', children }: { label?: string; children: ReactNode }) {
   const panels = Children.toArray(children).filter(isValidElement) as ReactElement<PlatformPanelProps>[]
-  const tabs: Tab[] = panels.map((p) => ({ which: p.props.which, label: p.props.label, id: `tab-platform-${p.props.which}`, sync: p.props.sync }))
+  const tabs: Tab[] = panels.map((p) => ({ which: `platform-${p.props.which}`, label: p.props.label, id: `tab-platform-${p.props.which}`, sync: p.props.sync }))
   return (
     <div data-tabs className="platform-tabs">
       <TabList tabs={tabs} label={label} group="platform" />

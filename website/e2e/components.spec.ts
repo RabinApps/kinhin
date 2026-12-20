@@ -168,7 +168,7 @@ test.describe('diagrams', () => {
     await page.emulateMedia({ forcedColors: 'active' })
     expect(await top.evaluate((e) => getComputedStyle(e).stroke)).not.toBe('none')
     await page.emulateMedia({ forcedColors: 'none', media: 'print' })
-    await expect(page.locator('.dg-drawing:visible')).toHaveCount(await page.locator('figure.diagram').count())
+    await expect(page.locator('.dg-drawing:visible')).toHaveCount(await page.locator('figure.diagram:visible').count())
     await expect(page.locator('.dg-expand').first()).toBeHidden()
   })
 

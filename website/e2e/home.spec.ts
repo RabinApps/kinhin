@@ -65,10 +65,24 @@ test.describe('home page', () => {
 
   test('the macOS VM limit line links to its page', async ({ page }) => {
     await page.goto('/')
-    const line = page.locator('main figcaption small', { hasText: fleetNote!.text })
+    const line = page.locator('main figcaption small:visible', { hasText: fleetNote!.text })
     await expect(line).toBeVisible()
     await line.getByRole('link').click()
     await expect(page).toHaveURL(new RegExp(`${fleetNote!.link}$`))
+  })
+
+  test('the platform tabs each show their own fleet and follow the install tabs', async ({ page }) => {
+    await page.goto('/')
+    await hydrated(page)
+    const tabs = page.locator('.platform-tabs')
+    const fleet = page.locator('.diagram-home:visible')
+    for (const name of ['Linux', 'WSL', 'macOS']) {
+      await page.locator('.hero .terminal').getByRole('tab', { name }).click()
+      await expect(tabs.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+      await expect(tabs.getByRole('tabpanel', { name })).toBeVisible()
+      await expect(fleet).toHaveCount(1)
+    }
+    for (const tab of await tabs.getByRole('tab').all()) await expect(page.locator(`[id="${await tab.getAttribute('aria-controls')}"]`)).toHaveCount(1)
   })
 
   test('every feature card draws its own icon', async ({ page, request }) => {
@@ -164,7 +178,7 @@ test.describe('home page', () => {
   test('jobs move along the tracks while the fleet is on screen, and Pause stops them', async ({ page }) => {
     await page.goto('/')
     await hydrated(page)
-    const fleet = page.locator('.diagram-home')
+    const fleet = page.locator('.diagram-home:visible')
     const job = fleet.locator('.dg-drawing:visible .dg-job').first()
     const spot = () => job.evaluate((e) => getComputedStyle(e).offsetDistance)
     await fleet.scrollIntoViewIfNeeded()
@@ -184,7 +198,8 @@ test.describe('home page', () => {
 
   test('the fleet diagram and the agents section are present', async ({ page }) => {
     await page.goto('/')
-    for (const label of ['GitHub', 'GitLab', 'Gitea', 'Forgejo', 'kinhin', 'macOS VM', 'Linux container', 'Docker']) await expect(page.locator('.diagram-home .dg-drawing:visible text', { hasText: label }).first()).toBeVisible()
+    for (const label of ['kinhin', 'macOS VM', 'Linux container', 'Docker']) await expect(page.locator('.diagram-home .dg-drawing:visible text', { hasText: label }).first()).toBeVisible()
+    await expect(page.locator('.diagram-home:visible .dg-legend li')).toHaveText(['GitHub', 'GitLab', 'Gitea', 'Forgejo', 'Azure Pipelines', 'Buildkite', 'Bitbucket'])
     await expect(page.locator('section.agents')).toContainText('Every page is also markdown.')
     await expect(page.locator('section.agents').getByRole('link', { name: 'llms.txt' })).toHaveAttribute('href', '/llms.txt')
   })

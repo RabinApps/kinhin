@@ -96,10 +96,10 @@ test.describe('structure', () => {
   test('a page with reduced motion keeps the diagram still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
-    await page.locator('.diagram-home').scrollIntoViewIfNeeded()
+    await page.locator('.diagram-home:visible').scrollIntoViewIfNeeded()
     const anim = await page.locator('.dg-drawing:visible .dg-flow').first().evaluate((e) => getComputedStyle(e).animationName)
     expect(anim).toBe('none')
     await expect(page.locator('.dg-drawing:visible .dg-jobs')).toBeHidden()
-    await expect(page.locator('.dg-pause')).toBeHidden()
+    await expect(page.locator('.dg-pause:visible')).toHaveCount(0)
   })
 })
