@@ -278,7 +278,9 @@ inside its guest.
 **`BitbucketStrictTests`** (same variables and a macOS Tart base image): `isolation: strict` on Bitbucket. The runner stays on the
 Mac and each step gets a VM. Two jobs in a row must each find a fresh VM with no runner process in it and SSH on the Mac closed
 to it. A failing step must be reported failed and the next one still run. Afterwards no VM may be left and the access token must
-not be in kinhin's log. It needs a free macOS VM slot.
+not be in kinhin's log. The runner reaches Bitbucket only through the helper's relay: if no runner comes online, the test
+prints what the relay refused and the runner's connection errors, and afterwards neither log may hold a refusal or a
+connection that went around the relay. It needs a free macOS VM slot.
 
 **`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
 experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the

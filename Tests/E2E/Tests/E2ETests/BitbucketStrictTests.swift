@@ -32,6 +32,32 @@ extension Infra {
             }
         }
 
+        /// What the helpers and their runners logged about the network: the relay's refusals, and the runner's own
+        /// failures to reach Bitbucket through it or around it. A runner that cannot get out never comes online, and
+        /// without these lines that looks like a slow fleet.
+        private static func networkTrouble(_ lane: Lane, transient: Bool = true) -> [String] {
+            let base = lane.sandbox.supportDirectory.appendingPathComponent("outside-runners")
+            guard let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else {
+                return []
+            }
+            // Refused by the relay, refused a tunnel, or a connection the sandbox stopped because it went around the relay.
+            var signs = [
+                "network relay refused", "HttpProxyConnectException", "Unexpected response code for CONNECT",
+                "failed: Operation not permitted", "SocketException: Operation not permitted",
+            ]
+            // Also what a short outage of Bitbucket or DNS would cause.
+            if transient { signs += ["UnknownHostException", "Connection refused", "ConnectTimeoutException"] }
+            return files.compactMap { $0 as? URL }.filter {
+                ["helper.log", "runner.log"].contains($0.lastPathComponent)
+            }
+            .flatMap { file in
+                // A log that is gone has nothing to say.
+                let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+                return text.split(separator: "\n").filter { line in signs.contains { line.contains($0) } }
+                    .suffix(20).map { "\(file.lastPathComponent): \($0)" }
+            }
+        }
+
         @Test("jobs run in fresh, sealed VMs, a failing one included, and nothing is left behind")
         func jobsRunOutsideTheRunner() async throws {
             var options = Lane.Options()
@@ -46,7 +72,15 @@ extension Infra {
                 try #require(installed.ok, "host agent install failed: \(installed.output)")
                 try await lane.startDaemon()
 
-                var used = try await Self.freshRunner(fixture, after: [])
+                var used: Set<String>
+                do {
+                    used = try await Self.freshRunner(fixture, after: [])
+                } catch {
+                    let trouble = Self.networkTrouble(lane)
+                    Issue.record(
+                        "no runner came online; its network: \(trouble.isEmpty ? ["nothing logged"] : trouble)")
+                    throw error
+                }
                 // The second follows at once, so it meets the runner of the first: that one has to serve it as well.
                 for name in ["first", "second"] {
                     let (_, proof) = try await lane.runJob(name: name, extraStep: Self.look, timeout: 900)
@@ -74,6 +108,9 @@ extension Infra {
                 try await eventually("the step's VM to be deleted", timeout: 240, interval: 3) {
                     await Instances.tartClones(prefix: Instances.ownPrefix).isEmpty ? true : nil
                 }
+                // Every connection of the runner went through the relay, and the relay refused none of them.
+                let trouble = Self.networkTrouble(lane, transient: false)
+                #expect(trouble.isEmpty, "the runner's network: \(trouble)")
                 let token = await fixture.token
                 #expect(!lane.sandbox.log().contains(token), "the access token leaked into the log")
                 #expect(lane.daemon?.isRunning == true)
