@@ -349,7 +349,9 @@ What this leaves open:
   (10 GB by default), kinhin deletes the step's VM and files, and the step fails. If the use cannot be measured, the step
   fails too. A job goes on writing until its VM has stopped, so it can
   [overshoot the limit](forges/bitbucket.md#the-disk-limit).
-- **The sandboxed runner can reach HTTPS servers on your local network.** The job's VM cannot.
+- **The sandboxed runner can reach HTTPS servers on your local network**, and on macOS 26 also on this Mac itself: macOS 26
+  ignores the sandbox rule that keeps it away from the Mac's own addresses (`localhost`). Other ports stay closed, and the
+  job's VM reaches neither.
 - **It relies on a mode of Atlassian's runner (`macos-tart`) that Atlassian does not document.** Atlassian has announced
   disposable macOS VMs for its runners, but as of March 2026 not released them, so this mode could change or need a paid plan.
 
