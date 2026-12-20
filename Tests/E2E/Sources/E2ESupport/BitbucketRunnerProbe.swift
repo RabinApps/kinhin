@@ -55,6 +55,34 @@ extension BitbucketFixture {
         }
     }
 
+    /// A runner record and the credential Atlassian's runner program starts with.
+    public struct HostRunner: Sendable {
+        public let name: String
+        public let uuid: String
+        public let workspaceUUID: String
+        public let repositoryUUID: String
+        public let clientID: String
+        public let clientSecret: String
+    }
+
+    public func makeHostRunner(name: String, labels: [String]) async throws -> HostRunner {
+        let repository = try await call("GET", "").json as? [String: Any]
+        guard let repositoryUUID = repository?["uuid"] as? String,
+            let workspaceUUID = (repository?["workspace"] as? [String: Any])?["uuid"] as? String
+        else { throw E2EError.failed("cannot read the ids of \(scope) and its workspace") }
+        adopt(entry("runner", name))
+        let created = try await call(
+            "POST", "/pipelines-config/runners", body: try Http.encode(["name": name, "labels": labels]))
+        // The answer holds the secret, so an error names only the status.
+        guard created.ok, let runner = created.json as? [String: Any], let uuid = runner["uuid"] as? String,
+            let client = runner["oauth_client"] as? [String: Any], let id = client["id"] as? String,
+            let secret = client["secret"] as? String
+        else { throw E2EError.failed("creating the runner failed: \(created.status)") }
+        return HostRunner(
+            name: name, uuid: uuid, workspaceUUID: workspaceUUID, repositoryUUID: repositoryUUID, clientID: id,
+            clientSecret: secret)
+    }
+
     public func addRunner(as caller: ProbeCaller, name: String) async throws -> Int {
         adopt(entry("runner", name))
         return try await probe("POST", "/pipelines-config/runners", as: caller, body: try Self.runnerBody(name)).status

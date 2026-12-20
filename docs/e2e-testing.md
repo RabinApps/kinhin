@@ -50,6 +50,7 @@ are already set. Narrow the matrix with environment variables:
 | `KINHIN_E2E_GITHUB_TOKEN`, `KINHIN_E2E_GITHUB_REPO` | Turn on the GitHub lane against a **throwaway** repository                     |
 | `KINHIN_E2E_BUILDKITE_TOKEN`, `KINHIN_E2E_BUILDKITE_SCOPE` | Turn on the Buildkite lane against a **throwaway** organization; the scope is `org/cluster` and the cluster needs a `kinhin` queue (`KINHIN_E2E_BUILDKITE_REPO` overrides the placeholder repository the pipeline names) |
 | `KINHIN_E2E_BITBUCKET_TOKEN`, `KINHIN_E2E_BITBUCKET_SCOPE` | Turn on the Bitbucket lane against a **throwaway** repository with one commit; the scope is `workspace/repo`, the token a repository access token with `repository:write`, `pipeline`, `pipeline:write` and `runner:write` |
+| `KINHIN_E2E_BITBUCKET_RUNNER_DIR` | For `BitbucketTartRunnerTests`: a folder with Atlassian's runner (`bin/start.sh`, `bin/runner.jar`) and a Java 25 JDK in `jdk` (`jdk/Contents/Home/bin/java`) |
 | `KINHIN_E2E_AZURE_TOKEN`, `_ORG`, `_PROJECT`, `_POOL` | Turn on the Azure DevOps lane against a **throwaway** project and its self-hosted pool (authorized for all pipelines); the PAT needs Agent Pools, Build and Code scopes. `KINHIN_E2E_AZURE_REPO` names another repository for the pipeline files, `KINHIN_E2E_AZURE_FLOOR=1` runs with `min_runners: 1` if the pool fails jobs fast when no agent matches |
 | `KINHIN_E2E_KEEP=1`                                 | Keep the sandbox directories (config, logs) of a failed run                    |
 | `KINHIN_E2E_VIDEO_IMAGE=<image>`                    | Turn on the real-video test of `kinhin video` (a built video image, e.g. `kinhin-video:local`); `KINHIN_E2E_VIDEO_RUNTIME=container\|docker` picks the runtime |
@@ -273,6 +274,12 @@ online in every sample.
 **`BitbucketRunnerDeletionTests`** (same variables, Docker only): an experiment. It deletes a runner from
 Bitbucket while its step works and prints whether the step still finishes and reports, which `strict` would need.
 
+**`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`; **not run
+yet**): an experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
+Mac and runs each step in a Tart VM. The test runs two steps on one such runner, without kinhin, and prints whether both
+finished. It fails if a VM is reused or left behind, or if the runner's secret is, as written, in a folder a VM can read. It
+needs a free macOS VM slot.
+
 **`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
 `strict` could serve Bitbucket. It prints whether a runner can be disabled and whether its own credential can undo that,
 add or delete runners, and, from a real step on Docker, whether the step can reach its runner's secret and survives the
@@ -345,7 +352,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
 | Buildkite                                                 | Lifecycle and telemetry on Apple container under `strict`: run, passing (2026-12-18). Other runtimes, `isolation: shared` and a hostile job using its agent's token: **not run** |
-| Bitbucket                                                 | Lifecycle and telemetry on Docker under `isolation: shared`: run, passing (2026-12-19). On apple/container, Tart (macOS and Linux VMs) and the host runtime: **not run** |
+| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart (macOS and Linux VMs) and the host runtime: **not run** |
 | Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). The rest of the lane, Docker and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |
@@ -358,8 +365,9 @@ What has actually been run, so the table does not claim more than it checked (20
 | Healing on Tart Linux (warm VM deleted out of band)       | Written, **not run**: needs the Tart Linux lane                            |
 | One job per runner, Gitea 1.23/1.24/1.26, Forgejo 11/15 (`OneJobGiteaTests`, `OneJobReplayTests`) | Run, passing (2026-12-12, Apple container; guest firewall removed for the tests that run jobs) |
 | One job per runner, GitLab CE 18.4 (`OneJobGitLabTests`)                      | Run, passing (2026-12-12, Apple container, guest firewall removed)         |
-| A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Run, passing (2026-12-19, Docker) |
-| Whether a Bitbucket step outlives its runner's record (`BitbucketRunnerDeletionTests`) | Run once (2026-12-19): deleted while the step was being set up, Bitbucket refused the runner and the step ended with an error. Deleted once its script runs: **not run** |
+| A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Run, passing (2026-12-19, Docker and Apple container) |
+| Whether a Bitbucket step outlives its runner's record (`BitbucketRunnerDeletionTests`) | Run (2026-12-19, Docker). The answer is no: deleted while its script runs, the step stays in progress and its output never arrives; deleted during set-up, it ends with an error |
+| Whether a Bitbucket runner can stay outside its step's VM (`BitbucketTartRunnerTests`) | Written, **not run** |
 | What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
 | What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
