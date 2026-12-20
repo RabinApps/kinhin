@@ -14,6 +14,8 @@ import Foundation
         let cli: URL
 
         static let runnerLogBytes: UInt64 = 5 * 1024 * 1024
+        /// The helper's own log, `helper.log`, and as much again in the one before it.
+        static let helperLogBytes: UInt64 = 1024 * 1024
 
         init(directory: URL, input: Data, cli: URL) throws {
             layout = try OutsideRunnerLayout(directory: directory)
@@ -180,10 +182,16 @@ public enum OutsideRunnerCommand {
         #if canImport(Darwin)
             do {
                 guard arguments.count == 1 else { throw OutsideRunnerRequest.Refused(what: "a start by hand") }
+                let directory = URL(fileURLWithPath: arguments[0], isDirectory: true)
+                // Its stderr is `helper.log` too, which nothing would keep small: the runner can have a line logged
+                // with every call it makes.
+                try Log.logOnly(
+                    to: try OutsideRunnerLayout(directory: directory).helperLog,
+                    maxBytes: OutsideRunnerHelper.helperLogBytes)
                 // At most a name and a credential.
                 let input = try FileHandle.standardInput.read(upToCount: 16 * 1024) ?? Data()
                 let helper = try OutsideRunnerHelper(
-                    directory: URL(fileURLWithPath: arguments[0], isDirectory: true), input: input,
+                    directory: directory, input: input,
                     cli: try OutsideRunner.Launcher.currentCLI())
                 try await helper.run()
                 return 0

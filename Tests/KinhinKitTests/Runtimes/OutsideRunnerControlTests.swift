@@ -369,4 +369,37 @@ final class OutsideRunnerControlTests: XCTestCase {
         XCTAssertTrue(try request("tart", ["pull", "image"]).send(to: fd))
         XCTAssertEqual(answers(fd).last, .exit(0))
     }
+
+    /// Every refused call is a line in the helper's log, which lies beside the instance and outlives it: a runner that
+    /// makes calls as fast as it can must not fill this Mac's disk with them.
+    func testAFloodOfRefusedCallsKeepsTheHelpersLogSmall() async throws {
+        try requireMac()
+        try await start("while :; do sleep 1; done")
+        let socket = scratch.layout.link.path + "/control/broker"
+        let call = try request("tart", ["pull", String(repeating: "x", count: 400)])
+        let calls = 24_000
+        let workers = 16
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<workers {
+                group.addTask {
+                    for _ in 0..<(calls / workers) {
+                        let fd = try OutsideRunnerFrame.withAddress(socket, Darwin.connect)
+                        defer { _ = systemClose(fd) }
+                        guard call.send(to: fd) else { continue }
+                        while let frame = OutsideRunnerFrame.receive(from: fd), frame.kind != .exit {}
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
+        let log = scratch.layout.helperLog
+        let size = { (url: URL) -> Int in
+            ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int) ?? 0
+        }
+        let total = size(log) + size(URL(fileURLWithPath: log.path + ".1"))
+        let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        XCTAssertTrue(text.contains("a call of the runner failed"), "positive control: the calls were logged")
+        XCTAssertLessThanOrEqual(total, 2 * Int(OutsideRunnerHelper.helperLogBytes) + 4096, "\(total) bytes")
+        XCTAssertTrue(OutsideRunner.isRunning(id: id, in: scratch.base))
+    }
 }

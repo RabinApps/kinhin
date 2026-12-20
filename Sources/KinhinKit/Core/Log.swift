@@ -228,6 +228,16 @@ public enum Log {
         }
     }
 
+    /// Logs to `file` alone, no longer to stderr, rotated at `maxBytes` with one older file kept. For a process whose
+    /// stderr is a file that nothing rotates.
+    static func logOnly(to file: URL, maxBytes: UInt64) throws {
+        try fileTarget.withLock { target in
+            target.file = try RotatingLogFile(url: file, maxBytes: maxBytes, keep: 1)
+            target.reportedFailure = false
+        }
+        echoToStderr = false
+    }
+
     /// Mutates `target` (the caller holds the mutex): reports a file-logging
     /// failure on stderr once instead of on every line.
     private static func reportFileFailure(_ message: String, to target: inout FileTarget) {
