@@ -271,16 +271,25 @@ jobs:
       actions: write # delete this run's artifacts
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: scripts/ci-delete-artifacts.sh
-          sparse-checkout-cone-mode: false
+      # No checkout: the script alone is fetched. A sparse checkout here left the runner's work folder sparse, and the
+      # next job on that runner then checked out a tree with files missing. A work folder still in that state is emptied,
+      # so the next checkout starts from a full clone.
+      - name: Fetch the clean-up script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git -C "$GITHUB_WORKSPACE" config --local core.sparseCheckout 2>/dev/null)" = true ]; then
+            echo "::notice::emptying a work folder that an earlier sparse checkout left incomplete"
+            find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+          fi
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+            -o "$RUNNER_TEMP/ci-delete-artifacts.sh" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/ci-delete-artifacts.sh?ref=$GITHUB_SHA"
 
       - name: Delete the store screenshots' artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci-delete-artifacts.sh mobile-screens-ios mobile-screens-android
+        run: bash "$RUNNER_TEMP/ci-delete-artifacts.sh" mobile-screens-ios mobile-screens-android
 
   # Reviewed by a person (the protected `marketing` environment) and only when ci.json says publish.release is true:
   # attaches the finished videos to the release that triggered the build.
