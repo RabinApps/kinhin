@@ -73,7 +73,7 @@ pools labels a job can ask for. A pool can also have its own `provision_script`.
 - Editing in the app no longer drops `provision_script`, no longer turns a disabled container pool back on, and no
   longer adds a second section under a commented `container:` or `docker:` line.
 - `kinhin image update` reports a local or private Linux image as `not tracked`. This closes the known gap from beta 8.
-- Azure Pipelines, Buildkite and Bitbucket Pipelines are [experimental](/guide/forges#experimental-forges) until
+- Azure Pipelines, Buildkite and Bitbucket Pipelines are [experimental](/guide/forges) until
   further notice, with no release date.
 
 ## Upgrading

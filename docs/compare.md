@@ -74,8 +74,8 @@ It scales from zero, needs no Kubernetes, can keep a warm pool of pre-booted mac
 `doctor --fix` command that cleans up orphans.
 
 **What kinhin does.** kinhin polls GitHub for queued jobs by default, and can use the same scale set API when an account sets
-[`scale_set:`](forges/github.md). It also runs one ephemeral instance per job by default. It adds five more supported forges
-and an experimental one, four runtimes (Tart, apple/container, Docker, host), a menu
+[`scale_set:`](forges/github.md). It also runs one ephemeral instance per job by default. It adds six more supported forges
+four runtimes (Tart, apple/container, Docker, host), a menu
 bar app and LaunchAgent daemon, a capacity cap computed from your Mac, per-repo and per-workflow routing, and baked or
 per-project toolchains. It also has an opt-in [warm pool](scaling.md#warm-pool): set `warm_pool` and kinhin keeps Tart
 VMs booted and waiting, so a job skips the clone and boot.

@@ -202,11 +202,7 @@ needs a `linux` label ([how runners register](forges/bitbucket.md#registration-f
 - **Not tested:** Tart (macOS and Linux VMs) and the host runtime, and a workspace-wide account.
 - **Not available:** the default, `isolation: strict`, and Bitbucket Data Center.
 
-### Experimental forges
-
-None at the moment. A forge starts here when it is implemented but has not run against the real service; the app badges it
-and `kinhin auth add` warns you. Want another forge? Open a
-[feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
+Want another forge? Open a [feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
 
 ## Multiple accounts
 
