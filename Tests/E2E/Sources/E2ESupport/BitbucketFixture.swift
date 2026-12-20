@@ -313,6 +313,14 @@ public actor BitbucketFixture: RemoteFixture {
     public func diagnostics() async -> String {
         var lines = ["[bitbucket] \(scope), branch \(branch), pipelines \(started)"]
         for uuid in started {
+            // A refused pipeline has no steps, and only its own state says why.
+            let pipeline = try? await call("GET", "/pipelines/\(Self.encode(uuid))")
+            if let state = (pipeline?.json as? [String: Any])?["state"],
+                let text = try? JSONSerialization.data(
+                    withJSONObject: state, options: [.sortedKeys, .fragmentsAllowed])
+            {
+                lines.append("[bitbucket] pipeline \(uuid): \(String(decoding: text, as: UTF8.self))")
+            }
             let steps = try? await call("GET", "/pipelines/\(Self.encode(uuid))/steps/")
             for step in (steps?.json as? [String: Any])?["values"] as? [[String: Any]] ?? [] {
                 let state = step["state"].flatMap {

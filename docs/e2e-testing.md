@@ -274,10 +274,10 @@ online in every sample.
 **`BitbucketRunnerDeletionTests`** (same variables, Docker only): an experiment. It deletes a runner from
 Bitbucket while its step works and prints whether the step still finishes and reports, which `strict` would need.
 
-**`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`; **not run
-yet**): an experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
-Mac and runs each step in a Tart VM. The test runs two steps on one such runner, without kinhin, and prints whether both
-finished. It fails if a VM is reused or left behind, or if the runner's secret is, as written, in a folder a VM can read. It
+**`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
+experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
+Mac and runs each step in a Tart VM. The test tries three ways for a step to ask for it, without kinhin, and prints
+whether two steps in a row finished. It fails if a VM is reused or left behind, or if the runner's secret is, as written, in a folder a VM can read. It
 needs a free macOS VM slot.
 
 **`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
@@ -367,7 +367,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | One job per runner, GitLab CE 18.4 (`OneJobGitLabTests`)                      | Run, passing (2026-12-12, Apple container, guest firewall removed)         |
 | A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Run, passing (2026-12-19, Docker and Apple container) |
 | Whether a Bitbucket step outlives its runner's record (`BitbucketRunnerDeletionTests`) | Run (2026-12-19, Docker). The answer is no: deleted while its script runs, the step stays in progress and its output never arrives; deleted during set-up, it ends with an error |
-| Whether a Bitbucket runner can stay outside its step's VM (`BitbucketTartRunnerTests`) | Written, **not run** |
+| Whether a Bitbucket runner can stay outside its step's VM (`BitbucketTartRunnerTests`) | Run (2026-12-19, one Mac). The answer is yes, for a step with the `macos` label and no `image:`: two steps of one runner each ran in a fresh VM, and the runner's secret was in no shared file. With an `image:`, Bitbucket refused the pipeline (`custom-image-not-supported`). The Docker label was **not run** |
 | What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
 | What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
