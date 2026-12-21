@@ -211,4 +211,82 @@ final class OutsideRunnerSandboxTests: XCTestCase {
         XCTAssertThrowsError(try OutsideRunnerSandbox.quoted("/a\nb"))
         XCTAssertThrowsError(try OutsideRunnerSandbox.quoted("relative"))
     }
+
+    // MARK: - The way out
+
+    /// The broker's socket is the one way out of the sandbox besides HTTPS. Java could open any other socket of this
+    /// user's: none but that one answers.
+    func testNoSocketButTheBrokersCanBeReached() async throws {
+        try allowPrograms("/usr/bin/perl")
+        let link = scratch.layout.link.path
+        let outside = "/tmp/kor-\(UUID().uuidString.prefix(8)).sock"
+        var listeners: [Int32] = []
+        defer {
+            listeners.forEach { _ = systemClose($0) }
+            unlink(outside)
+        }
+        for path in [link + "/control/broker", link + "/control/other", outside] {
+            let fd = try OutsideRunnerFrame.withAddress(path, systemBind)
+            listeners.append(fd)
+            XCTAssertEqual(listen(fd, 4), 0)
+        }
+        let connect = #"""
+            exec /usr/bin/perl -MSocket -e 'socket(my $s, PF_UNIX, SOCK_STREAM, 0) or die "socket: $!\n";
+              connect($s, pack_sockaddr_un($ARGV[0])) or die "connect: $!\n"; print "connected\n"' "$1"
+            """#
+        let broker = try await run(connect, link + "/control/broker")
+        XCTAssertEqual(broker.stdout, "connected\n", "positive control: \(broker.stderr)")
+        for path in [link + "/control/other", outside] {
+            let result = try await run(connect, path)
+            XCTAssertFalse(result.succeeded, path)
+            XCTAssertTrue(result.stderr.contains("not permitted"), "\(path): \(result.stderr)")
+        }
+        // Nor can it make a socket of its own for another process of this user to find.
+        let own = try await run(
+            #"""
+            exec /usr/bin/perl -MSocket -e 'socket(my $s, PF_UNIX, SOCK_STREAM, 0) or die "socket: $!\n";
+              bind($s, pack_sockaddr_un($ARGV[0])) or die "bind: $!\n"; print "bound\n"' "$1"
+            """#, link + "/tmp/own")
+        XCTAssertFalse(own.succeeded, own.stdout)
+    }
+
+    /// The `kinhin` copied into the shims is all of kinhin. Run with other arguments in the sandbox, it reads no
+    /// configuration, starts no helper, reaches no daemon and writes nothing.
+    func testTheCopiedKinhinDoesNothingElse() async throws {
+        let cli = try OutsideRunnerScratch.cli()
+        try OutsideRunnerShims.install(scratch.layout, cli: cli)
+        try Data(try sandbox.profile().utf8).write(to: scratch.layout.profile)
+        let support = Paths.appSupport.path
+        let before = try FileManager.default.contentsOfDirectory(atPath: support).sorted()
+        let relay = scratch.layout.link.path + "/shims/relay"
+        let other = "/tmp/kor-\(UUID().uuidString.prefix(8)).sock"
+        let listener = try OutsideRunnerFrame.withAddress(other, systemBind)
+        defer {
+            _ = systemClose(listener)
+            unlink(other)
+        }
+        XCTAssertEqual(listen(listener, 4), 0)
+        func kinhin(_ arguments: [String]) async throws -> ShellResult {
+            let quoted = arguments.map { "'\($0)'" }.joined(separator: " ")
+            return try await run("printf 'r1\\n%s\\n' \"$2\" | \"$1\" \(quoted)", relay, OutsideRunnerScratch.bundle)
+        }
+        // Commands that need what the sandbox keeps from them: the Keychain, the helper's files, another socket.
+        for arguments in [
+            ["--keychain-verify"], [OutsideRunnerCommand.command, scratch.layout.root.path],
+            [OutsideRunnerRelay.command, other, "tart", "list", "--source", "local", "-q"],
+        ] {
+            let result = try await kinhin(arguments)
+            XCTAssertFalse(result.succeeded, "\(arguments): \(result.stdout)")
+        }
+        // Commands that may print what they know without those.
+        for arguments in [[], ["status"], ["config", "show"], ["image", "list"], ["doctor"]] {
+            let result = try await kinhin(arguments)
+            XCTAssertFalse(result.stdout.contains("PRIVATE-KEY"), "\(arguments)")
+        }
+        XCTAssertFalse(OutsideRunner.isRunning(id: scratch.spec.id, in: scratch.base))
+        XCTAssertNil(OutsideRunnerState.read(scratch.layout))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: support).sorted(), before)
+        let files = try FileManager.default.contentsOfDirectory(atPath: scratch.layout.root.path)
+        XCTAssertFalse(files.contains("helper.log"), "\(files)")
+    }
 }
