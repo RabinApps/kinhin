@@ -178,6 +178,20 @@ final class TelemetryForgeOutcomeGiteaAzureTests: XCTestCase {
         XCTAssertNil(none)
     }
 
+    /// One request in a shape kinhin cannot read does not hide the others' verdicts.
+    func testAzureVerdictSurvivesAnUnreadableRequest() async throws {
+        StubProtocol.handler = { _ in
+            let json = """
+                {"count": 2, "value": [
+                  {"requestId": "not a number", "result": 3},
+                  {"requestId": 77, "result": "succeeded", "finishTime": "2026-01-02T03:00:40Z"}]}
+                """
+            return (200, Data(json.utf8), [:])
+        }
+        let outcome = try await azureForge().jobOutcome(for: JobCorrelation(jobID: "77"))
+        XCTAssertEqual(outcome?.result, .success)
+    }
+
     func testAzureRunningOrMissingRequestHasNoVerdict() async throws {
         StubProtocol.handler = { _ in
             (200, Data(#"{"count": 1, "value": [{"requestId": 77, "assignTime": "2026-01-02T03:00:10Z"}]}"#.utf8), [:])

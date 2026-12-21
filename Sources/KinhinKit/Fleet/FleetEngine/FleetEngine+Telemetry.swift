@@ -178,7 +178,8 @@ extension FleetEngine {
                     return outcome
                 }
             } catch {
-                Log.debug(id, "job outcome unavailable: \(error.localizedDescription)")
+                // A warning: the job is then reported with an unknown result.
+                Log.warn(id, "job outcome unavailable: \(error.localizedDescription)")
                 return nil
             }
             // Cancelled: the next loop turn returns.

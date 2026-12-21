@@ -103,11 +103,15 @@ public struct AzureDevOpsClient: Sendable {
         return requests.filter { $0.isQueued || $0.isRunning }
     }
 
-    /// The pool's most recent job requests, finished ones included, for telemetry's single read of a job's verdict.
+    /// The pool's most recent job requests, finished ones included, for telemetry's single read of a job's verdict. A
+    /// request that does not decode is skipped (and logged), so one old record cannot hide every verdict.
     func recentJobRequests(pool: AzureDevOpsPool) async throws -> [AzureDevOpsJobRequest] {
-        try await list(
-            "/_apis/distributedtask/pools/\(pool.id)/jobrequests",
-            [URLQueryItem(name: "completedRequestCount", value: "100")], what: "job requests")
+        let (data, _) = try await send(
+            "GET", "/_apis/distributedtask/pools/\(pool.id)/jobrequests",
+            [URLQueryItem(name: "completedRequestCount", value: "100")])
+        let list: AzureDevOpsLossyList<AzureDevOpsJobRequest> = try decode(data, "recent job requests")
+        if list.skipped > 0 { Log.warn("azuredevops", "skipped \(list.skipped) job request(s) kinhin could not read") }
+        return list.value
     }
 
     /// The build's timeline (stages, jobs, tasks) and its summary. `project`

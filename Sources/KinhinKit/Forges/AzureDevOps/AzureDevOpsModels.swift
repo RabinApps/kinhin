@@ -66,6 +66,27 @@ struct AzureDevOpsList<Element: Decodable>: Decodable {
     let value: [Element]
 }
 
+/// A list whose elements that do not decode are skipped and counted, for reads where one odd record (an old request in
+/// a shape kinhin does not know) must not hide the rest.
+struct AzureDevOpsLossyList<Element: Decodable>: Decodable {
+    let value: [Element]
+    let skipped: Int
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        let all = try container.decode([Maybe].self, forKey: .value)
+        value = all.compactMap(\.element)
+        skipped = all.count - value.count
+    }
+
+    private enum Keys: String, CodingKey { case value }
+
+    private struct Maybe: Decodable {
+        let element: Element?
+        init(from decoder: Decoder) throws { element = try? Element(from: decoder) }
+    }
+}
+
 /// An agent pool.
 struct AzureDevOpsPool: Decodable, Sendable, Equatable {
     let id: Int
