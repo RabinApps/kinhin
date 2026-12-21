@@ -5,6 +5,22 @@ import XCTest
 @testable import KinhinTestSupport
 
 /// What a step may use of the Mac's disk, and how the VM of one that uses more ends.
+/// Free functions: Swift 6.3 on Linux cannot check a `Task` that calls a static member of the test class.
+fileprivate func askVM(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> String {
+    let output = CollectedOutput()
+    _ = try await vm.perform(request, output: output)
+    return output.text.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+fileprivate func failureOf(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async -> String {
+    do {
+        try await askVM(vm, request)
+        return "nothing failed"
+    } catch {
+        return error.localizedDescription
+    }
+}
+
 final class OutsideRunnerDiskLimitTests: XCTestCase {
     private static let limit: Int64 = 1 << 20
     private var scratch: OutsideRunnerScratch!
@@ -44,26 +60,11 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
     }
 
     @discardableResult
-    private static func ask(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> String {
-        let output = CollectedOutput()
-        _ = try await vm.perform(request, output: output)
-        return output.text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func failure(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async -> String {
-        do {
-            try await ask(vm, request)
-            return "nothing failed"
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
     /// Starts a step and returns its VM's address.
     private func start(_ vm: OutsideRunnerVM, _ name: String) async throws -> String {
-        try await Self.ask(vm, .clone(name: name))
-        try await Self.ask(vm, .run(name: name, shares: [scratch.share("build"), scratch.share("cache")]))
-        return try await Self.ask(vm, .ip(name: name))
+        try await askVM(vm, .clone(name: name))
+        try await askVM(vm, .run(name: name, shares: [scratch.share("build"), scratch.share("cache")]))
+        return try await askVM(vm, .ip(name: name))
     }
 
     private var build: URL { scratch.shares.runnerWork.appendingPathComponent("build") }
@@ -87,7 +88,7 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let ip = try await start(vm, name)
         ssh.hangingScript = "forever"
         let before = ssh.pinnedExecs.count
-        let told = Task { [vm, ip] in await Self.failure(vm, .ssh(ip: ip, command: "forever")) }
+        let told = Task { await failureOf(vm, .ssh(ip: ip, command: "forever")) }
         try await waitUntil { self.ssh.pinnedExecs.count > before }
         try harm()
         let message = await told.value
@@ -112,19 +113,19 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         try await assertWatchEnded()
 
         // The rest of that step gets no VM.
-        let again = await Self.failure(vm, .run(name: "a", shares: []))
+        let again = await failureOf(vm, .run(name: "a", shares: []))
         XCTAssertEqual(again, message)
-        let address = await Self.failure(vm, .ip(name: "a"))
+        let address = await failureOf(vm, .ip(name: "a"))
         XCTAssertEqual(address, message)
         XCTAssertEqual(tart.runCalls.count, 1)
-        try await Self.ask(vm, .stop(name: "a"))
-        try await Self.ask(vm, .delete(names: ["a"]))
+        try await askVM(vm, .stop(name: "a"))
+        try await askVM(vm, .delete(names: ["a"]))
         XCTAssertEqual(tart.stopCalls.count, stops + 1)
 
         try scratch.makeStepFolders()
         let ip = try await start(vm, "b")
-        try await Self.ask(vm, .ssh(ip: ip, command: "true"))
-        try await Self.ask(vm, .delete(names: ["b"]))
+        try await askVM(vm, .ssh(ip: ip, command: "true"))
+        try await askVM(vm, .delete(names: ["b"]))
         XCTAssertEqual(tart.runCalls.count, 2)
         XCTAssertEqual(tart.forceStopCalls.count, 1, "a step that ends by itself shuts its VM down")
         try await assertWatchEnded()
@@ -136,20 +137,20 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         try write(Self.limit / 2, to: "file")
         let before = looks.withLock { $0 }
         try await waitUntil { self.looks.withLock { $0 } > before + 5 }
-        try await Self.ask(vm, .ssh(ip: ip, command: "true"))
+        try await askVM(vm, .ssh(ip: ip, command: "true"))
         XCTAssertNotNil(tart.vms[scratch.spec.id])
-        try await Self.ask(vm, .delete(names: ["a"]))
+        try await askVM(vm, .delete(names: ["a"]))
         XCTAssertTrue(FileManager.default.fileExists(atPath: build.appendingPathComponent("file").path))
         try await assertWatchEnded()
     }
 
     func testTheCloneOfAStepOverTheLimitLeavesNoBuild() async throws {
         let vm = makeVM()
-        try await Self.ask(vm, .list)
-        for name in ["u_clone", "u_build"] { try await Self.ask(vm, .clone(name: name)) }
+        try await askVM(vm, .list)
+        for name in ["u_clone", "u_build"] { try await askVM(vm, .clone(name: name)) }
         let message = try await stepStopped(vm, "u_clone") { try write(2 * Self.limit, to: "big") }
-        try await Self.ask(vm, .delete(names: ["u_clone"]))
-        let build = await Self.failure(vm, .run(name: "u_build", shares: []))
+        try await askVM(vm, .delete(names: ["u_clone"]))
+        let build = await failureOf(vm, .run(name: "u_build", shares: []))
         XCTAssertEqual(build, message)
         XCTAssertEqual(tart.runCalls.count, 1)
     }
@@ -159,16 +160,16 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let message = try await stepStopped(vm, "a") { free.withLock { $0 = 9 << 30 } }
         XCTAssertTrue(message.contains("9.0 GB of free disk space, less than the 10.0 GB to keep"), message)
         try scratch.makeStepFolders()
-        try await Self.ask(vm, .delete(names: ["a"]))
-        try await Self.ask(vm, .clone(name: "b"))
-        try await Self.ask(vm, .run(name: "b", shares: [scratch.share("build")]))
-        let refused = await Self.failure(vm, .ip(name: "b"))
+        try await askVM(vm, .delete(names: ["a"]))
+        try await askVM(vm, .clone(name: "b"))
+        try await askVM(vm, .run(name: "b", shares: [scratch.share("build")]))
+        let refused = await failureOf(vm, .ip(name: "b"))
         XCTAssertEqual(refused, message)
         XCTAssertEqual(tart.runCalls.count, 1)
 
         free.withLock { $0 = 11 << 30 }
         try scratch.makeStepFolders()
-        try await Self.ask(vm, .delete(names: ["b"]))
+        try await askVM(vm, .delete(names: ["b"]))
         _ = try await start(vm, "c")
         XCTAssertEqual(tart.runCalls.count, 2)
         await vm.removeEverything()
@@ -214,7 +215,7 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let vm = makeVM()
         _ = try await start(vm, "a")
         tart.blockNextStop()
-        let deleted = Task { [vm] in try await Self.ask(vm, .delete(names: ["a"])) }
+        let deleted = Task { try await askVM(vm, .delete(names: ["a"])) }
         await tart.waitUntilStopParked()
         try write(2 * Self.limit, to: "big")
         try await assertWatchEnded()
