@@ -55,7 +55,7 @@ export const community = {
   categories: {
     announcements: { id: 'DIC_kwDOUmrjZs4DOAgm', slug: 'announcements', name: 'Announcements' },
     general: { id: 'DIC_kwDOUmrjZs4DOAgn', slug: 'general', name: 'General' },
-    developers: { id: '', slug: 'developers', name: 'Developers' },
+    developers: { id: 'DIC_kwDOUmrjZs4DOAjG', slug: 'developers', name: 'Developers' },
   } satisfies Record<string, DiscussionCategory>,
   /** The SupDesk feedback board (ideas, votes, roadmap). */
   feedbackURL: '',
