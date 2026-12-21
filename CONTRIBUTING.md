@@ -525,6 +525,16 @@ Before opening a PR, run `scripts/check.sh`; it includes `bash scripts/docs-lint
 --check`, which you must also run if you touched docs or any code they are generated from. When you edit `docs/` or
 `website/`, verify the site with `scripts/website-check.sh` (fails on dead links).
 
+## Pull requests
+
+A pull request that changes what someone sees (the website, the desktop app, CLI or TUI output, a design frame) has
+screenshots in its description before it is ready for review: each changed page or screen, at the widths it was designed
+for (390, 768 and 1440 for the site), in dark and light where both exist, and the state the change is about (a menu
+open, a section loaded). Take them from the built change, not the design export. `gh` cannot upload images, so host them
+on the `pr-assets` branch with `scripts/pr-screenshots.sh <pr-number> <image>...`, which prints the Markdown to paste.
+Say what a screenshot cannot show (data you faked, a state you could not reach). A PR with no visible change says so
+instead.
+
 ## Cutting a release
 
 The full procedure — Developer ID signing, notarization credentials, the local rehearsal run, and the
