@@ -55,6 +55,20 @@
             }
         }
 
+        /// An enabled agent record that never comes online and carries `demands` as capabilities, so that Azure queues a
+        /// job with those demands instead of failing it at once (docs/forges/azuredevops.md, "Empty pools"). kinhin never
+        /// makes one, and never reaps one it has not seen online. `stop` removes it with the suite's other agents.
+        public func addPlaceholder(for demands: [String]) async throws {
+            let name = "ke2e-placeholder-\(UUID().uuidString.prefix(8).lowercased())"
+            rememberAgent(name)
+            let response = try await probe(
+                "POST", "agents", as: .administrator,
+                body: try Http.encode(agentBody(name, capabilities: demands, key: AgentKey())))
+            guard response.ok else {
+                throw E2EError.failed("adding a placeholder agent failed: \(response.status) \(response.text)")
+            }
+        }
+
         /// Tries to register another agent. A created one is deleted again.
         public func addAgent(as caller: ProbeCaller, name: String) async throws -> Int {
             let body = try Http.encode(agentBody(name, capabilities: ["kinhin_probe"], key: AgentKey()))

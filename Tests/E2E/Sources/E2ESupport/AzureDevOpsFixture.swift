@@ -275,6 +275,10 @@ public actor AzureDevOpsFixture: RemoteFixture {
         }
         pushedPaths.append(path)
         remember("file", path)
+        // The pool may hold no agent that could run the job, and then Azure fails it before kinhin sees it.
+        #if canImport(Security)
+            try await addPlaceholder(for: labels)
+        #endif
         let created = try await call(
             "POST", "/_apis/pipelines",
             body: Http.encode([

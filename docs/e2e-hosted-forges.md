@@ -212,7 +212,7 @@ gh secret set KINHIN_E2E_AZURE_POOL --repo RabinApps/kinhin --body "POOL"
 ### Notes
 
 - Each job commits `/e2e/<name>-<nonce>.yml`, creates a pipeline in the `\kinhin-e2e` folder and starts a run. `stop()` cancels the runs, deletes the pipelines and removes the files.
-- **Empty pools fail jobs.** Azure fails a job at once when no agent in the pool could run it, so kinhin never sees demand to scale up from (confirmed 2026-12-18). Keep an offline [placeholder agent](forges/azuredevops.md#empty-pools) with the job's demands in the pool; `AzureAgentCredentialTests` makes its own. `KINHIN_E2E_AZURE_FLOOR=1` (add it to the workflow's `env:` block) runs the lane with `min_runners: 1` instead, but the pool is still briefly empty while an agent is replaced.
+- **Empty pools fail jobs.** Azure fails a job at once when no agent in the pool could run it, so kinhin never sees demand to scale up from (confirmed 2026-12-18). So the lane adds an offline [placeholder agent](forges/azuredevops.md#empty-pools) with each job's demands before it starts the run (`addPlaceholder`, removed with the suite's other agents), as `AzureAgentCredentialTests` does; the pool needs no setup of its own. `KINHIN_E2E_AZURE_FLOOR=1` (add it to the workflow's `env:` block) runs the lane with `min_runners: 1` instead, but the pool is still briefly empty while an agent is replaced.
 
 ## Token expiry and rotation
 
