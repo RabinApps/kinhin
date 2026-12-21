@@ -177,10 +177,9 @@ extension RunnerBootstrap {
                   cp -a /opt/actions-runner/. "\(dir)" 2>/dev/null || true
                 fi
                 if [ -f .runner ]; then
-                  ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
+                  \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
-                ./config.sh --url \(shellQuote(configureURL)) \\
-                            --token \(shellQuote(token)) \\
+                \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
                             --labels \(shellQuote(labelList)) \\
                             --name \(shellQuote(runnerName)) \\
                             --unattended \\

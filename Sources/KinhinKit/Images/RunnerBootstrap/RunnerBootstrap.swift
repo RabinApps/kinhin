@@ -239,6 +239,15 @@ enum RunnerBootstrap {
         "/usr/bin/compression_tool -decode -a lzma -i \(shellQuote(from)) -o \(shellQuote(to)) && rm -f \(shellQuote(from)) && chmod +x \(shellQuote(to))"
     }
 
+    /// `./config.sh` with the registration token in its environment for that one command: `config.sh` reads
+    /// `ACTIONS_RUNNER_INPUT_TOKEN` in place of `--token` (the runner's `CommandSettings` takes every
+    /// `ACTIONS_RUNNER_INPUT_<arg>`), so the token is in no argv, which `ps` shows to every user of the machine. The
+    /// scripts reach the guest on standard input, so the assignment is in no argv either. The environment of
+    /// `config.sh` is still readable by its own user while it registers.
+    static func githubConfigCommand(token: String) -> String {
+        "ACTIONS_RUNNER_INPUT_TOKEN=\(shellQuote(token)) ./config.sh"
+    }
+
     /// Register and start `runnerCount` runner processes in the VM. GitHub's
     /// model is one job per runner process, so density (many-to-one) comes
     /// from registering several runners, each with its own agent directory
@@ -272,10 +281,9 @@ enum RunnerBootstrap {
 
                 # Register (idempotent: remove stale config first).
                 if [ -f .runner ]; then
-                  ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
+                  \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
-                ./config.sh --url \(shellQuote(configureURL)) \\
-                            --token \(shellQuote(token)) \\
+                \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
                             --labels \(shellQuote(labelList)) \\
                             --name \(shellQuote(name)) \\
                             --unattended \\
@@ -300,8 +308,8 @@ enum RunnerBootstrap {
         }
 
         // Every runner is registered before any is started: a started runner is
-        // already executing job code as this user, and `config.sh --token` puts
-        // the registration token in the argv `ps` shows. Registering first keeps
+        // already executing job code as this user, which can read the environment
+        // `config.sh` gets the registration token in. Registering first keeps
         // that token away from job processes.
         var registrations = ""
         var starts = ""
@@ -332,13 +340,12 @@ enum RunnerBootstrap {
                 cd \(dir)
                 runner_dir_\(index)="$PWD"
                 if [ -f .runner ]; then
-                  ./config.sh remove --token \(shellQuote(token)) >/dev/null 2>&1 || true
+                  \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
                 \(slotRegistrationScript(
                     index: index, runnerName: runnerName,
                     register: """
-                        ./config.sh --url \(shellQuote(configureURL)) \\
-                                    --token \(shellQuote(token)) \\
+                        \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
                                     --labels \(shellQuote(labelList)) \\
                                     --name \(shellQuote(runnerName)) \\
                                     --unattended \\
