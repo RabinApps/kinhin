@@ -183,21 +183,33 @@ public actor BitbucketFixture: RemoteFixture {
     public func pushWorkflow(name: String, labels: [String], nonce: String, image: String?, script: String)
         async throws
     {
+        try await pushPipeline(name: name, labels: labels, nonce: nonce, image: image, steps: [(script, [])])
+    }
+
+    /// A pipeline of steps one after another, each with the files it keeps as artifacts for the steps after it.
+    public func pushPipeline(
+        name: String, labels: [String], nonce: String, image: String? = nil,
+        steps: [(script: String, artifacts: [String])]
+    ) async throws {
         let pipeline = "e2e-\(name)-\(nonce)"
-        let runsOn = labels.map { "            - \($0)" }.joined(separator: "\n")
-        let indented = ("export E2E_NONCE=\(nonce)\n" + script).split(
-            separator: "\n", omittingEmptySubsequences: false
-        ).map { "                  \($0)" }.joined(separator: "\n")
-        let yaml = """
-                \(pipeline):
-                  - step:
-                      name: e2e\(image.map { "\n          image: \($0)" } ?? "")
-                      runs-on:
-            \(runsOn)
-                      script:
-                        - |
-            \(indented)
-            """
+        var lines = ["    \(pipeline):"]
+        for (index, step) in steps.enumerated() {
+            lines.append("      - step:")
+            lines.append("          name: e2e" + (index == 0 ? "" : "-\(index + 1)"))
+            if let image { lines.append("          image: \(image)") }
+            lines.append("          runs-on:")
+            lines += labels.map { "            - \($0)" }
+            lines.append("          script:")
+            lines.append("            - |")
+            lines += ("export E2E_NONCE=\(nonce)\n" + step.script).split(
+                separator: "\n", omittingEmptySubsequences: false
+            ).map { "                  \($0)" }
+            if !step.artifacts.isEmpty {
+                lines.append("          artifacts:")
+                lines += step.artifacts.map { "            - '\($0)'" }
+            }
+        }
+        let yaml = lines.joined(separator: "\n")
         customPipelines.append((pipeline, yaml))
         remember("file", Self.pipelineFile)
         let file = "pipelines:\n  custom:\n" + customPipelines.map(\.yaml).joined(separator: "\n") + "\n"
