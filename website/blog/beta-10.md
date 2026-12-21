@@ -175,8 +175,7 @@ This is what I ran against the three newly supported forges:
 [What has been tested](/guide/forges#what-has-been-tested) covers the other forges.
 
 **Isolation.** I wrote attack tests, with Claude agents I directed, that try to break out of each kind of isolation. The
-full set last ran on December 16, and every test passed. The code has changed since then, and I have rerun only parts of
-it. Some weaknesses are known and still open. The tests do not cover jobs run directly on the Mac, other devices on the
+full set, 90 tests, ran again on this release on December 21, and every test passed. Some weaknesses are known and still open. The tests do not cover jobs run directly on the Mac, other devices on the
 network, or a physical Linux machine. A pass means these attacks failed, not that none can work.
 [What is verified](/guide/isolation#what-is-verified) has the full list, open weaknesses included.
 
