@@ -27,6 +27,7 @@ export const nav = [
   { text: 'Guide', link: '/guide/quick-start' },
   { text: 'Blog', link: '/blog' },
   { text: 'Docs', link: '/guide/why-kinhin' },
+  { text: 'Calculator', link: '/calculator' },
 ]
 
 export const sidebar: SidebarItem[] = [
