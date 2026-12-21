@@ -4,15 +4,24 @@ import Foundation
     import Darwin
 #endif
 
-/// The root helper's ephemeral-user operations: `kinhin sandbox ephemeral create|probe|remove <name>|run <name>`.
+/// The root helper's ephemeral-user operations: `kinhin sandbox ephemeral create|probe|remove <slot>|run <slot>`.
 ///
-/// Run by `kinhin` itself, as the helper copy `sandbox install` made, through the sudoers rule `ephemeralRule`. It is
-/// dispatched before anything else in `main` (like `SandboxDetach`), reads no config and changes nothing unless it
-/// is root and the caller is the installing user. `run` replaces the process with the shell it starts, so its script
-/// comes on stdin and nothing of this program stays in the way.
+/// Run by `kinhin` itself, as the helper copy `sandbox install` made, through the sudoers rule `ephemeralRule`, which
+/// allows only those words: a slot is a number of `EphemeralUser.slots`, and the record it stands for is read by root
+/// from the slot's file (`EphemeralUserRoot`). It is dispatched before anything else in `main` (like `SandboxDetach`),
+/// reads no config and changes nothing unless it is root and the caller is the installing user. `run` replaces the
+/// process with the shell it starts, so its script comes on stdin and nothing of this program stays in the way.
 public enum EphemeralUserCommand {
     /// `kinhin sandbox ephemeral`: the words before each operation.
     public static let arguments = ["sandbox", "ephemeral"]
+
+    /// A slot operand, written exactly as the sudoers rule writes it: `"1"`, never `"01"` or `"+1"`.
+    static func slot(_ text: String) throws -> Int {
+        guard let slot = Int(text), String(slot) == text, EphemeralUser.slots.contains(slot) else {
+            throw SandboxError.separateUser("'\(text)' is not an ephemeral user slot")
+        }
+        return slot
+    }
 
     /// What the command printed and how it ended. `stdout` is for the caller to read, `stderr` for the person.
     public struct Output: Equatable, Sendable {
@@ -29,21 +38,23 @@ public enum EphemeralUserCommand {
             switch (args.first ?? "", operands.count) {
             case ("create", 0):
                 let user = try root.create()
-                return Output(exitCode: 0, stdout: "\(user.name) \(user.uid) \(user.gid) \(user.home)\n", stderr: "")
+                return Output(
+                    exitCode: 0, stdout: "\(user.slot) \(user.name) \(user.uid) \(user.gid) \(user.home)\n",
+                    stderr: "")
             case ("probe", 0):
                 try root.probe()
                 return Output(exitCode: 0, stdout: "", stderr: "")
             case ("remove", 1):
-                try root.remove(name: operands[0])
+                try root.remove(slot: try slot(operands[0]))
                 return Output(exitCode: 0, stdout: "", stderr: "")
             case ("run", 1):
-                let argv = try root.runArguments(name: operands[0])
+                let argv = try root.runArguments(slot: try slot(operands[0]))
                 // Only on failure does this return.
                 return Output(exitCode: 1, stdout: "", stderr: "kinhin: \(exec(argv))\n")
             default:
                 return Output(
                     exitCode: 2, stdout: "",
-                    stderr: "kinhin: usage: sandbox ephemeral create | probe | remove <name> | run <name>\n")
+                    stderr: "kinhin: usage: sandbox ephemeral create | probe | remove <slot> | run <slot>\n")
             }
         } catch {
             return Output(exitCode: 1, stdout: "", stderr: "kinhin: \(error.localizedDescription)\n")

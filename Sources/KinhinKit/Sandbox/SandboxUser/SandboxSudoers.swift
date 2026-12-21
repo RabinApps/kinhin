@@ -40,9 +40,10 @@ public enum SandboxSudoers {
             """
     }
 
-    /// The rule for the ephemeral users (`EphemeralUserCommand`): the root helper's four operations, and nothing else
-    /// of it. `create` and `probe` take no argument; `run` and `remove` take a name, which root checks before it
-    /// acts (`EphemeralUserRoot`). `helper` must be an absolute path of plain characters, as sudoers reads it.
+    /// The rule for the ephemeral users (`EphemeralUserCommand`): the root helper's operations, each a whole command
+    /// with no free argument. `create` and `probe` take none. `run` and `remove` name one slot each, a literal in
+    /// `EphemeralUser.slots`: root reads the user from that slot's file, so nothing a caller types becomes a name.
+    /// `helper` must be an absolute path of plain characters, as sudoers reads it.
     static func ephemeralRule(owner: String, helper: String) throws -> String {
         guard SandboxUserLayout.isValidOwner(owner) else {
             throw SandboxError.separateUser("the user name '\(owner)' cannot be written into a sudoers rule safely")
@@ -51,9 +52,14 @@ public enum SandboxSudoers {
             throw SandboxError.separateUser("the helper path '\(helper)' cannot be written into a sudoers rule safely")
         }
         let prefix = "\(helper) \(EphemeralUserCommand.arguments.joined(separator: " "))"
-        // Written into the same file as `rule`, under its marker.
+        var commands = ["\(prefix) create", "\(prefix) probe"]
+        for slot in EphemeralUser.slots {
+            commands += ["\(prefix) run \(slot)", "\(prefix) remove \(slot)"]
+        }
+        // Continued lines, so no one line grows with the slot count. Written into the same file as `rule`.
+        let alias = commands.joined(separator: ", \\\n    ")
         return """
-            Cmnd_Alias KINHIN_EPHEMERAL = \(prefix) create, \(prefix) probe, \(prefix) run *, \(prefix) remove *
+            Cmnd_Alias KINHIN_EPHEMERAL = \(alias)
             Defaults!KINHIN_EPHEMERAL env_reset, use_pty
             \(owner) ALL = (root) NOPASSWD: NOSETENV: KINHIN_EPHEMERAL
 

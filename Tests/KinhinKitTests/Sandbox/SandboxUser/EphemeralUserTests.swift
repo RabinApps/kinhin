@@ -41,11 +41,25 @@ final class EphemeralUserTests: XCTestCase {
 
     func testCreatesReportParsesAndRefusesOtherLines() throws {
         let name = "_kinhinrun0123abcd"
-        let line = "\(name) 400 451 \(layout.root)/runs/\(name)"
-        XCTAssertEqual(try EphemeralUser.parse(line, layout: layout).uid, 400)
-        XCTAssertThrowsError(try EphemeralUser.parse("\(name) 400 451", layout: layout))
-        XCTAssertThrowsError(try EphemeralUser.parse("\(name) 400 451 /tmp/x", layout: layout))
+        let line = "3 \(name) 400 451 \(layout.root)/runs/\(name)"
+        let user = try EphemeralUser.parse(line, layout: layout)
+        XCTAssertEqual(user.uid, 400)
+        XCTAssertEqual(user.slot, 3)
+        let record = "\(name) 400 451 \(layout.root)/runs/\(name)"
+        XCTAssertThrowsError(try EphemeralUser.parse(record, layout: layout), "no slot")
+        XCTAssertThrowsError(try EphemeralUser.parse("03 \(record)", layout: layout))
+        XCTAssertThrowsError(try EphemeralUser.parse("51 \(record)", layout: layout))
+        XCTAssertThrowsError(try EphemeralUser.parse("3 \(name) 400 451", layout: layout))
+        XCTAssertThrowsError(try EphemeralUser.parse("3 \(name) 400 451 /tmp/x", layout: layout))
         XCTAssertThrowsError(
-            try EphemeralUser.parse("_kinhinsb1 400 451 \(layout.root)/runs/_kinhinsb1", layout: layout))
+            try EphemeralUser.parse("3 _kinhinsb1 400 451 \(layout.root)/runs/_kinhinsb1", layout: layout))
+    }
+
+    func testASlotRecordIsReadWithItsTrailingNewline() throws {
+        let name = "_kinhinrun0123abcd"
+        let user = try EphemeralUser.record("\(name) 400 451 \(layout.root)/runs/\(name)\n", slot: 2, layout: layout)
+        let home = "\(layout.root)/runs/\(name)"
+        XCTAssertEqual(user, EphemeralUser(name: name, uid: 400, gid: 451, home: home, slot: 2))
+        XCTAssertEqual(user.recordText, "\(name) 400 451 \(home)\n")
     }
 }

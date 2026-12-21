@@ -18,17 +18,18 @@ final class EphemeralUserProvisionerTests: XCTestCase {
         ShellResult(exitCode: exitCode, stdout: stdout, stderr: stderr)
     }
 
-    func testCreateRunsTheHelperWithNoArgumentAndReadsTheUserItMade() async throws {
+    func testCreateRunsTheHelperWithNoArgumentAndReadsTheUserAndSlotItMade() async throws {
         let shell = FakeShell()
-        shell.responses = [result(0, stdout: "\(userName) 400 451 \(layout.runs)/\(userName)\n")]
+        shell.responses = [result(0, stdout: "3 \(userName) 400 451 \(layout.runs)/\(userName)\n")]
         let user = try await EphemeralUserProvisioner(shell: shell).create()
-        XCTAssertEqual(user, EphemeralUser(name: userName, uid: 400, gid: 451, home: "\(layout.runs)/\(userName)"))
+        XCTAssertEqual(
+            user, EphemeralUser(name: userName, uid: 400, gid: 451, home: "\(layout.runs)/\(userName)", slot: 3))
         XCTAssertEqual(shell.calls, [sudoPrefix + ["create"]])
     }
 
     func testCreateRefusesAHelperAnswerKinhinDoesNotWrite() async {
         let shell = FakeShell()
-        shell.responses = [result(0, stdout: "\(userName) 400 451 /Users/alex\n")]
+        shell.responses = [result(0, stdout: "3 \(userName) 400 451 /Users/alex\n")]
         do {
             _ = try await EphemeralUserProvisioner(shell: shell).create()
             XCTFail("a home outside runs was accepted")
@@ -48,17 +49,17 @@ final class EphemeralUserProvisionerTests: XCTestCase {
         }
     }
 
-    func testTheRunCommandNamesTheUserAndTheScriptGoesOnStdin() async throws {
-        let user = EphemeralUser(name: userName, uid: 400, gid: 451, home: "\(layout.runs)/\(userName)")
+    func testTheRunCommandNamesTheSlotAndTheScriptGoesOnStdin() async throws {
+        let user = EphemeralUser(name: userName, uid: 400, gid: 451, home: "\(layout.runs)/\(userName)", slot: 3)
         let provisioner = EphemeralUserProvisioner(shell: FakeShell())
-        XCTAssertEqual(provisioner.runArguments(user), sudoPrefix + ["run", userName])
+        XCTAssertEqual(provisioner.runArguments(user), sudoPrefix + ["run", "3"])
         let shell = FakeShell()
         _ = try await shell.run(provisioner.runArguments(user), input: Data("echo hi\n".utf8), cwd: nil, timeout: 1)
-        XCTAssertEqual(shell.calls, [sudoPrefix + ["run", userName, "<stdin>", "echo hi\n"]])
+        XCTAssertEqual(shell.calls, [sudoPrefix + ["run", "3", "<stdin>", "echo hi\n"]])
     }
 
-    func testRemoveNamesTheUserAndFailsWhenTheHelperCannotRemoveIt() async {
-        let user = EphemeralUser(name: userName, uid: 400, gid: 451, home: "\(layout.runs)/\(userName)")
+    func testRemoveNamesTheSlotAndFailsWhenTheHelperCannotRemoveIt() async {
+        let user = EphemeralUser(name: userName, uid: 400, gid: 451, home: "\(layout.runs)/\(userName)", slot: 3)
         let ok = FakeShell()
         ok.responses = [result(0)]
         do {
@@ -66,7 +67,7 @@ final class EphemeralUserProvisionerTests: XCTestCase {
         } catch {
             XCTFail(error.localizedDescription)
         }
-        XCTAssertEqual(ok.calls, [sudoPrefix + ["remove", userName]])
+        XCTAssertEqual(ok.calls, [sudoPrefix + ["remove", "3"]])
 
         let failing = FakeShell()
         failing.responses = [result(1, stderr: "could not be removed")]

@@ -12,17 +12,28 @@ public struct EphemeralUser: Sendable, Equatable {
     public static let idRange: ClosedRange<UInt32> = 400...449
     /// Tries to pick a free uid and name this many times before giving up.
     static let attempts = 16
+    /// The run slots, one per id in `idRange`. A run is given the first free slot; its record is kept in the slot's file
+    /// under `runs/`, and the root helper reads the slot from its own argv (`EphemeralUserCommand`), not the name.
+    public static let slots: ClosedRange<Int> = 1...50
 
     public var name: String
     public var uid: UInt32
     public var gid: UInt32
     public var home: String
+    /// The slot this user was made in (`slots`). Zero when the user was not made by `create`.
+    public var slot: Int
 
-    public init(name: String, uid: UInt32, gid: UInt32, home: String) {
+    public init(name: String, uid: UInt32, gid: UInt32, home: String, slot: Int = 0) {
         self.name = name
         self.uid = uid
         self.gid = gid
         self.home = home
+        self.slot = slot
+    }
+
+    /// The file that holds a slot's record, root-owned under the runs directory.
+    static func slotPath(_ slot: Int, in layout: SandboxUserLayout) -> String {
+        "\(layout.runs)/slot-\(slot)"
     }
 
     /// The same user as `SandboxUserAccount`, which the sandbox scripts take. Its index and lock file are unused here.
@@ -50,16 +61,28 @@ public struct EphemeralUser: Sendable, Equatable {
         "\(layout.runs)/\(name)"
     }
 
-    /// Parses the one line `create` prints: `name uid gid home`. Throws when any value is not one `create` could make.
-    static func parse(_ line: String, layout: SandboxUserLayout) throws -> EphemeralUser {
-        let fields = line.split(separator: " ").map(String.init)
+    /// The record a slot file holds: `name uid gid home`, one line. Throws when the text is not one `create` writes.
+    static func record(_ text: String, slot: Int, layout: SandboxUserLayout) throws -> EphemeralUser {
+        let fields = text.trimmingCharacters(in: .newlines).split(separator: " ").map(String.init)
         guard fields.count == 4, let uid = UInt32(fields[1]), let gid = UInt32(fields[2]) else {
-            throw SandboxError.separateUser("the ephemeral user was not reported in a form kinhin understands")
+            throw SandboxError.separateUser("the ephemeral user in slot \(slot) is not recorded in a form kinhin reads")
         }
-        let user = EphemeralUser(name: fields[0], uid: uid, gid: gid, home: fields[3])
+        let user = EphemeralUser(name: fields[0], uid: uid, gid: gid, home: fields[3], slot: slot)
         guard user.isValid(in: layout, group: gid) else {
             throw SandboxError.separateUser("the ephemeral user \(fields[0]) is not one kinhin makes")
         }
         return user
+    }
+
+    /// The text a slot file holds for this user.
+    var recordText: String { "\(name) \(uid) \(gid) \(home)\n" }
+
+    /// Parses the one line `create` prints: `slot name uid gid home`. Throws when any value is not one `create` made.
+    static func parse(_ line: String, layout: SandboxUserLayout) throws -> EphemeralUser {
+        let fields = line.split(separator: " ", maxSplits: 1).map(String.init)
+        guard fields.count == 2, let slot = Int(fields[0]), slots.contains(slot), String(slot) == fields[0] else {
+            throw SandboxError.separateUser("the ephemeral user was not reported in a form kinhin understands")
+        }
+        return try record(fields[1], slot: slot, layout: layout)
     }
 }

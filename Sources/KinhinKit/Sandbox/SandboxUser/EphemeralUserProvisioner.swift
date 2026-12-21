@@ -35,16 +35,17 @@ public struct EphemeralUserProvisioner: Sendable {
         return try EphemeralUser.parse(String(line), layout: layout)
     }
 
-    /// The command line that runs a shell as `user`, which reads its script on stdin. The script is the run's, and
-    /// the helper checks `user` before it changes the process.
+    /// The command line that runs a shell as `user`, which reads its script on stdin. The helper reads the user from
+    /// the record of `user.slot` and checks it before it changes the process.
     public func runArguments(_ user: EphemeralUser) -> [String] {
-        sudo(["run", user.name])
+        sudo(["run", String(user.slot)])
     }
 
-    /// Removes `user`, its processes and its home. Throws when the helper could not, so the run fails.
+    /// Removes `user`, its processes and its home, and frees its slot. Throws when the helper could not, so the run
+    /// fails.
     public func remove(_ user: EphemeralUser) async throws {
         let result = try await shell.run(
-            sudo(["remove", user.name]), cwd: URL(fileURLWithPath: "/"), timeout: Self.timeout)
+            sudo(["remove", String(user.slot)]), cwd: URL(fileURLWithPath: "/"), timeout: Self.timeout)
         guard result.succeeded else {
             throw SandboxError.separateUser("could not remove \(user.name): \(result.failureExcerpt)")
         }
