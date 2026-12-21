@@ -316,7 +316,7 @@ the credential cannot take a second job. Where nothing guarantees that, `strict`
 | Forge | Why | What to do |
 | --- | --- | --- |
 | Gitea older than 1.24, Forgejo older than 15, in a Tart VM or on the host ([containers serve it](#how-strict-serves-an-old-gitea-or-forgejo-server)) | The server ignores the request for a one-job runner. Its API cannot delete or disable a runner either, so the credential works even after the instance is deleted. In a VM the job can become root and read it; on the host it runs as the runner's user | Route those jobs to an Apple container pool (or Docker on a Linux host), or upgrade: these releases no longer get updates. Forgejo 11 LTS can go straight to 15 LTS |
-| Bitbucket, except macOS jobs in Tart VMs ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a Linux VM or on the Mac itself a job can read its secret. The public API documents no way to disable a runner, and deleting it breaks the step it runs. Linux steps in fresh Tart VMs are built but not yet live-tested, so still refused | Use a macOS Tart VM, or `isolation: shared` for code you trust |
+| Bitbucket, except macOS jobs in Tart VMs ([below](#how-strict-serves-bitbucket)) | The runner has no one-step mode, and in a container, a Linux VM or on the Mac itself a job can read its secret. The public OpenAPI lists `PUT /repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` with a `DISABLED` status and a `state.cordoned` flag, but documents no request body, and a user ticket ([BCLOUD-24202](https://jira.atlassian.com/browse/BCLOUD-24202)) says `cordoned` is read-only; kinhin has not tested it. Deleting a runner breaks the step it runs. Linux steps in fresh Tart VMs and Apple containers are built but not yet live-tested, so still refused | Use a macOS Tart VM, or `isolation: shared` for code you trust |
 
 Azure DevOps does not limit an agent to one job either, so there kinhin holds each job in its guest until Azure confirms
 that the agent is disabled. A hostile job can then not read or run another job, but it can still **take jobs away from its
@@ -363,28 +363,37 @@ A Bitbucket runner's credential is good for more than one step, so under `strict
 on the Mac with its credential, and each step runs in a fresh macOS Tart VM that is deleted afterwards. The VM has the usual
 `strict` network, and kinhin connects to it only with a pinned SSH host key.
 
+Linux steps in fresh Tart VMs and steps in fresh Apple containers use the same runner, helper and request checks, behind
+the `StepEnvironment` backend (`TartStepEnvironment` or `AppleContainerStepEnvironment`). Both are built and unit-tested
+but have not passed a live Bitbucket run, so `strict` still refuses them: `StepPairings.liveTested` lists only macOS Tart
+VMs. In a debug build `KINHIN_OUTSIDE_LINUX_STEPS=1` or `KINHIN_OUTSIDE_CONTAINER_STEPS=1` turns one on for the live run; a
+release build ignores them. An Apple container step mounts the step's folders at `/Volumes/My Shared Files/<name>`, runs
+commands through `container exec` with a helper-only token in place of an IP, and gets the same strict container flags,
+firewall and network as a strict Apple container runner ([Bitbucket Cloud](forges/bitbucket.md#apple-container-steps)).
+
 The runner itself runs in a macOS sandbox. It cannot call Tart or SSH directly: it asks a kinhin helper, which accepts only
 the few requests a step needs and picks the image and size itself. Its connections go through the same helper: the sandbox
 lets it open TCP connections to one port only, where the helper relays HTTPS (`CONNECT`) to port 443 of public addresses
 and refuses this Mac, private and link-local networks, CGNAT and multicast, whatever name leads there.
 
-Only macOS Tart VMs work this way today. Apple containers, Docker and host routes still need `isolation: shared` for
-Bitbucket, and so do Linux Tart images for now: kinhin can run a step in a fresh Linux Tart VM the same way, but that
-has not passed a live run against Bitbucket yet, so `strict` still refuses it
-([Linux steps](forges/bitbucket.md#linux-steps)). [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step) says
-how to set it up.
+Only macOS Tart VMs work this way today. Docker and host routes still need `isolation: shared` for Bitbucket. Linux steps
+in fresh Tart VMs and Apple containers are built but have not passed a live run against Bitbucket yet, so `strict` still
+refuses them ([Linux steps](forges/bitbucket.md#linux-steps),
+[Apple container steps](forges/bitbucket.md#apple-container-steps)). [Bitbucket Cloud](forges/bitbucket.md#how-strict-runs-a-step)
+says how to set it up.
 
 What this leaves open:
 
 - **A runner can take more than one step.** It usually serves one and is then replaced, but it can take another before that.
-  That step gets its own fresh VM, and kinhin refuses to start it if a folder shared with the previous VM is still there.
+  That step gets its own fresh VM or container, and kinhin refuses to start it if a folder shared with the previous one is
+  still there.
 - **The runner reads files the job wrote**, such as artifacts and caches. A bug in Atlassian's runner could let a job run code
   inside the runner's sandbox, where the credential is.
 - **The disk limit holds for the instance, not for each step.** Every folder a step and the runner can write to is on a
   disk of the instance's own, a little smaller than `vm.disk_gb` (50 GB if unset), so a write past it fails and no more than that
   reaches the Mac's disk through them. That disk keeps the space its fullest step took until the runner stops. When the Mac
   has less free than `reserve.disk_gb` (10 GB by default), or the disk is no longer mounted, kinhin deletes the step's VM
-  and files, and the step fails. The VM's own disk is not part of the limit
+  or container and files, and the step fails. The guest's own disk or container filesystem is not part of the limit
   ([details](forges/bitbucket.md#the-disk-limit)).
 - **The runner's sandbox names a port, not an address.** macOS 26 ignores every sandbox rule about the Mac's own addresses
   (`localhost`), so the rule allows the relay's port on any host. The port is picked at random from the dynamic range

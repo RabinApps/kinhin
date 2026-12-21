@@ -1,7 +1,7 @@
 # End-to-end testing
 
 <!-- docs-sync:begin test-count-e2e -->
-`swift test` runs 6869 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+`swift test` runs 6900 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
 <!-- docs-sync:end test-count-e2e -->
 
 With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its
@@ -285,6 +285,16 @@ not be in kinhin's log. The runner reaches Bitbucket only through the helper's r
 prints what the relay refused and the runner's connection errors, and afterwards neither log may hold a refusal or a
 connection that went around the relay. It needs a free macOS VM slot.
 
+**`BitbucketStrictLinuxTests`** (the same variables and a Linux Tart base image; **not run**): the same two-step and
+recovery checks with the helper's Linux guest preparation in a fresh Linux Tart VM. The lane sets
+`KINHIN_OUTSIDE_LINUX_STEPS=1` for the debug daemon.
+
+**`BitbucketStrictContainerTests`** (the same variables and Apple container; **not run**): `isolation: strict` with each
+step in a fresh Apple container. The lane layers `zsh`, `rsync`, `git` and `sudo` onto its image, sets
+`KINHIN_OUTSIDE_CONTAINER_STEPS=1` for the debug daemon, and checks two steps back to back in different kernels, a failing
+step and recovery, and no container left. Its hostile test checks links to a Mac canary, the mounts and shared folders a
+step can see, and a tampered `/etc/zshenv` in the next step.
+
 **`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
 experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
 Mac and runs each step in a Tart VM. The test tries three ways for a step to ask for it, without kinhin, and prints
@@ -339,7 +349,8 @@ calls (`OutsideRunner`). What a hostile step can do to that part is tested in th
   `vm.disk_gb` (1 GB in the test), fast, from four writers and ending at once, puts no more than that on the Mac's disk,
   is told the limit, and that the runner goes on. `OutsideRunnerVolumeTests` does the same with a real disk image and no
   VM, in `swift test`.
-- **`BitbucketStrictHostileTests`**, above, for what only Atlassian's real runner shows.
+- **`BitbucketStrictHostileTests`**, above, for what only Atlassian's real runner shows, and its Apple container sibling
+  `BitbucketStrictContainerTests` (written, **not run**).
 
 ## Hosted forges
 
@@ -393,7 +404,7 @@ What has actually been run, so the table does not claim more than it checked (20
 | Toolchains: per-job `kinhin-toolchain install`            | Run, passing on Docker, Apple container, Tart Linux, Tart macOS            |
 | GitHub                                                    | Fixture written, **not run**: needs a throwaway repository and a token     |
 | Buildkite                                                 | Lifecycle and telemetry under `strict` on Apple container (2026-12-18) and on Tart macOS and Linux VMs (2026-12-20): run, passing. Docker, `isolation: shared` and a hostile job using its agent's token: **not run** |
-| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20), also through the runner's HTTPS relay. On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
+| Bitbucket                                                 | Lifecycle and telemetry on Docker and Apple container under `isolation: shared`: run, passing (2026-12-19). On Tart macOS VMs under `strict` (`BitbucketStrictTests`): run, passing (2026-12-20), also through the runner's HTTPS relay. Linux steps under `strict` in Tart VMs (`BitbucketStrictLinuxTests`) and Apple containers (`BitbucketStrictContainerTests`): written, compiles, **not run**. On Tart (macOS and Linux VMs) under `shared` and the host runtime: **not run** |
 | Azure DevOps                                              | One job on Apple container under `isolation: shared` and two under `strict`, scaled from zero with an offline placeholder agent in the pool: run, passing (2026-12-18, Azure DevOps Services). Lifecycle and telemetry under `strict` on Tart macOS and Linux VMs: run, passing (2026-12-20). The rest of the lane, Docker and Azure DevOps Server: **not run** |
 | Image updates on Docker (`ImageUpdateTests`)              | Run, passing locally (2026-12-01), 5 tests, the real bake took 142 s       |
 | Image updates on Apple container (`ImageUpdateTests`)     | Written, compiles, **not run**                                             |

@@ -4,7 +4,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported.** The default, `isolation: strict`, serves macOS jobs in Tart VMs only ([how](#how-strict-runs-a-step)). Linux VMs, containers and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
+> **Supported.** The default, `isolation: strict`, serves macOS jobs in Tart VMs only ([how](#how-strict-runs-a-step)). Linux steps in fresh Tart VMs and Apple containers are built but not yet live-tested, so still refused; Docker and host routes need `isolation: shared` ([why](../isolation.md#forges-strict-refuses)). See [what has been tested](#what-has-been-tested).
 
 ## Overview
 
@@ -14,7 +14,7 @@ How kinhin talks to Bitbucket Pipelines runners, and how that compares with Atla
 | Hosting | Bitbucket Cloud only. The base is fixed at `https://api.bitbucket.org`; `instance` is unused. Bitbucket Data Center is not supported (not researched). |
 | Scope | A workspace, or `workspace/repo`. |
 | Source | `Sources/KinhinKit/Forges/Bitbucket/BitbucketClient.swift`, `BitbucketForge.swift`, `BitbucketModels.swift`, `BitbucketPipelinesFile.swift`; runner start-up in `Sources/KinhinKit/Images/RunnerBootstrap/RunnerBootstrap+Bitbucket.swift`, and under `strict` in `Sources/KinhinKit/Runtimes/OutsideRunner/` |
-| Status | Supported: macOS Tart VMs under `isolation: strict`, the other runtimes with `isolation: shared`. Live-tested with `shared` on Docker and apple/container, and with `strict` on macOS Tart VMs. |
+| Status | Supported: macOS Tart VMs under `isolation: strict`, the other runtimes with `isolation: shared`. Live-tested with `shared` on Docker and apple/container, and with `strict` on macOS Tart VMs. Linux steps in fresh Tart VMs and Apple containers are built but not yet live-tested; `strict` still refuses them. |
 
 ## Auth
 
@@ -93,6 +93,9 @@ runs in a VM:
    `unknown error occurred while reading the configuration files`. So the helper has the repository cloned on the VM's own
    disk and copied into the folder afterwards, which takes a few seconds per step.
 
+The same helper serves a Linux step in a fresh Tart VM ([below](#linux-steps)) or a step in a fresh Apple container
+([below](#apple-container-steps)) when that pairing is turned on; both are built but still refused until a live run passes.
+
 ### Set it up
 
 1. Add the account, then install the Bitbucket runner and its JDK on the Mac: `kinhin setup repair host-agent`. It installs
@@ -121,9 +124,9 @@ doctor names before you run the repair again, because the repair skips a runner 
 - **No live step output from the VM.** kinhin shows only what Bitbucket's own log has.
 - **`kinhin cleanup` lists and removes these runners** with their VMs (`outsideRunners` in `--json`).
 
-Apple containers, Docker and host routes are not served this way and need `isolation: shared`. Linux Tart images are
-built but still refused ([below](#linux-steps)). [Isolation](../isolation.md#how-strict-serves-bitbucket) lists what
-this leaves open.
+Docker and host routes are not served this way and need `isolation: shared`. Linux steps in fresh Tart VMs
+([below](#linux-steps)) and in Apple containers ([below](#apple-container-steps)) are built but still refused until a
+live run passes. [Isolation](../isolation.md#how-strict-serves-bitbucket) lists what this leaves open.
 
 ### The disk limit
 
@@ -202,19 +205,61 @@ Not known before the live run:
 - Whether a Linux guest can write the step's folders: virtiofs shows a guest the Mac's owners and modes. The helper
   checks the `build` folder and fails the step if it cannot write it.
 
-An Apple-container backend is not built. It would need the helper to make a fresh container per step, a way into it
-that the runner's `sshpass` can drive (a pinned SSH server in the container, or a shim that maps the runner's `ssh` to
-`container exec`), the step's folders mounted at `/Volumes/My Shared Files`, and a strict network for it, and it would
-hold no VM slot. None of that falls out of the Tart path.
+### Apple container steps
+
+kinhin can run a step in a fresh Apple container instead of a Tart VM, behind its own gate: **`strict` still refuses it**
+until a live Bitbucket run passes (`StepPairings.liveTested` does not list it). Until then `strict` refuses a Bitbucket
+account on container pools, and the helper refuses to make a step's container. A debug build turns it on with
+`KINHIN_OUTSIDE_CONTAINER_STEPS=1`, for the live run (`BitbucketStrictContainerTests` in the
+[end-to-end suite](../e2e-testing.md)); a release build ignores it. After that run passes, add
+`.bitbucketAppleContainer` to `StepPairings.liveTested` and this section changes.
+
+How it works. It is the same outside runner and helper as above (`AtlassianTartFrontEnd` over a `StepEnvironment`), with
+`AppleContainerStepEnvironment` in place of `TartStepEnvironment`:
+
+- **One fresh container per step.** `tart clone`, `set`, `run`, `stop` and `delete` become a container of the instance's
+  own name: created from the container pool's image at the pool's size and platform (no VM slot; it counts against the
+  Apple container share), then deleted afterwards.
+- **No SSH inside it.** `tart ip` answers a token from TEST-NET-1 (RFC 5737), such as `192.0.2.1`, that only the helper
+  understands. `sshpass … ssh admin@<token> <command>` becomes `container exec -i <id> /bin/sh -s` with the command on
+  stdin, and only for the token of this runner's own live container: no SSH server, host key or guest address.
+- **The step's folders where the runner looks.** The folders it asks for (only `tmp`, `build`, `artifact`, `cache` and
+  `ssh` are allowed) are bind mounts at `/Volumes/My Shared Files/<name>`. The path with spaces works as one `--volume`
+  argument (checked by hand with `container` 1.7.1 on 2026-12-21). `tmp` is still a copy, the same share and inode checks
+  apply, and the instance's disk image and disk watch still hold ([the disk limit](#the-disk-limit)).
+- **Strict's container hardening.** A step gets `--cap-drop ALL` with strict's kept capabilities, its own strict network,
+  the init-image firewall and kernel arguments (`LinuxContainerCLI`). The pool's `flags:` and Docker never reach it: the
+  helper builds the runtime from the pool's image, size and platform alone, and `strict` refuses a pool with
+  `docker: true` or widening flags ([why](../isolation.md#forges-strict-refuses)).
+- **The same Linux guest preparation.** `OutsideRunnerLinuxGuest` runs once before the step over `container exec`: the
+  bind mounts need nothing mounted, zsh reads `/etc/zshenv`, `~/.zprofile` exists, and git and rsync are present. The
+  step image is the container pool's image. It must provide `zsh`, `git`, `rsync` and passwordless `sudo`, or the step fails
+  before anything runs with a message naming what is missing; add them with the pool's `provision_script` or use a pool
+  image that has them. Give the pool (or the account) a `linux` label so the runner registers with `linux.shell`, and ask
+  for `runs-on: [self.hosted, linux.shell]` with no `image:`.
+
+Not known before the live run:
+
+- Whether Atlassian's runner 6.0.8 expects anything of the guest that `container exec` does not give it. The helper maps
+  the same requests and keeps the same checks as in the Tart path, but no real Bitbucket step has run through it yet.
+- Whether the Linux guest preparation and a step pass `strict`'s capability drop, firewall and network inside an Apple
+  container. The same container hardening is tested live for Apple container runners, not yet for steps.
+- Whether the runner uses only the `tart` and `sshpass` requests kinhin accepts in this mode (`OutsideRunnerRequest`). A
+  new call would fail closed, as in the Tart path.
+- Whether the bind mounts, the `tmp` copy, the inode checks and the disk-limit watch behave as in a Tart VM with real
+  concurrent steps.
 
 ### What does not work
 
-Holding a step until its runner is disabled, as kinhin does for Azure DevOps, does not work here today. The only known way
-to disable a runner is the undocumented call Atlassian's autoscaler makes, which
-[BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144) reports broken. The runner's own credential writes the
-same `state`, so a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while
-the step was being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's
-credential from then on (401), got none of the step's output and still showed the step as running 8 minutes later.
+Holding a step until its runner is disabled, as kinhin does for Azure DevOps, does not work here today. The public
+OpenAPI lists `PUT /repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` with a `DISABLED` status
+and a `state.cordoned` flag, but documents no request body, and a user ticket
+([BCLOUD-24202](https://jira.atlassian.com/browse/BCLOUD-24202)) says `cordoned` is read-only; kinhin has not tested it.
+The undocumented call Atlassian's autoscaler makes is reported broken
+([BCLOUD-24144](https://jira.atlassian.com/browse/BCLOUD-24144)). The runner's own credential writes the same `state`, so
+a job might undo it. Deleting the runner instead does not work either (tried on 2026-12-19). Deleted while the step was
+being set up, the step ended with an error. Deleted while the script ran, Bitbucket refused the runner's credential from
+then on (401), got none of the step's output and still showed the step as running 8 minutes later.
 
 ## Keep a runner online
 
@@ -288,8 +333,10 @@ Before that, Atlassian's runner was tried in its `macos-tart` mode without kinhi
 no file shared with them.
 
 Not run: Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account or token.
-Linux steps under `strict` ([above](#linux-steps)) have been built and unit-tested, and checked offline against runner
-6.0.8's scripts, but not run against Bitbucket.
+Linux steps under `strict` ([above](#linux-steps)) and Apple container steps under `strict`
+([above](#apple-container-steps)) have been built and unit-tested, and checked offline against runner 6.0.8's scripts.
+The Apple container mounts (including the path with spaces), `container exec` and `container delete` were checked by hand
+with `container` 1.7.1 on 2026-12-21. Neither has run against Bitbucket.
 
 ## Still to verify against a live service
 

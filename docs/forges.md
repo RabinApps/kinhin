@@ -179,8 +179,9 @@ with `agents: { queue: kinhin }`.
 
 Bitbucket Cloud only, so there is no `instance`. `isolation: strict`, the default, serves macOS jobs in Tart VMs: the runner
 and its credential stay on the Mac, and each step gets a fresh VM ([how it works](forges/bitbucket.md#how-strict-runs-a-step)).
-Linux VMs, containers and host routes need `isolation: shared` on the account, because a job there can read its runner's
-credential and take more steps with it ([why](isolation.md#forges-strict-refuses)). Use that only for code you trust.
+Linux steps in fresh Tart VMs and Apple containers are built but not yet live-tested and stay refused; Docker and host
+routes need `isolation: shared` on the account, because a job there can read its runner's credential and take more steps
+with it ([why](isolation.md#forges-strict-refuses)). Use that only for code you trust.
 
 ```yaml
 accounts:
@@ -211,7 +212,7 @@ needs a `linux` label ([how runners register](forges/bitbucket.md#registration-f
   VM, with no runner process in it and SSH on the Mac closed to it. A failing job was reported failed, the next one still ran, and
   no VM was left.
 - **Not tested:** Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account.
-- **Not available:** `isolation: strict` outside macOS Tart VMs, and Bitbucket Data Center.
+- **Not available:** `isolation: strict` outside macOS Tart VMs (Linux Tart VM and Apple container step backends are built but not yet live-tested, so still refused), and Bitbucket Data Center.
 
 Want another forge? Open a [feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
 
