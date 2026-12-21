@@ -234,4 +234,37 @@ final class OutsideRunnerVMTests: XCTestCase {
         _ = await task.result
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(20))
     }
+
+    // MARK: - Step boundaries
+
+    /// A guest that changed its tools changed that VM alone: the same name started again is a new clone.
+    func testANameStartedAgainGetsAFreshVM() async throws {
+        let vm = makeVM()
+        try await ask(vm, .clone(name: "a"))
+        try await ask(vm, .run(name: "a", shares: []))
+        let first = try await address(vm, "a")
+        let deleted = tart.deleteCalls.count
+        try await ask(vm, .run(name: "a", shares: []))
+        let second = try await address(vm, "a")
+        XCTAssertEqual(tart.cloneCalls.count, 2)
+        XCTAssertEqual(tart.deleteCalls.count, deleted + 1, "the first VM is gone")
+        // The earlier VM's address leads nowhere now.
+        if first != second { await assertFails(vm, .ssh(ip: first, command: "id")) }
+    }
+
+    /// A step has two VMs at most. A third name is the next step, whose folders must be new.
+    func testAThirdNameBeginsTheNextStep() async throws {
+        let vm = makeVM()
+        try await ask(vm, .list)
+        for name in ["a", "b"] { try await ask(vm, .clone(name: name)) }
+        try await ask(vm, .run(name: "b", shares: [scratch.share("cache")]))
+        _ = try await address(vm, "b")
+        await assertFails(vm, .clone(name: "c"))
+        XCTAssertNil(tart.vms[scratch.spec.id], "the last step's VM is gone")
+        await assertFails(vm, .run(name: "b", shares: [scratch.share("cache")]))
+        try scratch.makeStepFolders()
+        try await ask(vm, .clone(name: "c"))
+        let names = await vm.names
+        XCTAssertEqual(names, ["c"])
+    }
 }
