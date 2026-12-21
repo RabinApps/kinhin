@@ -45,6 +45,9 @@ struct AzureDevOpsForge: Forge {
     let presence: AgentPresence
     /// Single-job agents deleted after their job.
     let retired = RetiredAgents()
+    /// The last job of each agent kinhin deleted, read just before: the pool lists only queued and running requests,
+    /// and an agent's own history goes with it.
+    let finished = FinishedRequests()
 
     init(
         credentials: ForgeCredentials, labels: [String], client: AzureDevOpsClient, pool: AzureDevOpsPool,
@@ -152,7 +155,12 @@ struct AzureDevOpsForge: Forge {
 
     func deleteRunner(id: String) async throws {
         defer { agentList.invalidate() }
-        try await client.deleteAgent(pool: pool, id: try numericRunnerID(id))
+        let numeric = try numericRunnerID(id)
+        let agents = try? await agentList.elements { try await client.listAgents(pool: pool) }
+        if let agent = agents?.first(where: { $0.id == numeric }), let last = agent.lastCompletedRequest {
+            finished.remember(last, agent: agent.name)
+        }
+        try await client.deleteAgent(pool: pool, id: numeric)
     }
 
     /// Queued requests this fleet can serve: ours by demands, not already
@@ -177,6 +185,7 @@ struct AzureDevOpsForge: Forge {
     /// build timeline's, which kinhin does not read for telemetry.
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? {
         guard let requestID = correlation.jobID.flatMap(Int64.init) else { return nil }
+        if let known = finished.outcome(request: requestID) { return known }
         let recent = try await client.recentJobRequests(pool: pool)
         guard let request = recent.first(where: { $0.requestId == requestID }) else { return nil }
         guard request.isFinished else { return JobOutcome() }
@@ -189,6 +198,7 @@ struct AzureDevOpsForge: Forge {
     /// two polls, so no request id was recorded). The agent is named after the instance, or `\(vmID)-rN` when it hosts
     /// several; the newest finished request reserved for one of them is the job. Nil when none is listed.
     func jobOutcome(forVM vmID: String) async throws -> JobOutcome? {
+        if let known = finished.outcome(agent: vmID) { return known }
         let recent = try await client.recentJobRequests(pool: pool)
         let ran = recent.filter { request in
             guard let name = request.reservedAgent?.name else { return false }

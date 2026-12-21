@@ -110,6 +110,29 @@ public struct AzureDevOpsAgent: Decodable, Sendable, Equatable {
 
     struct RequestRef: Decodable, Sendable, Equatable {
         let requestId: Int64
+        /// Set on `lastCompletedRequest`: the finished job's verdict and times, which the pool's request list no
+        /// longer shows once the job is done.
+        let result: String?
+        let assignTime: String?
+        let finishTime: String?
+
+        init(requestId: Int64, result: String? = nil, assignTime: String? = nil, finishTime: String? = nil) {
+            self.requestId = requestId
+            self.result = result
+            self.assignTime = assignTime
+            self.finishTime = finishTime
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            requestId = try container.decode(Int64.self, forKey: .requestId)
+            // Leniency policy: telemetry only, so a changed shape is nil, never a lost agent.
+            result = try? container.decodeIfPresent(String.self, forKey: .result)
+            assignTime = try? container.decodeIfPresent(String.self, forKey: .assignTime)  // lenient: see above
+            finishTime = try? container.decodeIfPresent(String.self, forKey: .finishTime)  // lenient: see above
+        }
+
+        private enum Keys: String, CodingKey { case requestId, result, assignTime, finishTime }
     }
 
     public var busy: Bool { assignedRequest != nil }
@@ -129,14 +152,14 @@ public struct AzureDevOpsAgent: Decodable, Sendable, Equatable {
         id: Int, name: String, status: String? = "online", assignedRequestID: Int64? = nil,
         userCapabilities: [String: String]? = nil, enabled: Bool? = nil, lastCompletedRequestID: Int64? = nil
     ) {
-        self.lastCompletedRequest = lastCompletedRequestID.map(RequestRef.init(requestId:))
+        self.lastCompletedRequest = lastCompletedRequestID.map { RequestRef(requestId: $0) }
         self.id = id
         self.name = name
         self.enabled = enabled
         self.userCapabilities = userCapabilities
         self.systemCapabilities = nil
         self.status = status
-        self.assignedRequest = assignedRequestID.map(RequestRef.init(requestId:))
+        self.assignedRequest = assignedRequestID.map { RequestRef(requestId: $0) }
     }
 }
 

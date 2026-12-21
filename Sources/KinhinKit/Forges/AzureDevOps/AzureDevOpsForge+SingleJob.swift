@@ -74,3 +74,36 @@ final class RetiredAgents: Sendable {
         names.withLock { $0.intersection(candidates) }
     }
 }
+
+/// The last finished job of each agent kinhin deleted, by request id and by agent name. A few hundred at most: each
+/// entry is one job, and the oldest are dropped.
+final class FinishedRequests: Sendable {
+    private struct Entry: Sendable {
+        let request: Int64
+        let agent: String
+        let outcome: JobOutcome
+    }
+
+    private let entries = Mutex([Entry]())
+    private static let limit = 256
+
+    func remember(_ request: AzureDevOpsAgent.RequestRef, agent: String) {
+        let outcome = JobOutcome(
+            result: JobOutcome.result(azureResult: request.result), startedAt: PipelineParsing.date(request.assignTime),
+            completedAt: PipelineParsing.date(request.finishTime))
+        entries.withLock {
+            $0.removeAll { $0.request == request.requestId }
+            $0.append(Entry(request: request.requestId, agent: agent, outcome: outcome))
+            if $0.count > Self.limit { $0.removeFirst($0.count - Self.limit) }
+        }
+    }
+
+    func outcome(request: Int64) -> JobOutcome? {
+        entries.withLock { $0.last { $0.request == request }?.outcome }
+    }
+
+    /// The agent named `vmID`, or `\(vmID)-rN` when the instance hosts several.
+    func outcome(agent vmID: String) -> JobOutcome? {
+        entries.withLock { $0.last { $0.agent == vmID || $0.agent.hasPrefix("\(vmID)-r") }?.outcome }
+    }
+}
