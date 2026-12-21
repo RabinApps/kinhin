@@ -562,9 +562,13 @@ ready-made English `String`s and is shown as is, and the CLI is English only; bo
 
 ## Brand assets
 
-The logo (a black ring on white) lives in `assets/brand/`. The iconset, `AppIcon.icns` and the website favicons,
-touch icon and social image are generated: edit the geometry in `scripts/make-icons.swift`, run
-`swift scripts/make-icons.swift`, and commit the output. Don't hand-edit generated files.
+The logo (a black ring on white) lives in `assets/brand/`. The iconset, `AppIcon.icns` and the website favicons and
+touch icon are generated: edit the geometry in `scripts/make-icons.swift`, run `swift scripts/make-icons.swift`, and
+commit the output. The social image (`website/public/og.png`, 1200 x 630) is the "Open Graph / dark" frame of
+`design/kinhin-site.fig`, drawn by `design/src/site/og.js` in the site's theme: change it there and run
+`node design/src/site/build.mjs "Open Graph"`, which redraws the frame, exports it to `design/exports/site/` and copies
+it to `website/public/og.png`. Keep what matters inside the central 1080 x 560, as some platforms crop the edges. Don't
+hand-edit generated files.
 
 ## Quality gates
 

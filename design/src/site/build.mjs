@@ -5,9 +5,10 @@
 // <cli>/node_modules/@open-pencil/core/assets/ and add `"Geist|Regular": "/Geist-Regular.ttf"` style entries (Regular, Medium,
 // Bold; GeistMono likewise) to BUNDLED_FONTS in <cli>/node_modules/@open-pencil/core/dist/text/fonts.js.
 //   node design/src/site/build.mjs [page ...]      (no args = every page)
+//   node design/src/site/build.mjs "Open Graph"    the social image, also copied to website/public/og.png
 // Each page script defines frame builders; PAGES below says which to call, with which theme.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -17,6 +18,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-site.fig");
 const OUT = join(design, "exports/site");
+// Frames the site serves as they are: their export is also copied here.
+const PUBLISH = { "Open Graph / dark": join(design, "../website/public/og.png") };
 // The logos the site shows in "Sponsored by" (website/src/data/sponsors.ts), as base64: [name, for light pages, for dark pages]
 const logo = (file) => readFileSync(join(design, "../website/public/sponsors", file)).toString("base64");
 const SPONSORS = [["SupDesk", logo("supdesk-on-light.png"), logo("supdesk-on-dark.png")]];
@@ -49,6 +52,7 @@ const PAGES = [
   ["gallery.js", 'galleryDesktop("dark")', "dark", "Task gallery / Desktop / dark", 1440],
   ["gallery.js", 'galleryDesktop("light")', "light", "Task gallery / Desktop / light", 1440],
   ["home.js", 'terminals("dark")', "dark", "Home / Terminal tabs / dark", 1440],
+  ["og.js", 'og("dark")', "dark", "Open Graph / dark", 1200],
 ];
 
 const filter = process.argv.slice(2);
@@ -79,4 +83,5 @@ for (const [, , , name] of PAGES) {
   if (!id) continue;
   const file = join(OUT, name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png");
   sh(["export", FIG, "-f", "png", "-s", "1", "--node", id, "-o", file]); console.log("exported", file);
+  if (PUBLISH[name]) { copyFileSync(file, PUBLISH[name]); console.log("copied to", PUBLISH[name]); }
 }
