@@ -28,7 +28,41 @@ export const nav = [
   { text: 'Guide', link: '/guide/quick-start' },
   { text: 'Blog', link: '/blog' },
   { text: 'Docs', link: '/guide/why-kinhin' },
+  { text: 'Community', link: '/community' },
 ]
+
+/**
+ * GitHub Discussions, embedded with giscus (https://giscus.app). Blog posts get a comment thread each (mapped by pathname, in
+ * Announcements, where only maintainers can open threads); /community embeds the General thread and lists recent Developers
+ * threads read at build time (scripts/content/discussions.ts). The IDs come from giscus.app once the giscus app is installed
+ * on the repo. While `repoId` is empty, pages show a plain link to Discussions instead of the embed.
+ *
+ * Feature ideas and private support live in SupDesk (https://supdesk.app): /community links to its feedback board and help
+ * center. Links only, no SupDesk script, so the site's no-third-party-calls rule holds. An empty URL hides that card.
+ */
+export interface DiscussionCategory {
+  /** The category's node ID (DIC_…), from giscus.app. */
+  id: string
+  /** Its slug in https://github.com/<repo>/discussions/categories/<slug>. */
+  slug: string
+  name: string
+}
+export const community = {
+  repo: 'RabinApps/kinhin',
+  /** The repository's node ID (R_…), from giscus.app. */
+  repoId: '',
+  discussionsURL: `${repoURL}/discussions`,
+  categories: {
+    announcements: { id: '', slug: 'announcements', name: 'Announcements' },
+    general: { id: '', slug: 'general', name: 'General' },
+    developers: { id: '', slug: 'developers', name: 'Developers' },
+  } satisfies Record<string, DiscussionCategory>,
+  /** The SupDesk feedback board (ideas, votes, roadmap). */
+  feedbackURL: '',
+  /** The SupDesk help center / contact page (private support). */
+  supportURL: '',
+}
+export const categoryURL = (c: DiscussionCategory) => `${community.discussionsURL}/categories/${c.slug}`
 
 export const sidebar: SidebarItem[] = [
   {

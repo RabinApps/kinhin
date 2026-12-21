@@ -27,6 +27,7 @@ for (const scheme of ['dark', 'light'] as const) {
       ['the CLI page', '/cli/commands'],
       ['the blog index', '/blog'],
       ['a blog post', `/${latestPost}`],
+      ['the community page', '/community'],
       ['a search-intent page', '/how-many-macos-vms-can-run-at-once'],
       ['a page with tables and callouts', '/guide/runtimes'],
       ['a page with a diagram', '/guide/architecture'],

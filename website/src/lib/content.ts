@@ -28,6 +28,15 @@ export interface Manifest {
   stars: number | null
   pages: PageMeta[]
   home: HomeData
+  /** Recent GitHub Discussions threads, read at build time; null without GITHUB_TOKEN or on error. */
+  community: { developers: DiscussionSummary[] | null }
+}
+export interface DiscussionSummary {
+  title: string
+  url: string
+  author: string | null
+  comments: number
+  createdAt: string
 }
 
 let cached: Manifest | undefined

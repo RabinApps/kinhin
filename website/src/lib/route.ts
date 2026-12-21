@@ -38,3 +38,12 @@ export function removedSnapshotRedirect(pathname: string, versions: readonly str
   const rest = pathname.slice(m[0].length).replace(/\/+$/, '').replace(/^[/\\]+/, '')
   return rest === '' ? '/' : `/${rest}`
 }
+
+/** A blog post's route (`blog/…`, no leading slash), not the blog index. */
+export const isBlogPost = (route: string): boolean => /^blog\/./.test(route.replace(/\/+$/, ''))
+
+/** Pages that embed a GitHub Discussions thread with giscus: /community and each blog post (src/components/Giscus.tsx). */
+export const embedsGiscus = (pathname: string): boolean => {
+  const p = pathname.replace(/\/+$/, '')
+  return p === '/community' || isBlogPost(p.replace(/^\//, ''))
+}

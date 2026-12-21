@@ -35,6 +35,31 @@ test.describe('every published page', () => {
   }
 })
 
+test.describe('the community page', () => {
+  test('/community renders with the header, its cards and the Discussions links', async ({ page, problems }) => {
+    const res = await page.goto('/community')
+    expect(res?.status()).toBe(200)
+    await expect(page.locator('h1')).toHaveCount(1)
+    await expect(page).toHaveTitle('Community · kinhin')
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://kinhin.dev/community')
+    await expect(page.getByRole('link', { name: 'Community', exact: true }).first()).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('heading', { name: 'Developers', level: 2 })).toBeVisible()
+    await expect(page.getByRole('link', { name: /All threads on GitHub/ })).toHaveAttribute('href', 'https://github.com/RabinApps/kinhin/discussions/categories/developers')
+    await expect(page.locator('header.site-header')).toBeVisible()
+    await expect(page.locator('footer.site-footer')).toBeVisible()
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+
+  test('every blog post ends with a comments section', async ({ page }) => {
+    for (const p of pages.filter((p) => /^blog\/./.test(p.route)).slice(0, 3)) {
+      await page.goto(urlOf(p.route))
+      await expect(page.getByRole('heading', { name: 'Comments', level: 2 }), p.route).toBeVisible()
+    }
+    await page.goto('/blog')
+    await expect(page.getByRole('heading', { name: 'Comments' })).toHaveCount(0)
+  })
+})
+
 test.describe('URLs', () => {
   test('an unknown page is a 404 with the not-found page', async ({ page }) => {
     const res = await page.goto('/definitely-not-a-page')

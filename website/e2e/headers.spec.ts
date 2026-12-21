@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { latestPostRoute } from './support/site'
 
 /** Security headers on pages (set by src/middleware.ts) and on static files (public/_headers). */
 const expectSecure = (h: Record<string, string>, where: string) => {
@@ -66,6 +67,30 @@ test.describe('security headers', () => {
   })
 })
 
+test.describe('giscus (GitHub Discussions)', () => {
+  // Only /community and blog posts may load giscus.app, and only its script and iframe; everything else stays as strict as above.
+  const expectGiscus = (h: Record<string, string>, where: string) => {
+    const csp = h['content-security-policy'] ?? ''
+    expect(csp, where).toMatch(/script-src 'self' 'unsafe-inline' https:\/\/giscus\.app(;|$)/)
+    expect(csp, where).toMatch(/frame-src https:\/\/giscus\.app(;|$)/)
+    expect(csp, `${where}: no third-party fetches`).toMatch(/connect-src 'self'(;|$)/)
+    expect(csp, `${where}: images are same-origin only`).toMatch(/img-src 'self' data:(;|$)/)
+    expect(csp.replaceAll('https://giscus.app', ''), `${where}: giscus.app is the only other origin`).not.toMatch(/https?:/)
+  }
+  for (const path of ['/community', `/${latestPostRoute}`]) {
+    test(`${path} allows giscus.app and nothing else`, async ({ request }) => {
+      const h = (await request.get(path)).headers()
+      expectGiscus(h, path)
+      expect(h['x-frame-options'], path).toBe('DENY')
+    })
+  }
+  for (const path of ['/', '/guide/quick-start', '/blog', '/cli/commands']) {
+    test(`${path} does not mention giscus`, async ({ request }) => {
+      expect((await request.get(path)).headers()['content-security-policy'], path).not.toContain('giscus')
+    })
+  }
+})
+
 test.describe('privacy', () => {
   test('a page load makes no request to any other origin', async ({ page, baseURL }) => {
     const foreign: string[] = []
@@ -77,6 +102,48 @@ test.describe('privacy', () => {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
     }
+    expect(foreign).toEqual([])
+  })
+
+  // giscus.app is stubbed: CI has no network, and the test is about when the request is made, not what comes back.
+  const stubGiscus = async (page: import('@playwright/test').Page) => {
+    const hits: string[] = []
+    await page.route('https://giscus.app/**', (r) => {
+      hits.push(r.request().url())
+      return r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })
+    })
+    return hits
+  }
+
+  test('a blog post makes no request to giscus.app until the reader loads the comments', async ({ page, baseURL }) => {
+    const hits = await stubGiscus(page)
+    const foreign: string[] = []
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://giscus.app/')) foreign.push(r.url())
+    })
+    await page.goto(`/${latestPostRoute}`)
+    await page.waitForLoadState('networkidle')
+    expect(hits).toEqual([])
+    const load = page.getByRole('button', { name: 'Load comments' })
+    if (await load.count()) {
+      await load.click()
+      await expect.poll(() => hits.length).toBeGreaterThan(0)
+      expect(hits[0]).toBe('https://giscus.app/client.js')
+    } else {
+      // giscus is not configured yet (site.config.ts `community.repoId`): the section is a plain link to Discussions.
+      await expect(page.locator('.comments a[href^="https://github.com/RabinApps/kinhin/discussions"]')).toBeVisible()
+    }
+    expect(foreign).toEqual([])
+  })
+
+  test('/community requests nothing from other origins except giscus.app', async ({ page, baseURL }) => {
+    await stubGiscus(page)
+    const foreign: string[] = []
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && r.url().startsWith('http') && !r.url().startsWith('https://giscus.app/')) foreign.push(r.url())
+    })
+    await page.goto('/community')
+    await page.waitForLoadState('networkidle')
     expect(foreign).toEqual([])
   })
 })

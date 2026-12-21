@@ -11,7 +11,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MiniSearch from 'minisearch'
-import { sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
+import { community, sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
+import { recentDiscussions } from './discussions.ts'
 import { outsideFences, stripVue } from './fences.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
@@ -312,7 +313,9 @@ async function stargazers(): Promise<number | null> {
   }
 }
 const stars = await stargazers()
-writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home }, null, 1))
+// Recent Developers threads for /community (a snapshot is old docs: it lists none).
+const developers = snapshot ? null : await recentDiscussions(community.repo, community.categories.developers.id)
+writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home, community: { developers } }, null, 1))
 
 for (const [from, to] of assetsCopied) {
   mkdirSync(path.dirname(to), { recursive: true })

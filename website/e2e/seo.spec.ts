@@ -11,6 +11,9 @@ const ORIGIN = 'https://kinhin.dev'
 const newUrl = (route: string) => `${ORIGIN}/${route}`
 
 /** What the VitePress sitemap listed (cleanUrls off, hostname https://kinhin.dev, no lastmod): index pages end in `/`, the rest in `.html`. */
+/** App routes that are not content pages, so they are not in the manifest: the sitemap lists them too. */
+const APP_ROUTES = ['community']
+
 const oldVitePressUrl = (route: string): string =>
   route === '' ? `${ORIGIN}/` : route === 'blog' ? `${ORIGIN}/blog/` : route === 'guide/forges/overview' ? `${ORIGIN}/guide/forges/` : `${ORIGIN}/${route}.html`
 
@@ -23,17 +26,17 @@ test.describe('sitemap', () => {
     expect(xml).toContain('<urlset')
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     expect(new Set(locs).size, 'no duplicates').toBe(locs.length)
-    expect([...locs].sort()).toEqual(pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))).sort())
+    expect([...locs].sort()).toEqual([...pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))), ...APP_ROUTES.map(newUrl)].sort())
     for (const tag of ['lastmod', 'changefreq', 'priority']) expect(xml, `like VitePress: no <${tag}>`).not.toContain(`<${tag}>`)
     // Exactly one <url> per <loc>.
     expect((xml.match(/<url>/g) ?? []).length).toBe(locs.length)
   })
 
-  test('covers every page the VitePress sitemap covered (same count, every old URL maps to a listed page)', async ({ request }) => {
+  test('covers every page the VitePress sitemap covered (same count plus the app routes, every old URL maps to a listed page)', async ({ request }) => {
     const xml = await (await request.get('/sitemap.xml')).text()
     const listed = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]))
     const old = pages.map((p) => oldVitePressUrl(p.route))
-    expect(listed.size).toBe(old.length)
+    expect(listed.size).toBe(old.length + APP_ROUTES.length)
     for (const url of old) {
       const path = new URL(url).pathname
       const res = await request.get(path, { maxRedirects: 0 })
