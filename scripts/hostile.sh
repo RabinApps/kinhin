@@ -12,7 +12,8 @@
 #   - Apple `container` with its services running, and the image above already local
 #   - Tart and Softnet, both VM images already local, and no other VM running (stop the fleet first)
 #     (RunnerUsersHostileLiveTests, several runners in one VM, uses the macOS image; RunnerUsersLinuxHostileLiveTests the Linux one,
-#     which needs python3 or script in it for a terminal)
+#     which needs python3 or script in it for a terminal; OutsideRunnerHostileLiveTests, a Bitbucket runner outside its
+#     VMs, uses the macOS image, which must trust kinhin's guest key in ~/.tart/ssh)
 # Nothing is pulled or installed. The attacks target decoys, listeners and guests that the tests make and remove.
 set -uo pipefail
 
@@ -37,6 +38,7 @@ suites=(
     RunnerUsersHostileLiveTests
     RunnerUsersNetworkHostileLiveTests
     RunnerUsersLinuxHostileLiveTests
+    OutsideRunnerHostileLiveTests
 )
 
 export KINHIN_LIVE_SANDBOX_USER=1

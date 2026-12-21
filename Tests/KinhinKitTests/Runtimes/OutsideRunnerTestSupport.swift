@@ -7,8 +7,11 @@ import XCTest
 struct OutsideRunnerScratch {
     static let uuid = "0b0a5c1e-3c1d-4b57-9d43-0a4f6f0d1a13"
     static let secret = "FAKE-oauth-secret-0123456789"
-    static let bundle =
+    static let bundle = bundle(secret: secret)
+
+    static func bundle(secret: String) -> String {
         "{0b0a5c1e-3c1d-4b57-9d43-0a4f6f0d1a11}|{0b0a5c1e-3c1d-4b57-9d43-0a4f6f0d1a12}|{\(uuid)}|client-1|\(secret)"
+    }
 
     let top: URL
     let base: URL
@@ -17,12 +20,16 @@ struct OutsideRunnerScratch {
     var program: URL { top.appendingPathComponent("program", isDirectory: true) }
     var shares: OutsideRunnerShares { OutsideRunnerShares(layout: layout, runnerFolder: Self.uuid) }
 
-    init(diskGB: Int? = nil, tartPath: String? = nil, bootTimeout: Int = 30) throws {
+    /// `id` names the VM too: a live test's must not have the fleet's prefix.
+    init(
+        id: String = "kinhin-or-test", image: String = "base-image", cpu: Int = 3, memoryMB: Int = 4096,
+        diskGB: Int? = nil, tartPath: String? = nil, bootTimeout: Int = 30
+    ) throws {
         let name = "kinhin-or-tests-\(UUID().uuidString)"
         top = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         base = top.appendingPathComponent("outside runners", isDirectory: true)
         spec = OutsideRunner.Spec(
-            id: "kinhin-or-test", image: "base-image", cpu: 3, memoryMB: 4096, diskGB: diskGB, tartPath: tartPath,
+            id: id, image: image, cpu: cpu, memoryMB: memoryMB, diskGB: diskGB, tartPath: tartPath,
             bootTimeout: bootTimeout, program: top.appendingPathComponent("program").path)
         try OutsideRunner.prepare(spec, in: base)
         layout = try OutsideRunnerLayout(directory: OutsideRunner.directory(for: spec.id, in: base))

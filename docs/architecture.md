@@ -269,7 +269,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 ## Tests
 
 <!-- docs-sync:begin test-count -->
-`swift test` runs 6819 test methods (6683 XCTest + 136 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
+`swift test` runs 6836 test methods (6699 XCTest + 137 Swift Testing) across three targets, all against fakes — no VMs or network required. Hostile suites (fake-based and live) cover bad input, state tampering, and isolation boundaries; live hostile suites need real VMs/images and are skipped when their environment variables are not set.
 <!-- docs-sync:end test-count -->
 
 - **`KinhinKitTests`** (engine, mirrored on the source folders):
@@ -293,6 +293,7 @@ The CLI and the app talk to the daemon over `RPCMethod` (`Sources/KinhinKit/Flee
 - `RunnerUsersHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies process isolation between the runners of a strict VM (a sibling's files, keychain, environment, processes and shared memory, `su`/`sudo`, Tart's guest agent, and clean-up of a finished runner).
 - `RunnerUsersLinuxHostileLiveTests` (Linux Tart, `KINHIN_HOSTILE_TART_LINUX_IMAGE`): verifies Linux runner-user isolation in a real VM.
 - `RunnerUsersNetworkHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): verifies cross-runner network isolation.
+- `OutsideRunnerHostileLiveTests` (macOS Tart, `KINHIN_HOSTILE_TART_IMAGE`): a hostile Bitbucket step under `strict` against the helper, sandbox and shims that stay on the Mac, with a script in place of Atlassian's runner; see [e2e-testing.md](e2e-testing.md#a-hostile-bitbucket-step-under-strict).
 - `TartHostileLiveTests`, `StrictContainerHostileLiveTests`, `RunnerSandboxHostileLiveTests`, `SandboxHostileLiveTests`, `SandboxHostileServiceLiveTests`, `SandboxUserHostileLiveTests`: runtime/sandbox hostile checks on real environments.
 
 These tests use fakes and stubbed HTTP unless marked "live"; live hostile suites need real VMs/images. [What has been tested](forges.md#what-has-been-tested) and the [security guide](security.md) distinguish tested paths from known limitations.

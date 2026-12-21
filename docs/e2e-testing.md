@@ -288,6 +288,11 @@ Mac and runs each step in a Tart VM. The test tries three ways for a step to ask
 whether two steps in a row finished. It fails if a VM is reused or left behind, or if the runner's secret is, as written, in a folder a VM can read. It
 needs a free macOS VM slot.
 
+**`BitbucketStrictHostileTests`** (the same variables and a macOS Tart base image; **not run yet**): a hostile step under
+`isolation: strict` with Atlassian's real runner. The step leaves links to a canary of the Mac among its artifacts, which
+the runner reads from the shared folder and uploads, and the next step says whether what it was given is the canary. The
+steps get the canary's path and digest, never its content.
+
 **`BitbucketRunnerCredentialTests`** (gated on the `KINHIN_E2E_BITBUCKET_*` variables; **not run yet**): finds out whether
 `strict` could serve a Bitbucket runner inside its guest. It prints whether a runner can be disabled and whether its own credential can undo that,
 add or delete runners, and, from a real step on Docker, whether the step can reach its runner's secret and survives the
@@ -307,6 +312,29 @@ real runner job on every guest runtime that runs `kinhin-toolchain install node@
 - every command in `kinhin help` must map to a test or a stated reason in `CoverageTests.commands`, and no entry may
   name a command that no longer exists;
 - every command must answer `--help` with exit 0.
+
+### A hostile Bitbucket step under strict
+
+Under `isolation: strict` Bitbucket's runner stays on the Mac, in a macOS sandbox, and a helper does its `tart` and `ssh`
+calls (`OutsideRunner`). What a hostile step can do to that part is tested in the main package, not here:
+
+- **Unit tests** with fakes and the real `sandbox-exec`, run by `swift test`: `OutsideRunnerSandboxTests` (links, hard links,
+  other programs, other Unix sockets, the copied `kinhin` run with other arguments), `OutsideRunnerSharesTests` (FIFOs,
+  sockets, an oversized cache log, odd names, folders nested past `PATH_MAX`, files made undeletable), `OutsideRunnerVMTests`
+  (step boundaries) and `OutsideRunnerControlTests` (more than 32 connections, frames that lie about their length, a flood of
+  refused calls against the helper's log).
+- **`OutsideRunnerHostileLiveTests`**, live, in `scripts/hostile.sh`: the real helper, sandbox, shims and Tart VMs, with a
+  script in place of Atlassian's Java runner that makes runner 6.0.8's calls through the shims. Its credential is made up,
+  so it needs no token and no Bitbucket. Set `KINHIN_HOSTILE_TART_IMAGE` to a local macOS image that trusts kinhin's guest
+  key in `~/.tart/ssh` (an image `kinhin image prepare` made), with the guest agent and passwordless `sudo` for `admin`.
+  Each VM is a clone named `hostiletest-or-…`, deleted afterwards; a test waits while two other VMs run and skips with less
+  than 50 GB free. It checks that links the runner or the guest leaves in a shared folder read and write nothing of the Mac,
+  and that the guest can make no device or setuid file there; that the runner's secret is in no file a VM can read; that a
+  step finds nothing of the last one, and that a guest's changes to its own system stay in its VM; that a guest which swaps
+  its host key is not reached again; that 190 MB of output leaves the helper's memory and the disk as they were; that
+  nothing of the instance runs after its helper was killed mid-step and stopped; and that a step which writes past
+  `vm.disk_gb` (1 GB in the test) is ended and its files removed.
+- **`BitbucketStrictHostileTests`**, above, for what only Atlassian's real runner shows.
 
 ## Hosted forges
 
@@ -376,6 +404,8 @@ What has actually been run, so the table does not claim more than it checked (20
 | A Bitbucket runner is replaced without a gap (`BitbucketReplacementTests`) | Run, passing (2026-12-19, Docker and Apple container) |
 | Whether a Bitbucket step outlives its runner's record (`BitbucketRunnerDeletionTests`) | Run (2026-12-19, Docker). The answer is no: deleted while its script runs, the step stays in progress and its output never arrives; deleted during set-up, it ends with an error |
 | Whether a Bitbucket runner can stay outside its step's VM (`BitbucketTartRunnerTests`) | Run (2026-12-19, one Mac). The answer is yes, for a step with the `macos` label and no `image:`: two steps of one runner each ran in a fresh VM, and the runner's secret was in no shared file. With an `image:`, Bitbucket refused the pipeline (`custom-image-not-supported`). The Docker label was **not run** |
+| A hostile Bitbucket step against what stays on the Mac under `strict` (`OutsideRunnerHostileLiveTests`, stand-in runner) | Run, passing (2026-12-20, one Mac, macOS 26.6 guests): all five cases |
+| A hostile Bitbucket step with Atlassian's runner (`BitbucketStrictHostileTests`) | Written, **not run** |
 | What a Bitbucket runner's credential can do (`BitbucketRunnerCredentialTests`) | Written, **not run** |
 | What an Azure DevOps agent's credential can do (`AzureAgentCredentialTests`) | Run (2026-12-18, Azure DevOps Services): it can listen as an agent that is offline but cannot read the jobs it takes, and cannot take over a listening one; an access token outlives its agent (both known issues). A hostile job under `strict` on Apple container could not take the next job: run, passing. The same on Tart, and the running-job test on Docker: **not run** |
 | App UI, App Intents, upgrade/migration                    | **Not started** (out of scope of this pass)                                |
