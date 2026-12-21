@@ -272,14 +272,15 @@ enum RunCommands {
 
     // MARK: - Requeue / skip queued jobs
 
+    /// The `<forge>` of `requeue`/`skip`: the first token of what follows the command name that is not a flag.
+    private static func forgeOperand(_ args: [String]) -> String? {
+        args.first { !$0.hasPrefix("-") }
+    }
+
     /// `kinhin requeue <forge>` — cancel the queue's matching jobs and
     /// re-queue them. Use `--yes` to skip the confirmation.
     static func requeueQueuedJobs(_ args: [String]) async throws {
-        guard
-            let forgeId = args.first(where: {
-                !hasFlag($0, in: args) && !$0.hasPrefix("--") && $0 != "--help" && $0 != "-h"
-            })
-        else {
+        guard let forgeId = forgeOperand(args) else {
             fail("usage: kinhin requeue <forge> [--yes]", exit: .usage)
         }
         let confirmed = hasFlag("--yes", in: args)
@@ -293,11 +294,7 @@ enum RunCommands {
 
     /// `kinhin skip <forge>` — mark the queue's matching jobs as skipped.
     static func skipQueuedJobs(_ args: [String]) async throws {
-        guard
-            let forgeId = args.first(where: {
-                !hasFlag($0, in: args) && !$0.hasPrefix("--") && $0 != "--help" && $0 != "-h"
-            })
-        else {
+        guard let forgeId = forgeOperand(args) else {
             fail("usage: kinhin skip <forge> [--yes]", exit: .usage)
         }
         let confirmed = hasFlag("--yes", in: args)
