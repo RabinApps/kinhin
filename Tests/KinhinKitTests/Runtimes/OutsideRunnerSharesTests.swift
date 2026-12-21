@@ -112,4 +112,135 @@ final class OutsideRunnerSharesTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: victim, encoding: .utf8), "secret")
         XCTAssertFalse(manager.fileExists(atPath: tmp.appendingPathComponent("cacheTeardown4.log").path))
     }
+
+    // MARK: - What a guest or the runner leaves
+
+    /// Names a guest can give a file: a newline, right-to-left text, a leading dash, the longest name there is, and a
+    /// folder nested deeper than a path can name.
+    private func plantOddNames(in folder: URL) throws {
+        for name in ["new\nline", "\u{202E}gol.exe", "-rf", "--", ".hidden", String(repeating: "n", count: 255)] {
+            try Data("x".utf8).write(to: folder.appendingPathComponent(name))
+        }
+        var fd = systemOpen(folder.path, O_RDONLY | O_DIRECTORY)
+        for _ in 0..<120 where fd >= 0 {
+            let name = String(repeating: "d", count: 20)
+            XCTAssertEqual(mkdirat(fd, name, 0o700), 0)
+            let inner = openat(fd, name, O_RDONLY | O_DIRECTORY)
+            _ = systemClose(fd)
+            fd = inner
+        }
+        XCTAssertGreaterThanOrEqual(fd, 0)
+        _ = systemClose(fd)
+    }
+
+    /// A socket file at `url`, whose path may be longer than a socket address: made where the path is short and moved.
+    private func socketFile(at url: URL) throws -> Int32 {
+        let short = "/tmp/kor-\(UUID().uuidString.prefix(8)).sock"
+        let fd = try OutsideRunnerFrame.withAddress(short, systemBind)
+        guard rename(short, url.path) == 0 else {
+            unlink(short)
+            _ = systemClose(fd)
+            throw POSIXError(.EIO)
+        }
+        return fd
+    }
+
+    /// Without a deadline a test that hangs on a FIFO would stop the whole suite.
+    private func finishes(within seconds: Double, _ work: @escaping @Sendable () -> Void) -> Bool {
+        let done = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            work()
+            done.signal()
+        }
+        return done.wait(timeout: .now() + seconds) == .success
+    }
+
+    func testAStepsFoldersAreDiscardedWhateverItLeftAndNoLinkIsFollowed() async throws {
+        var outside: [URL] = []
+        for name in ["build", "cache", "artifact", "ssh"] {
+            let folder = scratch.shares.runnerWork.appendingPathComponent(name)
+            let target = scratch.top.appendingPathComponent("outside-\(name)")
+            try plant(in: folder, outside: target)
+            try plantOddNames(in: folder)
+            outside.append(target)
+        }
+        let before = ["build", "cache"].map { scratch.shares.inode(of: $0) }
+        try scratch.shares.discardStepFolders()
+        for name in ["build", "cache", "artifact", "ssh"] {
+            let folder = scratch.shares.runnerWork.appendingPathComponent(name)
+            XCTAssertEqual(try manager.contentsOfDirectory(atPath: folder.path), [], name)
+        }
+        XCTAssertNotEqual(["build", "cache"].map { scratch.shares.inode(of: $0) }, before)
+        XCTAssertFalse(manager.fileExists(atPath: scratch.layout.discarded.path))
+        for target in outside { try assertUntouched(target) }
+    }
+
+    func testTheGuestsCopyOfTheScriptsGoesWhateverItLeft() async throws {
+        _ = try scratch.shares.mounts([scratch.share("tmp")])
+        let outside = scratch.top.appendingPathComponent("outside")
+        try plant(in: scratch.layout.guestTemporary, outside: outside)
+        try plantOddNames(in: scratch.layout.guestTemporary)
+        XCTAssertEqual(mkfifo(scratch.layout.guestTemporary.appendingPathComponent("fifo").path, 0o600), 0)
+        try scratch.shares.discardTemporaryCopy()
+        XCTAssertFalse(manager.fileExists(atPath: scratch.layout.guestTemporary.path))
+        try assertUntouched(outside)
+    }
+
+    /// The runner's own folder could hold a FIFO or a socket. The copy for the guest fails, and does not wait for a
+    /// writer that never comes.
+    func testSpecialFilesInTheScriptsFolderFailTheShareWithoutWaiting() throws {
+        let tmp = scratch.shares.runnerWork.appendingPathComponent("tmp")
+        let fifo = tmp.appendingPathComponent("fifo")
+        XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
+        addTeardownBlock {
+            // Frees a copy that waits after all.
+            let fd = systemOpen(fifo.path, O_WRONLY | O_NONBLOCK)
+            if fd >= 0 { _ = systemClose(fd) }
+        }
+        let (shares, share) = (scratch.shares, scratch.share("tmp"))
+        let failed = Locked(false)
+        XCTAssertTrue(
+            finishes(within: 10) {
+                do { _ = try shares.mounts([share]) } catch { failed.withLock { $0 = true } }
+            })
+        XCTAssertTrue(failed.withLock { $0 })
+
+        try manager.removeItem(at: fifo)
+        let socket = try socketFile(at: tmp.appendingPathComponent("socket"))
+        defer { _ = systemClose(socket) }
+        XCTAssertTrue(finishes(within: 10) { _ = try? shares.mounts([share]) })
+        XCTAssertFalse(manager.fileExists(atPath: scratch.layout.guestTemporary.appendingPathComponent("socket").path))
+    }
+
+    /// A cache log that is a FIFO, a socket or a folder, one that is far too long, and odd names: nothing waits, and no
+    /// more than 4 MB comes back.
+    func testTheCacheLogComesBackBoundedWhateverTheGuestMadeOfIt() async throws {
+        let tmp = scratch.shares.runnerWork.appendingPathComponent("tmp")
+        let names = (1...6).map { "cacheTeardown\($0).log" } + ["cacheTeardown\n-rf.log"]
+        for name in names { try Data().write(to: tmp.appendingPathComponent(name)) }
+        _ = try scratch.shares.mounts([scratch.share("tmp")])
+        let copy = scratch.layout.guestTemporary
+        for name in names { try manager.removeItem(at: copy.appendingPathComponent(name)) }
+        XCTAssertEqual(mkfifo(copy.appendingPathComponent(names[0]).path, 0o600), 0)
+        let socket = try socketFile(at: copy.appendingPathComponent(names[1]))
+        defer { _ = systemClose(socket) }
+        try manager.createDirectory(at: copy.appendingPathComponent(names[2]), withIntermediateDirectories: false)
+        try Data(repeating: 0x41, count: 6 << 20).write(to: copy.appendingPathComponent(names[3]))
+        try Data("odd".utf8).write(to: copy.appendingPathComponent(names[6]))
+        // The runner's own file is a FIFO nobody reads.
+        try manager.removeItem(at: tmp.appendingPathComponent(names[4]))
+        XCTAssertEqual(mkfifo(tmp.appendingPathComponent(names[4]).path, 0o600), 0)
+        try Data("x".utf8).write(to: copy.appendingPathComponent(names[4]))
+
+        let shares = scratch.shares
+        XCTAssertTrue(finishes(within: 10) { shares.returnLogs() })
+        func size(_ name: String) -> Int {
+            ((try? manager.attributesOfItem(atPath: tmp.appendingPathComponent(name).path))?[.size] as? Int) ?? -1
+        }
+        XCTAssertEqual(size(names[0]), 0)
+        XCTAssertEqual(size(names[1]), 0)
+        XCTAssertEqual(size(names[2]), 0)
+        XCTAssertEqual(size(names[3]), 4 << 20)
+        XCTAssertEqual(size(names[6]), 3)
+    }
 }
