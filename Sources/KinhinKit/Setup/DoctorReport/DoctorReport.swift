@@ -132,6 +132,12 @@ public struct DoctorReport: Codable, Equatable, Sendable {
         public let note: String?
         /// The daemon's Docker Desktop and runc versions; nil when not probed or unreadable.
         public var versions: DockerVersions? = nil
+        /// `docker.runtime_sandbox` as configured ("gvisor"); nil when no sandbox is set. Reported in files from before
+        /// it existed as nil.
+        public var runtimeSandbox: String? = nil
+        /// Whether the sandbox's binary (`runsc`) is installed; nil when no sandbox is set. False is the gap `kinhin
+        /// doctor` names: `strict` containers refuse to start until it is installed.
+        public var sandboxFound: Bool? = nil
     }
 
     /// Whether Docker is installed and can run on this Mac, reported whether

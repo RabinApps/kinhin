@@ -111,7 +111,8 @@ extension ConfigLoader {
             minIdle: docker.minIdle ?? 0,
             enabled: docker.enabled ?? true,
             provisionScript: try Self.validatedProvisionScript(docker.provisionScript, key: "docker.provision_script"),
-            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains", platform: .linux)
+            toolchains: try Self.parseTargetToolchains(docker.toolchains, key: "docker.toolchains", platform: .linux),
+            runtimeSandbox: try parseRuntimeSandbox(docker.runtimeSandbox, key: "docker.runtime_sandbox")
         )
     }
 

@@ -90,6 +90,7 @@ extension GeneralConfigEditor {
         if d.minIdle > 0 { lines.append("  min_idle: \(d.minIdle)") }
         if let script = d.provisionScript { lines.append("  provision_script: \(YAMLText.quoted(script))") }
         if let toolchains = d.toolchains { lines += toolchains.yamlLines(indent: "  ") }
+        if let sandbox = d.runtimeSandbox { lines.append("  runtime_sandbox: \(sandbox.rawValue)") }
         return lines.joined(separator: "\n")
     }
 }

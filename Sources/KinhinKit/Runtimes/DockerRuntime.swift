@@ -39,8 +39,10 @@ public struct DockerRuntime: Runtime {
         memoryGB: Int = 4,
         platform: LinuxPlatform = .native,
         binPath: String? = nil,
+        sandbox: ContainerSandbox? = nil,
         exists: @escaping @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) {
+        self.sandbox = sandbox
         self.shell = shell
         self.image = image
         self.cpus = cpus
@@ -73,6 +75,13 @@ public struct DockerRuntime: Runtime {
     /// Whether the host is a Mac, where `strict` refuses Docker (tests inject).
     var isMacOSHost = HostOS.current == .macOS
 
+    /// `docker.runtime_sandbox`: the user-space kernel `strict` containers run under (gVisor's `runsc`); nil = the host
+    /// kernel. Only `strict` containers get it (`LinuxContainerCLI.provision`).
+    var sandbox: ContainerSandbox?
+
+    /// Whether the sandbox's binary is installed (tests inject a constant).
+    var sandboxAvailable: @Sendable () -> Bool = { ContainerSandbox.gvisor.isInstalled }
+
     /// Gives a container that did not ask for `strict` the settings of one (dropped capabilities, the firewall), on a
     /// Mac too. Only for a `shared` task: its user accepted the shared kernel, and nothing else is loosened.
     var hardensSharedTask = false
@@ -101,7 +110,7 @@ public struct DockerRuntime: Runtime {
                 hardeningFlags: ["--security-opt", "no-new-privileges"]),
             image: image, cpus: cpus, memoryBytes: memoryBytes, strictRefusal: strictRefusal,
             firewall: GuestFirewall(method: .helper, shell: shell, bin: bin, addresses: hostAddresses),
-            cacheLayerStore: cacheLayers)
+            cacheLayerStore: cacheLayers, sandbox: sandbox, sandboxAvailable: sandboxAvailable)
     }
 
     // MARK: - Health

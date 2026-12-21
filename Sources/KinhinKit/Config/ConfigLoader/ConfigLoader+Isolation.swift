@@ -16,6 +16,19 @@ extension ConfigLoader {
         return mode
     }
 
+    /// Parses a `runtime_sandbox:` value (only `gvisor` today); nil when the key is absent. Only a `docker:` section
+    /// takes it: its containers are the only ones that Docker can run under another runtime (`ContainerSandbox`).
+    static func parseRuntimeSandbox(_ raw: String?, key: String) throws -> ContainerSandbox? {
+        guard let raw else { return nil }
+        guard let sandbox = ContainerSandbox(rawValue: raw.lowercased()) else {
+            let known = ContainerSandbox.allCases.map(\.rawValue)
+            throw ConfigError.invalid(
+                "\(key) must be one of \(known.joined(separator: ", ")), got '\(raw)'"
+                    + ConfigSuggestion.hint(for: raw, in: known))
+        }
+        return sandbox
+    }
+
     /// Runners that share a guest must not read each other's credentials. Where a forge cannot keep them apart
     /// (`ForgeID.hasPerRunnerUsers`), `runners_per_vm > 1` must be chosen on purpose: the fleet-level `isolation:` is
     /// `shared` (or the explicit opt-out `none`). A fleet that says `strict` needs no opt-in while `strict` holds every

@@ -288,7 +288,7 @@ public final class FleetEngine: Sendable {
         if let docker = config.docker {
             runtimes[.docker] = DockerRuntime(
                 shell: shell, image: docker.image, cpus: docker.cpus, memoryGB: docker.memoryGB,
-                platform: docker.platform)
+                platform: docker.platform, sandbox: docker.runtimeSandbox)
         }
         if config.hostRoutesConfigured {
             runtimes[.host] = HostRuntime(shell: shell, sandboxMode: config.hostSandboxMode)
