@@ -127,6 +127,10 @@ or `selector`; `ms` is the duration, eased). Target an element with `selector` (
 shows a visible cursor, because Playwright's recording does not draw one. A failing step stops the run with its number and
 writes no file.
 
+`"scale"` (1 to 4, 1 by default) zooms the page, so everything on it is that many times its size and still sharp: at
+`"scale": 1.35` a 1920x1080 viewport shows what a 1422x800 window would. Use it when the part of a page you want to show is
+small in a full-size window. Positions in `move` steps stay in viewport pixels.
+
 Other recorders (`record-clip.mjs`, `record-terminal.sh`, `make-reference.sh`) and an `adapters/template/` that records synthetic
 clips are in the kinhin repository's `video/` folder, for scripted and repeatable recordings. Their manifest keys are described in
 `video/scripts/adapter.mjs`.
