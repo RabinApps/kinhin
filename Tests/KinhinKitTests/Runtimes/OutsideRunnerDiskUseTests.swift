@@ -9,11 +9,16 @@ final class OutsideRunnerDiskUseTests: XCTestCase {
     private var folder: URL { top.appendingPathComponent("measured", isDirectory: true) }
 
     override func setUpWithError() throws {
+        // The outside runner is a macOS feature, and these tests lean on how macOS behaves: inodes that are not reused
+        // at once, `chflags`, permissions that bind (Linux CI runs as root) and its path limit.
+        #if !canImport(Darwin)
+            throw XCTSkip("the outside runner is macOS only")
+        #endif
         top = manager.temporaryDirectory.appendingPathComponent("kinhin-disk-use-\(UUID().uuidString)")
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws { try RunDirectory.remove(top) }
+    override func tearDownWithError() throws { if let top { try RunDirectory.remove(top) } }
 
     private func write(_ kilobytes: Int, to path: String) throws {
         let file = top.appendingPathComponent(path)

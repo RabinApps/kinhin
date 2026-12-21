@@ -31,6 +31,11 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
     private let looks = Locked(0)
 
     override func setUpWithError() throws {
+        // The outside runner is a macOS feature, and these tests lean on how macOS behaves: inodes that are not reused
+        // at once, `chflags`, permissions that bind (Linux CI runs as root) and its path limit.
+        #if !canImport(Darwin)
+            throw XCTSkip("the outside runner is macOS only")
+        #endif
         scratch = try OutsideRunnerScratch()
         try scratch.makeStepFolders()
         tart = FakeTart()
