@@ -13,7 +13,7 @@ final class AppleContainerOutsideInstanceTests: XCTestCase {
         shell.scriptedResponses = AppleContainerStepEnvironmentTests.answers(uname: "Linux")
         var runtime = AppleContainerRuntime(
             shell: shell, image: "bb-steps", cpus: 3, memoryGB: 6, platform: .amd64,
-            binPath: "/usr/local/bin/container")
+            binPath: "/usr/local/bin/container", exists: { _ in true })
         runtime.outside = outside
         runtime.reserveDiskGB = 25
         runtime.diskGB = 40
@@ -54,6 +54,30 @@ final class AppleContainerOutsideInstanceTests: XCTestCase {
         return scratch.layout
     }
 
+    func testProvisionNamesTheMissingContainerCLI() async throws {
+        var runtime = AppleContainerRuntime(
+            shell: shell, image: "bb-steps", cpus: 3, memoryGB: 6,
+            binPath: "/missing/container", exists: { _ in false })
+        runtime.outside = outside
+        runtime.servesOutsideSteps = true
+        do {
+            try await runtime.provision(id: id, route: route())
+            XCTFail("provisioned without the container CLI")
+        } catch let error as TartError {
+            XCTAssertEqual(
+                error.localizedDescription,
+                "\(id) keeps its runner outside the container: the Apple container CLI is not installed at "
+                    + "'/missing/container': brew install container && container system start --enable-kernel-install")
+            guard case .outsideRunnerContainerCLIMissing(let vm, let path) = error else {
+                return XCTFail("expected the named missing-CLI error, got \(error)")
+            }
+            XCTAssertEqual(vm, id)
+            XCTAssertEqual(path, "/missing/container")
+        }
+        XCTAssertTrue(outside.events.isEmpty)
+        XCTAssertTrue(shell.calls.isEmpty)
+    }
+
     func testWhileContainerStepsAreOffNothingIsWritten() async throws {
         do {
             try await makeRuntime(served: false).provision(id: id, route: route())
@@ -66,7 +90,9 @@ final class AppleContainerOutsideInstanceTests: XCTestCase {
 
     func testAPoolStrictRefusesAndAMissingImageOrRunnerAreNamedFirst() async throws {
         var docker = makeRuntime()
-        docker = AppleContainerRuntime(shell: shell, image: "bb-steps", docker: true)
+        docker = AppleContainerRuntime(
+            shell: shell, image: "bb-steps", docker: true,
+            binPath: "/usr/local/bin/container", exists: { _ in true })
         docker.outside = outside
         docker.servesOutsideSteps = true
         await assertFails(docker, "Docker inside the container")

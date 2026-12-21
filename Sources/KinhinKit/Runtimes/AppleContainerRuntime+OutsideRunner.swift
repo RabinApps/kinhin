@@ -14,6 +14,9 @@ extension AppleContainerRuntime: OutsideRunnerHost {
                 reason: "kinhin runs strict Bitbucket steps in Apple containers only once that has passed a live run "
                     + "against Bitbucket")
         }
+        guard exists(bin) else {
+            throw TartError.outsideRunnerContainerCLIMissing(vm: id, path: bin)
+        }
         if let refusal = strictRefusal { throw refusal }
         if let missing = outside.missingContainerPrerequisite() {
             throw TartError.outsideRunnerUnavailable(vm: id, reason: missing)

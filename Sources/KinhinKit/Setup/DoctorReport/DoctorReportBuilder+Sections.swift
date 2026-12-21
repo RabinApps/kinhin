@@ -87,7 +87,8 @@ extension DoctorReportBuilder {
         hostKeyUnpinned: String? = nil, tokenFileIsPlain: Bool = false, usesTart: Bool = true,
         softnetHasRules: Bool? = nil, isMacOSHost: Bool? = nil, oneJobUnenforced: [String] = [],
         hostScopeRefused: [String] = [], softnetRunsAsRoot: Bool? = nil, tartHasRules: Bool? = nil,
-        containerHasVMInit: Bool? = nil, runtimeAdvisories: [String] = [], outsideAgentMissing: String? = nil
+        containerHasVMInit: Bool? = nil, runtimeAdvisories: [String] = [],
+        outsideRunnerPrerequisiteMissing: String? = nil
     ) -> DoctorReport.SecuritySection? {
         guard let config else { return nil }
         let macHost = isMacOSHost ?? (HostOS.current == .macOS)
@@ -110,9 +111,9 @@ extension DoctorReportBuilder {
         } else if containerHasVMInit == false, config.runnerIsolationModes.contains(.strict) {
             fix = "upgrade Apple container to 1.7 or later (isolation: strict needs it for its network firewall)"
         }
-        if let outsideAgentMissing {
-            fix = fix ?? outsideAgentMissing
-            warnings.append("strict Bitbucket jobs wait: \(outsideAgentMissing)")
+        if let outsideRunnerPrerequisiteMissing {
+            fix = fix ?? outsideRunnerPrerequisiteMissing
+            warnings.append("strict Bitbucket jobs wait: \(outsideRunnerPrerequisiteMissing)")
         }
         if required, installed, softnetRunsAsRoot == false {
             warnings.append(
@@ -228,14 +229,22 @@ extension DoctorReportBuilder {
         }
     }
 
-    /// What the runner of an account served from outside the guest lacks on this Mac; nil without such an account.
-    static func outsideAgentMissing(
-        config: KinhinConfig?, agentDirectory: URL = HostRuntime.defaultAgentDir
+    /// What an outside runner account needs on this Mac; nil without a served strict account.
+    static func outsideRunnerPrerequisiteMissing(
+        config: KinhinConfig?, agentDirectory: URL = HostRuntime.defaultAgentDir,
+        served: Set<StepPairing> = StepPairings.served,
+        findExecutable: @escaping @Sendable (_ name: String, _ override: String?) -> String? = {
+            Paths.findExecutable(named: $0, override: $1)
+        }
     ) -> String? {
         guard let config,
-            config.outsideRunnerAccounts.contains(where: { config.strictForgeRefusal(account: $0) == nil })
+            config.outsideRunnerAccounts.contains(where: {
+                config.outsideRunnerRefusal(account: $0, served: served) == nil
+            })
         else { return nil }
-        return LiveOutsideRunners(agentDirectory: agentDirectory).missingAgent()
+        let outside = LiveOutsideRunners(agentDirectory: agentDirectory, findExecutable: findExecutable)
+        return config.outsideRunnersInContainers(served: served)
+            ? outside.missingContainerPrerequisite() : outside.missingAgent()
     }
 
     /// The `strict` accounts whose server cannot limit a runner to one job (`OneJobEnforcement`).

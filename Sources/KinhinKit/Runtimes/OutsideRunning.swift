@@ -62,7 +62,16 @@ struct LiveOutsideRunners: OutsideRunning {
         return nil
     }
 
-    func missingContainerPrerequisite() -> String? { missingAgent() }
+    func missingContainerPrerequisite() -> String? {
+        guard findExecutable("container", nil) != nil else {
+            return Self.missingContainerCLI(path: AppleContainerRuntime.resolvedBinaryPath)
+        }
+        return missingAgent()
+    }
+
+    static func missingContainerCLI(path: String) -> String {
+        "the Apple container CLI is not installed at '\(path)': brew install container && container system start --enable-kernel-install"
+    }
 
     /// The runner package and its JDK, which run on this Mac rather than in the image.
     func missingAgent() -> String? {

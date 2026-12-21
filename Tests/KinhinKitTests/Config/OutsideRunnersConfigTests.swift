@@ -118,15 +118,37 @@ final class OutsideRunnersConfigTests: XCTestCase {
 
     func testTheDoctorNamesTheMissingRunnerAndItsRepair() throws {
         let empty = FileManager.default.temporaryDirectory.appendingPathComponent("no-agent-\(UUID().uuidString)")
-        XCTAssertNil(DoctorReportBuilder.outsideAgentMissing(config: config(isolation: .shared), agentDirectory: empty))
+        XCTAssertNil(
+            DoctorReportBuilder.outsideRunnerPrerequisiteMissing(
+                config: config(isolation: .shared), agentDirectory: empty))
         let missing = try XCTUnwrap(
-            DoctorReportBuilder.outsideAgentMissing(config: config(), agentDirectory: empty))
+            DoctorReportBuilder.outsideRunnerPrerequisiteMissing(config: config(), agentDirectory: empty))
         XCTAssertTrue(missing.contains("kinhin setup repair host-agent"), missing)
         let report = try XCTUnwrap(
             DoctorReportBuilder.securitySection(
-                config: config(), softnetInstalled: true, isMacOSHost: true, outsideAgentMissing: missing))
+                config: config(), softnetInstalled: true, isMacOSHost: true, outsideRunnerPrerequisiteMissing: missing))
         XCTAssertFalse(report.ok)
         XCTAssertEqual(report.fix, missing)
+    }
+
+    func testTheDoctorNamesTheMissingContainerCLIAndRepair() throws {
+        var cfg = config()
+        cfg.container = .init(image: "kinhin-ci")
+        let missing = try XCTUnwrap(
+            DoctorReportBuilder.outsideRunnerPrerequisiteMissing(
+                config: cfg, served: Self.withContainers, findExecutable: { _, _ in nil }))
+        XCTAssertEqual(
+            missing,
+            LiveOutsideRunners.missingContainerCLI(path: AppleContainerRuntime.resolvedBinaryPath))
+        XCTAssertTrue(missing.contains("the Apple container CLI is not installed at"), missing)
+        XCTAssertTrue(missing.contains("brew install container"), missing)
+        XCTAssertTrue(missing.contains("container system start --enable-kernel-install"), missing)
+
+        let report = try XCTUnwrap(
+            DoctorReportBuilder.securitySection(
+                config: cfg, softnetInstalled: true, isMacOSHost: true, outsideRunnerPrerequisiteMissing: missing))
+        XCTAssertEqual(report.fix, missing)
+        XCTAssertTrue(report.warnings.contains("strict Bitbucket jobs wait: \(missing)"))
     }
 
     func testTheHostAgentRepairInstallsTheBitbucketRunner() {
