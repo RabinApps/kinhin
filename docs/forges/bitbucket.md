@@ -145,6 +145,9 @@ second to shut down before Tart forces it off. If noticing and stopping take 5 s
 while it keeps them open. Only the free-space check sees those. If untrusted code runs here, raise `reserve.disk_gb` to
 leave room for that.
 
+A step that writes past the limit and ends before the next look is not stopped: its files stay until the next VM
+starts, when they count again. The hostile tests found this (2026-12-20).
+
 Between VMs nobody watches. The runner's own copies of artifacts and caches count again when the next VM starts.
 
 ### What does not work

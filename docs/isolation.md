@@ -362,7 +362,9 @@ What this leaves open:
 - **It relies on a mode of Atlassian's runner (`macos-tart`) that Atlassian does not document.** Atlassian has announced
   disposable macOS VMs for its runners, but as of March 2026 not released them, so this mode could change or need a paid plan.
 
-Live-tested on 2026-12-20 ([what was tested](forges/bitbucket.md)). No hostile job has been run against it.
+Live-tested on 2026-12-20 ([what was tested](forges/bitbucket.md)). Hostile steps have been run against the part that
+stays on the Mac (the helper, its sandbox and the step VMs) with a stand-in for Atlassian's runner
+([what they try](e2e-testing.md#a-hostile-bitbucket-step-under-strict)); none against Atlassian's runner itself.
 
 ## The isolation setting for CI jobs
 
