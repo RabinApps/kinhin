@@ -4,7 +4,7 @@ How kinhin talks to Azure Pipelines agent pools, and how that compares with Micr
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported on Azure DevOps Services.** Under `isolation: strict` (the default) it has run on apple/container only ([how it works, and what it does not stop](#how-strict-serves-azure-devops)). To scale from zero, the pool needs an offline placeholder agent: set it up first, see [Empty pools](#empty-pools). Azure DevOps Server, several Macs on one pool and real application builds are untested ([what has been tested](#what-has-been-tested)).
+> **Supported on Azure DevOps Services.** Under `isolation: strict` (the default) it has run on apple/container and on Tart macOS and Linux VMs ([how it works, and what it does not stop](#how-strict-serves-azure-devops)). To scale from zero, the pool needs an offline placeholder agent: set it up first, see [Empty pools](#empty-pools). Azure DevOps Server, several Macs on one pool and real application builds are untested ([what has been tested](#what-has-been-tested)).
 
 ## Overview
 
@@ -28,6 +28,16 @@ On 2026-12-18 a real kinhin daemon served a pool on Azure DevOps Services (`Azur
   could not take the second ([how `strict` works here](#how-strict-serves-azure-devops)).
 - Without a placeholder agent, Azure failed the job at once and kinhin started nothing ([Empty pools](#empty-pools)).
 
+On 2026-12-20, under `isolation: strict`, on a Tart macOS VM (macOS 26.6) and a Tart Linux VM (`ghcr.io/cirruslabs/ubuntu`),
+with `min_runners: 0` and an offline placeholder agent the test adds for each job (`LifecycleTests`,
+`TelemetryLifecycleTests`):
+
+- A passing and a failing job each ran in a fresh VM, held until Azure confirmed the agent was disabled, and the VM and
+  its agent were gone afterwards. The failing job did not stop the next one.
+- Telemetry reported each job's result as Azure gave it (success or failure), with its run time. Before this run it
+  reported every Azure job's result as unknown: the pool's request list shows no finished requests, so kinhin now reads
+  the result from the agent's last completed request just before deleting the agent.
+
 In beta 2 (2026-10), one user ran smoke jobs with two concurrent VMs; scale from zero and automatic cleanup worked.
 
 **Not tested:**
@@ -35,7 +45,7 @@ In beta 2 (2026-10), one user ran smoke jobs with two concurrent VMs; scale from
 - Azure DevOps Server (self-hosted).
 - Several Macs on one pool.
 - Real application builds.
-- Tart macOS and Linux VMs, under `strict` or `shared`, since beta 2, and the Docker runtime.
+- Tart VMs under `isolation: shared` since beta 2, and the Docker runtime.
 - A job longer than a few minutes under `strict`.
 - The rest of the project's end-to-end lane for Azure DevOps. The open questions are
   [listed below](#still-to-verify-against-a-live-service).
@@ -50,7 +60,7 @@ Microsoft's OAuth scopes line up: `vso.agentpools` for reading pools, agents and
 
 | | We send | Documented (verified 2026-10-01) |
 |---|---|---|
-| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,161`) | The version **must** be sent on every request. |
+| Version | `api-version=7.0` on every URL (`AzureDevOpsClient.swift:15,165`) | The version **must** be sent on every request. |
 | Current | n/a | 7.1 is the stable reference version in the docs; 7.2 reference pages also exist. |
 
 Which products accept which version (Microsoft's REST API versioning page):

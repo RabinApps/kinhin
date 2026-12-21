@@ -1,5 +1,5 @@
 docs/forges/azuredevops.mdAzureDevOpsClient.swift15static let apiVersion = "7.0"
-docs/forges/azuredevops.mdAzureDevOpsClient.swift161components.queryItems = query + [URLQueryItem(name: "api-version", value: Self.apiVersion)]
+docs/forges/azuredevops.mdAzureDevOpsClient.swift165components.queryItems = query + [URLQueryItem(name: "api-version", value: Self.apiVersion)]
 docs/forges/azuredevops.mdAzureDevOpsClient.swift33func resolvePool() async throws -> AzureDevOpsPool {
 docs/forges/azuredevops.mdAzureDevOpsClient.swift40return pool
 docs/forges/azuredevops.mdAzureDevOpsClient.swift51/// scope pickers.
