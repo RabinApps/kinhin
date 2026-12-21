@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { flattenSidebar, sidebar, type SidebarItem } from '../../site.config.ts'
+import { flattenSidebar, sidebar, staticRoutes, type SidebarItem } from '../../site.config.ts'
 import { releaseStage } from '../../src/lib/release.ts'
 
 /**
@@ -33,6 +33,7 @@ export interface Manifest {
 
 export const manifest: Manifest = JSON.parse(readFileSync(path.join(root, '.generated/manifest.json'), 'utf8'))
 export const pages = manifest.pages
+export { sidebar, flattenSidebar, staticRoutes }
 export const urlOf = (route: string): string => '/' + route
 export const pageOf = (route: string): PageMeta => {
   const p = pages.find((x) => x.route === route)
@@ -42,7 +43,6 @@ export const pageOf = (route: string): PageMeta => {
 /** Every route except the home page. */
 export const docRoutes = pages.filter((p) => p.route !== '').map((p) => p.route)
 export const sidebarLinks = flattenSidebar()
-export { sidebar, flattenSidebar }
 export type { SidebarItem }
 
 /** `0.0.1-beta-7`, from the docs-sync block that follows Version.swift. */

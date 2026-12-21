@@ -1,5 +1,5 @@
 import { desktopOnly, expect, test } from './support/fixtures'
-import { hasSnapshot, manifest, pages, versions } from './support/site'
+import { hasSnapshot, manifest, pages, staticRoutes, versions } from './support/site'
 
 /**
  * SEO fundamentals, and sitemap continuity with the VitePress site this one replaced. Desktop only: nothing here
@@ -23,7 +23,11 @@ test.describe('sitemap', () => {
     expect(xml).toContain('<urlset')
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     expect(new Set(locs).size, 'no duplicates').toBe(locs.length)
-    expect([...locs].sort()).toEqual(pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))).sort())
+    const expected = [
+      ...pages.map((p) => (p.route === '' ? `${ORIGIN}/` : newUrl(p.route))),
+      ...staticRoutes.map((route) => newUrl(route)),
+    ]
+    expect([...locs].sort()).toEqual(expected.sort())
     for (const tag of ['lastmod', 'changefreq', 'priority']) expect(xml, `like VitePress: no <${tag}>`).not.toContain(`<${tag}>`)
     // Exactly one <url> per <loc>.
     expect((xml.match(/<url>/g) ?? []).length).toBe(locs.length)
@@ -33,7 +37,7 @@ test.describe('sitemap', () => {
     const xml = await (await request.get('/sitemap.xml')).text()
     const listed = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]))
     const old = pages.map((p) => oldVitePressUrl(p.route))
-    expect(listed.size).toBe(old.length)
+    expect(listed.size).toBe(old.length + staticRoutes.length)
     for (const url of old) {
       const path = new URL(url).pathname
       const res = await request.get(path, { maxRedirects: 0 })
@@ -45,6 +49,12 @@ test.describe('sitemap', () => {
       const target = new URL(res.headers().location, ORIGIN)
       expect(listed.has(`${ORIGIN}${target.pathname}`), `${url} → ${target.pathname} is in the sitemap`).toBe(true)
     }
+  })
+
+  test('lists the calculator page', async ({ request }) => {
+    const xml = await (await request.get('/sitemap.xml')).text()
+    expect(xml).toContain(`<loc>${newUrl('calculator')}</loc>`)
+    expect((xml.match(/<loc>https:\/\/kinhin\.dev\/calculator<\/loc>/g) ?? []).length).toBe(1)
   })
 
   test('every listed URL answers 200 itself (no redirects, no errors)', async ({ request }) => {

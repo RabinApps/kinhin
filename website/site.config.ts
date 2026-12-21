@@ -30,6 +30,9 @@ export const nav = [
   { text: 'Calculator', link: '/calculator' },
 ]
 
+/** App routes outside the markdown manifest that should be in the sitemap. */
+export const staticRoutes = ['calculator']
+
 export const sidebar: SidebarItem[] = [
   {
     text: 'Get started',
