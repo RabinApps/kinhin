@@ -14,6 +14,10 @@ lanes without touching a production project.
 | `kmp_app` | Kotlin Multiplatform (shared module, androidApp, iosApp) | hand-written Gradle project and XcodeGen for `iosApp` | `iosApp/fastlane/`, `androidApp/fastlane/` |
 | `maui_app` | .NET MAUI (one C# project) | `dotnet new maui` | `ios/fastlane/`, `android/fastlane/` |
 
+One more example is not a fastlane app: [`linux-web-ci`](linux-web-ci/) is a small notes app on PostgreSQL with a
+Playwright end-to-end harness that starts its own database for every run, plus the image recipe and kinhin pool config
+to run it on a Linux container pool. See its [README](linux-web-ci/README.md).
+
 ## Try it
 
 Scaffold an app (existing files are kept, so re-running is safe):
