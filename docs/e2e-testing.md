@@ -1,9 +1,12 @@
 # End-to-end testing
 
-`swift test` runs about 3,400 tests against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...) in about a minute and a half with `--parallel` (warm build) and no VMs
-and no network. That keeps the suite fast, but it can only prove kinhin agrees with its own model of a forge or a
-runner. The end-to-end (e2e) suite in `Tests/E2E` checks the model against the real thing: a real forge in a
-container, a real kinhin daemon, a real runner image, and a job that really runs inside a guest.
+<!-- docs-sync:begin test-count-e2e -->
+`swift test` runs 6840 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+<!-- docs-sync:end test-count-e2e -->
+
+With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its
+own model of a forge or a runner. The end-to-end (e2e) suite in `Tests/E2E` checks the model against the real thing: a
+real forge in a container, a real kinhin daemon, a real runner image, and a job that really runs inside a guest.
 
 [← Back to README](../README.md) · [Contributing](../CONTRIBUTING.md) · [Adding a forge](adding-a-forge.md)
 
