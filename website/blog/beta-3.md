@@ -1,5 +1,5 @@
 ---
-date: "2026-10-24"
+release: v0.0.1-beta-3
 title: "Beta 3: updates that install themselves, restarts that leave your jobs alone, and seven new languages"
 description: The third public beta of kinhin, the mindful CI for your Mac. What is new in beta 3, what has been run, what has not, and where I need your help.
 sidebar: false
@@ -8,7 +8,7 @@ aside: false
 
 # Beta 3: updates that install themselves, restarts that leave your jobs alone, and seven new languages
 
-_Saturday, October 24, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. Nothing idles and nothing is left over. It is free, open source

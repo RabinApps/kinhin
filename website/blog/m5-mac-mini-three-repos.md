@@ -1,5 +1,5 @@
 ---
-date: "2026-12-01"
+release: v0.0.1-beta-8
 title: "Three repos on one M5 Mac mini: macOS VMs, Linux containers, and the runs-on label that stuck my jobs"
 description: A field report from running kinhin on a single M5 Mac mini for three GitHub repositories. How I split work between Tart and Apple container, and why one wrong runs-on label left jobs queued while everything looked healthy.
 sidebar: false
@@ -8,7 +8,7 @@ aside: false
 
 # Three repos on one M5 Mac mini: macOS VMs, Linux containers, and the runs-on label that stuck my jobs
 
-_Tuesday, December 1, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. This post is a field report, not a release: one Mac mini, three

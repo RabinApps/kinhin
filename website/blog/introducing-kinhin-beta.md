@@ -1,5 +1,5 @@
 ---
-date: "2026-10-11"
+release: v0.0.1-beta-1
 title: Introducing the kinhin beta
 description: The first public beta of kinhin, the mindful CI for your Mac. What works today, what doesn't, who should try it now, and how it was tested.
 sidebar: false
@@ -8,7 +8,7 @@ aside: false
 
 # Introducing the kinhin beta
 
-_Sunday, October 11, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. Nothing idles and nothing is left over. It is free, open source

@@ -1,5 +1,5 @@
 ---
-date: "2026-12-21"
+release: v0.0.1-beta-10
 title: "Beta 10: strict isolation by default, scheduled tasks, and Linux support"
 description: The tenth public beta of kinhin, the mindful CI for your Mac and Linux. Jobs are isolated by default, kinhin runs on Linux, scheduled tasks arrive, and three more CI platforms are supported. Read what to check before you upgrade from beta 9.
 sidebar: false
@@ -8,7 +8,7 @@ aside: false
 
 # Beta 10: strict isolation by default, scheduled tasks, and Linux support
 
-_Monday, December 21, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** runs your CI jobs on your own machine. It watches the queue of your forge (the service that hands out CI jobs,
 such as GitHub or GitLab), starts a fresh VM or container for each job, and deletes it afterwards. It is free, open source

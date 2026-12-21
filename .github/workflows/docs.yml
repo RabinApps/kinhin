@@ -112,6 +112,15 @@ jobs:
           npm run typecheck
           npm test
 
+      # Posts not published yet are checked too, so a dead link in one is found now and not by the deploy that
+      # publishes it. The build step below writes the content again, without them.
+      - name: Check the unpublished blog posts
+        working-directory: website
+        env:
+          BLOG_DRAFTS: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run content
+
       # The updater's feed (SUFeedURL points at https://kinhin.dev/appcast.xml). The release workflow signs it
       # into the latest release, so every site build copies that copy in. Before the first signed release there
       # is none, and the site simply goes out without one.

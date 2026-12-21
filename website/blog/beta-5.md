@@ -1,5 +1,5 @@
 ---
-date: "2026-11-03"
+release: v0.0.1-beta-5
 title: "Beta 5: Apple container pools, Docker inside containers, and x86_64 runners"
 description: The fifth public beta of kinhin, the mindful CI for your Mac. What is new in beta 5, what changes when you upgrade, what has been run, what has not, and where I need your help.
 sidebar: false
@@ -8,7 +8,7 @@ aside: false
 
 # Beta 5: Apple container pools, Docker inside containers, and x86_64 runners
 
-_Tuesday, November 3, 2026 · Alex Rabin_
+<!-- byline -->
 
 **kinhin** watches your CI queue and, for each queued job, starts a fresh VM or container on your Apple Silicon Mac,
 registers a one-job runner, lets it run, then deletes it. By default nothing idles and nothing is left over; the exceptions are runners you keep with `min_idle` and the Docker Hub cache described below. It is free, open source

@@ -7,6 +7,7 @@
  *
  * Workers have no runtime filesystem, so all of this happens before `next build`.
  */
+import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +18,7 @@ import { outsideFences, stripVue } from './fences.ts'
 import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
-import { BLOG_LIST_MARKER, blogList, type BlogPost } from './blog.ts'
+import { BLOG_BYLINE_MARKER, BLOG_LIST_MARKER, blogDay, blogList, byline, publication, releaseDays, type BlogPost, type GitHubRelease } from './blog.ts'
 import { drawDiagram } from './diagrams/index.ts'
 import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
@@ -40,14 +41,61 @@ export interface PageMeta {
   headings: Heading2[]
   /** The machine kinhin must run on for this page to apply (platforms.ts). */
   platform?: Platform
-  /** ISO date of a blog post, read from the blog index's list ("October 24, 2026: [Title](/blog/beta-3)"). */
+  /** ISO date of a blog post: its `date`, or the day its `release` was published (blog.ts). */
   date?: string
 }
 
-// A blog post with `draft: true` is neither built nor listed on the blog index, so it is dropped before any route is made.
-const sources = collect(root).filter(
-  ({ src, route }) => !(route.startsWith('blog/') && parseFrontmatter(readFileSync(path.join(root, src), 'utf8')).data.draft === true),
+/**
+ * The day each GitHub release was published. CI must not guess (a failed lookup would take live posts off the site),
+ * so it fails there; elsewhere, offline say, the local tags stand in for the releases.
+ */
+async function releaseDates(): Promise<Map<string, string>> {
+  try {
+    const res = await fetch('https://api.github.com/repos/RabinApps/kinhin/releases?per_page=100', {
+      headers: githubHeaders(),
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return releaseDays((await res.json()) as GitHubRelease[])
+  } catch (e) {
+    if (process.env.CI) throw new Error(`blog: cannot read the GitHub releases that date the posts: ${(e as Error).message}`)
+    console.warn(`blog: cannot read the GitHub releases (${(e as Error).message}); dating posts from the local tags instead`)
+    const refs = execFileSync('git', ['-C', root, 'for-each-ref', 'refs/tags', '--format=%(refname:short) %(creatordate:iso-strict)'], { encoding: 'utf8' })
+    return new Map(refs.split('\n').filter(Boolean).map((l) => l.split(' ')).map(([tag, at]) => [tag, blogDay(new Date(at))]))
+  }
+}
+
+function githubHeaders(): Record<string, string> {
+  return { accept: 'application/vnd.github+json', 'user-agent': 'kinhin-site-build', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) }
+}
+
+// A blog post that is not published yet (blog.ts) is neither built nor listed, so it is dropped before any route is made.
+// BLOG_DRAFTS=1 keeps those posts, to preview them and to check their links before they go live.
+const showDrafts = process.env.BLOG_DRAFTS === '1'
+const collected = collect(root)
+const frontmatter = new Map(
+  collected.filter((s) => s.route.startsWith('blog/')).map((s) => [s.route, parseFrontmatter(readFileSync(path.join(root, s.src), 'utf8')).data]),
 )
+const releases = [...frontmatter.values()].some((d) => d.release !== undefined) ? await releaseDates() : new Map<string, string>()
+const today = blogDay(new Date())
+const errors: string[] = []
+const postDate = new Map<string, string>()
+const hidden = new Set<string>()
+for (const { src, route } of collected) {
+  const data = frontmatter.get(route)
+  if (!data) continue
+  const p = publication(data, today, releases)
+  if (p.error !== undefined) {
+    errors.push(`${src}: a blog post ${p.error}`)
+    continue
+  }
+  if (p.date) postDate.set(route, p.date)
+  if (p.waiting && !showDrafts) {
+    hidden.add(route)
+    console.log(`blog: ${route} is not published: ${p.waiting}`)
+  }
+}
+const sources = collected.filter((s) => !hidden.has(s.route))
 const routes = new Map(sources.map((s) => [s.src, s.route]))
 const routeSet = new Set(sources.map((s) => '/' + s.route))
 const ctx: LinkContext = { root, routes, ref, origin: siteURL }
@@ -160,25 +208,19 @@ mkdirSync(path.join(out, 'pages'), { recursive: true })
 mkdirSync(path.join(out, 'md'), { recursive: true })
 rmSync(path.join(publicDir, '_docs'), { recursive: true, force: true })
 
-const errors: string[] = []
-
-// The blog index lists its posts from their own frontmatter (title, description and date), newest first.
+// The blog index lists its posts from their own frontmatter (title and description) and their date, newest first.
 const blogPosts: BlogPost[] = []
-const postDate = new Map<string, string>()
 for (const { src, route } of sources) {
-  if (!route.startsWith('blog/')) continue
-  const { data } = parseFrontmatter(readFileSync(path.join(root, src), 'utf8'))
+  const data = frontmatter.get(route)
+  if (!data) continue
   const post: BlogPost = {
     slug: route.slice('blog/'.length),
     title: String(data.title ?? ''),
     description: String(data.description ?? ''),
-    date: String(data.date ?? ''),
+    date: postDate.get(route) ?? today,
   }
-  if (!post.title || !post.description || !/^\d{4}-\d{2}-\d{2}$/.test(post.date)) {
-    errors.push(`${src}: a blog post needs a title, a description and a date written as "YYYY-MM-DD" in quotes`)
-  }
+  if (!post.title || !post.description) errors.push(`${src}: a blog post needs a title and a description`)
   blogPosts.push(post)
-  postDate.set(route, post.date)
 }
 /** `[text](/page#anchor)` links, checked against the rendered headings once every page is built. */
 const anchorLinks: { from: string; route: string; id: string }[] = []
@@ -197,6 +239,7 @@ for (const { src, route } of sources) {
     if (!content.includes(BLOG_LIST_MARKER)) errors.push(`${src}: no ${BLOG_LIST_MARKER} marker where the list of posts goes`)
     content = content.replace(BLOG_LIST_MARKER, blogList(blogPosts))
   }
+  if (frontmatter.has(route)) content = content.replace(BLOG_BYLINE_MARKER, byline(postDate.get(route)))
   if (route === '') {
     home = { ...data, ...parseHome(content, data) }
     // The home page is composed in React; its markdown copy is built from the same data below.
@@ -345,7 +388,7 @@ async function stargazers(): Promise<number | null> {
   if (snapshot) return null
   try {
     const res = await fetch('https://api.github.com/repos/RabinApps/kinhin', {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'kinhin-site-build', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
+      headers: githubHeaders(),
       signal: AbortSignal.timeout(8000),
     })
     const n = res.ok ? ((await res.json()) as { stargazers_count?: number }).stargazers_count : undefined

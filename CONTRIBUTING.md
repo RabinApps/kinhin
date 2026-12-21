@@ -332,6 +332,25 @@ Test it yourself: `E2E_BASE_URL=https://dev.kinhin.dev E2E_EXPECT_ACCESS=1 CF_AC
 runs the whole browser suite through Access (the access spec checks that anonymous requests are refused). To exercise the Worker's own check
 locally: `npx wrangler dev --env dev --var ACCESS_TEAM_DOMAIN:team.example.com --var ACCESS_AUD:test` should answer 403 to every page.
 
+## Blog posts
+
+A post is `website/blog/<slug>.md` with a `title`, a `description` and one of these in its frontmatter:
+
+- `release: v0.0.1-beta-10`: the post is left out of the site until GitHub publishes that release, and is dated the day
+  it was published.
+- `date: "2026-12-21"`: the post is left out until that day. `.github/workflows/blog-schedule.yml` deploys the site on
+  the morning it comes due.
+
+`draft: true` leaves a post out whatever its date. Days are counted in America/Denver. Write `<!-- byline -->` on the
+line under the title instead of typing the date.
+
+An unpublished post can be merged to `main` ahead of time. Nothing may link to it from a published page, or the build
+fails on the dead link. To read it first:
+
+```sh
+cd website && BLOG_DRAFTS=1 npm run content && npx next dev
+```
+
 ## Website tests
 
 `website/e2e/` is a Playwright suite that drives the built site as a user, a search engine and an agent meet it. It serves
