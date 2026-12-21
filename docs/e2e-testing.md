@@ -1,7 +1,7 @@
 # End-to-end testing
 
 <!-- docs-sync:begin test-count-e2e -->
-`swift test` runs 6900 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+`swift test` runs 6903 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
 <!-- docs-sync:end test-count-e2e -->
 
 With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its
@@ -291,9 +291,12 @@ recovery checks with the helper's Linux guest preparation in a fresh Linux Tart 
 
 **`BitbucketStrictContainerTests`** (the same variables and Apple container; **not run**): `isolation: strict` with each
 step in a fresh Apple container. The lane uses the baked Linux image's `zsh`, `rsync`, `git` and `sudo`, sets
-`KINHIN_OUTSIDE_CONTAINER_STEPS=1` for the debug daemon, and checks two steps back to back in different kernels, a failing
-step and recovery, and no container left. Its hostile test checks links to a Mac canary, the mounts and shared folders a
-step can see, and a tampered `/etc/zshenv` in the next step.
+`KINHIN_OUTSIDE_CONTAINER_STEPS=1` for the debug daemon, and checks two steps back to back in different kernels, the
+guest shell, tools and working folder, step variables, strict capabilities and kernel limits, DNS, blocked Mac
+connections, a failing step and recovery, and no container or network left. Its hostile test checks links to a Mac canary
+from `build` and `tmp`, FIFOs, device and setuid attempts, mount and user-namespace refusal, the mounts and shared folders
+a step can see, and a tampered `/etc/zshenv` and `/etc/zsh/zshenv` in the next step. A third test checks that lane
+teardown removes the helper and sandbox.
 
 **`BitbucketTartRunnerTests`** (same variables, `KINHIN_E2E_BITBUCKET_RUNNER_DIR` and `KINHIN_E2E_TART_BASE`): an
 experiment. Atlassian's runner has a `macos-tart` mode that Atlassian does not document: the runner stays on the
