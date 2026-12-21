@@ -4,7 +4,8 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-/// What a step may use of the Mac's disk, and how the VM of one that uses more ends.
+/// The watch over this Mac's disk while a step runs, how the VM of a step that must end ends, and what a step that
+/// filled its disk is told. The disk itself is faked here; `OutsideRunnerVolumeTests` has a real one.
 /// Free functions: Swift 6.3 on Linux cannot check a `Task` that calls a static member of the test class.
 fileprivate func askVM(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> String {
     let output = CollectedOutput()
@@ -27,6 +28,8 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
     private var tart: FakeTart!
     private var ssh: FakeSSH!
     private let free = Locked<Int64>(100 << 30)
+    /// What is left on the instance's disk: nil when it is not mounted, below 0 when it cannot be read.
+    private let left = Locked<Int64?>(1 << 30)
     /// How often free space was asked for: it stops with the watch.
     private let looks = Locked(0)
 
@@ -45,16 +48,20 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
 
     override func tearDown() { scratch?.remove() }
 
-    private func makeVM(entries: Int = 10_000) -> OutsideRunnerVM {
-        let (ssh, free, looks) = (ssh!, free, looks)
+    private func makeVM() -> OutsideRunnerVM {
+        let (ssh, free, left, looks) = (ssh!, free, left, looks)
         var disk = OutsideRunnerDiskLimit(
-            folder: scratch.layout.root, use: .init(bytes: Self.limit, entries: entries), floor: 10 << 30)
+            folder: scratch.layout.root, volume: scratch.layout.volume, limit: Self.limit, floor: 10 << 30)
         disk.pause = .milliseconds(5)
-        disk.spacePause = .milliseconds(5)
         disk.freeSpace = { _ in
             looks.withLock { $0 += 1 }
             let bytes = free.withLock { $0 }
             if bytes < 0 { throw POSIXError(.EIO) }
+            return bytes
+        }
+        disk.volumeSpace = { _, _ in
+            let bytes = left.withLock { $0 }
+            if let bytes, bytes < 0 { throw POSIXError(.EIO) }
             return bytes
         }
         return OutsideRunnerVM(
@@ -101,14 +108,17 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         return message
     }
 
-    func testAStepOverTheLimitIsStoppedOnceAndTheNextOneRuns() async throws {
+    /// Without its disk, the step's folders would be on this Mac's own.
+    func testAStepWhoseDiskIsGoneIsStoppedOnceAndTheNextOneRuns() async throws {
         let vm = makeVM()
         var stops = 0
         let message = try await stepStopped(vm, "a") {
             stops = tart.stopCalls.count
-            try write(2 * Self.limit, to: "big")
+            try write(1024, to: "file")
+            left.withLock { $0 = nil }
         }
-        XCTAssertTrue(message.contains("over the limit of 0.0 GB (vm.disk_gb)"), message)
+        XCTAssertTrue(
+            message.contains("stopped, because the step's disk of 0.0 GB (vm.disk_gb) is no longer mounted"), message)
         // All done before the runner hears of it: it would go on with the files and make the next step's folders.
         XCTAssertEqual(tart.stopCalls.count, stops + 1)
         XCTAssertEqual(tart.forceStopCalls, [scratch.spec.id], "no time to go on writing")
@@ -127,6 +137,7 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         try await askVM(vm, .delete(names: ["a"]))
         XCTAssertEqual(tart.stopCalls.count, stops + 1)
 
+        left.withLock { $0 = 1 << 30 }
         try scratch.makeStepFolders()
         let ip = try await start(vm, "b")
         try await askVM(vm, .ssh(ip: ip, command: "true"))
@@ -136,7 +147,17 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         try await assertWatchEnded()
     }
 
-    func testAStepUnderTheLimitIsLeftAlone() async throws {
+    func testNoVMStartsWithoutTheDisk() async throws {
+        let vm = makeVM()
+        left.withLock { $0 = nil }
+        try await askVM(vm, .clone(name: "a"))
+        try await askVM(vm, .run(name: "a", shares: [scratch.share("build")]))
+        let refused = await failureOf(vm, .ip(name: "a"))
+        XCTAssertTrue(refused.contains("is no longer mounted"), refused)
+        XCTAssertEqual(tart.runCalls.count, 0)
+    }
+
+    func testAStepWithRoomIsLeftAlone() async throws {
         let vm = makeVM()
         let ip = try await start(vm, "a")
         try write(Self.limit / 2, to: "file")
@@ -149,11 +170,40 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         try await assertWatchEnded()
     }
 
-    func testTheCloneOfAStepOverTheLimitLeavesNoBuild() async throws {
+    /// The guest only saw "No space left on device"; the runner's log says which limit that was. A command that
+    /// succeeded, or failed with room left, is told nothing.
+    func testACommandThatFailedOnAFullDiskIsToldTheLimit() async throws {
+        let vm = makeVM()
+        let ip = try await start(vm, "a")
+        func stderr(exit: Int32) async throws -> String {
+            ssh.pinnedResult = ShellResult(exitCode: exit, stdout: "", stderr: "dd: fill: No space left on device\n")
+            let output = CollectedOutput()
+            let status = try await vm.perform(.ssh(ip: ip, command: "dd"), output: output)
+            XCTAssertEqual(status, exit)
+            return String(decoding: output.stderr, as: UTF8.self)
+        }
+        let roomy = try await stderr(exit: 1)
+        XCTAssertFalse(roomy.contains("kinhin:"), roomy)
+        left.withLock { $0 = 34 << 20 }
+        let full = try await stderr(exit: 1)
+        XCTAssertTrue(full.hasPrefix("dd: fill: No space left on device\n"), full)
+        XCTAssertTrue(
+            full.hasSuffix(
+                "kinhin: the step's folders on this Mac are full: together they hold at most 0.0 GB (vm.disk_gb)\n"),
+            full)
+        let succeeded = try await stderr(exit: 0)
+        XCTAssertFalse(succeeded.contains("kinhin:"), succeeded)
+        // A full disk ends no step: it fails by itself, and cannot grow.
+        XCTAssertNotNil(tart.vms[scratch.spec.id])
+        ssh.pinnedResult = nil
+        await vm.removeEverything()
+    }
+
+    func testTheCloneOfAStoppedStepLeavesNoBuild() async throws {
         let vm = makeVM()
         try await askVM(vm, .list)
         for name in ["u_clone", "u_build"] { try await askVM(vm, .clone(name: name)) }
-        let message = try await stepStopped(vm, "u_clone") { try write(2 * Self.limit, to: "big") }
+        let message = try await stepStopped(vm, "u_clone") { free.withLock { $0 = 1 << 30 } }
         try await askVM(vm, .delete(names: ["u_clone"]))
         let build = await failureOf(vm, .run(name: "u_build", shares: []))
         XCTAssertEqual(build, message)
@@ -181,16 +231,18 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
     }
 
     func testWhatCannotBeMeasuredStopsTheStep() async throws {
-        let vm = makeVM()
-        let message = try await stepStopped(vm, "a") { free.withLock { $0 = -1 } }
-        XCTAssertTrue(message.contains("cannot be measured"), message)
-        XCTAssertNil(tart.vms[scratch.spec.id])
-    }
-
-    func testTooManyFilesStopTheStep() async throws {
-        let vm = makeVM(entries: 100)
-        let message = try await stepStopped(vm, "a") { for index in 0..<100 { try write(0, to: "\(index)") } }
-        XCTAssertTrue(message.contains("more files on this Mac than the limit of 100"), message)
+        let (free, left) = (free, left)
+        let breaks: [@Sendable () -> Void] = [{ free.withLock { $0 = -1 } }, { left.withLock { $0 = -1 } }]
+        for breakIt in breaks {
+            let vm = makeVM()
+            let message = try await stepStopped(vm, "a") { breakIt() }
+            XCTAssertTrue(message.contains("cannot be measured"), message)
+            XCTAssertNil(tart.vms[scratch.spec.id])
+            free.withLock { $0 = 100 << 30 }
+            left.withLock { $0 = 1 << 30 }
+            await vm.close()
+            try scratch.makeStepFolders()
+        }
     }
 
     /// Files that resist deletion must not stay on the disk either.
@@ -199,8 +251,9 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let message = try await stepStopped(vm, "a") {
             let closed = build.appendingPathComponent("closed")
             try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: false)
-            try write(2 * Self.limit, to: "closed/big")
+            try write(1024, to: "closed/file")
             XCTAssertEqual(chmod(closed.path, 0), 0)
+            free.withLock { $0 = 1 << 30 }
         }
         XCTAssertTrue(message.contains("stopped, because"), message)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: build.path), [])
@@ -210,20 +263,22 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
         let vm = makeVM()
         _ = try await stepStopped(vm, "a") {
             tart.failNext("delete", stderr: "busy")
-            try write(2 * Self.limit, to: "big")
+            free.withLock { $0 = 1 << 30 }
         }
         XCTAssertNil(tart.vms[scratch.spec.id])
     }
 
     /// The runner may be making the next step's folders by then.
-    func testALimitPassedWhileTheVMIsDeletedTouchesNoFiles() async throws {
+    func testLowSpaceWhileTheVMIsDeletedTouchesNoFiles() async throws {
         let vm = makeVM()
         _ = try await start(vm, "a")
         tart.blockNextStop()
         let deleted = Task { try await askVM(vm, .delete(names: ["a"])) }
         await tart.waitUntilStopParked()
-        try write(2 * Self.limit, to: "big")
+        try write(1024, to: "big")
+        free.withLock { $0 = 1 << 30 }
         try await assertWatchEnded()
+        free.withLock { $0 = 100 << 30 }
         tart.releaseStop()
         _ = try await deleted.value
         try scratch.makeStepFolders()
@@ -247,12 +302,14 @@ final class OutsideRunnerDiskLimitTests: XCTestCase {
             defer { scratch.remove() }
             var spec = scratch.spec
             spec.reserveDiskGB = reserve
-            return OutsideRunnerDiskLimit(spec, folder: scratch.layout.root)
+            let limit = OutsideRunnerDiskLimit(spec, layout: scratch.layout)
+            XCTAssertEqual([limit.folder, limit.volume], [scratch.layout.root, scratch.layout.volume])
+            return limit
         }
         let set = try limit(120, 25)
-        XCTAssertEqual([set.use.bytes, set.floor], [120 << 30, 25 << 30])
+        XCTAssertEqual([set.limit, set.floor], [120 << 30, 25 << 30])
         let unset = try limit(nil, nil)
-        XCTAssertEqual([unset.use.bytes, unset.floor], [50 << 30, 10 << 30])
+        XCTAssertEqual([unset.limit, unset.floor], [50 << 30, 10 << 30])
         XCTAssertGreaterThan(try OutsideRunnerDiskLimit.free(at: scratch.layout.root), 0)
     }
 }

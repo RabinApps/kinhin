@@ -7,7 +7,8 @@ import Foundation
 #endif
 
 /// The files of one outside runner's directory. The sandboxed runner may write `work` and `temporary` only, and may not
-/// read the spec, the state or either log.
+/// read the spec, the state or either log. Everything a guest or the runner can write is on the instance's own disk,
+/// mounted at `volume` (`OutsideRunnerVolume`).
 struct OutsideRunnerLayout: Sendable, Equatable {
     /// `realpath`ed: Seatbelt compares resolved paths.
     let root: URL
@@ -21,8 +22,11 @@ struct OutsideRunnerLayout: Sendable, Equatable {
     var helperLog: URL { root.appendingPathComponent("helper.log") }
     var profile: URL { root.appendingPathComponent("runner.sb") }
     var logback: URL { root.appendingPathComponent("logback.xml") }
-    var work: URL { root.appendingPathComponent("work", isDirectory: true) }
-    var temporary: URL { root.appendingPathComponent("tmp", isDirectory: true) }
+    /// Where the instance's disk is mounted; `image` is that disk.
+    var volume: URL { root.appendingPathComponent("disk", isDirectory: true) }
+    var image: URL { root.appendingPathComponent("disk.sparseimage") }
+    var work: URL { volume.appendingPathComponent("work", isDirectory: true) }
+    var temporary: URL { volume.appendingPathComponent("tmp", isDirectory: true) }
     /// Empty, and not writable by the runner.
     var home: URL { root.appendingPathComponent("home", isDirectory: true) }
     var shims: URL { root.appendingPathComponent("shims", isDirectory: true) }
@@ -31,9 +35,10 @@ struct OutsideRunnerLayout: Sendable, Equatable {
     /// A FIFO Java reads its secret from; gone once it has.
     var secretArguments: URL { control.appendingPathComponent("arguments") }
     /// The copy of the runner's `tmp` folder that the guest gets (`OutsideRunnerShares`).
-    var guestTemporary: URL { root.appendingPathComponent("guest-tmp", isDirectory: true) }
-    /// Where a step's folders go to be deleted: out of the reach of the runner, which could put a link in the way.
-    var discarded: URL { root.appendingPathComponent("discarded", isDirectory: true) }
+    var guestTemporary: URL { volume.appendingPathComponent("guest-tmp", isDirectory: true) }
+    /// Where a step's folders go to be deleted: out of the reach of the runner, which could put a link in the way. On
+    /// the same disk as `work`, since they are moved there.
+    var discarded: URL { volume.appendingPathComponent("discarded", isDirectory: true) }
     /// What `OutsideRunnerReaper` tells this runner's processes by: they may read the first and not the second.
     var insideMarker: URL { root.appendingPathComponent("inside-marker") }
     var outsideMarker: URL { root.appendingPathComponent("outside-marker") }
@@ -42,7 +47,8 @@ struct OutsideRunnerLayout: Sendable, Equatable {
     /// kinhin's support folder is below "Application Support". Being short, it also fits a socket address.
     let link: URL
 
-    var linkedWork: URL { link.appendingPathComponent("work", isDirectory: true) }
+    var linkedWork: URL { link.appendingPathComponent("disk/work", isDirectory: true) }
+    var linkedTemporary: URL { link.appendingPathComponent("disk/tmp", isDirectory: true) }
 
     init(directory: URL) throws {
         guard let root = Self.resolved(directory) else {

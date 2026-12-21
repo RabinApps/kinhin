@@ -168,9 +168,11 @@ final class OutsideRunnerControlTests: XCTestCase {
         let helper = try XCTUnwrap(OutsideRunnerState.read(scratch.layout)).helper
         XCTAssertNotEqual(getsid(helper.pid), getsid(0), "shares this process's session")
         XCTAssertGreaterThanOrEqual(helper.session.count, 2)
+        try assertOnItsOwnDisk()
         await OutsideRunner.stop(id: id, in: scratch.base)
         XCTAssertFalse(helper.isAlive)
         XCTAssertEqual(helper.session, [])
+        try await assertNoDisk()
         XCTAssertFalse(OutsideRunner.isRunning(id: id, in: scratch.base))
         XCTAssertTrue(FileManager.default.fileExists(atPath: scratch.layout.spec.path), "the folder is the caller's")
         // Safe to repeat, and for one that never was.
@@ -186,8 +188,35 @@ final class OutsideRunnerControlTests: XCTestCase {
         try await waitUntil { !helper.isAlive }
         XCTAssertFalse(OutsideRunner.isRunning(id: id, in: scratch.base))
         XCTAssertFalse(helper.session.isEmpty, "positive control: the runner goes on")
+        try assertOnItsOwnDisk()
         await OutsideRunner.stop(id: id, in: scratch.base)
         XCTAssertEqual(helper.session, [])
+        try await assertNoDisk()
+        // And the instance's directory goes, which it would not through a mounted disk.
+        try await LiveOutsideRunners(base: scratch.base).removeDirectory(id: id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.layout.root.path))
+    }
+
+    /// The folders the runner and a guest can write to are on the instance's own disk, of `vm.disk_gb`.
+    private func assertOnItsOwnDisk(line: UInt = #line) throws {
+        let layout = scratch.layout
+        let left = try XCTUnwrap(
+            try OutsideRunnerVolume.available(at: layout.volume, below: layout.root), "no disk mounted", line: line)
+        XCTAssertGreaterThan(left, 40 << 30, line: line)
+        XCTAssertLessThanOrEqual(left, 50 << 30, line: line)
+        var disk = stat()
+        var work = stat()
+        XCTAssertEqual(stat(layout.volume.path, &disk), 0, line: line)
+        XCTAssertEqual(stat(layout.work.path, &work), 0, line: line)
+        XCTAssertEqual(disk.st_dev, work.st_dev, line: line)
+    }
+
+    private func assertNoDisk(line: UInt = #line) async throws {
+        let layout = scratch.layout
+        XCTAssertNil(try OutsideRunnerVolume.available(at: layout.volume, below: layout.root), line: line)
+        let attached = try await OutsideRunnerVolume(layout: layout).attachments()
+        XCTAssertEqual(attached, [], line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: layout.image.path), line: line)
     }
 
     func testARunnerThatEndsAtOnceFailsTheStartWithoutTheSecret() async throws {

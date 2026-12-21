@@ -3,11 +3,28 @@ import Foundation
 /// Removing what a run left behind. A task decides the flags, modes and ACLs of the files it leaves, and an immutable
 /// file, a closed directory or one that denies deleting must not keep them on disk or in the way of the next attempt.
 enum RunDirectory {
-    /// Removes `url` and all below it; nothing when there is nothing there. Links are removed, never followed.
+    /// Removes `url` and all below it; nothing when there is nothing there. Links are removed, never followed. Refuses,
+    /// and removes nothing, when `url` or a folder below it has a volume mounted on it: removing would delete what is on
+    /// that volume, and its mount point would stay all the same.
     static func remove(_ url: URL) throws {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return }
-        unlock(url.path)
+        var parent = stat()
+        var mounts: [String] = []
+        // The folder it is in, followed: `/tmp` is a link on another volume than the folder it leads to.
+        if stat(url.deletingLastPathComponent().path, &parent) == 0, parent.st_dev != info.st_dev {
+            mounts = [url.path]
+        } else {
+            unlock(url.path, on: info.st_dev, mounts: &mounts)
+        }
+        guard mounts.isEmpty else {
+            throw CocoaError(
+                .fileWriteNoPermission,
+                userInfo: [
+                    NSFilePathErrorKey: url.path,
+                    NSLocalizedDescriptionKey: "\(url.path) cannot be removed: a volume is mounted at \(mounts[0])",
+                ])
+        }
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
@@ -45,13 +62,20 @@ enum RunDirectory {
     }
 
     /// Clears the immutable and append-only flags and the ACLs below `path` and gives the owner back each directory. Best
-    /// effort: the removal that follows reports what is still in the way.
-    private static func unlock(_ path: String) {
+    /// effort: the removal that follows reports what is still in the way. A folder on another volume than `device` is
+    /// added to `mounts` and left as it is.
+    private static func unlock(_ path: String, on device: dev_t, mounts: inout [String]) {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return }
+        guard info.st_dev == device else {
+            mounts.append(path)
+            return
+        }
         unlockItem(path)
-        guard isFolder(path) else { return }
+        guard info.st_mode & S_IFMT == S_IFDIR else { return }
         // An unreadable directory is left for the removal to report.
         for name in (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [] {
-            unlock(path + "/" + name)
+            unlock(path + "/" + name, on: device, mounts: &mounts)
         }
     }
 

@@ -56,7 +56,22 @@ import Foundation
             let relay = try OutsideRunnerTunnel(vm: spec.id)
             // After the runner has ended, so that it can still tell Bitbucket.
             defer { relay.close() }
-            let sandbox = try prepareFiles(relayPort: relay.port)
+            let volume = OutsideRunnerVolume(layout: layout)
+            do {
+                try await serve(relay: relay, volume: volume, own: own, state: &state, asked: asked)
+            } catch {
+                await remove(volume)
+                throw error
+            }
+            await remove(volume)
+        }
+
+        /// Starts the runner on its own disk and serves it until it ends or the helper is told to.
+        private func serve(
+            relay: OutsideRunnerTunnel, volume: OutsideRunnerVolume, own: OutsideRunnerProcess,
+            state: inout OutsideRunnerState, asked: OneShotSignal
+        ) async throws {
+            let sandbox = try await prepareFiles(relayPort: relay.port, volume: volume)
             let vm = OutsideRunnerVM(
                 spec: spec, shares: OutsideRunnerShares(layout: layout, runnerFolder: credential.folder),
                 tools: try tools())
@@ -94,6 +109,13 @@ import Foundation
             await own.endSession()
         }
 
+        /// After everything that could have a file open on it has ended.
+        private func remove(_ volume: OutsideRunnerVolume) async {
+            await bestEffortAsync(spec.id, "removing the runner's disk") {
+                try await withoutCancellation { try await volume.remove() }
+            }
+        }
+
         private var isStopped: Bool { FileManager.default.fileExists(atPath: layout.stopped.path) }
 
         /// True when `runner` came first.
@@ -113,14 +135,14 @@ import Foundation
             return byItself.withLock { $0 }
         }
 
-        private func prepareFiles(relayPort: UInt16) throws -> OutsideRunnerSandbox {
+        private func prepareFiles(relayPort: UInt16, volume: OutsideRunnerVolume) async throws -> OutsideRunnerSandbox {
             guard let program = OutsideRunnerLayout.resolved(URL(fileURLWithPath: spec.program, isDirectory: true))
             else { throw TartError.outsideRunnerUnavailable(vm: spec.id, reason: "the Bitbucket runner is missing") }
-            // A start after a stop finds the last runner's files.
-            for old in [layout.work, layout.temporary, layout.home, layout.control, layout.guestTemporary] {
+            // A start after a stop finds the last runner's files. The new disk is empty.
+            for old in [layout.home, layout.control] {
                 try RunDirectory.remove(old)
             }
-            try RunDirectory.remove(layout.discarded)
+            try await volume.create(bytes: OutsideRunnerDiskLimit(spec, layout: layout).limit)
             let sandbox = OutsideRunnerSandbox(
                 layout: layout, program: program, runnerFolder: credential.folder, relayPort: relayPort)
             let logs = layout.root.appendingPathComponent(runner, isDirectory: true)
@@ -148,7 +170,7 @@ import Foundation
                     relay.requireHostKeyPin(vm: spec.id)
                     return relay
                 },
-                disk: OutsideRunnerDiskLimit(spec, folder: layout.root), sweep: { try await sweep() })
+                disk: OutsideRunnerDiskLimit(spec, layout: layout), sweep: { try await sweep() })
         }
 
         /// Runs in the runner's own sandbox, so that no link in there can lead the removal astray. What the runner keeps

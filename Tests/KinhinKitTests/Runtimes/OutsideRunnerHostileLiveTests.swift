@@ -204,7 +204,7 @@ final class OutsideRunnerHostileLiveTests: XCTestCase {
             "tart clone \(image) u1_build && boot u1_build tmp build artifact cache ssh || exit 1")
         XCTAssertEqual(booted.status, 0, booted.output)
         let before = try await Self.residentKB(helper)
-        let diskBefore = OutsideRunnerDiskUse(bytes: 1 << 40).measure(scratch.layout.root)
+        let diskBefore = try await Self.bytesOnTheMac(scratch.layout.root)
         let peak = Locked(before)
         let sampler = Task {
             while !Task.isCancelled {
@@ -224,11 +224,9 @@ final class OutsideRunnerHostileLiveTests: XCTestCase {
             output.output.contains("75000000\n"), "positive control: all of it went through: \(output.output)")
         XCTAssertTrue(output.output.contains("guest exit 0"), output.output)
         XCTAssertLessThan(peak.withLock { $0 } - before, 100_000, "the helper kept the output in memory")
-        let diskAfter = OutsideRunnerDiskUse(bytes: 1 << 40).measure(scratch.layout.root)
+        let diskAfter = try await Self.bytesOnTheMac(scratch.layout.root)
         print("instance folder before \(diskBefore), after \(diskAfter)")
-        if case .within(bytes: let used) = diskAfter, case .within(bytes: let earlier) = diskBefore {
-            XCTAssertLessThan(used - earlier, 20 << 20, "the output reached the disk")
-        }
+        XCTAssertLessThan(diskAfter - diskBefore, 20 << 20, "the output reached the disk")
         XCTAssertTrue(OutsideRunner.isRunning(id: scratch.spec.id, in: scratch.base))
     }
 
@@ -279,40 +277,77 @@ final class OutsideRunnerHostileLiveTests: XCTestCase {
         print("the VM was \(status) \(ContinuousClock.now - stopped) after stop returned")
         XCTAssertNotEqual(status, "running", "the VM runs on")
         XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.layout.link.path))
+        // The disk the killed helper left mounted is gone with it.
+        let attached = try await OutsideRunnerVolume(layout: scratch.layout).attachments()
+        XCTAssertEqual(attached, [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.layout.image.path))
     }
 
-    /// A guest that writes more into its folders than `vm.disk_gb` (1 GB here) has its step ended, its VM deleted and
-    /// its folders emptied, while the runner goes on. The limit is a watch: a step that wrote this much and ended within
-    /// one look (about 2 s) would leave its files for the runner to delete, so this one stays a while.
-    func testAStepThatFillsTheDiskIsEnded() async throws {
+    /// A guest that writes more into its folders than `vm.disk_gb` (1 GB here), as fast as it can and from four writers
+    /// at once, and ends at once: its writes fail, the step is told the limit, and no more than that reaches this Mac's
+    /// disk. The runner goes on with the next step.
+    func testAStepCannotPutMoreThanItsLimitOnTheMac() async throws {
         try await begin(diskGB: 1)
         let scratch = try XCTUnwrap(scratch)
+        let before = try await Self.bytesOnTheMac(scratch.layout.root)
         try await renewFolders()
+        let shared = "/Volumes/My Shared Files/build"
         let step = try await runner(
             """
             tart clone \(image) u1_build && boot u1_build tmp build artifact cache ssh || exit 1
-            guest 'dd if=/dev/zero of="/Volumes/My Shared Files/build/fill" bs=1048576 count=1800 2>&1 | tail -1; sleep 30'
+            guest 'dd if=/dev/zero of="\(shared)/fill" bs=1048576 count=1800 2>/tmp/dd; s=$?; cat /tmp/dd; exit $s'
             echo "fill exit $?"
-            tart ip u1_build --wait 30
-            echo "ip exit $?"
+            guest 'for i in 1 2 3 4; do dd if=/dev/zero of="\(shared)/f$i" bs=4194304 count=200 2>/dev/null & done; wait'
+            echo "four writers done"
             end u1_build
             """)
         print(step.output)
+        let after = try await Self.bytesOnTheMac(scratch.layout.root)
+        let image = try Self.allocated(scratch.layout.image)
+        print("on this Mac: \(before) bytes before the step, \(after) after it; the instance's disk takes \(image)")
+        XCTAssertEqual(step.status, 0, step.output)
+        XCTAssertTrue(step.output.contains("No space left on device"), step.output)
         XCTAssertFalse(step.output.contains("fill exit 0"), step.output)
-        XCTAssertTrue(step.output.contains("stopped, because the step's files take at least"), step.output)
-        XCTAssertFalse(step.output.contains("ip exit 0"), step.output)
+        XCTAssertTrue(
+            step.output.contains(
+                "kinhin: the step's folders on this Mac are full: together they hold at most 1.0 GB (vm.disk_gb)"),
+            step.output)
+        XCTAssertTrue(step.output.contains("four writers done"), step.output)
+        XCTAssertLessThanOrEqual(image, 1 << 30)
+        // The logs of the runner and the helper are outside the disk, and kept small. (Before the step, the directory
+        // holds the shims' copy of kinhin, which takes no space on APFS but counts here.)
+        XCTAssertLessThan(after - before, (1 << 30) + (16 << 20), "more than the limit reached this Mac's disk")
         let left = try await tart.list().contains { $0.name == scratch.spec.id }
         XCTAssertFalse(left, "the VM is left")
-        let build = scratch.shares.runnerWork.appendingPathComponent("build")
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: build.path), [])
-        if case .within(bytes: let used) = OutsideRunnerDiskUse(bytes: 1 << 40).measure(scratch.layout.root) {
-            XCTAssertLessThan(used, 200 << 20, "the step's files are left")
-        }
         XCTAssertTrue(OutsideRunner.isRunning(id: scratch.spec.id, in: scratch.base))
-        // The runner can go on with the next step.
+
+        // The runner can go on with the next step, on the disk the last one filled.
         try await renewFolders()
-        let next = try await runner("tart clone \(image) u2_build")
+        let next = try await runner(
+            """
+            tart clone \(image) u2_build && boot u2_build tmp build artifact cache ssh || exit 1
+            guest 'echo next > "\(shared)/next" && cat "\(shared)/next"'
+            end u2_build
+            """)
         XCTAssertEqual(next.status, 0, next.output)
+        XCTAssertTrue(next.output.contains("next"), next.output)
+        XCTAssertLessThanOrEqual(try Self.allocated(scratch.layout.image), 1 << 30)
+    }
+
+    /// What the instance's directory takes of this Mac's disk, the image of its own disk included and not what is on
+    /// that disk (`du -x`).
+    private static func bytesOnTheMac(_ folder: URL) async throws -> Int64 {
+        let result = try await Shell().run(["/usr/bin/du", "-skx", folder.path], cwd: nil, timeout: 120)
+        guard result.succeeded, let kilobytes = Int64(result.stdout.prefix { $0.isNumber }) else {
+            throw POSIXError(.EIO)
+        }
+        return kilobytes * 1024
+    }
+
+    private static func allocated(_ file: URL) throws -> Int64 {
+        var info = stat()
+        guard lstat(file.path, &info) == 0 else { throw POSIXError(.ENOENT) }
+        return Int64(info.st_blocks) * 512
     }
 
     // MARK: - The runner's stand-in

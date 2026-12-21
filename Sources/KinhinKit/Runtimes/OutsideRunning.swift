@@ -18,7 +18,8 @@ protocol OutsideRunning: Sendable {
     func owns(_ id: String) -> Bool
     /// The runner's own log, oldest line first; nil when it has none yet.
     func log(id: String, runner: String) throws -> Data?
-    func removeDirectory(id: String) throws
+    /// Deletes the instance's directory, with its disk.
+    func removeDirectory(id: String) async throws
 }
 
 extension OutsideRunning {
@@ -27,7 +28,7 @@ extension OutsideRunning {
     func remove(id: String, tart: (any TartControlling)?) async throws {
         await stop(id: id)
         if let tart { try await TartRuntime.removeVM(id, tart: tart) }
-        try removeDirectory(id: id)
+        try await removeDirectory(id: id)
     }
 }
 
@@ -95,7 +96,14 @@ struct LiveOutsideRunners: OutsideRunning {
         do { return try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return nil }
     }
 
-    func removeDirectory(id: String) throws {
-        try RunDirectory.remove(OutsideRunner.directory(for: id, in: base))
+    /// A disk still mounted in there, by a helper that was killed, is detached first: removing through it would leave it
+    /// mounted, and its image taking space.
+    func removeDirectory(id: String) async throws {
+        let directory = OutsideRunner.directory(for: id, in: base)
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        #if canImport(Darwin)
+            try await OutsideRunnerVolume(layout: try OutsideRunnerLayout(directory: directory)).remove()
+        #endif
+        try RunDirectory.remove(directory)
     }
 }

@@ -2,75 +2,74 @@ import Foundation
 
 /// How much of this Mac's disk a step of an outside runner may use, and the watch over it while its VM runs.
 ///
-/// A watch and no hard cap: what a guest writes between a look and the end of its VM still reaches the disk.
+/// The limit itself is the instance's own disk (`OutsideRunnerVolume`): a write past it fails. What is watched is what
+/// that disk cannot answer: that this Mac keeps its reserve free, since the disk takes its space as it is written, and
+/// that the disk is still mounted, since without it the folders would be on this Mac's own disk.
 struct OutsideRunnerDiskLimit: Sendable {
     /// Why a step has to end.
     enum Excess: Equatable, Sendable {
-        case tooLarge(bytes: Int64, limit: Int64)
-        case tooManyFiles(limit: Int)
         case lowSpace(free: Int64, floor: Int64)
+        case unmounted(limit: Int64)
         /// What cannot be measured could be any size.
         case unknown(String)
 
         var message: String {
             switch self {
-            case .tooLarge(let bytes, let limit):
-                "the step's files take at least \(Self.size(bytes)) of this Mac's disk, over the limit of "
-                    + "\(Self.size(limit)) (vm.disk_gb)"
-            case .tooManyFiles(let limit): "the step has more files on this Mac than the limit of \(limit)"
             case .lowSpace(let free, let floor):
-                "this Mac has \(Self.size(free)) of free disk space, less than the \(Self.size(floor)) to keep "
-                    + "(reserve.disk_gb)"
+                "this Mac has \(OutsideRunnerDiskLimit.size(free)) of free disk space, less than the "
+                    + "\(OutsideRunnerDiskLimit.size(floor)) to keep (reserve.disk_gb)"
+            case .unmounted(let limit):
+                "the step's disk of \(OutsideRunnerDiskLimit.size(limit)) (vm.disk_gb) is no longer mounted"
             case .unknown(let why): "the disk space the step uses cannot be measured: \(why)"
             }
-        }
-
-        private static func size(_ bytes: Int64) -> String {
-            String(format: "%.1f GB", Double(bytes) / Double(OutsideRunnerDiskLimit.gigabyte))
         }
     }
 
     static let gigabyte: Int64 = 1 << 30
 
-    /// The instance's whole directory: the shared folders and all the runner makes of what is in them.
+    /// The instance's directory, on this Mac's own disk.
     let folder: URL
-    var use: OutsideRunnerDiskUse
+    /// Where the instance's disk is mounted.
+    let volume: URL
+    /// The size of the instance's disk.
+    var limit: Int64
     var floor: Int64
-    /// The least time between two counts. A count that took longer is followed by a pause as long as itself.
-    var pause: Duration = .seconds(2)
-    /// How often free space is looked at. That is one call, so it does not wait for a count.
-    var spacePause: Duration = .seconds(1)
+    /// How often it looks. Each look is two calls, and counts no files.
+    var pause: Duration = .seconds(1)
     var freeSpace: @Sendable (URL) throws -> Int64 = { try Self.free(at: $0) }
+    /// What is left on the instance's disk; nil when it is not mounted.
+    var volumeSpace: @Sendable (_ volume: URL, _ folder: URL) throws -> Int64? = {
+        try OutsideRunnerVolume.available(at: $0, below: $1)
+    }
 
     /// Why a step must not go on now; nil when it may.
-    func excess() async -> Excess? { lowSpace() ?? tooMuch() }
+    func excess() async -> Excess? { lowSpace() ?? unmounted() }
 
     /// Returns once the step must end; nil when the task is cancelled before that.
     func firstExcess() async -> Excess? {
-        await withTaskGroup(of: Excess?.self) { group in
-            group.addTask { await repeated(every: spacePause) { lowSpace() } }
-            group.addTask { await repeated(every: pause) { tooMuch() } }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
-    }
-
-    private func repeated(every pause: Duration, _ look: () -> Excess?) async -> Excess? {
         while !Task.isCancelled {
-            let started = ContinuousClock.now
-            if let excess = look() { return Task.isCancelled ? nil : excess }
-            do { try await Task.sleep(for: max(pause, ContinuousClock.now - started)) } catch { return nil }
+            if let excess = await excess() { return Task.isCancelled ? nil : excess }
+            do { try await Task.sleep(for: pause) } catch { return nil }
         }
         return nil
     }
 
-    private func tooMuch() -> Excess? {
-        switch use.measure(folder) {
-        case .within: nil
-        case .tooLarge(let bytes): .tooLarge(bytes: bytes, limit: use.bytes)
-        case .tooManyFiles: .tooManyFiles(limit: use.entries)
-        case .unreadable(let why): .unknown(why)
+    /// What to tell a step whose command failed with its disk full: it wrote as much as the limit lets it. nil while
+    /// there is room, or when that cannot be told.
+    func fullMessage() -> String? {
+        // Unmounted or unreadable: the watch ends the step for that.
+        guard let left = try? volumeSpace(volume, folder), left < OutsideRunnerVolume.fullMargin else {
+            return nil
+        }
+        return "kinhin: the step's folders on this Mac are full: together they hold at most \(Self.size(limit)) "
+            + "(vm.disk_gb)\n"
+    }
+
+    private func unmounted() -> Excess? {
+        do {
+            return try volumeSpace(volume, folder) == nil ? .unmounted(limit: limit) : nil
+        } catch {
+            return .unknown(error.localizedDescription)
         }
     }
 
@@ -81,6 +80,10 @@ struct OutsideRunnerDiskLimit: Sendable {
         } catch {
             return .unknown(error.localizedDescription)
         }
+    }
+
+    static func size(_ bytes: Int64) -> String {
+        String(format: "%.1f GB", Double(bytes) / Double(gigabyte))
     }
 
     /// The larger of two figures. The fleet plans with the one that counts what macOS would clear by itself, which is 0
@@ -104,11 +107,11 @@ struct OutsideRunnerDiskLimit: Sendable {
 extension OutsideRunnerDiskLimit {
     /// A step may take as much of this Mac through its folders as its VM has for a disk (`vm.disk_gb`), or as much as
     /// the fleet plans for a VM where that is not set. What stays free is the fleet's own reserve.
-    init(_ spec: OutsideRunner.Spec, folder: URL) {
-        let limit = ResourceProbe.effectiveDiskPerVMGB(diskGB: spec.diskGB, runtime: .tart)
+    init(_ spec: OutsideRunner.Spec, layout: OutsideRunnerLayout) {
         let floor = spec.reserveDiskGB ?? KinhinConfig.Reserve.default.diskGB
+        let limit = ResourceProbe.effectiveDiskPerVMGB(diskGB: spec.diskGB, runtime: .tart)
         self.init(
-            folder: folder, use: OutsideRunnerDiskUse(bytes: Int64(limit) * Self.gigabyte),
+            folder: layout.root, volume: layout.volume, limit: Int64(limit) * Self.gigabyte,
             floor: Int64(floor) * Self.gigabyte)
     }
 }

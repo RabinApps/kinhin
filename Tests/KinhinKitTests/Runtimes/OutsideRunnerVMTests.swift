@@ -22,10 +22,13 @@ final class OutsideRunnerVMTests: XCTestCase {
 
     private func makeVM() -> OutsideRunnerVM {
         let (ssh, swept) = (ssh!, swept)
+        var disk = OutsideRunnerDiskLimit(scratch.spec, layout: scratch.layout)
+        // As if mounted; `OutsideRunnerDiskLimitTests` is about the disk.
+        disk.volumeSpace = { _, _ in 80 << 30 }
         return OutsideRunnerVM(
             spec: scratch.spec, shares: scratch.shares,
             tools: .init(
-                tart: tart, ssh: { _ in ssh }, disk: OutsideRunnerDiskLimit(scratch.spec, folder: scratch.layout.root),
+                tart: tart, ssh: { _ in ssh }, disk: disk,
                 sweep: { swept.withLock { $0 += 1 } },
                 imageWindow: .milliseconds(50), sshWindow: .milliseconds(50), interval: .milliseconds(5)))
     }

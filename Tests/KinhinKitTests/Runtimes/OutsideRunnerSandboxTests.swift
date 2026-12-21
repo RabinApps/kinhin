@@ -5,7 +5,7 @@ import XCTest
 @testable import KinhinTestSupport
 
 /// The profile against the real `/usr/bin/sandbox-exec`: what a guest can leave in a shared folder, and what code that
-/// took over the runner could try.
+/// took over the runner could try. The runner's folders are on a real disk of their own, as in the product.
 final class OutsideRunnerSandboxTests: XCTestCase {
     private var scratch: OutsideRunnerScratch!
     private var sandbox: OutsideRunnerSandbox!
@@ -14,11 +14,12 @@ final class OutsideRunnerSandboxTests: XCTestCase {
     /// A port in the dynamic range nothing listens on in a test, as the relay's is.
     private static let relayPort: UInt16 = 61_443
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         #if !canImport(Darwin)
             throw XCTSkip("Seatbelt is macOS only")
         #endif
         scratch = try OutsideRunnerScratch()
+        try await OutsideRunnerVolume(layout: scratch.layout).create(bytes: 64 << 20)
         try scratch.makeStepFolders()
         let layout = scratch.layout
         for folder in [layout.temporary, layout.home, layout.control, layout.shims, scratch.program] {
@@ -34,7 +35,13 @@ final class OutsideRunnerSandboxTests: XCTestCase {
         try Data(try sandbox.profile().utf8).write(to: layout.profile)
     }
 
-    override func tearDown() { scratch?.remove() }
+    override func tearDown() async throws {
+        guard let scratch else { return }
+        await bestEffortAsync("tests", "removing the disk") {
+            try await OutsideRunnerVolume(layout: scratch.layout).remove()
+        }
+        scratch.remove()
+    }
 
     @discardableResult
     private func run(_ script: String, _ arguments: String...) async throws -> ShellResult {
@@ -59,7 +66,7 @@ final class OutsideRunnerSandboxTests: XCTestCase {
         let linked = scratch.layout.linkedWork.path + "/\(OutsideRunnerScratch.uuid)/build"
         let result = try await run(
             #"echo hi > "$1/f" && mkdir "$1/d" && cat "$1/f" && rm -rf "$1/d" && echo x > "$TMPDIR/t""#
-                .replacingOccurrences(of: "$TMPDIR", with: scratch.layout.link.path + "/tmp"), linked)
+                .replacingOccurrences(of: "$TMPDIR", with: scratch.layout.linkedTemporary.path), linked)
         XCTAssertEqual(result.stdout, "hi\n", result.stderr)
         XCTAssertTrue(result.succeeded, result.stderr)
         // As the runner makes its folders anew for each step.
@@ -120,6 +127,25 @@ final class OutsideRunnerSandboxTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: runner + "/ssh"))
         try await assertDenied(#"mv "$1" "$1-moved""#, runner)
         try await assertDenied(#"mv "$1" "$1-moved""#, scratch.layout.work.path)
+    }
+
+    /// Its disk stays mounted, and the image behind it out of reach, whatever program it finds for that.
+    func testTheRunnerCannotUnmountItsDiskOrReachItsImage() async throws {
+        let layout = scratch.layout
+        XCTAssertNotNil(try OutsideRunnerVolume.available(at: layout.volume, below: layout.root), "positive control")
+        try allowPrograms("/sbin/umount", "/usr/bin/hdiutil", "/usr/sbin/diskutil")
+        for command in [
+            #"/sbin/umount "$1""#, #"/sbin/umount -f "$1""#, #"/usr/bin/hdiutil detach -force "$1""#,
+            #"/usr/sbin/diskutil unmount force "$1""#,
+        ] { try await assertDenied(command, layout.volume.path) }
+        for command in [#"cat "$1" | head -c 1 | wc -c | grep -q 1"#, #"rm -f "$1""#, #"echo x >> "$1""#] {
+            try await assertDenied(command, layout.image.path)
+        }
+        // Nor the folder it is mounted on, which nothing must write to when it is not.
+        try await assertDenied(#"chmod 777 "$1""#, layout.volume.path)
+        try await assertDenied(#"mkdir "$1/new""#, layout.volume.path)
+        XCTAssertNotNil(try OutsideRunnerVolume.available(at: layout.volume, below: layout.root))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: layout.image.path))
     }
 
     func testOtherProgramsAndLaunchdAreOutOfReach() async throws {

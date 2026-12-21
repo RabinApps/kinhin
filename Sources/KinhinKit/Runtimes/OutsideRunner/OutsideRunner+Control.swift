@@ -95,8 +95,8 @@ extension OutsideRunner {
         #endif
     }
 
-    /// Ends the runner, its scripts and the helper, and powers the VM off. Nothing of the instance runs or can start a
-    /// VM afterwards. Its VM and directory are the caller's to delete.
+    /// Ends the runner, its scripts and the helper, powers the VM off and deletes the instance's disk. Nothing of the
+    /// instance runs or can start a VM afterwards. Its VM and directory are the caller's to delete.
     static func stop(id: String, in base: URL = base) async {
         #if canImport(Darwin)
             // No directory: the instance is gone, and a helper does not outlive it.
@@ -121,6 +121,10 @@ extension OutsideRunner {
                 }
                 await OutsideRunnerReaper(layout: layout).reap()
                 layout.removeLink()
+                // The helper's own work, unless it was killed.
+                await bestEffortAsync(id, "removing the runner's disk") {
+                    try await OutsideRunnerVolume(layout: layout).remove()
+                }
             }.value
         #endif
     }

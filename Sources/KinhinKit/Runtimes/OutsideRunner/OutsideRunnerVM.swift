@@ -10,7 +10,7 @@ actor OutsideRunnerVM {
         var tart: any TartControlling
         /// An executor for one command; what the command prints goes to `output` as it comes.
         var ssh: @Sendable (_ output: OutsideRunnerOutput?) -> any SSHExecuting
-        /// What a step may use of this Mac's disk.
+        /// What a step may use of this Mac's disk, and the watch over it.
         var disk: OutsideRunnerDiskLimit
         /// Empties what one step could leave for the next outside the shared folders.
         var sweep: @Sendable () async throws -> Void = {}
@@ -283,6 +283,8 @@ actor OutsideRunnerVM {
         if let ended { throw ended.error }
         output.write(Data(result.stdout.utf8), to: .stdout)
         output.write(Data(result.stderr.utf8), to: .stderr)
+        // The guest saw only "No space left on device".
+        if result.exitCode != 0, let full = tools.disk.fullMessage() { output.write(Data(full.utf8), to: .stderr) }
         return result.exitCode
     }
 

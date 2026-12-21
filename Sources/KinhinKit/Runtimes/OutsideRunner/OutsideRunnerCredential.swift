@@ -64,7 +64,7 @@ struct OutsideRunnerProgram: Sendable {
         return [
             "-f", layout.profile.path, program.appendingPathComponent("jdk/Contents/Home/bin/java").path,
             "@\(link)/control/arguments", "-XX:-UsePerfData", "-XX:+DisableAttachMechanism",
-            "-Djava.io.tmpdir=\(link)/tmp", "-Duser.home=\(link)/home",
+            "-Djava.io.tmpdir=\(layout.linkedTemporary.path)", "-Duser.home=\(link)/home",
             "-Dlogback.configurationFile=\(link)/logback.xml", "-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8",
         ] + proxy + settings.map { "-Dbitbucket.pipelines.runner.\($0.0)=\($0.1)" }
             + ["-jar", program.appendingPathComponent("bin/runner.jar").path]
@@ -80,7 +80,8 @@ struct OutsideRunnerProgram: Sendable {
     var environment: [String: String] {
         let link = layout.link.path
         return [
-            "PATH": "\(link)/shims:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "\(link)/home", "TMPDIR": "\(link)/tmp",
+            "PATH": "\(link)/shims:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "\(link)/home",
+            "TMPDIR": layout.linkedTemporary.path,
             "USER": NSUserName(), "LOGNAME": NSUserName(), "LANG": "en_US.UTF-8",
         ]
     }
