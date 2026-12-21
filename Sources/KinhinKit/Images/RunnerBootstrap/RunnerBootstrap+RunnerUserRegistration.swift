@@ -145,14 +145,12 @@ extension RunnerBootstrap {
     }
 
     /// Starts one isolated JIT runner as its user. The encoded config is written to `<agentdir>/.kinhin-jitconfig`
-    /// (`secretFileScript`), then `run.sh` starts as that user. The `sh -c` reads the file into
-    /// `ACTIONS_RUNNER_INPUT_JITCONFIG` and removes it before `exec`, so the file is gone before the job starts and the
-    /// config is in no argv.
+    /// (`secretFileScript`), then `run.sh` starts as that user through `jitConfigFileRunBody`, which reads the file
+    /// into `ACTIONS_RUNNER_INPUT_JITCONFIG` and removes it before `exec`, so the file is gone before the job starts
+    /// and the config is in no argv.
     private static func isolatedJitStartScript(_ runner: IsolatedJitRunner) -> String {
-        let configFile = guestPathWord(runner.directory + "/.kinhin-jitconfig")
-        let inner =
-            "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
-            + "exec ./run.sh > run.log 2>&1 </dev/null"
+        let configFile = guestPathWord(runner.directory + "/" + jitConfigFileName)
+        let inner = jitConfigFileRunBody
         let pidSetup =
             runner.pidFile.map {
                 "mkdir -p \(shellQuote(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(shellQuote($0))"

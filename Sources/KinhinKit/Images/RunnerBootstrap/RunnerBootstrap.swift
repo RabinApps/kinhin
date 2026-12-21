@@ -147,6 +147,19 @@ enum RunnerBootstrap {
             """
     }
 
+    /// Where a JIT runner's encoded config waits for `run.sh`, in its agent directory.
+    static let jitConfigFileName = ".kinhin-jitconfig"
+
+    /// The `sh -c` body that starts a JIT runner from its config file (`$1`). JIT runners are already registered by
+    /// the scale-set API (the work folder was fixed at generate time), so `config.sh` never runs; `run.sh` takes the
+    /// config. The body reads the file into `ACTIONS_RUNNER_INPUT_JITCONFIG`, removes it and `exec`s `run.sh`: the
+    /// runner's `CommandSettings` takes every `ACTIONS_RUNNER_INPUT_<arg>` in place of `--<arg>` and removes it from
+    /// the environment its jobs inherit. The config is in no process's arguments, which `ps` shows to every user of
+    /// the machine (and prints into a job log that runs it), and the file is gone before a job starts.
+    static let jitConfigFileRunBody =
+        "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
+        + "exec ./run.sh > run.log 2>&1 </dev/null"
+
     /// `path` as one shell word: quoted, except that a leading `~/` becomes
     /// `"$HOME"/` (a quoted `~` is never expanded, so `'~/x'` names a
     /// directory literally called `~`).
