@@ -140,6 +140,7 @@
   that tart is not installed.
 - A GitHub Enterprise `instance:` with a port is now called on that port, and a loopback `http://` instance over
   http; both were replaced by https on the default port.
+- `kinhin requeue <forge>` and `kinhin skip <forge>` work: both only ever printed their usage line, whatever forge they were given.
 - `kinhin task check` gives a shell builtin such as `set` or `echo` a found row with no version, instead of
   printing something like `set: --: invalid option` as the version of a builtin. A real tool keeps its version.
 - `kinhin task check` says that tools were not probed when the run failed before the probe could look for them (a VM
