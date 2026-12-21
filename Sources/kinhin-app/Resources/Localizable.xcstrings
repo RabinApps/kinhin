@@ -9065,6 +9065,9 @@
         }
       }
     },
+    "Available" : {
+      "comment" : "Chip in SandboxUsersCard"
+    },
     "Available in the installed kinhin.app." : {
       "comment" : "Settings → Command line tool, when running unbundled",
       "localizations" : {
@@ -11814,6 +11817,9 @@
           }
         }
       }
+    },
+    "Checking for a runsc runtime…" : {
+      "comment" : "Isolation page, gVisor row"
     },
     "Checking on the runner…" : {
       "comment" : "StatusText in NewTaskSheet",
@@ -18038,6 +18044,12 @@
         }
       }
     },
+    "Doctor: each task gets a fresh macOS user, deleted when it finishes." : {
+      "comment" : "RowLabel in SandboxUsersCard"
+    },
+    "Doctor: this Mac can’t create per-task users." : {
+      "comment" : "RowLabel in SandboxUsersCard"
+    },
     "Done" : {
       "comment" : "Button in MainTabsView",
       "localizations" : {
@@ -19368,6 +19380,9 @@
           }
         }
       }
+    },
+    "Ephemeral per-task users" : {
+      "comment" : "RowLabel in SandboxUsersCard"
     },
     "Erase" : {
       "comment" : "Final reset alert destructive button",
@@ -21945,6 +21960,9 @@
           }
         }
       }
+    },
+    "gVisor (runsc) for strict containers" : {
+      "comment" : "RowLabel in IsolationView"
     },
     "Healing" : {
       "comment" : "Diagnostics healing card title (the agent that fixes fleet problems)",
@@ -34781,6 +34799,9 @@
         }
       }
     },
+    "Not available" : {
+      "comment" : "Chip in SandboxUsersCard"
+    },
     "not built" : {
       "comment" : "Container pool chip"
     },
@@ -44886,6 +44907,9 @@
     "Runs as your user with full access." : {
       "comment" : "Text in IsolationView"
     },
+    "Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface." : {
+      "comment" : "RowLabel in IsolationView"
+    },
     "Runs jobs directly on your Mac, no isolation. Used only by routes you add." : {
       "comment" : "Text in HostRuntimeCard"
     },
@@ -45029,6 +45053,9 @@
           }
         }
       }
+    },
+    "runsc was found, but config.yaml has no gVisor setting to turn on yet." : {
+      "comment" : "Isolation page, gVisor row: why the switch is off"
     },
     "Runtime" : {
       "comment" : "LabeledControl in AddRouteSheet",
@@ -56218,6 +56245,9 @@
           }
         }
       }
+    },
+    "Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on." : {
+      "comment" : "Isolation page, gVisor row: why the switch is off"
     },
     "Undo" : {
       "comment" : "Edit menu item",

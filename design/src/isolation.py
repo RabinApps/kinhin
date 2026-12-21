@@ -16,10 +16,18 @@ tiers=card("Isolation level","What a job or task can see and touch. Set in confi
         ["Shares the Mac's kernel: not a VM boundary","No iOS Simulator or login-Keychain signing"]),
        tier("None",False,chip("Unisolated",ERR),"Runs as your user with full access.",
         ["Xcode, simulators and Keychain work as for you"],["Anything it runs can read your files"]),gap=8,items="start"))
+# gVisor (runsc) for strict container pools: the toggle is live only where doctor finds a runsc runtime.
+def gvisor_row(detected=False):
+    sub="Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface."
+    if detected:
+        return row("gVisor (runsc) for strict containers",toggle(False),sub)
+    return vcol(row("gVisor (runsc) for strict containers",toggle(False,dis=True),sub),
+        status("Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.","warn"),gap=4)
 jobs=card("CI jobs","",
   row("Fleet-wide isolation:",chip("not set (strict)",OK))
  +row("Project acme/web",chip("shared",TX2))
  +row("runner_sandbox",chip("Off",TX2),"Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.")
+ +gvisor_row(detected=False)
  +T("Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level isolation: can loosen it.",12,400,TX2,fill=True)
  +T("Gitea or Forgejo runners on older servers can take a second job before they are deleted.",12,400,TX2,fill=True))
 REFUSED="Strict starts no runner for this account, so its jobs wait."
@@ -73,6 +81,10 @@ def notice(state):
     if missing: parts.append(command("Install the sandbox users in Terminal:",INSTALL))
     if state=="broken": parts.append(command("Repair them in Terminal:",INSTALL))
     return vcol(*parts,gap=8)
+# Ephemeral per-task users: one fresh macOS user per task, read-only here; doctor reports whether this Mac can make them.
+def per_task_row(available):
+    return row("Ephemeral per-task users",chip("Available",OK) if available else chip("Not available",TX2),
+        "Doctor: each task gets a fresh macOS user, deleted when it finishes." if available else "Doctor: this Mac can’t create per-task users.")
 def users_card(state):
     chips={"ready":chip("Installed",OK),"missing":chip("Not installed",TX2),"tools":chip("Not installed",TX2),
            "de":chip("Nicht installiert",TX2)}
@@ -81,6 +93,7 @@ def users_card(state):
         body=row("Status",chips.get(state,chip("Needs attention",WARN)))
         if state=="ready":
             body+=row("_kinhinsb1",chip("Idle",TX2),"uid 450")+row("_kinhinsb2",chip("Busy",ACC),"uid 451")
+            body+=per_task_row(True)
             body+=T("The app never runs sudo. kinhin sandbox status also checks that sudo lets you run as them.",12,400,TX2,fill=True)
         else:
             body+=notice(state)+T("The app never runs sudo. Run these commands yourself.",12,400,TX2,fill=True)
