@@ -156,6 +156,28 @@ final class TelemetryForgeOutcomeGiteaAzureTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(outcome?.completedAt).timeIntervalSince(start), 60)
     }
 
+    /// A job that started and finished between two polls has no recorded request id: it is found by its agent's name.
+    func testAzureJobNeverSeenRunningIsFoundByItsAgent() async throws {
+        StubProtocol.handler = { _ in
+            let json = """
+                {"count": 3, "value": [
+                  {"requestId": 70, "result": "failed", "reservedAgent": {"name": "kinhin-abc"}},
+                  {"requestId": 78, "result": "succeeded", "reservedAgent": {"name": "kinhin-abcd"},
+                   "finishTime": "2026-01-02T03:02:00Z"},
+                  {"requestId": 77, "result": "succeeded", "reservedAgent": {"name": "kinhin-abc"},
+                   "assignTime": "2026-01-02T03:00:10Z", "finishTime": "2026-01-02T03:00:40Z"}]}
+                """
+            return (200, Data(json.utf8), [:])
+        }
+        let forge = azureForge()
+        let outcome = try await forge.jobOutcome(forVM: "kinhin-abc")
+        XCTAssertEqual(outcome?.result, .success, "the newest request of this agent, not of kinhin-abcd")
+        let start = try XCTUnwrap(outcome?.startedAt)
+        XCTAssertEqual(try XCTUnwrap(outcome?.completedAt).timeIntervalSince(start), 30)
+        let none = try await forge.jobOutcome(forVM: "kinhin-zzz")
+        XCTAssertNil(none)
+    }
+
     func testAzureRunningOrMissingRequestHasNoVerdict() async throws {
         StubProtocol.handler = { _ in
             (200, Data(#"{"count": 1, "value": [{"requestId": 77, "assignTime": "2026-01-02T03:00:10Z"}]}"#.utf8), [:])

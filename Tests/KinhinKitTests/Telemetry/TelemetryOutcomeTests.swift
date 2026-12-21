@@ -63,7 +63,7 @@ final class TelemetryOutcomeTests: XCTestCase {
         github.jobOutcomes[43] = JobOutcome()
         await engine.noteJobFinished(id: vm)
         XCTAssertEqual(recorder.counterTotal(.jobsCompleted) { $0[Metric.Attr.result] == "unknown" }, 1)
-        XCTAssertEqual(github.jobOutcomeCalls, 4, "bounded retries")
+        XCTAssertEqual(github.jobOutcomeCalls, 8, "bounded retries")
         XCTAssertTrue(recorder.spans(named: "step").isEmpty)
     }
 

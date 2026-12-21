@@ -150,7 +150,9 @@ extension FleetEngine {
     }
 
     /// What the forge says the finished job did. A job's state flips to completed a moment after its runner
-    /// leaves, so an unfinished answer is retried briefly. Nil when the forge cannot say (kinhin then reports
+    /// leaves, so an unfinished answer is retried for about 15 exit-watch intervals (15 s in production): Azure
+    /// DevOps marked Tart jobs finished more than 3 s after their agent left (2026-12-20). The read runs beside the
+    /// instance's teardown, so the wait holds nothing but the record. Nil when the forge cannot say (kinhin then reports
     /// the result as unknown rather than guessing).
     ///
     /// A job the forge gave no identifier for (running attribution named only its runner) is looked up by the VM's
@@ -159,7 +161,8 @@ extension FleetEngine {
         let platform = store.all.first { $0.id == id }?.platform ?? ForgeID.github.rawValue
         guard let forge = forgeState.withLock({ $0.byPlatform[platform] }) else { return nil }
         let correlation = trace.correlation.flatMap { $0.jobID == nil ? nil : $0 }
-        for attempt in 0..<4 {
+        let pauses = [1, 1, 1, 2, 2, 3, 5].map { exitWatchInterval * $0 }
+        for attempt in 0...pauses.count {
             if Task.isCancelled { return nil }
             do {
                 let found: JobOutcome?
@@ -178,7 +181,8 @@ extension FleetEngine {
                 Log.debug(id, "job outcome unavailable: \(error.localizedDescription)")
                 return nil
             }
-            if attempt < 3 { try? await Task.sleep(for: .seconds(1)) }  // cancelled: the next loop turn returns
+            // Cancelled: the next loop turn returns.
+            if attempt < pauses.count { try? await Task.sleep(for: pauses[attempt]) }
         }
         return nil
     }
