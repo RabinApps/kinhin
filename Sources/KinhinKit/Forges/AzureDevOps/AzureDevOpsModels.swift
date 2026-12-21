@@ -83,6 +83,7 @@ struct AzureDevOpsLossyList<Element: Decodable>: Decodable {
 
     private struct Maybe: Decodable {
         let element: Element?
+        // An element that does not decode is counted as skipped by the list, which logs it.
         init(from decoder: Decoder) throws { element = try? Element(from: decoder) }
     }
 }
