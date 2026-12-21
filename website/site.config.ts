@@ -50,11 +50,11 @@ export interface DiscussionCategory {
 export const community = {
   repo: 'RabinApps/kinhin',
   /** The repository's node ID (R_…), from giscus.app. */
-  repoId: '',
+  repoId: 'R_kgDOUmrjZg',
   discussionsURL: `${repoURL}/discussions`,
   categories: {
-    announcements: { id: '', slug: 'announcements', name: 'Announcements' },
-    general: { id: '', slug: 'general', name: 'General' },
+    announcements: { id: 'DIC_kwDOUmrjZs4DOAgm', slug: 'announcements', name: 'Announcements' },
+    general: { id: 'DIC_kwDOUmrjZs4DOAgn', slug: 'general', name: 'General' },
     developers: { id: '', slug: 'developers', name: 'Developers' },
   } satisfies Record<string, DiscussionCategory>,
   /** The SupDesk feedback board (ideas, votes, roadmap). */
