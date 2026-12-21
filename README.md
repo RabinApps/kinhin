@@ -4,12 +4,13 @@
 
 **Every job on your Mac, in its own clean room.**
 
-A runner manager for your Mac: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps,
-Buildkite and Bitbucket, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your repo.
-No cloud bill, no watermark.
+Run parallel, isolated CI jobs on your own Mac or Linux host, without paying for hosted runner minutes. kinhin is a
+runner manager: ephemeral, autoscaling CI runners for GitHub, Gitea, Forgejo, GitLab, Azure DevOps, Buildkite and
+Bitbucket, plus scheduled and ad-hoc tasks. Store screenshots and narrated launch videos are built from files in your
+repo. No cloud bill, no watermark.
 
 **[kinhin.dev](https://kinhin.dev)** · [Quick start](https://kinhin.dev/guide/quick-start) ·
-[Beta 10](https://kinhin.dev/blog/beta-10)
+[Why kinhin](docs/why.md) · [Compare](docs/compare.md) · [Beta 10](https://kinhin.dev/blog/beta-10)
 
 <!-- docs-sync:begin release-banner -->
 > **Beta (`v0.0.1-beta-10`).** Supported: GitHub, Gitea, Forgejo, GitLab CE, Azure DevOps, Buildkite and Bitbucket. See
@@ -36,6 +37,15 @@ Want to become a sponsor? [See how](docs/support.md#become-a-sponsor).
   attacks succeed, and the results and what was not attacked are written down.
 - **Store screenshots in every locale.** One fastlane lane for iOS, Android, Flutter, React Native and KMP.
 - **Videos that rebuild with your release.** A config in your repo becomes a narrated launch video.
+
+## Mac and Linux
+
+- **Mac (Apple Silicon).** Tart VMs, one per job by default, with several runners per VM if you choose
+  (`runners_per_vm`). Apple allows two macOS VMs per Mac at a time, so kinhin also runs several jobs inside shared
+  VMs, each as its own user ([How to run more jobs](https://kinhin.dev/how-many-macos-vms-can-run-at-once)).
+- **Linux host.** Linux jobs run in Docker containers, apple/container microVMs or Tart Linux VMs. Scheduled and ad-hoc
+  tasks run in Docker or in the sandbox, which uses bubblewrap. The install script sets up Docker on Ubuntu. See
+  [Runtimes](docs/runtimes.md) and [Install](docs/install.md).
 
 ## Requirements
 
