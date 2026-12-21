@@ -4,7 +4,7 @@ import XCTest
 @testable import KinhinKit
 @testable import KinhinTestSupport
 
-final class OutsideRunnerVMTests: XCTestCase {
+final class AtlassianTartFrontEndTests: XCTestCase {
     private var scratch: OutsideRunnerScratch!
     private var tart: FakeTart!
     private var ssh: FakeSSH!
@@ -20,12 +20,12 @@ final class OutsideRunnerVMTests: XCTestCase {
 
     override func tearDown() { scratch?.remove() }
 
-    private func makeVM() -> OutsideRunnerVM {
+    private func makeVM() -> AtlassianTartFrontEnd {
         let (ssh, swept) = (ssh!, swept)
         var disk = OutsideRunnerDiskLimit(scratch.spec, layout: scratch.layout)
         // As if mounted; `OutsideRunnerDiskLimitTests` is about the disk.
         disk.volumeSpace = { _, _ in 80 << 30 }
-        return OutsideRunnerVM(
+        return AtlassianTartFrontEnd(
             spec: scratch.spec, shares: scratch.shares,
             tools: .init(
                 tart: tart, ssh: { _ in ssh }, disk: disk,
@@ -34,16 +34,16 @@ final class OutsideRunnerVMTests: XCTestCase {
     }
 
     @discardableResult
-    private func ask(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> (Int32, CollectedOutput) {
+    private func ask(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest) async throws -> (Int32, CollectedOutput) {
         let output = CollectedOutput()
         return (try await vm.perform(request, output: output), output)
     }
 
-    private func address(_ vm: OutsideRunnerVM, _ name: String) async throws -> String {
+    private func address(_ vm: AtlassianTartFrontEnd, _ name: String) async throws -> String {
         try await ask(vm, .ip(name: name)).1.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func assertFails(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest, line: UInt = #line) async {
+    private func assertFails(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest, line: UInt = #line) async {
         do {
             _ = try await ask(vm, request)
             XCTFail("\(request) was done", line: line)
@@ -86,7 +86,7 @@ final class OutsideRunnerVMTests: XCTestCase {
         XCTAssertEqual(names, [])
     }
 
-    private func scriptOfSSH(_ vm: OutsideRunnerVM, _ name: String, share: String = "build") async throws -> String {
+    private func scriptOfSSH(_ vm: AtlassianTartFrontEnd, _ name: String, share: String = "build") async throws -> String {
         try await ask(vm, .run(name: name, shares: [scratch.share(share)]))
         let ip = try await address(vm, name)
         try await ask(vm, .ssh(ip: ip, command: "it's"))

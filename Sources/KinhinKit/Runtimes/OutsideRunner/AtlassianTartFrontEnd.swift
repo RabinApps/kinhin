@@ -5,11 +5,11 @@ import Foundation
 /// Atlassian's runner names two VMs per step, one for the clone and one for the build, and asks for both before it starts
 /// the first. So `clone` only remembers a name, and the VM is made when the runner starts it. Creating and deleting are
 /// done strictly one after another.
-actor OutsideRunnerVM {
+actor AtlassianTartFrontEnd {
     struct Tools: Sendable {
         var tart: any TartControlling
         /// An executor for one command; what the command prints goes to `output` as it comes.
-        var ssh: @Sendable (_ output: OutsideRunnerOutput?) -> any SSHExecuting
+        var ssh: @Sendable (_ output: StepOutput?) -> any SSHExecuting
         /// What a step may use of this Mac's disk, and the watch over it.
         var disk: OutsideRunnerDiskLimit
         /// Empties what one step could leave for the next outside the shared folders.
@@ -71,7 +71,7 @@ actor OutsideRunnerVM {
     }
 
     /// Answers one request; the result is the shim's exit status.
-    func perform(_ request: OutsideRunnerRequest, output: OutsideRunnerOutput) async throws -> Int32 {
+    func perform(_ request: OutsideRunnerRequest, output: StepOutput) async throws -> Int32 {
         guard !closed else { throw CancellationError() }
         // The runner makes the next step's folders once this one's calls have returned, so nothing may be deleted then.
         _ = await ended?.cleanup.result
@@ -85,7 +85,7 @@ actor OutsideRunnerVM {
         }
     }
 
-    private func answer(_ request: OutsideRunnerRequest, output: OutsideRunnerOutput) async throws -> Int32 {
+    private func answer(_ request: OutsideRunnerRequest, output: StepOutput) async throws -> Int32 {
         switch request {
         case .list:
             // The script deletes what it is told of, so an empty answer leaves it nothing to do.
@@ -282,7 +282,7 @@ actor OutsideRunnerVM {
         return try await boot.task.value.ip
     }
 
-    private func run(_ command: String, at ip: String, output: OutsideRunnerOutput) async throws -> Int32 {
+    private func run(_ command: String, at ip: String, output: StepOutput) async throws -> Int32 {
         let refused = OutsideRunnerRequest.Refused(what: "ssh to an address that is not this runner's VM")
         guard let boot = live else { throw refused }
         let booted = try await boot.task.value

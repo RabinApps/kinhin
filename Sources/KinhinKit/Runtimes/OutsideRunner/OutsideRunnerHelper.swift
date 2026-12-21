@@ -72,7 +72,7 @@ import Foundation
             state: inout OutsideRunnerState, asked: OneShotSignal
         ) async throws {
             let sandbox = try await prepareFiles(relayPort: relay.port, volume: volume)
-            let vm = OutsideRunnerVM(
+            let vm = AtlassianTartFrontEnd(
                 spec: spec, shares: OutsideRunnerShares(layout: layout, runnerFolder: credential.folder),
                 tools: try tools())
             let broker = try OutsideRunnerBroker(socket: layout.link.path + "/control/broker", vm: spec.id) {
@@ -160,9 +160,9 @@ import Foundation
             return sandbox
         }
 
-        private func tools() throws -> OutsideRunnerVM.Tools {
+        private func tools() throws -> AtlassianTartFrontEnd.Tools {
             let shell = SSHExecutor()
-            return OutsideRunnerVM.Tools(
+            return AtlassianTartFrontEnd.Tools(
                 tart: try TartController(configuredPath: spec.tartPath, softnet: false),
                 ssh: { output in
                     guard let output else { return shell }

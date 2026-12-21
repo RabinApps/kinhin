@@ -69,7 +69,7 @@ struct OutsideRunnerScratch {
 }
 
 /// Collects what a command printed.
-final class CollectedOutput: OutsideRunnerOutput {
+final class CollectedOutput: StepOutput {
     private let data = Locked<[UInt8: Data]>([:])
     func write(_ chunk: Data, to stream: OutsideRunnerFrame.Stream) {
         data.withLock { $0[stream.rawValue, default: Data()].append(chunk) }

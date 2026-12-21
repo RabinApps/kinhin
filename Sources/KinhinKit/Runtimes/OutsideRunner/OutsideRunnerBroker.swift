@@ -4,7 +4,7 @@ import Synchronization
 /// Listens for the shims and has each request done. The socket is the only thing that leads out of the runner's
 /// sandbox, besides its HTTPS connections.
 final class OutsideRunnerBroker: Sendable {
-    typealias Handler = @Sendable (OutsideRunnerRequest, any OutsideRunnerOutput) async throws -> Int32
+    typealias Handler = @Sendable (OutsideRunnerRequest, any StepOutput) async throws -> Int32
 
     private let descriptor: Int32
     private let vm: String
@@ -103,7 +103,7 @@ final class OutsideRunnerBroker: Sendable {
         }
     }
 
-    private final class Reply: OutsideRunnerOutput, Sendable {
+    private final class Reply: StepOutput, Sendable {
         /// False once the shim is gone.
         private let listening = Mutex(true)
         private let fd: Int32

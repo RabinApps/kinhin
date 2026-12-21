@@ -21,11 +21,11 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
 
     override func tearDown() { scratch?.remove() }
 
-    private func makeVM(linuxSteps: Bool) -> OutsideRunnerVM {
+    private func makeVM(linuxSteps: Bool) -> AtlassianTartFrontEnd {
         let ssh = ssh!
         var disk = OutsideRunnerDiskLimit(scratch.spec, layout: scratch.layout)
         disk.volumeSpace = { _, _ in 80 << 30 }
-        return OutsideRunnerVM(
+        return AtlassianTartFrontEnd(
             spec: scratch.spec, shares: scratch.shares,
             tools: .init(
                 tart: tart, ssh: { _ in ssh }, disk: disk, imageWindow: .milliseconds(50),
@@ -33,14 +33,14 @@ final class OutsideRunnerLinuxGuestTests: XCTestCase {
     }
 
     @discardableResult
-    private func ask(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> CollectedOutput {
+    private func ask(_ vm: AtlassianTartFrontEnd, _ request: OutsideRunnerRequest) async throws -> CollectedOutput {
         let output = CollectedOutput()
         _ = try await vm.perform(request, output: output)
         return output
     }
 
     /// Boots the clone VM of a step and runs one command in it.
-    private func cloneStep(_ vm: OutsideRunnerVM) async throws {
+    private func cloneStep(_ vm: AtlassianTartFrontEnd) async throws {
         try await ask(vm, .list)
         for name in ["u_clone", "u_build"] { try await ask(vm, .clone(name: name)) }
         try await ask(vm, .run(name: "u_clone", shares: [scratch.share("build")]))

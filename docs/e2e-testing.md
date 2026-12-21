@@ -323,7 +323,7 @@ calls (`OutsideRunner`). What a hostile step can do to that part is tested in th
 
 - **Unit tests** with fakes and the real `sandbox-exec`, run by `swift test`: `OutsideRunnerSandboxTests` (links, hard links,
   other programs, other Unix sockets, the copied `kinhin` run with other arguments), `OutsideRunnerSharesTests` (FIFOs,
-  sockets, an oversized cache log, odd names, folders nested past `PATH_MAX`, files made undeletable), `OutsideRunnerVMTests`
+  sockets, an oversized cache log, odd names, folders nested past `PATH_MAX`, files made undeletable), `AtlassianTartFrontEndTests`
   (step boundaries), `OutsideRunnerDiskLimitTests` (the watch) and `OutsideRunnerControlTests` (more than 32 connections, frames that lie about their length, a flood of
   refused calls against the helper's log).
 - **`OutsideRunnerHostileLiveTests`**, live, in `scripts/hostile.sh`: the real helper, sandbox, shims and Tart VMs, with a
