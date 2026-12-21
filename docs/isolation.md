@@ -346,11 +346,12 @@ What this leaves open:
   That step gets its own fresh VM, and kinhin refuses to start it if a folder shared with the previous VM is still there.
 - **The runner reads files the job wrote**, such as artifacts and caches. A bug in Atlassian's runner could let a job run code
   inside the runner's sandbox, where the credential is.
-- **The disk limit is a watch, not a hard cap.** A step may take as much of the Mac's disk through its shared folders as its VM
-  has (`vm.disk_gb`, or 50 GB if unset), and 1,000,000 files. Over that, or when the Mac has less free than `reserve.disk_gb`
-  (10 GB by default), kinhin deletes the step's VM and files, and the step fails. If the use cannot be measured, the step
-  fails too. A job goes on writing until its VM has stopped, so it can
-  [overshoot the limit](forges/bitbucket.md#the-disk-limit).
+- **The disk limit holds for the instance, not for each step.** Every folder a step and the runner can write to is on a
+  disk of the instance's own, as large as `vm.disk_gb` (50 GB if unset), so a write past it fails and no more than that
+  reaches the Mac's disk through them. That disk keeps the space its fullest step took until the runner stops. When the Mac
+  has less free than `reserve.disk_gb` (10 GB by default), or the disk is no longer mounted, kinhin deletes the step's VM
+  and files, and the step fails. The VM's own disk is not part of the limit
+  ([details](forges/bitbucket.md#the-disk-limit)).
 - **The runner's sandbox names a port, not an address.** macOS 26 ignores every sandbox rule about the Mac's own addresses
   (`localhost`), so the rule allows the relay's port on any host. The port is picked at random from the dynamic range
   (49152–65535) at each start, and on this Mac only the relay listens on it, on loopback. A server on another machine of your

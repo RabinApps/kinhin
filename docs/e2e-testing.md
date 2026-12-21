@@ -321,7 +321,7 @@ calls (`OutsideRunner`). What a hostile step can do to that part is tested in th
 - **Unit tests** with fakes and the real `sandbox-exec`, run by `swift test`: `OutsideRunnerSandboxTests` (links, hard links,
   other programs, other Unix sockets, the copied `kinhin` run with other arguments), `OutsideRunnerSharesTests` (FIFOs,
   sockets, an oversized cache log, odd names, folders nested past `PATH_MAX`, files made undeletable), `OutsideRunnerVMTests`
-  (step boundaries) and `OutsideRunnerControlTests` (more than 32 connections, frames that lie about their length, a flood of
+  (step boundaries), `OutsideRunnerDiskLimitTests` (the watch) and `OutsideRunnerControlTests` (more than 32 connections, frames that lie about their length, a flood of
   refused calls against the helper's log).
 - **`OutsideRunnerHostileLiveTests`**, live, in `scripts/hostile.sh`: the real helper, sandbox, shims and Tart VMs, with a
   script in place of Atlassian's Java runner that makes runner 6.0.8's calls through the shims. Its credential is made up,
@@ -333,7 +333,9 @@ calls (`OutsideRunner`). What a hostile step can do to that part is tested in th
   step finds nothing of the last one, and that a guest's changes to its own system stay in its VM; that a guest which swaps
   its host key is not reached again; that 190 MB of output leaves the helper's memory and the disk as they were; that
   nothing of the instance runs after its helper was killed mid-step and stopped; and that a step which writes past
-  `vm.disk_gb` (1 GB in the test) is ended and its files removed.
+  `vm.disk_gb` (1 GB in the test), fast, from four writers and ending at once, puts no more than that on the Mac's disk,
+  is told the limit, and that the runner goes on. `OutsideRunnerVolumeTests` does the same with a real disk image and no
+  VM, in `swift test`.
 - **`BitbucketStrictHostileTests`**, above, for what only Atlassian's real runner shows.
 
 ## Hosted forges

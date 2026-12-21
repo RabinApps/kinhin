@@ -126,29 +126,42 @@ Linux Tart images, Apple containers, Docker and host routes are not served this 
 
 ### The disk limit
 
-The folders a step shares with the Mac are on the Mac's disk, outside the VM's own. While a VM runs, the helper watches two
-things (`OutsideRunnerDiskLimit`):
+Every folder a step shares with the Mac, and every folder Atlassian's runner can write to, is on a disk of the instance's
+own (`OutsideRunnerVolume`): a sparse APFS disk image as large as `vm.disk_gb`, or 50 GB if that is unset, which the helper
+makes and mounts when it starts and deletes when it ends. A write past that size fails with "No space left on device", in
+the guest and in the runner alike, however fast the step writes and however soon it ends. Stopping or removing the
+instance, `kinhin cleanup` included, detaches and deletes the disk too, also when the helper was killed. The
+runner's sandbox can neither unmount it nor reach the image file.
 
-- **What the step uses:** the space really taken by the instance's directory, which holds the shared folders and the runner's
-  own files. The limit is `vm.disk_gb`, or 50 GB if that is unset, and 1,000,000 files. The helper counts again 2 seconds
-  after a count ends, or later if the count itself took longer.
-- **What the Mac has free**, every second. The floor is the fleet's `reserve.disk_gb`, 10 GB by default. It does not matter
-  what filled the disk, and `0` turns this check off.
+A command of the step that fails while the disk is full gets one more line after its output:
+`kinhin: the step's folders on this Mac are full: together they hold at most 50.0 GB (vm.disk_gb)`. A full disk does not
+end the step by itself: the writes that did not fit have already failed.
 
-Past either limit, or when the use cannot be measured, the helper deletes the VM and empties the step's folders. The step
-fails, and the helper's log (`helper.log` in the instance's directory) says why, with the size and the limit. The next step starts with empty
-folders, but not while the Mac is short of space.
+The image takes only what was written. It does not give space back while it is mounted, so after a step has filled it, it
+keeps that size until the runner stops, also when the files are deleted. Each instance can therefore hold up to
+`vm.disk_gb` of the Mac's disk as long as it runs. The disk also counts what the runner keeps between steps, and it holds
+as many files as fit; there is no separate limit on the number of files.
 
-It is not a hard cap. What a job writes between two looks and until its VM has stopped still reaches the disk. The VM gets one
-second to shut down before Tart forces it off. If noticing and stopping take 5 seconds in all, a job that writes 2 GB/s ends up
-10 GB over the limit; with many files or a busy disk the counts take longer. These figures are estimates, not measurements. A job can also hide files from the count, for example by deleting them
-while it keeps them open. Only the free-space check sees those. If untrusted code runs here, raise `reserve.disk_gb` to
-leave room for that.
+While a VM runs, the helper also looks every second (`OutsideRunnerDiskLimit`) at:
 
-A step that writes past the limit and ends before the next look is not stopped: its files stay until the next VM
-starts, when they count again. The hostile tests found this (2026-12-20).
+- **What the Mac has free.** The floor is the fleet's `reserve.disk_gb`, 10 GB by default. The disk takes its space as it
+  is written, so several instances together can still fill the Mac. It does not matter what filled it, and `0` turns this
+  check off.
+- **Whether the disk is still mounted.** The folder it is mounted on is read-only while nothing is mounted there.
 
-Between VMs nobody watches. The runner's own copies of artifacts and caches count again when the next VM starts.
+Past the floor, without the disk, or when either cannot be measured, the helper deletes the VM and empties the step's
+folders. The step fails, and the helper's log (`helper.log` in the instance's directory) says why. The next step starts
+with empty folders, but not while the Mac is short of space.
+
+Measured on macOS 27.2.1 (2026-12-20). `dd` writing about 2 to 4 GB/s into a disk of 1, 2, 10 and 50 GB stopped with "No
+space left on device", and the image then took 0.99, 1.98, 9.76 and 49.68 GB of the Mac's disk (GB as 2^30 bytes). In a
+macOS 26 VM, a step that wrote 1.8 GB into its `build` folder of a 1 GB disk, then 3.2 GB from four writers at once, and
+ended at once, grew the instance's directory by 1,049,628,672 bytes, less than the 1,073,741,824 of its limit
+(`OutsideRunnerHostileLiveTests`). Making and mounting the disk took about 1.2 s when the runner starts, and detaching
+and deleting it 0.2 to 0.9 s when it stops; a step pays for neither.
+
+What the limit does not cover: the VM's own disk, which the step can fill as well, and the helper's and the runner's logs
+in the instance's directory, which the helper keeps under 2 MB and 10 MB.
 
 ### What does not work
 
