@@ -7,6 +7,7 @@ import XCTest
 /// The watch over this Mac's disk while a step runs, how the VM of a step that must end ends, and what a step that
 /// filled its disk is told. The disk itself is faked here; `OutsideRunnerVolumeTests` has a real one.
 /// Free functions: Swift 6.3 on Linux cannot check a `Task` that calls a static member of the test class.
+@discardableResult
 fileprivate func askVM(_ vm: OutsideRunnerVM, _ request: OutsideRunnerRequest) async throws -> String {
     let output = CollectedOutput()
     _ = try await vm.perform(request, output: output)

@@ -212,7 +212,8 @@ import XCTest
                 var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
                 var copy = value
                 guard inet_ntop(AF_INET, &copy, &text, socklen_t(text.count)) != nil else { continue }
-                return String(cString: text)
+                let bytes = text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+                return String(decoding: bytes, as: UTF8.self)
             }
             return nil
         }
