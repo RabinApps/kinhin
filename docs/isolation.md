@@ -357,15 +357,16 @@ What this leaves open:
   (49152–65535) at each start, and on this Mac only the relay listens on it, on loopback. A server on another machine of your
   network that happens to listen on that port number could be reached. Every other port of this Mac and of your network
   is closed to the runner, also port 443 (checked in a macOS 26.6.2 VM and on macOS 27).
-- **The relay through Atlassian's runner is not yet live-tested.** Atlassian's runner 6.0.8 sends its OAuth, REST, media
-  and websocket traffic through Java's proxy settings (read from the runner and seen at its start), and a stand-in client
-  reached Bitbucket through the relay in a macOS 26 VM, but no Bitbucket step has run through it yet.
+- **The relay is tested with one version of Atlassian's runner.** Runner 6.0.8 sends its OAuth, REST, media and
+  websocket traffic through Java's proxy settings, and live steps ran through the relay on 2026-12-20 with nothing
+  refused and no connection around it. A later runner that stops reading those settings would stay offline, not get out.
 - **It relies on a mode of Atlassian's runner (`macos-tart`) that Atlassian does not document.** Atlassian has announced
   disposable macOS VMs for its runners, but as of March 2026 not released them, so this mode could change or need a paid plan.
 
 Live-tested on 2026-12-20 ([what was tested](forges/bitbucket.md)). Hostile steps have been run against the part that
 stays on the Mac (the helper, its sandbox and the step VMs) with a stand-in for Atlassian's runner
-([what they try](e2e-testing.md#a-hostile-bitbucket-step-under-strict)); none against Atlassian's runner itself.
+([what they try](e2e-testing.md#a-hostile-bitbucket-step-under-strict)), and one with Atlassian's runner itself: links to
+a file of the Mac among a step's artifacts reached nothing of the Mac in the next step (2026-12-20).
 
 ## The isolation setting for CI jobs
 
