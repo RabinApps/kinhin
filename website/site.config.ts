@@ -13,9 +13,8 @@ export interface SidebarItem {
 }
 
 /**
- * The address the site is built for: canonical links, the sitemap, feed and version links. Production uses kinhin.dev. A
- * preview build sets KINHIN_SITE_URL to its own workers.dev address (the preview job in .github/workflows/docs.yml), so it
- * links to itself instead of to the apex.
+ * The address the site is built for: canonical links, the sitemap, feed and version links. kinhin.dev, unless the build
+ * is run with KINHIN_SITE_URL set to another address.
  */
 export const siteURL = process.env.KINHIN_SITE_URL || 'https://kinhin.dev'
 export const repoURL = 'https://github.com/RabinApps/kinhin'
