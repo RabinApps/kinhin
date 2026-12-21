@@ -27,7 +27,7 @@ Gitea, Forgejo and GitLab CE run real jobs on every runtime in kinhin's [end-to-
 server in a container, a real runner, and a job whose result the forge itself reports. GitHub Actions has been run by
 hand against github.com; its e2e lane needs a throwaway repository and is not run yet. Azure Pipelines has run one
 end-to-end test, not the whole suite ([what it covered](#azure-pipelines)). Buildkite has run part of the suite, on
-apple/container only ([what it covered](#buildkite)), and so has Bitbucket Pipelines, on Docker and
+apple/container and Tart macOS and Linux VMs ([what it covered](#buildkite)), and so has Bitbucket Pipelines, on Docker and
 apple/container ([what it covered](#bitbucket-pipelines)).
 
 | Forge                 | Versions run                     | Runtimes                                                           |
@@ -37,13 +37,13 @@ apple/container ([what it covered](#bitbucket-pipelines)).
 | Forgejo Actions       | 11                               | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | GitLab CE             | 18.4                             | Tart macOS and Linux VMs, apple/container, Docker, host            |
 | Azure Pipelines       | Azure DevOps Services            | apple/container                                                    |
-| Buildkite             | buildkite.com                    | apple/container                                                    |
+| Buildkite             | buildkite.com                    | Tart macOS and Linux VMs, apple/container                          |
 | Bitbucket Pipelines   | Bitbucket Cloud                  | Docker and apple/container, `isolation: shared`; Tart macOS VMs, `isolation: strict` |
 
 Under `isolation: strict` (the default), Gitea older than 1.24 and Forgejo older than 15 are refused, because they
 cannot limit a runner to one job: upgrade the server, or set `isolation: shared` ([Isolation](isolation.md#forges-strict-refuses)). The
 runs above, except Azure Pipelines, Buildkite and Bitbucket, are from before `strict` existed, so they do not cover the
-default. Azure Pipelines and Buildkite have run under `strict` on apple/container. `strict` serves Bitbucket in macOS Tart VMs
+default. Azure Pipelines has run under `strict` on apple/container, and Buildkite on apple/container and Tart macOS and Linux VMs. `strict` serves Bitbucket in macOS Tart VMs
 only, and has run there. Under `strict`, Gitea, Forgejo 15 and
 GitLab CE have run real jobs on Docker on a Linux host, before the last fixes to `strict`. On apple/container they
 have run only in a test build without the guest firewall ([status](e2e-testing.md#status)).

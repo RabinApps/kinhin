@@ -4,7 +4,7 @@ How kinhin talks to Buildkite, and how that compares with Buildkite's current RE
 
 [← Back to README](../../README.md) · [Forge reference index](README.md) · [Setup guide](../forges.md)
 
-> **Supported.** Tested live on apple/container under `isolation: strict` (the default) only. Docker, Tart and `isolation: shared` have not been run live, nor has a hostile job that tries to take another job with its agent's token ([what has been tested](#what-has-been-tested)).
+> **Supported.** Tested live on apple/container and Tart macOS and Linux VMs under `isolation: strict` (the default). Docker and `isolation: shared` have not been run live, nor has a hostile job that tries to take another job with its agent's token ([what has been tested](#what-has-been-tested)).
 
 ## Overview
 
@@ -126,9 +126,12 @@ None for the server. The REST API is a single v2. The `buildkite-agent` binary v
 - So the Stacks API accepts kinhin's stack key and `custom` type, the cluster token may reserve jobs and issue their
   tokens, and the queues endpoint lists the queue by its key with the documented scopes.
 
+2026-12-20, the same tests on Tart, under `isolation: strict`: a macOS VM (macOS 26.6) and a Linux VM
+(`ghcr.io/cirruslabs/ubuntu`) each ran a passing and a failing job, with their telemetry, and were gone afterwards.
+
 **Not tested:**
 
-- Docker and Tart (macOS or Linux VMs).
+- Docker.
 - `isolation: shared`, where the agent registers with the cluster token and its `--tags`.
 - A hostile job that tries to take another job with its agent's token. There is no live test for this yet.
 

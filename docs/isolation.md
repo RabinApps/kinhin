@@ -323,7 +323,7 @@ pool**, for up to 24 hours: give code you do not trust a pool of its own. This w
 ([how it works](forges/azuredevops.md#how-strict-serves-azure-devops)).
 
 For Buildkite, kinhin reserves one named job through Buildkite's Stacks API and gives the agent a token for that job, never
-the cluster's agent token. This ran live on apple/container only, and a hostile job that tries to take another job with
+the cluster's agent token. This ran live on apple/container and on Tart macOS and Linux VMs, and a hostile job that tries to take another job with
 that token has not been run ([how it works](forges/buildkite.md#one-job-per-agent-under-strict)). See also [forges](forges.md).
 
 ### How strict serves Bitbucket
