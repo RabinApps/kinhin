@@ -104,7 +104,7 @@ code, kbd, pre { font-family: var(--mono); }
 @media (min-width: 1180px) {
   .beside { grid-template-columns: minmax(0, 1fr) minmax(594px, 1.1fr); align-items: center; }
   .hero { align-items: start; padding-top: 72px; } .hero-text { text-align: left; margin-top: -6.5px; /* centres the pill on the diagram's kicker */ }
-  .hero h1 { font-size: 52px; } .hero .lead { margin-inline: 0; text-wrap: pretty; } .cta { justify-content: flex-start; } .install .install-note { text-align: left; }
+  .hero h1 { font-size: 52px; } .hero .lead { margin-inline: 0; text-wrap: pretty; } .hero .cta { justify-content: flex-start; } .install .install-note { text-align: left; }
 }
 .terminal { position: relative; max-width: 780px; margin: 0 auto; text-align: left; background: var(--code); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .terminal-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font: 12px var(--mono); color: #8b93a7; }
