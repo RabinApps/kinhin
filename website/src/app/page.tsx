@@ -5,7 +5,7 @@ import { JsonLd } from '../components/JsonLd'
 import { getManifest, readGenerated } from '../lib/content'
 import { DOCS_VERSION, canonical, homeLd, metaDescription, ogImage } from '../lib/seo'
 
-const title = 'kinhin: Your Mac is your CI'
+const title = 'kinhin: Your machine is your CI'
 const description = metaDescription(siteDescription, 200)
 
 export const metadata: Metadata = {

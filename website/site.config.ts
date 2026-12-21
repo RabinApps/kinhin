@@ -21,7 +21,7 @@ export const siteURL = process.env.KINHIN_SITE_URL || 'https://kinhin.dev'
 export const repoURL = 'https://github.com/RabinApps/kinhin'
 export const siteTitle = 'kinhin'
 export const siteDescription =
-  'Your Mac is your CI and your repo is your video studio. Autoscaling ephemeral runners for GitHub, GitLab, ' +
+  'Your machine is your CI and your repo is your video studio. Autoscaling ephemeral runners for GitHub, GitLab, ' +
   'Gitea and Forgejo, plus narrated launch videos built from a config.'
 
 export const nav = [
