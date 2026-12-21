@@ -51,16 +51,18 @@ final class OutsideRunnerFleetTests: XCTestCase {
     private func makeEngine(
         _ config: KinhinConfig, store: FleetStore = makeTestStore(),
         isMacOS: @escaping @Sendable (String) -> Bool = { _ in true },
-        watchdog: Watchdog = Watchdog(livenessInterval: .milliseconds(20), idleGrace: .milliseconds(100))
+        watchdog: Watchdog = Watchdog(livenessInterval: .milliseconds(20), idleGrace: .milliseconds(100)),
+        containerShell: ShellRunning? = nil, served: Set<StepPairing>? = nil
     ) -> FleetEngine {
         var dependencies = FleetEngine.Dependencies(
             tokenLoader: { _, _ in "t" }, spawnStagger: .zero, exitWatchInterval: .milliseconds(20),
             watchdog: watchdog, runnerCacheTTL: .zero)
         dependencies.outsideRunners = outside
         dependencies.isMacOSGuest = { isMacOS($0) }
+        dependencies.servedPairings = served
         let engine = FleetEngine(
             config: config, github: FakeGitHub(), tart: tart, store: store, ssh: ssh, host: testHost,
-            dependencies: dependencies)
+            containerShell: containerShell, dependencies: dependencies)
         let forge = makeForge()
         let gitea = FakeGitea()
         engine.forgeState.withLock {
@@ -93,6 +95,89 @@ final class OutsideRunnerFleetTests: XCTestCase {
             [2026-12-19 21:28:34,844] Finished executing step. StepId{stepUuid={2}}
 
             """
+
+    // MARK: - Apple container steps
+
+    private func containerConfig() -> KinhinConfig {
+        var config = makeConfig()
+        config.hostRunsTart = false
+        config.container = .init(image: "bb-steps", cpus: 3, memoryGB: 6)
+        config.minRunners = 1
+        config.maxRunners = 1
+        return config
+    }
+
+    /// With the pairing served, an Apple container pool serves the account: its instance counts against the container
+    /// pool, keeps its runner on this Mac, and its helper is told to make containers.
+    func testWithContainerStepsAContainerPoolStartsARunnerOutside() async throws {
+        let shell = ContainerFakingShell()
+        shell.setImages(["bb-steps:latest"])
+        let served = StepPairings.liveTested.union([.bitbucketAppleContainer])
+        let engine = makeEngine(containerConfig(), containerShell: shell, served: served)
+        XCTAssertNil(engine.strictRefusal(runtime: .appleContainer, pool: nil, account: "bb"))
+        XCTAssertNotNil(engine.strictRefusal(runtime: .docker, pool: nil, account: "bb"))
+        try await engine.reconcileOnce()
+        try await waitUntil { engine.store.all.first?.phase == .ready }
+
+        let made = try XCTUnwrap(engine.store.all.first)
+        XCTAssertEqual(made.runtimeID, .appleContainer)
+        XCTAssertEqual(made.outsideRunner, true)
+        XCTAssertEqual(made.runners, 1)
+        XCTAssertEqual(outside.events, ["prepare:\(made.id)", "start:\(made.id):\(made.id)"])
+        let spec = try XCTUnwrap(outside.specs[made.id])
+        XCTAssertEqual(spec.environment, .appleContainer)
+        XCTAssertEqual(spec.image, "bb-steps")
+        XCTAssertFalse(shell.argvSnapshot().contains { $0.dropFirst().first == "run" }, "no container between steps")
+        XCTAssertTrue(tart.cloneCalls.isEmpty && tart.runCalls.isEmpty)
+    }
+
+    /// Off (the default until a live run): the same fleet starts nothing for the account, and says why.
+    func testWithoutContainerStepsAContainerPoolServesNoBitbucketAccount() async throws {
+        let shell = ContainerFakingShell()
+        shell.setImages(["bb-steps:latest"])
+        let engine = makeEngine(containerConfig(), containerShell: shell, served: StepPairings.liveTested)
+        XCTAssertEqual(
+            engine.strictForgeRefusal(account: "bb"), .outsideRunnerWithoutPool(served: StepPairings.liveTested))
+        XCTAssertNotNil(engine.strictRefusal(runtime: .appleContainer, pool: nil, account: "bb"))
+        try await engine.reconcileOnce()
+        XCTAssertTrue(engine.store.all.isEmpty)
+        XCTAssertTrue(outside.events.isEmpty)
+    }
+
+    func testTheScalePlanLetsContainersServeOnlyWhenTheyMay() {
+        var input = ScalePlan.Input(
+            records: [], demand: [:], attached: ["bb", "gh"], maxRunners: 2, capacityCap: 2,
+            existingPools: [.tart, .appleContainer], defaultRuntime: .tart)
+        input.outsideRunners = ["bb": []]
+        XCTAssertEqual(input.accounts(servedBy: .appleContainer, image: ""), ["gh"])
+        XCTAssertEqual(input.accounts(servedBy: .tart, image: ""), ["bb", "gh"])
+        input.outsideRunnersInContainers = true
+        XCTAssertEqual(input.accounts(servedBy: .appleContainer, image: ""), ["bb", "gh"])
+        XCTAssertEqual(input.accounts(servedBy: .docker, image: ""), ["gh"])
+    }
+
+    /// An outside runner whose steps run in Apple containers takes the container pool's CPU and memory, never a Tart
+    /// VM slot, so the shared container budget can stop the next one.
+    func testAnOutsideContainerInstanceCountsAgainstTheContainerBudget() {
+        var record = VMRecord(id: "kinhin-1", phase: .ready)
+        record.runtimeID = .appleContainer
+        record.pool = "linux"
+        record.platform = "bb"
+        record.isolation = IsolationMode.strict.rawValue
+        record.runners = 1
+        record.outsideRunner = true
+        var input = ScalePlan.Input(
+            records: [record], demand: [:], attached: ["bb"], maxRunners: 4, capacityCap: 4,
+            existingPools: [.appleContainer], defaultRuntime: .appleContainer)
+        input.containerPools = ["linux": .init(cpus: 2, memoryGB: 7)]
+        input.defaultContainerPool = "linux"
+        input.containerBudget = .init(cpu: 4, memoryGB: 14)
+        XCTAssertEqual(ScalePlan.pool(of: record, input: input), .appleContainer)
+        XCTAssertEqual(ScalePlan.containerUsage(records: [record], input: input), .init(cpu: 2, memoryGB: 7))
+        XCTAssertTrue(ScalePlan.containerPoolFits("linux", records: [record], input: input))
+        input.containerBudget = .init(cpu: 2, memoryGB: 7)
+        XCTAssertFalse(ScalePlan.containerPoolFits("linux", records: [record], input: input))
+    }
 
     // MARK: - Starting
 

@@ -109,7 +109,8 @@ extension OutsideRunnerDiskLimit {
     /// the fleet plans for a VM where that is not set. What stays free is the fleet's own reserve.
     init(_ spec: OutsideRunner.Spec, layout: OutsideRunnerLayout) {
         let floor = spec.reserveDiskGB ?? KinhinConfig.Reserve.default.diskGB
-        let limit = ResourceProbe.effectiveDiskPerVMGB(diskGB: spec.diskGB, runtime: .tart)
+        let limit = ResourceProbe.effectiveDiskPerVMGB(
+            diskGB: spec.diskGB, runtime: StepEnvironments.kind(of: spec).runtime)
         self.init(
             folder: layout.root, volume: layout.volume, limit: Int64(limit) * Self.gigabyte,
             floor: Int64(floor) * Self.gigabyte)

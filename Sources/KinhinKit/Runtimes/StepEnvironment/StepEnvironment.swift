@@ -41,11 +41,22 @@ protocol StepEnvironment: Sendable {
 enum StepEnvironmentKind: String, Codable, Sendable, CaseIterable {
     /// A Tart VM cloned from an image (`TartStepEnvironment`).
     case tartVM = "tart-vm"
+    /// An Apple container, its own lightweight VM and kernel (`AppleContainerStepEnvironment`).
+    case appleContainer = "apple-container"
 
     /// The runtime whose budget an instance with this kind of environment counts against.
     var runtime: RuntimeID {
         switch self {
         case .tartVM: .tart
+        case .appleContainer: .appleContainer
+        }
+    }
+
+    /// The systems its guests can run.
+    var systems: [StepSystem] {
+        switch self {
+        case .tartVM: [.macOS, .linux]
+        case .appleContainer: [.linux]
         }
     }
 
@@ -53,6 +64,7 @@ enum StepEnvironmentKind: String, Codable, Sendable, CaseIterable {
     var displayName: String {
         switch self {
         case .tartVM: "Tart VM"
+        case .appleContainer: "Apple container"
         }
     }
 }

@@ -21,6 +21,15 @@ enum OutsideRunner {
     /// Turns Linux steps on in a debug build, for that live run. A release build ignores it.
     static let linuxStepsTrial = "KINHIN_OUTSIDE_LINUX_STEPS"
 
+    /// Whether `strict` serves Bitbucket steps in Apple containers (`AppleContainerStepEnvironment`): an Apple container
+    /// pool may then serve a Bitbucket account under `strict`. Built, but off until a live run against Bitbucket has
+    /// passed: until then the fleet refuses such accounts on containers (`StrictRefusal.outsideRunner(on:)`) and the
+    /// helper refuses to start a step's container.
+    static var servesContainerSteps: Bool { StepPairings.serves(.bitbucketAppleContainer) }
+
+    /// Turns Apple container steps on in a debug build, for that live run. A release build ignores it.
+    static let containerStepsTrial = "KINHIN_OUTSIDE_CONTAINER_STEPS"
+
     /// What the helper needs, written to `spec.json` in the instance's directory. No secret.
     struct Spec: Codable, Equatable, Sendable {
         let id: String
@@ -38,6 +47,9 @@ enum OutsideRunner {
         let program: String
         /// What each step runs in (`StepEnvironments`); nil in a spec of an earlier kinhin, which meant a Tart VM.
         var environment: StepEnvironmentKind?
+        /// Of an Apple container: `container`'s path (nil searches PATH) and the platform (`linux/arm64`; nil is native).
+        var containerPath: String?
+        var platform: String?
     }
 
     /// Every instance's directory is `<support>/outside-runners/<id>`; it exists exactly as long as the instance.

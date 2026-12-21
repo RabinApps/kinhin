@@ -84,8 +84,11 @@ struct ScalePlan: Equatable {
         /// Named container pools that may start nothing this pass (their image is not built; see `exclude`).
         var unavailableContainerPools: Set<String> = []
         /// The accounts whose runners stay outside the guest (`OutsideRunner`), each with the Tart images ("" = the base
-        /// image) it may not use: they claim no warm instance, and start on Tart alone (`ScalePlan+OutsideRunners`).
+        /// image) it may not use: they claim no warm instance, and start on Tart alone, or also in Apple containers
+        /// (`ScalePlan+OutsideRunners`).
         var outsideRunners: [String: Set<String>] = [:]
+        /// Whether those accounts' steps may also run in Apple containers (`KinhinConfig.outsideRunnersInContainers`).
+        var outsideRunnersInContainers = false
         /// Runtimes holding a job the user pinned ("run next"), in the pins' priority order: while one has unmet
         /// demand it gets the next instance ahead of the runtime with the most unmet demand, the first listed first.
         var priorityPools: [RuntimeID] = []

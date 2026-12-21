@@ -82,7 +82,9 @@ extension FleetEngine {
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())
             adopted.runtime = owner.rawValue
             adopted.isolation = Self.adoptedStamp(config: config)
-            if owner == .tart, tartRuntime?.isOutsideInstance(name) == true { adopted.outsideRunner = true }
+            if (runtimesByRuntime[owner] as? any OutsideRunnerHost)?.isOutsideInstance(name) == true {
+                adopted.outsideRunner = true
+            }
             kept.append(adopted)
         }
 

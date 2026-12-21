@@ -16,7 +16,17 @@ enum StepEnvironments {
                 id: spec.id, image: spec.image, cpu: spec.cpu, memoryMB: spec.memoryMB, diskGB: spec.diskGB,
                 bootTimeout: spec.bootTimeout, tart: try TartController(configuredPath: spec.tartPath, softnet: false),
                 ssh: ssh)
+        case .appleContainer:
+            return AppleContainerStepEnvironment(
+                id: spec.id, runtime: containerRuntime(spec), bootTimeout: spec.bootTimeout)
         }
+    }
+
+    /// The `container` CLI as the pool's runtime drives it: its image, size and platform, no Docker and no flags.
+    private static func containerRuntime(_ spec: OutsideRunner.Spec) -> AppleContainerRuntime {
+        AppleContainerRuntime(
+            image: spec.image, cpus: spec.cpu, memoryGB: max(1, spec.memoryMB / 1024),
+            platform: spec.platform.flatMap(LinuxPlatform.init(rawValue:)) ?? .native, binPath: spec.containerPath)
     }
 
     /// Deletes what an instance's environment may have left, from any process: after its helper was stopped, or killed.
@@ -26,6 +36,10 @@ enum StepEnvironments {
         switch spec.map(kind(of:)) ?? .tartVM {
         case .tartVM:
             if let tart { try await TartRuntime.removeVM(id, tart: tart) }
+        case .appleContainer:
+            guard let spec else { return }
+            try await AppleContainerStepEnvironment(id: id, runtime: containerRuntime(spec), bootTimeout: 0)
+                .destroy(force: true)
         }
     }
 }

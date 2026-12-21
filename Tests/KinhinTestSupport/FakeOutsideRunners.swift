@@ -30,10 +30,12 @@ final class FakeOutsideRunners: OutsideRunning, Sendable {
     }
 
     /// An instance a previous daemon made.
-    func seed(_ id: String, running: Bool = true, log: String? = nil) {
+    func seed(
+        _ id: String, running: Bool = true, log: String? = nil, environment: StepEnvironmentKind? = nil
+    ) {
         let spec = OutsideRunner.Spec(
             id: id, image: "tahoe-base", cpu: 4, memoryMB: 8192, diskGB: nil, tartPath: nil, bootTimeout: 30,
-            program: "/agent/bitbucket-runner")
+            program: "/agent/bitbucket-runner", environment: environment)
         state.withLock {
             $0.specs[id] = spec
             if running { $0.running.insert(id) }
@@ -46,6 +48,7 @@ final class FakeOutsideRunners: OutsideRunning, Sendable {
     func crash(_ id: String) { state.withLock { _ = $0.running.remove(id) } }
 
     func missingPrerequisite(tartPath: String?) -> String? { missing }
+    func missingContainerPrerequisite() -> String? { missing }
     func prepare(_ spec: OutsideRunner.Spec) throws {
         state.withLock {
             $0.specs[spec.id] = spec

@@ -75,6 +75,14 @@ public struct AppleContainerRuntime: Runtime {
 
     /// Private cache layers; nil = live ones (tests inject).
     var cacheLayers: ToolchainCacheLayers?
+    /// The instances whose runner stays on this Mac, each step in a fresh container (`AppleContainerRuntime+OutsideRunner`).
+    var outside: any OutsideRunning = LiveOutsideRunners()
+    /// `reserve.disk_gb`, which such an instance's steps keep free on this Mac; nil = the default.
+    var reserveDiskGB: Int?
+    /// The pool's `disk_gb`: what a step of such an instance may write to its folders on this Mac; nil = the default.
+    var diskGB: Int?
+    /// `OutsideRunner.servesContainerSteps`; the engine's own (tests turn it on).
+    var servesOutsideSteps = OutsideRunner.servesContainerSteps
 
     /// The shared container-CLI driver in Apple `container`'s dialect.
     var cli: LinuxContainerCLI {
@@ -123,6 +131,7 @@ public struct AppleContainerRuntime: Runtime {
         self.buildCacheVolumes = pool.usesDockerBuildCache ? buildCacheVolumes : nil
         self.poolName = pool.name
         self.buildCacheGB = pool.dockerBuildCacheGB
+        self.diskGB = pool.diskGB
     }
 
     /// The `container run` flags that pick the architecture: none on native arm64 (the argv is exactly as before
@@ -160,6 +169,7 @@ public struct AppleContainerRuntime: Runtime {
     // MARK: - Lifecycle (the shared container CLI)
 
     public func provision(id: String, route: RepoRoute) async throws {
+        if route.outsideRunner { return try await provisionOutside(id: id, route: route) }
         guard let buildCacheVolumes else { return try await cli.provision(id: id, route: route) }
         try await provisionWithBuildCache(id: id, route: route, volumes: buildCacheVolumes)
     }
@@ -172,6 +182,9 @@ public struct AppleContainerRuntime: Runtime {
         forge: Forge, token: String, runnerTokens: [String: String], name: String,
         runnerCount: Int, route: RepoRoute, labels: [String]?
     ) async throws -> String {
+        if route.outsideRunner {
+            throw TartError.outsideRunnerUnavailable(vm: name, reason: "no script registers it")
+        }
         let daemonJSON = try await dockerDaemonJSON(for: name)
         return try cli.registrationScript(
             forge: forge, token: token, runnerTokens: runnerTokens, name: name, runnerCount: runnerCount,
@@ -179,6 +192,7 @@ public struct AppleContainerRuntime: Runtime {
     }
 
     public func awaitReady(id: String, timeout: TimeInterval) async throws -> String? {
+        if isOutsideInstance(id) { return nil }
         try await cli.awaitRunning(id, timeout: timeout)
         return nil  // exec transport: no address to dial
     }
@@ -186,17 +200,23 @@ public struct AppleContainerRuntime: Runtime {
     public func execRegistration(_ id: String, ip: String?, _ script: String, timeout: TimeInterval) async throws
         -> ShellResult
     {
-        try await cli.exec(id, script, timeout: timeout)
+        // Never a guest script on this Mac, nor in a container that belongs to the helper.
+        if isOutsideInstance(id) {
+            throw TartError.outsideRunnerUnavailable(vm: id, reason: "no script can run in it")
+        }
+        return try await cli.exec(id, script, timeout: timeout)
     }
 
     public func streamExec(
         _ id: String, ip: String?, _ script: String, timeout: TimeInterval,
         onOutput: @escaping @Sendable (String) -> Void
     ) async throws {
+        if isOutsideInstance(id) { throw StepLogStreamError.unsupported }
         try await cli.stream(id, script, timeout: timeout, onOutput: onOutput)
     }
 
     public func teardown(id: String) async throws {
+        if isOutsideInstance(id) { return try await teardownOutside(id: id) }
         if buildCacheVolumes != nil { await stopDockerCleanly(id) }
         try await cli.teardown(id: id)
     }
@@ -204,11 +224,14 @@ public struct AppleContainerRuntime: Runtime {
     /// Ids of all known containers (running + stopped) — the recovery path
     /// enumerates instances through the runtime, no per-runtime branch.
     public func existingInstanceIDs() async throws -> [String] {
-        try await cli.containerIDs(all: true)
+        let outsideIDs = try outsideInstanceIDs()
+        let listed = try await cli.containerIDs(all: true)
+        return listed + Set(outsideIDs).subtracting(listed).sorted()
     }
 
     public func state(id: String) async throws -> InstanceState {
-        try await cli.state(id: id)
+        if isOutsideInstance(id) { return outsideState(id) }
+        return try await cli.state(id: id)
     }
 
     /// Local list of image references (for the checklist's image-present

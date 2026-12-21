@@ -12,9 +12,11 @@ extension FleetEngine {
         if let refusal = oneJobVMRefusal(runtime: runtime, account: account) { return refusal }
         if let account, config.needsOutsideRunner(account: account) {
             if runtime == .tart, outsideRefusedImages(account: account).contains(image ?? "") {
-                return .outsideRunnerOnLinuxVM
+                return .outsideImageRefusal(served: servedPairings)
             }
-            return .outsideRunner(on: runtime)
+            // An Apple container that may serve its steps is then refused only for what the pool itself is.
+            if let refusal = StrictRefusal.outsideRunner(on: runtime, served: servedPairings) { return refusal }
+            if runtime == .tart { return nil }
         }
         guard Self.requiredMode(config: config, account: account) == .strict else { return nil }
         switch runtime {
@@ -33,10 +35,11 @@ extension FleetEngine {
             let all = config.accounts.map { strictForgeRefusal(account: $0.name) }
             return all.contains(nil) ? nil : all.first.flatMap { $0 }
         }
-        if let refusal = config.strictForgeRefusal(account: account) { return refusal }
+        // What the config alone says for such an account, with what Tart said of its images and this engine's pairings.
         if config.needsOutsideRunner(account: account) {
-            return config.outsideRunnerRefusal(account: account, linuxImages: linuxTartImages)
+            return config.outsideRunnerRefusal(account: account, linuxImages: linuxTartImages, served: servedPairings)
         }
+        if let refusal = config.strictForgeRefusal(account: account) { return refusal }
         guard servedByOneJobServer(account: account), !hasStrictContainer else { return nil }
         return .oneJobServer
     }
@@ -82,7 +85,7 @@ extension FleetEngine {
     private var linuxTartImages: Set<String> { Set(guestKinds.withLock { $0 }.filter { !$0.value }.keys) }
 
     private func outsideRefusedImages(account: String) -> Set<String> {
-        config.outsideRefusedImages(account: account, linuxImages: linuxTartImages)
+        config.outsideRefusedImages(account: account, linuxImages: linuxTartImages, served: servedPairings)
     }
 
     /// Whether no account may use an ordinary VM, so a warm one has nobody to serve.
@@ -139,10 +142,17 @@ extension FleetEngine {
             input.outsideRunners[account] = refused
             for image in refused { input.exclude(tartImage: image, account: account) }
         }
+        let containers = config.outsideRunnersInContainers(served: servedPairings)
+        input.outsideRunnersInContainers = containers
         if everyAccountNeedsOutsideRunner {
             input.warmPool = [:]
             // A `min_runners` top-up starts on the default runtime, where none of them could register.
-            if input.existingPools.contains(.tart) { input.defaultRuntime = .tart }
+            let servesDefault = input.defaultRuntime == .tart || (containers && input.defaultRuntime == .appleContainer)
+            if !servesDefault, input.existingPools.contains(.tart) {
+                input.defaultRuntime = .tart
+            } else if !servesDefault, containers, input.existingPools.contains(.appleContainer) {
+                input.defaultRuntime = .appleContainer
+            }
         }
     }
 

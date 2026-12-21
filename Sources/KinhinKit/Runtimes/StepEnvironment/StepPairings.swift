@@ -25,6 +25,7 @@ struct StepPairing: Hashable, Sendable {
 
     static let bitbucketMacOSTart = StepPairing(.atlassianTart, .tartVM, .macOS)
     static let bitbucketLinuxTart = StepPairing(.atlassianTart, .tartVM, .linux)
+    static let bitbucketAppleContainer = StepPairing(.atlassianTart, .appleContainer, .linux)
 }
 
 /// Which pairings `strict` serves. A pairing is built before it is trusted: until a live run against the forge has
@@ -37,8 +38,15 @@ enum StepPairings {
     /// Built and unit-tested, waiting for a live run: each can be turned on in a debug build by its switch set to 1, for
     /// that run. A release build ignores the switches.
     static let trialSwitches: [StepPairing: String] = [
-        .bitbucketLinuxTart: "KINHIN_OUTSIDE_LINUX_STEPS"
+        .bitbucketLinuxTart: OutsideRunner.linuxStepsTrial,
+        .bitbucketAppleContainer: OutsideRunner.containerStepsTrial,
     ]
+
+    /// Every pairing kinhin has built.
+    static var built: Set<StepPairing> { liveTested.union(trialSwitches.keys) }
+
+    /// The pairings `strict` serves in this process.
+    static var served: Set<StepPairing> { built.filter { serves($0) } }
 
     /// Whether `strict` serves `pairing` in this process.
     static func serves(

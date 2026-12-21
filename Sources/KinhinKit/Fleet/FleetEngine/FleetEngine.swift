@@ -99,6 +99,8 @@ public final class FleetEngine: Sendable {
     let instanceLedger: InstanceLedger?
     /// Where `OneJobEnforcement` records for the doctor; nil → not recorded (tests).
     let oneJobDirectory: URL?
+    /// The step pairings `strict` serves (`StepPairings.served`), read once.
+    let servedPairings: Set<StepPairing>
     /// Whether a Tart VM or image runs macOS.
     let isMacOSGuest: @Sendable (String) async -> Bool
     /// The same, but nil when it cannot be read: sharing a `strict` VM needs a known macOS guest.
@@ -238,6 +240,8 @@ public final class FleetEngine: Sendable {
         let shell = containerShell ?? Shell()
         self.instanceLedger = dependencies.instanceLedger
         self.oneJobDirectory = dependencies.oneJobDirectory
+        let served = dependencies.servedPairings ?? StepPairings.served
+        self.servedPairings = served
         let tartPath = config.tartPath
         self.isMacOSGuest =
             dependencies.isMacOSGuest ?? { await TartGuestKind.isMacOS($0, tartPath: tartPath, shell: shell) }
@@ -266,12 +270,17 @@ public final class FleetEngine: Sendable {
             let buildCacheVolumes =
                 container.effectivePools.contains(where: \.usesDockerBuildCache)
                 ? DockerBuildCacheVolumes(shell: shell) : nil
-            runtimes[.appleContainer] = AppleContainerRuntime(
-                shell: shell, pool: container.defaultPool, registryCache: registryCache,
-                buildCacheVolumes: buildCacheVolumes)
-            for pool in container.pools {
-                containerPoolRuntimes[pool.name] = AppleContainerRuntime(
+            func runtime(_ pool: KinhinConfig.ContainerConfig.Pool) -> AppleContainerRuntime {
+                var runtime = AppleContainerRuntime(
                     shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
+                runtime.outside = dependencies.outsideRunners
+                runtime.servesOutsideSteps = served.contains(.bitbucketAppleContainer)
+                runtime.reserveDiskGB = config.reserve.diskGB
+                return runtime
+            }
+            runtimes[.appleContainer] = runtime(container.defaultPool)
+            for pool in container.pools {
+                containerPoolRuntimes[pool.name] = runtime(pool)
             }
         }
         // A switched-off Docker pool keeps its runtime: its records still need one to resume and tear down
@@ -389,6 +398,8 @@ extension FleetEngine {
         var isMacOSGuest: (@Sendable (String) async -> Bool)?
         /// The runners that stay outside their guest (tests fake them).
         var outsideRunners: any OutsideRunning = LiveOutsideRunners()
+        /// The step pairings `strict` serves; nil → `StepPairings.served` (tests turn one on).
+        var servedPairings: Set<StepPairing>?
         /// The telemetry handle; the no-op unless the host process started a `TelemetryService`.
         public var telemetry: Telemetry = .noop
         /// Where the Docker Hub cache keeps its data; nil → `DockerRegistryCache.defaultDataDirectory` (tests point it

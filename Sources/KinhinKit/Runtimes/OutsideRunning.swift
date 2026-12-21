@@ -6,6 +6,8 @@ import Foundation
 protocol OutsideRunning: Sendable {
     /// What is missing on this Mac to start one, with the command that repairs it; nil when all is there.
     func missingPrerequisite(tartPath: String?) -> String?
+    /// The same, for one whose steps run in Apple containers: the runtime checks `container` itself.
+    func missingContainerPrerequisite() -> String?
     /// Creates the instance's directory and writes `spec`. Safe to repeat.
     func prepare(_ spec: OutsideRunner.Spec) throws
     /// Starts the helper with the Bitbucket credential `bundle`.
@@ -60,6 +62,8 @@ struct LiveOutsideRunners: OutsideRunning {
         return nil
     }
 
+    func missingContainerPrerequisite() -> String? { missingAgent() }
+
     /// The runner package and its JDK, which run on this Mac rather than in the image.
     func missingAgent() -> String? {
         let program = Self.program(in: agentDirectory)
@@ -93,8 +97,8 @@ struct LiveOutsideRunners: OutsideRunning {
 
     func spec(of id: String) -> OutsideRunner.Spec? {
         // No directory or no readable spec: the caller treats it as an earlier kinhin's, a Tart VM.
-        guard let layout = try? OutsideRunnerLayout(directory: OutsideRunner.directory(for: id, in: base)),
-            let data = try? Data(contentsOf: layout.spec)
+        guard let layout = try? OutsideRunnerLayout(directory: OutsideRunner.directory(for: id, in: base)),  // as above
+            let data = try? Data(contentsOf: layout.spec)  // as above
         else { return nil }
         return try? JSONDecoder().decode(OutsideRunner.Spec.self, from: data)  // as above
     }

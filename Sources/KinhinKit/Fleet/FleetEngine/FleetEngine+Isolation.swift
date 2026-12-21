@@ -203,7 +203,7 @@ extension FleetEngine {
         let runners = runnersPerInstance(record.runtimeID ?? .tart, image: record.image)
         let policy = IsolationPolicy.make(mode, explicit: false, strictRunnersPerVM: runners)
         record.outsideRunner =
-            record.runtimeID == .tart && config.needsOutsideRunner(account: record.platform) ? true : nil
+            keepsRunnerOutside(runtime: record.runtimeID ?? .tart, account: record.platform) ? true : nil
         record.runners = record.outsideRunner == true ? 1 : policy.effectiveRunnersPerVM(runners)
         record.softnet = record.runtimeID == .tart && policy.effectiveSoftnet(config.tartSoftnet)
         stampRunnerSettings(&record, route: RepoRoute.from(config: config, isolation: policy))
