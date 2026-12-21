@@ -127,8 +127,9 @@ Linux Tart images, Apple containers, Docker and host routes are not served this 
 ### The disk limit
 
 Every folder a step shares with the Mac, and every folder Atlassian's runner can write to, is on a disk of the instance's
-own (`OutsideRunnerVolume`): a sparse APFS disk image as large as `vm.disk_gb`, or 50 GB if that is unset, which the helper
-makes and mounts when it starts and deletes when it ends. A write past that size fails with "No space left on device", in
+own (`OutsideRunnerVolume`): a sparse APFS disk image whose file takes at most `vm.disk_gb` of the Mac, or 50 GB if that is unset, which
+the helper makes and mounts when it starts and deletes when it ends. The disk is 1/64 and 16 MB smaller than the limit,
+because the image's own maps take room beyond its size (a full 300 MB disk's image measured 304 MB). A write past it fails with "No space left on device", in
 the guest and in the runner alike, however fast the step writes and however soon it ends. Stopping or removing the
 instance, `kinhin cleanup` included, detaches and deletes the disk too, also when the helper was killed. The
 runner's sandbox can neither unmount it nor reach the image file.

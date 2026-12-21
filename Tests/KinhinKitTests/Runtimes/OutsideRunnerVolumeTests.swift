@@ -52,12 +52,12 @@ final class OutsideRunnerVolumeTests: XCTestCase {
         XCTAssertThrowsError(try OutsideRunnerVolume.devices(of: layout.image, inInfo: Data("nonsense".utf8)))
     }
 
-    /// The size, the file system, the mount options that keep it out of Finder and honour owners, and the path.
+    /// The size (3 GB less 1/64 and 16 MB), the file system, the mount options that keep it out of Finder and honour owners, and the path.
     func testCreateAsksForASparseAPFSDiskAndFailsWhenNothingIsMounted() async throws {
         shell.scriptedResponses = [.init(whenContains: "info", .init(exitCode: 0, stdout: try info([]), stderr: ""))]
         let volume = OutsideRunnerVolume(layout: layout, shell: shell)
         do {
-            try await volume.create(bytes: 3 << 30)
+            try await volume.create(limit: 3 << 30)
             XCTFail("a disk that is not there was taken for mounted")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("its disk was not mounted"), "\(error)")
@@ -66,7 +66,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
         XCTAssertEqual(hdiutil.first, ["info", "-plist"], "an old disk is detached first")
         XCTAssertTrue(
             hdiutil.contains([
-                "create", "-quiet", "-size", "3072m", "-type", "SPARSE", "-fs", "APFS", "-volname",
+                "create", "-quiet", "-size", "3008m", "-type", "SPARSE", "-fs", "APFS", "-volname",
                 "kinhin-\(scratch.spec.id)", layout.image.path,
             ]), "\(hdiutil)")
         XCTAssertTrue(
@@ -86,7 +86,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             .init(whenContains: "create", .init(exitCode: 1, stdout: "", stderr: "hdiutil: create failed - no space")),
         ]
         do {
-            try await OutsideRunnerVolume(layout: layout, shell: shell).create(bytes: 1 << 30)
+            try await OutsideRunnerVolume(layout: layout, shell: shell).create(limit: 1 << 30)
             XCTFail("created")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("making the runner's disk failed"), "\(error)")
@@ -135,7 +135,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             let volume = OutsideRunnerVolume(layout: layout)
             let size: Int64 = 300 << 20
             let clock = ContinuousClock()
-            let created = try await clock.measure { try await volume.create(bytes: size) }
+            let created = try await clock.measure { try await volume.create(limit: size) }
             let free = try XCTUnwrap(try OutsideRunnerVolume.available(at: layout.volume, below: layout.root))
             XCTAssertLessThan(free, size)
             var info = stat()
@@ -185,7 +185,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             throw XCTSkip("disk images are macOS only")
         #else
             let volume = OutsideRunnerVolume(layout: layout)
-            try await volume.create(bytes: 64 << 20)
+            try await volume.create(limit: 64 << 20)
             let unmounted = try await Shell().run(["/sbin/umount", layout.volume.path], cwd: nil, timeout: 60)
             XCTAssertTrue(unmounted.succeeded, unmounted.stderr)
             XCTAssertNil(try OutsideRunnerVolume.available(at: layout.volume, below: layout.root))
@@ -197,7 +197,7 @@ final class OutsideRunnerVolumeTests: XCTestCase {
             let attached = try await volume.attachments()
             XCTAssertEqual(attached, [])
             // And a new one goes where it was.
-            try await volume.create(bytes: 64 << 20)
+            try await volume.create(limit: 64 << 20)
             XCTAssertNotNil(try OutsideRunnerVolume.available(at: layout.volume, below: layout.root))
             try await volume.remove()
         #endif

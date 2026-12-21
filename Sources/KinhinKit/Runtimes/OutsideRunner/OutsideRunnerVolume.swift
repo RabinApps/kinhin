@@ -1,11 +1,11 @@
 import Foundation
 
-/// The instance's own disk: a sparse APFS disk image as large as `vm.disk_gb`, mounted at `layout.volume`.
+/// The instance's own disk: a sparse APFS disk image a little smaller than `vm.disk_gb`, mounted at `layout.volume`.
 ///
 /// Every folder a guest or the runner can write to is on it, so a write past the limit fails with "No space left on
 /// device" instead of reaching this Mac's disk, however fast or short the step. The image file takes only what was
-/// written, never more than the limit. It does not give back what is deleted on it while it is mounted, so it keeps the
-/// size of the instance's fullest step until the instance ends.
+/// written, and with its own overhead never more than the limit. It does not give back what is deleted on it while it
+/// is mounted, so it keeps the size of the instance's fullest step until the instance ends.
 ///
 /// The helper makes it anew at each start and removes it when it ends. `OutsideRunner.stop` and the removal of an
 /// instance remove it too, for a helper that was killed. The runner's sandbox can neither unmount it nor reach the image.
@@ -18,8 +18,14 @@ struct OutsideRunnerVolume: Sendable {
     /// tried from 1 to 50 GB.
     static let fullMargin: Int64 = 128 << 20
 
-    /// A new, empty disk of `bytes` (in whole megabytes), mounted. What an earlier one held is gone.
-    func create(bytes: Int64) async throws {
+    /// What the image's own maps and bands take beyond the disk's size: a full 300 MB disk's image measured 4 MB more
+    /// than 300 MB. The disk is made this much smaller than the limit, so that the image file stays within it.
+    static func margin(for limit: Int64) -> Int64 { limit / 64 + (16 << 20) }
+
+    /// A new, empty disk whose image takes at most `limit` bytes of this Mac when full, mounted. What an earlier one held
+    /// is gone.
+    func create(limit: Int64) async throws {
+        let bytes = limit - Self.margin(for: limit)
         try await remove()
         // What was written into the folder while nothing was mounted on it.
         try RunDirectory.remove(layout.volume)

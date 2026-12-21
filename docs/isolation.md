@@ -347,7 +347,7 @@ What this leaves open:
 - **The runner reads files the job wrote**, such as artifacts and caches. A bug in Atlassian's runner could let a job run code
   inside the runner's sandbox, where the credential is.
 - **The disk limit holds for the instance, not for each step.** Every folder a step and the runner can write to is on a
-  disk of the instance's own, as large as `vm.disk_gb` (50 GB if unset), so a write past it fails and no more than that
+  disk of the instance's own, a little smaller than `vm.disk_gb` (50 GB if unset), so a write past it fails and no more than that
   reaches the Mac's disk through them. That disk keeps the space its fullest step took until the runner stops. When the Mac
   has less free than `reserve.disk_gb` (10 GB by default), or the disk is no longer mounted, kinhin deletes the step's VM
   and files, and the step fails. The VM's own disk is not part of the limit
