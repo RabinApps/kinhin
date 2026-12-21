@@ -43,11 +43,12 @@ enum RunnerBootstrap {
         return out
     }
 
-    /// Register and start one runner using an already-generated scale-set JIT config.
-    /// The config is secret material and is shell-quoted so it never becomes executable syntax.
+    /// Start one runner using an already-generated scale-set JIT config.
+    /// The config is secret material: it is shell-quoted so it never becomes executable syntax, and it reaches
+    /// `run.sh` through an owner-only file and its environment (`jitSingleStartScript`), never its arguments.
     ///
     /// `agentDirectory` is the per-runner agent directory the script `cd`s into before
-    /// running `config.sh --jitconfig`. For GitHub Actions Tart VMs it should match the
+    /// starting `run.sh`. For GitHub Actions Tart VMs it should match the
     /// layout `kinhin image prepare` bakes onto the base image: `~/actions-runner` for the
     /// first runner and `~/actions-runner-2..N` for the rest (the classic script and the
     /// image-bake step agree on this layout).
@@ -57,9 +58,9 @@ enum RunnerBootstrap {
     /// a `config.sh`, the script copies the template into it. When the template copy fails
     /// (for example because the scale-set base image did not pre-bake `~/actions-runner`)
     /// *and* a `runnerVersion` is supplied, the script falls back to downloading the runner
-    /// into `agentDirectory` instead of aborting — only the subsequent `config.sh --jitconfig`
+    /// into `agentDirectory` instead of aborting — only the subsequent `run.sh` start
     /// can still fail. When no `runnerVersion` is supplied and the template is missing, the
-    /// script still aborts later at `config.sh`, which is the existing behavior.
+    /// script still aborts later at `run.sh`, which is the existing behavior.
     static func jitRegistrationScript(
         encodedJitConfig: String,
         name: String,
@@ -84,7 +85,7 @@ enum RunnerBootstrap {
                         # The template copy can fail on scale-set base images that did not
                         # pre-bake ~/actions-runner. When a runner version is available, download
                         # the runner into the target dir instead of aborting — only the later
-                        # config.sh --jitconfig can still fail.
+                        # run.sh start can still fail.
                         mkdir -p "$agent_dir"
                         cd "$agent_dir"
                         \(download)
@@ -130,9 +131,7 @@ enum RunnerBootstrap {
             \(agentDirectoryCommand)
             \(agentMaterialization)
             \(caEnvExports)cd "$agent_dir"
-            # JIT runners are already registered by the scale-set API; config.sh does not
-            # take --jitconfig, run.sh does (the work folder was fixed at generate time).
-            nohup ./run.sh --jitconfig \(shellQuote(encodedJitConfig)) > run.log 2>&1 &
+            \(jitSingleStartScript(encodedJitConfig: encodedJitConfig))
             runner_pid=$!
             \(pidSetup)
             # A runner that dies at once (bad config, job already cancelled) must fail
@@ -159,6 +158,16 @@ enum RunnerBootstrap {
     static let jitConfigFileRunBody =
         "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
         + "exec ./run.sh > run.log 2>&1 </dev/null"
+
+    /// Starts one JIT runner from the current (agent) directory as the current user, detached. The config is written
+    /// to an owner-only `.kinhin-jitconfig` with `printf`, a shell builtin, so no process gets it as an argument, and
+    /// `jitConfigFileRunBody` hands it to `run.sh`. `$!` afterwards is `run.sh`'s pid (`nohup` and `sh` `exec` it).
+    static func jitSingleStartScript(encodedJitConfig: String) -> String {
+        """
+        (umask 077; rm -f \(jitConfigFileName) && printf '%s' \(shellQuote(encodedJitConfig)) > \(jitConfigFileName))
+        nohup sh -c \(shellQuote(jitConfigFileRunBody)) sh \(jitConfigFileName) >/dev/null 2>&1 </dev/null &
+        """
+    }
 
     /// `path` as one shell word: quoted, except that a leading `~/` becomes
     /// `"$HOME"/` (a quoted `~` is never expanded, so `'~/x'` names a

@@ -304,9 +304,7 @@ extension RunnerBootstrap {
             if [ ! -x ./config.sh ]; then
               cp -a /opt/actions-runner/. . 2>/dev/null || true
             fi
-            # JIT runners are already registered by the scale-set API; config.sh does not
-            # take --jitconfig, run.sh does (the work folder was fixed at generate time).
-            nohup ./run.sh --jitconfig \(shellQuote(encodedJitConfig)) > run.log 2>&1 &
+            \(jitSingleStartScript(encodedJitConfig: encodedJitConfig))
             runner_pid=$!
             \(pidSetup)
             # A runner that dies at once (bad config, job already cancelled) must fail
