@@ -25,6 +25,14 @@ struct KinhinCLI {
             printError("kinhin: \(SandboxDetach.exec(Array(args.dropFirst(SandboxDetach.arguments.count))))")
             exit(98)
         }
+        // Run by sudo from the rule `sandbox install` wrote, never typed: root makes, runs as, and removes the user of
+        // one `strict` task run (`EphemeralUserCommand`). Before anything else, like the detach above.
+        if args.starts(with: EphemeralUserCommand.arguments) {
+            let output = EphemeralUserCommand.live(Array(args.dropFirst(EphemeralUserCommand.arguments.count)))
+            print(output.stdout, terminator: "")
+            if !output.stderr.isEmpty { printError(output.stderr.trimmingCharacters(in: .newlines)) }
+            exit(output.exitCode)
+        }
         // Run by kinhin itself, never typed: the helper of a runner that stays outside its VM, and that runner's `tart`
         // and `sshpass`, which are in a sandbox where no config can be read (docs: `OutsideRunner`).
         if args.first == OutsideRunnerRelay.command { exit(OutsideRunnerRelay.run(Array(args.dropFirst()))) }

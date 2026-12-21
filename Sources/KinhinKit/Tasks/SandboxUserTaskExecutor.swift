@@ -139,7 +139,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
         }
     }
 
-    private func script(
+    func script(
         for request: TaskExecutionRequest, account: SandboxUserAccount, tools: SandboxRequirements.Tools,
         darwinTemp: String?
     ) throws -> String {
@@ -175,14 +175,27 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
         let output = TaskOutputQueue()
         let executor = self
         let account = slot.account
-        let process = Task<Int32, Error> {
+        let process = launch(argv: SandboxSudoers.argv(account), script: script, output: output) {
+            await executor.endProcesses(account)
+        }
+        return SandboxUserTaskExecution(
+            output: output.stream, process: process, executor: self, slot: Locked(slot))
+    }
+
+    /// Runs `script` as the user `argv` names, with its output into `output`. `afterRun` runs once the process has
+    /// ended, before anything is collected from the user's files.
+    func launch(
+        argv: [String], script: String, output: TaskOutputQueue, afterRun: @escaping @Sendable () async -> Void
+    ) -> Task<Int32, Error> {
+        let shell = environment.shell
+        return Task<Int32, Error> {
             defer { output.finish() }
             let blocked = Locked<String?>(nil)
             do {
                 // No timeout of its own: the runner enforces the task's timeout and cancels.
                 let result = try await Shell.$retainedOutputBytes.withValue(TaskOutputQueue.retainedBytes) {
-                    try await executor.environment.shell.run(
-                        SandboxSudoers.argv(account), input: Data(script.utf8),
+                    try await shell.run(
+                        argv, input: Data(script.utf8),
                         cwd: URL(fileURLWithPath: "/"), timeout: TimeInterval(Int32.max),
                         onStdout: { chunk in
                             if let line = SandboxLimit.explanation(forOutput: chunk) {
@@ -192,7 +205,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
                         })
                 }
                 // Before the caller collects artifacts: nothing of the run may still be changing them.
-                await executor.endProcesses(account)
+                await afterRun()
                 if result.exitCode != 0 {
                     // The script's stderr is in stdout; what is left here is `sudo` or `srt` failing to start it.
                     if !result.stderr.isEmpty { output.appendLast(result.stderr) }
@@ -200,21 +213,19 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
                 }
                 return result.exitCode
             } catch {
-                await executor.endProcesses(account)
+                await afterRun()
                 throw error
             }
         }
-        return SandboxUserTaskExecution(
-            output: output.stream, process: process, executor: self, slot: Locked(slot))
     }
 
     // MARK: - Scripts run as the user
 
-    private func runAs(_ account: SandboxUserAccount, _ script: String, timeout: TimeInterval) async throws
-        -> ShellResult
-    {
+    private func runAs(
+        _ account: SandboxUserAccount, _ script: String, timeout: TimeInterval, argv: [String]? = nil
+    ) async throws -> ShellResult {
         try await environment.shell.run(
-            SandboxSudoers.argv(account), input: Data(script.utf8), cwd: URL(fileURLWithPath: "/"),
+            argv ?? SandboxSudoers.argv(account), input: Data(script.utf8), cwd: URL(fileURLWithPath: "/"),
             timeout: timeout)
     }
 
@@ -271,16 +282,18 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
 
     // MARK: - Artifacts
 
-    func collect(_ account: SandboxUserAccount, matching patterns: [String], into destination: URL) async throws
-        -> [String]
-    {
+    /// Copies artifacts out of the user's work folder. `argv` runs the collecting script as the user; by default the
+    /// pooled user's (`SandboxSudoers.argv`).
+    func collect(
+        _ account: SandboxUserAccount, matching patterns: [String], into destination: URL, argv: [String]? = nil
+    ) async throws -> [String] {
         let prefix = SandboxUserScripts.guardLines(account).joined(separator: "\n") + "\n"
         return try await VMTaskExecution.collect(
             matching: patterns, into: destination,
             directory: SandboxUserScripts.quoted(SandboxUserScripts.workDirectory(account))
         ) { script, limit in
             let result = try await Shell.$outputLimit.withValue(limit) {
-                try await runAs(account, "{\n\(prefix)\(script)\n} </dev/null\n", timeout: 600)
+                try await runAs(account, "{\n\(prefix)\(script)\n} </dev/null\n", timeout: 600, argv: argv)
             }
             guard result.succeeded else {
                 throw TaskError.runtime(.sandboxUserArtifactsUnreadable(detail: result.failureExcerpt))

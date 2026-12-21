@@ -44,7 +44,7 @@ final class SandboxLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
 
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("inside"), output)
@@ -114,7 +114,7 @@ final class SandboxLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
 
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("second\nfirst"), output)
@@ -153,7 +153,7 @@ final class SandboxLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         let code = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(code, 0, output)
         XCTAssertTrue(output.contains("BUILT-AND-RAN"), output)
         XCTAssertTrue(output.contains("** BUILD SUCCEEDED **"), output)
@@ -183,7 +183,7 @@ final class SandboxLiveTests: XCTestCase {
             output += chunk
             if output.contains("up") { await execution.cancel() }
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertFalse(output.contains("late"), output)
         XCTAssertLessThan(Date().timeIntervalSince(started), 20)
     }

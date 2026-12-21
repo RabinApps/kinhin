@@ -40,6 +40,26 @@ public enum SandboxSudoers {
             """
     }
 
+    /// The rule for the ephemeral users (`EphemeralUserCommand`): the root helper's four operations, and nothing else
+    /// of it. `create` and `probe` take no argument; `run` and `remove` take a name, which root checks before it
+    /// acts (`EphemeralUserRoot`). `helper` must be an absolute path of plain characters, as sudoers reads it.
+    static func ephemeralRule(owner: String, helper: String) throws -> String {
+        guard SandboxUserLayout.isValidOwner(owner) else {
+            throw SandboxError.separateUser("the user name '\(owner)' cannot be written into a sudoers rule safely")
+        }
+        guard helper.range(of: #"^/[A-Za-z0-9_./-]+$"#, options: .regularExpression) != nil else {
+            throw SandboxError.separateUser("the helper path '\(helper)' cannot be written into a sudoers rule safely")
+        }
+        let prefix = "\(helper) \(EphemeralUserCommand.arguments.joined(separator: " "))"
+        // Written into the same file as `rule`, under its marker.
+        return """
+            Cmnd_Alias KINHIN_EPHEMERAL = \(prefix) create, \(prefix) probe, \(prefix) run *, \(prefix) remove *
+            Defaults!KINHIN_EPHEMERAL env_reset, use_pty
+            \(owner) ALL = (root) NOPASSWD: NOSETENV: KINHIN_EPHEMERAL
+
+            """
+    }
+
     /// The command line that runs, as `account`, the script given on stdin. The environment is cleared first, so
     /// nothing of the caller's reaches even `sudo`.
     static func argv(_ account: SandboxUserAccount) -> [String] {

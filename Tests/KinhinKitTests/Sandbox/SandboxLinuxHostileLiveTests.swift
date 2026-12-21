@@ -99,7 +99,7 @@
             XCTAssertNoThrow(try JSONDecoder().decode(SrtSettings.self, from: settings))
             XCTAssertFalse(fixture.exists("work/attacker/planted"))
             await execution.cancel()
-            await execution.destroy()
+            try await execution.destroy()
         }
 
         func testOtherProcessesAreInvisibleAndCannotBeSignalled() async throws {
@@ -117,7 +117,7 @@
             // This ends the run itself too.
             let killer = try await fixture.start("kill -KILL -1", id: "killer")
             _ = try? await killer.wait()
-            await killer.destroy()
+            try await killer.destroy()
             let survived = try await alive(marker)
             XCTAssertTrue(survived, "the user's own program was killed")
         }
@@ -232,7 +232,7 @@
             left = try await alive(marker)
             XCTAssertTrue(left, "control: the detached processes were running")
             await cancelled.cancel()
-            await cancelled.destroy()
+            try await cancelled.destroy()
             left = try await alive(marker)
             XCTAssertFalse(left, "a detached process outlived a cancelled run")
 
@@ -243,7 +243,7 @@
             _ = try? await killed.wait()  // fails: the sandbox tool was killed
             left = try await alive(marker)
             XCTAssertFalse(left, "a detached process outlived a killed sandbox")
-            await killed.destroy()
+            try await killed.destroy()
             XCTAssertEqual(try socketFolders(), before, "a run left its socket folder")
         }
 
@@ -262,7 +262,7 @@
             XCTAssertFalse(output.contains("LEAK"), output)
             XCTAssertEqual(code, 0, output)
             XCTAssertTrue(fixture.exists("work/attacker/work/out.txt"))
-            await execution.destroy()
+            try await execution.destroy()
             XCTAssertFalse(fixture.exists("work/attacker"))
         }
     }

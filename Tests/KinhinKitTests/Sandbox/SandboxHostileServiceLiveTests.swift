@@ -391,11 +391,11 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
                 """)
         } catch {
             await sibling.cancel()
-            await sibling.destroy()
+            try await sibling.destroy()
             throw error
         }
         await sibling.cancel()
-        await sibling.destroy()
+        try await sibling.destroy()
         XCTAssertFalse(output.contains("DECOY-SERVICE"), output)
         XCTAssertTrue(output.contains("proxy: Operation not permitted"), output)
     }

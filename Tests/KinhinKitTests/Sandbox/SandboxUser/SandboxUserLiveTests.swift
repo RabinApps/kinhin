@@ -58,7 +58,7 @@ final class SandboxUserLiveTests: XCTestCase {
         do {
             code = try await execution.wait()
         } catch {
-            await execution.destroy()
+            try await execution.destroy()
             throw error
         }
         let destination = FileManager.default.temporaryDirectory.appendingPathComponent(marker, isDirectory: true)
@@ -67,10 +67,10 @@ final class SandboxUserLiveTests: XCTestCase {
         do {
             copied = try await execution.collectArtifacts(matching: ["report.txt"], into: destination)
         } catch {
-            await execution.destroy()
+            try await execution.destroy()
             throw error
         }
-        await execution.destroy()
+        try await execution.destroy()
 
         XCTAssertEqual(code, 0, output)
         let lines = output.split(separator: "\n").map(String.init)
@@ -99,7 +99,7 @@ final class SandboxUserLiveTests: XCTestCase {
                 runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
         for await _ in failing.output {}
         let failed = try await failing.wait()
-        await failing.destroy()
+        try await failing.destroy()
         XCTAssertEqual(failed, 7)
 
         // A cancelled run leaves nothing running.
@@ -109,7 +109,7 @@ final class SandboxUserLiveTests: XCTestCase {
                 runID: "live-\(UUID().uuidString)", attempt: 1, environment: [:], secrets: [:]))
         for await chunk in long.output where chunk.contains("started") { break }
         await long.cancel()
-        await long.destroy()
+        try await long.destroy()
         for account in accounts {
             let left = try await Shell().run(["/usr/bin/pgrep", "-U", String(account.uid), "-x", "sleep"])
             XCTAssertEqual(left.exitCode, 1, "a cancelled run's process survived: \(left.stdout)")
@@ -141,7 +141,7 @@ final class SandboxUserLiveTests: XCTestCase {
         var output = ""
         for await chunk in execution.output { output += chunk }
         _ = try await execution.wait()
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(output.contains("BUILT-AND-RAN"), output)
         XCTAssertTrue(output.contains("swift-run=0"), output)
         XCTAssertFalse(output.contains("** BUILD SUCCEEDED **"), output)
