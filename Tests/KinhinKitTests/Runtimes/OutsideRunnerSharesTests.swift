@@ -189,6 +189,10 @@ final class OutsideRunnerSharesTests: XCTestCase {
     /// The runner's own folder could hold a FIFO or a socket. The copy for the guest fails, and does not wait for a
     /// writer that never comes.
     func testSpecialFilesInTheScriptsFolderFailTheShareWithoutWaiting() throws {
+        // How a copy treats a FIFO or a socket is the copy tool's, and the outside runner runs on macOS only.
+        #if !canImport(Darwin)
+            throw XCTSkip("the outside runner is macOS only")
+        #endif
         let tmp = scratch.shares.runnerWork.appendingPathComponent("tmp")
         let fifo = tmp.appendingPathComponent("fifo")
         XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
