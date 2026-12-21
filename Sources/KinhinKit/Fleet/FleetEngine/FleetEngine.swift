@@ -272,7 +272,8 @@ public final class FleetEngine: Sendable {
                 ? DockerBuildCacheVolumes(shell: shell) : nil
             func runtime(_ pool: KinhinConfig.ContainerConfig.Pool) -> AppleContainerRuntime {
                 var runtime = AppleContainerRuntime(
-                    shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes)
+                    shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes,
+                    exists: dependencies.containerCLIExists)
                 runtime.outside = dependencies.outsideRunners
                 runtime.servesOutsideSteps = served.contains(.bitbucketAppleContainer)
                 runtime.reserveDiskGB = config.reserve.diskGB

@@ -60,6 +60,8 @@ final class OutsideRunnerFleetTests: XCTestCase {
         dependencies.outsideRunners = outside
         dependencies.isMacOSGuest = { isMacOS($0) }
         dependencies.servedPairings = served
+        // The fake shell stands in for the container CLI, so the CLI is there whether or not this host has it.
+        dependencies.containerCLIExists = { _ in true }
         let engine = FleetEngine(
             config: config, github: FakeGitHub(), tart: tart, store: store, ssh: ssh, host: testHost,
             containerShell: containerShell, dependencies: dependencies)

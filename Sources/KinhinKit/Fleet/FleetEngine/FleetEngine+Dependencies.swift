@@ -49,6 +49,8 @@ extension FleetEngine {
         var isMacOSGuest: (@Sendable (String) async -> Bool)?
         /// The runners that stay outside their guest (tests fake them).
         var outsideRunners: any OutsideRunning = LiveOutsideRunners()
+        /// Whether the Apple container CLI is at a path; the filesystem unless a test, on a host without it, says so.
+        var containerCLIExists: @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
         /// The step pairings `strict` serves; nil → `StepPairings.served` (tests turn one on).
         var servedPairings: Set<StepPairing>?
         /// The telemetry handle; the no-op unless the host process started a `TelemetryService`.
